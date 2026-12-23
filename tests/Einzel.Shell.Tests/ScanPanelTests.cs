@@ -55,6 +55,134 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
+    /// A search fills in the curve, marks the best on it and offers it to the model; the line journaled makes the same
+    /// search, and what it stored is shown again with its best value.
+    /// </summary>
+    [Fact]
+    public async Task TheBestValueIsFoundAndOffered()
+    {
+        var session = Open("--from-template", "einzel-lens");
+        var scan = Focus(session, "400", "600");
+
+        // A focus is neither better long nor better short: what it has is a value somebody wants.
+        Assert.Equal(SearchGoal.Nearest, scan.Goal);
+        Assert.Null(scan.SearchRequest());
+        Assert.Contains("axis crossing should come near to is a number of mm", scan.Status, StringComparison.Ordinal);
+
+        scan.Target = "129.115873";
+
+        var seen = new List<string>();
+        scan.Changed += (_, _) => seen.Add($"{scan.Status} | {scan.Best}");
+
+        Assert.True(await scan.SearchAsync(OneAtATime()), scan.Status);
+        output.WriteLine(scan.Status);
+
+        // 500 V is where it is, by the tutorial's own run of the lens.
+        Assert.Contains(seen, s => s.Contains("of 60 tries at most, about", StringComparison.Ordinal) && s.EndsWith("| ", StringComparison.Ordinal));
+        Assert.Equal("centerPotential", scan.Best!.Parameter);
+        Assert.Equal(500.0, scan.Best.Value, 0.2);
+        Assert.Equal(scan.Best.Value.ToString("G6", System.Globalization.CultureInfo.InvariantCulture) + " V", scan.Best.Text);
+        Assert.StartsWith("best: centerPotential 5", scan.Status.Replace("499", "5", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Equal(129.115873, scan.Plot!.Reference!.Value);
+        Assert.Equal(scan.Plot.Series[0].X.Order(), scan.Plot.Series[0].X);
+
+        var line = session.Actions[^1].Command;
+        output.WriteLine(line);
+        Assert.StartsWith("einzel optimize ", line, StringComparison.Ordinal);
+        Assert.Contains(" --target 129.115873", line, StringComparison.Ordinal);
+
+        var stored = Assert.Single(session.StoredScans());
+        var before = File.ReadAllText(stored);
+        Assert.Equal(0, Einzel.Cli.Program.Main([.. System.Text.RegularExpressions.Regex.Matches(line["einzel ".Length..], "'[^']*'|\\S+").Select(m => m.Value.Trim('\''))]));
+        Assert.Equal(before, File.ReadAllText(stored));
+
+        var again = new ScanViewModel(session);
+        again.Refresh();
+        again.Show(Assert.Single(again.Stored));
+        Assert.Equal(scan.Best, again.Best);
+
+        // Asked for a focus nearer than any of the range gives, it says so and where to look.
+        scan.Target = "20";
+        Assert.True(await scan.SearchAsync(OneAtATime()), scan.Status);
+        output.WriteLine(scan.Status);
+        Assert.Contains(WarningWords.Of("optimizer.target-not-reached")!.Text, scan.Status, StringComparison.Ordinal);
+        Assert.Contains(WarningWords.Of("optimizer.optimum-at-bound")!.Text, scan.Status, StringComparison.Ordinal);
+        Assert.Equal(600.0, scan.Best!.Value, 1e-3);
+
+        // Put in the model, it is an edit like one typed.
+        var tree = new ModelTreeViewModel(session);
+        Assert.True(tree.Set(scan.Best.Parameter, scan.Best.Value));
+        Assert.Equal(scan.Best.Value, tree.Parameters.Single(p => p.Name == "centerPotential").Shown is { } shown ? double.Parse(shown, System.Globalization.CultureInfo.InvariantCulture) : 0.0);
+    }
+
+    /// <summary>
+    /// A study in another unit than the model's offers its best value in the model's, and one that found every value alike
+    /// offers none.
+    /// </summary>
+    [Fact]
+    public void ABestValueIsOfferedInTheModelsUnit()
+    {
+        var session = Open("--from-template", "einzel-lens");
+        var study = Path.Combine(_root, "studies", "by-hand.json");
+
+        void Run(string figure, string goal, double from, double to) => File.WriteAllText(study, $$"""
+            { "schemaVersion": "0.1", "model": "../models/einzel-lens.json", "figureOfMerit": "{{figure}}", {{goal}} "look": 5, "maximumEvaluations": 30, "ions": 3,
+              "variables": [ { "parameter": "centerPotential", "minimum": {{from}}, "maximum": {{to}}, "unit": "kV" } ] }
+            """);
+
+        Run("axisCrossing", "\"target\": 129.115873,", 0.42, 0.6);
+        Assert.Equal(0, Einzel.Cli.Program.Main(["optimize", study]));
+
+        var scan = new ScanViewModel(session);
+        scan.Refresh();
+        scan.Show(Assert.Single(scan.Stored));
+
+        Assert.StartsWith("best: centerPotential 0.", scan.Status, StringComparison.Ordinal);
+        Assert.Equal(500.0, scan.Best!.Value, 1.0);
+        Assert.EndsWith(" V", scan.Best.Text, StringComparison.Ordinal);
+
+        Run("transmission", string.Empty, 0.1, 0.2);
+        Assert.Equal(0, Einzel.Cli.Program.Main(["optimize", study]));
+        scan.Refresh();
+        scan.Show(Assert.Single(scan.Stored));
+        output.WriteLine(scan.Status);
+
+        Assert.StartsWith("no best centerPotential: transmission is 1 at every value tried", scan.Status, StringComparison.Ordinal);
+        Assert.Contains(WarningWords.Of("optimizer.no-difference")!.Text, scan.Status, StringComparison.Ordinal);
+        Assert.Null(scan.Best);
+    }
+
+    /// <summary>Another figure offers its own goal, a scan has no best value, and a stopped search stores nothing.</summary>
+    [Fact]
+    public async Task AGoalGoesWithItsFigure()
+    {
+        var session = Open("--from-template", "einzel-lens");
+        var scan = Focus(session);
+
+        scan.Figure = scan.Figures.Single(f => f.Name == "resolvingPower");
+        Assert.Equal((SearchGoal.Largest, "maximize"), (scan.Goal, scan.SearchRequest()!.Sense));
+        scan.Figure = scan.Figures.Single(f => f.Name == "arrivalSpread");
+        Assert.Equal((SearchGoal.Smallest, "minimize"), (scan.Goal, scan.SearchRequest()!.Sense));
+
+        // What a person chose stays through a refresh, which sets the same figure again.
+        scan.Goal = SearchGoal.Largest;
+        scan.Refresh();
+        Assert.Equal(SearchGoal.Largest, scan.Goal);
+        Assert.Equal(3, ScanViewModel.Goals.Count);
+
+        scan.Figure = scan.Figures.Single(f => f.Name == "axisCrossing");
+        scan.Target = "100";
+
+        using var stop = new CancellationTokenSource();
+        scan.Changed += (_, _) => stop.Cancel();
+
+        Assert.False(await scan.SearchAsync(OneAtATime(), stop.Token));
+        Assert.True(scan.Stopped);
+        Assert.Null(scan.Best);
+        Assert.Empty(session.StoredScans());
+    }
+
+    /// <summary>
     /// The curve fills in, ends as the stored scan, and the line journaled for it makes the same
     /// scan when it is typed.
     /// </summary>

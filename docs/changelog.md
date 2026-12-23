@@ -10380,3 +10380,33 @@ Two findings from Stage 1 that bear on the spec:
   helps a mesh that is too fine and makes one that is too coarse worse, so it says to use the number of nodes the message gives. The test that holds the
   table to the codes reads `docs/warning-codes.md`, which another test already holds to the source.
 
+- **The window finds the best value of a setting, and so does one line.** **Find best**, beside **Scan** and with its boxes:
+  the largest, the smallest or the nearest to a value, drawn as it goes, with a button that puts the answer in the
+  model. `einzel optimize model.json --parameter ... --from ... --to ... --figure ... [--target ...]` is the same, written
+  down as a study like a described scan.
+
+  **The search behind it was not one to hand somebody.** It started from the model's own value and went downhill, so on
+  two peaks it gave the nearer (1.3 of 1.3 and 7.4, the second twice as high). It looks over the range first now, where asked
+  to (`look`), several places at once, and starts from the best. It could not aim: the commonest question of
+  a lens is what voltage focuses it at a given place, and that took a figure written for the purpose (`target`). And where a
+  stretch is equally good, as a transmission is, the first of the equal places is the edge of what works; the middle
+  is given, with the stretch as its interval. `optimizer.flat` and `optimizer.target-not-reached`.
+
+  **A review found five faults, all fixed.** A stretch equally bad was given as the best where the model itself, in a window too narrow for the look to find, did
+  better: 5 mm with a transmission of nothing, reported as 0.75. The whole range alike was "equally good". Aiming for 14 us between 1.6 and 16 stopped at 13.95 and called it
+  out of reach, for two reasons: the tolerance on the figure had a floor in SI that a flight time is under at once, and going downhill on a distance stops where
+  two places are equally far off on either side. It closes in between the two places the value lies between now, in a few tries where it took thirty. And
+  **Use** put a study's volts in a model's kilovolts.
+
+  **A second review found one more.** Asked for a value just under a flat top, it gave the middle of the top and said the value was not to be had: 93 percent
+  transmission is on the slope beside it. Two places with the value between them come before a stretch that is only nearest to it.
+
+  **And a third found two.** With every place alike and the model's own value outside the range, the end of the range was given as "the model's own", which was
+  never tried, and the search was said to have been stopped at it. The end nearest is what it says now. And a study file with a `look` below zero was a fault of the program;
+  it is refused at `/look`.
+
+  Asked for a focus at 100 mm between 250 and 750 V, the shipped lens gives 587.288 V and 99.9998 mm in twenty tries.
+  Studies written before this search as they did, bar three things: a best value is in the parameter's own unit and not always
+  mm, V or SI; the objective reported is the figure itself, where outside the box it had carried the search's penalty;
+  and every place tried is in the result.
+

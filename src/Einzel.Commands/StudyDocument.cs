@@ -114,6 +114,22 @@ public sealed record StudyDocument
     /// <summary>Optimization: <c>minimize</c>, <c>maximize</c>, or omit to use the figure's own sense.</summary>
     public string? Sense { get; init; }
 
+    /// <summary>
+    /// Optimization: a value of the figure to come as near to as possible, in the figure's own unit,
+    /// in place of making it as small or as large as it goes.
+    /// </summary>
+    public double? Target { get; init; }
+
+    /// <summary>
+    /// Optimization: how many places spread over the whole range to look at before closing in on the best of
+    /// them; zero, which is what leaving it out means, starts from the model's own values.
+    /// </summary>
+    /// <remarks>
+    /// The search after it goes downhill from where it starts, so without a look a figure with two
+    /// bumps gives the nearer one. The places count toward the ceiling on evaluations.
+    /// </remarks>
+    public int Look { get; init; }
+
     /// <summary>Optimization: ceiling on objective evaluations.</summary>
     public int MaximumEvaluations { get; init; } = 200;
 
@@ -437,6 +453,25 @@ public static class StudyBinding
         };
     }
 
+    /// <summary>How many places over the range an optimization looks at first.</summary>
+    /// <param name="study">The study.</param>
+    /// <returns>The number, zero for none.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="study"/> is null.</exception>
+    /// <exception cref="EinzelException">The number is less than zero.</exception>
+    public static int Look(StudyDocument study)
+    {
+        ArgumentNullException.ThrowIfNull(study);
+
+        return study.Look >= 0 ? study.Look : throw new EinzelException(new EinzelError
+        {
+            Code = ErrorCodes.ValueOutOfBounds,
+            Path = "/look",
+            Constraint = string.Create(
+                System.Globalization.CultureInfo.InvariantCulture, $"a search cannot look at {study.Look} places over its range"),
+            Suggestion = "0, or leave it out, to start from the model's own values; 15 is usual for one parameter",
+        });
+    }
+
     /// <summary>Which way an optimization is better.</summary>
     /// <param name="study">The study.</param>
     /// <param name="figure">The figure of merit being optimized.</param>
@@ -453,6 +488,17 @@ public static class StudyBinding
     {
         ArgumentNullException.ThrowIfNull(study);
         ArgumentNullException.ThrowIfNull(figure);
+
+        if (study is { Sense: not null, Target: not null })
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/target",
+                Constraint = "a search is for the least, the greatest or the nearest to a value, and this one says two of them",
+                Suggestion = "leave out 'sense' to come near the target, or 'target' to go as far as it goes",
+            });
+        }
 
         return study.Sense switch
         {

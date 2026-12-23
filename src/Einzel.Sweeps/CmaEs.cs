@@ -234,11 +234,9 @@ internal static class CmaEs
 
             var best = values[order[0]];
             var worst = values[order[mu - 1]];
-            var scale = Math.Max(Math.Abs(best), Math.Abs(worst));
 
             if (spread.Max() <= problem.Settings.ParameterTolerance
-                && worst - best <= Math.Max(problem.Settings.ObjectiveTolerance * scale,
-                    problem.Settings.ObjectiveTolerance))
+                && worst - best <= problem.Near([best, worst]))
             {
                 converged = true;
                 break;
