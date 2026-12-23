@@ -103,7 +103,7 @@ public sealed class SavePictureTests(ITestOutputHelper output) : IDisposable
         // The precondition: left to itself a still from here would put the lines on the other face.
         Assert.NotEqual(window.LinesOnPositive, still.LinesOnPositive);
 
-        var picture = new PictureOnScreen(camera.Still(1.5), 240, 160, new HashSet<string>(StringComparer.Ordinal), window, SeeThrough: false);
+        var picture = new PictureOnScreen(camera.Still(1.5), 240, 160, new HashSet<string>(StringComparer.Ordinal), window, SeeThrough: false, ThroughMetal: true);
         var saved = Path.Combine(_root, "figures", "turned.png");
         await session.SavePictureAsync(picture, saved);
 
@@ -112,6 +112,7 @@ public sealed class SavePictureTests(ITestOutputHelper output) : IDisposable
 
         var face = window.LinesOnPositive ? "positive" : "negative";
         Assert.Contains("--cut-lines " + face, line, StringComparison.Ordinal);
+        Assert.Contains("--through-metal", line, StringComparison.Ordinal);
 
         // The file saved is the one its line draws.
         var again = Path.Combine(_root, "figures", "turned-again.png");

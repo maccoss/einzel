@@ -32,13 +32,15 @@ public sealed record ShellAction(string Command, JournalEntry? Entry);
 /// <param name="Hidden">The electrodes left out of it.</param>
 /// <param name="Cut">The plane it is cut open on, or null.</param>
 /// <param name="SeeThrough">Whether the metal is drawn translucent.</param>
+/// <param name="ThroughMetal">Whether flights hidden by metal are drawn through it.</param>
 public sealed record PictureOnScreen(
     StillCamera Camera,
     int WidthPx,
     int HeightPx,
     IReadOnlySet<string> Hidden,
     ViewportCut? Cut,
-    bool SeeThrough);
+    bool SeeThrough,
+    bool ThroughMetal = false);
 
 /// <summary>
 /// What the window is looking at: one model, one journal, one set of commands.
@@ -769,6 +771,7 @@ public sealed class ShellSession
             CultureInfo.InvariantCulture,
             $"einzel render still {Quoted(Journal.ModelPath)} --camera {picture.Camera.Spelling} --width-px {picture.WidthPx} --height-px {picture.HeightPx}")
             + (picture.SeeThrough ? " --see-through" : string.Empty)
+            + (picture.ThroughMetal ? " --through-metal" : string.Empty)
             + string.Concat(hidden.Select(name => " --hide " + Quoted(name)))
             + (picture.Cut is { } cut
                 ? string.Create(CultureInfo.InvariantCulture, $" --cut {cut.Plane} --offset-mm {cut.OffsetMm:R} --cut-keeps {keeps} --cut-lines {lines}")
@@ -795,7 +798,8 @@ public sealed class ShellSession
                 camera: picture.Camera,
                 cutKeepsPositive: picture.Cut?.KeepsPositive,
                 cutByStrength: picture.Cut?.ByStrength ?? false,
-                cutLinesPositive: picture.Cut?.LinesOnPositive).Artifact;
+                cutLinesPositive: picture.Cut?.LinesOnPositive,
+                throughMetal: picture.ThroughMetal).Artifact;
         });
     }
 

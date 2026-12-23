@@ -130,6 +130,7 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `--camera az,el,x,y,z,hw,hh` | `render still` only, in place of `--view`: the azimuth and elevation in degrees, the point at the middle of the picture and the half-width and half-height of the region shown, in millimeters. The window's **Save picture...** writes it for the view on the screen, turned and zoomed by hand; a picture of another shape shows the least more that holds the whole region. A first number below zero reads either way, `--camera -32,...` or `--camera=-32,...` |
 | `--width-px N`, `--height-px N` | `render still` only: the picture's size, 16 to 8192 pixels; the unit is in the name, as `--width-mm` does it |
 | `--see-through` | `render still` only: draw the conductors translucent, as the window's toggle does |
+| `--through-metal` | `render still` only: draw the part of a flight that metal hides, as a pale line over the metal, as the window does from the start |
 | `--cut xy\|xz\|yz` | `render still` only: take away the metal in front of a plane and color the plane by the potential on it, on the electrodes' scale |
 | `--offset-mm <d>` | With `--cut`: where along the plane's normal it is; without it, through zero where the instrument is built round zero, else its middle |
 | `--cut-color potential\|field` | With `--cut`: color the plane by the potential (the default) or by the strength of the electric field, on a logarithmic scale of three decades topped at the 99th percentile of the plane's field, so the spike at a sharp edge does not wash out the rest |
@@ -1222,7 +1223,7 @@ command line and a sample.
 | `ext test` | - | `--input`, `--project` | 2 |
 | `ext register` | `--dry-run` | `--kind`, `--project` | 2 |
 | `render section` | `--dry-run`, `--no-trajectory` | `--at-us`, `--caption`, `--equipotentials`, `--format`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
-| `render still` | `--dry-run`, `--no-scale`, `--see-through` | `--camera`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
+| `render still` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
 | `render surface` | `--cycle-mean`, `--dry-run`, `--no-scale` | `--at-us`, `--box-mm`, `--csv`, `--height`, `--height-mm-per-ev`, `--height-mm-per-v`, `--height-px`, `--mesh-lines`, `--offset-mm`, `--out`, `--plane`, `--project`, `--relief`, `--samples`, `--view`, `--width-px` | 2 |
 | `render animation` | `--dry-run` | `--caption`, `--format`, `--fps`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 

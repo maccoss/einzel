@@ -120,6 +120,9 @@ public sealed partial class MainWindow : Window, IDisposable
     private (double Azimuth, double Elevation) _angles = ViewportPicture.Views["iso"];
     private double _opacity = 1.0;
 
+    /// <summary>Whether flights behind metal are drawn through it; the toolbar's button starts pressed.</summary>
+    private bool _throughMetal = true;
+
     /// <summary>The redraw, one at a time, with every request made meanwhile folded into one more.</summary>
     /// <remarks>
     /// A redraw is a field solve and a transport, and each edit asks for one. Three quick edits
@@ -229,6 +232,22 @@ public sealed partial class MainWindow : Window, IDisposable
             {
                 view.ConductorOpacity = _opacity;
             }
+
+            ShowBehindMetalKey();
+        };
+
+        var hiddenIons = this.FindControl<ToggleButton>("ThroughMetal")!;
+
+        hiddenIons.IsCheckedChanged += (_, _) =>
+        {
+            _throughMetal = hiddenIons.IsChecked == true;
+
+            if (_view is { } view)
+            {
+                view.FlightsThroughMetal = _throughMetal;
+            }
+
+            ShowBehindMetalKey();
         };
 
         WireCut();
@@ -279,6 +298,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         WirePlots();
         WireSurface();
+        WireStart();
 
         // A list's choice changing bubbles up as the same event, so only the tabs' own counts.
         this.FindControl<TabControl>("Panels")!.SelectionChanged += (_, e) =>
@@ -442,8 +462,8 @@ public sealed partial class MainWindow : Window, IDisposable
         if (string.IsNullOrWhiteSpace(modelPath))
         {
             _heading.Text = "Einzel";
-            _status.Text = "No model open. Open... chooses a model document; New... starts one "
-                + "from a shipped device template or example.";
+            _status.Text = "No model open.";
+            ShowStart(true);
             UpdateControls();
             return;
         }
@@ -576,6 +596,8 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _session = session;
         _tree = tree;
+        _recent.Opened(session.Journal.ModelPath);
+        ShowStart(false);
         _heading.Text = Path.GetFileName(session.Journal.ModelPath);
         ToolTip.SetTip(_heading, session.Journal.ModelPath);
         Title = "Einzel - " + Path.GetFileName(session.Journal.ModelPath);
@@ -770,7 +792,7 @@ public sealed partial class MainWindow : Window, IDisposable
         if (_view is null)
         {
             _angles = ViewportPicture.ViewsFor(outcome).Iso;
-            _view = new SceneView { Scene = outcome, View = _angles, ConductorOpacity = _opacity, Cut = cut };
+            _view = new SceneView { Scene = outcome, View = _angles, ConductorOpacity = _opacity, Cut = cut, FlightsThroughMetal = _throughMetal };
             _host.Children.Add(_view);
 
             // Over the viewport, so it is never hidden by the instrument and never takes a click.
@@ -812,6 +834,18 @@ public sealed partial class MainWindow : Window, IDisposable
 
         this.FindControl<ItemsControl>("StopKey")!.ItemsSource = stops;
         this.FindControl<DockPanel>("StopKeyBar")!.IsVisible = stops.Count > 0;
+        ShowBehindMetalKey();
+    }
+
+    /// <summary>Says what a pale line over an electrode is, while any can be drawn.</summary>
+    private void ShowBehindMetalKey()
+    {
+        var (r, g, b) = ViewportPicture.ThroughMetal;
+
+        this.FindControl<Border>("BehindMetalSwatch")!.Background = new SolidColorBrush(Color.FromRgb(
+            (byte)Math.Round(255 * r), (byte)Math.Round(255 * g), (byte)Math.Round(255 * b)));
+        this.FindControl<StackPanel>("BehindMetalKey")!.IsVisible =
+            _throughMetal && _opacity >= 1.0 && _drawn is { Conductors.Count: > 0, Trajectories.Count: > 0 };
     }
 
     /// <summary>Runs the model's transport, filling the viewport as it goes.</summary>

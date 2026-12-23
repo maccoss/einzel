@@ -10258,3 +10258,23 @@ Two findings from Stage 1 that bear on the spec:
   gone with its row. And a setting named with a letter outside the Latin alphabet lost it. The keys were
   driven through the real window at the toolkit's input, since posted Windows messages carry no
   modifier. Eight deliberate breaks, each failing a test.
+
+- **A model opens with its ions on show, and a window with none is a start page.** An instrument is
+  metal round a beam, so the picture of a lens was three tubes and no ion until somebody cut it. The
+  part of a flight that metal hides is a pale line over the metal now, on from the start in the
+  window and `--through-metal` on a still. It is a layer the rasterizer and the window draw only
+  behind what is listed before it, listed straight after the metal so that one flight behind
+  another is not drawn as hidden.
+
+  **Found by comparing the window with a still of the same scene**: see-through metal was nearly
+  white in the window and right in the file. The window blended the frame's own opacity along with
+  its color and then blended the frame over its page. No test can reach that; it was looked at
+  before and after.
+
+  `HiddenFlightTests` (seven cases), `StartPageTests` (seven). Fourteen deliberate breaks, each
+  failing a test.
+
+  **A review found that the start page could keep the window from appearing.** It asked whether each
+  remembered model was still there, on the window's own thread, and a folder on a server that is out
+  of reach takes Windows many seconds to give up on. Each is asked in the background now and listed
+  when it answers, so one that never does holds up nothing.

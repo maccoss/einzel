@@ -79,13 +79,19 @@ public sealed record RasterLine(
 /// depth stores its true depth - so the order layers are listed in does not change the picture.
 /// </param>
 /// <param name="Name">What the layer is, for a refusal to name; null where it has no name.</param>
+/// <param name="Behind">
+/// Whether the layer is drawn only where something already drawn is in front of it: the hidden
+/// part of a line, shown through what hides it. It is judged against the layers listed before it,
+/// so what may hide it is chosen by where it is listed. Opaque, with no bias, and writes no depth.
+/// </param>
 public sealed record RasterLayer(
     IReadOnlyList<RasterMesh> Meshes,
     IReadOnlyList<RasterLine> Lines,
     double Alpha,
     bool WritesDepth,
     double DepthBias = 0.0,
-    string? Name = null);
+    string? Name = null,
+    bool Behind = false);
 
 /// <summary>A flat polyline drawn over the picture, in output pixels.</summary>
 /// <param name="PointsPx">Consecutive x, y pairs, in pixels from the top left.</param>
@@ -282,6 +288,13 @@ public static class Rasterizer
                     nameof(layers));
             }
 
+            if (layers[l].Behind && (layers[l].WritesDepth || layers[l].DepthBias > 0.0 || layers[l].Alpha < 1.0))
+            {
+                throw new ArgumentException(
+                    $"layer {LayerLabel(layers[l], l)}: a layer drawn behind others is opaque, has no depth bias and writes no depth",
+                    nameof(layers));
+            }
+
             for (var i = 0; i < layers[l].Lines.Count; i++)
             {
                 if (layers[l].Lines[i].SegmentColorsProblem() is { } problem)
@@ -309,11 +322,13 @@ public static class Rasterizer
         {
             foreach (var line in layer.Lines)
             {
+                on.Behind = layer.Behind;
                 on.Polyline(line, layer.Alpha, layer.WritesDepth, lighting.Line, lineWidth * supersample, layer.DepthBias);
             }
 
             foreach (var mesh in layer.Meshes)
             {
+                on.Behind = layer.Behind;
                 on.Mesh(mesh, layer.Alpha, layer.WritesDepth, lighting.Surface, layer.DepthBias);
             }
         }
@@ -557,6 +572,9 @@ public static class Rasterizer
             return ((cx + 1.0) * 0.5 * _width, (1.0 - cy) * 0.5 * _height, cz);
         }
 
+        /// <summary>Whether what is drawn next is drawn only behind what is there.</summary>
+        public bool Behind { get; set; }
+
         /// <summary>Whether a fragment of a layer is drawn, or kept as its sample's biased fragment.</summary>
         /// <remarks>
         /// <para>
@@ -575,7 +593,8 @@ public static class Rasterizer
         /// </para>
         /// </remarks>
         private bool Passes(int index, double depth, double bias) =>
-            bias > 0.0
+            Behind ? depth > _depth[index]
+            : bias > 0.0
                 ? depth - bias < _depth[index] && depth < _biased![index]
                 : depth < _depth[index];
 

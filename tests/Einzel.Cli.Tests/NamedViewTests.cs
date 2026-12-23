@@ -138,7 +138,10 @@ public sealed class NamedViewTests : IDisposable
     private static double[] Clip(IReadOnlyList<double> m, double x, double y, double z) =>
         [.. Enumerable.Range(0, 3).Select(r => (m[r] * x) + (m[r + 4] * y) + (m[r + 8] * z) + m[r + 12])];
 
-    private string TwoPlates(bool alongZ)
+    private string TwoPlates(bool alongZ) => TwoPlates(_directory, alongZ);
+
+    /// <summary>A roof and a floor either side of a straight flight, all grounded.</summary>
+    internal static string TwoPlates(string directory, bool alongZ)
     {
         var (x, z) = alongZ ? ((-8.3, 8.3), (10.3, 50.3)) : ((10.3, 50.3), (-8.3, 8.3));
         var (bx, bz) = alongZ ? ((-16, 16), (0, 64)) : ((0, 64), (-16, 16));
@@ -157,7 +160,7 @@ public sealed class NamedViewTests : IDisposable
               "potential": { "value": 0, "unit": "V" } }
             """;
 
-        var path = Path.Combine(_directory, "plates.json");
+        var path = Path.Combine(directory, "plates.json");
 
         File.WriteAllText(path, $$"""
             { "schemaVersion": "0.35", "name": "plates",

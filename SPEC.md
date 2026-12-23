@@ -3902,9 +3902,9 @@ window).
 **The window in plain words, 2026-12-22.** Opened as a newcomer would, it read like a command line;
 its headings, status, settings and results are reworked (`docs/shell.md`, `WordsTests`), Side, Top and
 End follow the way the instrument runs, and `iso` and `top` look down, where they had looked up from
-underneath (`NamedViewTests`). **Still in the way of a newcomer**: a window opened with no model is
-blank; solid metal hides the ions until it is cut or made translucent, and grounded metal made
-translucent all but disappears; and a warning is shown by its code.
+underneath (`NamedViewTests`). A window opened with no model is a start page, a flight behind metal is drawn through it
+(`HiddenFlightTests`), and translucent metal is no longer blended twice in the window. **Still in the
+way of a newcomer**: a warning is shown by its code.
 
 **Plots and scans, 2026-12-20.** A run's arrival times and landing pattern and a scan's curve are
 drawn, in the window and by `einzel render plot`, from what is stored, with the codes that qualify
