@@ -10343,3 +10343,21 @@ Two findings from Stage 1 that bear on the spec:
   thing before the last was drawn: **Face me** during a cut could open away from the viewer, straight after
   another plane was chosen it took the last plane's place for its own, and a slider brought back the
   other slider's tilt after it had been taken off. Thirteen deliberate breaks, each failing a test.
+
+- **The LCQ's ion trap as a template, `lcq-ion-trap`.** `paul-trap` is the ideal trap with holes and a stretch nobody published.
+  This one has the sizes and settings of the instrument, from theses done on LCQs, and its scan: give it an ion's mass and
+  the ring's voltages follow. The published voltage, mass range, frequency and radii agree with each other through one formula to 0.3 percent.
+
+  **It shows what the stretch is for.** With the endcaps where the ideal field would have them, m/z 134 ions at the edge of
+  stability stay 180 to 475 us after they start swinging widely, against 4 to 47 with them moved out, and 4 to 9 with no holes: the holes keep them,
+  and the stretch answers the holes. A SIMION run published in 2002 found the same.
+
+  **Its peaks were compared with ones measured on an LCQ**, with nothing adjusted: 0.23, 0.23, 0.32 and 0.36 Da at 2, 3, 4.5 and 6.5 V of resonance, where the instrument gave 0.135, 0.15, 0.20 and 0.31.
+  The same curve, narrowest in the same place, and too wide by about half at the lower voltages. Why is not established.
+
+  **Got wrong on the way.** Ions leaving by the entrance flew through the plate put there to stop them, a cell thick and shorter than one of their
+  steps, and were counted as still in the trap, so the first width was from the ions that were left: 0.8 u where all of them give 1.3. The
+  resonance voltage was first the later linear trap's, twice what narrow peaks want. And a 0.1 mm mesh gave peaks a quarter to two fifths too narrow, which
+  two runs could not tell from chance and eighteen could.
+
+  `LcqIonTrapTests` (five); `tools/lcq-peak-widths`. `docs/device-templates.md`, "`lcq-ion-trap`".

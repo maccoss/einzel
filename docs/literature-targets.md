@@ -1682,3 +1682,26 @@ Run on the `paul-trap` template scaled whole to r0 = 10 mm (gap, ring and endcap
   `device-templates.md` ("The edge measured on an ensemble"): the holes move it out 0.0120 of
   q_eff and the stretch brings back 0.0030 of that. Neither figure is a prediction for a named
   instrument until the hole radius and the stretch are sourced.
+
+## 10. The Finnigan LCQ
+
+The sizes, the settings and what each rests on are in `device-templates.md`, "`lcq-ion-trap`". Sources, all public:
+
+- S. T. Quarmby, *Fundamental studies of ion injection and trapping of electrosprayed ions on a quadrupole ion trap mass spectrometer*, PhD
+  thesis, University of Florida, 1997 (archive.org `fundamentalstudi00quar`): r0, z0, frequency, voltage, q, scan rate, helium, holes.
+- J. J. Mulholland, PhD thesis, University of Florida, 2000 (`expandingenhanci00mulh`): peak width against scan rate and against
+  resonance voltage, measured on an LCQ (Figures 3-1 and 3-2); ZoomScan's q and frequency.
+- J. E. McClellan, PhD thesis, University of Florida, 2000 (`fundamentalsappl00mccl`): scan rates, resonance frequency.
+- J. P. Murphy, PhD thesis, University of Florida, 2002 (`fundamentalstudi00murp`): the GCQ unstretched, measured and in SIMION.
+- US 6,911,651 (Schwartz and Senko): an exemplary endcap's outer radius and spacer. US 6,608,303: a 0.060 inch hole.
+
+| | published | model |
+| --- | --- | --- |
+| volts at m/z 1850, q 0.90 / m/z 2000, q 0.83 | 8500 | 8521 / 8495 |
+| an ion's stay at the edge of stability, unstretched | over 1.3 ms, one ion, m/z 134 (SIMION, GCQ) | 0.18 to 0.48 ms, sixteen |
+| the same, stretched | leaves at once | 4 to 47 us |
+| peak width, m/z 215, 1.8 ms a dalton | 0.135 / 0.15 / 0.20 / 0.31 Da at 2 / 3 / 4.5 / 6.5 V | 0.23 / 0.23 / 0.32 / 0.36 |
+
+**Not found**: the endcaps' shape for the LCQ itself, its resonance voltages, and the width of its normal-scan peaks in a source of
+its own. **Not tried**: the injection cutoffs Quarmby measured, and the shift of m/z 524.3 with the number of ions in the trap that Schwartz, Senko
+and Syka (2002) print for an LCQ beside their linear trap's.

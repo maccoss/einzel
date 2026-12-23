@@ -69,9 +69,10 @@ PARAMETERS = {
     "ejectionQ": value(
         0.9, "1", 0.1, 0.92, "The Mathieu q at which an ion is meant to leave, by the published formula.", "published", QUARMBY),
     "exciteAmplitude": value(
-        13.5, "V", 0, 100,
-        "Resonance ejection, zero to peak, from one endcap to the other. The LCQ's is not published. This is the 3 V plus "
-        "20 mV a dalton of its successor, the 2002 linear trap, at m/z 524.", "guess"),
+        6, "V", 0, 100,
+        "Resonance ejection, zero to peak, from one endcap to the other. It sets the peak's width more than anything else "
+        "here: 0.6 u at 6 V, 0.8 at 7 and 0.9 at 8, at m/z 524. The LCQ's is calibrated to rise with mass and its values are not "
+        "published; 6 V is what Quarmby's thesis gives, peak to peak, for earlier Finnigan traps. ZoomScan wants less, 2 to 3 V at m/z 215.", "guess"),
     "ionMass": value(524.3, "Da", 10, 4000, "The ion's mass-to-charge ratio, which also sets where the scan starts and ends."),
     "scanHalfWidth": value(
         12, "1", 1, 500,
@@ -86,7 +87,10 @@ PARAMETERS = {
     "collisionCrossSection": value(
         150, "angstrom^2", 10, 2000, "Hard-sphere ion-helium cross-section, about a tetrapeptide's. It sets how fast the ions cool."),
     "launchSpread": value(0.08, "mm", 0.001, 3, "RMS size of the cloud the ions start as, about what helium cools it to."),
-    "cellSize": value(0.1, "mm", 0.02, 1, "Mesh cell asked for: fifteen across the hole."),
+    "cellSize": value(
+        0.05, "mm", 0.02, 1,
+        "Mesh cell asked for: thirty across the hole. At 0.1 the m/z 524 peak comes out a quarter to two fifths too narrow at 6 and 7 V; "
+        "0.025 agrees with 0.05."),
     "dalton": value(1, "Da", 1, 1, "One dalton, so a count of them can be a mass."),
     "elementaryCharge": value(1, "e", 1, 1, "The charge of a proton."),
     "stretch": derived("endcapHalfSpacing - endcapShapeRadius", "mm", "How far out each endcap has been moved."),

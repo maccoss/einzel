@@ -120,7 +120,8 @@ public sealed class LcqIonTrapTests(ITestOutputHelper output) : IDisposable
 
         var model = Template(
             ("driveFrequency", 1030), ("ionMass", 134), ("ejectionQ", 0.908), ("exciteAmplitude", 0), ("scanHalfWidth", HalfWidth),
-            ("launchSpread", 0.05), ("endcapHalfSpacing", halfSpacing), ("holeRadius", hole));
+            ("launchSpread", 0.05), ("endcapHalfSpacing", halfSpacing), ("holeRadius", hole),
+            ("cellSize", 0.1)); // Half the template's mesh, and four times quicker to solve.
 
         model["sequence"]![0]!["duration"]!["value"] = Held;
         model["sequence"]![1]!["duration"]!["value"] = Scan;
