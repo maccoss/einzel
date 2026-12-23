@@ -56,7 +56,7 @@ public static class WarningWords
         // The field and its mesh.
         ["field.beyond-declared-depth"] = new(
             "Some ions turn round deeper in the mirror than it is declared to be.",
-            "Raise the mirror's voltage or make it deeper."),
+            "Raise the mirror's voltage or lower the beam's energy. Making it deeper does not help: the ions go deeper with it."),
         ["field.imported-magnet-edge"] = new(
             "The magnetic field read from the file stops dead at the edge of the region it covers.",
             "Export it over a larger region, so that it has died away at the edges, or keep the ions inside."),
@@ -90,13 +90,13 @@ public static class WarningWords
             "Taking smaller steps did not improve the answer as quickly as it should.",
             "If the field is solved, try a finer mesh. If the uncertainty is already small enough, leave it."),
         ["ENERGY_DRIFT_EXCEEDS_BUDGET"] = new(
-            "The ion's total energy changed along the flight when it should not have, so the time and the end point are less accurate than usual.",
-            "Use a finer mesh."),
+            "The ion's total energy changed along the flight when it should not have, so the time and the end point may be less accurate than usual.",
+            "If the field is solved, use a finer mesh. A field that stops at the edge of its region can cause this by itself, and does no harm."),
         ["TRAJECTORY_INCOMPLETE"] = new(
             "The ion did not reach the detector.",
             "That is the answer if it was meant to be held or lost. If not, see where it ended."),
         ["detector.arrivals-beyond-instrument"] = new(
-            "Some ions counted as detected had left the instrument through its side and crossed the detector's plane far outside it.",
+            "Some ions counted as detected crossed the detector's plane outside the instrument: they left through its side, or spread wider than it after its end.",
             "Give the detector a radius."),
         ["detector.arrived-at-further-plane"] = new("The ion ended on one of the further detectors, so the time shown is the time to that one."),
         ["detector.missed"] = new(
@@ -246,7 +246,7 @@ public static class WarningWords
         ["render.density-empty"] = new("All the ions had gone by this time, so there is no density to draw.", "Choose an earlier time."),
         ["render.extruded-depth"] = new("This model is a cross-section, so how deep the electrodes are drawn is only for looks."),
         ["render.field-at-instant"] = new("The field changes with time, and is drawn at one instant."),
-        ["render.first-species"] = new("Only the first kind of ion is drawn."),
+        ["render.first-species"] = new("Only the first kind of ion is shown."),
         ["render.instant-ignored"] = new("The field does not change with time, so the time asked for makes no difference."),
         ["render.interpolant-overshoot"] = new("Right beside an electrode the field reads slightly past the electrode's own voltage. The picture is held to what is applied."),
         ["render.mixed-sequence"] = new("Only the phases with a density are drawn."),
