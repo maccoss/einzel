@@ -61,15 +61,15 @@ public sealed class CutControl
     /// <summary>Whether something was asked for that no cut shown yet answers.</summary>
     public bool Owed => _answered != Asked;
 
-    /// <summary>What sampling the plane found, as codes for the bar; null where it found nothing.</summary>
+    /// <summary>What sampling the plane found, in words; null where it found nothing.</summary>
     /// <remarks>GRD-2: a plane whose readings were clamped or refused must not look clean.</remarks>
     public string? Warned => Cut is { Warnings.Count: > 0 } cut
-        ? string.Join(", ", cut.Warnings.Select(w => w.Code).Distinct(StringComparer.Ordinal))
+        ? string.Join(" ", WarningNote.Of(cut.Warnings).Select(n => n.Says).Distinct(StringComparer.Ordinal))
         : null;
 
-    /// <summary>The same in full, for whoever asks what a code means.</summary>
+    /// <summary>The same in the engine's own words, with the numbers and the codes.</summary>
     public string? WarnedInFull => Cut is { Warnings.Count: > 0 } cut
-        ? string.Join(Environment.NewLine + Environment.NewLine, cut.Warnings.Select(w => w.Message))
+        ? WarningNote.InFull(cut.Warnings)
         : null;
 
     /// <summary>What the bar says about where the plane is.</summary>

@@ -83,7 +83,7 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         await results.RefreshAsync(preview: true);
 
         Assert.True(results.Tainted);
-        Assert.Contains("PREVIEW", results.Status, StringComparison.Ordinal);
+        Assert.Contains("a quick look", results.Status, StringComparison.Ordinal);
         Assert.Contains(session.Actions, a => a.Command == $"einzel preview {session.Journal.ModelPath}");
     }
 
@@ -442,7 +442,7 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.False(await results.RefreshAsync(preview: true, stopping: stopping.Token));
         Assert.True(results.Stopped);
         Assert.Contains("the preview was not made", results.Status, StringComparison.Ordinal);
-        Assert.Contains("PREVIEW", results.Status, StringComparison.Ordinal);
+        Assert.Contains("a quick look", results.Status, StringComparison.Ordinal);
         Assert.True(results.Tainted);
     }
 
