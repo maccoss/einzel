@@ -1379,6 +1379,7 @@ public static class StudyCommand
         var variables = StudyBinding.Variables(study);
         var algorithm = StudyBinding.Algorithm(study);
         var sense = StudyBinding.Sense(study, figure);
+        var look = StudyBinding.Look(study);
         var modelText = File.ReadAllText(modelPath);
         var document = ModelJson.Parse(modelText);
 
@@ -1430,12 +1431,12 @@ public static class StudyCommand
                 ObjectiveTolerance = study.ObjectiveTolerance,
                 ObjectiveDimension = figure.Dimension,
                 Seed = study.Seed,
-                Look = study.Look,
+                Look = look,
                 MaxParallelism = study.MaxParallelism,
                 Target = study.Target * figureUnit,
 
                 // Looked over already, a fresh start from the same place would only spend the tries again.
-                Restarts = study.Look > 0 ? 0 : new OptimizationSettings().Restarts,
+                Restarts = look > 0 ? 0 : new OptimizationSettings().Restarts,
             },
             Path.GetDirectoryName(modelPath),
             progress is null

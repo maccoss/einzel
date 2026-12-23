@@ -1323,7 +1323,7 @@ Every place the search tried gave the same figure, so there is no best value to 
 - **Severity:** Qualified
 - **Raised by:** `optimize`
 - **When:** The search looks over the range first, and every place looked at gave what the model's own values give: a transmission of nothing everywhere, or of everything.
-- **What to do:** The model's own value is reported, with the whole range as its interval, and nothing is learned from it. Look at more places (`--look`) if what is wanted is narrow, narrow the range round where the model works, or read another figure.
+- **What to do:** The model's own value is reported, or the end of the range nearest it where it is outside, with the whole range as the interval, and nothing is learned from it. Look at more places (`--look`) if what is wanted is narrow, narrow the range round where the model works, or read another figure.
 - **Source:** `src/Einzel.Sweeps/Optimization.cs`
 
 ### optimizer.optimum-at-bound

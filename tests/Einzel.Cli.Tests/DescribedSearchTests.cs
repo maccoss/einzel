@@ -27,6 +27,36 @@ public sealed class DescribedSearchTests : IDisposable
         return Path.Combine(_root, "models", "reflectron.json");
     }
 
+    /// <summary>A study file asking for fewer than no places to look at is refused at that key, dry run or not, and not as a fault of the program.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStudyThatLooksAtFewerThanNoPlacesIsRefused(bool dry)
+    {
+        Model();
+        var study = Path.Combine(_root, "studies", "looks.json");
+
+        string Asking(int look) => $$"""
+            {
+              "schemaVersion": "0.1",
+              "model": "../models/reflectron.json",
+              "figureOfMerit": "flightTime",
+              "look": {{look}},
+              "variables": [ { "parameter": "turningDepth", "minimum": 45, "maximum": 75, "unit": "mm" } ]
+            }
+            """;
+
+        // The same study with none to look at is one that runs.
+        File.WriteAllText(study, Asking(0));
+        Assert.Equal(0, Program.Main(["optimize", study, "--dry-run"]));
+
+        File.WriteAllText(study, Asking(-1));
+        Assert.Equal(1, Program.Main(dry ? ["optimize", study, "--dry-run"] : ["optimize", study]));
+
+        var refused = Assert.Throws<EinzelException>(() => StudyCommand.Optimize(study, new Einzel.Project.ProjectLayout(_root), dry)).Error;
+        Assert.Equal((ErrorCodes.ValueOutOfBounds, "/look"), (refused.Code, refused.Path));
+    }
+
     /// <summary>
     /// The depth that gives a flight time is found from the time alone, and what the search wrote is a study
     /// that finds it again.

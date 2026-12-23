@@ -1,6 +1,7 @@
 using Einzel.Core.Errors;
 using Einzel.Core.Model;
 using Einzel.Core.Results;
+using Einzel.Core.Units;
 using Einzel.Sweeps;
 
 namespace Einzel.Sweeps.Tests;
@@ -146,6 +147,30 @@ public sealed class OptimizerLookTests
         Assert.Contains(found.Warnings, w => w.Code == "optimizer.no-difference");
         Assert.DoesNotContain(found.Warnings, w => w.Code == "optimizer.flat");
         Assert.Equal((0.0, 10.0), (found.Best["x"].Uncertainty.LowerSi, found.Best["x"].Uncertainty.UpperSi));
+    }
+
+    /// <summary>
+    /// Where the model's own value is outside the range it was not tried and is not what is given, which is the end nearest it;
+    /// and nothing led to that end, so it is not said that the search was stopped there.
+    /// </summary>
+    [Theory]
+    [InlineData(1.0, 4.0, false)]
+    [InlineData(9.0, 6.0, false)]
+    [InlineData(4.0, 4.0, true)]
+    public void ValuesAllAlikeWithTheModelOutsideTheRangeGiveItsNearerEnd(double own, double given, bool inside)
+    {
+        var found = Optimizer.Run(
+            Model(("x", own)),
+            [new DesignVariable("x", Quantity.From(4.0, "1"), Quantity.From(6.0, "1"))],
+            _ => 0.0,
+            ObjectiveSense.Maximize,
+            settings: Looking);
+        var said = Assert.Single(found.Warnings, w => w.Code == "optimizer.no-difference").Message;
+
+        Assert.Equal(given, Of(found.Best["x"]), 1e-9);
+        Assert.Equal(inside, said.Contains("the model's own among them", StringComparison.Ordinal));
+        Assert.Equal(!inside, said.Contains("the end of the range nearest the model's own is reported in x", StringComparison.Ordinal));
+        Assert.DoesNotContain(found.Warnings, w => w.Code == "optimizer.optimum-at-bound");
     }
 
     /// <summary>
