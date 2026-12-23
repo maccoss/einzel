@@ -124,24 +124,77 @@ peak: at 50,000 ions m/z 195 goes from 1.27 to 1.52 ns where the paper's goes fr
 here every ion in the trap has one mass, and the paper says that in a mixture the heavy ions sit outside the
 light ones.
 
-**A mixture spares the light ions, as far as two runs can say.** `mixture.py` puts the three masses in the trap
-together, 50,000 ions of each on 200 trajectories, held 200 us. Two runs, from clouds that start at about their
-swollen size and from clouds at their size with no charge, with different random numbers. Beside them, about as
-much charge of the one mass, from the table above:
+**A mixture gives the light peak its width, and the others part of theirs.** `mixture.py` puts the three masses
+in the trap together on 200 trajectories each, held 200 us, and extracts them. Runs with different
+random numbers, so that each figure is a mean with its standard error (smoothed / middle half, ns, at 1000 V):
 
-| m/z, 1000 V | no charge | 170,000 of its own kind | mixture, warm start | cold start | paper |
+| m/z | no charge | 16,667 of each, 3 runs | 50,000 of each, 6 runs | 85,000 of each, 3 runs | paper |
 | --- | --- | --- | --- | --- | --- |
-| 195 | 1.02 / 1.02 ns | 2.03 / 1.93 | 1.26 / 1.29 | 1.51 / 1.43 | 1.22 |
-| 524 | 1.90 / 2.03 | 2.47 / 2.48 | 1.64 / 1.80 | 2.33 / 2.24 | 2.58 |
-| 1522 | 3.71 / 3.79 | 4.66 / 5.17 | 4.96 / 5.34 | 4.40 / 5.06 | 5.27 |
+| 195 | 1.02 / 1.02 | 1.14 ± 0.11 / 1.15 ± 0.09 | 1.22 ± 0.09 / 1.23 ± 0.05 | 1.47 ± 0.08 / 1.38 ± 0.09 | 1.22 |
+| 524 | 1.90 / 2.03 | 2.16 ± 0.18 / 2.23 ± 0.08 | 2.26 ± 0.06 / 2.24 ± 0.04 | 2.24 ± 0.15 / 2.27 ± 0.11 | 2.58 |
+| 1522 | 3.71 / 3.79 | 4.65 ± 0.55 / 5.20 ± 0.32 | 4.38 ± 0.16 / 4.85 ± 0.18 | 4.73 ± 0.29 / 5.07 ± 0.17 | 5.27 |
 
-The mixture holds 150,000 ions, so it is that column it has to be read against. **What it changes is the light
-peak**, which is 26 to 38 percent narrower than among its own kind; the heavy one is what the same charge of
-its own kind gives, and gains nothing from the others being there. That moves the three toward the paper's
-pattern. The two runs differ by up to 40 percent, at m/z 524, which is more than the
-counting of 200 ions explains comfortably; whether it is that or a cloud not yet settled is not
-established. So it is a direction, and the numbers are not to be quoted against the paper's. The equal
-thirds are a choice, the paper's mixture is not stated for this figure, and the RF trend was not run.
+At 50,000 of each m/z 195 is on the paper's width; m/z 524 is 12 percent under it, and 1522 is 8 to 17. More ions
+widen m/z 195 past it and do not bring the other two up. Against as much charge of its own kind (170,000 ions, the
+table above) m/z 195 is 1.22 where it was 2.03: it lies inside the heavier ions' clouds and is spared. Half of the six
+runs start from clouds at about their swollen size and half from clouds at their size with no charge; m/z
+195 is 1.07 from the first and 1.37 from the second, so 200 us is not quite long enough to forget the start.
+At the cycle's own gas, held 600 us, two runs give 1.38 ± 0.14, 1.87 ± 0.11 and 4.54 ± 0.29.
+
+An earlier version of this page had two runs, 1.26 and 1.51 ns at m/z 195 and 1.64 and 2.33 at 524, and said they
+differed by more than counting 200 ions explains. The six above scatter by 0.1 to 0.3 ns at
+those two masses. The 1.64 is under every one of them and was a low draw.
+
+**With charge the peaks do not narrow as the RF is raised, and the paper's do.** 50,000 of each, four runs at 500
+and at 1750 V; beside them one mass at a time with no charge, 600 ions, at the same gas:
+
+| m/z | | 500 V | 1000 V | 1750 V |
+| --- | --- | --- | --- | --- |
+| 195 | no charge | 1.14 | 1.02 | 0.94 |
+| | mixture | 1.20 ± 0.02 | 1.22 ± 0.09 | **1.93 ± 0.06** |
+| | paper | 1.42 | 1.22 | |
+| 524 | no charge | 2.00 | 1.90 | 1.75 |
+| | mixture | 2.50 ± 0.22 | 2.26 ± 0.06 | 2.47 ± 0.07 |
+| | paper | 3.0 | 2.58 | 2.3 |
+| 1522 | no charge | 5.31 | 3.71 | 3.05 |
+| | mixture | mostly lost | 4.38 ± 0.16 | 4.08 ± 0.18 |
+| | paper | | 5.27 | 4.9 at 2000 V |
+
+**Without charge the held clouds do narrow**, by 11 percent from 500 to 1000 V at m/z 195 where the paper's go by 14, and by
+12 from 500 to 1750 V at m/z 524 where the paper's go by 23: a stronger RF holds a shallower cloud. Charge undoes
+that at m/z 195, the lightest and most tightly held, whose density goes up fastest. Where the widening comes
+from, m/z 195 on its own, 50,000 ions or none, 300 trajectories, one run each (about 0.1 ns at 500 V and 0.2 at 1750, by bootstrap):
+
+| | 500 V | 1750 V |
+| --- | --- | --- |
+| no charge, a swollen cloud extracted at once | 1.47 / 1.43 | 1.03 / 1.10 |
+| charge, the same cloud extracted at once | 1.44 / 1.50 | 1.26 / 1.28 |
+| charge, held 100 us and then extracted | 1.27 / 1.27 | 1.78 / 1.84 |
+| the same on 900 trajectories | 1.16 / 1.24 | 1.83 / 1.78 |
+
+At 1750 V the push on the way out adds about 0.2 ns and the hold another half. **It is not the few trajectories
+standing for many ions**: at 1750 V 100, 300, 600 and 900 of them give 1.84, 1.78, 1.87 and 1.83. **The held cloud is
+hot.** Stopped at the pulse, and again 50 ns later with no pulse, 300 trajectories, along the extraction:
+
+| | depth, rms | temperature |
+| --- | --- | --- |
+| 500 V, no charge | 0.073 mm | 360 K |
+| 500 V, charge | 0.092 | 350 |
+| 1750 V, no charge | 0.031 | 420 |
+| 1750 V, charge | 0.039 | **690** |
+
+Each temperature is good to about 8 percent. A turn-around goes as the square root of the temperature, so 690 K is 1.6 ns at m/z 195, and
+with the 0.2 of the push that is the width. A deeper cloud is not the reason: it would take 0.4 mm. Ions that push on each other
+in a strong RF take energy from it, and the gas here, five times the cycle's, does not carry it off as fast; the
+paper's gas would do so more slowly still.
+
+**And at 500 V charge empties the trap of m/z 1522.** With 50,000 of each held together 11 to 23 of its 200 ions reach the
+detector, most of the rest lost to the Push and the sheets during the hold; on its own with no charge 395 of 600 do, and
+at 1750 V all of them.
+
+So the ions' charge accounts for the size of the paper's peaks at 1000 V, for m/z 195 altogether and for the others in part, and not
+for how they change with RF. One thing that would is a load that falls as the RF is raised, and the paper does
+not give the loads. The equal thirds are a choice too.
 
 Four things to know about all of these runs. The gas is at about 1e-2 mbar, five times the cycle's, so that a cloud
 settles in a tenth of a millisecond, and that alone takes m/z 1522 from 2.75 to 3.71 ns: compare a row with
@@ -167,9 +220,8 @@ temperature and the packet is shorter, 2.40 mm (6 sigma) against 3.95, where the
 shorter trapping electrode. **The peak's width is the same either way**, 1.87 ns against 1.77: motion
 along the trap does not reach the arrival time. That one run says nothing about the other two directions.
 
-**What is open.** Which pulse, and how many ions, Figure 7 was taken at; whether a charged mixture, run with more ions, at the cycle's
-gas and at other RF voltages, makes the paper's peaks grow faster with mass
-than a turn-around and narrow with RF, or something else does; and the field at the ions, which rests on electrode shapes read
+**What is open.** Which pulse, and how many ions, Figure 7 was taken at; what makes the paper's peaks narrow as the RF is
+raised, which these charged clouds do not; and the field at the ions, which rests on electrode shapes read
 off drawings. The losses at low RF are the diaphragm's: 51 of 384 at m/z 524 and 500 V, 49 at m/z 1522 and
 1000 V, against 5 to 8 at the higher voltages.
 
