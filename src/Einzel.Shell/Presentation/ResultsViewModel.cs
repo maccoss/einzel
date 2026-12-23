@@ -48,7 +48,11 @@ public sealed class FigureRow
             + $"at {measured.ConfidenceLevel:P0}");
 
         Evidence = measured.Evidence;
-        Warnings = string.Join(", ", measured.Warnings.Select(w => w.Code));
+        var notes = WarningNote.Of(measured.Warnings).ToList();
+
+        // What qualifies the number, beside it; what is only for the record is in the tip and in the list.
+        Warnings = string.Join(" ", notes.Where(n => !n.ForTheRecord).Select(n => n.Says).Distinct(StringComparer.Ordinal));
+        WarnedInFull = WarningNote.InFull(measured.Warnings);
     }
 
     /// <summary>Its name in the figure-of-merit registry.</summary>
@@ -71,6 +75,9 @@ public sealed class FigureRow
 
     /// <summary>The codes of any warnings on it.</summary>
     public string Warnings { get; }
+
+    /// <summary>Every warning on it in the engine's own words, or null.</summary>
+    public string? WarnedInFull { get; }
 
     /// <summary>Whether there is a measurement here at all.</summary>
     public bool Present { get; }
@@ -129,7 +136,7 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
     public ObservableCollection<object> Rows { get; } = [];
 
     /// <summary>What applies to the results as a whole (GRD-2).</summary>
-    public ObservableCollection<string> Warnings { get; } = [];
+    public ObservableCollection<WarningNote> Warnings { get; } = [];
 
     /// <summary>Whether these numbers are from the preview tier, and so tainted.</summary>
     public bool Tainted
@@ -310,9 +317,9 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
 
         Warnings.Clear();
 
-        foreach (var warning in outcome.Warnings)
+        foreach (var note in WarningNote.Of(outcome.Warnings))
         {
-            Warnings.Add($"{warning.Code}: {warning.Message}");
+            Warnings.Add(note);
         }
 
         Tainted = outcome.Preview;
@@ -320,7 +327,7 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         var reported = outcome.Classes.SelectMany(c => c.Figures).Count(f => f.Measured is not null);
 
         var total = outcome.Classes.Sum(c => c.Figures.Count);
-        var tier = outcome.Preview ? " - PREVIEW TIER, not a run" : string.Empty;
+        var tier = outcome.Preview ? " - a quick look, not a run" : string.Empty;
 
         Status = string.Create(
             CultureInfo.InvariantCulture, $"{reported} of {total} figures reported{tier}");

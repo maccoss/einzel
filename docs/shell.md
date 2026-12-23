@@ -1866,6 +1866,19 @@ in the command layer where each ion is, so both are tested without a window.
 **Checked in a live window** on the rectilinear trap's 2,000 ions: playing, pausing, stepping and running to the
 end. **Not done**: ions of a watched density run, which are none; a trail behind each ion.
 
+### A warning is a sentence, and what to do
+
+A warning was shown by its code - `mesh.not-in-interval` beside a flight time, `spacecharge.ignored` at the
+end of the status line - which is what a script branches on and not what a person asks. The window now says
+"The uncertainty shown leaves out the error from the mesh. Run it again with half the cell size and compare."
+
+- **None is left out.** Each tab lists every warning it did, what is wrong first and what is only for the
+  record last and dimmer. **Details** opens the engine's own message, which has the numbers, with the code.
+- **Beside a figure** are the sentences that qualify it; the rest are in its tip.
+- **The status line** has the first thing that makes a result unreliable, with what to do, and how many more there are.
+- `WarningNote` decides the order and `WarningWords`, in the command layer, has the words, because `einzel
+  report` writes them on its page too. A test holds the table to every warning code there is, both ways.
+
 ### The session moved, and the window stopped going around it
 
 The first Avalonia window called `ViewportCommand` and `OutlineCommand` itself. That drew the

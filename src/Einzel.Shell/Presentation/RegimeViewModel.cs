@@ -81,6 +81,7 @@ public sealed class ExcursionRow
         ArgumentNullException.ThrowIfNull(excursion);
 
         Code = excursion.Code;
+        Says = WarningWords.Of(excursion.Code)?.Text ?? excursion.Message;
         Severity = excursion.Severity;
         Message = excursion.Message;
 
@@ -89,6 +90,9 @@ public sealed class ExcursionRow
             $"{excursion.FromMm:F1} to {excursion.ToMm:F1} mm "
             + $"({excursion.FromUs:F1} to {excursion.ToUs:F1} us)");
     }
+
+    /// <summary>What it means and what to do, in words.</summary>
+    public string Says { get; }
 
     /// <summary>Which REG-2 warning.</summary>
     public string Code { get; }
@@ -149,7 +153,7 @@ public sealed class RegimeViewModel : INotifyPropertyChanged
     public ObservableCollection<ExcursionRow> Excursions { get; } = [];
 
     /// <summary>What applies to the profile as a whole (GRD-2).</summary>
-    public ObservableCollection<string> Warnings { get; } = [];
+    public ObservableCollection<WarningNote> Warnings { get; } = [];
 
     /// <summary>
     /// Whether the last walk was stopped before it had a profile, so the rows are whatever
@@ -274,9 +278,9 @@ public sealed class RegimeViewModel : INotifyPropertyChanged
 
         Warnings.Clear();
 
-        foreach (var warning in profile.Warnings)
+        foreach (var note in WarningNote.Of(profile.Warnings))
         {
-            Warnings.Add($"{warning.Code}: {warning.Message}");
+            Warnings.Add(note);
         }
 
         Status = Describe(profile);

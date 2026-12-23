@@ -101,6 +101,42 @@ public sealed partial class DocumentationWarningCodeTests(ITestOutputHelper outp
             "entries in docs/warning-codes.md for codes no longer in src/:\n  " + string.Join("\n  ", stale));
     }
 
+    /// <summary>
+    /// Every warning there is has its words, and no words are for a code there is not. The errors have none:
+    /// a refusal carries what is wrong and what to do about it itself.
+    /// </summary>
+    [Fact]
+    public void EveryWarningHasPlainWords()
+    {
+        var page = File.ReadAllText(Path.Combine(RepositoryRoot(), "docs", "warning-codes.md"));
+        var entries = Entry().Matches(page);
+        var warnings = new SortedSet<string>(StringComparer.Ordinal);
+
+        for (var k = 0; k < entries.Count; k++)
+        {
+            var body = page[entries[k].Index..(k + 1 < entries.Count ? entries[k + 1].Index : page.Length)];
+
+            if (!body.Contains("**Severity:** Error", StringComparison.Ordinal))
+            {
+                warnings.Add(entries[k].Groups[1].Value);
+            }
+        }
+
+        Assert.True(warnings.Count > 100);
+        Assert.Equal(warnings, new SortedSet<string>(Einzel.Commands.WarningWords.Codes, StringComparer.Ordinal));
+
+        foreach (var code in warnings)
+        {
+            var words = Einzel.Commands.WarningWords.Of(code)!;
+
+            // Whole sentences, short enough to read beside a picture, and with no other code in them to look up.
+            Assert.All(
+                words.Do is { } what ? new[] { words.Says, what } : [words.Says],
+                s => Assert.True(char.IsUpper(s[0]) && s[^1] == '.' && s.Length <= 200, $"{code}: {s}"));
+            Assert.True(!DottedCode().IsMatch($"\"{words.Text}\"") && !Regex.IsMatch(words.Text, "[A-Z]{2,}-[0-9]"), code);
+        }
+    }
+
     /// <summary>The index at the top links every entry, and only entries, by their own anchor.</summary>
     [Fact]
     public void TheIndexLinksEveryEntry()

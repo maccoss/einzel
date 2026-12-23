@@ -422,6 +422,12 @@ public static class ReportPage
             $"<div class=\"wcode\">{Escape(Words(warning.Severity))}"
             + $"<code>{Escape(warning.Code)}</code></div>\n");
 
+        // The sentence for a person first, and then the engine's own with its numbers.
+        if (WarningWords.Of(warning) is { } plain && plain.Says != warning.Message)
+        {
+            page.Append(CultureInfo.InvariantCulture, $"<p class=\"plain\">{Escape(plain.Text)}</p>\n");
+        }
+
         page.Append(CultureInfo.InvariantCulture,
             $"<p>{Escape(warning.Message)}</p>\n</div>\n");
     }
@@ -654,6 +660,7 @@ public static class ReportPage
           border-left:2px solid var(--blue);
         }
         .warning p{margin:0;font-size:14px;color:var(--ink2);max-width:76ch}
+        .warning p.plain{font-weight:600;color:inherit;margin-bottom:4px}
         .warning.qualified{background:var(--tint3);border-left-color:var(--amber)}
         .warning.provenance{background:var(--tint2);border-left-color:var(--plum)}
         .warning.violation{background:var(--tint3);border-left-color:var(--amber)}

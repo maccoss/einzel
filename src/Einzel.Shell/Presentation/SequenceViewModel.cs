@@ -118,7 +118,7 @@ public sealed class SequenceViewModel : INotifyPropertyChanged
     public ObservableCollection<PhaseRow> Phases { get; } = [];
 
     /// <summary>What the reader needs alongside the timeline (GRD-2).</summary>
-    public ObservableCollection<string> Warnings { get; } = [];
+    public ObservableCollection<WarningNote> Warnings { get; } = [];
 
     /// <summary>What the editor is showing.</summary>
     public string Status
@@ -161,9 +161,9 @@ public sealed class SequenceViewModel : INotifyPropertyChanged
 
         Warnings.Clear();
 
-        foreach (var warning in outcome.Warnings)
+        foreach (var note in WarningNote.Of(outcome.Warnings))
         {
-            Warnings.Add($"{warning.Code}: {warning.Message}");
+            Warnings.Add(note);
         }
 
         Status = outcome.Sequenced
