@@ -883,7 +883,9 @@ public static class StudyCommand
 
             // A range somebody typed, to a five-thousandth: finer than they set a voltage.
             ParameterTolerance = 2e-4,
-            ObjectiveTolerance = 1e-4,
+
+            // Between two places a value lies between, each try is far nearer than the last.
+            ObjectiveTolerance = request.Target is null ? 1e-4 : 1e-5,
             Variables =
             [
                 new VariableDocument
@@ -1015,6 +1017,9 @@ public static class StudyCommand
         static StudyDocument ButTheRange(StudyDocument s) => s with
         {
             Scan = null, Ions = 0, MaxParallelism = null, Variables = null, Sense = null, Target = null, Look = 0, MaximumEvaluations = 0,
+
+            // Either of the two this writes, by whether there is a value to come near to.
+            ObjectiveTolerance = s.ObjectiveTolerance is 1e-4 or 1e-5 ? 0.0 : s.ObjectiveTolerance,
         };
 
         if (there is null || ButTheRange(there) != ButTheRange(study) || (there.Scan is null) != (study.Scan is null) || there.Variables?.Count > 1)

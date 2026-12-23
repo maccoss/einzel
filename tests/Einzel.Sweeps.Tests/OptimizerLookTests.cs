@@ -120,6 +120,67 @@ public sealed class OptimizerLookTests
         Assert.Equal(Of(found.Objective), found.History[^1].Objective);
     }
 
+    /// <summary>
+    /// The model's own value working in a window too narrow for the look to find is kept: a stretch that is equally
+    /// bad is not a best one.
+    /// </summary>
+    [Fact]
+    public void AStretchWorseThanTheModelItselfIsNotTheAnswer()
+    {
+        var found = Search(x => x is > 1.2 and < 1.4 ? 0.75 : 0.0, Looking, from: 1.3);
+
+        Assert.Equal(1.3, Of(found.Best["x"]), 0.05);
+        Assert.Equal(0.75, Of(found.Objective));
+        Assert.DoesNotContain(found.Warnings, w => w.Code == "optimizer.flat");
+    }
+
+    /// <summary>Where every value tried is alike there is no best one, which is said, and the model's own is given.</summary>
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(1.0)]
+    public void ValuesAllAlikeHaveNoBest(double everywhere)
+    {
+        var found = Search(_ => everywhere, Looking, from: 3.3);
+
+        Assert.Equal(3.3, Of(found.Best["x"]), 1e-9);
+        Assert.Contains(found.Warnings, w => w.Code == "optimizer.no-difference");
+        Assert.DoesNotContain(found.Warnings, w => w.Code == "optimizer.flat");
+        Assert.Equal((0.0, 10.0), (found.Best["x"].Uncertainty.LowerSi, found.Best["x"].Uncertainty.UpperSi));
+    }
+
+    /// <summary>
+    /// A figure of a few microseconds is come as near to as one of a few units: how small it is in SI does not end the search
+    /// early, and a value inside what was found is not said to be out of reach.
+    /// </summary>
+    [Theory]
+    [InlineData(14e-6)]
+    [InlineData(9e-6)]
+    [InlineData(2e-6)]
+    public void ASmallFigureIsAimedAtAsCloselyAsALargeOne(double target)
+    {
+        // A flight time against an accelerating voltage of a hundredth of the range to all of it.
+        var settings = Looking with { Look = 15, MaximumEvaluations = 60, ParameterTolerance = 2e-4, ObjectiveTolerance = 1e-4, Target = target };
+        var found = Search(x => 5e-6 / Math.Sqrt(0.1 + x), settings, ObjectiveSense.Minimize, from: 5.0);
+
+        Assert.Equal(target, Of(found.Objective), 2e-3 * target);
+        Assert.True(found.Converged, $"{found.Evaluations} tries");
+        Assert.DoesNotContain(found.Warnings, w => w.Code == "optimizer.target-not-reached");
+
+        // Known to lie between two of the places looked at, it takes a handful more to get there.
+        Assert.InRange(found.Evaluations, 17, 30);
+    }
+
+    /// <summary>A figure that jumps past the value asked for is closed in on at the jump, and said not to give it.</summary>
+    [Fact]
+    public void AJumpPastTheTargetIsFound()
+    {
+        var found = Search(x => x < 6.21 ? 1.0 + (0.01 * x) : 3.0, Looking with { Target = 2.0, ParameterTolerance = 1e-4 }, from: 1.0);
+
+        Assert.Equal(6.21, Of(found.Best["x"]), 2e-3);
+        Assert.True(found.Converged, $"{found.Evaluations} tries");
+        Assert.Contains(found.Warnings, w => w.Code == "optimizer.target-not-reached");
+    }
+
     /// <summary>A model that gives nothing where it stands is searched all the same once its range is looked over, and a range with nothing in it is refused.</summary>
     [Fact]
     public void AModelThatDoesNotWorkWhereItStandsIsSearched()
