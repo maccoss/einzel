@@ -79,6 +79,19 @@ public sealed class DescribedSearchTests : IDisposable
         Assert.Contains(PlotCommand.ScansOf(model, new Einzel.Project.ProjectLayout(_root)), p => p == stored);
     }
 
+    /// <summary>A search goes as far as it can or comes near a value, and one asked for both is refused.</summary>
+    [Fact]
+    public void ASenseAndATargetAreTwoGoals()
+    {
+        var refused = Assert.Throws<EinzelException>(() => StudyCommand.Optimize(
+            Model(),
+            new OptimizeRequest("turningDepth", 45.0, 55.0, "flightTime", "maximize", 20.0),
+            new Einzel.Project.ProjectLayout(_root),
+            dryRun: true));
+
+        Assert.Equal("/target", refused.Error.Path);
+    }
+
     /// <summary>What does not describe a search is refused at the flag it was given with.</summary>
     [Theory]
     [InlineData("/args/--figure", "--figure", "noSuch")]
