@@ -57,6 +57,10 @@ public sealed class DescribedSearchTests : IDisposable
         Assert.Equal((from, to), (found.Ranges[parameter].From, found.Ranges[parameter].To));
         Assert.Equal(found.Evaluations, found.Tried.Count);
 
+        // Over the whole range first, from end to end.
+        var looked = found.Tried.Skip(1).Take(OptimizeRequest.UsualLook).Select(t => t.At[parameter]).ToList();
+        Assert.All(looked.Select((at, k) => (at, k)), p => Assert.Equal(from + ((to - from) * p.k / (OptimizeRequest.UsualLook - 1)), p.at, 1e-9));
+
         var study = Path.Combine(_root, "studies", $"reflectron-best-{parameter}-flightTime.json");
         File.Delete(stored);
         Assert.Equal(0, Program.Main(["optimize", study]));
