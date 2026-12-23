@@ -17,6 +17,13 @@ public sealed record FilmRequest(double Speed = 1.0, double? FramesPerSecond = n
 
     /// <summary>The most frames a film has: a minute at the ordinary rate.</summary>
     public const int MostFrames = 1200;
+
+    /// <summary>The most pixels a film has in all its frames: as many frames as there may be, a thousand pixels a side.</summary>
+    /// <remarks>
+    /// Every frame is held until the last is drawn, at a byte a pixel, so this is what a film takes of the computer's memory. A side a
+    /// still may have is 8192 pixels, and an ordinary film at that is ten billion.
+    /// </remarks>
+    public const long MostPixels = MostFrames * 1_000_000L;
 }
 
 /// <summary>What was filmed, beside what every still of the same picture says.</summary>
@@ -40,8 +47,12 @@ internal static class Film
     private const double HeldAtEnd = 1.5;
 
     /// <summary>The instants a film shows, first to last.</summary>
-    /// <exception cref="EinzelException">The speed or the frame rate is not one, or there would be too many frames.</exception>
-    internal static IReadOnlyList<double> Instants(FlightPlayback playback, FilmRequest request)
+    /// <param name="playback">What is played.</param>
+    /// <param name="request">The speed and the frame rate.</param>
+    /// <param name="width">The width, in pixels.</param>
+    /// <param name="height">The height, in pixels.</param>
+    /// <exception cref="EinzelException">The speed or the frame rate is not one, or there would be too many frames, or too much of them.</exception>
+    internal static IReadOnlyList<double> Instants(FlightPlayback playback, FilmRequest request, int width, int height)
     {
         var rate = Rate(playback, request);
 
@@ -72,6 +83,22 @@ internal static class Film
                 "speed",
                 string.Create(CultureInfo.InvariantCulture, $"at that speed the film runs {seconds:G4} s, which is {seconds * Math.Max(rate, 1.0):N0} frames and more than {FilmRequest.MostFrames}"),
                 "play it faster, or with fewer frames a second");
+        }
+
+        var pixels = frames * width * height;
+
+        if (pixels > FilmRequest.MostPixels)
+        {
+            var fits = Math.Sqrt(FilmRequest.MostPixels / pixels);
+
+            throw Refused(
+                "width-px",
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{frames:N0} frames of {width} by {height} pixels are {pixels / 1e9:G3} billion pixels, and a film has at most {FilmRequest.MostPixels / 1e9:G3} billion"),
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"make it {Math.Floor(width * fits):F0} by {Math.Floor(height * fits):F0} or smaller, play it faster, or with fewer frames a second"));
         }
 
         // Each from its own place in the film and not from the one before, and the last at the end.
