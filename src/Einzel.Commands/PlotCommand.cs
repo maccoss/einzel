@@ -103,7 +103,7 @@ public sealed record PlotOutcome
     [
         .. Warnings
             .Where(w => w.Severity is nameof(WarningSeverity.ValidityViolation) or nameof(WarningSeverity.Qualified) && w.Code != PlotCommand.ModelChangedCode)
-            .Select(w => WarningWords.Of(w.Code)?.Text ?? w.Message)
+            .Select(w => WarningWords.Of(w.Code, w.Severity == nameof(WarningSeverity.ValidityViolation))?.Text ?? w.Message)
             .Distinct(StringComparer.Ordinal),
     ];
 

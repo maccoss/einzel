@@ -408,6 +408,70 @@ public sealed class FlightPlaybackTests(ITestOutputHelper output) : IDisposable
         Assert.Throws<EinzelException>(() => StillCommand.Execute(model, project, width: 100, height: 80, dryRun: true, ionsAtUs: end * 1.001));
     }
 
+    /// <summary>
+    /// An ion the calculation gave up on is not in flight after that, and its mark is where it was lost
+    /// track of; one still flying when the time ran out is in flight to the end.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnIonGivenUpOnIsNotInFlight(bool gaveUp)
+    {
+        var scene = ViewportCommand.Execute(Model("--from-example", "free-flight", m =>
+        {
+            m["source"]!["cloud"] = new JsonObject { ["ions"] = 3, ["seed"] = 3, ["birthWindow"] = Of(2.0, "us") };
+        }));
+
+        var whole = scene.Trajectories[1];
+
+        // To half way of a straight flight, which is two points.
+        var stopped = whole with
+        {
+            PointsMm = [whole.PointsMm[0], [.. whole.PointsMm[0].Zip(whole.PointsMm[^1], (a, b) => 0.5 * (a + b))]],
+            EnergyEv = [whole.EnergyEv[0], whole.EnergyEv[0]],
+            TimesUs = [whole.TimesUs[0], 0.5 * (whole.TimesUs[0] + whole.TimesUs[^1])],
+            End = PathEnd.Unfinished,
+            GaveUp = gaveUp,
+        };
+
+        scene = scene with { Trajectories = [scene.Trajectories[0], stopped, scene.Trajectories[2]] };
+
+        var playback = FlightPlayback.Of(scene)!;
+        var (last, after) = (stopped.TimesUs[^1], stopped.TimesUs[^1] + 1.0);
+        var matrix = Framing.Measure(scene, 0.0, 0.0).Matrix(1.0);
+
+        Assert.Contains(playback.Ions(last - 1e-6), i => i.Path == 1);
+        Assert.Equal(!gaveUp, playback.Ions(after).Any(i => i.Path == 1));
+
+        // The other two are still on their way, so any mark there is, is this one's.
+        Assert.Equal(gaveUp, ViewportPicture.StopCrosses(scene, matrix, 400, 400, after).Count > 0);
+    }
+
+    /// <summary>A film too large to hold is refused before it is drawn, with a size that is not.</summary>
+    [Fact]
+    public void AFilmTooLargeIsRefused()
+    {
+        var model = Model("--from-example", "free-flight");
+        var project = new Einzel.Project.ProjectLayout(_root);
+
+        StillOutcome Film(int width, int height, double speed = 1.0) =>
+            StillCommand.Execute(model, project, width: width, height: height, dryRun: true, film: new FilmRequest(speed));
+
+        var refused = Assert.Throws<EinzelException>(() => Film(8192, 8192)).Error;
+
+        output.WriteLine(refused.Constraint + "; " + refused.Suggestion);
+        Assert.Equal("/args/--width-px", refused.Path);
+
+        var fits = refused.Suggestion!.Split(' ');
+        var side = int.Parse(fits[2], System.Globalization.CultureInfo.InvariantCulture);
+
+        Assert.Equal(161, Film(side, side).Film!.Frames);
+        Assert.Throws<EinzelException>(() => Film(side + 20, side + 20));
+
+        // The largest the window saves, at its slowest.
+        Assert.Equal(FilmRequest.MostFrames, Film(960, 960, 0.05).Film!.Frames);
+    }
+
     /// <summary>Every speed the window offers can be filmed: a slow film has fewer frames a second, down to one.</summary>
     [Fact]
     public void ASlowFilmHasFewerFramesASecond()

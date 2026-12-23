@@ -49,6 +49,20 @@ public sealed class WarningNoteTests
         Assert.Equal(3, WarningNote.InFull(Four)!.Split(Environment.NewLine + Environment.NewLine).Length - 1);
     }
 
+    /// <summary>What is said of every run for the record is said otherwise where it makes the result wrong.</summary>
+    [Fact]
+    public void AMeshThatMakesThePushWrongSaysSo()
+    {
+        var record = new WarningNote(new("spacecharge.grid-resolution", "0.92 of the spacing", WarningSeverity.Provenance));
+        var wrong = new WarningNote(new("spacecharge.grid-resolution", "3.7 of the spacing. Try 64 nodes", WarningSeverity.ValidityViolation));
+
+        Assert.Empty(record.Do);
+        Assert.Contains("is wrong", wrong.Says, StringComparison.Ordinal);
+        Assert.Contains("nodes", wrong.Do, StringComparison.Ordinal);
+        Assert.Contains("64 nodes", wrong.Detail, StringComparison.Ordinal);
+        Assert.StartsWith(wrong.Says, WarningNote.Worst([new("spacecharge.grid-resolution", "m", WarningSeverity.ValidityViolation)]), StringComparison.Ordinal);
+    }
+
     /// <summary>A code this build has no words for is said as the engine said it, and one code for two things is two sentences.</summary>
     [Fact]
     public void WhatHasNoWordsKeepsItsOwn()

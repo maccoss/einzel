@@ -10363,6 +10363,11 @@ Two findings from Stage 1 that bear on the spec:
 
   **Found by looking**: the toolbar had grown to two rows with one more button, and fits in one again.
 
+  **A second review found two more.** An ion the calculation gave up on stood still in the picture, counted as in flight, to the
+  end, which is what a trapped ion looks like; it stops where it was lost track of now, with its mark. And a film
+  at the largest size a picture may have would have held ten gigabytes: one of more than 1.2 billion pixels in all its frames
+  is refused, with a size that fits.
+
 - **A warning is a sentence that says what to do, in the window and in the report.** The window showed codes.
   Each of the 158 warnings has a sentence for what it means to the result and, where there is anything to do, one for that
   (`WarningWords`); the engine's message, with its numbers, and the code are behind **Details**. What is
@@ -10370,7 +10375,8 @@ Two findings from Stage 1 that bear on the spec:
   refusal already says what is wrong and what to do.
 
   **One code turned out to be two things.** `TRAJECTORY_INCOMPLETE` is an ion that ended elsewhere, which may be
-  the answer, and a calculation that gave up, which is not one; the words go by its severity. The test that holds the
+  the answer, and a calculation that gave up, which is not one; the words go by its severity. A second review found another: how the
+  mesh for the packet's own charge compares with what it should be was said in the same neutral sentence when it made the result wrong. The test that holds the
   table to the codes reads `docs/warning-codes.md`, which another test already holds to the source.
 
 - **The window finds the best value of a setting, and so does one line.** **Find best**, beside **Scan** and with its boxes:
@@ -10390,6 +10396,9 @@ Two findings from Stage 1 that bear on the spec:
   out of reach, for two reasons: the tolerance on the figure had a floor in SI that a flight time is under at once, and going downhill on a distance stops where
   two places are equally far off on either side. It closes in between the two places the value lies between now, in a few tries where it took thirty. And
   **Use** put a study's volts in a model's kilovolts.
+
+  **A second review found one more.** Asked for a value just under a flat top, it gave the middle of the top and said the value was not to be had: 93 percent
+  transmission is on the slope beside it. Two places with the value between them come before a stretch that is only nearest to it.
 
   Asked for a focus at 100 mm between 250 and 750 V, the shipped lens gives 587.288 V and 99.9998 mm in twenty tries.
   Studies written before this search as they did, bar three things: a best value is in the parameter's own unit and not always

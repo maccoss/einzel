@@ -170,6 +170,21 @@ public sealed class OptimizerLookTests
         Assert.InRange(found.Evaluations, 17, 30);
     }
 
+    /// <summary>A value just under a flat top is on the slope beside it, and not the middle of the top for being nearest.</summary>
+    [Theory]
+    [InlineData(0.93, 4.65, false)]
+    [InlineData(1.0, 7.5, true)]
+    [InlineData(1.2, 7.5, true)]
+    public void AValueJustUnderAFlatTopIsOnTheSlope(double target, double at, bool flat)
+    {
+        var found = Search(x => Math.Min(1.0, x / 5.0), Looking with { Target = target }, from: 9.0);
+
+        // The top is seen from five and one seventh, so its middle is a little past seven and a half.
+        Assert.Equal(at, Of(found.Best["x"]), flat ? 0.4 : 2e-3);
+        Assert.Equal(flat, found.Warnings.Any(w => w.Code == "optimizer.flat"));
+        Assert.Equal(target > 1.0, found.Warnings.Any(w => w.Code == "optimizer.target-not-reached"));
+    }
+
     /// <summary>A figure that jumps past the value asked for is closed in on at the jump, and said not to give it.</summary>
     [Fact]
     public void AJumpPastTheTargetIsFound()
