@@ -248,7 +248,11 @@ public static class StillCommand
             framing = framing.Union(Framing.Around(opened.Corners, angles.Azimuth, angles.Elevation));
         }
 
-        var matrix = framing.Matrix((double)width / height);
+        // The instant and the rate have a strip of their own above the picture: over it, they run
+        // through the top of any instrument that fills the frame.
+        var strip = ionsAtUs is not null || film is not null ? StripFor(width, height) : 0;
+        var scene = height - strip;
+        var matrix = framing.Matrix((double)width / scene);
 
         // Opened toward the viewer, whichever view it is drawn from, unless a side is named: the
         // window keeps the side it first opened toward, and may have been turned round since.
@@ -288,9 +292,9 @@ public static class StillCommand
             ? ScaleIndicator.For(
                 matrix,
                 width,
-                height,
-                ScaleIndicator.TextHeightFor(width, height),
-                tainted ? Rasterizer.HatchHeight(height) : 0.0,
+                scene,
+                ScaleIndicator.TextHeightFor(width, scene),
+                tainted ? Rasterizer.HatchHeight(scene) : 0.0,
                 layers)
             : null;
 
@@ -304,18 +308,18 @@ public static class StillCommand
                 new RasterLighting(ViewportPicture.Brightness, ViewportPicture.LineBrightness),
                 ColorRamp.Ground,
                 width,
-                height,
+                scene,
                 overlay: Overlay(
                     ruler,
-                    ViewportPicture.StopCrosses(outcome, matrix, width, height, at),
-                    at is { } us ? Ions(played!, us, matrix, width, height, rate) : null));
+                    ViewportPicture.StopCrosses(outcome, matrix, width, scene, at),
+                    at is { } us ? Dots(played!, us, matrix, width, scene) : null));
 
             if (tainted)
             {
-                Rasterizer.Hatch(rgb, width, height);
+                Rasterizer.Hatch(rgb, width, scene);
             }
 
-            return rgb;
+            return strip == 0 ? rgb : [.. Strip(played!, at!.Value, rate, width, strip), .. rgb];
         }
 
         if (!dryRun)
@@ -463,8 +467,8 @@ public static class StillCommand
         return playback;
     }
 
-    /// <summary>The ions at an instant, and the instant written in the picture's top left corner.</summary>
-    internal static RasterOverlay Ions(FlightPlayback playback, double atUs, double[] matrix, int width, int height, string? rate = null)
+    /// <summary>The ions at an instant, as disks with a dark rim, over everything.</summary>
+    private static RasterOverlay Dots(FlightPlayback playback, double atUs, double[] matrix, int width, int height)
     {
         var (ir, ig, ib) = ScaleIndicator.Ink;
         var radius = FlightPlayback.DotRadiusPxFor(width, height, playback.Flown);
@@ -478,19 +482,43 @@ public static class StillCommand
             strokes.Add(new OverlayStroke(at, dot.R, dot.G, dot.B, 2.0 * radius * FlightPlayback.DotColored));
         }
 
-        var textHeight = ScaleIndicator.TextHeightFor(width, height);
+        return new RasterOverlay(strokes, [], ScaleIndicator.LineWidthPx);
+    }
 
-        OverlayText Written(string words, double size, double down) => new(
-            words, textHeight + (0.5 * StrokeFont.Width(words, size)), down, size, ir, ig, ib);
+    /// <summary>How many rows above a picture of its ions say when it is and how fast it goes.</summary>
+    /// <remarks>The same for a still, which has no rate, so that a film's frame is the still at its instant.</remarks>
+    internal static int StripFor(int width, int height) =>
+        Math.Min((int)Math.Ceiling(4.0 * ScaleIndicator.TextHeightFor(width, height)), Math.Max(height - 16, 0));
 
-        List<OverlayText> texts = [Written(playback.Clock(atUs), textHeight, 1.5 * textHeight)];
+    /// <summary>The strip: the instant and its phase, and under it what a second of the film shows.</summary>
+    private static byte[] Strip(FlightPlayback playback, double atUs, string? rate, int width, int height)
+    {
+        var (ir, ig, ib) = ScaleIndicator.Ink;
+        var textHeight = height / 4.0;
+
+        // No wider than the picture: a phase is called what its author called it.
+        OverlayText Written(string words, double size, double down)
+        {
+            var fits = Math.Min(size, size * (width - (2.0 * textHeight)) / StrokeFont.Width(words, size));
+
+            return new(words, textHeight + (0.5 * StrokeFont.Width(words, fits)), down, fits, ir, ig, ib);
+        }
+
+        List<OverlayText> texts = [Written(playback.Clock(atUs), textHeight, 1.3 * textHeight)];
 
         if (rate is not null)
         {
-            texts.Add(Written(rate, 0.7 * textHeight, 3.1 * textHeight));
+            texts.Add(Written(rate, 0.7 * textHeight, 2.9 * textHeight));
         }
 
-        return new RasterOverlay(strokes, texts, ScaleIndicator.LineWidthPx);
+        return Rasterizer.Draw(
+            [],
+            [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+            new RasterLighting(ViewportPicture.Brightness, ViewportPicture.LineBrightness),
+            ColorRamp.Ground,
+            width,
+            height,
+            overlay: new RasterOverlay([], texts, ScaleIndicator.LineWidthPx));
     }
 
     private static List<(string Keyword, string Text)> Provenance(
