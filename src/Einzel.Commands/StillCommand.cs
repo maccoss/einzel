@@ -46,6 +46,9 @@ public sealed record StillOutcome
     /// <summary>Whether the conductors were drawn translucent.</summary>
     public required bool SeeThrough { get; init; }
 
+    /// <summary>Whether a flight hidden by metal is drawn through it, as a pale line.</summary>
+    public bool FlightsThroughMetal { get; init; }
+
     /// <summary>Declared electrodes drawn, those hidden left out - not surfaces, of which a board is many.</summary>
     public required int Electrodes { get; init; }
 
@@ -149,6 +152,7 @@ public static class StillCommand
     /// face it first opened toward however the camera turns afterwards, so a picture saved from it
     /// names the face rather than leaving it to this camera.
     /// </param>
+    /// <param name="throughMetal">Whether to draw the part of a flight that metal hides, as a pale line over the metal.</param>
     /// <returns>What was drawn and where it went.</returns>
     /// <exception cref="ArgumentException">The model path is blank, or the view has no such name.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A size is outside 16 to 8192 pixels.</exception>
@@ -169,7 +173,8 @@ public static class StillCommand
         StillCamera? camera = null,
         bool? cutKeepsPositive = null,
         bool cutByStrength = false,
-        bool? cutLinesPositive = null)
+        bool? cutLinesPositive = null,
+        bool throughMetal = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(project);
@@ -226,13 +231,15 @@ public static class StillCommand
             opened = opened with { LinesOnPositive = lines };
         }
         var layers = ViewportPicture.Compose(
-            outcome, seeThrough ? ViewportPicture.SeeThroughOpacity : 1.0, hidden, opened);
+            outcome, seeThrough ? ViewportPicture.SeeThroughOpacity : 1.0, hidden, opened, throughMetal: throughMetal);
 
         if (opened is not null)
         {
             outcome = outcome with { Warnings = [.. outcome.Warnings, .. opened.Warnings] };
         }
 
+        // Drawn, and so said on the file, only where metal is solid enough to hide a flight.
+        var through = throughMetal && !seeThrough;
         var tainted = outcome.Warnings.Any(w => w.Severity == WarningSeverity.ValidityViolation);
 
         // Sized from the same matrix the picture is drawn with, and kept above the hatched
@@ -264,7 +271,7 @@ public static class StillCommand
         if (!dryRun)
         {
             ArtifactFiles.Write(outFlag, path, PngWriter.Write(rgb, width, height, Provenance(
-                absolute, hash, view, angles, width, height, seeThrough, outcome, ruler, hidden, opened, camera)), absolute);
+                absolute, hash, view, angles, width, height, seeThrough, through, outcome, ruler, hidden, opened, camera)), absolute);
         }
 
         return new StillOutcome
@@ -281,6 +288,7 @@ public static class StillCommand
             CutColor = opened is null ? null : opened.ByStrength ? "field" : "potential",
             CutLines = opened is null ? null : opened.LinesOnPositive ? "positive" : "negative",
             SeeThrough = seeThrough,
+            FlightsThroughMetal = through,
             Electrodes = ViewportPicture.Shown(outcome, hidden).Select(c => c.Name).Distinct(StringComparer.Ordinal).Count(),
             Holdings = ViewportElectrodes.Of(outcome),
             Hidden = [.. hidden.Order(StringComparer.Ordinal)],
@@ -331,7 +339,8 @@ public static class StillCommand
             layer.Alpha,
             layer.WritesDepth,
             layer.DepthBias,
-            layer.Name);
+            layer.Name,
+            layer.Behind);
 
     /// <summary>The marks where flights stopped and the scale indicator, as the rasterizer draws them: strokes in pixels.</summary>
     /// <remarks>
@@ -368,6 +377,7 @@ public static class StillCommand
         int width,
         int height,
         bool seeThrough,
+        bool through,
         ViewportOutcome outcome,
         ScaleIndicator? ruler,
         IReadOnlySet<string> hidden,
@@ -383,6 +393,12 @@ public static class StillCommand
                 CultureInfo.InvariantCulture,
                 $"einzel render still, view {view} (azimuth {angles.Azimuth:G}, elevation {angles.Elevation:G}), {width} by {height} px, orthographic; {outcome.ElectrodeCount()} electrodes{(seeThrough ? " drawn translucent" : string.Empty)}, {outcome.Equipotentials.Count} equipotential levels, {outcome.Trajectories.Count} trajectories, {outcome.Density.Count} density contours")),
         };
+
+        // A pale line over an electrode is not on it: somebody handed the file is told.
+        if (through)
+        {
+            text.Add(("Flights", "the pale lines are flights behind the metal they are drawn over"));
+        }
 
         // The camera in the words that draw it again.
         if (camera is not null)

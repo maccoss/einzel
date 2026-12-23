@@ -144,7 +144,14 @@
         <Button x:Name="SavePicture" Content="Save picture..." MinWidth="110"
                 ToolTip.Tip="Write the picture as it is on the screen to a PNG (einzel render still --camera). The journal records the command that draws it again." />
         <Border Width="1" Background="#3A3A3A" />
-        <ToggleButton x:Name="Transparent" Content="See through metal" MinWidth="150" />
+        <!--
+          On from the start: an instrument is metal round a beam, so a solid picture of one shows
+          no ions at all, and the ions are what somebody opened it to see.
+        -->
+        <ToggleButton x:Name="ThroughMetal" Content="Show hidden ions" MinWidth="122" IsChecked="True"
+                      ToolTip.Tip="Draw the part of each flight that is behind metal as a pale line over it" />
+        <ToggleButton x:Name="Transparent" Content="See through metal" MinWidth="130"
+                      ToolTip.Tip="Draw the metal translucent" />
         <ToggleButton x:Name="CutOpen" Content="Cut" MinWidth="52"
                       ToolTip.Tip="Cut the instrument open on a plane and color the plane by the potential there" />
         <Border Width="1" Background="#3A3A3A" />
@@ -338,6 +345,13 @@
       <DockPanel x:Name="StopKeyBar" DockPanel.Dock="Bottom" Margin="10,0,10,4" IsVisible="False">
         <TextBlock DockPanel.Dock="Left" Width="78" Text="flights end" FontSize="11"
                    Foreground="#707880" VerticalAlignment="Center" />
+        <!-- Only while such lines are drawn: which, a line over an electrode does not say for itself. -->
+        <StackPanel x:Name="BehindMetalKey" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="5" IsVisible="False">
+          <Border Background="#808890" Width="22" Height="10" VerticalAlignment="Center">
+            <Border x:Name="BehindMetalSwatch" Height="2" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Text="behind metal" FontSize="11" Foreground="#303840" VerticalAlignment="Center" />
+        </StackPanel>
         <ItemsControl x:Name="StopKey">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -378,6 +392,55 @@
 
       <Grid>
         <Panel x:Name="ViewportHost" />
+
+        <!-- What a window with no model open offers, in place of a blank page. -->
+        <Border x:Name="StartPanel" IsVisible="False" Background="White">
+          <ScrollViewer>
+            <StackPanel Margin="32,26" Spacing="10" MaxWidth="760">
+              <TextBlock Text="Open a model, or start from an instrument" FontSize="21" FontWeight="SemiBold" Foreground="#202830" />
+              <Button x:Name="StartOpen" Content="Open a model..." Margin="0,2,0,6" />
+
+              <StackPanel x:Name="StartRecentPart" Spacing="6">
+                <TextBlock Text="Opened lately" FontSize="14" FontWeight="SemiBold" Foreground="#303840" />
+                <ItemsControl x:Name="StartRecent">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="presentation:StartEntry">
+                  <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" VerticalContentAlignment="Top"
+                          Margin="0,0,0,6" Background="#F1F4F7" Padding="12,9">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="#202830" />
+                      <TextBlock Text="{Binding What}" FontSize="11" Foreground="#505860" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <TextBlock Text="Start from an instrument" FontSize="14" FontWeight="SemiBold" Foreground="#303840" Margin="0,6,0,0" />
+              <TextBlock Text="Each is a complete working model. You choose where to save your copy, and can then change any of its settings."
+                         FontSize="12" Foreground="#505860" TextWrapping="Wrap" />
+              <ItemsControl x:Name="StartInstruments">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <UniformGrid Columns="2" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="presentation:StartEntry">
+                  <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" VerticalContentAlignment="Top"
+                          Margin="0,0,8,8" VerticalAlignment="Stretch" Background="#F1F4F7" Padding="12,9">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="#202830" />
+                      <TextBlock Text="{Binding What}" FontSize="11" Foreground="#505860" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
 
         <!--
           The electrode clicked: its name, what it holds, and the way to take it out of the

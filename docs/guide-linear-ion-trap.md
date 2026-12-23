@@ -21,10 +21,8 @@ gets the room.
 
 Install it as [Installing Einzel](install.md) describes - on Windows, run
 `MacCossLab.Einzel-stable-Setup.exe` from a release - and start **Einzel** from the Start menu
-or the desktop. The window opens empty, and its bottom line says what to do:
-
-> No model open. Open... chooses a model document; New... starts one from a shipped device
-> template or example.
+or the desktop. With no model open the window offers the models you opened last and an instrument
+of each kind that ships with Einzel, with a sentence on what each is.
 
 Make a folder for your work first, anywhere you like - `Documents\my-trap`, say. A model is a
 file, and the results of runs are written into a `results` folder beside it, so a folder per
@@ -33,7 +31,8 @@ usual layout; the window does not need it.)
 
 ## 2. Start from the template
 
-Press **New...**, then **From template**, and pick **linear-ion-trap-3d**. A save dialog asks
+Choose **linear ion trap 3d** (once a model is open, the same list is under **New...**, then **From
+template**). A save dialog asks
 where to put the new model: put it in your folder, as `linear-ion-trap-3d.json`. That file is the
 whole model. It is ordinary JSON you can read, keep in git and send to someone; the window and
 the command line read the same file.
@@ -94,7 +93,8 @@ How to read the picture:
   the length scale, and stays true when you zoom.
 
 **Press See through metal.** The trap is inside its own end lenses and housing, so with solid
-metal you see the outside of it. With the metal translucent you see the rods, the field and the
+metal you see the outside of it, and the ion as a pale line where metal is in front of it (**Show
+hidden ions** turns that off). With the metal translucent you see the rods, the field and the
 ion:
 
 ![The same view, seeing through the metal](figures/guide-lit-iso-see-through.png)

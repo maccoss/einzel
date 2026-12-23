@@ -64,7 +64,11 @@ public sealed record PictureLayer(
     IReadOnlyList<PictureLine> Lines,
     double Alpha,
     bool WritesDepth,
-    double DepthBias = 0.0);
+    double DepthBias = 0.0)
+{
+    /// <summary>Whether the layer is drawn only where one listed before it is in front of it.</summary>
+    public bool Behind { get; init; }
+}
 
 /// <summary>One color scale, as the picture actually draws it.</summary>
 /// <param name="Quantity">What the colors mean: <c>energy</c> or <c>potential</c>.</param>
@@ -163,6 +167,14 @@ public static class ViewportPicture
 
     /// <summary>How opaque the conductors are when a reader asks to see through them.</summary>
     public const double SeeThroughOpacity = 0.35;
+
+    /// <summary>The color of a flight where metal hides it: pale, over electrodes that are red, blue and gray.</summary>
+    /// <remarks>
+    /// One color and not the flight's own. The energy ramp is dark, chosen against a white
+    /// ground, and disappears on dark metal; and a line that is not where it looks to be has
+    /// to look different from one that is.
+    /// </remarks>
+    public static readonly (double R, double G, double B) ThroughMetal = (1.0, 0.95, 0.55);
 
     /// <summary>How opaque the density shells are.</summary>
     /// <remarks>
@@ -307,6 +319,7 @@ public static class ViewportPicture
     /// The electrode a person clicked, or null. The others are drawn faded toward the background and
     /// a box is drawn round it, so its own colors - which stand for its potential - are not changed.
     /// </param>
+    /// <param name="throughMetal">Whether to draw the part of a flight that metal hides, as a pale line over the metal.</param>
     /// <returns>
     /// The field, the paths, the marks, the rims of open ends, the box round the selected electrode,
     /// the cutting plane, the conductors and the density, as layers.
@@ -335,7 +348,8 @@ public static class ViewportPicture
         double conductorOpacity = 1.0,
         IReadOnlySet<string>? hidden = null,
         ViewportCut? cut = null,
-        ElectrodeHolding? selected = null)
+        ElectrodeHolding? selected = null,
+        bool throughMetal = false)
     {
         ArgumentNullException.ThrowIfNull(outcome);
 
@@ -355,20 +369,32 @@ public static class ViewportPicture
             ends = CuttingPlane.Lifted(cut, ends, lift);
         }
 
+        var field = new PictureLayer(
+            "field", [], cut is null ? Field(outcome) : CuttingPlane.Equipotentials(cut, span, LineReach(outcome, span), knee), 1.0, WritesDepth: true);
+        var flights = new PictureLayer("paths", [], paths, 1.0, WritesDepth: true);
+        var marks = new PictureLayer("ends", [], ends, 1.0, WritesDepth: true);
+        var box = new PictureLayer("selection", [], Selection(outcome, hidden, selected), 1.0, WritesDepth: true);
+        var outlines = new PictureLayer("rims", [], cut is null ? rims : CuttingPlane.Clip(cut, rims), 1.0, WritesDepth: true);
+        var plane = new PictureLayer("cut", cut is null ? [] : CuttingPlane.Meshes(cut, hidden, span, knee), [], 1.0, WritesDepth: true);
+        var metal = new PictureLayer("conductors", Conductors(outcome, hidden, cut, selected), [], opacity, WritesDepth: opacity >= 1.0);
+        var density = new PictureLayer("density", Density(outcome), [], DensityOpacity, WritesDepth: false);
+
         // In the rasterizer's pass order, so the window - which draws its layers in list order -
         // draws them as the still does: one rule, not two that happen to agree today.
-        return InDrawOrder(
-        [
-            new PictureLayer(
-                "field", [], cut is null ? Field(outcome) : CuttingPlane.Equipotentials(cut, span, LineReach(outcome, span), knee), 1.0, WritesDepth: true),
-            new PictureLayer("paths", [], paths, 1.0, WritesDepth: true),
-            new PictureLayer("ends", [], ends, 1.0, WritesDepth: true),
-            new PictureLayer("selection", [], Selection(outcome, hidden, selected), 1.0, WritesDepth: true),
-            new PictureLayer("rims", [], cut is null ? rims : CuttingPlane.Clip(cut, rims), 1.0, WritesDepth: true),
-            new PictureLayer("cut", cut is null ? [] : CuttingPlane.Meshes(cut, hidden, span, knee), [], 1.0, WritesDepth: true),
-            new PictureLayer("conductors", Conductors(outcome, hidden, cut, selected), [], opacity, WritesDepth: opacity >= 1.0),
-            new PictureLayer("density", Density(outcome), [], DensityOpacity, WritesDepth: false),
-        ]);
+        if (!throughMetal)
+        {
+            return InDrawOrder([field, flights, marks, box, outlines, plane, metal, density]);
+        }
+
+        // The metal first, then what it hides, then everything else over both. Hidden by the
+        // metal and by nothing else: listed after the flights, one flight passing behind another
+        // would be drawn as though metal were in the way. Metal that is seen through writes no
+        // depth and so hides nothing, and this layer then draws nothing.
+        var (r, g, b) = ThroughMetal;
+        var behind = new PictureLayer(
+            "through", [], [.. paths.Select(l => new PictureLine(l.PointsMm, r, g, b))], 1.0, WritesDepth: false) { Behind = true };
+
+        return InDrawOrder([outlines, metal, behind, plane, field, flights, marks, box, density]);
     }
 
     /// <summary>Layers in the order a still draws them (<see cref="Rasterizer.DrawOrder{T}"/>).</summary>

@@ -1761,6 +1761,29 @@ empty journal, and its results began with three rows saying what the run had not
 - **The controls on the white side use the light theme.** The cutting plane's chooser wrote in
   white on pale gray.
 
+### The ions are on show when a model opens, and there is somewhere to start
+
+**An instrument is metal round a beam**, so a solid picture of one shows no ions, and opening the
+einzel lens showed three tubes. The part of a flight that metal hides is drawn as a pale line over
+the metal, from the start (`ViewportPicture.ThroughMetal`; **Show hidden ions** turns it off, and
+a key under the picture says what the line is). One pale color and not the flight's own: the
+energy ramp is dark, and disappears on dark metal, and a line that is not where it looks to be has
+to look different from one that is. It is a layer drawn only where one listed before it is in
+front (`PictureLayer.Behind`), and it is listed straight after the metal, so that a flight
+passing behind another is not taken for one behind metal. `render still --through-metal` draws the
+same; without the flag a still is what it was, to the byte.
+
+**See through metal was washed out, in the window only.** Translucent metal was blended into the
+frame's own opacity as well as its color, the window then blended the frame over its white page,
+and grounded tubes all but vanished. A still has nothing behind it and was right, which is how the
+two pictures of one composition came to differ. Nothing in the tests can see this: it is the
+window's GL state, looked at in a live window before and after.
+
+**With no model open the window is a start page** (`StartPage`): the models opened last
+(`RecentModels`, six, in a text file in the person's local application data; one that cannot be read
+or written is an empty one) and every shipped template with its first sentence. It was a blank
+white page over a line of small print.
+
 ### The session moved, and the window stopped going around it
 
 The first Avalonia window called `ViewportCommand` and `OutlineCommand` itself. That drew the

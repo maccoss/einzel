@@ -686,7 +686,7 @@ correctly empty of metal. The plane is moved with a render spec's `plane` block.
 ## `render still` - the viewport's picture, as a PNG
 
 ```bash
-einzel render still models/mirror.json --view iso --width-px 1600 --height-px 1000 [--see-through] [--hide <electrode>]... [--cut xy|xz|yz [--offset-mm d] [--cut-keeps positive|negative] [--cut-lines positive|negative] [--cut-color potential|field]] [--no-scale] [--out f.png] [--json]
+einzel render still models/mirror.json --view iso --width-px 1600 --height-px 1000 [--see-through] [--through-metal] [--hide <electrode>]... [--cut xy|xz|yz [--offset-mm d] [--cut-keeps positive|negative] [--cut-lines positive|negative] [--cut-color potential|field]] [--no-scale] [--out f.png] [--json]
 einzel render still models/mirror.json --camera -32,24,48,0,0,30,20 [...]
 ```
 

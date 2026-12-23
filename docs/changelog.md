@@ -10249,3 +10249,18 @@ Two findings from Stage 1 that bear on the spec:
   Thirteen deliberate breaks, **five of them not caught at first**: a cross-section's drawn depth
   counted as its length (the trap in the test is not drawn deep enough to matter; the test
   stretches it), and four about units and the order of results, which had no test.
+
+- **A model opens with its ions on show, and a window with none is a start page.** An instrument is
+  metal round a beam, so the picture of a lens was three tubes and no ion until somebody cut it. The
+  part of a flight that metal hides is a pale line over the metal now, on from the start in the
+  window and `--through-metal` on a still. It is a layer the rasterizer and the window draw only
+  behind what is listed before it, listed straight after the metal so that one flight behind
+  another is not drawn as hidden.
+
+  **Found by comparing the window with a still of the same scene**: see-through metal was nearly
+  white in the window and right in the file. The window blended the frame's own opacity along with
+  its color and then blended the frame over its page. No test can reach that; it was looked at
+  before and after.
+
+  `HiddenFlightTests` (seven cases), `StartPageTests` (seven). Fourteen deliberate breaks, each
+  failing a test.

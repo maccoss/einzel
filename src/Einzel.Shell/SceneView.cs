@@ -63,7 +63,7 @@ public sealed class SceneView : OpenGlControlBase
     }
     """;
 
-    private readonly List<(List<Mesh> Meshes, List<Line> Lines)> _uploaded = [];
+    private readonly Dictionary<string, (List<Mesh> Meshes, List<Line> Lines)> _uploaded = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
 
     private IReadOnlyList<PictureLayer> _picture = [];
@@ -174,7 +174,7 @@ public sealed class SceneView : OpenGlControlBase
 
             if (Scene is { } scene)
             {
-                var recomposed = ViewportPicture.Compose(scene, value, _hidden, _cut, _selected);
+                var recomposed = ViewportPicture.Compose(scene, value, _hidden, _cut, _selected, _throughMetal);
 
                 // The density may have moved on since the scene was measured, and it is the
                 // one layer a watch replaces - so it is carried over rather than reset.
@@ -204,6 +204,20 @@ public sealed class SceneView : OpenGlControlBase
             ArgumentNullException.ThrowIfNull(value);
 
             _hidden = value;
+            _metalChanged = true;
+            RequestNextFrameRendering();
+        }
+    }
+
+    private volatile bool _throughMetal;
+
+    /// <summary>Whether the part of a flight that metal hides is drawn, as a pale line over the metal.</summary>
+    public bool FlightsThroughMetal
+    {
+        get => _throughMetal;
+        set
+        {
+            _throughMetal = value;
             _metalChanged = true;
             RequestNextFrameRendering();
         }
@@ -430,14 +444,14 @@ public sealed class SceneView : OpenGlControlBase
             return;
         }
 
-        _picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden, _cut, _selected);
+        _picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden, _cut, _selected, _throughMetal);
         _drawnHidden = _hidden;
         _drawnCut = _cut;
         _metalChanged = false;
 
         foreach (var layer in _picture)
         {
-            _uploaded.Add(Upload(_gl, layer));
+            _uploaded[layer.Name] = Upload(_gl, layer);
         }
 
         _camera = new ViewportCamera(scene, _view);
@@ -519,9 +533,12 @@ public sealed class SceneView : OpenGlControlBase
 
         var picture = _picture;
 
-        for (var i = 0; i < picture.Count && i < _uploaded.Count; i++)
+        foreach (var layer in picture)
         {
-            Draw(api, picture[i], _uploaded[i]);
+            if (_uploaded.TryGetValue(layer.Name, out var uploaded))
+            {
+                Draw(api, layer, uploaded);
+            }
         }
     }
 
@@ -533,7 +550,7 @@ public sealed class SceneView : OpenGlControlBase
             return;
         }
 
-        foreach (var layer in _uploaded)
+        foreach (var layer in _uploaded.Values)
         {
             Release(api, layer);
         }
@@ -628,7 +645,7 @@ public sealed class SceneView : OpenGlControlBase
     /// <summary>Releases everything uploaded and uploads a new scene in its place.</summary>
     private void Rebuild(GL api, ViewportOutcome scene)
     {
-        foreach (var layer in _uploaded)
+        foreach (var layer in _uploaded.Values)
         {
             Release(api, layer);
         }
@@ -637,11 +654,11 @@ public sealed class SceneView : OpenGlControlBase
 
         _scene = scene;
 
-        var picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden, _cut, _selected);
+        var picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden, _cut, _selected, _throughMetal);
 
         foreach (var layer in picture)
         {
-            _uploaded.Add(Upload(api, layer));
+            _uploaded[layer.Name] = Upload(api, layer);
         }
 
         _picture = picture;
@@ -684,20 +701,22 @@ public sealed class SceneView : OpenGlControlBase
 
         var hidden = _hidden;
         var cut = _cut;
-        var composed = ViewportPicture.Compose(scene, ConductorOpacity, hidden, cut, _selected);
-        var picture = _picture.ToArray();
+        var composed = ViewportPicture.Compose(scene, ConductorOpacity, hidden, cut, _selected, _throughMetal);
+        var live = Find(_picture, "density");
 
-        for (var i = 0; i < picture.Length && i < _uploaded.Count; i++)
+        // All but the density, which a watch may have moved on since the scene was measured. The
+        // order is the new composition's: showing flights through the metal draws the metal first.
+        foreach (var layer in composed.Where(l => l.Name != "density" || live is null))
         {
-            if (picture[i].Name is "field" or "paths" or "ends" or "rims" or "selection" or "cut" or "conductors" && Find(composed, picture[i].Name) is { } layer)
+            if (_uploaded.TryGetValue(layer.Name, out var old))
             {
-                Release(api, _uploaded[i]);
-                _uploaded[i] = Upload(api, layer);
-                picture[i] = layer;
+                Release(api, old);
             }
+
+            _uploaded[layer.Name] = Upload(api, layer);
         }
 
-        _picture = picture;
+        _picture = [.. composed.Select(layer => layer.Name == "density" && live is not null ? live : layer)];
         _drawnHidden = hidden;
         _drawnCut = cut;
 
@@ -723,13 +742,13 @@ public sealed class SceneView : OpenGlControlBase
         var density = ViewportPicture.DensityLayer(frame);
         var index = _picture.ToList().FindIndex(layer => layer.Name == "density");
 
-        if (index < 0 || index >= _uploaded.Count)
+        if (index < 0 || !_uploaded.TryGetValue(density.Name, out var old))
         {
             return;
         }
 
-        Release(api, _uploaded[index]);
-        _uploaded[index] = Upload(api, density);
+        Release(api, old);
+        _uploaded[density.Name] = Upload(api, density);
 
         var layers = _picture.ToArray();
         layers[index] = density;
@@ -759,12 +778,23 @@ public sealed class SceneView : OpenGlControlBase
         if (translucent)
         {
             api.Enable(EnableCap.Blend);
-            api.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
+
+            // The color is blended and the frame's own opacity is not. Blended alike, translucent
+            // metal left the frame part transparent, the window then blended it over the white
+            // page a second time, and seen-through grounded metal all but disappeared - in the
+            // window only, since a still has nothing behind it.
+            api.BlendFuncSeparate(
+                BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha, BlendingFactor.Zero, BlendingFactor.One);
         }
 
         if (!layer.WritesDepth)
         {
             api.DepthMask(false);
+        }
+
+        if (layer.Behind)
+        {
+            api.DepthFunc(DepthFunction.Greater);
         }
 
         api.Uniform1(_alphaLocation, (float)layer.Alpha);
@@ -783,6 +813,11 @@ public sealed class SceneView : OpenGlControlBase
             api.VertexAttrib3(ColorAttribute, 1f, 1f, 1f);
             api.BindVertexArray(mesh.Vao);
             api.DrawElements(PrimitiveType.Triangles, (uint)mesh.Count, DrawElementsType.UnsignedInt, null);
+        }
+
+        if (layer.Behind)
+        {
+            api.DepthFunc(DepthFunction.Less);
         }
 
         if (!layer.WritesDepth)

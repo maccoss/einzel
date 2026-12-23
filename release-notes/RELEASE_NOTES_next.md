@@ -48,7 +48,14 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   Ctrl+Z. **Side**, **Top** and **End** follow the way the instrument runs, so Side always shows its
   length.
 
+- A model opens with its ions on show: the part of a flight behind metal is drawn as a pale line over
+  it. **Show hidden ions** turns it off, and `einzel render still --through-metal` draws the same.
+- With no model open, the window offers the models opened last and every shipped instrument to start
+  from.
+
 ## Bug Fixes
+- **See through metal** in the window is as clear as in a saved picture. Grounded electrodes had all
+  but vanished.
 - The 3D and Top views look down on the instrument. They looked up at it from underneath, in the
   window and in `einzel render still --view iso` and `top`.
 - The cutting plane's chooser can be read. It was white on pale gray.

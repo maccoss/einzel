@@ -3187,7 +3187,7 @@ public static class Program
             Console.Error.WriteLine(
                 "       [--camera az,el,x,y,z,half-width,half-height]");
             Console.Error.WriteLine(
-                "       [--width-px N] [--height-px N] [--see-through] [--hide <electrode>]...");
+                "       [--width-px N] [--height-px N] [--see-through] [--through-metal] [--hide <electrode>]...");
             Console.Error.WriteLine(
                 "       [--cut xy|xz|yz [--offset-mm d] [--cut-keeps positive|negative] [--cut-lines positive|negative] [--cut-color potential|field]]");
             Console.Error.WriteLine(
@@ -3283,7 +3283,8 @@ public static class Program
             camera: camera,
             cutKeepsPositive: keeps is null ? null : keeps == "positive",
             cutByStrength: colored == "field",
-            cutLinesPositive: lines is null ? null : lines == "positive");
+            cutLinesPositive: lines is null ? null : lines == "positive",
+            throughMetal: options.Has("through-metal"));
 
         if (options.Has("json"))
         {
@@ -3296,6 +3297,7 @@ public static class Program
             $"{outcome.Width} by {outcome.Height} px, "
             + (outcome.Camera is null ? $"{outcome.View} view" : "from the camera given")
             + (outcome.SeeThrough ? ", conductors translucent" : string.Empty)
+            + (outcome.FlightsThroughMetal ? ", flights behind metal drawn pale" : string.Empty)
             + $"; {outcome.Electrodes} electrodes, {outcome.FieldLevels} equipotential levels, "
             + $"{outcome.Trajectories} trajectories, {outcome.DensityShells} density contours"
             + (outcome.ScaleMm is { } arm
