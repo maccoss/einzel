@@ -10375,6 +10375,7 @@ Two findings from Stage 1 that bear on the spec:
   refusal already says what is wrong and what to do.
 
   **One code turned out to be two things.** `TRAJECTORY_INCOMPLETE` is an ion that ended elsewhere, which may be
-  the answer, and a calculation that gave up, which is not one; the words go by its severity. The test that holds the
+  the answer, and a calculation that gave up, which is not one; the words go by its severity. A second review found another: how the
+  mesh for the packet's own charge compares with what it should be was said in the same neutral sentence when it made the result wrong. The test that holds the
   table to the codes reads `docs/warning-codes.md`, which another test already holds to the source.
 

@@ -35,6 +35,25 @@ public static class WarningWords
     /// <returns>The words, or null for a code with none, which is one this build does not raise.</returns>
     public static PlainWarning? Of(string code) => Table.GetValueOrDefault(code);
 
+    /// <summary>The words for a code, by whether it is said of a result that is wrong or only for the record.</summary>
+    /// <param name="code">The code.</param>
+    /// <param name="wrong">Whether it is a violation of the model's validity.</param>
+    /// <returns>The words, or null for a code with none.</returns>
+    /// <remarks>
+    /// Two codes are both: an ion that ended elsewhere and a calculation that gave up on it, and how the mesh
+    /// for the packet's charge compares with what it should be, which is said whether or not it is wrong.
+    /// </remarks>
+    public static PlainWarning? Of(string code, bool wrong) => (code, wrong) switch
+    {
+        ("TRAJECTORY_INCOMPLETE", true) => new(
+            "The calculation gave up before the ion's flight was finished, so where and when it ended mean nothing.",
+            "Look for a very sharp field change where it stopped, or use a finer mesh."),
+        ("spacecharge.grid-resolution", true) => new(
+            "The mesh for the packet's own charge is too coarse or too fine, so the push between the ions is wrong.",
+            "Use the number of nodes that the details give, or more ions."),
+        _ => Of(code),
+    };
+
     /// <summary>The words for a warning, its own message where there are none.</summary>
     /// <param name="warning">The warning.</param>
     /// <returns>The words.</returns>
@@ -42,10 +61,7 @@ public static class WarningWords
     {
         ArgumentNullException.ThrowIfNull(warning);
 
-        // One code for two things: an ion that ended elsewhere, and a calculation that gave up on it.
-        return warning is { Code: "TRAJECTORY_INCOMPLETE", Severity: WarningSeverity.ValidityViolation }
-            ? new("The calculation gave up before the ion's flight was finished, so where and when it ended mean nothing.", "Look for a very sharp field change where it stopped, or use a finer mesh.")
-            : Of(warning.Code) ?? new PlainWarning(warning.Message);
+        return Of(warning.Code, warning.Severity == WarningSeverity.ValidityViolation) ?? new PlainWarning(warning.Message);
     }
 
     /// <summary>Every code that has words.</summary>
