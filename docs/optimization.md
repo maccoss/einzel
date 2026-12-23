@@ -150,10 +150,13 @@ einzel optimize models/lens.json --parameter centerPotential --from 300 --to 800
 ```
 
 - **`target`** is a value to come near to, in the figure's unit, in place of a sense: the voltage that
-  focuses at 100 mm, the length that takes 20 us. `optimizer.target-not-reached` says when nothing in the range does.
+  focuses at 100 mm, the length that takes 20 us. Where it lies between two neighboring places looked at, the
+  search closes in between those two, in a handful of tries: going downhill on the distance stops where two places are equally
+  far off on either side. `optimizer.target-not-reached` says when nothing tried gives it.
 - **A flat top gives its middle.** Over a range of voltages that all transmit everything, the first of several equal
   places is the edge of the range that works. Where neighboring places are equally good the middle of the
-  longest run of them is given, its interval is the run, and `optimizer.flat` says so.
+  longest run of them is given, its interval is the run, and `optimizer.flat` says so. A stretch worse than what
+  the model does where it stands is no answer, and where every place is alike there is none (`optimizer.no-difference`).
 - **Every place tried is in the result** (`tried`), and `einzel render plot` draws them as a curve with the best marked.
 
 ## Choosing an algorithm

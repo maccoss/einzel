@@ -115,6 +115,43 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(scan.Best.Value, tree.Parameters.Single(p => p.Name == "centerPotential").Shown is { } shown ? double.Parse(shown, System.Globalization.CultureInfo.InvariantCulture) : 0.0);
     }
 
+    /// <summary>
+    /// A study in another unit than the model's offers its best value in the model's, and one that found every value alike
+    /// offers none.
+    /// </summary>
+    [Fact]
+    public void ABestValueIsOfferedInTheModelsUnit()
+    {
+        var session = Open("--from-template", "einzel-lens");
+        var study = Path.Combine(_root, "studies", "by-hand.json");
+
+        void Run(string figure, string goal, double from, double to) => File.WriteAllText(study, $$"""
+            { "schemaVersion": "0.1", "model": "../models/einzel-lens.json", "figureOfMerit": "{{figure}}", {{goal}} "look": 5, "maximumEvaluations": 30, "ions": 3,
+              "variables": [ { "parameter": "centerPotential", "minimum": {{from}}, "maximum": {{to}}, "unit": "kV" } ] }
+            """);
+
+        Run("axisCrossing", "\"target\": 129.115873,", 0.42, 0.6);
+        Assert.Equal(0, Einzel.Cli.Program.Main(["optimize", study]));
+
+        var scan = new ScanViewModel(session);
+        scan.Refresh();
+        scan.Show(Assert.Single(scan.Stored));
+
+        Assert.StartsWith("best: centerPotential 0.", scan.Status, StringComparison.Ordinal);
+        Assert.Equal(500.0, scan.Best!.Value, 1.0);
+        Assert.EndsWith(" V", scan.Best.Text, StringComparison.Ordinal);
+
+        Run("transmission", string.Empty, 0.1, 0.2);
+        Assert.Equal(0, Einzel.Cli.Program.Main(["optimize", study]));
+        scan.Refresh();
+        scan.Show(Assert.Single(scan.Stored));
+        output.WriteLine(scan.Status);
+
+        Assert.StartsWith("no best centerPotential: transmission is 1 at every value tried", scan.Status, StringComparison.Ordinal);
+        Assert.Contains(WarningWords.Of("optimizer.no-difference")!.Text, scan.Status, StringComparison.Ordinal);
+        Assert.Null(scan.Best);
+    }
+
     /// <summary>Another figure offers its own goal, a scan has no best value, and a stopped search stores nothing.</summary>
     [Fact]
     public async Task AGoalGoesWithItsFigure()

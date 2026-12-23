@@ -55,6 +55,8 @@ public sealed class IonOverlay : Control
             return;
         }
 
+        matrix = _view.OnFlights(matrix);
+
         if (_view.Scene is { } scene)
         {
             ScaleOverlay.DrawStops(context, ViewportPicture.StopCrosses(scene, matrix, width, height, at));

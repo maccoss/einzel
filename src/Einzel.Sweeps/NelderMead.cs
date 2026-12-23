@@ -109,7 +109,7 @@ internal static class NelderMead
             var spread = Spread(vertices);
 
             if (spread.Max() <= problem.Settings.ParameterTolerance
-                && Converged(values, problem.Settings.ObjectiveTolerance))
+                && values.Max() - values.Min() <= problem.Near(values))
             {
                 return (iterations, true, spread);
             }
@@ -245,23 +245,5 @@ internal static class NelderMead
         }
 
         return spread;
-    }
-
-    /// <summary>
-    /// Whether the objective has stopped varying across the simplex.
-    /// </summary>
-    /// <remarks>
-    /// Relative to the magnitude of the values themselves, with an absolute floor,
-    /// so an objective heading for zero - an aberration coefficient being
-    /// canceled, which is the case this was written for - can still converge
-    /// rather than chasing a relative tolerance it can never meet.
-    /// </remarks>
-    private static bool Converged(double[] values, double tolerance)
-    {
-        var low = values.Min();
-        var high = values.Max();
-        var scale = Math.Max(Math.Abs(low), Math.Abs(high));
-
-        return high - low <= Math.Max(tolerance * scale, tolerance);
     }
 }

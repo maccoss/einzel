@@ -691,7 +691,7 @@ public static class PlotCommand
 
         return curve with
         {
-            Series = best is null
+            Series = best is null || !FoundOne(search)
                 ? curve.Series
                 : [.. curve.Series, new PlotSeries("best", PlotMark.Points, [best.Value], [search.Objective.Value])],
             Reference = search.Target is { } target ? new PlotReference("asked for", target) : null,
@@ -699,6 +699,9 @@ public static class PlotCommand
             Warnings = [.. curve.Warnings, .. best is null ? [] : search.Objective.Warnings],
         };
     }
+
+    // Every value alike has a middle and no best.
+    private static bool FoundOne(OptimizeOutcome search) => search.Objective.Warnings.All(w => w.Code != "optimizer.no-difference");
 
     /// <summary>What a search over one parameter found, as a sentence.</summary>
     /// <param name="search">The search, finished.</param>
@@ -710,6 +713,13 @@ public static class PlotCommand
         static string Unit(string unit) => unit == "1" ? string.Empty : " " + unit;
 
         var (name, best) = search.Best.Single();
+
+        if (!FoundOne(search))
+        {
+            return string.Create(
+                CultureInfo.InvariantCulture, $"no best {name}: {search.FigureOfMerit.Name} is {search.Objective.Value:G6}{Unit(search.Objective.Unit)} at every value tried");
+        }
+
         var half = 0.5 * (best.Uncertainty.Upper - best.Uncertainty.Lower);
 
         return string.Create(

@@ -259,10 +259,14 @@ public static class Optimizer
 
         var problem = new SearchProblem(document, variables, objective, sense, resolved, sourceDirectory, tried, stopping);
 
-        var (bestPoint, spread, iterations, converged) = problem.Flat is { } flat
+        var (bestPoint, spread, iterations, converged) = problem.Alike
+            ? (problem.BestPoint, [.. Enumerable.Repeat(1.0, problem.Dimension)], 0, true)
+            : problem.Flat is { } flat
             // Nothing between the places looked at to go down: as good all along, and how far
             // along is what is known of the answer.
             ? (problem.BestPoint, [flat.High - flat.Low], 0, true)
+            : problem.Between is not null
+            ? problem.CloseIn()
             : algorithm switch
         {
             OptimizationAlgorithm.NelderMead => NelderMead.Search(problem),
@@ -296,6 +300,7 @@ internal sealed class SearchProblem
     private double _bestFigure = double.NaN;
     private double[] _bestPoint = [];
     private (double Low, double High)? _flat;
+    private bool _alike;
 
     internal SearchProblem(
         ModelDocument document,
@@ -430,7 +435,18 @@ internal sealed class SearchProblem
 
         Edge = Dimension == 1 ? 1.0 / Math.Max(count - 1, 1) : Math.Pow(count, -1.0 / Dimension);
 
-        if (Dimension == 1 && !Failed(values.Min()))
+        var figures = _tried.Select(t => t.FigureOfMerit).ToList();
+
+        // Every place alike, the model's own too: nothing here to choose by, and nowhere to go.
+        if (count > 1 && figures[0] is not null && figures.All(f => f == figures[0]))
+        {
+            _alike = true;
+            _flat = Dimension == 1 ? (0.0, 1.0) : null;
+        }
+
+        // A stretch as good as anything seen, and not only as good as the look's own best: where
+        // the model stands may be better than every place looked at.
+        else if (Dimension == 1 && !Failed(values.Min()) && values.Min() <= _bestValue)
         {
             var best = values.Min();
             var (from, to) = (0, -1);
@@ -465,9 +481,75 @@ internal sealed class SearchProblem
             }
         }
 
+        if (Dimension == 1 && Settings.Target is { } target)
+        {
+            // The two neighbors the value lies between; of several such pairs, the one it is nearest in.
+            var nearest = double.PositiveInfinity;
+
+            for (var k = 1; k < count; k++)
+            {
+                if (found[k - 1].FigureOfMerit - target is { } before && found[k].FigureOfMerit - target is { } after
+                    && before * after <= 0.0 && Math.Min(Math.Abs(before), Math.Abs(after)) < nearest)
+                {
+                    nearest = Math.Min(Math.Abs(before), Math.Abs(after));
+                    Between = ((points[k - 1][0], before), (points[k][0], after));
+                }
+            }
+        }
+
         if (_bestPoint.Length > 0)
         {
             Start = _bestPoint;
+        }
+    }
+
+    /// <summary>Two neighboring places the target lies between, with how far each figure is past it; null where no two do.</summary>
+    internal ((double At, double Past) A, (double At, double Past) B)? Between { get; private set; }
+
+    /// <summary>Closes in on a target known to lie between two places.</summary>
+    /// <remarks>
+    /// Going downhill on the distance from a value stops where two places are equally far off on either side of it,
+    /// which is not at it. Between two places the figure goes through the value, so the place is
+    /// where the line between them does, tried and the pair narrowed; and halfway instead whenever
+    /// that has not halved the pair, so a figure with a jump in it is closed in on as well.
+    /// </remarks>
+    internal (double[] Best, double[] Spread, int Iterations, bool Converged) CloseIn()
+    {
+        var (a, b) = Between!.Value;
+        var target = Settings.Target!.Value;
+        var halve = false;
+
+        for (var iterations = 0; ; iterations++)
+        {
+            var width = Math.Abs(b.At - a.At);
+            var near = Near([]);
+
+            if (Math.Min(Math.Abs(a.Past), Math.Abs(b.Past)) <= near)
+            {
+                // As far either way as the figure may still be off, by how fast it goes here.
+                var slope = Math.Abs(b.Past - a.Past) / width;
+
+                return (_bestPoint, [Math.Min(width, slope > 0.0 ? 2.0 * near / slope : width)], iterations, true);
+            }
+
+            if (width <= Settings.ParameterTolerance || BudgetSpent)
+            {
+                return (_bestPoint, [width], iterations, width <= Settings.ParameterTolerance);
+            }
+
+            var line = a.At - (a.Past * (b.At - a.At) / (b.Past - a.Past));
+            var at = halve || !double.IsFinite(line) ? 0.5 * (a.At + b.At) : line;
+
+            Evaluate([at]);
+
+            if (_tried[^1].FigureOfMerit - target is not { } past)
+            {
+                // Nothing there to go by: the best so far, and not converged.
+                return (_bestPoint, [width], iterations, false);
+            }
+
+            (a, b) = a.Past * past <= 0.0 ? (a, (at, past)) : ((at, past), b);
+            halve = !halve && Math.Abs(b.At - a.At) > 0.5 * width;
         }
     }
 
@@ -511,6 +593,28 @@ internal sealed class SearchProblem
 
     /// <summary>The stretch of the one parameter over which every place looked at was as good as the best, or null.</summary>
     internal (double Low, double High)? Flat => _flat;
+
+    /// <summary>Whether every place looked at, and the model's own, gave the same figure.</summary>
+    internal bool Alike => _alike;
+
+    /// <summary>How near two values of what is minimized have to be to count as one.</summary>
+    /// <param name="values">The values still under consideration.</param>
+    /// <remarks>
+    /// For an objective on its own, a share of its size and no less than the same number outright,
+    /// which is a floor for one that goes to zero. A distance from a target goes to zero always, and is in
+    /// SI: a flight time of microseconds is under any such floor at once. How far the figure has moved over the search is its scale.
+    /// </remarks>
+    internal double Near(IReadOnlyCollection<double> values)
+    {
+        if (Settings.Target is not null)
+        {
+            var figures = _tried.Select(t => t.FigureOfMerit).OfType<double>().ToList();
+
+            return figures.Count > 0 ? Settings.ObjectiveTolerance * (figures.Max() - figures.Min()) : 0.0;
+        }
+
+        return Settings.ObjectiveTolerance * Math.Max(1.0, values.Max(Math.Abs));
+    }
 
     /// <summary>
     /// Evaluates a normalized point, always as something to minimize.
@@ -691,7 +795,17 @@ internal sealed class SearchProblem
                 WarningSeverity.Qualified));
         }
 
-        if (_flat is { } flat)
+        if (_alike)
+        {
+            warnings.Add(new ValidityWarning(
+                "optimizer.no-difference",
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"the objective is {_bestFigure:G6} SI at all {_tried.Count} places tried, the model's own among them, so none is better than "
+                    + $"another and the model's own is reported. Whatever would tell them apart is narrower than the places are far apart, or is not in this range or not in this figure"),
+                WarningSeverity.Qualified));
+        }
+        else if (_flat is { } flat)
         {
             var scale = _high[0] - _low[0];
 
@@ -717,7 +831,7 @@ internal sealed class SearchProblem
                     "optimizer.target-not-reached",
                     string.Create(
                         CultureInfo.InvariantCulture,
-                        $"the nearest the figure came to the {target:G6} SI asked for is {_bestFigure:G6} SI; it was between "
+                        $"the nearest the figure came to the {target:G6} SI asked for is {_bestFigure:G6} SI, after {Evaluations} tries of at most {Settings.MaximumEvaluations}; it was between "
                         + $"{figures.Min():G6} and {figures.Max():G6} SI over the {figures.Count} places that gave one"),
                     WarningSeverity.Qualified));
             }
@@ -734,8 +848,11 @@ internal sealed class SearchProblem
 
             envelopes[_parameters[k].Name] = new Measured(
                 Quantity.Si(center, dimension),
-                UncertaintyInterval.Symmetric(
-                    Quantity.Si(center, dimension), Quantity.Si(half, dimension), 1.0),
+                _flat is { } stretch
+                    ? UncertaintyInterval.Between(
+                        Quantity.Si(_low[k] + (stretch.Low * scale), dimension), Quantity.Si(_low[k] + (stretch.High * scale), dimension), 1.0)
+                    : UncertaintyInterval.Symmetric(
+                        Quantity.Si(center, dimension), Quantity.Si(half, dimension), 1.0),
                 new Evidence.Search(Evaluations, converged, spread[k] * scale),
                 warnings);
         }

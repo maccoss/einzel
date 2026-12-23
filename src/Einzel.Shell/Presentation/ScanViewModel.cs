@@ -4,6 +4,7 @@ using System.Globalization;
 using Einzel.Commands;
 using Einzel.Core.Errors;
 using Einzel.Core.Results;
+using Einzel.Core.Units;
 
 namespace Einzel.Shell.Presentation;
 
@@ -108,9 +109,26 @@ public sealed class ScanViewModel
     public string Target { get; set; } = string.Empty;
 
     /// <summary>The best value of the search on show, or null where what is on show is not one that found any.</summary>
-    public FoundBest? Best => Plot is { } plot && plot.Series.FirstOrDefault(s => s.Name == "best") is { X: [var at] }
-        ? new FoundBest(plot.X.Label, double.Parse(Text(at), CultureInfo.InvariantCulture), Words.WithUnit(Text(at), plot.X.Unit))
-        : null;
+    /// <remarks>
+    /// In the unit the model declares the parameter in, which is what putting it there takes. A
+    /// study somebody wrote may be in another: volts, for a setting in kilovolts.
+    /// </remarks>
+    public FoundBest? Best
+    {
+        get
+        {
+            if (Plot is not { } plot
+                || plot.Series.FirstOrDefault(s => s.Name == "best") is not { X: [var at] }
+                || Parameters.FirstOrDefault(p => p.Name == plot.X.Label) is not { } parameter)
+            {
+                return null;
+            }
+
+            var text = Text(Quantity.From(at, plot.X.Unit).In(parameter.Unit));
+
+            return new FoundBest(parameter.Name, double.Parse(text, CultureInfo.InvariantCulture), Words.WithUnit(text, parameter.Unit));
+        }
+    }
 
     /// <summary>Where to start, as typed, in the parameter's own unit.</summary>
     public string From { get; set; } = string.Empty;

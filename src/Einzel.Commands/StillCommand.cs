@@ -299,6 +299,7 @@ public static class StillCommand
             : null;
 
         IReadOnlyList<RasterLayer> raster = [.. layers.Select(Raster)];
+        var onFlights = ViewportPicture.OnFlights(matrix, ViewportPicture.FlightShift(outcome, opened));
 
         byte[] Draw(double? at, string? rate)
         {
@@ -311,8 +312,8 @@ public static class StillCommand
                 scene,
                 overlay: Overlay(
                     ruler,
-                    ViewportPicture.StopCrosses(outcome, matrix, width, scene, at),
-                    at is { } us ? Dots(played!, us, matrix, width, scene) : null));
+                    ViewportPicture.StopCrosses(outcome, onFlights, width, scene, at),
+                    at is { } us ? Dots(played!, us, onFlights, width, scene) : null));
 
             if (tainted)
             {
@@ -457,7 +458,11 @@ public static class StillCommand
                 "draw it without its ions");
         }
 
-        if (atUs is not null && !(atUs >= playback.StartUs && atUs <= playback.EndUs))
+        // A window's field may be added up from ones it holds and a still's is solved afresh, so the last
+        // ion stops a part in a billion sooner or later; and the end is read off a printed number.
+        var slack = 1e-5 * (playback.EndUs - playback.StartUs);
+
+        if (atUs is not null && !(atUs >= playback.StartUs - slack && atUs <= playback.EndUs + slack))
         {
             throw Refused(
                 string.Create(CultureInfo.InvariantCulture, $"the ions fly from {playback.StartUs:G6} to {playback.EndUs:G6} us; got {atUs:G6}"),

@@ -10385,7 +10385,13 @@ Two findings from Stage 1 that bear on the spec:
   stretch is equally good, as a transmission is, the first of the equal places is the edge of what works; the middle
   is given, with the stretch as its interval. `optimizer.flat` and `optimizer.target-not-reached`.
 
-  Asked for a focus at 100 mm between 250 and 750 V, the shipped lens gives 587.33 V and 99.99 mm in some forty tries.
+  **A review found five faults, all fixed.** A stretch equally bad was given as the best where the model itself, in a window too narrow for the look to find, did
+  better: 5 mm with a transmission of nothing, reported as 0.75. The whole range alike was "equally good". Aiming for 14 us between 1.6 and 16 stopped at 13.95 and called it
+  out of reach, for two reasons: the tolerance on the figure had a floor in SI that a flight time is under at once, and going downhill on a distance stops where
+  two places are equally far off on either side. It closes in between the two places the value lies between now, in a few tries where it took thirty. And
+  **Use** put a study's volts in a model's kilovolts.
+
+  Asked for a focus at 100 mm between 250 and 750 V, the shipped lens gives 587.288 V and 99.9998 mm in twenty tries.
   Studies written before this search as they did, bar three things: a best value is in the parameter's own unit and not always
   mm, V or SI; the objective reported is the figure itself, where outside the box it had carried the search's penalty;
   and every place tried is in the result.
