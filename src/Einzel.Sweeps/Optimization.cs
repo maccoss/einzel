@@ -435,6 +435,22 @@ internal sealed class SearchProblem
 
         Edge = Dimension == 1 ? 1.0 / Math.Max(count - 1, 1) : Math.Pow(count, -1.0 / Dimension);
 
+        if (Dimension == 1 && Settings.Target is { } target)
+        {
+            // The two neighbors the value lies between; of several such pairs, the one it is nearest in.
+            var nearest = double.PositiveInfinity;
+
+            for (var k = 1; k < count; k++)
+            {
+                if (found[k - 1].FigureOfMerit - target is { } before && found[k].FigureOfMerit - target is { } after
+                    && before * after <= 0.0 && Math.Min(Math.Abs(before), Math.Abs(after)) < nearest)
+                {
+                    nearest = Math.Min(Math.Abs(before), Math.Abs(after));
+                    Between = ((points[k - 1][0], before), (points[k][0], after));
+                }
+            }
+        }
+
         var figures = _tried.Select(t => t.FigureOfMerit).ToList();
 
         // Every place alike, the model's own too: nothing here to choose by, and nowhere to go.
@@ -445,8 +461,9 @@ internal sealed class SearchProblem
         }
 
         // A stretch as good as anything seen, and not only as good as the look's own best: where
-        // the model stands may be better than every place looked at.
-        else if (Dimension == 1 && !Failed(values.Min()) && values.Min() <= _bestValue)
+        // the model stands may be better than every place looked at. Nor a stretch that is only nearest to a
+        // value, where the value itself is known to lie between two places: just under a flat top, the slope beside it has it.
+        else if (Dimension == 1 && !Failed(values.Min()) && values.Min() <= _bestValue && (Between is null || values.Min() <= Near([])))
         {
             var best = values.Min();
             var (from, to) = (0, -1);
@@ -477,22 +494,6 @@ internal sealed class SearchProblem
                 {
                     _bestPoint = middle;
                     _flat = (points[from][0], points[to][0]);
-                }
-            }
-        }
-
-        if (Dimension == 1 && Settings.Target is { } target)
-        {
-            // The two neighbors the value lies between; of several such pairs, the one it is nearest in.
-            var nearest = double.PositiveInfinity;
-
-            for (var k = 1; k < count; k++)
-            {
-                if (found[k - 1].FigureOfMerit - target is { } before && found[k].FigureOfMerit - target is { } after
-                    && before * after <= 0.0 && Math.Min(Math.Abs(before), Math.Abs(after)) < nearest)
-                {
-                    nearest = Math.Min(Math.Abs(before), Math.Abs(after));
-                    Between = ((points[k - 1][0], before), (points[k][0], after));
                 }
             }
         }
