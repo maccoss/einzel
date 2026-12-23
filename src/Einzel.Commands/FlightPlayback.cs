@@ -227,10 +227,11 @@ public sealed class FlightPlayback
 
     /// <summary>
     /// Whether an ion has stopped by an instant. One still flying when the time ran out has not, at any
-    /// instant: a trap's ions are in it at the end.
+    /// instant: a trap's ions are in it at the end. One the calculation gave up on has, where it was
+    /// lost track of: nothing says where it is after, and standing still in the picture it would be a trapped ion.
     /// </summary>
     internal static bool Stopped(TrajectoryPath path, double us) =>
-        path.TimesUs.Count > 0 && us >= path.TimesUs[^1] && path.End != PathEnd.Unfinished;
+        path.TimesUs.Count > 0 && us >= path.TimesUs[^1] && (path.GaveUp || path.End != PathEnd.Unfinished);
 
     /// <summary>The ions in flight at an instant, as dots on a picture.</summary>
     /// <param name="us">The instant, in microseconds.</param>

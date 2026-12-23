@@ -138,7 +138,7 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `--see-through` | `render still` only: draw the conductors translucent, as the window's toggle does |
 | `--ions-at-us <t>` | `render still` only: draw the ions themselves, as dots on their paths, where they are at an instant of the flight in microseconds; the paths are drawn faint and only the flights that have stopped by then are marked. Refused outside the flight, and for a density, which has no ions with places |
 | `--speed <n>` | `render film` only: how many times the ordinary speed, at which a flight takes 8 s, or 3 s for each phase of a sequence up to 40 s in all. Every phase gets the same time on the screen, and the rate written on the frames changes with it |
-| `--fps <n>` | `render film`: frames a second, 1 to 50, and 20 unless given, or as many as fit where a slow film would be too long; `render animation`: any whole number. A film has at most 1,200 frames |
+| `--fps <n>` | `render film`: frames a second, 1 to 50, and 20 unless given, or as many as fit where a slow film would be too long; `render animation`: any whole number. A film has at most 1,200 frames and 1.2 billion pixels in all of them, 1,000 a side at the most frames |
 | `--through-metal` | `render still` only: draw the part of a flight that metal hides, as a pale line over the metal, as the window does from the start |
 | `--cut xy\|xz\|yz` | `render still` only: take away the metal in front of a plane and color the plane by the potential on it, on the electrodes' scale |
 | `--offset-mm <d>` | With `--cut`: where along the plane's normal it is; without it, through zero where the instrument is built round zero, else its middle |
