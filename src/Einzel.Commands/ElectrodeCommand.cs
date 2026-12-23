@@ -18,7 +18,17 @@ namespace Einzel.Commands;
 /// <param name="HighMm">Its highest corner in millimeters.</param>
 public sealed record DeclaredElectrode(
     string Name, int Element, string Shape, int Copies, string Axes,
-    IReadOnlyList<double>? LowMm, IReadOnlyList<double>? HighMm);
+    IReadOnlyList<double>? LowMm, IReadOnlyList<double>? HighMm)
+{
+    /// <summary>
+    /// Whether its cross-section is turned about the x axis into rings, so that y is the distance out
+    /// from that axis and not a direction.
+    /// </summary>
+    public bool Radial { get; init; }
+
+    /// <summary>The plane in x its field is mirrored about, in millimeters; null where it is not.</summary>
+    public double? MirrorXMm { get; init; }
+}
 
 /// <summary>What <c>einzel electrode list</c> reports.</summary>
 /// <param name="ModelPath">The model read.</param>
@@ -213,7 +223,10 @@ public static class ElectrodeCommand
     /// <param name="modelPath">The model document.</param>
     /// <param name="element">The field element.</param>
     /// <param name="shape">The shape.</param>
-    /// <returns>A tenth of the solved box across, set off its middle; null where the model does not validate.</returns>
+    /// <returns>
+    /// About a tenth of the solved box across, in the free space nearest to a place off its middle;
+    /// null where the model does not validate.
+    /// </returns>
     public static NewElectrode? Suggest(string modelPath, int element, string shape)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
@@ -233,7 +246,7 @@ public static class ElectrodeCommand
         // Off the middle, which is where the beam usually is.
         at[1] += 0.25 * spans[1];
 
-        return new NewElectrode(shape, [.. at.Select(v => Snap(v, size / 10.0))])
+        return new NewElectrode(shape, [.. Free(model, element, box, at, size).Select(v => Snap(v, size / 10.0))])
         {
             Element = element,
             SizeMm = [.. spans.Select(_ => size)],
@@ -246,14 +259,43 @@ public static class ElectrodeCommand
         static double Snap(double v, double step) => Tidy(Math.Round(v / step) * step);
     }
 
+    // The place nearest the one wanted that is clear of every electrode by the size of the thing to go
+    // there, looked for on a lattice; the place wanted where there is none.
+    private static double[] Free(
+        CompiledModel model, int element, (double[] Low, double[] High) box, double[] wanted, double size)
+    {
+        const int Steps = 24;
+
+        var (plane, volume) = (model.Fields[element].Solve, model.Fields[element].Solve3D);
+
+        bool Clear(double[] p) => volume is not null
+            ? volume.Electrodes.All(e => 1e3 * e.SignedDistance(1e-3 * p[0], 1e-3 * p[1], 1e-3 * p[2]) >= size)
+            : plane!.Electrodes.Where(e => e.Shape != ElectrodeShape.EdgeProfile)
+                .All(e => 1e3 * e.SignedDistance(1e-3 * p[0], 1e-3 * p[1]) >= size);
+
+        IEnumerable<double[]> Lattice(int axis) => axis == wanted.Length
+            ? [[]]
+            : Lattice(axis + 1).SelectMany(rest => Enumerable.Range(1, Steps - 1)
+                .Select(i => box.Low[axis] + (i * (box.High[axis] - box.Low[axis]) / Steps))
+                .Where(v => v - size >= box.Low[axis] && v + size <= box.High[axis])
+                .Select(v => (double[])[v, .. rest]));
+
+        return Lattice(0).Prepend(wanted)
+            .OrderBy(p => p.Zip(wanted, (a, b) => (a - b) * (a - b)).Sum())
+            .FirstOrDefault(Clear) ?? wanted;
+    }
+
     /// <summary>The field elements an electrode can be added to.</summary>
     /// <param name="modelPath">The model document.</param>
-    /// <returns>Each one's place among the model's fields and whether it is a volume.</returns>
-    public static IReadOnlyList<(int Element, bool Volume)> Elements(string modelPath)
+    /// <returns>
+    /// Each one's place among the model's fields, whether it is a volume, and whether it is a
+    /// cross-section turned into rings.
+    /// </returns>
+    public static IReadOnlyList<(int Element, bool Volume, bool Radial)> Elements(string modelPath)
     {
         var edit = new Editing(modelPath);
 
-        return [.. edit.Solves().Select(s => (s.Element, s.Volume))];
+        return [.. edit.Solves().Select(s => (s.Element, s.Volume, Rings(s.Solve)))];
     }
 
     private static List<DeclaredElectrode> Declared(string absolute, string text)
@@ -281,12 +323,18 @@ public static class ElectrodeCommand
                     Math.Max(1, parts.Count),
                     string.Concat(Enumerable.Range(0, Turned(solve) ? 0 : volume ? 3 : 2).Where(a => Slots(electrode, volume, a) is not null).Select(a => AxisNames[a])),
                     parts.Count == 0 ? null : Corner(parts.Select(p => p.Low), Math.Min),
-                    parts.Count == 0 ? null : Corner(parts.Select(p => p.High), Math.Max)));
+                    parts.Count == 0 ? null : Corner(parts.Select(p => p.High), Math.Max))
+                {
+                    Radial = Rings(solve),
+                    MirrorXMm = 1e3 * (model?.Fields[element].Solve?.ReflectAboutX ?? model?.Fields[element].Solve3D?.ReflectAboutX),
+                });
             }
         }
 
         return found;
     }
+
+    private static bool Rings(JsonObject solve) => (string?)solve["symmetry"] == "cylindrical";
 
     // A cross-section turned as a whole: its x is not the instrument's.
     private static bool Turned(JsonObject solve) => solve["tiltHalfTurns"] is not null;

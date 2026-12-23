@@ -398,15 +398,19 @@ public sealed class ElectrodeCommandTests(ITestOutputHelper output) : IDisposabl
     [InlineData("einzel-lens", "rectangle")]
     [InlineData("parallel-plate-gap-3d", "box")]
     [InlineData("parallel-plate-gap-3d", "cylinder")]
-    public void WhatIsSuggestedIsInsideTheBox(string model, string shape)
+    public void WhatIsSuggestedIsInFreeSpace(string model, string shape)
     {
         var path = Model(model);
         var element = Assert.Single(ElectrodeCommand.Elements(path)).Element;
         var suggested = ElectrodeCommand.Suggest(path, element, shape)!;
 
-        // It may well be asked for where there is metal already; it is never malformed or outside.
-        var errors = ElectrodeCommand.Add(path, suggested).Outcome.Errors;
-        output.WriteLine($"{shape} at {string.Join(", ", suggested.AtMm)}: {string.Join("; ", errors.Select(e => e.Constraint))}");
-        Assert.All(errors, e => Assert.Contains("occupy the same space", e.Constraint, StringComparison.Ordinal));
+        var (text, outcome) = ElectrodeCommand.Add(path, suggested with { Volts = 1234.0 });
+        output.WriteLine($"{shape} at {string.Join(", ", suggested.AtMm)}");
+        Assert.Empty(outcome.Errors);
+
+        // Clear of all the metal there is, by at least its own half-size.
+        var metal = Metal(Compiled(text));
+        Assert.All(metal.SkipLast(1), m => Assert.True(
+            m.Distance(suggested.AtMm[0], suggested.AtMm[1], suggested.AtMm.Count > 2 ? suggested.AtMm[2] : 0.0) >= 0.9 * suggested.SizeMm![0], m.Name));
     }
 }
