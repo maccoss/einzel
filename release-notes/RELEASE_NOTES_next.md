@@ -42,8 +42,16 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   names a crossings table and a plane, and says where to put them in this model and how to turn them;
   each ion starts in its own state at its own time. So a trap and the analyzer it feeds can be two
   models. The crossings table gains a `charge` column at its end.
+- The window reads in plain words: what became of the ions instead of a command line, settings named
+  in words with a search box and an explanation of the one being typed into, calculated values in
+  their own units, and results that start with what was measured. **Undo** is in the toolbar and on
+  Ctrl+Z. **Side**, **Top** and **End** follow the way the instrument runs, so Side always shows its
+  length.
 
 ## Bug Fixes
+- The 3D and Top views look down on the instrument. They looked up at it from underneath, in the
+  window and in `einzel render still --view iso` and `top`.
+- The cutting plane's chooser can be read. It was white on pale gray.
 - The `astral-3d` and `compact-astral-3d` templates' mirrors are focused in energy, as their notes
   said they were. Their third and fourth electrodes' voltages and the board gap had been solved for a
   layout with one unfinished mirror, and the period fell 1.4 parts per million for each electronvolt:

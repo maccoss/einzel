@@ -1,0 +1,85 @@
+using Einzel.Commands;
+using Einzel.Shell.Presentation;
+
+namespace Einzel.Shell.Tests;
+
+/// <summary>The window's sentences and the names it shows.</summary>
+public sealed class WordsTests
+{
+    [Theory]
+    [InlineData("boreRadius", "bore radius")]
+    [InlineData("gap", "gap")]
+    [InlineData("mirrorU1", "mirror U1")]
+    [InlineData("launchX", "launch X")]
+    [InlineData("focusingC2", "focusing C2")]
+    [InlineData("driftDCVolts", "drift DC volts")]
+    [InlineData("hpLength", "hp length")]
+    [InlineData("v12", "v12")]
+    public void ANameIsSpacedIntoItsWords(string name, string expected) =>
+        Assert.Equal(expected, Words.Of(name));
+
+    [Theory]
+    [InlineData(1, 0, 0, "The ion reached the detector.")]
+    [InlineData(12, 0, 0, "All 12 ions drawn reached the detector.")]
+    [InlineData(0, 1, 0, "The ion was lost: it ended on ring-4.")]
+    [InlineData(0, 0, 1, "The ion was still in flight when the run ended.")]
+    [InlineData(3, 1, 0, "Of 4 ions drawn, 3 reached the detector, 1 was lost.")]
+    [InlineData(3, 2, 1, "Of 6 ions drawn, 3 reached the detector, 2 were lost, 1 was still in flight at the end.")]
+    public void ThePictureSaysWhatBecameOfTheIons(int arrived, int lost, int unfinished, string expected)
+    {
+        TrajectoryPath Path(PathEnd end, string fate) => new([[0, 0, 0], [1, 0, 0]], [1, 1], fate) { End = end };
+
+        Assert.Equal(expected, Words.Picture(Scene(
+        [
+            .. Enumerable.Repeat(Path(PathEnd.Arrived, "arrived"), arrived),
+            .. Enumerable.Repeat(Path(PathEnd.Lost, "ring-4"), lost),
+            .. Enumerable.Repeat(Path(PathEnd.Unfinished, "MaximumFlightTimeReached"), unfinished),
+        ])));
+    }
+
+    /// <summary>A density is not an instrument that lost every ion.</summary>
+    [Fact]
+    public void ADensityIsSaidToHaveNoFlights()
+    {
+        Assert.Contains("density", Words.Picture(Scene([]) with { ProducesTrajectories = false }), StringComparison.Ordinal);
+        Assert.Equal("No ions were drawn.", Words.Picture(Scene([])));
+    }
+
+    /// <summary>The heading is the file and not the folders above it.</summary>
+    [Fact]
+    public void TheHeadingNamesTheFile() =>
+        Assert.Equal("lens.json   ·   no electrodes", Words.Heading(Scene([])));
+
+    private static ViewportOutcome Scene(IReadOnlyList<TrajectoryPath> paths) => new(
+        Path.Combine("a", "b", "lens.json"), paths, true, null, null, [], [], null, null, [], null, null, null, []);
+}
+
+/// <summary>How a row of the settings list reads.</summary>
+public sealed class ParameterRowTests
+{
+    /// <summary>A calculated length is in the unit it is declared in, beside the ones it came from.</summary>
+    [Fact]
+    public void ACalculatedValueIsInItsDeclaredUnit()
+    {
+        var row = new ParameterRow(new ParameterOutline(
+            "outerRadius", null, "boreRadius + wallThickness", "mm", 0.012, null, null, "The outside.", false));
+
+        Assert.Equal("12", row.Calculated);
+        Assert.Equal("mm", row.UnitShown);
+        Assert.Equal("= boreRadius + wallThickness", row.Detail);
+        Assert.Equal("outerRadius - The outside.", row.About);
+    }
+
+    /// <summary>The format writes a plain number's unit as 1, and a reader is not shown it.</summary>
+    [Fact]
+    public void APlainNumberHasNoUnit()
+    {
+        var row = new ParameterRow(new ParameterOutline("cellsPerRadius", 24, null, "1", 24, 4, 128, null, true));
+
+        Assert.Equal("4 to 128", row.Bounds);
+        Assert.Equal(string.Empty, row.UnitShown);
+        Assert.Equal(string.Empty, row.Calculated);
+        Assert.Equal("0.0366", Words.WithUnit("0.0366", "1"));
+        Assert.Equal("8.39 us", Words.WithUnit("8.39", "us"));
+    }
+}

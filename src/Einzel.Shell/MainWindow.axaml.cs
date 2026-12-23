@@ -202,12 +202,13 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         // Amendment 25: each of these is a camera, not a capability, so none of them needs
         // a command spelling - what a named view changes is where somebody is standing.
-        // From the command layer's table, so the window and `einzel render still --view`
-        // mean the same thing by each name.
-        Named("ViewIso", ViewportPicture.Views["iso"]);
-        Named("ViewSide", ViewportPicture.Views["side"]);
-        Named("ViewTop", ViewportPicture.Views["top"]);
-        Named("ViewFront", ViewportPicture.Views["front"]);
+        // Turned to the way this instrument runs, by the command layer: `--view side` is a
+        // fixed axis, which on an instrument built along z is its end. A saved picture spells
+        // its camera out, so what is on the screen is still what the command draws.
+        Named("ViewIso", v => v.Iso);
+        Named("ViewSide", v => v.Side);
+        Named("ViewTop", v => v.Top);
+        Named("ViewEnd", v => v.End);
 
         this.FindControl<Button>("ViewFit")!.Click += (_, _) => _view?.Fit(_view.View);
 
@@ -308,6 +309,51 @@ public sealed partial class MainWindow : Window, IDisposable
         // take Enter for itself before it bubbles.
         _parameters.AddHandler(InputElement.KeyDownEvent, OnValueKey, RoutingStrategies.Tunnel);
         _parameters.AddHandler(InputElement.LostFocusEvent, OnValueLeft, RoutingStrategies.Bubble);
+        _parameters.AddHandler(InputElement.GotFocusEvent, OnValueEntered, RoutingStrategies.Bubble);
+
+        var search = this.FindControl<TextBox>("ParameterSearch")!;
+        var calculated = this.FindControl<CheckBox>("ShowCalculated")!;
+
+        search.TextChanged += (_, _) => Listing(tree => tree.Search = search.Text ?? string.Empty);
+        calculated.IsCheckedChanged += (_, _) => Listing(tree => tree.ShowCalculated = calculated.IsChecked == true);
+
+        void Listing(Action<ModelTreeViewModel> change)
+        {
+            if (_tree is { } tree)
+            {
+                change(tree);
+                this.FindControl<TextBlock>("ParameterCount")!.Text = tree.ListedText;
+            }
+        }
+
+        // The keys every other program answers to. A text box takes Ctrl+Z for its own typing
+        // first, and handles it, so this is the model's undo only where nothing is being typed.
+        KeyDown += (_, e) =>
+        {
+            if (e.Handled || (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) == 0)
+            {
+                return;
+            }
+
+            switch (e.Key)
+            {
+                case Key.Z when _undo.IsEnabled:
+                    Undo();
+                    e.Handled = true;
+                    break;
+
+                case Key.O when _openModel.IsEnabled:
+                    _ = OpenFromPickerAsync();
+                    e.Handled = true;
+                    break;
+
+                case Key.F:
+                    search.Focus();
+                    search.SelectAll();
+                    e.Handled = true;
+                    break;
+            }
+        };
 
         // The catalog's entries as a submenu, read when the menu is first opened rather than
         // when the window opens: the list is the command layer's, and a window that has not
@@ -354,14 +400,19 @@ public sealed partial class MainWindow : Window, IDisposable
             };
         }
 
-        void Named(string name, (double Azimuth, double Elevation) at) =>
+        void Named(string name, Func<InstrumentViews, (double Azimuth, double Elevation)> which) =>
             this.FindControl<Button>(name)!.Click += (_, _) =>
             {
-                _angles = at;
+                if (_drawn is not { } drawn)
+                {
+                    return;
+                }
+
+                _angles = which(ViewportPicture.ViewsFor(drawn));
 
                 // Fitted exactly, leaving nothing of an orbit, a zoom or a pan behind: a
                 // named view is the same picture every time it is pressed.
-                _view?.Fit(at);
+                _view?.Fit(_angles);
             };
     }
 
@@ -520,7 +571,8 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _session = session;
         _tree = tree;
-        _heading.Text = session.Journal.ModelPath;
+        _heading.Text = Path.GetFileName(session.Journal.ModelPath);
+        ToolTip.SetTip(_heading, session.Journal.ModelPath);
         Title = "Einzel - " + Path.GetFileName(session.Journal.ModelPath);
 
         // Whatever the last model left showing goes with it.
@@ -543,7 +595,9 @@ public sealed partial class MainWindow : Window, IDisposable
         // The legend describes the picture, and there is none until the new model draws.
         ShowLegend(null);
 
-        _parameters.ItemsSource = _tree.Parameters;
+        _tree.ShowCalculated = this.FindControl<CheckBox>("ShowCalculated")!.IsChecked == true;
+        this.FindControl<TextBox>("ParameterSearch")!.Text = string.Empty;
+        _parameters.ItemsSource = _tree.Listed;
         this.FindControl<ItemsControl>("JournalList")!.ItemsSource = _tree.Journal;
         this.FindControl<ItemsControl>("CommandList")!.ItemsSource = _tree.Commands;
 
@@ -608,7 +662,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         var path = session.Journal.ModelPath;
 
-        _status.Text = "einzel render section " + path + "   ·   solving";
+        _status.Text = "Solving the field and flying the ions...";
 
         Task<ViewportOutcome> drawing;
 
@@ -710,6 +764,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         if (_view is null)
         {
+            _angles = ViewportPicture.ViewsFor(outcome).Iso;
             _view = new SceneView { Scene = outcome, View = _angles, ConductorOpacity = _opacity, Cut = cut };
             _host.Children.Add(_view);
 
@@ -724,19 +779,12 @@ public sealed partial class MainWindow : Window, IDisposable
         _electrodes.Show(outcome);
         ShowCut();
 
-        _heading.Text = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{outcome.ModelPath} — {outcome.ElectrodeCount()} electrodes, {outcome.Trajectories.Count} trajectories");
+        _heading.Text = Words.Heading(outcome);
 
-        // RND-8 is the transport mode's answer carried through, not a decision taken here:
-        // a diffusive model produces no trajectories, and saying so is different from
-        // having drawn none.
-        var paths = outcome.ProducesTrajectories
-            ? string.Create(CultureInfo.InvariantCulture, $"{outcome.Trajectories.Count} flights drawn")
-            : "this model computes a density, so it has no trajectories to draw";
-
-        _status.Text = "einzel render section " + modelPath + "   ·   " + paths
-            + Worst(outcome.Warnings);
+        // What the ions did, RND-8's answer included: a model stepped as a density has no
+        // flights, and saying so is different from having drawn none. The command that made the
+        // picture is in the journal.
+        _status.Text = Words.Picture(outcome) + Worst(outcome.Warnings);
 
         ShowLegend(outcome);
     }
@@ -1606,6 +1654,16 @@ public sealed partial class MainWindow : Window, IDisposable
         e.Handled = true;
     }
 
+    /// <summary>Says what the setting being typed into means, under the list.</summary>
+    private void OnValueEntered(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is TextBox { DataContext: ParameterRow row })
+        {
+            this.FindControl<TextBlock>("SettingHelpText")!.Text = row.About;
+            this.FindControl<Border>("SettingHelp")!.IsVisible = true;
+        }
+    }
+
     /// <summary>How far a drag across one pixel turns the camera.</summary>
     /// <remarks>
     /// About a half turn across a typical viewport, which is enough to go from the side view
@@ -1641,6 +1699,8 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void OnValueLeft(object? sender, RoutedEventArgs e)
     {
+        this.FindControl<Border>("SettingHelp")!.IsVisible = false;
+
         if (e.Source is TextBox box)
         {
             Commit(box);
@@ -1706,6 +1766,7 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         _validation.Text = _tree.Status;
+        this.FindControl<TextBlock>("ParameterCount")!.Text = _tree.ListedText;
 
         (_validationBar.Background, _validation.Foreground) = (refused, _tree.Valid) switch
         {

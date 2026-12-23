@@ -2,6 +2,19 @@ using Einzel.Render;
 
 namespace Einzel.Commands;
 
+/// <summary>Where to look at one instrument from, given the way it runs.</summary>
+/// <param name="Along">The axis its length is along, <c>x</c> or <c>z</c>.</param>
+/// <param name="Iso">From above and to one side, its length running left to right.</param>
+/// <param name="Side">Square to its length, with y up.</param>
+/// <param name="Top">Straight down.</param>
+/// <param name="End">Straight along its length.</param>
+public sealed record InstrumentViews(
+    char Along,
+    (double Azimuth, double Elevation) Iso,
+    (double Azimuth, double Elevation) Side,
+    (double Azimuth, double Elevation) Top,
+    (double Azimuth, double Elevation) End);
+
 /// <summary>One colored triangle mesh in a composed picture.</summary>
 /// <param name="VerticesMm">Positions as consecutive x, y, z triples, in millimeters.</param>
 /// <param name="Normals">Unit normals, one triple per vertex.</param>
@@ -171,15 +184,76 @@ public static class ViewportPicture
     /// side view - shows no face of them, only the outline of each at its two ends
     /// (<see cref="Rims"/>). The window opens here and a still defaults here.
     /// </para>
+    /// <para>
+    /// <b>A view from above has a negative elevation.</b> The direction toward the viewer is
+    /// (cos e sin a, -sin e, cos e cos a), so a positive one looks up from underneath. The
+    /// first version had 24 and 90 here, and "top" showed the floor of an instrument and hid
+    /// its roof.
+    /// </para>
     /// </remarks>
     public static readonly IReadOnlyDictionary<string, (double Azimuth, double Elevation)> Views =
         new Dictionary<string, (double, double)>(StringComparer.Ordinal)
         {
-            ["iso"] = (-32.0, 24.0),
+            ["iso"] = (-32.0, -24.0),
             ["side"] = (0.0, 0.0),
-            ["top"] = (0.0, 90.0),
+            ["top"] = (0.0, -90.0),
             ["front"] = (90.0, 0.0),
         };
+
+    /// <summary>The views of one instrument, turned to the way it runs.</summary>
+    /// <param name="outcome">The scene.</param>
+    /// <returns>Where to look from for each, and which axis the instrument runs along.</returns>
+    /// <remarks>
+    /// <para>
+    /// <b>"Side" has to show the length of the thing.</b> The names in <see cref="Views"/> are
+    /// fixed to the axes, which is right for a command that has to draw the same picture of any
+    /// model, and most models run along x. One built along z - a linear trap, the Ion
+    /// Processor - shows its end plate from that side view and nothing else.
+    /// </para>
+    /// <para>
+    /// The instrument runs along z where its metal, or its flights where it has none, reaches
+    /// half as far again along z as along x. A cross-section's drawn depth is a convention and
+    /// not a length, so its conductors are left out and it runs along x.
+    /// </para>
+    /// </remarks>
+    public static InstrumentViews ViewsFor(ViewportOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        double lowX = double.MaxValue, highX = double.MinValue, lowZ = double.MaxValue, highZ = double.MinValue;
+
+        void Take(double x, double z)
+        {
+            lowX = Math.Min(lowX, x);
+            highX = Math.Max(highX, x);
+            lowZ = Math.Min(lowZ, z);
+            highZ = Math.Max(highZ, z);
+        }
+
+        if (outcome.Conductors.Count > 0)
+        {
+            foreach (var conductor in outcome.Conductors.Where(c => c.RimsMm.Count == 0))
+            {
+                for (var i = 0; i + 2 < conductor.VerticesMm.Count; i += 3)
+                {
+                    Take(conductor.VerticesMm[i], conductor.VerticesMm[i + 2]);
+                }
+            }
+        }
+        else
+        {
+            foreach (var point in outcome.Trajectories.SelectMany(t => t.PointsMm).Where(p => p.Count >= 3))
+            {
+                Take(point[0], point[2]);
+            }
+        }
+
+        var alongZ = highZ > lowZ && highZ - lowZ > 1.5 * (highX - lowX);
+
+        return alongZ
+            ? new InstrumentViews('z', Iso: (-58.0, -24.0), Side: (-90.0, 0.0), Top: (-90.0, -90.0), End: (0.0, 0.0))
+            : new InstrumentViews('x', Views["iso"], Views["side"], Views["top"], Views["front"]);
+    }
 
     /// <summary>How brightly a surface is drawn, given its normal.</summary>
     /// <param name="nx">Normal, x.</param>

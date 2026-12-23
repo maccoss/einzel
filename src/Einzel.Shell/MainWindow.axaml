@@ -102,7 +102,7 @@
           `einzel validate`, creating as the `einzel new` line that would make the same file.
         -->
         <Button x:Name="OpenModel" Content="Open..." MinWidth="70"
-                ToolTip.Tip="Open a model document" />
+                ToolTip.Tip="Open a model document (Ctrl+O)" />
         <Button x:Name="NewModel" Content="New..." MinWidth="64"
                 ToolTip.Tip="Start a model from a shipped device template or example (einzel new)">
           <Button.Flyout>
@@ -112,11 +112,19 @@
             </MenuFlyout>
           </Button.Flyout>
         </Button>
+        <!-- Here and not on the journal's tab, where nobody looking for it would go first. -->
+        <Button x:Name="UndoButton" Content="Undo" MinWidth="58" IsEnabled="False"
+                ToolTip.Tip="Take back the last change to the model (Ctrl+Z)" />
         <Border Width="1" Background="#3A3A3A" />
-        <Button x:Name="ViewIso" Content="Iso" MinWidth="64" />
-        <Button x:Name="ViewSide" Content="Side" MinWidth="64" />
-        <Button x:Name="ViewTop" Content="Top" MinWidth="64" />
-        <Button x:Name="ViewFront" Content="Front" MinWidth="64" />
+        <!-- Turned to the way the instrument runs, so Side shows its length whichever axis that is along. -->
+        <Button x:Name="ViewIso" Content="3D" MinWidth="48"
+                ToolTip.Tip="Look from above and to one side" />
+        <Button x:Name="ViewSide" Content="Side" MinWidth="52"
+                ToolTip.Tip="Look square to the length of the instrument" />
+        <Button x:Name="ViewTop" Content="Top" MinWidth="50"
+                ToolTip.Tip="Look straight down on the instrument" />
+        <Button x:Name="ViewEnd" Content="End" MinWidth="50"
+                ToolTip.Tip="Look along the length of the instrument" />
         <Button x:Name="ViewFit" Content="Fit" MinWidth="52"
                 ToolTip.Tip="Fit the instrument to the window at this angle, undoing any zoom and pan. A double click on the background does the same." />
         <!--
@@ -194,9 +202,24 @@
         high-severity advisory with it.
       -->
       <DockPanel Grid.Column="0" Background="#181818">
-        <Border DockPanel.Dock="Top" Background="#242424" Padding="8,5">
+        <!--
+          A device has dozens of settings and somebody wants one of them. The search looks
+          through the names and what each means, so "slot" finds the slot's width whatever the
+          author called it.
+        -->
+        <StackPanel DockPanel.Dock="Top" Background="#242424" Spacing="4">
+          <TextBox x:Name="ParameterSearch" Margin="8,8,8,0" FontSize="12" MinHeight="28" Padding="8,4"
+                   Watermark="Find a setting..." AutomationProperties.Name="Find a setting" />
+          <DockPanel Margin="8,0">
+            <CheckBox x:Name="ShowCalculated" DockPanel.Dock="Right" Content="show calculated" FontSize="11"
+                      MinHeight="24" Padding="4,0,0,0" Foreground="#9A9A9A"
+                      ToolTip.Tip="Also list the values worked out from the settings, which cannot be typed into" />
+            <TextBlock x:Name="ParameterCount" FontSize="11" Foreground="#9A9A9A" VerticalAlignment="Center" />
+          </DockPanel>
+        </StackPanel>
+        <Border DockPanel.Dock="Top" Background="#242424" Padding="8,3,8,5">
           <Grid ColumnDefinitions="*,100,60">
-            <TextBlock Grid.Column="0" Text="Parameter" FontSize="11" Foreground="#9A9A9A" />
+            <TextBlock Grid.Column="0" Text="Setting" FontSize="11" Foreground="#9A9A9A" />
             <TextBlock Grid.Column="1" Text="Value" FontSize="11" Foreground="#9A9A9A" HorizontalAlignment="Right" />
             <TextBlock Grid.Column="2" Text="Unit" FontSize="11" Foreground="#9A9A9A" Margin="8,0,0,0" />
           </Grid>
@@ -212,16 +235,20 @@
           <SelectableTextBlock x:Name="Validation" FontSize="11" Foreground="#C8C8C8" TextWrapping="Wrap" />
         </Border>
 
+        <!-- What the setting being typed into means, for as long as it is being typed into. -->
+        <Border x:Name="SettingHelp" DockPanel.Dock="Bottom" Background="#1F2A35" Padding="8,6" IsVisible="False">
+          <TextBlock x:Name="SettingHelpText" FontSize="11" Foreground="#C8D8E8" TextWrapping="Wrap" MaxHeight="96" />
+        </Border>
+
         <ScrollViewer>
           <ItemsControl x:Name="Parameters">
             <ItemsControl.ItemTemplate>
               <!-- Compiled bindings need the type named, which is the point of them. -->
               <DataTemplate x:DataType="presentation:ParameterRow">
-                <StackPanel Margin="8,3" Spacing="1">
+                <StackPanel Margin="8,3" Spacing="1" Background="Transparent" ToolTip.Tip="{Binding About}">
                   <Grid ColumnDefinitions="*,100,60">
-                    <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12"
-                               Foreground="#E0E0E0" VerticalAlignment="Center"
-                               ToolTip.Tip="{Binding Description}" />
+                    <TextBlock Grid.Column="0" Text="{Binding Label}" FontSize="12" TextWrapping="Wrap"
+                               Foreground="#E0E0E0" VerticalAlignment="Center" />
                     <!--
                       One-way on purpose: Shown has no setter, and a typed value is not the
                       model's value until the journal has taken it. The window commits on
@@ -241,11 +268,12 @@
                              FontSize="12" MinHeight="24" Padding="6,2"
                              HorizontalContentAlignment="Right" VerticalContentAlignment="Center"
                              FontFamily="Consolas,Menlo,monospace" />
-                    <!-- A derived value is its expression's, so there is no box to type in. -->
-                    <TextBlock Grid.Column="1" Text="derived" IsVisible="{Binding !Editable}"
-                               FontSize="11" FontStyle="Italic" Foreground="#8A8A8A"
+                    <!-- A calculated value is its expression's, so there is no box to type in. -->
+                    <TextBlock Grid.Column="1" Text="{Binding Calculated}" IsVisible="{Binding !Editable}"
+                               FontSize="12" Foreground="#9FB0C0" Margin="0,3,7,3"
+                               FontFamily="Consolas,Menlo,monospace"
                                HorizontalAlignment="Right" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Text="{Binding Unit}" FontSize="12"
+                    <TextBlock Grid.Column="2" Text="{Binding UnitShown}" FontSize="12"
                                Foreground="#8A8A8A" Margin="8,0,0,0" VerticalAlignment="Center" />
                   </Grid>
                   <TextBlock Text="{Binding Detail}" FontSize="10" Foreground="#7E8A96"
@@ -260,7 +288,13 @@
 
       <GridSplitter Grid.Column="1" Background="#3A3A3A" />
 
-      <DockPanel Grid.Column="2" Background="White">
+      <!--
+        The light theme for what stands on the white side. The window's theme is dark, and a
+        control that takes its colors from it writes in white: the cutting plane's chooser was
+        white on pale gray, which nobody could read.
+      -->
+      <ThemeVariantScope Grid.Column="2" RequestedThemeVariant="Light">
+      <DockPanel Background="White">
       <!--
         The scales the colors mean. A picture colored by a quantity needs them: GRD-1's
         argument applied to a drawing, since a color is the one place a reader cannot
@@ -377,7 +411,8 @@
           </StackPanel>
         </Border>
       </Grid>
-    </DockPanel>
+      </DockPanel>
+      </ThemeVariantScope>
 
       <GridSplitter Grid.Column="3" Background="#3A3A3A" />
 
@@ -387,52 +422,6 @@
         exactly what section 16 forbids putting behind a disclosure control.
       -->
       <TabControl x:Name="Panels" Grid.Column="4" Background="#181818" Padding="0">
-
-        <!--
-          The journal, which is MCP-1's payoff: a person can see what an agent did to their
-          model, by name, and undo it. The commands beneath are Amendment 25 - every action
-          here readable as something that could have been typed, and selectable so it can be
-          handed to an agent as it stands.
-        -->
-        <TabItem Header="Journal" FontSize="14">
-          <DockPanel Margin="8,6">
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-              <Button x:Name="UndoButton" Content="Undo last edit" FontSize="12" IsEnabled="False" />
-            </StackPanel>
-
-            <TextBlock DockPanel.Dock="Top" Text="What has happened" FontSize="11"
-                       Foreground="#9A9A9A" Margin="0,0,0,4" />
-            <Border DockPanel.Dock="Top" Background="#202020" Height="210" Margin="0,0,0,10">
-              <ScrollViewer>
-                <ItemsControl x:Name="JournalList">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                      <SelectableTextBlock Text="{Binding}" FontSize="11" Foreground="#D8D8D8"
-                                           TextWrapping="Wrap" Margin="6,2" />
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </ScrollViewer>
-            </Border>
-
-            <TextBlock DockPanel.Dock="Top" Text="As commands" FontSize="11"
-                       Foreground="#9A9A9A" Margin="0,0,0,4" />
-            <Border Background="#202020">
-              <ScrollViewer>
-                <ItemsControl x:Name="CommandList">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                      <SelectableTextBlock Text="{Binding}" FontSize="11" Foreground="#C8D8E8"
-                                           FontFamily="Consolas,Menlo,monospace"
-                                           TextWrapping="Wrap" Margin="6,2" />
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </ScrollViewer>
-            </Border>
-          </DockPanel>
-        </TabItem>
-
 
         <!--
           Results by accuracy class (section 12's T, S and B). The layout IS the requirement:
@@ -488,16 +477,16 @@
                   <DataTemplate x:DataType="presentation:FigureClassHeader">
                     <Border Background="#2A2F36" Padding="6,3" Margin="0,8,0,2">
                       <TextBlock FontSize="11" FontWeight="Bold" TextWrapping="Wrap" Foreground="#E0E0E0">
-                        <Run Text="Class " /><Run Text="{Binding Class}" />
+                        <Run Text="{Binding Heading}" />
                         <Run Text=" - " /><Run Text="{Binding What}" Foreground="#9A9A9A" FontWeight="Normal" />
                       </TextBlock>
                     </Border>
                   </DataTemplate>
                   <DataTemplate x:DataType="presentation:FigureRow">
                     <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="6,2,2,6">
-                      <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding Name}" FontSize="11"
+                      <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding Label}" FontSize="11"
                                  FontWeight="Bold" Foreground="#E0E0E0" TextWrapping="Wrap"
-                                 ToolTip.Tip="{Binding Description}" />
+                                 ToolTip.Tip="{Binding About}" />
                       <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Value}"
                                            FontSize="11" Foreground="#C8D8E8"
                                            FontFamily="Consolas,Menlo,monospace" />
@@ -903,6 +892,47 @@
           </DockPanel>
         </TabItem>
 
+
+        <!--
+          The journal, which is MCP-1's payoff: a person can see what an agent did to their
+          model, by name, and undo it. The commands beneath are Amendment 25 - every action
+          here readable as something that could have been typed, and selectable so it can be
+          handed to an agent as it stands.
+        -->
+        <TabItem Header="Journal">
+          <DockPanel Margin="8,6">
+            <TextBlock DockPanel.Dock="Top" Text="What has happened" FontSize="11"
+                       Foreground="#9A9A9A" Margin="0,0,0,4" />
+            <Border DockPanel.Dock="Top" Background="#202020" Height="210" Margin="0,0,0,10">
+              <ScrollViewer>
+                <ItemsControl x:Name="JournalList">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <SelectableTextBlock Text="{Binding}" FontSize="11" Foreground="#D8D8D8"
+                                           TextWrapping="Wrap" Margin="6,2" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Border>
+
+            <TextBlock DockPanel.Dock="Top" Text="The same, as commands to type or hand to an agent" FontSize="11"
+                       Foreground="#9A9A9A" Margin="0,0,0,4" />
+            <Border Background="#202020">
+              <ScrollViewer>
+                <ItemsControl x:Name="CommandList">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <SelectableTextBlock Text="{Binding}" FontSize="11" Foreground="#C8D8E8"
+                                           FontFamily="Consolas,Menlo,monospace"
+                                           TextWrapping="Wrap" Margin="6,2" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Border>
+          </DockPanel>
+        </TabItem>
       </TabControl>
 
     </Grid>

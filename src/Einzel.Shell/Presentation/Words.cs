@@ -1,0 +1,115 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+using Einzel.Commands;
+
+namespace Einzel.Shell.Presentation;
+
+/// <summary>What the window says, in the words of somebody looking at an instrument.</summary>
+/// <remarks>
+/// <para>
+/// The window used to say what it did in the words of the command line: its status was
+/// <c>einzel render section C:\...\lens.json</c> and its heading a path. Those lines are kept,
+/// in the journal, which is where somebody who wants to repeat a session looks. Beside a
+/// picture the question is what is in it.
+/// </para>
+/// <para>
+/// Pure functions of what the command layer returned, so every sentence has a test and the
+/// window decides none of them.
+/// </para>
+/// </remarks>
+public static partial class Words
+{
+    /// <summary>A parameter's or a figure's name, spaced into words.</summary>
+    /// <param name="name">The name as the document writes it, such as <c>boreRadius</c>.</param>
+    /// <returns>The same words apart: <c>bore radius</c>.</returns>
+    /// <remarks>
+    /// A word that is a symbol keeps its capitals - <c>mirrorU1</c> is "mirror U1" and
+    /// <c>launchX</c> "launch X" - because the letter is the name of something. The name
+    /// itself stays findable: it is what the search box, a scan and an error message use.
+    /// </remarks>
+    public static string Of(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        return string.Join(' ', Word().Matches(name).Select(m =>
+            m.Value.Length > 1 && m.Value.Skip(1).Any(char.IsLower) ? m.Value.ToLowerInvariant() : m.Value));
+    }
+
+    /// <summary>The window's heading: which model, and what it has in it.</summary>
+    /// <param name="outcome">The scene drawn.</param>
+    /// <returns>One line.</returns>
+    public static string Heading(ViewportOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        var electrodes = outcome.ElectrodeCount();
+
+        return Path.GetFileName(outcome.ModelPath) + "   ·   "
+            + (electrodes == 0 ? "no electrodes" : Count(electrodes, "electrode"));
+    }
+
+    /// <summary>What the picture shows the ions doing.</summary>
+    /// <param name="outcome">The scene drawn.</param>
+    /// <returns>One sentence.</returns>
+    /// <remarks>
+    /// A model stepped as a density has no flights, and that is said rather than counted as
+    /// none: an instrument that loses every ion and one that computes a cloud would otherwise
+    /// read the same.
+    /// </remarks>
+    public static string Picture(ViewportOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        if (!outcome.ProducesTrajectories)
+        {
+            return "This model follows a cloud of ions as a density, so there are no single flights to draw.";
+        }
+
+        var flown = outcome.Trajectories.Count;
+
+        if (flown == 0)
+        {
+            return "No ions were drawn.";
+        }
+
+        var arrived = outcome.Trajectories.Count(t => t.End == PathEnd.Arrived);
+        var lost = outcome.Trajectories.Count(t => t.End == PathEnd.Lost);
+        var unfinished = flown - arrived - lost;
+
+        if (flown == 1)
+        {
+            return arrived == 1 ? "The ion reached the detector."
+                : lost == 1 ? "The ion was lost: it " + Fate(outcome.Trajectories[0].Fate) + "."
+                : "The ion was still in flight when the run ended.";
+        }
+
+        if (arrived == flown)
+        {
+            return $"All {flown} ions drawn reached the detector.";
+        }
+
+        return $"Of {flown} ions drawn, {arrived} reached the detector"
+            + (lost > 0 ? $", {lost} " + (lost == 1 ? "was" : "were") + " lost" : string.Empty)
+            + (unfinished > 0 ? $", {unfinished} " + (unfinished == 1 ? "was" : "were") + " still in flight at the end" : string.Empty)
+            + ".";
+    }
+
+    /// <summary>A number with its unit, a plain number with none.</summary>
+    /// <param name="number">The number, already formatted.</param>
+    /// <param name="unit">Its unit; <c>1</c> is how the format writes a plain number.</param>
+    /// <returns>The two together.</returns>
+    public static string WithUnit(string number, string? unit) =>
+        string.IsNullOrWhiteSpace(unit) || unit == "1" ? number : number + " " + unit;
+
+    private static string Fate(string fate) =>
+        fate.StartsWith("missed", StringComparison.Ordinal) ? fate : "ended on " + fate;
+
+    private static string Count(int n, string what) =>
+        string.Create(CultureInfo.InvariantCulture, $"{n} {what}{(n == 1 ? string.Empty : "s")}");
+
+    // A run of capitals before a capitalized word (DCVolts is DC, Volts), a capital with the
+    // digits or lower-case letters after it, or a run of lower-case letters and digits.
+    [GeneratedRegex("[A-Z]+(?=[A-Z][a-z])|[A-Z][a-z0-9]*|[a-z0-9]+")]
+    private static partial Regex Word();
+}

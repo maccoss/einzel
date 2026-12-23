@@ -74,11 +74,11 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
     {
         var (session, tree) = Open();
 
-        var before = Row(tree, "gradient").Detail;
+        var before = Row(tree, "gradient").Calculated;
 
         Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "turningDepth"), "40"));
 
-        output.WriteLine($"gradient: {before}  ->  {Row(tree, "gradient").Detail}");
+        output.WriteLine($"gradient: {before}  ->  {Row(tree, "gradient").Calculated}");
 
         Assert.Equal("40", Row(tree, "turningDepth").Shown);
         Assert.Contains("\"value\": 40", File.ReadAllText(session.Journal.ModelPath), StringComparison.Ordinal);
@@ -89,8 +89,8 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.Single(tree.Journal);
 
         // 4 kV over 40 mm, where it was over 50: the consequence moved with its cause.
-        Assert.NotEqual(before, Row(tree, "gradient").Detail);
-        Assert.Contains("100000", Row(tree, "gradient").Detail, StringComparison.Ordinal);
+        Assert.NotEqual(before, Row(tree, "gradient").Calculated);
+        Assert.Contains("100000", Row(tree, "gradient").Calculated, StringComparison.Ordinal);
 
         // Amendment 25: the edit is listed as the command a person could type.
         Assert.Contains(tree.Commands, c => c.StartsWith("einzel outline ", StringComparison.Ordinal) && c.EndsWith(" --set turningDepth=40", StringComparison.Ordinal));
@@ -179,7 +179,7 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
 
         output.WriteLine(tree.Status);
 
-        Assert.Contains("derived", tree.Status, StringComparison.Ordinal);
+        Assert.Contains("calculated", tree.Status, StringComparison.Ordinal);
         Assert.Contains("capPotential / turningDepth", tree.Status, StringComparison.Ordinal);
         Assert.Empty(session.Journal.Entries);
     }
@@ -412,6 +412,57 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
     };
 
     // A command line split as a shell would: on spaces, a double-quoted run kept as one word.
+    /// <summary>Only what can be typed into is listed, until calculated values are asked for or searched for.</summary>
+    [Fact]
+    public void TheListIsOfSettingsUntilMoreIsAskedFor()
+    {
+        var (_, tree) = Open();
+
+        Assert.All(tree.Listed, row => Assert.True(row.Editable));
+        Assert.Contains(tree.Parameters, row => !row.Editable);
+        Assert.Equal(tree.Parameters.Count(p => p.Editable), tree.Listed.Count);
+
+        tree.ShowCalculated = true;
+        Assert.Equal(tree.Parameters, tree.Listed);
+
+        tree.ShowCalculated = false;
+        tree.Search = "gradient";
+        Assert.Contains(tree.Listed, row => row.Name == "gradient");
+    }
+
+    /// <summary>A search finds a setting by its words, in any order, or by what it means.</summary>
+    [Theory]
+    [InlineData("turningDepth")]
+    [InlineData("turning depth")]
+    [InlineData("DEPTH turning")]
+    public void ASearchFindsASettingByItsWords(string typed)
+    {
+        var (_, tree) = Open();
+        tree.Search = typed;
+
+        // Found in the description of another setting as well, which comes after it.
+        Assert.Equal("turningDepth", tree.Listed[0].Name);
+        Assert.Contains(tree.Listed, row => row.Name == "capPotential");
+        Assert.DoesNotContain(tree.Listed, row => !row.Matches(typed));
+
+        tree.Search = "no such thing";
+        Assert.Empty(tree.Listed);
+        Assert.Contains("no such thing", tree.ListedText, StringComparison.Ordinal);
+    }
+
+    /// <summary>An edit made while a search is on leaves the list as it was asked for.</summary>
+    [Fact]
+    public void AnEditKeepsTheSearch()
+    {
+        var (_, tree) = Open();
+        tree.Search = "turningDepth";
+        var listed = tree.Listed.Select(r => r.Name).ToList();
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(tree.Listed.First(r => r.Name == "turningDepth"), "60"));
+        Assert.Equal(listed, tree.Listed.Select(r => r.Name));
+        Assert.Equal("60", tree.Listed.First(r => r.Name == "turningDepth").Shown);
+    }
+
     private static List<string> Words(string line)
     {
         var words = new List<string>();

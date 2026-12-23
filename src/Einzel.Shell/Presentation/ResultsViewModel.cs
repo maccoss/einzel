@@ -40,7 +40,7 @@ public sealed class FigureRow
         }
 
         Present = true;
-        Value = Number(measured.Value) + " " + measured.Unit;
+        Value = Words.WithUnit(Number(measured.Value), measured.Unit);
 
         Uncertainty = string.Create(
             CultureInfo.InvariantCulture,
@@ -53,6 +53,12 @@ public sealed class FigureRow
 
     /// <summary>Its name in the figure-of-merit registry.</summary>
     public string Name { get; }
+
+    /// <summary>The name in words.</summary>
+    public string Label => Words.Of(Name);
+
+    /// <summary>The name as a study writes it, and what the figure is.</summary>
+    public string About => Name + (Description.Length > 0 ? " - " + Description : string.Empty);
 
     /// <summary>Its magnitude with its unit, or a dash where there is none.</summary>
     public string Value { get; }
@@ -273,9 +279,30 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
 
         foreach (var group in outcome.Classes)
         {
-            Rows.Add(new FigureClassHeader(group.Class, group.What));
+            var measured = group.Figures.Where(f => f.Measured is not null).ToList();
 
-            foreach (var figure in group.Figures)
+            if (measured.Count == 0)
+            {
+                continue;
+            }
+
+            Rows.Add(new FigureClassHeader("About " + group.What, "accuracy class " + group.Class));
+
+            foreach (var figure in measured)
+            {
+                Rows.Add(new FigureRow(figure));
+            }
+        }
+
+        // Each still listed with its reason, after everything that has a number. Mixed in, in
+        // the order of their names, a run opened on three rows saying what it had not produced.
+        var absent = outcome.Classes.SelectMany(c => c.Figures).Where(f => f.Measured is null).ToList();
+
+        if (absent.Count > 0)
+        {
+            Rows.Add(new FigureClassHeader("Not reported for this model", "with the reason for each"));
+
+            foreach (var figure in absent)
             {
                 Rows.Add(new FigureRow(figure));
             }
@@ -308,6 +335,6 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
 }
 
 /// <summary>A class heading in the results list.</summary>
-/// <param name="Class">The class, as §12 names it.</param>
-/// <param name="What">What a figure of this class is <em>of</em>.</param>
-public sealed record FigureClassHeader(string Class, string What);
+/// <param name="Heading">What the figures under it are about.</param>
+/// <param name="What">The accuracy class §12 puts them in, or why they are apart.</param>
+public sealed record FigureClassHeader(string Heading, string What);
