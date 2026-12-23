@@ -113,6 +113,7 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `einzel compare <model.json> [--ions N]` | Run both transport modes on the same model and report where they disagree (REG-3) |
 | `einzel export <model.json>` | Write the solved field as VTK ImageData for ParaView; `--composite` writes the summed field and E at one instant on a grid |
 | `einzel render section <model.json \| spec.json>` | Draw a plane through the instrument as line work |
+| `einzel render film <model.json>` | The same picture with its ions moving along their paths, as a GIF that slides and web pages play. The instant and the rate are written on every frame |
 | `einzel render still <model.json>` | Draw the viewport's shaded 3D picture to a PNG, headlessly - the same composition and camera the window uses |
 | `einzel render surface <model.json>` | Draw the potential on a plane as height above it - SIMION's potential-energy view - to a PNG, with conductors as flat plateaus at their own potential and the height scale on the picture |
 | `einzel render plot <model.json \| stored.json>` | Draw what a run or a scan stored as a graph: when the ions arrived, where they landed, or a scan's curve |
@@ -135,6 +136,9 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `--camera az,el,x,y,z,hw,hh` | `render still` only, in place of `--view`: the azimuth and elevation in degrees, the point at the middle of the picture and the half-width and half-height of the region shown, in millimeters. The window's **Save picture...** writes it for the view on the screen, turned and zoomed by hand; a picture of another shape shows the least more that holds the whole region. A first number below zero reads either way, `--camera -32,...` or `--camera=-32,...` |
 | `--width-px N`, `--height-px N` | `render still` only: the picture's size, 16 to 8192 pixels; the unit is in the name, as `--width-mm` does it |
 | `--see-through` | `render still` only: draw the conductors translucent, as the window's toggle does |
+| `--ions-at-us <t>` | `render still` only: draw the ions themselves, as dots on their paths, where they are at an instant of the flight in microseconds; the paths are drawn faint and only the flights that have stopped by then are marked. Refused outside the flight, and for a density, which has no ions with places |
+| `--speed <n>` | `render film` only: how many times the ordinary speed, at which a flight takes 8 s, or 3 s for each phase of a sequence up to 40 s in all. Every phase gets the same time on the screen, and the rate written on the frames changes with it |
+| `--fps <n>` | `render film`: frames a second, 1 to 50, 20 unless given; `render animation`: any whole number. A film has at most 1,200 frames |
 | `--through-metal` | `render still` only: draw the part of a flight that metal hides, as a pale line over the metal, as the window does from the start |
 | `--cut xy\|xz\|yz` | `render still` only: take away the metal in front of a plane and color the plane by the potential on it, on the electrodes' scale |
 | `--offset-mm <d>` | With `--cut`: where along the plane's normal it is; without it, through zero where the instrument is built round zero, else its middle |
@@ -152,8 +156,9 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 
 Not built: a `self-update` verb. `Einzel.Update` exists and the installed window uses it
 for its one check at launch ([Installing Einzel](install.md)); nothing on the command line
-drives it, because the command line never touches the network. All five render verbs -
-`section`, `still`, `surface`, `plot` and `animation` - exist.
+drives it, because the command line never touches the network. All six render verbs -
+`section`, `still`, `film`, `surface`, `plot` and `animation` - exist. `render film` takes every flag of
+`render still` but `--ions-at-us`.
 
 **`render animation` takes a spec and never a bare model, and there is no `--rate`
 flag.** RND-7 makes the time mapping non-optional, so the interface is arranged such
@@ -1275,7 +1280,8 @@ command line and a sample.
 | `ext test` | - | `--input`, `--project` | 2 |
 | `ext register` | `--dry-run` | `--kind`, `--project` | 2 |
 | `render section` | `--dry-run`, `--no-trajectory` | `--at-us`, `--caption`, `--equipotentials`, `--format`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
-| `render still` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
+| `render still` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--height-px`, `--hide` (repeatable), `--ions-at-us`, `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
+| `render film` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--fps`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--speed`, `--view`, `--width-px` | 2 |
 | `render surface` | `--cycle-mean`, `--dry-run`, `--no-scale` | `--at-us`, `--box-mm`, `--csv`, `--height`, `--height-mm-per-ev`, `--height-mm-per-v`, `--height-px`, `--mesh-lines`, `--offset-mm`, `--out`, `--plane`, `--project`, `--relief`, `--samples`, `--view`, `--width-px` | 2 |
 | `render animation` | `--dry-run` | `--caption`, `--format`, `--fps`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 

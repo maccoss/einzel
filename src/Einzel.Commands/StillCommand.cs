@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using Einzel.Core.Errors;
 using Einzel.Core.Model;
 using Einzel.Core.Results;
 using Einzel.Io;
@@ -70,6 +71,15 @@ public sealed record StillOutcome
     /// about its second; absent where it is not.
     /// </summary>
     public IReadOnlyList<double>? CutTilt { get; init; }
+
+    /// <summary>The instant the ions are drawn at, in microseconds; absent where only their paths are.</summary>
+    public double? IonsAtUs { get; init; }
+
+    /// <summary>How many ions are in flight at <see cref="IonsAtUs"/>; absent with it.</summary>
+    public int? IonsInFlight { get; init; }
+
+    /// <summary>How the ions were played, where the file is a film of them; absent for a still.</summary>
+    public FilmOutcome? Film { get; init; }
 
     /// <summary>Equipotential levels drawn.</summary>
     public required int FieldLevels { get; init; }
@@ -153,6 +163,10 @@ public static class StillCommand
     /// </param>
     /// <param name="cutByStrength">Whether to color the cutting plane by the field's strength rather than by the potential.</param>
     /// <param name="cutTilt">How far the cut is turned out of <paramref name="cut"/>; none by default.</param>
+    /// <param name="ionsAtUs">An instant of the flight, in microseconds, to draw the ions themselves at, as dots on their paths; null for the paths alone.</param>
+    /// <param name="film">
+    /// How to play the ions, to write the picture as a film of them - a GIF - in place of a PNG; null for a still.
+    /// </param>
     /// <param name="cutLinesPositive">
     /// Which face of the cut the equipotentials are drawn on: true the face the plane's normal
     /// points out of, false the other; null for the face toward the viewer. The window keeps the
@@ -182,7 +196,9 @@ public static class StillCommand
         bool cutByStrength = false,
         bool? cutLinesPositive = null,
         CutTilt cutTilt = default,
-        bool throughMetal = false)
+        bool throughMetal = false,
+        double? ionsAtUs = null,
+        FilmRequest? film = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(project);
@@ -208,7 +224,7 @@ public static class StillCommand
         var absolute = Path.GetFullPath(modelPath);
         var path = outputPath is { } named
             ? Path.GetFullPath(named)
-            : Path.Combine(project.Figures, Path.GetFileNameWithoutExtension(absolute) + ".still.png");
+            : Path.Combine(project.Figures, Path.GetFileNameWithoutExtension(absolute) + (film is null ? ".still.png" : ".film.gif"));
         var outFlag = outputPath is null ? null : "out";
 
         // Before the model is drawn: a destination that is a directory, or the model itself, is
@@ -249,6 +265,13 @@ public static class StillCommand
         }
         var layers = ViewportPicture.Compose(
             outcome, seeThrough ? ViewportPicture.SeeThroughOpacity : 1.0, hidden, opened, throughMetal: throughMetal);
+        var played = ionsAtUs is { } instant ? Played(outcome, instant) : film is not null ? Played(outcome, null) : null;
+        var instants = film is null ? [] : Film.Instants(played!, film);
+
+        if (played is not null)
+        {
+            layers = ViewportPicture.WhilePlayed(layers);
+        }
 
         if (opened is not null)
         {
@@ -271,24 +294,42 @@ public static class StillCommand
                 layers)
             : null;
 
-        var rgb = Rasterizer.Draw(
-            [.. layers.Select(Raster)],
-            matrix,
-            new RasterLighting(ViewportPicture.Brightness, ViewportPicture.LineBrightness),
-            ColorRamp.Ground,
-            width,
-            height,
-            overlay: Overlay(ruler, ViewportPicture.StopCrosses(outcome, matrix, width, height)));
+        IReadOnlyList<RasterLayer> raster = [.. layers.Select(Raster)];
 
-        if (tainted)
+        byte[] Draw(double? at, string? rate)
         {
-            Rasterizer.Hatch(rgb, width, height);
+            var rgb = Rasterizer.Draw(
+                raster,
+                matrix,
+                new RasterLighting(ViewportPicture.Brightness, ViewportPicture.LineBrightness),
+                ColorRamp.Ground,
+                width,
+                height,
+                overlay: Overlay(
+                    ruler,
+                    ViewportPicture.StopCrosses(outcome, matrix, width, height, at),
+                    at is { } us ? Ions(played!, us, matrix, width, height, rate) : null));
+
+            if (tainted)
+            {
+                Rasterizer.Hatch(rgb, width, height);
+            }
+
+            return rgb;
         }
 
         if (!dryRun)
         {
-            ArtifactFiles.Write(outFlag, path, PngWriter.Write(rgb, width, height, Provenance(
-                absolute, hash, view, angles, width, height, seeThrough, through, outcome, ruler, hidden, opened, camera)), absolute);
+            var said = Provenance(
+                absolute, hash, view, angles, width, height, seeThrough, through, outcome, ruler, hidden, opened, camera, ionsAtUs is { } at ? played!.Clock(at) : null);
+
+            ArtifactFiles.Write(
+                outFlag,
+                path,
+                film is null
+                    ? PngWriter.Write(Draw(ionsAtUs, null), width, height, said)
+                    : Film.Shoot(played!, instants, film, (us, rate) => Draw(us, rate), width, height, string.Join("\n", said.Select(t => $"{t.Keyword}: {t.Text}"))),
+                absolute);
         }
 
         return new StillOutcome
@@ -312,6 +353,9 @@ public static class StillCommand
             Cut = opened?.Plane,
             CutOffsetMm = opened?.OffsetMm,
             CutTilt = opened is null || opened.Tilt.None ? null : [opened.Tilt.First, opened.Tilt.Second],
+            IonsAtUs = ionsAtUs,
+            IonsInFlight = ionsAtUs is { } shown ? played!.Ions(shown).Count : null,
+            Film = film is null ? null : Film.Said(played!, instants, film),
             FieldLevels = outcome.Equipotentials.Count,
             Trajectories = outcome.Trajectories.Count,
             DensityShells = outcome.Density.Count,
@@ -367,9 +411,9 @@ public static class StillCommand
     /// records' shape, for the reason <see cref="Raster"/> gives. The stop marks go first, so the
     /// ruler is drawn over one that lands under it.
     /// </remarks>
-    private static RasterOverlay? Overlay(ScaleIndicator? ruler, IReadOnlyList<StopCross> stops)
+    internal static RasterOverlay? Overlay(ScaleIndicator? ruler, IReadOnlyList<StopCross> stops, RasterOverlay? ions = null)
     {
-        if (ruler is null && stops.Count == 0)
+        if (ruler is null && stops.Count == 0 && ions is null)
         {
             return null;
         }
@@ -384,7 +428,69 @@ public static class StillCommand
             strokes.AddRange(ruler.Strokes().Select(s => new OverlayStroke(s.PointsPx, r, g, b, s.WidthPx)));
         }
 
-        return new RasterOverlay(strokes, [], ScaleIndicator.LineWidthPx);
+        // The ions over the marks and the ruler: they are what the picture is of.
+        strokes.AddRange(ions?.Strokes ?? []);
+
+        return new RasterOverlay(strokes, ions?.Texts ?? [], ScaleIndicator.LineWidthPx);
+    }
+
+    /// <summary>A bundle's playback, for an instant that is in it.</summary>
+    /// <exception cref="EinzelException">There are no flights to play, or the instant is outside them.</exception>
+    internal static FlightPlayback Played(ViewportOutcome outcome, double? atUs)
+    {
+        EinzelException Refused(string constraint, string suggestion) => new(new EinzelError
+        {
+            Code = ErrorCodes.SchemaInvalid,
+            Path = atUs is null ? "/" : FlagPath.Of("ions-at-us"),
+            Constraint = constraint,
+            Suggestion = suggestion,
+        });
+
+        if (FlightPlayback.Of(outcome) is not { } playback)
+        {
+            throw Refused(
+                "this model draws no ions with places: it is stepped as a density, or no flight in it lasted",
+                "draw it without its ions");
+        }
+
+        if (atUs is not null && !(atUs >= playback.StartUs && atUs <= playback.EndUs))
+        {
+            throw Refused(
+                string.Create(CultureInfo.InvariantCulture, $"the ions fly from {playback.StartUs:G6} to {playback.EndUs:G6} us; got {atUs:G6}"),
+                "choose an instant between them");
+        }
+
+        return playback;
+    }
+
+    /// <summary>The ions at an instant, and the instant written in the picture's top left corner.</summary>
+    internal static RasterOverlay Ions(FlightPlayback playback, double atUs, double[] matrix, int width, int height, string? rate = null)
+    {
+        var (ir, ig, ib) = ScaleIndicator.Ink;
+        var radius = FlightPlayback.DotRadiusPxFor(width, height, playback.Flown);
+        var strokes = new List<OverlayStroke>();
+
+        foreach (var dot in playback.Dots(atUs, matrix, width, height))
+        {
+            // A line with no length and round ends is a disk.
+            double[] at = [dot.X, dot.Y, dot.X, dot.Y];
+            strokes.Add(new OverlayStroke(at, ir, ig, ib, 2.0 * radius));
+            strokes.Add(new OverlayStroke(at, dot.R, dot.G, dot.B, 2.0 * radius * FlightPlayback.DotColored));
+        }
+
+        var textHeight = ScaleIndicator.TextHeightFor(width, height);
+
+        OverlayText Written(string words, double size, double down) => new(
+            words, textHeight + (0.5 * StrokeFont.Width(words, size)), down, size, ir, ig, ib);
+
+        List<OverlayText> texts = [Written(playback.Clock(atUs), textHeight, 1.5 * textHeight)];
+
+        if (rate is not null)
+        {
+            texts.Add(Written(rate, 0.7 * textHeight, 3.1 * textHeight));
+        }
+
+        return new RasterOverlay(strokes, texts, ScaleIndicator.LineWidthPx);
     }
 
     private static List<(string Keyword, string Text)> Provenance(
@@ -400,7 +506,8 @@ public static class StillCommand
         ScaleIndicator? ruler,
         IReadOnlySet<string> hidden,
         ViewportCut? cut,
-        StillCamera? camera)
+        StillCamera? camera,
+        string? ionsAt)
     {
         var text = new List<(string, string)>
         {
@@ -416,6 +523,11 @@ public static class StillCommand
         if (through)
         {
             text.Add(("Flights", "the pale lines are flights behind the metal they are drawn over"));
+        }
+
+        if (ionsAt is not null)
+        {
+            text.Add(("Ions", $"the dots are the ions at {ionsAt}, colored by their energy there; each is put on its drawn path in proportion to the time between two of its points"));
         }
 
         // The camera in the words that draw it again.

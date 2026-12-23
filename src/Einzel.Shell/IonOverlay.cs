@@ -1,0 +1,77 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Threading;
+
+using Einzel.Commands;
+
+namespace Einzel.Shell;
+
+/// <summary>The ions at an instant, and the marks where those that have stopped did, drawn over the viewport.</summary>
+/// <remarks>
+/// Where each is and what color come from <see cref="FlightPlayback.Dots"/>, which a still draws with too. A
+/// control of its own and not the ruler's, since this is drawn thirty times a second and where
+/// the ruler goes is worked out from every triangle in the picture.
+/// </remarks>
+public sealed class IonOverlay : Control
+{
+    private readonly SceneView _view;
+    private FlightPlayback? _flights;
+    private double? _atUs;
+
+    /// <summary>Draws ions over a viewport.</summary>
+    /// <param name="view">The viewport whose camera they are seen from.</param>
+    public IonOverlay(SceneView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+
+        _view = view;
+        IsHitTestVisible = false;
+        ClipToBounds = true;
+        _view.FramingChanged += (_, _) => Dispatcher.UIThread.Post(InvalidateVisual);
+    }
+
+    /// <summary>Draws an instant.</summary>
+    /// <param name="flights">What is played.</param>
+    /// <param name="atUs">The instant, in microseconds; null draws nothing.</param>
+    public void Show(FlightPlayback? flights, double? atUs)
+    {
+        (_flights, _atUs) = (flights, atUs);
+        InvalidateVisual();
+    }
+
+    /// <inheritdoc />
+    public override void Render(DrawingContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        base.Render(context);
+
+        var (width, height) = (Bounds.Width, Bounds.Height);
+
+        if (_flights is not { } flights || _atUs is not { } at || !(width > 0.0) || !(height > 0.0)
+            || _view.CurrentMatrix(width / height) is not { } matrix)
+        {
+            return;
+        }
+
+        if (_view.Scene is { } scene)
+        {
+            ScaleOverlay.DrawStops(context, ViewportPicture.StopCrosses(scene, matrix, width, height, at));
+        }
+
+        var dots = flights.Dots(at, matrix, width, height);
+        var radius = FlightPlayback.DotRadiusPxFor(width, height, flights.Flown);
+        var (ir, ig, ib) = ScaleIndicator.Ink;
+        var edge = new SolidColorBrush(Color.FromRgb(ScaleOverlay.Byte(ir), ScaleOverlay.Byte(ig), ScaleOverlay.Byte(ib)));
+
+        foreach (var dot in dots)
+        {
+            var center = new Point(dot.X, dot.Y);
+            var fill = new SolidColorBrush(Color.FromRgb(ScaleOverlay.Byte(dot.R), ScaleOverlay.Byte(dot.G), ScaleOverlay.Byte(dot.B)));
+
+            context.DrawEllipse(edge, null, center, radius, radius);
+            context.DrawEllipse(fill, null, center, FlightPlayback.DotColored * radius, FlightPlayback.DotColored * radius);
+        }
+    }
+}

@@ -10343,3 +10343,23 @@ Two findings from Stage 1 that bear on the spec:
   thing before the last was drawn: **Face me** during a cut could open away from the viewer, straight after
   another plane was chosen it took the last plane's place for its own, and a slider brought back the
   other slider's tilt after it had been taken off. Thirteen deliberate breaks, each failing a test.
+
+- **The ions can be played moving, in the window and as a GIF.** A picture drew where the ions went and not
+  when, so a packet - its length, what it does at a slit, which mass is ahead - was never seen. **Play ions** draws
+  them as dots on their paths, with pause, step, a slider and a speed; `einzel render still --ions-at-us t`
+  draws one instant and `einzel render film` writes them moving. Nothing is flown again: a path carries when
+  the ion was at each of its points.
+
+  **Three things made a dot wrong before one was right.** A path was thinned by its shape alone, so the last
+  microsecond of a long flight, being straight, was one span, and an accelerating ion on it was up to a quarter of its length from where it
+  was; a point is kept now by where the line has the ion at that time. A smooth field is flown in a
+  handful of steps, and there were no points to keep: the cubic with both ends' velocities fills them in, only where the two velocities account for
+  the distance, so a collision or a cycle of RF between two points stays a straight line. And at one
+  rate a sequence is all hold: each phase gets the same time on the screen.
+
+  **The GIF writer is written here** (LIC-1), with one palette for the whole film so that the metal does not
+  shimmer, and is read back in the tests by a reader that shares nothing with it. The lens's eight seconds are 90 kB. The line
+  font in stills, which had digits and seven letters, has the alphabet, since a phase is named whatever its author named it.
+
+  **Found by looking**: the toolbar had grown to two rows with one more button, and fits in one again.
+

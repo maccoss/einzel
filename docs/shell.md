@@ -1847,6 +1847,25 @@ window's GL state, looked at in a live window before and after.
 or written is an empty one) and every shipped template with its first sentence. It was a blank
 white page over a line of small print.
 
+### The ions can be played
+
+**Play ions** on the toolbar draws the ions on their paths and lets the time run: **Pause**, **Step on**, **Step
+back**, a slider over the whole flight and speeds from a twentieth to four times. The flights are the ones already
+drawn, so nothing is solved or flown and it starts at once; the paths go faint, and the marks where flights
+stopped appear as each ion stops. `PlaybackControl` holds what a person does to the time and `FlightPlayback`
+in the command layer where each ion is, so both are tested without a window.
+
+- **Under the slider is the instant, the phase, how many ions are in flight and the rate**, always: how
+  much slower than the ion this is cannot be seen from watching it.
+- **An edit leaves the instant where it was**, so the effect of a voltage on the packet at the slit is one edit away.
+- **Save picture...** while the ions are drawn saves them, at that instant (`--ions-at-us`), and **Save
+  film...** writes them moving, in this view and at this speed, to a GIF (`einzel render film`). Both
+  are journaled as the line that makes the same file.
+- A density has no ions with places, and the button is off for one.
+
+**Checked in a live window** on the rectilinear trap's 2,000 ions: playing, pausing, stepping and running to the
+end. **Not done**: ions of a watched density run, which are none; a trail behind each ion.
+
 ### The session moved, and the window stopped going around it
 
 The first Avalonia window called `ViewportCommand` and `OutlineCommand` itself. That drew the

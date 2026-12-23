@@ -94,6 +94,14 @@
             <Setter Property="Margin" Value="3,2,7,2" />
             <Setter Property="Height" Value="22" />
           </Style>
+          <!-- Narrow enough that the whole row fits in the window as it opens. -->
+          <Style Selector="WrapPanel#Toolbar > Button">
+            <Setter Property="Padding" Value="6,5" />
+            <Setter Property="MinWidth" Value="0" />
+          </Style>
+          <Style Selector="WrapPanel#Toolbar > ToggleButton">
+            <Setter Property="Padding" Value="6,5" />
+          </Style>
         </WrapPanel.Styles>
         <!--
           A model can be opened or started from the window itself. Before these existed a
@@ -101,9 +109,9 @@
           which is not a window anybody who did not write it can use. Opening is recorded as
           `einzel validate`, creating as the `einzel new` line that would make the same file.
         -->
-        <Button x:Name="OpenModel" Content="Open..." MinWidth="70"
+        <Button x:Name="OpenModel" Content="Open..."
                 ToolTip.Tip="Open a model document (Ctrl+O)" />
-        <Button x:Name="NewModel" Content="New..." MinWidth="64"
+        <Button x:Name="NewModel" Content="New..."
                 ToolTip.Tip="Start a model from a shipped device template or example (einzel new)">
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedLeft">
@@ -113,21 +121,21 @@
           </Button.Flyout>
         </Button>
         <!-- Here and not on the journal's tab, where nobody looking for it would go first. -->
-        <Button x:Name="UndoButton" Content="Undo" MinWidth="58" IsEnabled="False"
+        <Button x:Name="UndoButton" Content="Undo" IsEnabled="False"
                 ToolTip.Tip="Take back the last change to the model (Ctrl+Z)" />
-        <ToggleButton x:Name="AddElectrode" Content="Add electrode" MinWidth="104" IsEnabled="False"
+        <ToggleButton x:Name="AddElectrode" Content="Add electrode" IsEnabled="False"
                       ToolTip.Tip="Put a new electrode in the model. To move, copy or remove one, click it in the picture." />
         <Border Width="1" Background="#3A3A3A" />
         <!-- Turned to the way the instrument runs, so Side shows its length whichever axis that is along. -->
-        <Button x:Name="ViewIso" Content="3D" MinWidth="48"
+        <Button x:Name="ViewIso" Content="3D"
                 ToolTip.Tip="Look from above and to one side" />
-        <Button x:Name="ViewSide" Content="Side" MinWidth="52"
+        <Button x:Name="ViewSide" Content="Side"
                 ToolTip.Tip="Look square to the length of the instrument" />
-        <Button x:Name="ViewTop" Content="Top" MinWidth="50"
+        <Button x:Name="ViewTop" Content="Top"
                 ToolTip.Tip="Look straight down on the instrument" />
-        <Button x:Name="ViewEnd" Content="End" MinWidth="50"
+        <Button x:Name="ViewEnd" Content="End"
                 ToolTip.Tip="Look along the length of the instrument" />
-        <Button x:Name="ViewFit" Content="Fit" MinWidth="52"
+        <Button x:Name="ViewFit" Content="Fit"
                 ToolTip.Tip="Fit the instrument to the window at this angle, undoing any zoom and pan. A double click on the background does the same." />
         <!--
           Enlarging the picture. The wheel zooms toward the cursor and a double click on the
@@ -135,34 +143,37 @@
           exactly which part. The button arms one box, for a trackpad or a hand that would
           rather not hold Ctrl.
         -->
-        <ToggleButton x:Name="ZoomBox" Content="Zoom box" MinWidth="86"
+        <ToggleButton x:Name="ZoomBox" Content="Zoom box"
                       ToolTip.Tip="Drag a rectangle over the picture to enlarge that part. Holding Ctrl while dragging does the same." />
-        <ToggleButton x:Name="PictureOnly" Content="Picture only" MinWidth="104"
+        <ToggleButton x:Name="PictureOnly" Content="Picture only"
                       ToolTip.Tip="Hide the panels either side and give the picture the whole window" />
         <!--
           The picture as it is on the screen, written to a PNG by `einzel render still` with the
           camera spelled out - so the view turned and zoomed by hand is a command line too.
         -->
-        <Button x:Name="SavePicture" Content="Save picture..." MinWidth="110"
+        <Button x:Name="SavePicture" Content="Save picture..."
                 ToolTip.Tip="Write the picture as it is on the screen to a PNG (einzel render still --camera). The journal records the command that draws it again." />
         <Border Width="1" Background="#3A3A3A" />
         <!--
           On from the start: an instrument is metal round a beam, so a solid picture of one shows
           no ions at all, and the ions are what somebody opened it to see.
         -->
-        <ToggleButton x:Name="ThroughMetal" Content="Show hidden ions" MinWidth="122" IsChecked="True"
+        <ToggleButton x:Name="ThroughMetal" Content="Show hidden ions" IsChecked="True"
                       ToolTip.Tip="Draw the part of each flight that is behind metal as a pale line over it" />
-        <ToggleButton x:Name="Transparent" Content="See through metal" MinWidth="130"
+        <ToggleButton x:Name="Transparent" Content="See through metal"
                       ToolTip.Tip="Draw the metal translucent" />
-        <ToggleButton x:Name="CutOpen" Content="Cut" MinWidth="52"
+        <ToggleButton x:Name="CutOpen" Content="Cut"
                       ToolTip.Tip="Cut the instrument open on a plane and color the plane by the potential there" />
         <Border Width="1" Background="#3A3A3A" />
+        <!-- The flights already drawn, played: nothing is solved or flown for it. -->
+        <ToggleButton x:Name="PlayIons" Content="Play ions" IsEnabled="False"
+                      ToolTip.Tip="Watch the ions move along their paths, slowed down, with pause and step" />
         <!--
           The other half of the window's purpose: not only seeing the instrument, but
           watching what it does while it does it. Amendment 25 - the action is journaled
           as the command a person could have typed, and an agent can call the same one.
         -->
-        <Button x:Name="WatchRun" Content="Watch run" MinWidth="80" />
+        <Button x:Name="WatchRun" Content="Watch run" />
         <!--
           A watch is the one action here measured in minutes, so it is the one that needs a
           way out. Stopping is cooperative - a density step is not interruptible part way, so
@@ -176,7 +187,7 @@
           through a field solve. Stopped, a panel keeps what it showed before and its line
           says so; part of a table of figures is not shown as though it were the table.
         -->
-        <Button x:Name="StopRun" Content="Stop" MinWidth="60" IsEnabled="False"
+        <Button x:Name="StopRun" Content="Stop" IsEnabled="False"
                 ToolTip.Tip="Stop the watched run, the results run or the regime walk in progress. A watch keeps what it drew; a panel keeps what it showed before. A field solve in progress is not interrupted" />
         <Border Width="1" Background="#3A3A3A" />
         <!--
@@ -319,6 +330,31 @@
         Where the cut is. Under the picture with the scales, since it is moved while looking at
         them, and only there while the instrument is cut.
       -->
+      <!--
+        The ions, played. The slider is the whole flight; what is under it says which instant this is and
+        how much slower than the ion, which nobody could tell from watching (RND-7).
+      -->
+      <StackPanel x:Name="PlayBar" DockPanel.Dock="Bottom" Margin="10,2,10,2" Spacing="2" IsVisible="False">
+        <DockPanel>
+          <Button x:Name="PlayToggle" DockPanel.Dock="Left" Content="Pause" MinWidth="84" HorizontalContentAlignment="Center" Background="#E4E8EC" Foreground="#202830" />
+          <Button x:Name="PlayBack" DockPanel.Dock="Left" Content="Step back" Margin="6,0,0,0" Background="#E4E8EC" Foreground="#202830"
+                  ToolTip.Tip="Go back a little and stop there" />
+          <Button x:Name="PlayOn" DockPanel.Dock="Left" Content="Step on" Margin="6,0,0,0" Background="#E4E8EC" Foreground="#202830"
+                  ToolTip.Tip="Go on a little and stop there" />
+          <Button x:Name="SaveFilm" DockPanel.Dock="Right" Content="Save film..." Margin="10,0,0,0" Background="#E4E8EC" Foreground="#202830"
+                  ToolTip.Tip="Write the ions moving, in this view and at this speed, to a GIF that slides and web pages play (einzel render film)" />
+          <ComboBox x:Name="PlaySpeed" DockPanel.Dock="Right" MinWidth="76" MinHeight="26" Padding="8,2" Margin="10,0,0,0"
+                    Background="#E4E8EC" Foreground="#202830"
+                    AutomationProperties.Name="Playing speed" ToolTip.Tip="How fast to play" />
+          <Slider x:Name="PlayAt" Minimum="0" Maximum="1" Margin="12,0,0,0" VerticalAlignment="Center"
+                  AutomationProperties.Name="Instant of the flight" ToolTip.Tip="Drag to any instant of the flight" />
+        </DockPanel>
+        <DockPanel>
+          <TextBlock x:Name="PlayClock" DockPanel.Dock="Left" FontSize="13" FontWeight="SemiBold" Foreground="#202830" MinWidth="190" />
+          <TextBlock x:Name="PlayCount" DockPanel.Dock="Left" FontSize="12" Foreground="#303840" MinWidth="130" VerticalAlignment="Center" />
+          <TextBlock x:Name="PlayRate" FontSize="12" Foreground="#303840" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
+      </StackPanel>
       <DockPanel x:Name="CutBar" DockPanel.Dock="Bottom" Margin="10,2,10,0" IsVisible="False">
         <!--
           What reading the plane found wrong with it, by code; the words are in the tip. Its line is

@@ -317,7 +317,7 @@ public sealed class TrajectoryRecorder
 
             for (var k = from + 1; k < to; k++)
             {
-                var off = OffSegment(_samples[k].Position, _samples[from].Position, _samples[to].Position);
+                var off = Off(_samples[k], _samples[from], _samples[to]);
 
                 if (off > distance)
                 {
@@ -352,15 +352,20 @@ public sealed class TrajectoryRecorder
     }
 
     /// <summary>
-    /// The distance to the segment and not to its line: an ion that turns round comes back
-    /// along nearly the line it went out on, and its turning point stands off the segment's end.
+    /// How far a sample is from where a drawn line has the ion at its time: from the point as far
+    /// along the line as the sample is through its time.
     /// </summary>
-    private static double OffSegment(Vec3 point, Vec3 a, Vec3 b)
+    /// <remarks>
+    /// Never less than its distance from the line, so the line's shape is kept as it was when that was
+    /// what was asked. The time as well, because the ions are played along their drawn paths: the
+    /// last microsecond of a millisecond's flight, straight and in one span, put an accelerating
+    /// ion a good way from where it was.
+    /// </remarks>
+    private static double Off(in TrajectorySample point, in TrajectorySample a, in TrajectorySample b)
     {
-        var along = b - a;
-        var length = along.LengthSquared;
-        var fraction = length > 0.0 ? Math.Clamp(Vec3.Dot(point - a, along) / length, 0.0, 1.0) : 0.0;
+        var span = b.TimeSeconds - a.TimeSeconds;
+        var fraction = span > 0.0 ? (point.TimeSeconds - a.TimeSeconds) / span : 0.0;
 
-        return (point - (a + (along * fraction))).Length;
+        return (point.Position - (a.Position + ((b.Position - a.Position) * fraction))).Length;
     }
 }

@@ -568,7 +568,7 @@ public static class ViewportPicture
         CuttingPlane.Span(cut, PotentialSpan(outcome), Shading.Widest(Drawn(outcome)));
 
     /// <summary>The ends of the sequential ramp, anchored once across the whole bundle.</summary>
-    private static (double Low, double High) EnergyEnds(ViewportOutcome outcome)
+    internal static (double Low, double High) EnergyEnds(ViewportOutcome outcome)
     {
         var low = outcome.LowestEnergyEv ?? 0.0;
 
@@ -804,8 +804,9 @@ public static class ViewportPicture
     /// whole, and its drawer clips the rest.
     /// </para>
     /// </remarks>
+    /// <param name="atUs">An instant to draw the marks for, in microseconds: those of the flights that have stopped by then. Null for all of them.</param>
     public static IReadOnlyList<StopCross> StopCrosses(
-        ViewportOutcome outcome, IReadOnlyList<double> matrix, double widthPx, double heightPx)
+        ViewportOutcome outcome, IReadOnlyList<double> matrix, double widthPx, double heightPx, double? atUs = null)
     {
         ArgumentNullException.ThrowIfNull(outcome);
         ArgumentNullException.ThrowIfNull(matrix);
@@ -825,7 +826,8 @@ public static class ViewportPicture
 
         foreach (var path in outcome.Trajectories)
         {
-            if (path.PointsMm.Count == 0 || path.PointsMm[^1].Count < 3)
+            if (path.PointsMm.Count == 0 || path.PointsMm[^1].Count < 3
+                || (atUs is { } us && !FlightPlayback.Stopped(path, us)))
             {
                 continue;
             }
@@ -839,12 +841,7 @@ public static class ViewportPicture
 
             var (x, y, z) = (path.PointsMm[^1][0], path.PointsMm[^1][1], path.PointsMm[^1][2]);
 
-            // Orthographic, so clip space is the matrix applied with w = 1; clip y runs up where
-            // a picture's rows run down.
-            var clipX = (matrix[0] * x) + (matrix[4] * y) + (matrix[8] * z) + matrix[12];
-            var clipY = (matrix[1] * x) + (matrix[5] * y) + (matrix[9] * z) + matrix[13];
-            var px = (clipX + 1.0) * widthPx / 2.0;
-            var py = (1.0 - clipY) * heightPx / 2.0;
+            var (px, py) = OnScreen(matrix, x, y, z, widthPx, heightPx);
 
             if (!double.IsFinite(px) || !double.IsFinite(py)
                 || px + arm < 0.0 || px - arm > widthPx || py + arm < 0.0 || py - arm > heightPx)
@@ -858,6 +855,29 @@ public static class ViewportPicture
 
         return crosses;
     }
+
+    /// <summary>Where a place of the model is on a picture, in pixels from its top left corner.</summary>
+    /// <remarks>
+    /// Orthographic, so clip space is the matrix applied with w = 1; clip y runs up where a
+    /// picture's rows run down.
+    /// </remarks>
+    internal static (double X, double Y) OnScreen(
+        IReadOnlyList<double> matrix, double x, double y, double z, double widthPx, double heightPx)
+    {
+        var clipX = (matrix[0] * x) + (matrix[4] * y) + (matrix[8] * z) + matrix[12];
+        var clipY = (matrix[1] * x) + (matrix[5] * y) + (matrix[9] * z) + matrix[13];
+
+        return ((clipX + 1.0) * widthPx / 2.0, (1.0 - clipY) * heightPx / 2.0);
+    }
+
+    /// <summary>How opaque the lines of the flights are while their ions are played along them.</summary>
+    public const double PlayedPathOpacity = 0.35;
+
+    /// <summary>A composed picture as it is drawn while its ions move: the flights' lines faint, so the ions show on them.</summary>
+    /// <param name="layers">The picture, from <see cref="Compose"/>.</param>
+    /// <returns>The same layers, in the order they are then drawn.</returns>
+    public static IReadOnlyList<PictureLayer> WhilePlayed(IReadOnlyList<PictureLayer> layers) =>
+        InDrawOrder(layers.Select(l => l.Name == "paths" ? l with { Alpha = PlayedPathOpacity } : l));
 
     /// <summary>Two unit vectors across a unit vector, the three at right angles.</summary>
     /// <remarks>

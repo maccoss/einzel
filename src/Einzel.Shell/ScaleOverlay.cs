@@ -80,18 +80,11 @@ public sealed class ScaleOverlay : Control
             return;
         }
 
-        // Where each flight stopped, first, so the ruler is drawn over a mark that lands under it.
-        if (_view.Scene is { } scene)
+        // Where each flight stopped, first, so the ruler is drawn over a mark that lands under it. While
+        // the ions are played the marks appear as the ions stop, and are drawn with them.
+        if (_view.Scene is { } scene && !_view.Playing)
         {
-            foreach (var cross in ViewportPicture.StopCrosses(scene, matrix, width, height))
-            {
-                var stopPen = new Pen(
-                    new SolidColorBrush(Color.FromRgb(Byte(cross.R), Byte(cross.G), Byte(cross.B))),
-                    ViewportPicture.StopLineWidthPx,
-                    lineCap: PenLineCap.Round);
-
-                context.DrawLine(stopPen, new Point(cross.PointsPx[0], cross.PointsPx[1]), new Point(cross.PointsPx[2], cross.PointsPx[3]));
-            }
+            DrawStops(context, ViewportPicture.StopCrosses(scene, matrix, width, height));
         }
 
         // The electrode being moved, over whatever metal is in front of it, in the color its box is drawn in.
@@ -136,5 +129,19 @@ public sealed class ScaleOverlay : Control
         }
     }
 
-    private static byte Byte(double value) => (byte)Math.Clamp((int)Math.Round(value * 255.0), 0, 255);
+    /// <summary>Draws the marks where flights stopped.</summary>
+    internal static void DrawStops(DrawingContext context, IReadOnlyList<StopCross> stops)
+    {
+        foreach (var cross in stops)
+        {
+            var pen = new Pen(
+                new SolidColorBrush(Color.FromRgb(Byte(cross.R), Byte(cross.G), Byte(cross.B))),
+                ViewportPicture.StopLineWidthPx,
+                lineCap: PenLineCap.Round);
+
+            context.DrawLine(pen, new Point(cross.PointsPx[0], cross.PointsPx[1]), new Point(cross.PointsPx[2], cross.PointsPx[3]));
+        }
+    }
+
+    internal static byte Byte(double value) => (byte)Math.Clamp((int)Math.Round(value * 255.0), 0, 255);
 }
