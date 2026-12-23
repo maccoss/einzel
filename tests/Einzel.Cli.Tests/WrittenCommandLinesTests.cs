@@ -113,7 +113,7 @@ public sealed class WrittenCommandLinesTests(ITestOutputHelper output)
         foreach (Match match in Regex.Matches(text, @"(?<![\w/.\\-])einzel ([a-z][a-z-]*(?: [^'""`\n]*?)?)(?=</c>|['""`\n])"))
         {
             var words = match.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var verb = words[0] is "render" or "ext" or "agents" && words.Length > 1 && VerbFlags.ByVerb.ContainsKey(words[0] + " " + words[1])
+            var verb = VerbFlags.Families.Contains(words[0]) && words.Length > 1 && VerbFlags.ByVerb.ContainsKey(words[0] + " " + words[1])
                 ? words[0] + " " + words[1]
                 : words[0];
 

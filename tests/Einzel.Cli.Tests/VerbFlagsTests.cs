@@ -26,6 +26,9 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         ["agents setup"] = ("AgentSetup", []), ["agents score"] = ("AgentScore", []),
         ["ext"] = ("ExtList", []), ["ext list"] = ("ExtList", []),
         ["ext test"] = ("ExtTest", []), ["ext register"] = ("ExtRegister", []),
+        ["electrode list"] = ("ElectrodeList", []), ["electrode add"] = ("ElectrodeAdd", []),
+        ["electrode copy"] = ("ElectrodeCopy", []), ["electrode move"] = ("ElectrodeMove", []),
+        ["electrode remove"] = ("ElectrodeRemove", []),
         ["render section"] = ("Render", ["Still", "Surface", "Animation", "Plot"]),
         ["render still"] = ("Still", []), ["render surface"] = ("Surface", []), ["render animation"] = ("Animation", []),
         ["render plot"] = ("Plot", []),
@@ -565,7 +568,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
     {
         var conflicts = new List<string>();
 
-        foreach (var verb in new[] { "render", "ext", "agents" })
+        foreach (var verb in VerbFlags.Families)
         {
             var members = VerbFlags.ByVerb.Where(e => e.Key == verb || e.Key.StartsWith(verb + " ", StringComparison.Ordinal)).ToList();
             Assert.True(members.Count > 1, $"{verb} has sub-verbs");
@@ -585,7 +588,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
 
         // And the family's switches are exactly what that leaves: a flag taking a value anywhere
         // in the family is not skipped as a switch.
-        foreach (var verb in new[] { "render", "ext", "agents" })
+        foreach (var verb in VerbFlags.Families)
         {
             var (switches, _) = VerbFlags.Family(verb)!.Value;
             var taking = VerbFlags.ByVerb.Where(e => e.Key.StartsWith(verb + " ", StringComparison.Ordinal) || e.Key == verb)
