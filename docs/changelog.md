@@ -10401,6 +10401,10 @@ Two findings from Stage 1 that bear on the spec:
   **A second review found one more.** Asked for a value just under a flat top, it gave the middle of the top and said the value was not to be had: 93 percent
   transmission is on the slope beside it. Two places with the value between them come before a stretch that is only nearest to it.
 
+  **And a third found two.** With every place alike and the model's own value outside the range, the end of the range was given as "the model's own", which was
+  never tried, and the search was said to have been stopped at it. The end nearest is what it says now. And a study file with a `look` below zero was a fault of the program;
+  it is refused at `/look`.
+
   Asked for a focus at 100 mm between 250 and 750 V, the shipped lens gives 587.288 V and 99.9998 mm in twenty tries.
   Studies written before this search as they did, bar three things: a best value is in the parameter's own unit and not always
   mm, V or SI; the objective reported is the figure itself, where outside the box it had carried the search's penalty;

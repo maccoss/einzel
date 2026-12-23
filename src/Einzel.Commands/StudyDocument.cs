@@ -453,6 +453,25 @@ public static class StudyBinding
         };
     }
 
+    /// <summary>How many places over the range an optimization looks at first.</summary>
+    /// <param name="study">The study.</param>
+    /// <returns>The number, zero for none.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="study"/> is null.</exception>
+    /// <exception cref="EinzelException">The number is less than zero.</exception>
+    public static int Look(StudyDocument study)
+    {
+        ArgumentNullException.ThrowIfNull(study);
+
+        return study.Look >= 0 ? study.Look : throw new EinzelException(new EinzelError
+        {
+            Code = ErrorCodes.ValueOutOfBounds,
+            Path = "/look",
+            Constraint = string.Create(
+                System.Globalization.CultureInfo.InvariantCulture, $"a search cannot look at {study.Look} places over its range"),
+            Suggestion = "0, or leave it out, to start from the model's own values; 15 is usual for one parameter",
+        });
+    }
+
     /// <summary>Which way an optimization is better.</summary>
     /// <param name="study">The study.</param>
     /// <param name="figure">The figure of merit being optimized.</param>

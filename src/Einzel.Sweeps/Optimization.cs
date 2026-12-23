@@ -302,6 +302,9 @@ internal sealed class SearchProblem
     private (double Low, double High)? _flat;
     private bool _alike;
 
+    // The parameters whose own value in the model is outside the range searched, so that the start is not the model's own.
+    private readonly List<string> _outside = [];
+
     internal SearchProblem(
         ModelDocument document,
         IReadOnlyList<DesignVariable> variables,
@@ -345,7 +348,14 @@ internal sealed class SearchProblem
             // The nominal value is the starting point, clamped into the box. A
             // nominal outside its own declared bounds is the model's problem and
             // the validator's to report; here it only has to not start outside.
-            Start[k] = Math.Clamp((parameter.Value.SiValue - low) / (high - low), 0.0, 1.0);
+            var own = (parameter.Value.SiValue - low) / (high - low);
+            Start[k] = Math.Clamp(own, 0.0, 1.0);
+
+            // Past the end by more than the rounding of a range written in another unit.
+            if (Math.Abs(own - Start[k]) > 1e-9)
+            {
+                _outside.Add(parameter.Name);
+            }
         }
 
         Evaluate(Start);
@@ -785,7 +795,8 @@ internal sealed class SearchProblem
             }
         }
 
-        if (atBound.Count > 0)
+        // Not where every place was alike: nothing led to the bound, so there is nothing past it to widen toward.
+        if (atBound.Count > 0 && !_alike)
         {
             // The most useful thing an optimizer can say, and the easiest to miss.
             warnings.Add(new ValidityWarning(
@@ -798,12 +809,17 @@ internal sealed class SearchProblem
 
         if (_alike)
         {
+            // Outside the range the model's own value was never tried, so it can be neither among the places nor the answer.
+            var (among, reported) = _outside.Count == 0
+                ? ("the model's own among them, so", "the model's own is reported")
+                : ("so", $"the end of the range nearest the model's own is reported in {string.Join(", ", _outside)}, whose own value is outside it");
+
             warnings.Add(new ValidityWarning(
                 "optimizer.no-difference",
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"the objective is {_bestFigure:G6} SI at all {_tried.Count} places tried, the model's own among them, so none is better than "
-                    + $"another and the model's own is reported. Whatever would tell them apart is narrower than the places are far apart, or is not in this range or not in this figure"),
+                    $"the objective is {_bestFigure:G6} SI at all {_tried.Count} places tried, {among} none is better than "
+                    + $"another and {reported}. Whatever would tell them apart is narrower than the places are far apart, or is not in this range or not in this figure"),
                 WarningSeverity.Qualified));
         }
         else if (_flat is { } flat)
