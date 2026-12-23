@@ -121,7 +121,9 @@ public sealed class SurfaceViewModel
             line += " · marked with a hatched band";
         }
 
-        return drawn.WarningCodes.Count > 0 ? line + " · " + string.Join(", ", drawn.WarningCodes) : line;
+        return drawn.WarningCodes.Count > 0
+            ? line + ". " + string.Join(" ", drawn.WarningCodes.Select(c => WarningWords.Of(c)?.Says ?? c))
+            : line;
     }
 }
 

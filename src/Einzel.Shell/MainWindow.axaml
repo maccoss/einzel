@@ -14,6 +14,23 @@
       <SelectableTextBlock Text="{Binding}" FontSize="10" Foreground="#B8B8B8"
                            TextWrapping="Wrap" Margin="0,1,0,2" />
     </DataTemplate>
+
+    <!-- A warning: what it means and what to do, with the engine's own words behind a button. -->
+    <DataTemplate x:Key="Warning" x:DataType="presentation:WarningNote">
+      <DockPanel Margin="0,2,0,4">
+        <ToggleButton DockPanel.Dock="Right" Content="Details" IsChecked="{Binding Open}" VerticalAlignment="Top"
+                      FontSize="10" Padding="6,1" MinHeight="0" MinWidth="0" Margin="8,0,0,0"
+                      ToolTip.Tip="The numbers behind this, and the name it has in the documentation" />
+        <StackPanel>
+          <SelectableTextBlock Text="{Binding Says}" FontSize="12" TextWrapping="Wrap"
+                               Classes.wrong="{Binding Wrong}" Classes.record="{Binding ForTheRecord}" Classes="warning" />
+          <SelectableTextBlock Text="{Binding Do}" FontSize="12" Foreground="#B8B8B8" TextWrapping="Wrap"
+                               IsVisible="{Binding Do, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <SelectableTextBlock Text="{Binding Detail}" FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap"
+                               Margin="0,2,0,0" IsVisible="{Binding Open}" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
   </Window.Resources>
 
   <Window.Styles>
@@ -21,6 +38,15 @@
       <Setter Property="FontSize" Value="13" />
       <Setter Property="Padding" Value="8,4" />
       <Setter Property="MinHeight" Value="34" />
+    </Style>
+    <Style Selector="SelectableTextBlock.warning">
+      <Setter Property="Foreground" Value="#E6E6E6" />
+    </Style>
+    <Style Selector="SelectableTextBlock.wrong">
+      <Setter Property="Foreground" Value="#F0A080" />
+    </Style>
+    <Style Selector="SelectableTextBlock.record">
+      <Setter Property="Foreground" Value="#9A9A9A" />
     </Style>
     <Style Selector="TextBlock.head">
       <Setter Property="FontSize" Value="10" />
@@ -634,7 +660,7 @@
             -->
             <Border DockPanel.Dock="Top" x:Name="ResultsTaint" Background="#4A3B12"
                     Padding="6,4" Margin="0,0,0,6" IsVisible="False">
-              <TextBlock Text="PREVIEW TIER - these numbers are not a run" FontSize="11"
+              <TextBlock Text="A quick look: these numbers are rough. Press Run for ones to use." FontSize="11"
                          FontWeight="Bold" Foreground="#F0DFA8" TextWrapping="Wrap" />
             </Border>
 
@@ -657,7 +683,7 @@
             </DockPanel>
 
             <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="140" Margin="0,6,0,0">
-              <ItemsControl x:Name="ResultsWarnings" ItemTemplate="{StaticResource Note}" />
+              <ItemsControl x:Name="ResultsWarnings" ItemTemplate="{StaticResource Warning}" />
             </ScrollViewer>
 
             <ScrollViewer>
@@ -685,7 +711,7 @@
                       <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Evidence}"
                                  FontSize="10" Foreground="#7E8A96" TextWrapping="Wrap"
                                  IsVisible="{Binding Evidence, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                      <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Warnings}"
+                      <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Warnings}" ToolTip.Tip="{Binding WarnedInFull}"
                                  FontSize="10" Foreground="#E08A70" TextWrapping="Wrap"
                                  IsVisible="{Binding Warnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </Grid>
@@ -848,7 +874,7 @@
             <SelectableTextBlock DockPanel.Dock="Top" x:Name="RegimeStatus" FontSize="11"
                                  Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
 
-            <TextBlock DockPanel.Dock="Top" Text="Outside validity" FontSize="11"
+            <TextBlock DockPanel.Dock="Top" Text="Where the gas makes the calculation doubtful" FontSize="11"
                        FontWeight="Bold" Foreground="#E0E0E0" Margin="0,0,0,2" />
             <ScrollViewer DockPanel.Dock="Top" MaxHeight="150" Margin="0,0,0,8">
               <ItemsControl x:Name="ExcursionList">
@@ -856,10 +882,10 @@
                   <DataTemplate x:DataType="presentation:ExcursionRow">
                     <StackPanel Margin="0,2,0,4">
                       <TextBlock FontSize="11" FontWeight="Bold" TextWrapping="Wrap" Foreground="#E0E0E0">
-                        <Run Text="{Binding Code}" /><Run Text="  " />
                         <Run Text="{Binding Where}" Foreground="#E07070" />
                       </TextBlock>
-                      <TextBlock Text="{Binding Message}" FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Says}" FontSize="12" Foreground="#E6E6E6" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Message}" ToolTip.Tip="{Binding Code}" FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap" />
                     </StackPanel>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -867,7 +893,7 @@
             </ScrollViewer>
 
             <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="110" Margin="0,6,0,0">
-              <ItemsControl x:Name="RegimeWarnings" ItemTemplate="{StaticResource Note}" />
+              <ItemsControl x:Name="RegimeWarnings" ItemTemplate="{StaticResource Warning}" />
             </ScrollViewer>
 
             <!--
@@ -929,7 +955,7 @@
                                  Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
 
             <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="130" Margin="0,6,0,0">
-              <ItemsControl x:Name="SequenceWarnings" ItemTemplate="{StaticResource Note}" />
+              <ItemsControl x:Name="SequenceWarnings" ItemTemplate="{StaticResource Warning}" />
             </ScrollViewer>
 
             <!--
@@ -983,7 +1009,7 @@
                                  Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
 
             <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="110" Margin="0,6,0,0">
-              <ItemsControl x:Name="ProjectWarnings" ItemTemplate="{StaticResource Note}" />
+              <ItemsControl x:Name="ProjectWarnings" ItemTemplate="{StaticResource Warning}" />
             </ScrollViewer>
 
             <ItemsControl DockPanel.Dock="Bottom" x:Name="ProjectContents" Margin="0,6,0,0"

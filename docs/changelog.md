@@ -10363,3 +10363,13 @@ Two findings from Stage 1 that bear on the spec:
 
   **Found by looking**: the toolbar had grown to two rows with one more button, and fits in one again.
 
+- **A warning is a sentence that says what to do, in the window and in the report.** The window showed codes.
+  Each of the 158 warnings has a sentence for what it means to the result and, where there is anything to do, one for that
+  (`WarningWords`); the engine's message, with its numbers, and the code are behind **Details**. What is
+  wrong is listed first and what is only a record last, and none is dropped. Errors have no entry, since a
+  refusal already says what is wrong and what to do.
+
+  **One code turned out to be two things.** `TRAJECTORY_INCOMPLETE` is an ion that ended elsewhere, which may be
+  the answer, and a calculation that gave up, which is not one; the words go by its severity. The test that holds the
+  table to the codes reads `docs/warning-codes.md`, which another test already holds to the source.
+

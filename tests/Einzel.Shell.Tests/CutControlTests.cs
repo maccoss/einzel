@@ -408,7 +408,9 @@ public sealed class CutControlTests : IDisposable
             },
             bar.Asked);
 
-        Assert.Equal("render.plateau-disagrees, probe.refused", bar.Warned);
+        Assert.Equal(
+            WarningWords.Of("render.plateau-disagrees")!.Says + " " + WarningWords.Of("probe.refused")!.Says, bar.Warned);
+        Assert.Contains("(render.plateau-disagrees)", bar.WarnedInFull, StringComparison.Ordinal);
         Assert.Contains("657 V", bar.WarnedInFull, StringComparison.Ordinal);
         Assert.Contains("3 points", bar.WarnedInFull, StringComparison.Ordinal);
     }

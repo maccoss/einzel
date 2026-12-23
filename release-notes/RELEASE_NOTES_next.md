@@ -15,6 +15,9 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   on the command line that is `einzel render film`, and `einzel render still --ions-at-us` draws them at
   one instant.
 
+- Warnings in the window and in `einzel report` say in plain words what is wrong with a result and what to
+  do about it. The numbers and the code are behind **Details**.
+
 - Several `species` with `"spaceCharge": "direct"` are flown as one packet, so ions of different
   mass push on each other: isotopes ejected from a trap through the ones still in it, or a light
   ion overtaking a heavy one. Schema 0.34.
