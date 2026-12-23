@@ -10363,3 +10363,7 @@ Two findings from Stage 1 that bear on the spec:
 
   **Found by looking**: the toolbar had grown to two rows with one more button, and fits in one again.
 
+  **A second review found two more.** An ion the calculation gave up on stood still in the picture, counted as in flight, to the
+  end, which is what a trapped ion looks like; it stops where it was lost track of now, with its mark. And a film
+  at the largest size a picture may have would have held ten gigabytes: one of more than 1.2 billion pixels in all its frames
+  is refused, with a size that fits.

@@ -270,7 +270,7 @@ public static class StillCommand
         var layers = ViewportPicture.Compose(
             outcome, seeThrough ? ViewportPicture.SeeThroughOpacity : 1.0, hidden, opened, throughMetal: throughMetal);
         var played = ionsAtUs is { } instant ? Played(outcome, instant) : film is not null ? Played(outcome, null) : null;
-        var instants = film is null ? [] : Film.Instants(played!, film);
+        var instants = film is null ? [] : Film.Instants(played!, film, width, height);
 
         if (played is not null)
         {
