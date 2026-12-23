@@ -204,6 +204,102 @@ public sealed class ElectrodeCommandTests(ITestOutputHelper output) : IDisposabl
         Assert.Equal(23.0, 1e3 * Compiled(text).Fields[0].Solve!.Electrodes[0].CenterX, 1e-9);
     }
 
+    /// <summary>
+    /// A formula that follows its setting only part of the way, or only for the first copies, is given a
+    /// shift, so the electrode goes as far as it was sent.
+    /// </summary>
+    [Theory]
+    [InlineData("max(place, 15 * unit)", 1, -8.0)]
+    [InlineData("min(place, 25 * unit)", 1, 9.0)]
+    [InlineData("abs(place - 15 * unit) + 15 * unit", 1, -9.0)]
+    [InlineData("place + floor(n / 2) * (place - 12 * unit)", 3, 2.0)]
+    public void AFormulaThatStopsFollowingIsShifted(string centerX, int count, double by)
+    {
+        var rod = Rod.Replace("\"place\"", $"\"{centerX}\"", StringComparison.Ordinal)
+            .Replace("\"shape\"", $"\"repeat\": {{ \"count\": {{ \"value\": {count}, \"unit\": \"1\" }}, \"index\": \"n\" }}, \"shape\"", StringComparison.Ordinal);
+        var path = Write(Section(Settings + """, "unit": { "value": 1, "unit": "mm" }""", rod));
+        var before = Compiled(File.ReadAllText(path)).Fields[0].Solve!.Electrodes;
+
+        var (text, outcome) = ElectrodeCommand.Move(path, "rod", [by, 0.0]);
+        var after = Compiled(text).Fields[0].Solve!.Electrodes;
+
+        Assert.True(outcome.Applied);
+        Assert.Equal(count, after.Count);
+        Assert.All(before.Zip(after), p => Assert.Equal(by, 1e3 * (p.Second.CenterX - p.First.CenterX), 1e-9));
+        Assert.Equal(by, ModelJson.Parse(text).Parameters!["rodShiftX"].Value!.Value, 1e-9);
+
+        // A short way, where the formula does follow, changes the setting as ever.
+        if (count == 1)
+        {
+            Assert.DoesNotContain("rodShiftX", ModelJson.Parse(ElectrodeCommand.Move(path, "rod", [by / 4.0, 0.0]).Text).Parameters!.Keys);
+        }
+    }
+
+    /// <summary>A model with two conductors in one place is mended with one shift, however many moves it takes.</summary>
+    [Fact]
+    public void ABrokenModelIsStillGivenOneShift()
+    {
+        var twin = Rod.Replace("\"rod\"", "\"other\"", StringComparison.Ordinal).Replace("\"volts\"", "\"2 * volts\"", StringComparison.Ordinal);
+        var path = Write(Section(Settings, Rod + "," + twin));
+
+        foreach (var _ in Enumerable.Range(0, 3))
+        {
+            File.WriteAllText(path, ElectrodeCommand.Move(path, "other", [2.0, 0.0]).Text);
+        }
+
+        Assert.Equal(["otherShiftX", "place", "volts"], ModelJson.Parse(File.ReadAllText(path)).Parameters!.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(26.0, 1e3 * Compiled(File.ReadAllText(path)).Fields[0].Solve!.Electrodes[1].CenterX, 1e-9);
+    }
+
+    /// <summary>
+    /// One copy's name finds its set where the set has a single copy, and where the model does not
+    /// validate so that nobody knows how many it has.
+    /// </summary>
+    [Fact]
+    public void ACopyIsFoundHoweverManyThereAre()
+    {
+        const string repeat = "\"repeat\": { \"count\": { \"value\": 1, \"unit\": \"1\" } }, \"shape\"";
+        var alone = Write(Section(Settings, Rod.Replace("\"shape\"", repeat, StringComparison.Ordinal)));
+        Assert.Equal("rod-0", Assert.Single(Compiled(File.ReadAllText(alone)).Fields[0].Solve!.Electrodes).Name);
+        Assert.Equal(("rod", true), (ElectrodeCommand.Find(alone, "rod-0", 0)?.Name, ElectrodeCommand.Find(alone, "rod-0", 0)?.Repeated));
+
+        var funnel = Model("ion-funnel");
+        File.WriteAllText(funnel, OutlineCommand.WithParameter(funnel, "ringPitch", -5.0));
+        Assert.False(ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(funnel))).IsValid);
+        Assert.Equal("ring", ElectrodeCommand.Find(funnel, "ring-3", 0)?.Name);
+        Assert.Null(ElectrodeCommand.Find(funnel, "ringmaster", 0));
+    }
+
+    /// <summary>
+    /// Removing an electrode leaves every other one called what it was, so a detector's collector is
+    /// still the same piece of metal.
+    /// </summary>
+    [Fact]
+    public void RemovingOneRenamesNoOther()
+    {
+        string Unnamed(double x) => $$"""
+            { "shape": "disk", "centerX": { "value": {{x}}, "unit": "mm" }, "centerY": { "value": 6, "unit": "mm" },
+              "radius": { "value": 1, "unit": "mm" }, "potential": { "value": {{x}}, "unit": "V" } }
+            """;
+
+        var text = Section(Settings, string.Join(",", Unnamed(5), Unnamed(10), Unnamed(20), Unnamed(30)))
+            .Replace("\"detector\": {", "\"detector\": { \"collectors\": [\"electrode-2\"],", StringComparison.Ordinal);
+        var path = Write(text);
+
+        Dictionary<string, double> Held(string document) =>
+            Compiled(document).Fields[0].Solve!.Electrodes.ToDictionary(e => e.Name, e => e.Potential);
+
+        var before = Held(text);
+        var (removed, outcome) = ElectrodeCommand.Remove(path, "electrode-0");
+
+        Assert.True(outcome.Applied);
+        Assert.True(before.Remove("electrode-0"));
+        Assert.Equal(before.OrderBy(p => p.Key), Held(removed).OrderBy(p => p.Key));
+
+        // And taking out the collector itself is refused rather than handed to its neighbor.
+        Assert.False(ElectrodeCommand.Remove(path, "electrode-2").Outcome.Applied);
+    }
+
     /// <summary>A hole goes with the electrode it is in, and a repeated electrode's copies go together.</summary>
     [Fact]
     public void AHoleAndEveryCopyGoWithIt()

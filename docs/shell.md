@@ -1603,7 +1603,7 @@ went (`ElectrodeDrag`). A picture has two directions and an instrument three, so
 free drag has no one meaning. It goes in round steps, one, two or five of a decade and at least
 three pixels, so a drag gives 1.5 mm; zoom in for a finer one. An axis seen nearly end on is not
 dragged along. In a cross-section turned into rings the second axis is outward: whichever side of a
-ring is taken hold of, dragging away from the axis makes it larger. A mirror image dragged toward the
+ring is taken hold of, its middle included, dragging away from the axis makes it larger. A mirror image dragged toward the
 mirror sends the electrode itself toward it.
 
 **Only while Move is in, and only from the electrode itself.** Dragging anywhere else still turns the

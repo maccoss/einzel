@@ -30,6 +30,7 @@ public sealed class ElectrodeField(string key, string label, string value)
 public sealed class ElectrodeEditor
 {
     private readonly ShellSession _session;
+    private string? _missing;
 
     /// <summary>Edits the electrodes of a session's model.</summary>
     /// <param name="session">The session.</param>
@@ -46,15 +47,19 @@ public sealed class ElectrodeEditor
     /// <summary>What the last change did, or why it was not made.</summary>
     public string Status { get; private set; } = string.Empty;
 
-    /// <summary>The electrode the last change made or changed, to be selected once it is drawn.</summary>
+    /// <summary>
+    /// The electrode the last change made, to be selected once it is drawn; null where it made none, as a
+    /// move does not.
+    /// </summary>
     public (string Name, int Element)? Made { get; private set; }
 
     /// <summary>What to know before moving the selected electrode, or null where there is nothing to say.</summary>
     public string? About => Target switch
     {
-        null => null,
+        null => _missing,
         { Axes.Length: 0 } t => $"{t.Name} cannot be moved by itself: its place is set by the box its field is solved in.",
         { Copies: > 1 } t => $"{t.Name} is one of a set of {t.Copies} written once, so they all move together.",
+        { Repeated: true } t => $"{t.Name} is a set written once, so all of it moves together.",
         _ => null,
     };
 
@@ -74,11 +79,15 @@ public sealed class ElectrodeEditor
         try
         {
             Target = selected is null ? null : ElectrodeCommand.Find(_session.Journal.ModelPath, selected.Name, selected.Element);
+            _missing = selected is null || Target is not null
+                ? null
+                : $"The model as it is now has no {selected.Name}. The picture is of the model before it changed.";
         }
-        catch (Exception unreadable) when (unreadable is EinzelException or System.IO.IOException)
+        catch (Exception unreadable) when (Unreadable(unreadable))
         {
             // The document is being changed by somebody else; there is nothing to move until it reads.
             Target = null;
+            _missing = $"The model cannot be read just now: {Why(unreadable)}.";
         }
 
         // What the last change had to say stays while it is still about what is selected.
@@ -131,7 +140,7 @@ public sealed class ElectrodeEditor
             {
                 return ElectrodeCommand.Elements(_session.Journal.ModelPath);
             }
-            catch (Exception unreadable) when (unreadable is EinzelException or System.IO.IOException)
+            catch (Exception unreadable) when (Unreadable(unreadable))
             {
                 return [];
             }
@@ -241,7 +250,7 @@ public sealed class ElectrodeEditor
         {
             return ElectrodeCommand.Suggest(_session.Journal.ModelPath, element, shape);
         }
-        catch (Exception unreadable) when (unreadable is EinzelException or System.IO.IOException)
+        catch (Exception unreadable) when (Unreadable(unreadable))
         {
             return null;
         }
@@ -267,18 +276,24 @@ public sealed class ElectrodeEditor
             _ = outcome.Name.Contains('"', StringComparison.Ordinal)
                 ? _session.Edit(described, text)
                 : _session.Edit(described, text, command(ShellSession.Quoted(_session.Journal.ModelPath)));
-            Made = outcome.Action == "remove" ? null : (outcome.Copies > 1 ? outcome.Name + "-0" : outcome.Name, outcome.Element);
+            Made = outcome.Action is "add" or "copy" ? (outcome.Repeated ? outcome.Name + "-0" : outcome.Name, outcome.Element) : null;
             Status = string.Join(" ", outcome.Notes.Select(n => char.ToUpperInvariant(n[0]) + n[1..] + "."));
 
             return true;
         }
-        catch (EinzelException refusal)
+        catch (Exception refused) when (Unreadable(refused))
         {
-            Status = $"Not done: {refusal.Error.Constraint}"
-                + (refusal.Error.Suggestion is { } how ? $" - {how}." : ".");
+            // The file held by another program, or on a drive that has gone, is a reason to show
+            // like any other: thrown out of a click it would take the window and its undo with it.
+            Status = $"Not done: {Why(refused)}"
+                + ((refused as EinzelException)?.Error.Suggestion is { } how ? $" - {how}." : ".");
             return false;
         }
     }
+
+    private static bool Unreadable(Exception e) => e is EinzelException or System.IO.IOException or UnauthorizedAccessException;
+
+    private static string Why(Exception e) => (e as EinzelException)?.Error.Constraint ?? e.Message.TrimEnd('.');
 
     private double[]? Typed(params string?[] axes)
     {

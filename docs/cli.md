@@ -174,8 +174,9 @@ einzel electrode move lens.json --name center --by-mm 1.5,0
 placed by an expression over the model's settings, and a move that wrote `37.5` over
 `entranceLength + gap` would leave an electrode that no longer follows them. So:
 
-- Where one free setting places the electrode along that axis, simply adds to its position, and
-  is used by nothing else, that setting is changed.
+- Where one free setting places the electrode along that axis, adds to its position all the way it is
+  to go and for every copy, and is used by nothing else, that setting is changed. One that stops
+  having an effect part of the way, as in `max(place, stop)`, is not that setting.
 - Otherwise the electrode is given a shift, a setting added to each expression that places it. The
   next move finds that setting by the first rule, so there is never a second.
 - A position written as a number is changed as a number, in its own unit.
@@ -190,7 +191,8 @@ set and can be scanned. `add` takes a `rectangle` or a `disk` in a cross-section
 section is turned about its axis) and a `box`, `sphere` or `cylinder` in a volume. It gives a
 constant potential; copy an electrode that is driven to get another that is. `copy` gives the new
 one its own copy of each setting only the original used, and shares the rest. `remove` takes out
-the settings nothing uses any more.
+the settings nothing uses any more, and leaves every other electrode called what it was: one with no
+name of its own goes by its place in the list, and is given that name when an earlier one is removed.
 
 **A change that would leave a valid model invalid is not written**, and exits 1 with the reason -
 most often two conductors in one place at two potentials. So is one that would put an electrode

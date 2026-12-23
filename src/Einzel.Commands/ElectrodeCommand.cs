@@ -21,6 +21,12 @@ public sealed record DeclaredElectrode(
     IReadOnlyList<double>? LowMm, IReadOnlyList<double>? HighMm)
 {
     /// <summary>
+    /// Whether it is declared as a repeated set, whose copies are named <c>name-0</c>, <c>name-1</c>. A
+    /// set may have one copy, and how many it has is not known in a model that does not validate.
+    /// </summary>
+    public bool Repeated { get; init; }
+
+    /// <summary>
     /// Whether its cross-section is turned about the x axis into rings, so that y is the distance out
     /// from that axis and not a direction.
     /// </summary>
@@ -77,7 +83,11 @@ public sealed record NewElectrode(string Shape, IReadOnlyList<double> AtMm)
 /// <param name="Errors">Why it was not applied, or what was wrong with the model before it.</param>
 public sealed record ElectrodeEditOutcome(
     string ModelPath, string Action, string Name, int Element, int Copies, bool Applied,
-    IReadOnlyList<string> Changed, IReadOnlyList<string> Notes, IReadOnlyList<EinzelError> Errors);
+    IReadOnlyList<string> Changed, IReadOnlyList<string> Notes, IReadOnlyList<EinzelError> Errors)
+{
+    /// <summary>Whether the declaration is a repeated set, whose copies are named <c>name-0</c>, <c>name-1</c>.</summary>
+    public bool Repeated { get; init; }
+}
 
 /// <summary>
 /// Adds, copies, moves and removes the electrodes a model declares: <c>einzel electrode</c>, and what
@@ -134,8 +144,13 @@ public static class ElectrodeCommand
     /// <param name="name">The electrode's name, one copy's or the declaration's own.</param>
     /// <param name="element">The field element.</param>
     /// <returns>The declaration, or null where there is none.</returns>
-    public static DeclaredElectrode? Find(string modelPath, string name, int element) =>
-        List(modelPath).Electrodes.FirstOrDefault(e => e.Element == element && Names(e.Name, e.Copies, name));
+    public static DeclaredElectrode? Find(string modelPath, string name, int element)
+    {
+        var there = List(modelPath).Electrodes.Where(e => e.Element == element).ToList();
+
+        // An electrode's own name before a copy's: 'ring-1' may be both.
+        return there.FirstOrDefault(e => e.Name == name) ?? there.FirstOrDefault(e => Names(e.Name, e.Repeated, name));
+    }
 
     /// <summary>Moves an electrode.</summary>
     /// <param name="modelPath">The model document.</param>
@@ -325,6 +340,7 @@ public static class ElectrodeCommand
                     parts.Count == 0 ? null : Corner(parts.Select(p => p.Low), Math.Min),
                     parts.Count == 0 ? null : Corner(parts.Select(p => p.High), Math.Max))
                 {
+                    Repeated = electrode["repeat"] is not null,
                     Radial = Rings(solve),
                     MirrorXMm = 1e3 * (model?.Fields[element].Solve?.ReflectAboutX ?? model?.Fields[element].Solve3D?.ReflectAboutX),
                 });
@@ -342,9 +358,9 @@ public static class ElectrodeCommand
     private static double[] Corner(IEnumerable<double[]> corners, Func<double, double, double> pick) =>
         corners.Aggregate((a, b) => [.. a.Zip(b, pick)]);
 
-    private static bool Names(string declared, int copies, string asked) =>
+    private static bool Names(string declared, bool repeated, string asked) =>
         string.Equals(declared, asked, StringComparison.Ordinal)
-        || (copies > 1 && asked.StartsWith(declared + "-", StringComparison.Ordinal)
+        || (repeated && asked.StartsWith(declared + "-", StringComparison.Ordinal)
             && int.TryParse(asked.AsSpan(declared.Length + 1), NumberStyles.None, CultureInfo.InvariantCulture, out _));
 
     private static string NameOf(JsonObject electrode, int place) =>
@@ -427,7 +443,7 @@ public static class ElectrodeCommand
 
     private static List<(double[] Low, double[] High)> PartsOf(CompiledModel model, int element, string name, bool repeated)
     {
-        bool Mine(string n) => Names(name, repeated ? 2 : 1, n);
+        bool Mine(string n) => Names(name, repeated, n);
 
         if (model.Fields[element].Solve3D is { } volume)
         {
@@ -500,7 +516,11 @@ public static class ElectrodeCommand
             var document = ModelJson.Parse(File.ReadAllText(_path));
 
             _before = ModelValidator.Validate(document, null, Path.GetDirectoryName(_path));
-            _values = _before.Model?.Parameters.Values().ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+
+            // Asked for by themselves where the model does not validate: its settings are usually sound
+            // even so, and without them every move would add another shift.
+            _values = (_before.Model?.Parameters ?? ParameterSurface.Resolve(document.Parameters, null, []))
+                ?.Values().ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
             _root = JsonNode.Parse(ModelJson.Write(document))!.AsObject();
         }
 
@@ -544,7 +564,7 @@ public static class ElectrodeCommand
 
             if (found.Count == 0)
             {
-                found = [.. all.Where(t => t.Electrode["repeat"] is not null && Names(t.Name, 2, name))];
+                found = [.. all.Where(t => t.Electrode["repeat"] is not null && Names(t.Name, repeated: true, name))];
             }
 
             Require(
@@ -587,7 +607,7 @@ public static class ElectrodeCommand
 
         private void Shift(Target target, int axis, double by, List<(JsonObject Holder, string Key, string? Index)> slots)
         {
-            var written = new List<(JsonObject Quantity, string? Index)>();
+            var written = new List<(JsonObject Quantity, string? Index, int Count)>();
 
             foreach (var (holder, key, index) in slots)
             {
@@ -605,7 +625,7 @@ public static class ElectrodeCommand
 
                 if (quantity["expression"] is not null)
                 {
-                    written.Add((quantity, index));
+                    written.Add((quantity, index, index is null ? 1 : Whole(holder["count"])));
                 }
                 else
                 {
@@ -623,13 +643,13 @@ public static class ElectrodeCommand
                 return;
             }
 
-            if (Placing(target, written) is not { } setting)
+            if (Placing(target, written, by) is not { } setting)
             {
                 setting = Unused(Stem(target.Name) + "Shift" + AxisNames[axis].ToUpperInvariant());
                 Parameters[setting] = Setting(
                     0.0, "mm", $"How far '{target.Name}' has been moved along {AxisNames[axis]} from where the model's other settings put it.");
 
-                foreach (var (quantity, _) in written)
+                foreach (var (quantity, _, _) in written)
                 {
                     quantity["expression"] = $"({(string)quantity["expression"]!}) + {setting}";
                 }
@@ -645,11 +665,36 @@ public static class ElectrodeCommand
             _changed.Add($"{said}: {setting} {Said(old)} to {Said(now)} {(string)parameter["unit"]!}");
         }
 
+        // How many copies or vertices a count comes to; two where it cannot be worked out, which is
+        // enough to tell a position that depends on which one it is.
+        private int Whole(JsonNode? count)
+        {
+            const int Unknown = 2;
+
+            try
+            {
+                var value = (string?)count?["expression"] is { } expression
+                    ? ExpressionEvaluator.Evaluate(expression, _values ?? [], "/electrode").SiValue
+                    : (double?)count?["value"] ?? Unknown;
+
+                return value is >= 1.0 and <= 100_000.0 ? (int)Math.Round(value) : Unknown;
+            }
+            catch (EinzelException)
+            {
+                return Unknown;
+            }
+        }
+
         /// <summary>
         /// The free setting that places these quantities and nothing else: changing it by a distance moves
         /// every one of them by exactly that distance. Null where there is none.
         /// </summary>
-        private string? Placing(Target target, List<(JsonObject Quantity, string? Index)> written)
+        /// <remarks>
+        /// Asked of the distance it is to go and of every copy and vertex, not of a small step of the
+        /// first: <c>max(place, stop)</c> follows <c>place</c> until it reaches the stop, and an electrode
+        /// sent past it would have been reported as moved and stood short.
+        /// </remarks>
+        private string? Placing(Target target, List<(JsonObject Quantity, string? Index, int Count)> written, double by)
         {
             if (_values is not { } values)
             {
@@ -661,6 +706,7 @@ public static class ElectrodeCommand
                 .Aggregate((a, b) => [.. a.Intersect(b, StringComparer.Ordinal)]);
 
             var repeat = target.Electrode["repeat"] is JsonObject r ? (string?)r["index"] ?? "index" : null;
+            var copies = repeat is null ? 1 : Whole(target.Electrode["repeat"]!["count"]);
 
             foreach (var name in candidates.Order(StringComparer.Ordinal))
             {
@@ -681,23 +727,29 @@ public static class ElectrodeCommand
 
             return null;
 
-            bool Follows((JsonObject Quantity, string? Index) w, string name)
+            bool Follows((JsonObject Quantity, string? Index, int Count) w, string name)
             {
                 var at = new Dictionary<string, Quantity>(values, StringComparer.Ordinal);
+                var stands = values[name];
+                var expression = (string)w.Quantity["expression"]!;
 
-                foreach (var copy in new[] { 0.0, 1.0 })
+                for (var place = 0; place < copies * w.Count; place++)
                 {
-                    foreach (var index in new[] { repeat, w.Index }.OfType<string>())
+                    if (repeat is not null)
                     {
-                        at[index] = Quantity.From(copy, "1");
+                        at[repeat] = Quantity.From(place / w.Count, "1");
                     }
 
-                    var stands = values[name];
-                    var expression = (string)w.Quantity["expression"]!;
+                    if (w.Index is not null)
+                    {
+                        at[w.Index] = Quantity.From(place % w.Count, "1");
+                    }
 
                     try
                     {
-                        foreach (var step in new[] { 1e-3, -2e-3 })
+                        // Both ways as well as the way asked: a setting that only happens to answer
+                        // here is not the one that places it.
+                        foreach (var step in new[] { by, 1e-3, -2e-3 })
                         {
                             at[name] = stands;
                             var from = ExpressionEvaluator.Evaluate(expression, at, "/electrode").SiValue;
@@ -873,8 +925,21 @@ public static class ElectrodeCommand
         public void Remove(Target target)
         {
             var orphans = new Queue<string>(Parameters.Select(p => p.Key).Where(k => Refers(target.Electrode, k)));
+            var electrodes = (target.Solve["electrodes"] as JsonArray)!;
 
-            (target.Solve["electrodes"] as JsonArray)!.Remove(target.Electrode);
+            // An unnamed electrode is called after its place in the list, so those after this one would
+            // each take the name of the one before, and whatever names them - a detector's collectors,
+            // a loss in a stored result - would mean another piece of metal.
+            for (var i = electrodes.IndexOf(target.Electrode) + 1; i < electrodes.Count; i++)
+            {
+                if (electrodes[i] is JsonObject after && after["name"] is null)
+                {
+                    after["name"] = NameOf(after, i);
+                    _changed.Add($"{NameOf(after, i)} had no name of its own and is given the one it went by");
+                }
+            }
+
+            electrodes.Remove(target.Electrode);
             _changed.Add($"{target.Name} removed");
 
             while (orphans.TryDequeue(out var setting))
@@ -955,7 +1020,10 @@ public static class ElectrodeCommand
 
             var applied = errors.Count == 0 || !_before.IsValid;
 
-            return (text, new ElectrodeEditOutcome(_path, action, target.Name, target.Element, copies, applied, _changed, notes, errors));
+            return (text, new ElectrodeEditOutcome(_path, action, target.Name, target.Element, copies, applied, _changed, notes, errors)
+            {
+                Repeated = repeated,
+            });
         }
 
         private static JsonObject Formula(string expression) => new() { ["expression"] = expression };

@@ -55,7 +55,9 @@ public static class ElectrodeDrag
 
         foreach (var axis in electrode.Axes)
         {
-            var d = Direction(electrode, "xyz".IndexOf(axis, StringComparison.Ordinal), grabbed);
+            var d = axis == 'y' && electrode.Radial
+                ? Outward(matrix, grabbed)
+                : Direction(electrode, "xyz".IndexOf(axis, StringComparison.Ordinal), grabbed);
             var x = 0.5 * widthPx * ((matrix[0] * d[0]) + (matrix[4] * d[1]) + (matrix[8] * d[2]));
             var y = -0.5 * heightPx * ((matrix[1] * d[0]) + (matrix[5] * d[1]) + (matrix[9] * d[2]));
 
@@ -205,13 +207,44 @@ public static class ElectrodeDrag
             return [image ? -1.0 : 1.0, 0.0, 0.0];
         }
 
-        if (axis == 1 && electrode.Radial)
+        return axis == 1 ? [0.0, 1.0, 0.0] : [0.0, 0.0, 1.0];
+    }
+
+    /// <summary>Which way in space is outward for a ring, as this picture shows it.</summary>
+    /// <remarks>
+    /// Straight across the ring's axis on the screen, toward the side it was taken hold of. The way
+    /// from the axis to the very point taken hold of points at the viewer for the near side of a tube,
+    /// so a tube grabbed by its middle could not be made wider at all. Looking along the axis there is
+    /// no such way across, and there the point taken hold of does say which way is out.
+    /// </remarks>
+    private static double[] Outward(IReadOnlyList<double> matrix, double[] at)
+    {
+        double[] right = [matrix[0], matrix[4], matrix[8]];
+        double[] up = [matrix[1], matrix[5], matrix[9]];
+
+        // The line of sight, and what is square both to it and to x.
+        var sight = (
+            X: (right[1] * up[2]) - (right[2] * up[1]),
+            Y: (right[2] * up[0]) - (right[0] * up[2]),
+            Z: (right[0] * up[1]) - (right[1] * up[0]));
+        var whole = Math.Sqrt((sight.X * sight.X) + (sight.Y * sight.Y) + (sight.Z * sight.Z));
+        var (y, z) = (sight.Z, -sight.Y);
+        var across = Math.Sqrt((y * y) + (z * z));
+
+        if (!(across > SeenAtLeast * whole))
         {
             var r = Math.Sqrt((at[1] * at[1]) + (at[2] * at[2]));
 
             return r > 0.0 ? [0.0, at[1] / r, at[2] / r] : [0.0, 1.0, 0.0];
         }
 
-        return axis == 1 ? [0.0, 1.0, 0.0] : [0.0, 0.0, 1.0];
+        (y, z) = (y / across, z / across);
+
+        // Taken hold of on the axis itself, outward is up the screen.
+        var side = (y * at[1]) + (z * at[2]);
+        var upward = (up[1] * y) + (up[2] * z);
+        var sign = Math.Abs(side) > 1e-9 ? Math.Sign(side) : upward < 0.0 ? -1.0 : 1.0;
+
+        return [0.0, sign * y, sign * z];
     }
 }

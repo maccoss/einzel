@@ -58,7 +58,7 @@ public sealed partial class MainWindow
     {
         var about = _editor?.About;
 
-        this.FindControl<StackPanel>("ElectrodeMoving")!.IsVisible = Moving && _editor?.Target is not null;
+        this.FindControl<StackPanel>("ElectrodeMoving")!.IsVisible = Moving && _electrodes.Selected is not null;
         this.FindControl<TextBlock>("MoveHint")!.Text = _editor?.Target?.Axes.Length > 0
             ? "Drag it in the picture, or type how far in millimeters:"
             : string.Empty;
@@ -74,6 +74,7 @@ public sealed partial class MainWindow
         }
 
         ShowGhost();
+        this.FindControl<Button>("RemoveElectrode")!.IsVisible = _editor?.Target is not null;
         this.FindControl<Button>("MoveBy")!.IsVisible = this.FindControl<Button>("CopyBy")!.IsVisible = _editor?.Target?.Axes.Length > 0;
         Show("MoveStatus", _editor?.Status);
     }
@@ -236,7 +237,9 @@ public sealed partial class MainWindow
             return;
         }
 
-        view.Ghost = Moving && _editor?.Target is { } target && _electrodes.Selected is { } selected && view.Scene is { } scene
+        // The scene the window was last given: the view takes it up only when it next draws, and
+        // until then its own is the instrument before the move.
+        view.Ghost = Moving && _editor?.Target is { } target && _electrodes.Selected is { } selected && _drawn is { } scene
             ? (matrix, width, height) => ElectrodeDrag.Outline(
                 scene, _electrodes.Hidden, selected, target, _step?.ByMm ?? [0.0, 0.0, 0.0], matrix, width, height)
             : null;

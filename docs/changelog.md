@@ -10302,3 +10302,13 @@ Two findings from Stage 1 that bear on the spec:
   `ElectrodeDragTests`, `ElectrodeEditorTests`. Thirty deliberate breaks, **five of them not caught at
   first**. **Not done**: a live redraw while dragging,
   sizes by dragging an edge, turning an electrode, and adding the shapes that need an outline.
+
+  **A review found six more faults, all fixed.** Moving one ring of a stack selected the first ring. A
+  tube taken hold of by its middle could not be made wider, because the way out from its axis there
+  points at the viewer. An electrode placed by `max(place, stop)` was said to have gone past the stop and
+  stood at it. A model file held by another program closed the window. A copy's name found nothing in a
+  set of one, or in a model that does not validate. And removing an electrode renamed the unnamed ones
+  after it, so a detector's collector became the next piece of metal. **Trying the fixes in the window
+  found a seventh**: the outline stayed where an electrode had been before the move, since the view takes
+  up a new scene only when it next draws. Twelve deliberate breaks, each failing a test; the seventh has
+  none, being in the window's own code, and was looked at.

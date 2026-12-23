@@ -102,6 +102,51 @@ public sealed class ElectrodeDragTests
         Assert.Equal(-2.0, Drag(mirrored, Straight(10), 20, 0, (45, 6, 0))!.Mm);
     }
 
+    /// <summary>
+    /// A tube taken hold of anywhere on the side seen is made wider by dragging away from its axis, the
+    /// middle of it included, and in every named view; looking along it, by dragging away from its center.
+    /// </summary>
+    [Theory]
+    [InlineData("side")]
+    [InlineData("top")]
+    [InlineData("iso")]
+    [InlineData("front")]
+    public void ATubeIsWidenedFromAnywhereOnIt(string view)
+    {
+        using var room = new TempModel("einzel-lens");
+        var matrix = new ViewportCamera(ViewportCommand.Execute(room.Path), ViewportPicture.Views[view]).Matrix(Wide / High);
+        var tube = Electrode("xy", radial: true);
+
+        (double X, double Y) Px(double x, double y, double z) => (
+            0.5 * Wide * ((matrix[0] * x) + (matrix[4] * y) + (matrix[8] * z)),
+            -0.5 * High * ((matrix[1] * x) + (matrix[5] * y) + (matrix[9] * z)));
+
+        var axis = Px(1, 0, 0);
+        var length = Math.Sqrt((axis.X * axis.X) + (axis.Y * axis.Y));
+        var perMm = Math.Max(length, Math.Max(Math.Abs(Px(0, 1, 0).Y), Math.Abs(Px(0, 0, 1).X)));
+        var endOn = length < 0.25 * perMm;
+
+        for (var turn = 0; turn < 24; turn++)
+        {
+            var (sin, cos) = Math.SinCos(((turn * 15.0) + 0.01) * Math.PI / 180.0);
+            var at = (X: 15.0, Y: 12.0 * cos, Z: 12.0 * sin);
+            var seen = Px(0, at.Y, at.Z);
+
+            // Straight across the axis on the screen, toward the side it was taken hold of.
+            var (ax, ay) = endOn ? seen : (-axis.Y, axis.X);
+            var size = Math.Sqrt((ax * ax) + (ay * ay));
+            var side = endOn || ((ax * seen.X) + (ay * seen.Y)) >= 0.0 ? 1.0 : -1.0;
+            var (dx, dy) = (side * 60.0 * ax / size, side * 60.0 * ay / size);
+
+            var wider = Drag(tube, matrix, dx, dy, at)!;
+            var narrower = Drag(tube, matrix, -dx, -dy, at)!;
+
+            Assert.Equal('y', wider.Axis);
+            Assert.True(wider.Mm > 0.0, $"{view}, {turn * 15} degrees round: {wider.Mm}");
+            Assert.Equal(-wider.Mm, narrower.Mm, 1e-9);
+        }
+    }
+
     /// <summary>The outline is the drawn electrode's box, moved as the metal would be.</summary>
     [Fact]
     public void TheOutlineIsWhereTheMetalWouldBe()
