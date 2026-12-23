@@ -350,24 +350,29 @@ public sealed partial class MainWindow : Window, IDisposable
         // first, and handles it, so this is the model's undo only where nothing is being typed.
         KeyDown += (_, e) =>
         {
-            if (e.Handled || (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) == 0)
+            if (e.Handled || e.Key is < Key.A or > Key.Z)
             {
                 return;
             }
 
-            switch (e.Key)
+            switch (Shortcuts.For(
+                (char)('A' + (e.Key - Key.A)),
+                e.KeyModifiers.HasFlag(KeyModifiers.Control),
+                e.KeyModifiers.HasFlag(KeyModifiers.Meta),
+                e.KeyModifiers.HasFlag(KeyModifiers.Alt),
+                e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
             {
-                case Key.Z when _undo.IsEnabled:
+                case Shortcut.Undo when _undo.IsEnabled:
                     Undo();
                     e.Handled = true;
                     break;
 
-                case Key.O when _openModel.IsEnabled:
+                case Shortcut.Open when _openModel.IsEnabled:
                     _ = OpenFromPickerAsync();
                     e.Handled = true;
                     break;
 
-                case Key.F:
+                case Shortcut.Find:
                     search.Focus();
                     search.SelectAll();
                     e.Handled = true;
@@ -1721,6 +1726,15 @@ public sealed partial class MainWindow : Window, IDisposable
         if (e.Key == Key.Enter)
         {
             Commit(box);
+
+            // An edit taken rebuilds the rows, and the box typed in goes with its row. Focus is
+            // let go of rather than left with a box that is no longer there, so the next key -
+            // Ctrl+Z, most likely - is the window's.
+            if (box.DataContext is ParameterRow gone && _tree?.Parameters.Contains(gone) != true)
+            {
+                FocusManager?.ClearFocus();
+            }
+
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && box.DataContext is ParameterRow row)
@@ -1776,6 +1790,8 @@ public sealed partial class MainWindow : Window, IDisposable
                 return;
 
             case ParameterEdit.Applied:
+                // Its box has gone, and with it the event that would have taken the help away.
+                this.FindControl<Border>("SettingHelp")!.IsVisible = false;
                 _current = false;
                 ShowTree(refused: false);
                 Changed();

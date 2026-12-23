@@ -27,15 +27,44 @@ public static class StartPage
             t.Name.Replace('-', ' '), FirstSentence(t.Description ?? string.Empty), t.Name))];
     }
 
-    /// <summary>The models opened last that are still there.</summary>
+    /// <summary>Finds which of the models opened last are still there, and offers each as it answers.</summary>
     /// <param name="paths">Their paths, latest first.</param>
-    /// <returns>One entry each: the file, and the folder it is in.</returns>
-    public static IReadOnlyList<StartEntry> Recent(IEnumerable<string> paths)
+    /// <param name="offer">
+    /// Given the entries found so far, latest first, each time there is one more; called where this
+    /// was called from.
+    /// </param>
+    /// <param name="exists">Whether a file is there; the file system's own answer when absent.</param>
+    /// <returns>When every path has answered, which one on a server out of reach may not do for a long time.</returns>
+    /// <remarks>
+    /// <b>In the background, each on its own.</b> Whether a file on a server that cannot be reached
+    /// is there is a question Windows may take many seconds over. Asked one after another on the
+    /// window's thread before it opened, six of them kept the window from appearing at all.
+    /// </remarks>
+    public static async Task FindRecentAsync(
+        IReadOnlyList<string> paths, Action<IReadOnlyList<StartEntry>> offer, Func<string, bool>? exists = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(offer);
 
-        return [.. paths.Where(File.Exists).Select(p => new StartEntry(
-            Path.GetFileNameWithoutExtension(p), Path.GetDirectoryName(p) ?? string.Empty, p))];
+        var there = new bool[paths.Count];
+        var asked = paths
+            .Select((path, i) => Task.Run(() => (Index: i, There: (exists ?? File.Exists)(path))))
+            .ToList();
+
+        while (asked.Count > 0)
+        {
+            var answered = await Task.WhenAny(asked).ConfigureAwait(true);
+            asked.Remove(answered);
+
+            var (index, found) = await answered.ConfigureAwait(true);
+
+            if (found)
+            {
+                there[index] = true;
+                offer([.. paths.Where((_, i) => there[i]).Select(p => new StartEntry(
+                    Path.GetFileNameWithoutExtension(p), Path.GetDirectoryName(p) ?? string.Empty, p))]);
+            }
+        }
     }
 
     /// <summary>A description up to the end of its first sentence, or of its first clause where that is long.</summary>

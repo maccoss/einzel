@@ -1,4 +1,5 @@
 using Einzel.Commands;
+using Einzel.Transport.Integration;
 
 namespace Einzel.Cli.Tests;
 
@@ -90,6 +91,25 @@ public sealed class NamedViewTests : IDisposable
         Assert.All(deep.Conductors, c => Assert.NotEmpty(c.RimsMm));
         Assert.Equal('x', ViewportPicture.ViewsFor(deep).Along);
     }
+
+    /// <summary>
+    /// A flight the integrator gave up on is told from one whose time ran out, though both are
+    /// drawn as unfinished.
+    /// </summary>
+    [Theory]
+    [InlineData(TrajectoryOutcome.StopConditionMet, true, PathEnd.Arrived, false)]
+    [InlineData(TrajectoryOutcome.StopConditionMet, false, PathEnd.Lost, false)]
+    [InlineData(TrajectoryOutcome.StruckElectrode, true, PathEnd.Arrived, false)]
+    [InlineData(TrajectoryOutcome.StruckElectrode, false, PathEnd.Lost, false)]
+    [InlineData(TrajectoryOutcome.MaximumFlightTimeReached, false, PathEnd.Unfinished, false)]
+    [InlineData(TrajectoryOutcome.MaximumStepsExceeded, false, PathEnd.Unfinished, true)]
+    [InlineData(TrajectoryOutcome.StepSizeUnderflow, false, PathEnd.Unfinished, true)]
+    public void AFlightGivenUpOnIsToldFromOneOutOfTime(TrajectoryOutcome outcome, bool arrived, PathEnd end, bool gaveUp) =>
+        Assert.Equal((end, gaveUp), ViewportCommand.EndOf(outcome, arrived));
+
+    /// <summary>Every ending there is has a row above.</summary>
+    [Fact]
+    public void EveryEndingIsCovered() => Assert.Equal(5, Enum.GetValues<TrajectoryOutcome>().Length);
 
     private static double Across((double Azimuth, double Elevation) view, (double X, double Y, double Z) of) =>
         On(view, of, 0);

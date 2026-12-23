@@ -42,10 +42,13 @@ public sealed partial class MainWindow
             return;
         }
 
-        var recent = StartPage.Recent(_recent.Paths);
-
-        this.FindControl<ItemsControl>("StartRecent")!.ItemsSource = recent;
-        this.FindControl<StackPanel>("StartRecentPart")!.IsVisible = recent.Count > 0;
+        // Listed as each is found to be there still, which is after the window has opened.
+        this.FindControl<StackPanel>("StartRecentPart")!.IsVisible = false;
+        _ = StartPage.FindRecentAsync(_recent.Paths, recent =>
+        {
+            this.FindControl<ItemsControl>("StartRecent")!.ItemsSource = recent;
+            this.FindControl<StackPanel>("StartRecentPart")!.IsVisible = true;
+        });
 
         try
         {

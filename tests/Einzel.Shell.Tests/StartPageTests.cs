@@ -55,14 +55,58 @@ public sealed class StartPageTests : IDisposable
         Assert.Equal(recent.Paths, new RecentModels(Path.Combine(_root, "deep", "recent.txt")).Paths);
     }
 
+    /// <summary>A server that does not answer holds up neither the caller nor the models that are there.</summary>
+    [Fact]
+    public async Task OneThatDoesNotAnswerHoldsUpNothing()
+    {
+        using var reachable = new ManualResetEventSlim();
+        var offered = new List<string[]>();
+        var both = new TaskCompletionSource();
+
+        var finding = StartPage.FindRecentAsync(
+            ["away.json", "one.json", "gone.json", "two.json"],
+            found =>
+            {
+                offered.Add([.. found.Select(e => e.Title)]);
+
+                if (found.Count == 2)
+                {
+                    both.TrySetResult();
+                }
+            },
+            path =>
+            {
+                if (path == "away.json")
+                {
+                    reachable.Wait(TimeSpan.FromSeconds(60));
+                }
+
+                return path != "gone.json";
+            });
+
+        // Handed back at once, and the two that are there offered while the other is still waited for.
+        Assert.False(finding.IsCompleted);
+        await both.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.False(finding.IsCompleted);
+        Assert.Equal(["one", "two"], offered[^1]);
+
+        // Latest first, whatever order they answer in.
+        reachable.Set();
+        await finding.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(["away", "one", "two"], offered[^1]);
+    }
+
     /// <summary>A model since deleted is not offered, and a list that cannot be kept stops nothing.</summary>
     [Fact]
-    public void WhatIsGoneIsNotOffered()
+    public async Task WhatIsGoneIsNotOffered()
     {
         var here = Path.Combine(_root, "here.json");
         File.WriteAllText(here, "{}");
 
-        var entry = Assert.Single(StartPage.Recent([here, Path.Combine(_root, "gone.json")]));
+        IReadOnlyList<StartEntry> offered = [];
+        await StartPage.FindRecentAsync([here, Path.Combine(_root, "gone.json")], found => offered = found);
+
+        var entry = Assert.Single(offered);
         Assert.Equal(("here", _root, here), (entry.Title, entry.What, entry.Key));
 
         // Its folder is a file, so it can be neither written nor read.
