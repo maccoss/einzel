@@ -84,7 +84,7 @@ public sealed class ScaleOverlay : Control
         // the ions are played the marks appear as the ions stop, and are drawn with them.
         if (_view.Scene is { } scene && !_view.Playing)
         {
-            DrawStops(context, ViewportPicture.StopCrosses(scene, matrix, width, height));
+            DrawStops(context, ViewportPicture.StopCrosses(scene, _view.OnFlights(matrix), width, height));
         }
 
         // The electrode being moved, over whatever metal is in front of it, in the color its box is drawn in.
