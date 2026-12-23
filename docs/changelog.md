@@ -10278,3 +10278,27 @@ Two findings from Stage 1 that bear on the spec:
   remembered model was still there, on the window's own thread, and a folder on a server that is out
   of reach takes Windows many seconds to give up on. Each is asked in the background now and listed
   when it answers, so one that never does holds up nothing.
+
+- **Electrodes are moved, copied, removed and added, in the window and by `einzel electrode`.** The
+  window could change any number of a model and not where a piece of metal was, unless its author had
+  made a setting of it.
+
+  **The question was what a move writes.** Of about 340 electrode declarations shipped, nearly all are placed
+  by formulas, and writing a number over one would leave an electrode that no longer follows the
+  settings, with nothing saying so. A setting that places the electrode and does nothing else is
+  changed; otherwise the electrode gets a shift of its own, added to the formulas, which the next move
+  finds by the same rule. An added electrode is made of settings.
+
+  Checked by the metal: one of each shape in every shipped device, along every axis it can go, is
+  where it was plus the move at every point asked, and no other electrode has moved at all. **That
+  found two faults**: the format wants a cylinder's middle along its own axis, where its ends say it
+  all, and the Paul trap has a stop outside its field's box on purpose, which a rule against moving
+  electrodes out of the box would not let be moved. **And looking at it found the third**: a ring added
+  inside a tube could be neither seen nor taken hold of, so its outline is drawn over the tube and can
+  be dragged by.
+
+  A drag goes along one axis, in round steps, from the electrode itself and only once Move is pressed.
+  The lines the journal keeps make the same file when run. `ElectrodeCommandTests`,
+  `ElectrodeDragTests`, `ElectrodeEditorTests`. Thirty deliberate breaks, **five of them not caught at
+  first**. **Not done**: a live redraw while dragging,
+  sizes by dragging an edge, turning an electrode, and adding the shapes that need an outline.

@@ -162,7 +162,7 @@ public sealed class ElectrodeCommandTests(ITestOutputHelper output) : IDisposabl
         """;
 
     private const string Rod = """
-        { "name": "rod", "shape": "disk", "centerX": { "expression": "place" }, "centerY": { "value": 6, "unit": "mm" },
+        { "name": "rod", "shape": "disk", "centerX": { "expression": "place" }, "centerY": { "value": 0.6, "unit": "cm" },
           "radius": { "value": 2, "unit": "mm" }, "potential": { "expression": "volts" } }
         """;
 
@@ -180,7 +180,7 @@ public sealed class ElectrodeCommandTests(ITestOutputHelper output) : IDisposabl
         Assert.True(outcome.Applied);
         Assert.Equal(["place", "volts"], document.Parameters!.Keys.Order());
         Assert.Equal(2.3, document.Parameters["place"].Value);
-        Assert.Equal(5.0, document.Fields![0].Solve!.Electrodes![0].CenterY!.Value);
+        Assert.Equal((0.5, "cm"), (document.Fields![0].Solve!.Electrodes![0].CenterY!.Value, document.Fields[0].Solve!.Electrodes![0].CenterY!.Unit));
     }
 
     /// <summary>
@@ -259,6 +259,27 @@ public sealed class ElectrodeCommandTests(ITestOutputHelper output) : IDisposabl
         Assert.True(outcome.Applied);
         Assert.Empty(outcome.Errors);
         Compiled(mended);
+
+        // One step of the way there is allowed too, and says what is still wrong.
+        var (_, still) = ElectrodeCommand.Move(broken, "other", [1.0, 0.0]);
+        Assert.True(still.Applied);
+        Assert.Contains("occupy the same space", still.Errors[0].Constraint, StringComparison.Ordinal);
+    }
+
+    /// <summary>What goes with an electrode is what nothing else uses: not a setting another electrode, a derived setting or a phase has.</summary>
+    [Fact]
+    public void WhatElseIsUsedStays()
+    {
+        const string phase = """, "sequence": [ { "name": "a", "duration": { "value": 1, "unit": "us" }, "set": { "volts": { "value": 5, "unit": "V" } } } ]""";
+        var other = Rod.Replace("\"rod\"", "\"other\"", StringComparison.Ordinal).Replace("\"place\"", "\"place / 2\"", StringComparison.Ordinal);
+        var alone = Rod.Replace("\"rod\"", "\"alone\"", StringComparison.Ordinal).Replace("\"place\"", "\"far\"", StringComparison.Ordinal);
+        var path = Write(Section(Settings + """, "half": { "value": 1.5, "unit": "cm" }, "far": { "expression": "2 * half", "unit": "mm" }""", $"{Rod},{other},{alone}", phase));
+
+        // 'place' has the other rod and 'volts' has all three and the phase.
+        Assert.Equal(["far", "half", "place", "volts"], ModelJson.Parse(ElectrodeCommand.Remove(path, "rod").Text).Parameters!.Keys.Order(StringComparer.Ordinal));
+
+        // 'far' goes with the last rod, and 'half' with 'far'.
+        Assert.Equal(["place", "volts"], ModelJson.Parse(ElectrodeCommand.Remove(path, "alone").Text).Parameters!.Keys.Order(StringComparer.Ordinal));
     }
 
     /// <summary>Each shape is where and as large as it was asked to be, holds what it was given, and is made of settings.</summary>
@@ -361,6 +382,8 @@ public sealed class ElectrodeCommandTests(ITestOutputHelper output) : IDisposabl
         }
 
         Refused("/args/--name", "it declares entrance, center, exit", () => ElectrodeCommand.Move(lens, "middle", [1.0, 0.0]));
+        Refused("/args/--name", "no electrode called ' '", () => ElectrodeCommand.Remove(lens, " "));
+        Refused("/args/--as", "already an electrode", () => ElectrodeCommand.Copy(lens, "center", [1.0, 0.0], "exit"));
         Refused("/args/--by-mm", "the same all along z", () => ElectrodeCommand.Move(lens, "center", [0.0, 0.0, 1.0]));
         Refused("/args/--by-mm", "nothing along every axis", () => ElectrodeCommand.Move(lens, "center", [0.0, 0.0]));
         Refused("/args/--by-mm", "only go along that axis", () => ElectrodeCommand.Move(trap, "rodTop", [1.0, 0.0, 0.0]));

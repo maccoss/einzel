@@ -522,7 +522,7 @@ public static class ElectrodeCommand
 
         public Target Find(string name, int? element)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+            ArgumentNullException.ThrowIfNull(name);
 
             var all = new List<Target>();
 
@@ -826,8 +826,8 @@ public static class ElectrodeCommand
         {
             var called = name ?? FreshName(original.Solve, original.Name);
 
-            Require(!string.IsNullOrWhiteSpace(called), FlagPath.Of("name"), "an electrode's name cannot be blank", "give a word");
-            RequireFree(original.Solve, called);
+            Require(!string.IsNullOrWhiteSpace(called), FlagPath.Of("as"), "an electrode's name cannot be blank", "give a word");
+            RequireFree(original.Solve, called, "as");
 
             var copy = original.Electrode.DeepClone().AsObject();
             copy["name"] = called;
@@ -977,8 +977,8 @@ public static class ElectrodeCommand
         private static List<string> TakenNames(JsonObject solve) =>
             [.. (solve["electrodes"] as JsonArray ?? []).Select((e, i) => e is JsonObject o ? NameOf(o, i) : string.Empty)];
 
-        private static void RequireFree(JsonObject solve, string name) => Require(
-            !TakenNames(solve).Contains(name, StringComparer.Ordinal), FlagPath.Of("name"),
+        private static void RequireFree(JsonObject solve, string name, string flag = "name") => Require(
+            !TakenNames(solve).Contains(name, StringComparer.Ordinal), FlagPath.Of(flag),
             $"there is already an electrode called '{name}' in that field", "give another name");
 
         // plate, plate2, plate3: never plate-2, which would read as a copy of a repeated 'plate'.

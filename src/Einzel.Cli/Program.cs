@@ -3750,8 +3750,8 @@ public static class Program
         }
 
         if (!TryChoiceFlag(options, "shape", ElectrodeCommand.Shapes(true).Concat(ElectrodeCommand.Shapes(false)), out var shape)
-            || !TryPlace(options, "at-mm", out var at)
-            || !TryPlace(options, "size-mm", out var size)
+            || !TryPlaceFlag(options, "at-mm", out var at)
+            || !TryPlaceFlag(options, "size-mm", out var size)
             || !TryNumberFlag(options, "radius-mm", "a length in millimeters", out var radius)
             || !TryNumberFlag(options, "length-mm", "a length in millimeters", out var length)
             || !TryNumberFlag(options, "volts", "a potential in volts", out var volts)
@@ -3816,7 +3816,7 @@ public static class Program
     {
         by = [];
 
-        if (!TryPlace(options, "by-mm", out var given))
+        if (!TryPlaceFlag(options, "by-mm", out var given))
         {
             return false;
         }
@@ -3832,7 +3832,7 @@ public static class Program
     }
 
     /// <summary>Two or three numbers in millimeters: x and y, and z in a volume.</summary>
-    private static bool TryPlace(CommandLine options, string flag, out double[]? place)
+    private static bool TryPlaceFlag(CommandLine options, string flag, out double[]? place)
     {
         place = null;
 

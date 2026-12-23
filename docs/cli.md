@@ -91,6 +91,11 @@ without descriptions, and says so in its own `$comment`. `doctor` reports it too
 | `einzel new <model.json> --from-example <name>` | Start from a reference model, **and get its test** |
 | `einzel validate <model.json>` | Units, bounds, dimensions, regime validity. Instant |
 | `einzel outline <model.json> [--set <name>=<value>]` | The declared parameters with their units, bounds, descriptions and what each resolves to in SI; `--set` changes one, in its own declared unit. A value outside its bounds is written and exits 1, and stderr says it was written and gives the command that puts it back |
+| `einzel electrode list <model.json>` | The electrodes: shape, where each is, and which way it can move |
+| `einzel electrode move <model.json> --name <name> --by-mm x,y[,z]` | Move one (see "Moving and adding electrodes") |
+| `einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]` | Another like it, that far away |
+| `einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v>` | A new one, with `--size-mm` or `--radius-mm` |
+| `einzel electrode remove <model.json> --name <name>` | Take one out, with the settings nothing else uses |
 | `einzel project [dir]` | What the project holds (models, studies, figures, tests, extensions) and the state of each model (see below) |
 | `einzel estimate <model.json\|study.json>` | What a run or a whole study will cost, before starting it (GRD-8) |
 | `einzel solve <model.json>` | Solve the fields only, and report how they went |
@@ -153,6 +158,49 @@ drives it, because the command line never touches the network. All five render v
 flag.** RND-7 makes the time mapping non-optional, so the interface is arranged such
 that there is no command line producing an animation without one. `--fps` is offered,
 because a frame rate is a property of the playback device rather than of the physics.
+
+### Moving and adding electrodes
+
+`einzel electrode` changes the metal a model declares. The window does the same when an electrode
+is dragged, and journals these lines.
+
+```
+einzel electrode move lens.json --name center --by-mm 1.5,0
+  new setting centerShiftX, added to the formulas that place center
+  center 1.5 mm along x: centerShiftX 0 to 1.5 mm
+```
+
+**A move never replaces a formula with a number.** Nearly every electrode of a shipped device is
+placed by an expression over the model's settings, and a move that wrote `37.5` over
+`entranceLength + gap` would leave an electrode that no longer follows them. So:
+
+- Where one free setting places the electrode along that axis, simply adds to its position, and
+  is used by nothing else, that setting is changed.
+- Otherwise the electrode is given a shift, a setting added to each expression that places it. The
+  next move finds that setting by the first rule, so there is never a second.
+- A position written as a number is changed as a number, in its own unit.
+
+A setting a sequence phase sets is counted as used elsewhere. Holes cut out of an electrode go with
+it. A repeated electrode is one declaration, so its copies go together, and one copy's name
+(`ring-3`) names the set.
+
+**What is added is made of settings**: its middle, its size and its potential each become a
+parameter named after it (`guardCenterX`, `guardPotential`), so they are in `einzel outline`, can be
+set and can be scanned. `add` takes a `rectangle` or a `disk` in a cross-section (a ring, where the
+section is turned about its axis) and a `box`, `sphere` or `cylinder` in a volume. It gives a
+constant potential; copy an electrode that is driven to get another that is. `copy` gives the new
+one its own copy of each setting only the original used, and shares the rest. `remove` takes out
+the settings nothing uses any more.
+
+**A change that would leave a valid model invalid is not written**, and exits 1 with the reason -
+most often two conductors in one place at two potentials. So is one that would put an electrode
+wholly outside the box its field is solved in, where it would validate and not be in the field. A
+model that is invalid already can still be edited, or it could not be mended this way. `--dry-run`
+says what would change.
+
+Refused by name: moving a printed board (it is an edge of its field's box), a swept electrode across
+its axis, anything in a cross-section along z, and anything in a cross-section that is turned as a
+whole.
 
 ### The preview tier
 

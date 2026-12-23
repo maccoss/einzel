@@ -4,6 +4,12 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 
 ## New Features
 
+- Electrodes can be moved, copied, removed and added in the window. Click one, press **Move**, and
+  drag it or type how far; **Add electrode** is on the toolbar. A moved electrode keeps the formula
+  that places it, so the model's other settings still carry it along, and a move into another
+  electrode is refused with the reason. `einzel electrode list | move | copy | add | remove` does the
+  same on the command line.
+
 - Several `species` with `"spaceCharge": "direct"` are flown as one packet, so ions of different
   mass push on each other: isotopes ejected from a trap through the ones still in it, or a light
   ion overtaking a heavy one. Schema 0.34.

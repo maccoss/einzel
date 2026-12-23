@@ -63,6 +63,13 @@ public sealed class ElectrodeDragTests
         Assert.Null(Drag(Electrode(""), Straight(10), 30, 30));
         Assert.Equal('y', Drag(Electrode("y"), Straight(10), 40, -6)!.Axis);
 
+        // Nearly end on, a fifth of its length showing: the mouse going exactly its way is x or y still.
+        var turned = Straight(10);
+        (turned[8], turned[9]) = (0.2 * turned[0] * 0.8, 0.2 * turned[5] * 0.6);
+        Assert.Equal('x', Drag(Electrode(), turned, 32, -24)!.Axis);
+        (turned[8], turned[9]) = (0.4 * turned[0] * 0.8, 0.4 * turned[5] * 0.6);
+        Assert.Equal('z', Drag(Electrode(), turned, 32, -24)!.Axis);
+
         // Seen from the shipped angle every axis can be followed.
         using var room = new TempModel("einzel-lens");
         var matrix = new ViewportCamera(ViewportCommand.Execute(room.Path), ViewportPicture.Views["iso"]).Matrix(Wide / High);

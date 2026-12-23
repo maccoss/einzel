@@ -46,6 +46,7 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.Equal(("guard ring", 0), _editor.Made);
 
         _editor.Select(Clicked("guard ring"));
+        Assert.True(_editor.MoveBy([0.7, -0.4, 0.0]), _editor.Status);
         Assert.True(_editor.Copy("3", "", ""), _editor.Status);
         Assert.Equal(("guard ring2", 0), _editor.Made);
         Assert.True(_editor.Remove());
@@ -53,8 +54,8 @@ public sealed class ElectrodeEditorTests : IDisposable
         var made = File.ReadAllText(_path);
         var commands = _session.Actions.Select(a => a.Command).Where(c => c.StartsWith("einzel electrode", StringComparison.Ordinal)).ToList();
 
-        Assert.Equal(5, commands.Count);
-        Assert.Equal(5, _session.Journal.Entries.Count);
+        Assert.Equal(6, commands.Count);
+        Assert.Equal(6, _session.Journal.Entries.Count);
 
         File.WriteAllText(_path, before);
 

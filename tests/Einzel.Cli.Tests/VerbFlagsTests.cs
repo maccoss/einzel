@@ -119,7 +119,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         Assert.Equal(["x"], CommandLine.Parse(["validate", "--help", "x"]).Positional);
     }
 
-    private const string Readers = "(?:TryNumberFlag|TryWholeFlag|TryChoiceFlag)";
+    private const string Readers = "(?:TryNumberFlag|TryWholeFlag|TryChoiceFlag|TryPlaceFlag)";
     private static readonly Regex ReadPattern = new(@"(?:\.Has|\.Value|\.Values)\(""([a-z0-9-]+)""\)|\.PathValue\(PathOption\.([A-Za-z]+)\)|Try\w*Flag\(options, ""([a-z0-9-]+)""", RegexOptions.Compiled);
     private static readonly Regex ValuePattern = new(@"(?:\.Value|\.Values)\(""([a-z0-9-]+)""\)|\.PathValue\(PathOption\.([A-Za-z]+)\)|" + Readers + @"\(options, ""([a-z0-9-]+)""", RegexOptions.Compiled);
     private static readonly Regex BarePattern = new(@"foreach \(var bare in new\[\] \{([^}]*)\}", RegexOptions.Compiled);
