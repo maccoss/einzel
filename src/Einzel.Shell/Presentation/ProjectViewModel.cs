@@ -118,7 +118,7 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
     public ObservableCollection<string> Contents { get; } = [];
 
     /// <summary>What the reader needs alongside it (GRD-2).</summary>
-    public ObservableCollection<string> Warnings { get; } = [];
+    public ObservableCollection<WarningNote> Warnings { get; } = [];
 
     /// <summary>What the view is showing.</summary>
     public string Status
@@ -192,9 +192,9 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
 
         Warnings.Clear();
 
-        foreach (var warning in outcome.Warnings)
+        foreach (var note in WarningNote.Of(outcome.Warnings))
         {
-            Warnings.Add($"[{warning.Severity}] {warning.Code}: {warning.Message}");
+            Warnings.Add(note);
         }
 
         var wrong = outcome.Models.Count(m => !m.Valid) + outcome.Drifted;

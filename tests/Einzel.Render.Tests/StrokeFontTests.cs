@@ -33,6 +33,21 @@ public sealed class StrokeFontTests
     public void WidthScalesWithHeight() =>
         Assert.Equal(2.0 * StrokeFont.Width("500 µm", 10.0), StrokeFont.Width("500 µm", 20.0), 12);
 
+    /// <summary>Every letter without an accent, and what a clock and a rate are written with, is drawn as itself and is not another.</summary>
+    /// <remarks>But for the large O, which is the figure nought in a font with no slash in it.</remarks>
+    [Fact]
+    public void WordsAreSpelled()
+    {
+        const string Words = "ABCDEFGHIJKLMNPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:/()-+=_%\u00b5";
+
+        Assert.All(Words, c => Assert.True(StrokeFont.Supports(c), $"'{c}'"));
+        Assert.True(StrokeFont.Supports('O'));
+
+        string Drawn(char c) => string.Join(" | ", StrokeFont.Layout("0" + c + "0", 0.0, 0.0, 6.0).Select(s => string.Join(' ', s)));
+
+        Assert.Equal(Words.Length, Words.Select(Drawn).Distinct().Count());
+    }
+
     /// <summary>
     /// A character the font cannot spell is drawn as a box, not left out - so a label with a
     /// missing glyph shows a gap rather than reading as a shorter, different length.
@@ -40,12 +55,12 @@ public sealed class StrokeFontTests
     [Fact]
     public void AnUnknownCharacterIsABoxNotAGap()
     {
-        Assert.False(StrokeFont.Supports('Q'));
+        Assert.False(StrokeFont.Supports('\u00c9'));
 
-        var box = StrokeFont.Layout("Q", 0.0, 0.0, 6.0);
+        var box = StrokeFont.Layout("\u00c9", 0.0, 0.0, 6.0);
 
         Assert.Single(box);
-        Assert.Equal(StrokeFont.Width("0", 6.0), StrokeFont.Width("Q", 6.0), 12);
+        Assert.Equal(StrokeFont.Width("0", 6.0), StrokeFont.Width("\u00c9", 6.0), 12);
     }
 
     /// <summary>

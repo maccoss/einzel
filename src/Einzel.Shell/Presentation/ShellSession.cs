@@ -33,6 +33,7 @@ public sealed record ShellAction(string Command, JournalEntry? Entry);
 /// <param name="Cut">The plane it is cut open on, or null.</param>
 /// <param name="SeeThrough">Whether the metal is drawn translucent.</param>
 /// <param name="ThroughMetal">Whether flights hidden by metal are drawn through it.</param>
+/// <param name="IonsAtUs">The instant the ions are drawn at, in microseconds, or null where only their paths are.</param>
 public sealed record PictureOnScreen(
     StillCamera Camera,
     int WidthPx,
@@ -40,7 +41,8 @@ public sealed record PictureOnScreen(
     IReadOnlySet<string> Hidden,
     ViewportCut? Cut,
     bool SeeThrough,
-    bool ThroughMetal = false);
+    bool ThroughMetal = false,
+    double? IonsAtUs = null);
 
 /// <summary>
 /// What the window is looking at: one model, one journal, one set of commands.
@@ -712,7 +714,35 @@ public sealed class ShellSession
             path, request, PlotCommand.ProjectOf(path), dryRun: false, reached, stopping));
     }
 
-    /// <summary>The scans of this model the project has stored, newest first.</summary>
+    /// <summary>Looks for the best value of one parameter, without holding the caller's thread.</summary>
+    /// <param name="request">What to vary, over what, and what to make best.</param>
+    /// <param name="reached">Told each time a place has been tried, on a background thread.</param>
+    /// <param name="stopping">Watched between places for a request to give up.</param>
+    /// <returns>The search.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public Task<OptimizeOutcome> SearchAsync(
+        OptimizeRequest request, Action<SearchProgress>? reached = null, CancellationToken stopping = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        Journal.Reconcile();
+
+        Record(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"einzel optimize {Quoted(Journal.ModelPath)} --parameter {Quoted(request.Parameter)} --from {request.From:R} --to {request.To:R} --figure {request.FigureOfMerit} --look {request.Look} --tries {request.Tries}")
+                + (request.Sense is { } sense ? $" --sense {sense}" : string.Empty)
+                + (request.Target is { } target ? string.Create(CultureInfo.InvariantCulture, $" --target {target:R}") : string.Empty)
+                + (request.Ions is { } ions ? string.Create(CultureInfo.InvariantCulture, $" --ions {ions}") : string.Empty),
+            entry: null);
+
+        var path = Journal.ModelPath;
+
+        return Task.Run(() => StudyCommand.Optimize(
+            path, request, PlotCommand.ProjectOf(path), dryRun: false, reached, stopping));
+    }
+
+    /// <summary>The scans and searches of this model the project has stored, newest first.</summary>
     /// <returns>Their paths.</returns>
     public IReadOnlyList<string> StoredScans() =>
         PlotCommand.ScansOf(Journal.ModelPath, PlotCommand.ProjectOf(Journal.ModelPath));
@@ -769,7 +799,38 @@ public sealed class ShellSession
     /// one its journal line draws, to the byte, and a reused field is not.
     /// </para>
     /// </remarks>
-    public Task<string> SavePictureAsync(PictureOnScreen picture, string destination)
+    public Task<string> SavePictureAsync(PictureOnScreen picture, string destination) => DrawAsync(picture, destination, film: null);
+
+    /// <summary>Films the ions of the picture on the screen, as <c>einzel render film</c> does.</summary>
+    /// <param name="picture">What is on the screen. The instant it is at is not part of it: a film is of all of them.</param>
+    /// <param name="speed">How many times the ordinary speed.</param>
+    /// <param name="destination">Where, ending in <c>.gif</c>.</param>
+    /// <returns>Where it was written.</returns>
+    /// <remarks>
+    /// In the shape the window has and no wider than <see cref="WidestFilm"/>, since a film is a picture for
+    /// every twentieth of a second and is usually sent to somebody.
+    /// </remarks>
+    public Task<string> SaveFilmAsync(PictureOnScreen picture, double speed, string destination)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+
+        var smaller = Math.Min(1.0, (double)WidestFilm / Math.Max(picture.WidthPx, picture.HeightPx));
+
+        return DrawAsync(
+            picture with
+            {
+                IonsAtUs = null,
+                WidthPx = Math.Max(16, (int)Math.Round(picture.WidthPx * smaller)),
+                HeightPx = Math.Max(16, (int)Math.Round(picture.HeightPx * smaller)),
+            },
+            destination,
+            new FilmRequest(speed));
+    }
+
+    /// <summary>The longer side of a film saved from the window, in pixels, at most.</summary>
+    public const int WidestFilm = 960;
+
+    private Task<string> DrawAsync(PictureOnScreen picture, string destination, FilmRequest? film)
     {
         ArgumentNullException.ThrowIfNull(picture);
         ArgumentException.ThrowIfNullOrWhiteSpace(destination);
@@ -781,17 +842,20 @@ public sealed class ShellSession
         var lines = picture.Cut is { } faced ? (faced.LinesOnPositive ? "positive" : "negative") : null;
         var path = Journal.ModelPath;
 
-        Record(string.Create(
-            CultureInfo.InvariantCulture,
-            $"einzel render still {Quoted(Journal.ModelPath)} --camera {picture.Camera.Spelling} --width-px {picture.WidthPx} --height-px {picture.HeightPx}")
+        var size = string.Create(CultureInfo.InvariantCulture, $" --camera {picture.Camera.Spelling} --width-px {picture.WidthPx} --height-px {picture.HeightPx}");
+
+        Record((film is null ? $"einzel render still {Quoted(Journal.ModelPath)}" : $"einzel render film {Quoted(Journal.ModelPath)}")
+            + size
             + (picture.SeeThrough ? " --see-through" : string.Empty)
             + (picture.ThroughMetal ? " --through-metal" : string.Empty)
+            + (picture.IonsAtUs is { } at ? string.Create(CultureInfo.InvariantCulture, $" --ions-at-us {at:R}") : string.Empty)
             + string.Concat(hidden.Select(name => " --hide " + Quoted(name)))
             + (picture.Cut is { } cut
                 ? string.Create(CultureInfo.InvariantCulture, $" --cut {cut.Plane} --offset-mm {cut.OffsetMm:R} --cut-keeps {keeps} --cut-lines {lines}")
                     + (cut.Tilt.None ? string.Empty : " --cut-tilt " + cut.Tilt.Spelling)
                     + (cut.ByStrength ? " --cut-color field" : string.Empty)
                 : string.Empty)
+            + (film is { } played ? string.Create(CultureInfo.InvariantCulture, $" --speed {played.Speed:R}") : string.Empty)
             + " --out " + Quoted(destination),
             entry: null);
 
@@ -815,7 +879,9 @@ public sealed class ShellSession
                 cutByStrength: picture.Cut?.ByStrength ?? false,
                 cutLinesPositive: picture.Cut?.LinesOnPositive,
                 cutTilt: picture.Cut?.Tilt ?? default,
-                throughMetal: picture.ThroughMetal).Artifact;
+                throughMetal: picture.ThroughMetal,
+                ionsAtUs: picture.IonsAtUs,
+                film: film).Artifact;
         });
     }
 

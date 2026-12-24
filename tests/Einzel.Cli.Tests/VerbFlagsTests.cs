@@ -29,8 +29,8 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         ["electrode list"] = ("ElectrodeList", []), ["electrode add"] = ("ElectrodeAdd", []),
         ["electrode copy"] = ("ElectrodeCopy", []), ["electrode move"] = ("ElectrodeMove", []),
         ["electrode remove"] = ("ElectrodeRemove", []),
-        ["render section"] = ("Render", ["Still", "Surface", "Animation", "Plot"]),
-        ["render still"] = ("Still", []), ["render surface"] = ("Surface", []), ["render animation"] = ("Animation", []),
+        ["render section"] = ("Render", ["Still", "FilmOf", "Surface", "Animation", "Plot"]),
+        ["render still"] = ("Still", []), ["render film"] = ("FilmOf", []), ["render surface"] = ("Surface", []), ["render animation"] = ("Animation", []),
         ["render plot"] = ("Plot", []),
     };
 
@@ -547,7 +547,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
     [InlineData("ext bogus --zzz", "an action ext has", "ext's actions are list, register, test")]
     [InlineData("ext --json bogus", "an action ext has", "ext's actions are list, register, test")]
     [InlineData("agents bogus", "an action agents has", "agents' actions are score, setup, tasks")]
-    [InlineData("render bogus --zzz", "a kind render has", "render's kinds are animation, plot, section, still, surface")]
+    [InlineData("render bogus --zzz", "a kind render has", "render's kinds are animation, film, plot, section, still, surface")]
     public void AnUnknownSubVerbIsRefusedNamingTheKnownOnes(string line, string constraint, string suggestion)
     {
         var problem = Program.CommandLineProblem(line.Split(' '));

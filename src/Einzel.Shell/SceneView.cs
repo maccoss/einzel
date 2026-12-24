@@ -101,6 +101,28 @@ public sealed class SceneView : OpenGlControlBase
     /// </remarks>
     public double[]? CurrentMatrix(double aspect) => _camera?.Matrix(aspect);
 
+    // The shift of the flights for the scene and the cut it was worked out for: it goes through
+    // every point of every path, and is asked for at every frame of ions being played.
+    private (ViewportOutcome Scene, ViewportCut? Cut, (double X, double Y, double Z) Shift)? _flightShift;
+
+    /// <summary>The matrix for marks that belong on the flights, which a cut draws in front of its plane.</summary>
+    /// <param name="matrix">What <see cref="CurrentMatrix"/> gave.</param>
+    /// <returns>The matrix, the same one where nothing is cut.</returns>
+    public double[] OnFlights(double[] matrix)
+    {
+        if (Scene is not { } scene || Cut is not { } cut)
+        {
+            return matrix;
+        }
+
+        if (_flightShift is not { } held || !ReferenceEquals(held.Scene, scene) || !ReferenceEquals(held.Cut, cut))
+        {
+            _flightShift = held = (scene, cut, ViewportPicture.FlightShift(scene, cut));
+        }
+
+        return ViewportPicture.OnFlights(matrix, held.Shift);
+    }
+
     /// <summary>
     /// The outline of the electrode being moved, where it is or would go, as lines in pixels for a
     /// matrix, a width and a height; null when none is. Asked by the overlay each time it draws, so
@@ -191,7 +213,7 @@ public sealed class SceneView : OpenGlControlBase
 
             if (Scene is { } scene)
             {
-                var recomposed = ViewportPicture.Compose(scene, value, _hidden, _cut, _selected, _throughMetal);
+                var recomposed = Composed(scene, value, _hidden, _cut);
 
                 // The density may have moved on since the scene was measured, and it is the
                 // one layer a watch replaces - so it is carried over rather than reset.
@@ -235,6 +257,32 @@ public sealed class SceneView : OpenGlControlBase
         set
         {
             _throughMetal = value;
+            _metalChanged = true;
+            RequestNextFrameRendering();
+        }
+    }
+
+    private IReadOnlyList<PictureLayer> Composed(ViewportOutcome scene, double opacity, IReadOnlySet<string> hidden, ViewportCut? cut)
+    {
+        var picture = ViewportPicture.Compose(scene, opacity, hidden, cut, _selected, _throughMetal);
+
+        return _playing ? ViewportPicture.WhilePlayed(picture) : picture;
+    }
+
+    private volatile bool _playing;
+
+    /// <summary>Whether the ions are being played along their paths, whose lines are then faint.</summary>
+    public bool Playing
+    {
+        get => _playing;
+        set
+        {
+            if (_playing == value)
+            {
+                return;
+            }
+
+            _playing = value;
             _metalChanged = true;
             RequestNextFrameRendering();
         }
@@ -461,7 +509,7 @@ public sealed class SceneView : OpenGlControlBase
             return;
         }
 
-        _picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden, _cut, _selected, _throughMetal);
+        _picture = Composed(scene, ConductorOpacity, _hidden, _cut);
         _drawnHidden = _hidden;
         _drawnCut = _cut;
         _metalChanged = false;
@@ -673,7 +721,7 @@ public sealed class SceneView : OpenGlControlBase
 
         _scene = scene;
 
-        var picture = ViewportPicture.Compose(scene, ConductorOpacity, _hidden, _cut, _selected, _throughMetal);
+        var picture = Composed(scene, ConductorOpacity, _hidden, _cut);
 
         foreach (var layer in picture)
         {
@@ -721,7 +769,7 @@ public sealed class SceneView : OpenGlControlBase
 
         var hidden = _hidden;
         var cut = _cut;
-        var composed = ViewportPicture.Compose(scene, ConductorOpacity, hidden, cut, _selected, _throughMetal);
+        var composed = Composed(scene, ConductorOpacity, hidden, cut);
         var live = Find(_picture, "density");
 
         // All but the density, which a watch may have moved on since the scene was measured. The

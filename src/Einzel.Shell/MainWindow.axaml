@@ -14,6 +14,23 @@
       <SelectableTextBlock Text="{Binding}" FontSize="10" Foreground="#B8B8B8"
                            TextWrapping="Wrap" Margin="0,1,0,2" />
     </DataTemplate>
+
+    <!-- A warning: what it means and what to do, with the engine's own words behind a button. -->
+    <DataTemplate x:Key="Warning" x:DataType="presentation:WarningNote">
+      <DockPanel Margin="0,2,0,4">
+        <ToggleButton DockPanel.Dock="Right" Content="Details" IsChecked="{Binding Open}" VerticalAlignment="Top"
+                      FontSize="10" Padding="6,1" MinHeight="0" MinWidth="0" Margin="8,0,0,0"
+                      ToolTip.Tip="The numbers behind this, and the name it has in the documentation" />
+        <StackPanel>
+          <SelectableTextBlock Text="{Binding Says}" FontSize="12" TextWrapping="Wrap"
+                               Classes.wrong="{Binding Wrong}" Classes.record="{Binding ForTheRecord}" Classes="warning" />
+          <SelectableTextBlock Text="{Binding Do}" FontSize="12" Foreground="#B8B8B8" TextWrapping="Wrap"
+                               IsVisible="{Binding Do, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <SelectableTextBlock Text="{Binding Detail}" FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap"
+                               Margin="0,2,0,0" IsVisible="{Binding Open}" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
   </Window.Resources>
 
   <Window.Styles>
@@ -21,6 +38,15 @@
       <Setter Property="FontSize" Value="13" />
       <Setter Property="Padding" Value="8,4" />
       <Setter Property="MinHeight" Value="34" />
+    </Style>
+    <Style Selector="SelectableTextBlock.warning">
+      <Setter Property="Foreground" Value="#E6E6E6" />
+    </Style>
+    <Style Selector="SelectableTextBlock.wrong">
+      <Setter Property="Foreground" Value="#F0A080" />
+    </Style>
+    <Style Selector="SelectableTextBlock.record">
+      <Setter Property="Foreground" Value="#9A9A9A" />
     </Style>
     <Style Selector="TextBlock.head">
       <Setter Property="FontSize" Value="10" />
@@ -94,6 +120,14 @@
             <Setter Property="Margin" Value="3,2,7,2" />
             <Setter Property="Height" Value="22" />
           </Style>
+          <!-- Narrow enough that the whole row fits in the window as it opens. -->
+          <Style Selector="WrapPanel#Toolbar > Button">
+            <Setter Property="Padding" Value="6,5" />
+            <Setter Property="MinWidth" Value="0" />
+          </Style>
+          <Style Selector="WrapPanel#Toolbar > ToggleButton">
+            <Setter Property="Padding" Value="6,5" />
+          </Style>
         </WrapPanel.Styles>
         <!--
           A model can be opened or started from the window itself. Before these existed a
@@ -101,9 +135,9 @@
           which is not a window anybody who did not write it can use. Opening is recorded as
           `einzel validate`, creating as the `einzel new` line that would make the same file.
         -->
-        <Button x:Name="OpenModel" Content="Open..." MinWidth="70"
+        <Button x:Name="OpenModel" Content="Open..."
                 ToolTip.Tip="Open a model document (Ctrl+O)" />
-        <Button x:Name="NewModel" Content="New..." MinWidth="64"
+        <Button x:Name="NewModel" Content="New..."
                 ToolTip.Tip="Start a model from a shipped device template or example (einzel new)">
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedLeft">
@@ -113,21 +147,21 @@
           </Button.Flyout>
         </Button>
         <!-- Here and not on the journal's tab, where nobody looking for it would go first. -->
-        <Button x:Name="UndoButton" Content="Undo" MinWidth="58" IsEnabled="False"
+        <Button x:Name="UndoButton" Content="Undo" IsEnabled="False"
                 ToolTip.Tip="Take back the last change to the model (Ctrl+Z)" />
-        <ToggleButton x:Name="AddElectrode" Content="Add electrode" MinWidth="104" IsEnabled="False"
+        <ToggleButton x:Name="AddElectrode" Content="Add electrode" IsEnabled="False"
                       ToolTip.Tip="Put a new electrode in the model. To move, copy or remove one, click it in the picture." />
         <Border Width="1" Background="#3A3A3A" />
         <!-- Turned to the way the instrument runs, so Side shows its length whichever axis that is along. -->
-        <Button x:Name="ViewIso" Content="3D" MinWidth="48"
+        <Button x:Name="ViewIso" Content="3D"
                 ToolTip.Tip="Look from above and to one side" />
-        <Button x:Name="ViewSide" Content="Side" MinWidth="52"
+        <Button x:Name="ViewSide" Content="Side"
                 ToolTip.Tip="Look square to the length of the instrument" />
-        <Button x:Name="ViewTop" Content="Top" MinWidth="50"
+        <Button x:Name="ViewTop" Content="Top"
                 ToolTip.Tip="Look straight down on the instrument" />
-        <Button x:Name="ViewEnd" Content="End" MinWidth="50"
+        <Button x:Name="ViewEnd" Content="End"
                 ToolTip.Tip="Look along the length of the instrument" />
-        <Button x:Name="ViewFit" Content="Fit" MinWidth="52"
+        <Button x:Name="ViewFit" Content="Fit"
                 ToolTip.Tip="Fit the instrument to the window at this angle, undoing any zoom and pan. A double click on the background does the same." />
         <!--
           Enlarging the picture. The wheel zooms toward the cursor and a double click on the
@@ -135,34 +169,37 @@
           exactly which part. The button arms one box, for a trackpad or a hand that would
           rather not hold Ctrl.
         -->
-        <ToggleButton x:Name="ZoomBox" Content="Zoom box" MinWidth="86"
+        <ToggleButton x:Name="ZoomBox" Content="Zoom box"
                       ToolTip.Tip="Drag a rectangle over the picture to enlarge that part. Holding Ctrl while dragging does the same." />
-        <ToggleButton x:Name="PictureOnly" Content="Picture only" MinWidth="104"
+        <ToggleButton x:Name="PictureOnly" Content="Picture only"
                       ToolTip.Tip="Hide the panels either side and give the picture the whole window" />
         <!--
           The picture as it is on the screen, written to a PNG by `einzel render still` with the
           camera spelled out - so the view turned and zoomed by hand is a command line too.
         -->
-        <Button x:Name="SavePicture" Content="Save picture..." MinWidth="110"
+        <Button x:Name="SavePicture" Content="Save picture..."
                 ToolTip.Tip="Write the picture as it is on the screen to a PNG (einzel render still --camera). The journal records the command that draws it again." />
         <Border Width="1" Background="#3A3A3A" />
         <!--
           On from the start: an instrument is metal round a beam, so a solid picture of one shows
           no ions at all, and the ions are what somebody opened it to see.
         -->
-        <ToggleButton x:Name="ThroughMetal" Content="Show hidden ions" MinWidth="122" IsChecked="True"
+        <ToggleButton x:Name="ThroughMetal" Content="Show hidden ions" IsChecked="True"
                       ToolTip.Tip="Draw the part of each flight that is behind metal as a pale line over it" />
-        <ToggleButton x:Name="Transparent" Content="See through metal" MinWidth="130"
+        <ToggleButton x:Name="Transparent" Content="See through metal"
                       ToolTip.Tip="Draw the metal translucent" />
-        <ToggleButton x:Name="CutOpen" Content="Cut" MinWidth="52"
+        <ToggleButton x:Name="CutOpen" Content="Cut"
                       ToolTip.Tip="Cut the instrument open on a plane and color the plane by the potential there" />
         <Border Width="1" Background="#3A3A3A" />
+        <!-- The flights already drawn, played: nothing is solved or flown for it. -->
+        <ToggleButton x:Name="PlayIons" Content="Play ions" IsEnabled="False"
+                      ToolTip.Tip="Watch the ions move along their paths, slowed down, with pause and step" />
         <!--
           The other half of the window's purpose: not only seeing the instrument, but
           watching what it does while it does it. Amendment 25 - the action is journaled
           as the command a person could have typed, and an agent can call the same one.
         -->
-        <Button x:Name="WatchRun" Content="Watch run" MinWidth="80" />
+        <Button x:Name="WatchRun" Content="Watch run" />
         <!--
           A watch is the one action here measured in minutes, so it is the one that needs a
           way out. Stopping is cooperative - a density step is not interruptible part way, so
@@ -176,7 +213,7 @@
           through a field solve. Stopped, a panel keeps what it showed before and its line
           says so; part of a table of figures is not shown as though it were the table.
         -->
-        <Button x:Name="StopRun" Content="Stop" MinWidth="60" IsEnabled="False"
+        <Button x:Name="StopRun" Content="Stop" IsEnabled="False"
                 ToolTip.Tip="Stop the watched run, the results run or the regime walk in progress. A watch keeps what it drew; a panel keeps what it showed before. A field solve in progress is not interrupted" />
         <Border Width="1" Background="#3A3A3A" />
         <!--
@@ -319,6 +356,31 @@
         Where the cut is. Under the picture with the scales, since it is moved while looking at
         them, and only there while the instrument is cut.
       -->
+      <!--
+        The ions, played. The slider is the whole flight; what is under it says which instant this is and
+        how much slower than the ion, which nobody could tell from watching (RND-7).
+      -->
+      <StackPanel x:Name="PlayBar" DockPanel.Dock="Bottom" Margin="10,2,10,6" Spacing="2" IsVisible="False">
+        <DockPanel>
+          <Button x:Name="PlayToggle" DockPanel.Dock="Left" Content="Pause" MinWidth="84" HorizontalContentAlignment="Center" Background="#E4E8EC" Foreground="#202830" />
+          <Button x:Name="PlayBack" DockPanel.Dock="Left" Content="Step back" Margin="6,0,0,0" Background="#E4E8EC" Foreground="#202830"
+                  ToolTip.Tip="Go back a little and stop there" />
+          <Button x:Name="PlayOn" DockPanel.Dock="Left" Content="Step on" Margin="6,0,0,0" Background="#E4E8EC" Foreground="#202830"
+                  ToolTip.Tip="Go on a little and stop there" />
+          <Button x:Name="SaveFilm" DockPanel.Dock="Right" Content="Save film..." Margin="10,0,0,0" Background="#E4E8EC" Foreground="#202830"
+                  ToolTip.Tip="Write the ions moving, in this view and at this speed, to a GIF that slides and web pages play (einzel render film)" />
+          <ComboBox x:Name="PlaySpeed" DockPanel.Dock="Right" MinWidth="76" MinHeight="26" Padding="8,2" Margin="10,0,0,0"
+                    Background="#E4E8EC" Foreground="#202830"
+                    AutomationProperties.Name="Playing speed" ToolTip.Tip="How fast to play" />
+          <Slider x:Name="PlayAt" Minimum="0" Maximum="1" Margin="12,0,0,0" VerticalAlignment="Center"
+                  AutomationProperties.Name="Instant of the flight" ToolTip.Tip="Drag to any instant of the flight" />
+        </DockPanel>
+        <DockPanel>
+          <TextBlock x:Name="PlayClock" DockPanel.Dock="Left" FontSize="13" FontWeight="SemiBold" Foreground="#202830" MinWidth="190" />
+          <TextBlock x:Name="PlayCount" DockPanel.Dock="Left" FontSize="12" Foreground="#303840" MinWidth="130" VerticalAlignment="Center" />
+          <TextBlock x:Name="PlayRate" FontSize="12" Foreground="#303840" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
+      </StackPanel>
       <DockPanel x:Name="CutBar" DockPanel.Dock="Bottom" Margin="10,2,10,0" IsVisible="False">
         <!--
           What reading the plane found wrong with it, by code; the words are in the tip. Its line is
@@ -598,7 +660,7 @@
             -->
             <Border DockPanel.Dock="Top" x:Name="ResultsTaint" Background="#4A3B12"
                     Padding="6,4" Margin="0,0,0,6" IsVisible="False">
-              <TextBlock Text="PREVIEW TIER - these numbers are not a run" FontSize="11"
+              <TextBlock Text="A quick look: these numbers are rough. Press Run for ones to use." FontSize="11"
                          FontWeight="Bold" Foreground="#F0DFA8" TextWrapping="Wrap" />
             </Border>
 
@@ -621,7 +683,7 @@
             </DockPanel>
 
             <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="140" Margin="0,6,0,0">
-              <ItemsControl x:Name="ResultsWarnings" ItemTemplate="{StaticResource Note}" />
+              <ItemsControl x:Name="ResultsWarnings" ItemTemplate="{StaticResource Warning}" />
             </ScrollViewer>
 
             <ScrollViewer>
@@ -635,6 +697,12 @@
                       </TextBlock>
                     </Border>
                   </DataTemplate>
+                  <DataTemplate x:DataType="presentation:AbsentFigures">
+                    <StackPanel Margin="6,2,2,6">
+                      <TextBlock Text="{Binding Why}" FontSize="11" Foreground="#C8C8C8" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Which}" FontSize="11" Foreground="#9A9A9A" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DataTemplate>
                   <DataTemplate x:DataType="presentation:FigureRow">
                     <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="6,2,2,6">
                       <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding Label}" FontSize="11"
@@ -643,13 +711,13 @@
                       <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Value}"
                                            FontSize="11" Foreground="#C8D8E8"
                                            FontFamily="Consolas,Menlo,monospace" />
-                      <!-- The interval, or the reason there is no value. Never hidden. -->
+                      <!-- The interval. Never hidden. -->
                       <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Uncertainty}"
                                  FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap" />
                       <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Evidence}"
                                  FontSize="10" Foreground="#7E8A96" TextWrapping="Wrap"
                                  IsVisible="{Binding Evidence, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                      <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Warnings}"
+                      <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Warnings}" ToolTip.Tip="{Binding WarnedInFull}"
                                  FontSize="10" Foreground="#E08A70" TextWrapping="Wrap"
                                  IsVisible="{Binding Warnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </Grid>
@@ -667,14 +735,14 @@
         -->
         <TabItem Header="Scan">
           <DockPanel Margin="8,6">
-            <Grid DockPanel.Dock="Top" ColumnDefinitions="44,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,0,0,6">
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="44,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,6">
               <TextBlock Grid.Row="0" Text="Vary" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
               <ComboBox x:Name="ScanParameterBox" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch"
                         MinHeight="28" FontSize="12" Padding="8,2" Margin="0,2"
                         AutomationProperties.Name="Parameter to vary">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="commands:ScanParameter">
-                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Description}" />
+                    <TextBlock Text="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Description}" />
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
@@ -707,18 +775,32 @@
                         AutomationProperties.Name="Figure of merit to read">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="commands:FigureOfMeritInfo">
-                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Description}" />
+                    <TextBlock Text="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Description}" />
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
+
+              <TextBlock Grid.Row="4" Text="Best is" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                <ComboBox x:Name="ScanGoal" MinWidth="124" MinHeight="28" FontSize="12" Padding="8,2"
+                          AutomationProperties.Name="Which value of the figure is best" />
+                <TextBox x:Name="ScanTarget" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
+                         VerticalAlignment="Center" VerticalContentAlignment="Center"
+                         AutomationProperties.Name="The value to come near to" />
+                <TextBlock x:Name="ScanTargetUnit" FontSize="12" Foreground="#E0E0E0" VerticalAlignment="Center" />
+              </StackPanel>
             </Grid>
 
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
-              <Button x:Name="ScanRun" Content="Scan" FontSize="12"
-                      ToolTip.Tip="einzel scan - writes a study, a manifest and a result" />
-              <Button x:Name="ScanSave" Content="Save figure..." FontSize="12" IsEnabled="False"
+            <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal">
+              <Button x:Name="ScanRun" Content="Scan" Margin="0,0,8,6" FontSize="12"
+                      ToolTip.Tip="Read the figure at evenly spaced points (einzel scan)" />
+              <Button x:Name="ScanSearch" Content="Find best" Margin="0,0,8,6" FontSize="12"
+                      ToolTip.Tip="Look over the range and close in on the best value (einzel optimize)" />
+              <Button x:Name="ScanUse" Margin="0,0,8,6" FontSize="12" IsVisible="False"
+                      ToolTip.Tip="Put the best value in the model, as if you had typed it" />
+              <Button x:Name="ScanSave" Content="Save figure..." Margin="0,0,8,6" FontSize="12" IsEnabled="False"
                       ToolTip.Tip="einzel render plot - as SVG or PDF" />
-              <ComboBox x:Name="ScanStored" MinWidth="150" MaxWidth="230" MinHeight="28" FontSize="12" Padding="8,2"
+              <ComboBox x:Name="ScanStored" Margin="0,0,0,6" MinWidth="150" MaxWidth="230" MinHeight="28" FontSize="12" Padding="8,2"
                         PlaceholderText="Stored scans" IsVisible="False" AutomationProperties.Name="Stored scans of this model">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="presentation:StoredScan">
@@ -726,7 +808,7 @@
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
-            </StackPanel>
+            </WrapPanel>
 
             <SelectableTextBlock DockPanel.Dock="Top" x:Name="ScanStatus" FontSize="11"
                                  Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
@@ -812,7 +894,7 @@
             <SelectableTextBlock DockPanel.Dock="Top" x:Name="RegimeStatus" FontSize="11"
                                  Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
 
-            <TextBlock DockPanel.Dock="Top" Text="Outside validity" FontSize="11"
+            <TextBlock DockPanel.Dock="Top" Text="Where the gas makes the calculation doubtful" FontSize="11"
                        FontWeight="Bold" Foreground="#E0E0E0" Margin="0,0,0,2" />
             <ScrollViewer DockPanel.Dock="Top" MaxHeight="150" Margin="0,0,0,8">
               <ItemsControl x:Name="ExcursionList">
@@ -820,10 +902,10 @@
                   <DataTemplate x:DataType="presentation:ExcursionRow">
                     <StackPanel Margin="0,2,0,4">
                       <TextBlock FontSize="11" FontWeight="Bold" TextWrapping="Wrap" Foreground="#E0E0E0">
-                        <Run Text="{Binding Code}" /><Run Text="  " />
                         <Run Text="{Binding Where}" Foreground="#E07070" />
                       </TextBlock>
-                      <TextBlock Text="{Binding Message}" FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Says}" FontSize="12" Foreground="#E6E6E6" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Message}" ToolTip.Tip="{Binding Code}" FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap" />
                     </StackPanel>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -831,7 +913,7 @@
             </ScrollViewer>
 
             <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="110" Margin="0,6,0,0">
-              <ItemsControl x:Name="RegimeWarnings" ItemTemplate="{StaticResource Note}" />
+              <ItemsControl x:Name="RegimeWarnings" ItemTemplate="{StaticResource Warning}" />
             </ScrollViewer>
 
             <!--
@@ -893,7 +975,7 @@
                                  Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
 
             <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="130" Margin="0,6,0,0">
-              <ItemsControl x:Name="SequenceWarnings" ItemTemplate="{StaticResource Note}" />
+              <ItemsControl x:Name="SequenceWarnings" ItemTemplate="{StaticResource Warning}" />
             </ScrollViewer>
 
             <!--
@@ -947,7 +1029,7 @@
                                  Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
 
             <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="110" Margin="0,6,0,0">
-              <ItemsControl x:Name="ProjectWarnings" ItemTemplate="{StaticResource Note}" />
+              <ItemsControl x:Name="ProjectWarnings" ItemTemplate="{StaticResource Warning}" />
             </ScrollViewer>
 
             <ItemsControl DockPanel.Dock="Bottom" x:Name="ProjectContents" Margin="0,6,0,0"

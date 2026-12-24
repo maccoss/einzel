@@ -1292,6 +1292,74 @@ public static class Program
         return (int)ExitCode.Success;
     }
 
+    private static string? FlagOf(string? path) => path switch
+    {
+        "/variables/0/parameter" => "parameter",
+        "/figureOfMerit" => "figure",
+        "/maximumEvaluations" => "tries",
+        "/sense" or "/target" or "/look" => path[1..],
+        _ => null,
+    };
+
+    /// <summary>
+    /// The search a command line describes, or null where it names a study file instead.
+    /// </summary>
+    /// <param name="options">The command line.</param>
+    /// <param name="request">The search, or null.</param>
+    /// <returns>False where what was given does not describe one, which has been said.</returns>
+    private static bool TryOptimizeRequest(CommandLine options, out OptimizeRequest? request)
+    {
+        request = null;
+
+        if (!TryNumberFlag(options, "from", "a number in the parameter's own unit", out var from)
+            || !TryNumberFlag(options, "to", "a number in the parameter's own unit", out var to)
+            || !TryNumberFlag(options, "target", "a number in the figure's own unit", out var target)
+            || !TryWholeFlag(options, "look", OptimizeRequest.UsualLook, 3, StudyCommand.MostScanPoints, out var look, "a whole number of places")
+            || !TryWholeFlag(options, "tries", Math.Max(OptimizeRequest.UsualTries, look + 45), 7, 10 * StudyCommand.MostScanPoints, out var tries, "a whole number of tries")
+            || !TryWholeFlag(options, "ions", 0, 1, 10_000_000, out var ions, "a whole number of ions"))
+        {
+            return false;
+        }
+
+        var parameter = options.Value("parameter");
+        var figure = options.Value("figure");
+        var sense = options.Value("sense");
+
+        if (sense is not null and not ("minimize" or "maximize"))
+        {
+            return Refuse(options, "sense", $"--sense is minimize or maximize, not '{sense}'.");
+        }
+
+        (string Flag, bool Given, string Why)[] needed =
+        [
+            ("parameter", parameter is not null, "names what to vary"),
+            ("from", from is not null, "says where the range starts"),
+            ("to", to is not null, "says where it ends"),
+            ("figure", figure is not null, "names the figure of merit to make best: one of "
+                + string.Join(", ", FiguresOfMerit.All.Select(f => f.Name))),
+        ];
+
+        // None of it: the file is a study, which says all this for itself.
+        if (!needed.Any(n => n.Given) && !options.Has("sense") && !options.Has("target")
+            && !options.Has("look") && !options.Has("tries") && !options.Has("ions"))
+        {
+            return true;
+        }
+
+        foreach (var (flag, given, why) in needed)
+        {
+            if (!given)
+            {
+                return Refuse(options, flag, $"a search described on the command line needs --{flag}, which {why}.");
+            }
+        }
+
+        request = new OptimizeRequest(
+            parameter!, from!.Value, to!.Value, figure!, sense, target, look, tries, ions > 0 ? ions : null);
+
+        return true;
+    }
+
     /// <summary>
     /// The scan a command line describes, or null where it names a study file instead.
     /// </summary>
@@ -1439,13 +1507,47 @@ public static class Program
         if (options.Positional.Count == 0)
         {
             Console.Error.WriteLine("usage: einzel optimize <study.json> [--project <dir>] [--dry-run] [--json]");
+            Console.Error.WriteLine("       einzel optimize <model.json> --parameter <name> --from <x> --to <y> --figure <name>");
+            Console.Error.WriteLine("              [--sense minimize|maximize | --target <value>] [--look N] [--tries N] [--ions N]");
+            Console.Error.WriteLine("              [--project <dir>] [--dry-run] [--json]");
+            Console.Error.WriteLine("  --from, --to  in the parameter's own declared unit, as 'einzel outline' lists it");
+            Console.Error.WriteLine("  --target      a value to come near to, in the figure's own unit");
             Console.Error.WriteLine("run 'einzel schema --study' for the shape of a study file");
             return (int)ExitCode.ValidationFailure;
         }
 
-        var studyPath = Path.GetFullPath(options.Positional[0]);
-        var root = options.PathValue(PathOption.Project) ?? InferProjectRoot(studyPath);
-        var outcome = StudyCommand.Optimize(studyPath, new ProjectLayout(root), options.Has("dry-run"));
+        if (!TryOptimizeRequest(options, out var request))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        var given = Path.GetFullPath(options.Positional[0]);
+        var layout = new ProjectLayout(options.PathValue(PathOption.Project) ?? InferProjectRoot(given));
+        var said = System.Diagnostics.Stopwatch.StartNew();
+
+        // Said every half minute and no oftener, on stderr, as a run's progress is.
+        void Progress(SearchProgress reached)
+        {
+            if (said.Elapsed.TotalSeconds >= 30.0)
+            {
+                said.Restart();
+                Console.Error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{reached.Done} tried, of {reached.AtMost} at most"));
+            }
+        }
+
+        OptimizeOutcome outcome;
+
+        try
+        {
+            outcome = request is null
+                ? StudyCommand.Optimize(given, layout, options.Has("dry-run"), Progress)
+                : StudyCommand.Optimize(given, request, layout, options.Has("dry-run"), Progress);
+        }
+        catch (EinzelException refused) when (request is not null && FlagOf(refused.Error.Path) is { } flag)
+        {
+            // Nobody wrote the study these are places in: what was typed is the flag.
+            throw new EinzelException(refused.Error with { Path = "/args/--" + flag });
+        }
 
         if (options.Has("json"))
         {
@@ -1457,8 +1559,13 @@ public static class Program
         if (outcome.Artifacts.Count == 0)
         {
             Console.Out.WriteLine(
-                $"would {outcome.Sense.ToLowerInvariant()} {outcome.FigureOfMerit.Name} "
+                $"would {(outcome.Target is { } aim ? string.Create(CultureInfo.InvariantCulture, $"come near {aim:G8} {outcome.FigureOfMerit.Unit} of") : outcome.Sense.ToLowerInvariant())} {outcome.FigureOfMerit.Name} "
                 + $"by {outcome.Algorithm} over {outcome.ModelPath}");
+
+            if (request is not null)
+            {
+                Console.Out.WriteLine($"would write {outcome.StudyPath}");
+            }
 
             return (int)ExitCode.Success;
         }
@@ -1471,10 +1578,14 @@ public static class Program
                 + $"{(measured.Uncertainty.Upper - measured.Uncertainty.Lower) / 2.0:G3} {measured.Unit}"));
         }
 
+        var aimed = outcome.Target is { } asked
+            ? string.Create(invariant, $"asked for {asked:G6}")
+            : outcome.Sense.ToLowerInvariant() + "d";
+
         Console.Out.WriteLine(string.Create(
             invariant,
             $"{outcome.FigureOfMerit.Name,-24} {outcome.Objective.Value:G6} {outcome.Objective.Unit} "
-            + $"({outcome.Sense.ToLowerInvariant()}d)"));
+            + $"({aimed})"));
 
         Console.Out.WriteLine(string.Create(
             invariant,
@@ -2328,15 +2439,17 @@ public static class Program
     /// <summary>The pixel size of a raster picture, from <c>--width-px</c> and <c>--height-px</c>.</summary>
     /// <param name="options">The command line.</param>
     /// <param name="what">What is being drawn, for the message: "a still", "a surface picture".</param>
-    /// <param name="width">Width in pixels, 1600 unless given.</param>
-    /// <param name="height">Height in pixels, 1000 unless given.</param>
-    private static bool TryPictureSize(CommandLine options, string what, out int width, out int height)
+    /// <param name="width">Width in pixels.</param>
+    /// <param name="height">Height in pixels.</param>
+    /// <param name="usualWidth">What the width is unless given.</param>
+    /// <param name="usualHeight">What the height is unless given.</param>
+    private static bool TryPictureSize(CommandLine options, string what, out int width, out int height, int usualWidth = 1600, int usualHeight = 1000)
     {
         height = 0;
         var pixels = $"a whole number of pixels ({what} is between 16 and 8192 pixels on each side)";
 
-        return TryWholeFlag(options, "width-px", 1600, 16, 8192, out width, pixels)
-            && TryWholeFlag(options, "height-px", 1000, 16, 8192, out height, pixels);
+        return TryWholeFlag(options, "width-px", usualWidth, 16, 8192, out width, pixels)
+            && TryWholeFlag(options, "height-px", usualHeight, 16, 8192, out height, pixels);
     }
 
     private static int Probe(CommandLine options)
@@ -2961,13 +3074,18 @@ public static class Program
         // reads it. A first word that is no kind, after flags, is the model of an implicit
         // section, as it always was: `render --out x.svg m.json`.
         var kind = VerbFlags.SubVerb(args) is { } word
-            && (word is "section" or "still" or "animation" or "surface" or "plot" || !args[1].StartsWith('-'))
+            && (word is "section" or "still" or "film" or "animation" or "surface" or "plot" || !args[1].StartsWith('-'))
             ? word
             : null;
 
         if (kind is "still")
         {
             return Still(options);
+        }
+
+        if (kind is "film")
+        {
+            return FilmOf(options);
         }
 
         if (kind is "animation")
@@ -3176,19 +3294,37 @@ public static class Program
     /// violation also puts a hatched band across the bottom of the picture (RND-11).
     /// </para>
     /// </remarks>
-    private static int Still(CommandLine options)
+    private static int Still(CommandLine options) =>
+        TryNumberFlag(options, "ions-at-us", "a number of microseconds", out var ionsAt)
+            ? Picture(options, ionsAt, film: null)
+            : (int)ExitCode.ValidationFailure;
+
+    /// <summary>Films the ions moving along their paths: the still's picture, at one instant after another, as a GIF.</summary>
+    private static int FilmOf(CommandLine options)
+    {
+        if (!TryNumberFlag(options, "speed", "a number of times the ordinary speed", out var speed)
+            || !TryWholeFlag(options, "fps", 0, 1, 50, out var fps, "a whole number of frames per second"))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        return Picture(options, ionsAt: null, new FilmRequest(speed ?? 1.0, fps > 0 ? fps : null));
+    }
+
+    /// <summary>What a still and a film have in common: the picture.</summary>
+    private static int Picture(CommandLine options, double? ionsAt, FilmRequest? film)
     {
         var positional = options.Positional.Skip(1).ToList();
 
         if (positional.Count == 0)
         {
             Console.Error.WriteLine(
-                "usage: einzel render still <model.json> [--out <file.png>] "
+                $"usage: einzel render {(film is null ? "still <model.json> [--out <file.png>]" : "film <model.json> [--out <file.gif>] [--speed n] [--fps n]")} "
                 + "[--view " + string.Join("|", ViewportPicture.Views.Keys) + "]");
             Console.Error.WriteLine(
                 "       [--camera az,el,x,y,z,half-width,half-height]");
             Console.Error.WriteLine(
-                "       [--width-px N] [--height-px N] [--see-through] [--through-metal] [--hide <electrode>]...");
+                $"       [--width-px N] [--height-px N] [--see-through] [--through-metal] {(film is null ? "[--ions-at-us t] " : string.Empty)}[--hide <electrode>]...");
             Console.Error.WriteLine(
                 "       [--cut xy|xz|yz [--offset-mm d] [--cut-tilt a,b] [--cut-keeps positive|negative] [--cut-lines positive|negative] [--cut-color potential|field]]");
             Console.Error.WriteLine(
@@ -3205,7 +3341,8 @@ public static class Program
 
         var view = named ?? "iso";
 
-        if (!TryPictureSize(options, "a still", out var width, out var height)
+        if (!TryPictureSize(
+                options, film is null ? "a still" : "a film", out var width, out var height, film is null ? 1600 : 960, film is null ? 1000 : 600)
             || !TryChoiceFlag(options, "cut", ["xy", "xz", "yz"], out var cut, exact: true)
             || !TryNumberFlag(options, "offset-mm", "a number of millimeters", out var cutOffset)
             || !TryChoiceFlag(options, "cut-keeps", ["positive", "negative"], out var keeps, exact: true)
@@ -3313,7 +3450,9 @@ public static class Program
             cutByStrength: colored == "field",
             cutLinesPositive: lines is null ? null : lines == "positive",
             cutTilt: tilt,
-            throughMetal: options.Has("through-metal"));
+            throughMetal: options.Has("through-metal"),
+            ionsAtUs: ionsAt,
+            film: film);
 
         if (options.Has("json"))
         {
@@ -3333,6 +3472,8 @@ public static class Program
                 ? $"; ruler arms {ScaleIndicator.Format(arm)} along {string.Join(", ", outcome.ScaleAxes)}, {outcome.ScaleCorner}"
                 : string.Empty)
             + (outcome.Cut is { } plane ? string.Create(CultureInfo.InvariantCulture, $"; cut on {plane} at {outcome.CutOffsetMm:G6} mm{(outcome.CutTilt is { } turned ? ", " + new CutTilt(turned[0], turned[1]).Words(plane) : string.Empty)}") : string.Empty)
+            + (outcome.IonsAtUs is { } shown ? string.Create(CultureInfo.InvariantCulture, $"; {outcome.IonsInFlight} ions in flight at {shown:G6} us") : string.Empty)
+            + (outcome.Film is { } filmed ? string.Create(CultureInfo.InvariantCulture, $"; {filmed.Frames} frames over {filmed.Seconds:0.#} s, from {filmed.FromUs:G5} to {filmed.ToUs:G5} us") : string.Empty)
             + (outcome.Hidden.Count > 0 ? $"; hidden: {string.Join(", ", outcome.Hidden)}" : string.Empty)
             + (outcome.Tainted ? "; marked with a hatched band for a validity violation" : string.Empty));
 
@@ -5056,12 +5197,16 @@ public static class Program
                 --parameter <name> --from <x> --to <y> --figure <name> [--points N] [--log]
           boundary <study.json>         bisect onto a stability boundary (Class B, ACC-6)
           optimize <study.json>         search the declared parameters for a better design
+          optimize <model.json>         the best value of one parameter, described here
+                --parameter <name> --from <x> --to <y> --figure <name>
+                [--sense minimize|maximize | --target <value>] [--look N] [--tries N]
           export <model.json>           write the solved field as VTK ImageData
                 --composite             the summed field and E at one instant, on a grid
           compare <model.json>          run both transport modes and report the disagreement
           render section <model.json>   draw a plane through the instrument as SVG or PDF
           render animation <spec.json>  frames on a declared playback mapping (RND-7)
           render still <model.json>     the 3D viewport's picture of the instrument, as a PNG
+          render film <model.json>      the same picture with its ions moving, as a GIF
           render surface <model.json>   the potential on a plane drawn as height, as a PNG
           render plot <result or scan>  a stored result as a graph: arrival times, landing, a scan
                 --of arrivals|landing|scan [--bins N] [--csv <f>] [--format svg|pdf]

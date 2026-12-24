@@ -13,6 +13,19 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   electrode is refused with the reason. `einzel electrode list | move | copy | add | remove` does the
   same on the command line.
 
+- **Play ions** in the window moves the ions along their paths, slowed down, with pause, step, a slider
+  and a choice of speed. **Save film...** writes them moving to a GIF for a slide or a web page;
+  on the command line that is `einzel render film`, and `einzel render still --ions-at-us` draws them at
+  one instant.
+
+- Warnings in the window and in `einzel report` say in plain words what is wrong with a result and what to
+  do about it. The numbers and the code are behind **Details**.
+
+- **Find best** in the window's Scan tab finds the value of a setting where a figure is largest, smallest or
+  nearest to a value you type, and puts it in the model at a press. On the command line: `einzel
+  optimize model.json --parameter centerPotential --from 300 --to 800 --figure axisCrossing --target 100`.
+  Study files gain `look` and `target`.
+
 - Several `species` with `"spaceCharge": "direct"` are flown as one packet, so ions of different
   mass push on each other: isotopes ejected from a trap through the ones still in it, or a light
   ion overtaking a heavy one. Schema 0.34.

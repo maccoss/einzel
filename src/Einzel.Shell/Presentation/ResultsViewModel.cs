@@ -18,8 +18,9 @@ namespace Einzel.Shell.Presentation;
 public sealed class FigureRow
 {
     /// <summary>Creates a row from what the command reported.</summary>
-    /// <param name="figure">The figure.</param>
+    /// <param name="figure">The figure, which has a value.</param>
     /// <exception cref="ArgumentNullException"><paramref name="figure"/> is null.</exception>
+    /// <exception cref="ArgumentException">There is no value for it; see <see cref="AbsentFigures"/>.</exception>
     public FigureRow(ReportedFigure figure)
     {
         ArgumentNullException.ThrowIfNull(figure);
@@ -27,19 +28,9 @@ public sealed class FigureRow
         Name = figure.Name;
         Description = figure.Description;
 
-        if (figure.Measured is not { } measured)
-        {
-            // Absent with a reason, never a zero that reads as a measurement.
-            Value = "-";
-            Uncertainty = figure.Absent ?? "not reported";
-            Evidence = string.Empty;
-            Warnings = string.Empty;
-            Present = false;
+        var measured = figure.Measured
+            ?? throw new ArgumentException("a row is of a figure that was measured; the others share a line a reason", nameof(figure));
 
-            return;
-        }
-
-        Present = true;
         Value = Words.WithUnit(Number(measured.Value), measured.Unit);
 
         Uncertainty = string.Create(
@@ -48,7 +39,11 @@ public sealed class FigureRow
             + $"at {measured.ConfidenceLevel:P0}");
 
         Evidence = measured.Evidence;
-        Warnings = string.Join(", ", measured.Warnings.Select(w => w.Code));
+        var notes = WarningNote.Of(measured.Warnings).ToList();
+
+        // What qualifies the number, beside it; what is only for the record is in the tip and in the list.
+        Warnings = string.Join(" ", notes.Where(n => !n.ForTheRecord).Select(n => n.Says).Distinct(StringComparer.Ordinal));
+        WarnedInFull = WarningNote.InFull(measured.Warnings);
     }
 
     /// <summary>Its name in the figure-of-merit registry.</summary>
@@ -60,20 +55,20 @@ public sealed class FigureRow
     /// <summary>The name as a study writes it, and what the figure is.</summary>
     public string About => Name + (Description.Length > 0 ? " - " + Description : string.Empty);
 
-    /// <summary>Its magnitude with its unit, or a dash where there is none.</summary>
+    /// <summary>Its magnitude with its unit.</summary>
     public string Value { get; }
 
-    /// <summary>The interval, or why the figure is absent.</summary>
+    /// <summary>The interval.</summary>
     public string Uncertainty { get; }
 
     /// <summary>What stands behind the value.</summary>
     public string Evidence { get; }
 
-    /// <summary>The codes of any warnings on it.</summary>
+    /// <summary>What qualifies it, in words, or nothing.</summary>
     public string Warnings { get; }
 
-    /// <summary>Whether there is a measurement here at all.</summary>
-    public bool Present { get; }
+    /// <summary>Every warning on it in the engine's own words, or null.</summary>
+    public string? WarnedInFull { get; }
 
     /// <summary>What it measures.</summary>
     public string Description { get; }
@@ -129,7 +124,7 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
     public ObservableCollection<object> Rows { get; } = [];
 
     /// <summary>What applies to the results as a whole (GRD-2).</summary>
-    public ObservableCollection<string> Warnings { get; } = [];
+    public ObservableCollection<WarningNote> Warnings { get; } = [];
 
     /// <summary>Whether these numbers are from the preview tier, and so tainted.</summary>
     public bool Tainted
@@ -300,19 +295,22 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
 
         if (absent.Count > 0)
         {
-            Rows.Add(new FigureClassHeader("Not reported for this model", "with the reason for each"));
+            Rows.Add(new FigureClassHeader("Not reported for this model", "with the reason"));
 
-            foreach (var figure in absent)
+            // One line a reason: most models have a dozen figures that are about another kind of
+            // instrument, and a row for each buried the few that were measured.
+            foreach (var why in absent.GroupBy(f => f.Absent ?? "not reported", StringComparer.Ordinal))
             {
-                Rows.Add(new FigureRow(figure));
+                Rows.Add(new AbsentFigures(
+                    char.ToUpperInvariant(why.Key[0]) + why.Key[1..], string.Join(", ", why.Select(f => Words.Of(f.Name)))));
             }
         }
 
         Warnings.Clear();
 
-        foreach (var warning in outcome.Warnings)
+        foreach (var note in WarningNote.Of(outcome.Warnings))
         {
-            Warnings.Add($"{warning.Code}: {warning.Message}");
+            Warnings.Add(note);
         }
 
         Tainted = outcome.Preview;
@@ -320,7 +318,7 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         var reported = outcome.Classes.SelectMany(c => c.Figures).Count(f => f.Measured is not null);
 
         var total = outcome.Classes.Sum(c => c.Figures.Count);
-        var tier = outcome.Preview ? " - PREVIEW TIER, not a run" : string.Empty;
+        var tier = outcome.Preview ? " - a quick look, not a run" : string.Empty;
 
         Status = string.Create(
             CultureInfo.InvariantCulture, $"{reported} of {total} figures reported{tier}");
@@ -333,6 +331,11 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
     private void Changed(string property) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 }
+
+/// <summary>The figures there is no number for, for one reason.</summary>
+/// <param name="Why">The reason.</param>
+/// <param name="Which">Their names, in words.</param>
+public sealed record AbsentFigures(string Why, string Which);
 
 /// <summary>A class heading in the results list.</summary>
 /// <param name="Heading">What the figures under it are about.</param>

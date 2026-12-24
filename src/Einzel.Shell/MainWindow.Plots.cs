@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Data.Converters;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
@@ -10,6 +11,9 @@ namespace Einzel.Shell;
 /// <content>The plots of a stored run, and the scan panel.</content>
 public sealed partial class MainWindow
 {
+    /// <summary>A setting's or a figure's name as the settings list and the results write it.</summary>
+    public static readonly FuncValueConverter<string, string> InWords = new(name => name is null ? string.Empty : Words.Of(name));
+
     private RunPlotViewModel? _runPlot;
     private ScanViewModel? _scan;
 
@@ -33,7 +37,22 @@ public sealed partial class MainWindow
 
         this.FindControl<Button>("RunPlotSave")!.Click += (_, _) => _ = SaveAsync(_runPlot?.Plot, "ResultsStatus");
         this.FindControl<Button>("ScanSave")!.Click += (_, _) => _ = SaveAsync(_scan?.Plot, "ScanStatus");
-        this.FindControl<Button>("ScanRun")!.Click += (_, _) => _ = ScanAsync();
+        this.FindControl<Button>("ScanRun")!.Click += (_, _) => _ = ScanAsync(best: false);
+        this.FindControl<Button>("ScanSearch")!.Click += (_, _) => _ = ScanAsync(best: true);
+        this.FindControl<Button>("ScanUse")!.Click += (_, _) => UseBest();
+
+        Combo("ScanGoal").ItemsSource = ScanViewModel.Goals;
+        Combo("ScanGoal").SelectionChanged += (_, _) => ShowTarget();
+
+        // Another figure has another goal, and another unit for the value to come near to.
+        Combo("ScanFigure").SelectionChanged += (_, _) =>
+        {
+            if (!_filling)
+            {
+                TakeScanBoxes();
+                FillScanBoxes();
+            }
+        };
 
         Combo("ScanParameterBox").SelectionChanged += (_, _) =>
         {
@@ -111,9 +130,42 @@ public sealed partial class MainWindow
             Box("ScanTo").Text = scan.To;
             Box("ScanPoints").Text = scan.Points;
             this.FindControl<CheckBox>("ScanLog")!.IsChecked = scan.Logarithmic;
+            Combo("ScanGoal").SelectedIndex = (int)scan.Goal;
+            Box("ScanTarget").Text = scan.Target;
         });
 
+        ShowTarget();
+
         this.FindControl<TextBlock>("ScanUnit")!.Text = scan.Parameter?.Unit is { } unit and not "1" ? unit : string.Empty;
+    }
+
+    /// <summary>The box for a value to come near to, there only for the goal that has one.</summary>
+    private void ShowTarget()
+    {
+        var near = Combo("ScanGoal").SelectedIndex == (int)SearchGoal.Nearest;
+
+        Box("ScanTarget").IsVisible = near;
+        this.FindControl<TextBlock>("ScanTargetUnit")!.Text = near && _scan?.Figure?.Unit is { } unit and not "1" ? unit : string.Empty;
+    }
+
+    /// <summary>Puts the best value found in the model, as an edit like any other.</summary>
+    private void UseBest()
+    {
+        if (_scan?.Best is not { } best || _tree is null || _gate.Busy)
+        {
+            return;
+        }
+
+        var applied = _tree.Set(best.Parameter, best.Value);
+
+        ShowTree(refused: !applied);
+
+        if (applied)
+        {
+            _current = false;
+            Changed();
+            _ = _redraw.RequestAsync();
+        }
     }
 
     // The lists are the panel's own and are refilled in place, so what is selected in each is put
@@ -150,6 +202,10 @@ public sealed partial class MainWindow
         view.Plot = scan.Plot;
         view.IsVisible = scan.Plot is not null;
 
+        var use = this.FindControl<Button>("ScanUse")!;
+        use.IsVisible = scan.Best is not null;
+        use.Content = "Use " + scan.Best?.Text;
+
         Items("ScanRows", scan.Rows);
 
         Text("ScanStatus", scan.Status);
@@ -181,11 +237,15 @@ public sealed partial class MainWindow
         _scan.To = Box("ScanTo").Text ?? string.Empty;
         _scan.Points = Box("ScanPoints").Text ?? string.Empty;
         _scan.Logarithmic = this.FindControl<CheckBox>("ScanLog")!.IsChecked == true;
+        _scan.Goal = (SearchGoal)Math.Max(Combo("ScanGoal").SelectedIndex, 0);
+        _scan.Target = Box("ScanTarget").Text ?? string.Empty;
+
+        // After the goal, which another figure changes.
         _scan.Figure = Combo("ScanFigure").SelectedItem as FigureOfMeritInfo ?? _scan.Figure;
     }
 
-    /// <summary>Runs the scan the panel describes, as a long run like any other.</summary>
-    private async Task ScanAsync()
+    /// <summary>Runs the scan or the search the panel describes, as a long run like any other.</summary>
+    private async Task ScanAsync(bool best)
     {
         if (_scan is not { } scan || _session is null)
         {
@@ -194,7 +254,7 @@ public sealed partial class MainWindow
 
         TakeScanBoxes();
 
-        if (scan.Request() is null)
+        if (best ? scan.SearchRequest() is null : scan.Request() is null)
         {
             return;
         }
@@ -208,7 +268,9 @@ public sealed partial class MainWindow
 
         try
         {
-            var running = scan.RunAsync(
+            Func<Action<Action>, CancellationToken, Task<bool>> run = best ? scan.SearchAsync : scan.RunAsync;
+
+            var running = run(
                 change => Dispatcher.UIThread.Post(() =>
                 {
                     // A line queued behind a stop would say how much is left of a scan that is
@@ -229,7 +291,7 @@ public sealed partial class MainWindow
         }
         catch (Exception refused)
         {
-            Text("ScanStatus", "Could not scan this model: " + Reason(refused));
+            Text("ScanStatus", "Could not do that with this model: " + Reason(refused));
         }
         finally
         {
@@ -250,7 +312,9 @@ public sealed partial class MainWindow
     /// At the viewport's own size in device pixels, so the PNG is the picture on the screen and
     /// not a smaller copy of it, held to the still's range of 16 to 8192 pixels a side.
     /// </remarks>
-    private async Task SavePictureAsync()
+    private Task SavePictureAsync() => SavePictureAsync(film: false);
+
+    private async Task SavePictureAsync(bool film)
     {
         if (_session is not { } session || _view is not { } view || view.StillCamera() is not { } camera)
         {
@@ -263,15 +327,18 @@ public sealed partial class MainWindow
         var height = (int)Math.Clamp(Math.Round(view.Bounds.Height * scaling), 16, 8192);
 
         // Taken now, before the dialog: what is saved is what was on the screen when it was asked for.
-        var picture = new PictureOnScreen(camera, width, height, _electrodes.Hidden, _cut.Cut, _opacity < 1.0, _throughMetal);
+        var picture = new PictureOnScreen(camera, width, height, _electrodes.Hidden, _cut.Cut, _opacity < 1.0, _throughMetal, _play.AtUs);
         var watched = _showingWatchedFrame;
+        var speed = _play.Speed;
 
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save the picture",
-            SuggestedFileName = Path.GetFileNameWithoutExtension(session.Journal.ModelPath) + ".png",
-            DefaultExtension = "png",
-            FileTypeChoices = [new FilePickerFileType("PNG image") { Patterns = ["*.png"] }],
+            Title = film ? "Save the film" : "Save the picture",
+            SuggestedFileName = Path.GetFileNameWithoutExtension(session.Journal.ModelPath) + (film ? ".gif" : ".png"),
+            DefaultExtension = film ? "gif" : "png",
+            FileTypeChoices = [film
+                ? new FilePickerFileType("GIF, which slides and web pages play") { Patterns = ["*.gif"] }
+                : new FilePickerFileType("PNG image") { Patterns = ["*.png"] }],
         }).ConfigureAwait(true);
 
         if (file?.TryGetLocalPath() is not { } path)
@@ -279,16 +346,16 @@ public sealed partial class MainWindow
             return;
         }
 
-        _status.Text = "saving the picture...";
+        _status.Text = film ? "filming the ions..." : "saving the picture...";
 
         try
         {
-            var written = await session.SavePictureAsync(picture, path).ConfigureAwait(true);
+            var written = await (film ? session.SaveFilmAsync(picture, speed, path) : session.SavePictureAsync(picture, path)).ConfigureAwait(true);
             _status.Text = ShellSession.SavedPictureSaid(written, watched);
         }
         catch (Exception refused)
         {
-            _status.Text = "Could not save the picture: " + Reason(refused);
+            _status.Text = $"Could not save the {(film ? "film" : "picture")}: " + Reason(refused);
         }
 
         _tree?.RefreshHistory();

@@ -686,7 +686,7 @@ correctly empty of metal. The plane is moved with a render spec's `plane` block.
 ## `render still` - the viewport's picture, as a PNG
 
 ```bash
-einzel render still models/mirror.json --view iso --width-px 1600 --height-px 1000 [--see-through] [--through-metal] [--hide <electrode>]... [--cut xy|xz|yz [--offset-mm d] [--cut-tilt a,b] [--cut-keeps positive|negative] [--cut-lines positive|negative] [--cut-color potential|field]] [--no-scale] [--out f.png] [--json]
+einzel render still models/mirror.json --view iso --width-px 1600 --height-px 1000 [--see-through] [--through-metal] [--ions-at-us t] [--hide <electrode>]... [--cut xy|xz|yz [--offset-mm d] [--cut-tilt a,b] [--cut-keeps positive|negative] [--cut-lines positive|negative] [--cut-color potential|field]] [--no-scale] [--out f.png] [--json]
 einzel render still models/mirror.json --camera -32,24,48,0,0,30,20 [...]
 ```
 
@@ -898,6 +898,33 @@ because the lines are only as good as the pixels they survive being resized into
   signed distance vanished and called the result a flat-shaded facet. On a zero-width cap that
   is every vertex, and neither window shades a zero normal as a facet. It gets the area-weighted
   normal of its facets now, and only where the gradient really vanished.
+
+### The ions themselves, at an instant or moving
+
+```bash
+einzel render still models/trap.json --cut xy --ions-at-us 0.5
+einzel render film models/trap.json --cut xy [--speed 0.5] [--fps 20] [--out trap.gif]
+```
+
+A line says where an ion went and not when, and a bundle of lines does not show a packet. `--ions-at-us` draws
+the ions as dots where they are at that instant, colored by their energy there on the paths' scale.
+`render film` draws one such picture after another into a GIF, whose frames are the stills at their
+instants to what 255 colors allow (`AFilmIsItsStillsOneAfterAnother`).
+
+- **Nothing is flown for it.** Each drawn path carries when the ion was at each of its points
+  (`FlightPlayback`), and between two the dot is on the line, in proportion to the time. For that to be
+  where the ion was, a path keeps points by where the line has the ion *at that time* and not only by its
+  shape, and has points put in where the ion's own steps were too few: a flight through a uniform field is exact in
+  a handful of steps, and an ion played evenly between them was half a millimeter out in a hundred.
+- **The rate is on every frame**, as it is under the picture in the window: "1 second shows 237 ns, slowed
+  4.22 million times" (RND-7). There is no flag that leaves it out.
+- **Each phase of a sequence gets the same time on the screen.** At one rate a trap that holds for two
+  milliseconds and ejects in one microsecond is all hold. The rate said changes with the phase, and the phase's
+  name is beside the clock.
+- **An ion that has not been born yet is not drawn**, one that has stopped is a mark where it stopped, and
+  one still held when the time runs out is there to the end.
+
+`render animation` is the other animation: vector pages of a section, at rates a specification declares.
 
 ## `render surface` - the potential as height above a plane
 

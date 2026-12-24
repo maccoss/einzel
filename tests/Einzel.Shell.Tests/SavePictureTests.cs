@@ -52,7 +52,7 @@ public sealed class SavePictureTests(ITestOutputHelper output) : IDisposable
         bar.Show(bar.Making(scene, camera.Matrix(1.5))(), bar.Asked);
 
         var picture = new PictureOnScreen(
-            camera.Still(1.5), 240, 160, new HashSet<string>(StringComparer.Ordinal) { "entrance" }, bar.Cut, SeeThrough: true);
+            camera.Still(1.5), 240, 160, new HashSet<string>(StringComparer.Ordinal) { "entrance" }, bar.Cut, SeeThrough: true, IonsAtUs: 3.3);
 
         var saved = Path.Combine(_root, "figures", "saved.png");
         Assert.Equal(saved, await session.SavePictureAsync(picture, saved));
@@ -67,11 +67,41 @@ public sealed class SavePictureTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("--see-through", line, StringComparison.Ordinal);
         Assert.Contains("--cut-color field", line, StringComparison.Ordinal);
         Assert.Contains("--cut-tilt -12.3,25 ", line, StringComparison.Ordinal);
+        Assert.Contains("--ions-at-us 3.3 ", line, StringComparison.Ordinal);
 
         var again = Path.Combine(_root, "figures", "again.png");
         var words = Words(line["einzel ".Length..]).Select(w => w == saved ? again : w).ToArray();
 
         Assert.Equal(0, Einzel.Cli.Program.Main(words));
+        Assert.Equal(File.ReadAllBytes(saved), File.ReadAllBytes(again));
+    }
+
+    /// <summary>A film saved from the window is the one its journaled line makes, no wider than it need be, and of the whole flight.</summary>
+    [Fact]
+    public async Task TheJournaledLineMakesTheSameFilm()
+    {
+        Assert.Equal(0, Einzel.Cli.Program.Main(["init", _root]));
+
+        var model = Path.Combine(_root, "models", "lens.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", model, "--from-example", "free-flight"]));
+
+        var session = new ShellSession(model, new JournalAuthor("tester", AuthorKind.Human));
+        var camera = new ViewportCamera(await session.ViewportAsync(), ViewportPicture.Views["iso"]);
+        var picture = new PictureOnScreen(camera.Still(4.0), 4 * ShellSession.WidestFilm, ShellSession.WidestFilm, new HashSet<string>(), null, SeeThrough: false, IonsAtUs: 3.3);
+        var saved = Path.Combine(_root, "figures", "saved.gif");
+
+        Assert.Equal(saved, await session.SaveFilmAsync(picture, 4.0, saved));
+
+        var line = session.Actions[^1].Command;
+        output.WriteLine(line);
+
+        Assert.StartsWith("einzel render film ", line, StringComparison.Ordinal);
+        Assert.Contains("--width-px 960 --height-px 240 ", line, StringComparison.Ordinal);
+        Assert.Contains("--speed 4 ", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("--ions-at-us", line, StringComparison.Ordinal);
+
+        var again = Path.Combine(_root, "figures", "again.gif");
+        Assert.Equal(0, Einzel.Cli.Program.Main([.. Words(line["einzel ".Length..]).Select(w => w == saved ? again : w)]));
         Assert.Equal(File.ReadAllBytes(saved), File.ReadAllBytes(again));
     }
 

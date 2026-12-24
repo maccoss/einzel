@@ -1847,6 +1847,53 @@ window's GL state, looked at in a live window before and after.
 or written is an empty one) and every shipped template with its first sentence. It was a blank
 white page over a line of small print.
 
+### The ions can be played
+
+**Play ions** on the toolbar draws the ions on their paths and lets the time run: **Pause**, **Step on**, **Step
+back**, a slider over the whole flight and speeds from a twentieth to four times. The flights are the ones already
+drawn, so nothing is solved or flown and it starts at once; the paths go faint, and the marks where flights
+stopped appear as each ion stops. `PlaybackControl` holds what a person does to the time and `FlightPlayback`
+in the command layer where each ion is, so both are tested without a window.
+
+- **Under the slider is the instant, the phase, how many ions are in flight and the rate**, always: how
+  much slower than the ion this is cannot be seen from watching it.
+- **An edit leaves the instant where it was**, so the effect of a voltage on the packet at the slit is one edit away.
+- **Save picture...** while the ions are drawn saves them, at that instant (`--ions-at-us`), and **Save
+  film...** writes them moving, in this view and at this speed, to a GIF (`einzel render film`). Both
+  are journaled as the line that makes the same file.
+- A density has no ions with places, and the button is off for one.
+
+**Checked in a live window** on the rectilinear trap's 2,000 ions: playing, pausing, stepping and running to the
+end. **Not done**: ions of a watched density run, which are none; a trail behind each ion.
+
+### A warning is a sentence, and what to do
+
+A warning was shown by its code - `mesh.not-in-interval` beside a flight time, `spacecharge.ignored` at the
+end of the status line - which is what a script branches on and not what a person asks. The window now says
+"The uncertainty shown leaves out the error from the mesh. Run it again with half the cell size and compare."
+
+- **None is left out.** Each tab lists every warning it did, what is wrong first and what is only for the
+  record last and dimmer. **Details** opens the engine's own message, which has the numbers, with the code.
+- **Beside a figure** are the sentences that qualify it; the rest are in its tip.
+- **The status line** has the first thing that makes a result unreliable, with what to do, and how many more there are.
+- `WarningNote` decides the order and `WarningWords`, in the command layer, has the words, because `einzel
+  report` writes them on its page too. A test holds the table to every warning code there is, both ways.
+
+### Find best, beside Scan
+
+The **Scan** tab varies one setting and reads one figure. **Find best** uses the same boxes and closes in on one value of the
+setting: where the figure is the largest, the smallest, or the nearest to a value typed beside it. Which of the three is
+offered goes with the figure - more transmission is better, less arrival spread is, and a focus or a flight time has a
+value somebody wants. Each place tried is on the curve as it comes, the best is marked, and **Use 587.288 V** puts it in the
+model as an edit like one typed, which **Undo** takes back.
+
+It is `einzel optimize` with the range on the line, journaled as that, and stored as a study and a result beside the
+scans. What qualifies the answer is said in words under the buttons: that the best is at the end of the range, that a stretch of
+values is equally good, that nothing in the range gives what was asked for.
+
+**Checked in a live window**: the lens's voltage for a focus at 100 mm. **Not done**: two settings at
+once from the window; a study file takes any number.
+
 ### The session moved, and the window stopped going around it
 
 The first Avalonia window called `ViewportCommand` and `OutlineCommand` itself. That drew the

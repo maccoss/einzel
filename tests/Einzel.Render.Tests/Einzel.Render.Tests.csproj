@@ -17,6 +17,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\GifReader.cs" Link="Shared\GifReader.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Einzel.Render\Einzel.Render.csproj" />
     <ProjectReference Include="..\..\src\Einzel.Io\Einzel.Io.csproj" />
     <ProjectReference Include="..\..\src\Einzel.Library\Einzel.Library.csproj" />

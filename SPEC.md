@@ -3875,7 +3875,9 @@ field`, logarithmic over three decades topped at the plane's 99th percentile, ch
 uniform field and against the gradient of the sampled potential (`ViewportCutTests`). ~~A cut at
 an angle~~ - **done, 2026-12-22**: tilt sliders and **Face me** on the cut bar, `render still
 --cut-tilt`. ~~A key to the potential surface's colors seen from above, where its height bar is a
-point~~ - **done, 2026-12-22** (`scaleKind: "color"`). ~~The surface
+point~~ - **done, 2026-12-22** (`scaleKind: "color"`). **The ions are played
+along their paths, 2026-12-23** (section 16's animation timeline, scrubbing and frame export): **Play ions** in the window, `render still
+--ions-at-us`, `render film` to a GIF, the rate always on the screen (`FlightPlaybackTests`, `PlaybackControlTests`). ~~The surface
 view in the window~~ - **done, 2026-12-20**: a **Surface** tab draws it by `render surface` and
 shows the file that command writes, so the journaled line draws it again byte for byte
 (`SurfaceTabTests`); a view chosen from a list and drawn, not a turning one. ~~Picking an electrode
@@ -3909,14 +3911,17 @@ window).
 its headings, status, settings and results are reworked (`docs/shell.md`, `WordsTests`), Side, Top and
 End follow the way the instrument runs, and `iso` and `top` look down, where they had looked up from
 underneath (`NamedViewTests`). A window opened with no model is a start page, a flight behind metal is drawn through it
-(`HiddenFlightTests`), and translucent metal is no longer blended twice in the window. **Still in the
-way of a newcomer**: a warning is shown by its code.
+(`HiddenFlightTests`), and translucent metal is no longer blended twice in the window. ~~**Still in the
+way of a newcomer**: a warning is shown by its code~~ - **done, 2026-12-23**: each has a sentence for
+what it means and one for what to do (`WarningWords`, `WarningNoteTests`).
 
 **Plots and scans, 2026-12-20.** A run's arrival times and landing pattern and a scan's curve are
 drawn, in the window and by `einzel render plot`, from what is stored, with the codes that qualify
 the run written on the plot. Nothing here drew a peak before: the figures in the documentation came
 from scripts. A one-parameter scan can be described in the window or on one command line.
-**Still open**: a scan of two parameters, and tolerance sweeps, optimizations and boundary searches
+**A search for the best value of one setting is in the window and on one command line, 2026-12-23** (`OptimizerLookTests`,
+`DescribedSearchTests`, `ScanPanelTests`): it looks over the range before closing in, and may aim for a value.
+**Still open**: a scan or a search of two parameters, and tolerance sweeps and boundary searches
 from the window; drawing those studies' answers (`einzel report` still shows a study as a stub);
 and changing which electrodes a model has from the window, which is the next thing a person there
 cannot do.

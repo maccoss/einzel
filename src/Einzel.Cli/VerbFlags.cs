@@ -244,8 +244,8 @@ public sealed record VerbFlags(
         ["probe"] = Of(["dry-run"], ["at-mm", "line-mm", "to-mm", "samples", "at-us", "csv"], 1, ["at", "line", "to"], required: 1),
         ["run"] = Of(["vtu"], ["project"], 1, optional: ["progress"], required: 1),
         ["sweep"] = Of(["dry-run"], ["project"], 1, required: 1),
-        ["optimize"] = Of(["dry-run"], ["project"], 1, required: 1),
-        [LegacySpelling.OptimizeVerb] = Of(["dry-run"], ["project"], 1, required: 1),
+        ["optimize"] = Of(["dry-run"], ["figure", "from", "ions", "look", "parameter", "project", "sense", "target", "to", "tries"], 1, required: 1),
+        [LegacySpelling.OptimizeVerb] = Of(["dry-run"], ["figure", "from", "ions", "look", "parameter", "project", "sense", "target", "to", "tries"], 1, required: 1),
         ["scan"] = Of(["dry-run", "log"], ["figure", "from", "ions", "parameter", "points", "project", "to"], 1, required: 1),
         ["boundary"] = Of(["dry-run"], ["project"], 1, required: 1),
         ["preview"] = Of([], [], 1, required: 1),
@@ -272,7 +272,9 @@ public sealed record VerbFlags(
             ["at-us", "caption", "equipotentials", "format", "out", "project", "width-mm"],
             2,
             optional: ["progress"], required: 2),
-        ["render still"] = Of(["dry-run", "no-scale", "see-through", "through-metal"], ["camera", "cut", "cut-color", "cut-keeps", "cut-lines", "cut-tilt", "height-px", "hide", "offset-mm", "out", "project", "view", "width-px"], 2, required: 2)
+        ["render still"] = Of(["dry-run", "no-scale", "see-through", "through-metal"], ["camera", "cut", "cut-color", "cut-keeps", "cut-lines", "cut-tilt", "height-px", "hide", "ions-at-us", "offset-mm", "out", "project", "view", "width-px"], 2, required: 2)
+            with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "hide" } },
+        ["render film"] = Of(["dry-run", "no-scale", "see-through", "through-metal"], ["camera", "cut", "cut-color", "cut-keeps", "cut-lines", "cut-tilt", "fps", "height-px", "hide", "offset-mm", "out", "project", "speed", "view", "width-px"], 2, required: 2)
             with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "hide" } },
         ["render surface"] = Of(
             ["cycle-mean", "dry-run", "no-scale"],

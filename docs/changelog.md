@@ -10344,6 +10344,101 @@ Two findings from Stage 1 that bear on the spec:
   another plane was chosen it took the last plane's place for its own, and a slider brought back the
   other slider's tilt after it had been taken off. Thirteen deliberate breaks, each failing a test.
 
+- **The ions can be played moving, in the window and as a GIF.** A picture drew where the ions went and not
+  when, so a packet - its length, what it does at a slit, which mass is ahead - was never seen. **Play ions** draws
+  them as dots on their paths, with pause, step, a slider and a speed; `einzel render still --ions-at-us t`
+  draws one instant and `einzel render film` writes them moving. Nothing is flown again: a path carries when
+  the ion was at each of its points.
+
+  **Three things made a dot wrong before one was right.** A path was thinned by its shape alone, so the last
+  microsecond of a long flight, being straight, was one span, and an accelerating ion on it was up to a quarter of its length from where it
+  was; a point is kept now by where the line has the ion at that time. A smooth field is flown in a
+  handful of steps, and there were no points to keep: the cubic with both ends' velocities fills them in, only where the two velocities account for
+  the distance, so a collision or a cycle of RF between two points stays a straight line. And at one
+  rate a sequence is all hold: each phase gets the same time on the screen.
+
+  **The GIF writer is written here** (LIC-1), with one palette for the whole film so that the metal does not
+  shimmer, and is read back in the tests by a reader that shares nothing with it. The lens's eight seconds are 90 kB. The line
+  font in stills, which had digits and seven letters, has the alphabet, since a phase is named whatever its author named it.
+
+  **Found by looking**: the toolbar had grown to two rows with one more button, and fits in one again.
+
+  **A second review found two more.** An ion the calculation gave up on stood still in the picture, counted as in flight, to the
+  end, which is what a trapped ion looks like; it stops where it was lost track of now, with its mark. And a film
+  at the largest size a picture may have would have held ten gigabytes: one of more than 1.2 billion pixels in all its frames
+  is refused, with a size that fits.
+
+- **A warning is a sentence that says what to do, in the window and in the report.** The window showed codes.
+  Each of the 158 warnings has a sentence for what it means to the result and, where there is anything to do, one for that
+  (`WarningWords`); the engine's message, with its numbers, and the code are behind **Details**. What is
+  wrong is listed first and what is only a record last, and none is dropped. Errors have no entry, since a
+  refusal already says what is wrong and what to do.
+
+  **One code turned out to be two things.** `TRAJECTORY_INCOMPLETE` is an ion that ended elsewhere, which may be
+  the answer, and a calculation that gave up, which is not one; the words go by its severity. A second review found another: how the
+  mesh for the packet's own charge compares with what it should be was said in the same neutral sentence when it made the result wrong. The advice given with it was then wrong for half its cases: "or more ions"
+  helps a mesh that is too fine and makes one that is too coarse worse, so it says to use the number of nodes the message gives. The test that holds the
+  table to the codes reads `docs/warning-codes.md`, which another test already holds to the source.
+
+- **The window finds the best value of a setting, and so does one line.** **Find best**, beside **Scan** and with its boxes:
+  the largest, the smallest or the nearest to a value, drawn as it goes, with a button that puts the answer in the
+  model. `einzel optimize model.json --parameter ... --from ... --to ... --figure ... [--target ...]` is the same, written
+  down as a study like a described scan.
+
+  **The search behind it was not one to hand somebody.** It started from the model's own value and went downhill, so on
+  two peaks it gave the nearer (1.3 of 1.3 and 7.4, the second twice as high). It looks over the range first now, where asked
+  to (`look`), several places at once, and starts from the best. It could not aim: the commonest question of
+  a lens is what voltage focuses it at a given place, and that took a figure written for the purpose (`target`). And where a
+  stretch is equally good, as a transmission is, the first of the equal places is the edge of what works; the middle
+  is given, with the stretch as its interval. `optimizer.flat` and `optimizer.target-not-reached`.
+
+  **A review found five faults, all fixed.** A stretch equally bad was given as the best where the model itself, in a window too narrow for the look to find, did
+  better: 5 mm with a transmission of nothing, reported as 0.75. The whole range alike was "equally good". Aiming for 14 us between 1.6 and 16 stopped at 13.95 and called it
+  out of reach, for two reasons: the tolerance on the figure had a floor in SI that a flight time is under at once, and going downhill on a distance stops where
+  two places are equally far off on either side. It closes in between the two places the value lies between now, in a few tries where it took thirty. And
+  **Use** put a study's volts in a model's kilovolts.
+
+  **A second review found one more.** Asked for a value just under a flat top, it gave the middle of the top and said the value was not to be had: 93 percent
+  transmission is on the slope beside it. Two places with the value between them come before a stretch that is only nearest to it.
+
+  **And a third found two.** With every place alike and the model's own value outside the range, the end of the range was given as "the model's own", which was
+  never tried, and the search was said to have been stopped at it. The end nearest is what it says now. And a study file with a `look` below zero was a fault of the program;
+  it is refused at `/look`.
+
+  Asked for a focus at 100 mm between 250 and 750 V, the shipped lens gives 587.288 V and 99.9998 mm in twenty tries.
+  Studies written before this search as they did, bar three things: a best value is in the parameter's own unit and not always
+  mm, V or SI; the objective reported is the figure itself, where outside the box it had carried the search's penalty;
+  and every place tried is in the result.
+
+- **The Results tab says once what it did not measure, and the lists in the Scan tab use words.** Twenty figures that a
+  model has no use for had a row each, saying "this run did not produce it" twenty times under the three that were measured; one line
+  names them all. The settings and figures to choose from in the Scan tab are written as they are everywhere else in the
+  window, "center potential" and not `centerPotential`. And the first tutorial asks the question the other way round after its
+  scan: which voltage focuses at 100 mm.
+
+- **What the ions' charge does to the Ion Processor's peaks, on enough runs to say.** Two runs of the three masses
+  together had said that the mixture spares the light ions, and differed by up to 40 percent. Thirty more were flown. At 50,000 ions of each
+  mass and five times the cycle's gas, held until the start no longer shows:
+
+  | m/z, 1000 V | no charge | mixture | paper |
+  | --- | --- | --- | --- |
+  | 195 | 1.02 ns | 1.34 +/- 0.04 | 1.22 |
+  | 524 | 1.90 | 1.83 +/- 0.08 | 2.58 |
+  | 1522 | 3.71 | 4.34 +/- 0.13 | 5.27 |
+
+  **Charge accounts for the light peak, part of the heavy one and none of the middle one.** Nor do the peaks narrow as the RF
+  is raised to 1750 V, as the paper's do: with no charge the model's narrow, and with it they are wider again. For m/z 195 that is heat. The
+  cloud held at 1750 V is at 690 K along the extraction where it is at 420 with no charge, and is only 0.04 mm deep. At
+  500 V charge empties the trap of m/z 1522.
+
+  **The first answer was wrong, and looked good.** Held 200 us, six runs gave 1.22 +/- 0.09 at m/z 195, the paper's number,
+  and 2.26 at 524, most of the way there. What said otherwise was splitting the six by how their clouds had started: 1.08 and
+  1.37. Held 500 us the start no longer shows and m/z 524 is back at its width with no charge. **A mean over runs that have not
+  forgotten where they began has a small error bar and is not the answer.** That the widening is not a few trajectories standing for many
+  ions was asked too: 100, 300, 600 and 900 of them give the same width.
+
+  Hand-run studies, in no test. `tools/ion-processor-cycle/README.md`.
+
 - **The LCQ's ion trap as a template, `lcq-ion-trap`.** `paul-trap` is the ideal trap with holes and a stretch nobody published.
   This one has the sizes and settings of the instrument, from theses done on LCQs, and its scan: give it an ion's mass and
   the ring's voltages follow. The published voltage, mass range, frequency and radii agree with each other through one formula to 0.3 percent.

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Einzel.Core.Errors;
 using Einzel.Core.Model;
@@ -272,6 +273,52 @@ public sealed record BoundaryOutcome
     public required IReadOnlyList<string> Artifacts { get; init; }
 }
 
+/// <summary>A search for the best value of one parameter, described and not yet in a study file.</summary>
+/// <param name="Parameter">What to vary.</param>
+/// <param name="From">The least value to try, in the parameter's own unit.</param>
+/// <param name="To">The greatest.</param>
+/// <param name="FigureOfMerit">What to make best.</param>
+/// <param name="Sense"><c>minimize</c> or <c>maximize</c>, or null for the figure's own.</param>
+/// <param name="Target">A value of the figure to come near to in place of either, in its own unit, or null.</param>
+/// <param name="Look">How many places over the range to look at first.</param>
+/// <param name="Tries">The most times to run the model in all.</param>
+/// <param name="Ions">How many ions a figure of a cloud flies, or null for the usual number.</param>
+public sealed record OptimizeRequest(
+    string Parameter,
+    double From,
+    double To,
+    string FigureOfMerit,
+    string? Sense = null,
+    double? Target = null,
+    int Look = OptimizeRequest.UsualLook,
+    int Tries = OptimizeRequest.UsualTries,
+    int? Ions = null)
+{
+    /// <summary>How many places are looked at unless another number is asked for.</summary>
+    public const int UsualLook = 15;
+
+    /// <summary>How many times the model is run at most unless another number is asked for.</summary>
+    public const int UsualTries = 60;
+}
+
+/// <summary>What a search varied one parameter over.</summary>
+/// <param name="Unit">The unit the ends, and the values tried, are in.</param>
+/// <param name="From">The least.</param>
+/// <param name="To">The greatest.</param>
+public sealed record SearchRange(string Unit, double From, double To);
+
+/// <summary>One place a search tried.</summary>
+/// <param name="At">The value of each parameter searched, in its range's unit.</param>
+/// <param name="FigureOfMerit">What was found, in the figure's unit, or null.</param>
+/// <param name="Failure">Why there was nothing to find, or null.</param>
+public sealed record SearchRow(IReadOnlyDictionary<string, double> At, double? FigureOfMerit, string? Failure);
+
+/// <summary>How far a search has got.</summary>
+/// <param name="Done">How many places have been tried.</param>
+/// <param name="AtMost">How many may be.</param>
+/// <param name="SoFar">Every place tried so far.</param>
+public sealed record SearchProgress(int Done, int AtMost, OptimizeOutcome SoFar);
+
 /// <summary>What an optimization found.</summary>
 public sealed record OptimizeOutcome
 {
@@ -307,6 +354,15 @@ public sealed record OptimizeOutcome
 
     /// <summary>Every improvement on the best-so-far, in order.</summary>
     public required IReadOnlyList<OptimizationStep> History { get; init; }
+
+    /// <summary>The value the figure was to come near to, in its unit, or null where it was to go as far as it goes.</summary>
+    public double? Target { get; init; }
+
+    /// <summary>What each parameter was varied over; empty in a result stored before searches kept it.</summary>
+    public IReadOnlyDictionary<string, SearchRange> Ranges { get; init; } = new Dictionary<string, SearchRange>(StringComparer.Ordinal);
+
+    /// <summary>Every place tried, in the order the search came to them, the model's own values first.</summary>
+    public IReadOnlyList<SearchRow> Tried { get; init; } = [];
 
     /// <summary>
     /// What the objective evaluations earned, distinct by code and counted.
@@ -691,26 +747,7 @@ public static class StudyCommand
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(project);
 
-        var model = Path.GetFullPath(modelPath);
-        var outline = OutlineCommand.Execute(model);
-
-        if (!outline.Valid)
-        {
-            throw new EinzelException(outline.Errors);
-        }
-
-        var figure = Figure(Required(request.FigureOfMerit));
-
-        // The range is in the parameter's own unit, as a value set from the command line is.
-        // The study that is written says which.
-        var parameter = outline.Parameters.FirstOrDefault(p => p.Name == request.Parameter)
-            ?? throw new EinzelException(new EinzelError
-            {
-                Code = ErrorCodes.SchemaInvalid,
-                Path = "/scan/parameter",
-                Constraint = $"the model declares no parameter '{request.Parameter}'",
-                Suggestion = "it can be scanned over " + string.Join(", ", outline.Parameters.Where(p => p.Editable).Select(p => p.Name)),
-            });
+        var (model, figure, parameter, bounds) = Described(modelPath, request.Parameter, request.FigureOfMerit, "/scan/parameter");
 
         var study = new StudyDocument
         {
@@ -730,8 +767,7 @@ public static class StudyCommand
         };
 
         // Refused here, before a file is written, by the checks the scan itself makes.
-        var validation = ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(model)), null, Path.GetDirectoryName(model));
-        StudyBinding.Axis(study).Bind(validation.Model!.Parameters, "/scan");
+        StudyBinding.Axis(study).Bind(bounds, "/scan");
 
         var path = Path.Combine(project.Studies, FileName(model, parameter.Name, figure.Name));
 
@@ -753,6 +789,136 @@ public static class StudyCommand
         }
 
         return Scan(study, model, path, project, dryRun, progress, Store, stopping);
+    }
+
+    /// <summary>The model, the figure and the parameter a described study is of, or what is wrong with them.</summary>
+    /// <remarks>
+    /// The range is in the parameter's own unit, as a value set from the command line is; the
+    /// study that is written says which.
+    /// </remarks>
+    private static (string Model, FigureOfMeritInfo Figure, ParameterOutline Parameter, ParameterSurface Bounds) Described(
+        string modelPath, string name, string figureOfMerit, string at)
+    {
+        var model = Path.GetFullPath(modelPath);
+        var outline = OutlineCommand.Execute(model);
+
+        if (!outline.Valid)
+        {
+            throw new EinzelException(outline.Errors);
+        }
+
+        var figure = Figure(Required(figureOfMerit));
+
+        var parameter = outline.Parameters.FirstOrDefault(p => p.Name == name)
+            ?? throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = at,
+                Constraint = $"the model declares no parameter '{name}'",
+                Suggestion = "it can be varied over " + string.Join(", ", outline.Parameters.Where(p => p.Editable).Select(p => p.Name)),
+            });
+
+        var validation = ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(model)), null, Path.GetDirectoryName(model));
+
+        return (model, figure, parameter, validation.Model!.Parameters);
+    }
+
+    /// <summary>Describes a search for the best value of one parameter, and runs it.</summary>
+    /// <param name="modelPath">The model.</param>
+    /// <param name="request">What to vary, over what, and what to make best.</param>
+    /// <param name="project">Where the study and its results belong.</param>
+    /// <param name="dryRun">Report what would be done, write nothing and compute nothing (CLI-4).</param>
+    /// <param name="progress">Told each time a place has been tried, on whichever thread did it, or null.</param>
+    /// <param name="stopping">Watched for a request to give up, between places.</param>
+    /// <returns>The outcome.</returns>
+    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
+    /// <exception cref="EinzelException">
+    /// The model does not validate, the request does not fit it, or a study that is not this
+    /// search already has the name.
+    /// </exception>
+    /// <exception cref="OperationCanceledException"><paramref name="stopping"/> was canceled.</exception>
+    /// <remarks>
+    /// Written down as a study and run as one, by the rules of a described scan: under
+    /// <c>studies/</c>, one file for each model, parameter and figure, replaced only where this
+    /// wrote it, and only when the search has finished.
+    /// </remarks>
+    public static OptimizeOutcome Optimize(
+        string modelPath,
+        OptimizeRequest request,
+        ProjectLayout project,
+        bool dryRun = false,
+        Action<SearchProgress>? progress = null,
+        CancellationToken stopping = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(project);
+
+        var (model, figure, parameter, bounds) = Described(modelPath, request.Parameter, request.FigureOfMerit, "/variables/0/parameter");
+
+        // The model's own place is tried as well, and a search of a look and nothing after it is a scan.
+        if (request.Look < 3 || request.Tries < request.Look + 4)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = request.Look < 3 ? "/look" : "/maximumEvaluations",
+                Constraint = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"a search looks at 3 places or more and tries at least 4 more than that, not {request.Look} and {request.Tries}"),
+                Suggestion = string.Create(CultureInfo.InvariantCulture, $"{OptimizeRequest.UsualLook} and {OptimizeRequest.UsualTries} are usual"),
+            });
+        }
+
+        var study = new StudyDocument
+        {
+            Name = $"best {parameter.Name} for {figure.Name}",
+            Description = SearchDescribedHere,
+            FigureOfMerit = figure.Name,
+            Ions = request.Ions ?? FiguresOfMerit.DefaultIons,
+            Sense = request.Sense,
+            Target = request.Target,
+            Look = request.Look,
+            MaximumEvaluations = request.Tries,
+
+            // A range somebody typed, to a five-thousandth: finer than they set a voltage.
+            ParameterTolerance = 2e-4,
+
+            // Between two places a value lies between, each try is far nearer than the last.
+            ObjectiveTolerance = request.Target is null ? 1e-4 : 1e-5,
+            Variables =
+            [
+                new VariableDocument
+                {
+                    Parameter = parameter.Name,
+                    Minimum = Math.Min(request.From, request.To),
+                    Maximum = Math.Max(request.From, request.To),
+                    Unit = string.IsNullOrWhiteSpace(parameter.Unit) ? "1" : parameter.Unit,
+                },
+            ],
+        };
+
+        StudyBinding.Sense(study, figure);
+        StudyBinding.Variables(study)[0].Bind(bounds, "/variables/0/parameter");
+
+        var path = Path.Combine(project.Studies, FileName(model, parameter.Name, figure.Name, "best-"));
+
+        study = study with
+        {
+            Model = Path.GetRelativePath(project.Studies, model).Replace('\\', '/'),
+            MaxParallelism = AtOnce(model, request.Look),
+        };
+
+        RefuseAnothersStudy(path, study);
+        ArtifactFiles.CheckAll([(null, path)], model);
+
+        void Store()
+        {
+            RefuseAnothersStudy(path, study);
+            ArtifactFiles.Write(null, path, ArtifactFiles.Utf8(Written(study)), model);
+        }
+
+        return Optimize(study, model, path, project, dryRun, progress, Store, stopping);
     }
 
     /// <summary>What a model can be scanned over, with something to start from.</summary>
@@ -803,9 +969,11 @@ public static class StudyCommand
 
     private const string DescribedHere = "Written by einzel scan from a range given on the command line or in the window.";
 
-    private static string FileName(string model, string parameter, string figure)
+    private const string SearchDescribedHere = "Written by einzel optimize from a range given on the command line or in the window.";
+
+    private static string FileName(string model, string parameter, string figure, string kind = "")
     {
-        var name = $"{Path.GetFileNameWithoutExtension(model)}-{parameter}-{figure}";
+        var name = $"{Path.GetFileNameWithoutExtension(model)}-{kind}{parameter}-{figure}";
 
         // A figure may be an extension's, 'ext:name', and a parameter's name is the author's.
         return string.Concat(name.Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' ? c : '-')) + ".json";
@@ -845,16 +1013,23 @@ public static class StudyCommand
             // Not a study at all, so not one this wrote.
         }
 
-        static StudyDocument ButTheRange(StudyDocument s) => s with { Scan = null, Ions = 0, MaxParallelism = null };
+        // What asking again changes: the range, how it is gone through, and what is aimed at.
+        static StudyDocument ButTheRange(StudyDocument s) => s with
+        {
+            Scan = null, Ions = 0, MaxParallelism = null, Variables = null, Sense = null, Target = null, Look = 0, MaximumEvaluations = 0,
 
-        if (there is null || ButTheRange(there) != ButTheRange(study))
+            // Either of the two this writes, by whether there is a value to come near to.
+            ObjectiveTolerance = s.ObjectiveTolerance is 1e-4 or 1e-5 ? 0.0 : s.ObjectiveTolerance,
+        };
+
+        if (there is null || ButTheRange(there) != ButTheRange(study) || (there.Scan is null) != (study.Scan is null) || there.Variables?.Count > 1)
         {
             throw new EinzelException(new EinzelError
             {
                 Code = ErrorCodes.IoRefused,
-                Path = "/scan",
-                Constraint = $"{path} is already there and is not a scan this wrote, so it is not replaced",
-                Suggestion = "run it as it is with 'einzel scan', or rename it",
+                Path = study.Scan is null ? "/variables" : "/scan",
+                Constraint = $"{path} is already there and is not a {(study.Scan is null ? "search" : "scan")} this wrote, so it is not replaced",
+                Suggestion = $"run it as it is with 'einzel {(study.Scan is null ? "optimize" : "scan")}', or rename it",
             });
         }
     }
@@ -863,6 +1038,29 @@ public static class StudyCommand
     // and a sweep's draws, and a person opening it would wonder what they do here.
     private static string Written(StudyDocument study)
     {
+        if (study.Scan is null)
+        {
+            return JsonSerializer.Serialize(
+                new
+                {
+                    schemaVersion = study.SchemaVersion,
+                    name = study.Name,
+                    description = study.Description,
+                    model = study.Model,
+                    figureOfMerit = study.FigureOfMerit,
+                    ions = study.Ions,
+                    maxParallelism = study.MaxParallelism,
+                    variables = study.Variables!.Select(v => new { parameter = v.Parameter, minimum = v.Minimum, maximum = v.Maximum, unit = v.Unit }),
+                    sense = study.Sense,
+                    target = study.Target,
+                    look = study.Look,
+                    maximumEvaluations = study.MaximumEvaluations,
+                    parameterTolerance = study.ParameterTolerance,
+                    objectiveTolerance = study.ObjectiveTolerance,
+                },
+                CommandJson.Options) + "\n";
+        }
+
         var text = JsonSerializer.Serialize(
             new
             {
@@ -1030,11 +1228,7 @@ public static class StudyCommand
         {
             writeStudy();
 
-            // The manifest vouches for the study as it does for one read from its file.
-            inputHashes = new SortedDictionary<string, string>(inputHashes.ToDictionary(), StringComparer.Ordinal)
-            {
-                [RunManifest.Portable(Path.GetRelativePath(project.Root, absolute))] = ContentHash.OfInputFile(absolute),
-            };
+            inputHashes = WithStudy(inputHashes, project, absolute);
         }
 
         return outcome with
@@ -1153,39 +1347,76 @@ public static class StudyCommand
     /// <exception cref="ArgumentNullException"><paramref name="project"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="studyPath"/> is null or blank.</exception>
     /// <exception cref="EinzelException">The study or the model does not validate.</exception>
-    public static OptimizeOutcome Optimize(string studyPath, ProjectLayout project, bool dryRun = false)
+    /// <param name="progress">Told each time a place has been tried, on whichever thread did it, or null.</param>
+    /// <param name="stopping">Watched for a request to give up, between places. A stopped search stores nothing.</param>
+    /// <exception cref="OperationCanceledException"><paramref name="stopping"/> was canceled.</exception>
+    public static OptimizeOutcome Optimize(
+        string studyPath,
+        ProjectLayout project,
+        bool dryRun = false,
+        Action<SearchProgress>? progress = null,
+        CancellationToken stopping = default)
     {
         ArgumentNullException.ThrowIfNull(project);
 
         var (study, modelPath, absolute) = Load(studyPath);
+
+        return Optimize(study, modelPath, absolute, project, dryRun, progress, writeStudy: null, stopping);
+    }
+
+    /// <summary>Runs a search whose study is in hand: read from its file, or not yet written to one.</summary>
+    private static OptimizeOutcome Optimize(
+        StudyDocument study,
+        string modelPath,
+        string absolute,
+        ProjectLayout project,
+        bool dryRun,
+        Action<SearchProgress>? progress,
+        Action? writeStudy,
+        CancellationToken stopping)
+    {
         var figure = Figure(Required(study.FigureOfMerit));
         var variables = StudyBinding.Variables(study);
         var algorithm = StudyBinding.Algorithm(study);
         var sense = StudyBinding.Sense(study, figure);
+        var look = StudyBinding.Look(study);
         var modelText = File.ReadAllText(modelPath);
         var document = ModelJson.Parse(modelText);
 
+        var planned = new OptimizeOutcome
+        {
+            StudyPath = absolute,
+            ModelPath = modelPath,
+            FigureOfMerit = figure,
+            Algorithm = algorithm.ToString(),
+            Sense = study.Target is null ? sense.ToString() : "Target",
+            Target = study.Target,
+            Best = new Dictionary<string, MeasuredJson>(StringComparer.Ordinal),
+            Objective = MeasuredJson.From(Empty(figure), figure.Unit),
+            Evaluations = 0,
+            Failures = 0,
+            Converged = false,
+            History = [],
+            Artifacts = [],
+        };
+
         if (dryRun)
         {
-            return new OptimizeOutcome
-            {
-                StudyPath = absolute,
-                ModelPath = modelPath,
-                FigureOfMerit = figure,
-                Algorithm = algorithm.ToString(),
-                Sense = sense.ToString(),
-                Best = new Dictionary<string, MeasuredJson>(StringComparer.Ordinal),
-                Objective = MeasuredJson.From(Empty(figure), figure.Unit),
-                Evaluations = 0,
-                Failures = 0,
-                Converged = false,
-                History = [],
-                Artifacts = [],
-            };
+            return planned;
         }
 
-        var inputHashes = RunInputs.Capture(document, modelPath, project.Root, absolute);
+        var ranges = Ranges(study, variables, document, Path.GetDirectoryName(modelPath));
+        var scales = ranges.ToDictionary(r => r.Key, r => 1.0 / Core.Units.Quantity.From(1.0, r.Value.Unit).SiValue, StringComparer.Ordinal);
+        var figureUnit = Core.Units.Quantity.From(1.0, figure.Unit).SiValue;
+
+        planned = planned with { Ranges = ranges };
+
+        SearchRow Row(OptimizationTry t) => new(
+            t.Parameters.ToDictionary(p => p.Key, p => p.Value * scales[p.Key], StringComparer.Ordinal), t.FigureOfMerit / figureUnit, t.Failure);
+
+        var inputHashes = RunInputs.Capture(document, modelPath, project.Root, writeStudy is null ? absolute : null);
         var ledger = new WarningLedger();
+        var sofar = new List<SearchRow>();
 
         var result = Optimizer.Run(
             document,
@@ -1200,35 +1431,50 @@ public static class StudyCommand
                 ObjectiveTolerance = study.ObjectiveTolerance,
                 ObjectiveDimension = figure.Dimension,
                 Seed = study.Seed,
+                Look = look,
+                MaxParallelism = study.MaxParallelism,
+                Target = study.Target * figureUnit,
+
+                // Looked over already, a fresh start from the same place would only spend the tries again.
+                Restarts = look > 0 ? 0 : new OptimizationSettings().Restarts,
             },
-            Path.GetDirectoryName(modelPath));
+            Path.GetDirectoryName(modelPath),
+            progress is null
+                ? null
+                : t =>
+                {
+                    sofar.Add(Row(t));
+                    progress(new SearchProgress(sofar.Count, study.MaximumEvaluations, planned with { Tried = [.. sofar], Evaluations = sofar.Count }));
+                },
+            stopping);
 
         var best = new Dictionary<string, MeasuredJson>(StringComparer.Ordinal);
 
         foreach (var (name, measured) in result.Best.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
-            // Reported in the parameter's own dimension. A length that came back
+            // Reported in the parameter's own unit. A length that came back
             // in meters when the model was written in millimeters is technically
             // correct and practically useless.
-            best[name] = MeasuredJson.From(measured, UnitFor(measured));
+            best[name] = MeasuredJson.From(measured, ranges[name].Unit);
         }
 
-        var outcome = new OptimizeOutcome
+        var outcome = planned with
         {
-            StudyPath = absolute,
-            ModelPath = modelPath,
-            FigureOfMerit = figure,
-            Algorithm = algorithm.ToString(),
-            Sense = sense.ToString(),
             Best = best,
             Objective = MeasuredJson.From(result.Objective, figure.Unit),
             Evaluations = result.Evaluations,
             Failures = result.Failures,
             Converged = result.Converged,
             History = result.History,
+            Tried = [.. result.Tried.Select(Row)],
             Warnings = ledger.Collected,
-            Artifacts = [],
         };
+
+        if (writeStudy is not null)
+        {
+            writeStudy();
+            inputHashes = WithStudy(inputHashes, project, absolute);
+        }
 
         return outcome with
         {
@@ -1243,6 +1489,39 @@ public static class StudyCommand
             ],
         };
     }
+
+    /// <summary>What each parameter is searched over, in the unit the study gives it or the one the model declares it in.</summary>
+    private static Dictionary<string, SearchRange> Ranges(
+        StudyDocument study, IReadOnlyList<DesignVariable> variables, ModelDocument document, string? directory)
+    {
+        var validation = ModelValidator.Validate(document, null, directory);
+
+        if (!validation.IsValid)
+        {
+            throw new EinzelException(validation.Errors);
+        }
+
+        var ranges = new Dictionary<string, SearchRange>(StringComparer.Ordinal);
+
+        for (var k = 0; k < variables.Count; k++)
+        {
+            var (parameter, low, high) = variables[k].Bind(validation.Model!.Parameters, $"/variables/{k}");
+            var declared = study.Variables![k].Unit ?? document.Parameters?.GetValueOrDefault(parameter.Name)?.Unit;
+            var unit = string.IsNullOrWhiteSpace(declared) ? "1" : declared;
+            var scale = Core.Units.Quantity.From(1.0, unit).SiValue;
+
+            ranges[parameter.Name] = new SearchRange(unit, low / scale, high / scale);
+        }
+
+        return ranges;
+    }
+
+    /// <summary>The inputs with the study just written among them, which the manifest vouches for as it does for one read from its file.</summary>
+    private static SortedDictionary<string, string> WithStudy(IReadOnlyDictionary<string, string> inputs, ProjectLayout project, string study) =>
+        new(inputs.ToDictionary(), StringComparer.Ordinal)
+        {
+            [RunManifest.Portable(Path.GetRelativePath(project.Root, study))] = ContentHash.OfInputFile(study),
+        };
 
     /// <summary>An empty envelope, for a dry run that computed nothing.</summary>
     private static Core.Results.Measured Empty(FigureOfMeritInfo figure)
@@ -1259,27 +1538,6 @@ public static class StudyCommand
                     "nothing was computed: this is what the study would do, not what it found",
                     Core.Results.WarningSeverity.Qualified),
             ]);
-    }
-
-    /// <summary>A display unit for a parameter's dimension.</summary>
-    /// <remarks>
-    /// Millimeters for a length and volts for a potential, because that is what
-    /// the models are written in; anything else falls back to coherent SI, which
-    /// the envelope can always render.
-    /// </remarks>
-    private static string UnitFor(Core.Results.Measured measured)
-    {
-        if (measured.Dimension == Core.Units.Quantity.From(1.0, "mm").Dimension)
-        {
-            return "mm";
-        }
-
-        if (measured.Dimension == Core.Units.Quantity.From(1.0, "V").Dimension)
-        {
-            return "V";
-        }
-
-        return "1";
     }
 
     private static string Required(string? figureOfMerit)

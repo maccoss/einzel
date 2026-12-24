@@ -153,6 +153,16 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _heading = this.FindControl<TextBlock>("Heading")!;
         _status = this.FindControl<TextBlock>("Status")!;
+
+        // The tip is of the line it was made for, so the next line has none unless it brings one.
+        _status.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBlock.TextProperty)
+            {
+                ToolTip.SetTip(_status, _statusTip);
+                _statusTip = null;
+            }
+        };
         _validation = this.FindControl<SelectableTextBlock>("Validation")!;
         _validationBar = this.FindControl<Border>("ValidationBar")!;
         _host = this.FindControl<Panel>("ViewportHost")!;
@@ -251,6 +261,7 @@ public sealed partial class MainWindow : Window, IDisposable
         };
 
         WireCut();
+        WirePlay();
 
         _electrodes.Changed += (_, _) => ShowElectrode();
         WireElectrodes();
@@ -614,7 +625,9 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             _host.Children.Clear();
             _view = null;
+            _ions = null;
             _drawn = null;
+            PlayedAgain(null);
             _electrodes.Show(null);
             _cut.Forget();
             this.FindControl<ToggleButton>("CutOpen")!.IsChecked = false;
@@ -800,6 +813,8 @@ public sealed partial class MainWindow : Window, IDisposable
 
             // Over the viewport, so it is never hidden by the instrument and never takes a click.
             _host.Children.Add(new ScaleOverlay(_view));
+            _ions = new IonOverlay(_view);
+            _host.Children.Add(_ions);
         }
         else
         {
@@ -808,6 +823,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _electrodes.Show(outcome);
         ShowCut();
+        PlayedAgain(outcome);
 
         _heading.Text = Words.Heading(outcome);
 
@@ -990,7 +1006,8 @@ public sealed partial class MainWindow : Window, IDisposable
         _stop.IsEnabled = _gate.CanStop;
 
         _resultsRun.IsEnabled = _resultsPreview.IsEnabled = _regimeInspect.IsEnabled =
-            this.FindControl<Button>("ScanRun")!.IsEnabled =
+            this.FindControl<Button>("ScanRun")!.IsEnabled = this.FindControl<Button>("ScanSearch")!.IsEnabled =
+            this.FindControl<Button>("ScanUse")!.IsEnabled =
             _session is not null && idle;
 
         // A different model may not be opened under a run of this one: its panels would be
@@ -1773,7 +1790,7 @@ public sealed partial class MainWindow : Window, IDisposable
         this.FindControl<ItemsControl>(name)!.ItemsSource = items;
 
     private void Text(string name, string text) =>
-        this.FindControl<SelectableTextBlock>(name)!.Text = text;
+        this.FindControl<TextBlock>(name)!.Text = text;
 
     private void OnValueKey(object? sender, KeyEventArgs e)
     {
@@ -1899,30 +1916,19 @@ public sealed partial class MainWindow : Window, IDisposable
             + (refusal.Error.Suggestion is { } how ? " - " + how : string.Empty)
         : error.Message;
 
-    /// <summary>The validity violations on a result, ready to append to a status line.</summary>
-    /// <param name="warnings">Everything the command layer reported.</param>
-    /// <returns>The codes, or an empty string where there are none.</returns>
-    /// <remarks>
-    /// <para>
-    /// <b>GRD-2 reaches the window or it does not hold.</b> A warning that survives the
-    /// engine, the command layer and the result record and then stops at the last surface a
-    /// person actually reads has been dropped, and this project has dropped evidence at a
-    /// seam seven times. The watch path had its own line and showed none of them.
-    /// </para>
-    /// <para>
-    /// Violations only, because that is the class GRD-3 makes unsuppressible; a status bar
-    /// carrying every advisory teaches the reader to skim the one kind that must never be
-    /// skimmed - the same argument that keeps the report's hatched band off everything but
-    /// a violation.
-    /// </para>
-    /// </remarks>
-    private static string Worst(IReadOnlyList<ValidityWarning> warnings)
-    {
-        var codes = warnings
-            .Where(w => w.Severity == WarningSeverity.ValidityViolation)
-            .Select(w => w.Code)
-            .ToList();
+    private string? _statusTip;
 
-        return codes.Count > 0 ? "   ·   " + string.Join(", ", codes) : string.Empty;
+    /// <summary>What is wrong with a result, ready to append to a status line, with the rest in its tip.</summary>
+    /// <remarks>
+    /// GRD-2 reaches the window or it does not hold: a warning that survives the engine and the
+    /// command layer and then stops at the surface a person reads has been dropped.
+    /// </remarks>
+    private string Worst(IReadOnlyList<ValidityWarning> warnings)
+    {
+        var said = WarningNote.Worst(warnings);
+
+        _statusTip = WarningNote.InFull(warnings);
+
+        return said.Length > 0 ? "   ·   " + said : string.Empty;
     }
 }
