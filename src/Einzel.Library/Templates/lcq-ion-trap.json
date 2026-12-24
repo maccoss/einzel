@@ -1,0 +1,653 @@
+{
+  "schemaVersion": "0.35",
+  "name": "lcq-ion-trap",
+  "description": "The three-dimensional ion trap of the Finnigan LCQ, taking a mass spectrum: a ring and two endcaps with one hole in each, the endcaps moved outward from where the ideal field would have them, helium at 1.5 mTorr, and ions thrown out along the axis by a resonance on the endcaps while the ring's 760 kHz voltage is raised at 0.18 ms a dalton. Give ionMass and the voltages follow. THE SIZES ARE PUBLISHED, in theses done on LCQs: r0 7.07 mm, z0 7.85 mm, holes 1.52 mm across, 760 kHz, 8500 V at most, ejection at q 0.9 with 348 kHz, or at 0.83 with 279.8 kHz in ZoomScan. THE SHAPE BEHIND THE SIZES IS NOT: that the endcaps are those of a 7.07 mm trap moved out unchanged is what is published of the GCQ, its sibling, and where the faces end is from a patent that does not name the instrument. The resonance voltage is not published for the LCQ. An ion counted at the detector left through the exit hole; as many leave the other way, and more strike an endcap beside its hole. Axisymmetric, so a half-plane solve, with x along the axis. For the ideal trap see paul-trap.",
+  "ion": {
+    "massToCharge": {
+      "expression": "ionMass",
+      "unit": "Da"
+    },
+    "chargeNumber": 1
+  },
+  "parameters": {
+    "ringRadius": {
+      "value": 7.07,
+      "unit": "mm",
+      "minimum": 2,
+      "maximum": 9.5,
+      "provenance": "published",
+      "source": "S. T. Quarmby, PhD thesis, University of Florida, 1997, Table 1-1",
+      "description": "r0, the ring's inner radius."
+    },
+    "endcapHalfSpacing": {
+      "value": 7.85,
+      "unit": "mm",
+      "minimum": 5,
+      "maximum": 15,
+      "provenance": "published",
+      "source": "S. T. Quarmby, PhD thesis, University of Florida, 1997, Table 1-1",
+      "description": "z0, from the center to an endcap's face on the axis, the hole aside. Wong and Cooks (1997) print 7.83. Set it to endcapShapeRadius for the unstretched trap, whose peaks are more than twice as wide."
+    },
+    "endcapShapeRadius": {
+      "value": 7.07,
+      "unit": "mm",
+      "minimum": 5,
+      "maximum": 14,
+      "provenance": "guess",
+      "description": "The z0 the endcaps' hyperbolas are cut for: they keep this shape and are moved outward to endcapHalfSpacing. J. P. Murphy's thesis (Florida, 2002) says so of the GCQ, a trap of the same r0: moved out 0.76 mm from 7.07 with no change of shape. For the LCQ itself no source gives the shape."
+    },
+    "holeRadius": {
+      "value": 0.762,
+      "unit": "mm",
+      "minimum": 0.05,
+      "maximum": 2,
+      "provenance": "published",
+      "source": "S. T. Quarmby, PhD thesis, University of Florida, 1997, ch. 2 and 3",
+      "description": "Radius of the one hole in each endcap: 0.060 inch across."
+    },
+    "faceOuterRadius": {
+      "value": 19.18,
+      "unit": "mm",
+      "minimum": 10,
+      "maximum": 22,
+      "provenance": "guess",
+      "description": "Where the hyperbolic faces stop, 0.755 inch. An exemplary endcap of US 6,911,651 (Schwartz and Senko, Thermo Finnigan), with the same hole; the patent does not name the LCQ."
+    },
+    "insulatorRadius": {
+      "value": 22.1,
+      "unit": "mm",
+      "minimum": 22.05,
+      "maximum": 45,
+      "provenance": "guess",
+      "description": "Inner radius of the quartz spacers, 0.870 inch, from the same patent. The solve ends here."
+    },
+    "endcapThickness": {
+      "value": 3,
+      "unit": "mm",
+      "minimum": 0.5,
+      "maximum": 10,
+      "provenance": "guess",
+      "description": "Metal behind the endcap's face at the hole, which is how long the hole is."
+    },
+    "endcapBackRadius": {
+      "value": 8,
+      "unit": "mm",
+      "minimum": 2.5,
+      "maximum": 18,
+      "provenance": "guess",
+      "description": "Radius of the recess behind each endcap that leaves it endcapThickness thick at the hole. It stops where it would come out through the face."
+    },
+    "driveFrequency": {
+      "value": 760,
+      "unit": "kHz",
+      "minimum": 100,
+      "maximum": 5000,
+      "provenance": "published",
+      "source": "S. T. Quarmby, PhD thesis, University of Florida, 1997, Table 1-1",
+      "description": "The main RF, on the ring."
+    },
+    "exciteFrequency": {
+      "value": 348,
+      "unit": "kHz",
+      "minimum": 1,
+      "maximum": 2000,
+      "provenance": "published",
+      "source": "J. E. McClellan, PhD thesis, University of Florida, 2000, ch. 1",
+      "description": "Resonance ejection, on the endcaps in opposite phase. 279.8 kHz with ejectionQ at 0.83 is ZoomScan."
+    },
+    "ejectionQ": {
+      "value": 0.9,
+      "unit": "1",
+      "minimum": 0.1,
+      "maximum": 0.92,
+      "provenance": "published",
+      "source": "S. T. Quarmby, PhD thesis, University of Florida, 1997, Table 1-1",
+      "description": "The Mathieu q at which an ion is meant to leave, by the published formula."
+    },
+    "exciteAt524": {
+      "value": 6,
+      "unit": "V",
+      "minimum": 0,
+      "maximum": 100,
+      "provenance": "guess",
+      "description": "Resonance ejection at m/z 524.3, zero to peak, from one endcap to the other; exciteAmplitude is this times the mass over 524.3. It sets the peak's width more than anything else here. The LCQ's is calibrated to rise with mass and its values are not published; 6 V is what Quarmby's thesis gives, peak to peak, for earlier Finnigan traps. ZoomScan wants less, 2 to 3 V at m/z 215."
+    },
+    "ionMass": {
+      "value": 524.3,
+      "unit": "Da",
+      "minimum": 50,
+      "maximum": 2000,
+      "description": "The ion's mass-to-charge ratio, which also sets where the scan starts and ends and the resonance voltage."
+    },
+    "scanHalfWidth": {
+      "value": 12,
+      "unit": "1",
+      "minimum": 1,
+      "maximum": 500,
+      "provenance": "published",
+      "source": "J. E. McClellan, PhD thesis, University of Florida, 2000, ch. 1",
+      "description": "How many daltons the scan starts below where the ion is meant to leave and ends above it. With the scan phase's 4.32 ms this is 0.18 ms a dalton, the published normal scan; ZoomScan takes 3.6 ms a dalton, 21.6 ms for 3 either side. A phase's length is a number and not an expression, so change the two together, and maximumFlightTime with them."
+    },
+    "massCalibration": {
+      "value": 1.0066,
+      "unit": "1",
+      "minimum": 0.95,
+      "maximum": 1.05,
+      "provenance": "fitted",
+      "source": "tools/lcq-peak-widths: where m/z 134 to 1522 leave this trap at the normal scan",
+      "description": "How much more RF than the formula gives the ions leave at, and so the middle of the scan. An instrument's mass calibration does the same. ZoomScan's is 1.002 to 1.007 by the resonance voltage. 1 centers the scan on the formula."
+    },
+    "scanPosition": {
+      "value": -1,
+      "unit": "1",
+      "minimum": -1,
+      "maximum": 1,
+      "description": "Where the scan has got to, from -1 at its start to 1 at its end. The sequence walks it."
+    },
+    "heliumPressure": {
+      "value": 0.002,
+      "unit": "mbar",
+      "minimum": 1e-06,
+      "maximum": 0.02,
+      "provenance": "published",
+      "source": "S. T. Quarmby, PhD thesis, University of Florida, 1997, Table 1-1",
+      "description": "1.5 mTorr. Two other theses from the same laboratory say about 3 mTorr, of the LCQ and of the GCQ."
+    },
+    "collisionCrossSection": {
+      "value": 150,
+      "unit": "angstrom^2",
+      "minimum": 10,
+      "maximum": 2000,
+      "description": "Hard-sphere ion-helium cross-section, about a tetrapeptide's. It sets how fast the ions cool."
+    },
+    "launchSpread": {
+      "value": 0.08,
+      "unit": "mm",
+      "minimum": 0.001,
+      "maximum": 3,
+      "description": "RMS size of the cloud the ions start as, about what helium cools it to."
+    },
+    "cellSize": {
+      "value": 0.05,
+      "unit": "mm",
+      "minimum": 0.02,
+      "maximum": 1,
+      "description": "Mesh cell asked for: thirty across the hole. At 0.1 the m/z 524 peak comes out a quarter to two fifths too narrow at 6 and 7 V; 0.025 agrees with 0.05."
+    },
+    "referenceMass": {
+      "value": 524.3,
+      "unit": "Da",
+      "minimum": 524.3,
+      "maximum": 524.3,
+      "description": "The mass exciteAt524 is for."
+    },
+    "dalton": {
+      "value": 1,
+      "unit": "Da",
+      "minimum": 1,
+      "maximum": 1,
+      "description": "One dalton, so a count of them can be a mass."
+    },
+    "elementaryCharge": {
+      "value": 1,
+      "unit": "e",
+      "minimum": 1,
+      "maximum": 1,
+      "description": "The charge of a proton."
+    },
+    "stretch": {
+      "expression": "endcapHalfSpacing - endcapShapeRadius",
+      "unit": "mm",
+      "description": "How far out each endcap has been moved."
+    },
+    "ringEnd": {
+      "expression": "ringRadius * sqrt((faceOuterRadius * faceOuterRadius / (ringRadius * ringRadius) - 1) / 2)",
+      "unit": "mm",
+      "description": "Half the ring's length, where its face r^2 - 2 x^2 = r0^2 reaches faceOuterRadius."
+    },
+    "faceReach": {
+      "expression": "endcapShapeRadius * sqrt(1 + faceOuterRadius * faceOuterRadius / (2 * endcapShapeRadius * endcapShapeRadius)) + stretch",
+      "unit": "mm",
+      "description": "How far along the axis an endcap's face has got at its outer edge."
+    },
+    "backX": {
+      "expression": "faceReach + endcapThickness",
+      "unit": "mm",
+      "description": "The back of an endcap."
+    },
+    "recessX": {
+      "expression": "endcapHalfSpacing + endcapThickness",
+      "unit": "mm",
+      "description": "The floor of the recess behind it, where the hole ends."
+    },
+    "recessRadius": {
+      "expression": "min(endcapBackRadius, endcapShapeRadius * sqrt(2 * ((1 + 0.8 * endcapThickness / endcapShapeRadius) * (1 + 0.8 * endcapThickness / endcapShapeRadius) - 1)))",
+      "unit": "mm",
+      "description": "The recess's radius, held behind the face."
+    },
+    "endX": {
+      "expression": "backX + ringRadius / 2",
+      "unit": "mm",
+      "description": "Where the solve ends, each way."
+    },
+    "wall": {
+      "expression": "insulatorRadius + cellSize",
+      "unit": "mm",
+      "description": "The electrodes run a cell past the edge of the solve."
+    },
+    "voltsAtQ": {
+      "expression": "ejectionQ * ionMass * 39.4784176043574 * driveFrequency * driveFrequency * (ringRadius * ringRadius + 2 * endcapHalfSpacing * endcapHalfSpacing) / (8 * elementaryCharge)",
+      "unit": "V",
+      "description": "The ring's RF, zero to peak, that puts the ion at ejectionQ: q = 8 e V / (m W^2 (r0^2 + 2 z0^2)), the formula the LCQ's published q values and its 8500 V at m/z 1850 follow. The field inside is about 1 percent weaker than it says."
+    },
+    "exciteAmplitude": {
+      "expression": "exciteAt524 * ionMass / referenceMass",
+      "unit": "V",
+      "description": "Resonance ejection at this mass, zero to peak, from one endcap to the other."
+    },
+    "rfAmplitude": {
+      "expression": "voltsAtQ * (massCalibration + scanPosition * scanHalfWidth * dalton / ionMass)",
+      "unit": "V",
+      "description": "The ring's RF now, zero to peak."
+    }
+  },
+  "source": {
+    "position": {
+      "value": [
+        0,
+        0,
+        0
+      ],
+      "unit": "mm"
+    },
+    "direction": {
+      "value": [
+        1,
+        0,
+        0
+      ]
+    },
+    "accelerationPotential": {
+      "value": 0,
+      "unit": "V"
+    },
+    "cloud": {
+      "ions": 24,
+      "temperature": {
+        "value": 300,
+        "unit": "K"
+      },
+      "transverseSpread": {
+        "expression": "launchSpread",
+        "unit": "mm"
+      },
+      "longitudinalSpread": {
+        "expression": "launchSpread",
+        "unit": "mm"
+      },
+      "seed": 20261223
+    }
+  },
+  "fields": [
+    {
+      "type": "solved2d",
+      "solve": {
+        "symmetry": "cylindrical",
+        "drives": [
+          {
+            "name": "rf",
+            "frequency": {
+              "expression": "driveFrequency",
+              "unit": "kHz"
+            },
+            "waveform": "sinusoid"
+          },
+          {
+            "name": "excite",
+            "frequency": {
+              "expression": "exciteFrequency",
+              "unit": "kHz"
+            },
+            "waveform": "sinusoid"
+          }
+        ],
+        "minX": {
+          "expression": "-endX",
+          "unit": "mm"
+        },
+        "maxX": {
+          "expression": "endX",
+          "unit": "mm"
+        },
+        "minY": {
+          "value": 0,
+          "unit": "mm"
+        },
+        "maxY": {
+          "expression": "insulatorRadius",
+          "unit": "mm"
+        },
+        "cellSize": {
+          "expression": "cellSize",
+          "unit": "mm"
+        },
+        "boundaryIsDiscontinuous": false,
+        "electrodes": [
+          {
+            "name": "ring",
+            "shape": "polygon",
+            "potential": {
+              "value": 0,
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "rf",
+                "amplitude": {
+                  "expression": "rfAmplitude",
+                  "unit": "V"
+                }
+              }
+            ],
+            "vertices": [
+              {
+                "count": {
+                  "value": 49,
+                  "unit": "1"
+                },
+                "index": "k",
+                "x": {
+                  "expression": "ringEnd * (2 * k / 48 - 1)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "ringRadius * sqrt(1 + 2 * (ringEnd / ringRadius) * (ringEnd / ringRadius) * (2 * k / 48 - 1) * (2 * k / 48 - 1))",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "ringEnd",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "wall",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-ringEnd",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "wall",
+                  "unit": "mm"
+                }
+              }
+            ]
+          },
+          {
+            "name": "entranceEndcap",
+            "shape": "polygon",
+            "potential": {
+              "value": 0,
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "excite",
+                "amplitude": {
+                  "expression": "-0.5 * exciteAmplitude",
+                  "unit": "V"
+                }
+              }
+            ],
+            "vertices": [
+              {
+                "count": {
+                  "value": 49,
+                  "unit": "1"
+                },
+                "index": "k",
+                "x": {
+                  "expression": "-(endcapShapeRadius * sqrt(1 + ((holeRadius + (faceOuterRadius - holeRadius) * k / 48) / endcapShapeRadius) * ((holeRadius + (faceOuterRadius - holeRadius) * k / 48) / endcapShapeRadius) / 2) + stretch)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "(holeRadius + (faceOuterRadius - holeRadius) * k / 48)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-faceReach",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "wall",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-backX",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "wall",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-backX",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "recessRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-recessX",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "recessRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "-recessX",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "holeRadius",
+                  "unit": "mm"
+                }
+              }
+            ]
+          },
+          {
+            "name": "exitEndcap",
+            "shape": "polygon",
+            "potential": {
+              "value": 0,
+              "unit": "V"
+            },
+            "taps": [
+              {
+                "drive": "excite",
+                "amplitude": {
+                  "expression": "0.5 * exciteAmplitude",
+                  "unit": "V"
+                }
+              }
+            ],
+            "vertices": [
+              {
+                "count": {
+                  "value": 49,
+                  "unit": "1"
+                },
+                "index": "k",
+                "x": {
+                  "expression": "(endcapShapeRadius * sqrt(1 + ((holeRadius + (faceOuterRadius - holeRadius) * k / 48) / endcapShapeRadius) * ((holeRadius + (faceOuterRadius - holeRadius) * k / 48) / endcapShapeRadius) / 2) + stretch)",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "(holeRadius + (faceOuterRadius - holeRadius) * k / 48)",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "faceReach",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "wall",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "backX",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "wall",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "backX",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "recessRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "recessX",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "recessRadius",
+                  "unit": "mm"
+                }
+              },
+              {
+                "x": {
+                  "expression": "recessX",
+                  "unit": "mm"
+                },
+                "y": {
+                  "expression": "holeRadius",
+                  "unit": "mm"
+                }
+              }
+            ]
+          },
+          {
+            "name": "entranceStop",
+            "shape": "rectangle",
+            "potential": {
+              "value": 0,
+              "unit": "V"
+            },
+            "minX": {
+              "expression": "-(endX + ringRadius)",
+              "unit": "mm"
+            },
+            "maxX": {
+              "expression": "-endX",
+              "unit": "mm"
+            },
+            "minY": {
+              "value": 0,
+              "unit": "mm"
+            },
+            "maxY": {
+              "expression": "insulatorRadius + 2 * cellSize",
+              "unit": "mm"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "sequence": [
+    {
+      "name": "cool",
+      "duration": {
+        "value": 1000,
+        "unit": "us"
+      }
+    },
+    {
+      "name": "scan",
+      "duration": {
+        "value": 4320,
+        "unit": "us"
+      },
+      "ramp": {
+        "scanPosition": {
+          "value": 1,
+          "unit": "1"
+        }
+      }
+    }
+  ],
+  "detector": {
+    "planePoint": {
+      "expression": [
+        "backX + ringRadius / 4",
+        "0",
+        "0"
+      ],
+      "unit": "mm"
+    },
+    "normal": {
+      "value": [
+        -1,
+        0,
+        0
+      ]
+    }
+  },
+  "transport": {
+    "mode": "trajectory",
+    "relativeTolerance": 1e-08,
+    "maximumFlightTime": {
+      "value": 5320,
+      "unit": "us"
+    },
+    "gas": {
+      "model": "hardSphere",
+      "pressure": {
+        "expression": "heliumPressure",
+        "unit": "mbar"
+      },
+      "temperature": {
+        "value": 300,
+        "unit": "K"
+      },
+      "mass": {
+        "value": 4.002602,
+        "unit": "Da"
+      },
+      "crossSection": {
+        "expression": "collisionCrossSection",
+        "unit": "angstrom^2"
+      },
+      "seed": 20261223
+    }
+  }
+}

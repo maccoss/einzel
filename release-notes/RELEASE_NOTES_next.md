@@ -4,6 +4,9 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 
 ## New Features
 
+- A template of the Finnigan LCQ's ion trap, `lcq-ion-trap`: the published sizes, the stretched endcaps with their holes, helium, and
+  a mass scan. Set the ion's mass and the voltages follow.
+
 - Electrodes can be moved, copied, removed and added in the window. Click one, press **Move**, and
   drag it or type how far; **Add electrode** is on the toolbar. A moved electrode keeps the formula
   that places it, so the model's other settings still carry it along, and a move into another
