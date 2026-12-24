@@ -113,16 +113,25 @@ public sealed class GalerkinHierarchy3D
 
         var coarse = _levels[0].Grid;
 
+        return CorrectRestricted(Restrict(residual, residual.Grid, coarse, fineMask));
+    }
+
+    /// <summary>The grid of the first coarse level.</summary>
+    internal Grid3D Finest => _levels[0].Grid;
+
+    /// <summary>The correction for a residual already carried to the first coarse level.</summary>
+    /// <param name="rhs">The restricted residual, which is scaled in place.</param>
+    /// <returns>The correction on that level.</returns>
+    internal ScalarField3D CorrectRestricted(ScalarField3D rhs)
+    {
         // -(A e) = halfH2 * r, so the right-hand side carried down is halfH2 times the
         // restricted residual - with halfH2 the FINEST level's, at every level.
-        var rhs = Restrict(residual, residual.Grid, coarse, fineMask);
-
         for (var n = 0; n < rhs.Values.Length; n++)
         {
             rhs.Values[n] *= _halfH2;
         }
 
-        var correction = new ScalarField3D(coarse);
+        var correction = new ScalarField3D(rhs.Grid);
 
         Cycle(0, correction, rhs);
 

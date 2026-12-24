@@ -291,6 +291,8 @@ public static class ProjectCommands
             "subprocess, scrubbed environment, isolated interpreter, wall-clock timeout. NOT "
             + "enforced: " + string.Join("; ", Extensions.Sandbox.Unenforced.Select(c => c.Name))));
 
+        checks.Add(new DoctorCheck("graphics card", true, Fields.Solved.CardSolve.Describe()));
+
         if (root is not null)
         {
             var layout = new ProjectLayout(Path.GetFullPath(root));

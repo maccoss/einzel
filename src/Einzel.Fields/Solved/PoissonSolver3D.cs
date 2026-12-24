@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
 
+using Einzel.Compute;
+
 namespace Einzel.Fields.Solved;
 
 /// <summary>
@@ -112,6 +114,49 @@ public static class PoissonSolver3D
             });
         }
 
+        using (var card = CardSolve.Begin(mask, potential, source))
+        {
+            try
+            {
+                var solved = Iterate(potential, rightHandSide, source, mask, residual, initial, tolerance, maximumCycles, coarsen, galerkin, card);
+
+                if (card is not null)
+                {
+                    ComputeLedger.Note(card.Card.Name);
+                }
+
+                return solved;
+            }
+            catch (GraphicsCardException problem) when (card is not null)
+            {
+                CardSolve.Failed(card.Card, problem);
+            }
+        }
+
+        // The card failed part of the way through. The potential is still the one it was sent.
+        return Iterate(potential, rightHandSide, source, mask, residual, initial, tolerance, maximumCycles, coarsen, galerkin, card: null);
+    }
+
+    /// <summary>Cycles until the residual meets its tolerance or stops falling.</summary>
+    /// <remarks>
+    /// <b>One loop wherever the finest level is.</b> Each step asks whether that level is on a
+    /// card and does it there if so; what is decided from the steps is decided here, once. The
+    /// norm is always added up here, in node order, because a sum in another order is another
+    /// number and this one decides when to stop.
+    /// </remarks>
+    private static (ScalarField3D Potential, SolveReport Report) Iterate(
+        ScalarField3D potential,
+        ScalarField3D rightHandSide,
+        ScalarField3D? source,
+        DirichletMask3D mask,
+        ScalarField3D residual,
+        double initial,
+        double tolerance,
+        int maximumCycles,
+        Func<Grid3D, DirichletMask3D>? coarsen,
+        bool? galerkin,
+        CardSolve? card)
+    {
         var current = initial;
         var cycles = 0;
         var stalled = 0;
@@ -132,16 +177,16 @@ public static class PoissonSolver3D
             {
                 if (hierarchy is null)
                 {
-                    Cycle(potential, rightHandSide, mask, coarsen, work, 0);
+                    Cycle(potential, rightHandSide, mask, coarsen, work, 0, card);
                 }
                 else
                 {
-                    GalerkinCycle(potential, rightHandSide, mask, hierarchy, work);
+                    GalerkinCycle(potential, rightHandSide, mask, hierarchy, work, card);
                 }
 
                 cycles++;
 
-                var next = Residual(potential, rightHandSide, mask, residual);
+                var next = Residual(potential, rightHandSide, mask, residual, card);
 
                 if (next >= current)
                 {
@@ -182,6 +227,14 @@ public static class PoissonSolver3D
             budget = cycles + maximumCycles;
         }
 
+        if (card is not null)
+        {
+            // By way of the residual, which has served its purpose: a card that fails part of the
+            // way through this must leave the potential as the solve began with it.
+            card.Read(residual);
+            residual.Values.CopyTo(potential.Values);
+        }
+
         var factor = cycles > 0 ? Math.Pow(current / initial, 1.0 / cycles) : 0.0;
 
         return (
@@ -193,6 +246,7 @@ public static class PoissonSolver3D
                 CoarsestNodes = hierarchy is null ? work.CoarsestNodes : hierarchy.Coarsest.NodeCount,
                 Galerkin = hierarchy is not null,
                 SwitchedHierarchy = switched,
+                Device = card?.Card.Name,
                 Warnings = WithinAppliedRange(mask, potential, source, current / initial),
             });
     }
@@ -271,11 +325,11 @@ public static class PoissonSolver3D
     /// several hundred sweeps over the full mesh.
     /// </remarks>
     private static int SolveCoarsest(
-        ScalarField3D potential, ScalarField3D rightHandSide, DirichletMask3D mask)
+        ScalarField3D potential, ScalarField3D rightHandSide, DirichletMask3D mask, CardSolve? card)
     {
         var scratch = new ScalarField3D(mask.Grid);
 
-        var initial = Residual(potential, rightHandSide, mask, scratch);
+        var initial = Residual(potential, rightHandSide, mask, scratch, card);
 
         if (initial == 0.0)
         {
@@ -284,12 +338,12 @@ public static class PoissonSolver3D
 
         for (var sweep = 0; sweep < CoarsestSweeps; sweep++)
         {
-            Smooth(potential, rightHandSide, mask);
+            Smooth(potential, rightHandSide, mask, card);
 
             // Checked every few sweeps rather than every one: a residual sweep costs
             // about what a smoothing sweep does, and doubling the price of the
             // bottom level to stop a little earlier is not a trade worth making.
-            if (sweep % 8 == 7 && Residual(potential, rightHandSide, mask, scratch) <= 1e-3 * initial)
+            if (sweep % 8 == 7 && Residual(potential, rightHandSide, mask, scratch, card) <= 1e-3 * initial)
             {
                 return sweep + 1;
             }
@@ -503,31 +557,44 @@ public static class PoissonSolver3D
         ScalarField3D rightHandSide,
         DirichletMask3D mask,
         GalerkinHierarchy3D hierarchy,
-        CycleWork work)
+        CycleWork work,
+        CardSolve? card)
     {
         for (var sweep = 0; sweep < PreSmooth; sweep++)
         {
-            Smooth(potential, rightHandSide, mask);
+            Smooth(potential, rightHandSide, mask, card);
         }
 
         work.Sweeps += PreSmooth;
 
-        var residual = new ScalarField3D(mask.Grid);
-
-        Residual(potential, rightHandSide, mask, residual);
-
-        ScalarField3D correction;
-
-        using (PhaseClock.Time("coarse-correction"))
+        if (card is null)
         {
-            correction = hierarchy.Correct(residual, mask);
-        }
+            var residual = new ScalarField3D(mask.Grid);
 
-        GalerkinHierarchy3D.Apply(correction, potential, mask);
+            Residual(potential, rightHandSide, mask, residual);
+
+            ScalarField3D correction;
+
+            using (PhaseClock.Time("coarse-correction"))
+            {
+                correction = hierarchy.Correct(residual, mask);
+            }
+
+            GalerkinHierarchy3D.Apply(correction, potential, mask);
+        }
+        else
+        {
+            var restricted = card.Restricted(hierarchy.Finest, averaged: false);
+
+            using (PhaseClock.Time("coarse-correction"))
+            {
+                card.Correct(hierarchy.CorrectRestricted(restricted), averaged: false);
+            }
+        }
 
         for (var sweep = 0; sweep < PostSmooth; sweep++)
         {
-            Smooth(potential, rightHandSide, mask);
+            Smooth(potential, rightHandSide, mask, card);
         }
 
         work.Sweeps += PostSmooth;
@@ -566,13 +633,14 @@ public static class PoissonSolver3D
         DirichletMask3D mask,
         Func<Grid3D, DirichletMask3D>? coarsen,
         CycleWork work,
-        int depth)
+        int depth,
+        CardSolve? card)
     {
         var grid = mask.Grid;
 
         for (var sweep = 0; sweep < PreSmooth; sweep++)
         {
-            Smooth(potential, rightHandSide, mask);
+            Smooth(potential, rightHandSide, mask, card);
         }
 
         work.Sweeps += PreSmooth;
@@ -581,15 +649,24 @@ public static class PoissonSolver3D
         {
             work.Levels = Math.Max(work.Levels, depth);
             work.CoarsestNodes = grid.NodeCount;
-            work.Sweeps += SolveCoarsest(potential, rightHandSide, mask);
+            work.Sweeps += SolveCoarsest(potential, rightHandSide, mask, card);
             return;
         }
 
-        Prolong(Correction(potential, rightHandSide, mask, coarsen, work, depth), potential, mask);
+        var correction = Correction(potential, rightHandSide, mask, coarsen, work, depth, card);
+
+        if (card is null)
+        {
+            Prolong(correction, potential, mask);
+        }
+        else
+        {
+            card.Correct(correction, averaged: true);
+        }
 
         for (var sweep = 0; sweep < PostSmooth; sweep++)
         {
-            Smooth(potential, rightHandSide, mask);
+            Smooth(potential, rightHandSide, mask, card);
         }
 
         work.Sweeps += PostSmooth;
@@ -612,12 +689,15 @@ public static class PoissonSolver3D
         DirichletMask3D mask,
         Func<Grid3D, DirichletMask3D>? coarsen,
         CycleWork work,
-        int depth)
+        int depth,
+        CardSolve? card)
     {
         var coarseGrid = mask.Grid.Coarsen();
         var coarseMask = coarsen?.Invoke(coarseGrid) ?? Project(mask, coarseGrid);
 
-        var coarseResidual = RestrictedResidual(potential, rightHandSide, mask, coarseGrid, coarseMask);
+        var coarseResidual = card is null
+            ? RestrictedResidual(potential, rightHandSide, mask, coarseGrid, coarseMask)
+            : RestrictedFrom(card, coarseGrid, coarseMask);
         var correction = new ScalarField3D(coarseGrid);
 
         Cycle(
@@ -626,9 +706,27 @@ public static class PoissonSolver3D
             coarseMask,
             coarsen is null ? null : g => coarsen(g),
             work,
-            depth + 1);
+            depth + 1,
+            card: null);
 
         return correction;
+    }
+
+    /// <summary>The residual a card holds, on the level below, with nothing at the nodes held there.</summary>
+    private static ScalarField3D RestrictedFrom(CardSolve card, Grid3D coarseGrid, DirichletMask3D coarseMask)
+    {
+        var restricted = card.Restricted(coarseGrid, averaged: true);
+        var values = restricted.Values;
+
+        for (var node = 0; node < values.Length; node++)
+        {
+            if (coarseMask.IsFixedAt(node))
+            {
+                values[node] = 0.0;
+            }
+        }
+
+        return restricted;
     }
 
     /// <summary>The fine residual restricted onto the coarse grid, the fine residual dead on return.</summary>
@@ -645,8 +743,15 @@ public static class PoissonSolver3D
         return Restrict(residual, coarseGrid, coarseMask);
     }
 
-    private static void Smooth(ScalarField3D potential, ScalarField3D rightHandSide, DirichletMask3D mask)
+    private static void Smooth(
+        ScalarField3D potential, ScalarField3D rightHandSide, DirichletMask3D mask, CardSolve? card = null)
     {
+        if (card is not null)
+        {
+            card.Smooth();
+            return;
+        }
+
         var grid = mask.Grid;
         var halfH2 = 0.5 * grid.SpacingX * grid.SpacingX;
 
@@ -737,8 +842,20 @@ public static class PoissonSolver3D
         ScalarField3D potential,
         ScalarField3D rightHandSide,
         DirichletMask3D mask,
-        ScalarField3D residual)
+        ScalarField3D residual,
+        CardSolve? card = null)
     {
+        if (card is not null)
+        {
+            var squares = 0.0;
+            var nodes = 0;
+
+            card.Residual(residual);
+            SumOfSquares(mask, residual, ref squares, ref nodes);
+
+            return nodes > 0 ? Math.Sqrt(squares / nodes) : 0.0;
+        }
+
         var grid = mask.Grid;
         var halfH2 = 0.5 * grid.SpacingX * grid.SpacingX;
 

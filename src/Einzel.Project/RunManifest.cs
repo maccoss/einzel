@@ -114,7 +114,10 @@ public sealed record RunManifest
     /// <summary>The transport mode used.</summary>
     public required string TransportMode { get; init; }
 
-    /// <summary>The compute path: scalar, SIMD, or GPU.</summary>
+    /// <summary>
+    /// What the fields were computed on: <c>scalar</c> for the processor, and the graphics card
+    /// too where one took part in a solve. Either gives the same field to the last bit (CMP-1).
+    /// </summary>
     public required string ComputePath { get; init; }
 
     /// <summary>Random seeds. Empty for a deterministic single-ion run.</summary>

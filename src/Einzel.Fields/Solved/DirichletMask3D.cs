@@ -347,6 +347,12 @@ public sealed class CutLinks3D
         return _fraction[slot];
     }
 
+    /// <summary>The packed fractions, in node and then arm order.</summary>
+    internal ReadOnlySpan<double> Fractions => _fraction.AsSpan(0, CutCount);
+
+    /// <summary>How many arms are cut before each block of nodes, as far as the last that has one.</summary>
+    internal ReadOnlySpan<int> Before => _before;
+
     /// <summary>
     /// Where an arm sits among the packed ones: the cut arms of every earlier node, and of this
     /// node's earlier arms.

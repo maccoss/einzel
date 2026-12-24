@@ -56,7 +56,7 @@ from the register means nothing.
 ### What exists
 
 ```
-Einzel.Core  Fields  Transport  Analysis  Library  Sweeps
+Einzel.Core  Compute  Fields  Transport  Analysis  Library  Sweeps
 Einzel.Io  Project  Extensions  Render  Commands  Cli
 Einzel.Mcp  Shell  Update
 ```
@@ -64,8 +64,11 @@ Einzel.Mcp  Shell  Update
 ### What does not
 
 ```
-Einzel.Compute      the SIMD and ILGPU dispatch layer (CMP-1, PERF-5)
+(no assembly)
 ```
+
+Every assembly of section 6 exists. `Einzel.Compute` arrived last (2026-12-24) and holds one thing, the finest
+level of a volume solve on a graphics card; the vectorized pair sum of CMP-1 stays beside its scalar form in `Einzel.Transport`.
 
 `Einzel.Update` (the launch-time release check, staging, and the installer's hooks) arrived
 with the installer and has met a stub feed only. No version has been published, so nothing has
@@ -94,7 +97,7 @@ followed.
 | Phase | Planned scope | Actual |
 | --- | --- | --- |
 | **1** · Spine, project, CLI | Model, units, symmetry, DC solver, superposition, tricubic, integrator, schema, errors, result objects, manifests, CLI, VTU | **Complete**, and its acceptance is met: ACC-1 on a reflectron, the memo's mirror pair tracked end to end, GRD-1 enforced with no bypass, an agent building a DC model from prose |
-| **2** · Extensions, sweeps, shell, figures | Both extension runners, examples corpus v1, sensitivity fields, tolerance MC, optimization, ILGPU, WPF shell, `Einzel.Render`, installer, update mechanism | **Split.** Sweeps, sensitivity fields, both optimizers, the sandboxed extension runner and `Einzel.Render` are done. The shell, the examples corpus, the installer and the launch-time update check followed later. The in-process runner and ILGPU are not built |
+| **2** · Extensions, sweeps, shell, figures | Both extension runners, examples corpus v1, sensitivity fields, tolerance MC, optimization, ILGPU, WPF shell, `Einzel.Render`, installer, update mechanism | **Split.** Sweeps, sensitivity fields, both optimizers, the sandboxed extension runner and `Einzel.Render` are done. The shell, the examples corpus, the installer and the launch-time update check followed later. The in-process runner is not built; ILGPU has the finest level of a volume solve and not the trajectory scan |
 | **3** · RF and pressure | Time-domain RF, statistical diffusion, collision models, gas velocity import, sequencer, space charge, Class B analysis, density export | **Scope complete.** Every named deliverable is built, gas velocity import included. What is left is on the acceptance side: the funnel benchmark needs a §23 decision and an affordable driven diffusive step. **Class B is complete** - the secular spectrum against the Mathieu characteristic exponent, and isolation efficiency against notch width on an arbitrary waveform that recovers the published digital cut-off |
 | **4** · Traps, animation, MCP | Waveform excitation, multi-notch isolation, trap sequences, device library, animation, MCP | Trap sequences and the device library are largely done ahead of schedule. Waveform excitation, animation and the live-session server are built |
 | **5** · Generalize and release | BEM, MSH interchange, CAD import, public repository | CAD import (STL and STEP) and the public repository are done. BEM and MSH are not started |
@@ -1211,7 +1214,8 @@ cut cells and the continuation, bit-identical again, a further 1.2x to 2.4x on 2
 (`docs/numerics.md`, "The rest of a volume solve, threaded, measured").
 **And the bandwidth is there on a current card**: an RTX 4060 Ti reads and writes memory over 4 times as fast as
 that machine's processor and sweeps 257³ nodes 4 to 6 times as fast, in double precision and to the same bits. That is one sweep and not a solve
-(`docs/gpu-handoff.md`, section 9). Nothing is ported.
+(`docs/gpu-handoff.md`, section 9). **Ported the same day**: with the finest level on that card a whole solve is 1.1x to 3.0x as fast
+and the field is the same to the last bit (`docs/numerics.md`, "The finest level on a graphics card, measured"). The trajectory scan is not ported.
 
 `docs/gpu-handoff.md` carries the probe that makes this measurement on any machine in about
 ten minutes, what to look for in its output, and which of the two candidate kernels to port
@@ -2646,7 +2650,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `CMP-1` | The scalar reference implementation is never deleted or allowed to rot. Collisions and space charge Model Regime Used for Mobility-based, no discrete ... | **Partly met** | The pair sum has two paths, and the scalar one is **selectable** rather than merely retained (`CoulombInteraction.Kernel`), which is what "never allowed to rot" has to mean: a reference nothing can run is a reference nobody can check. They are compared over every size that exercises a different part of the loop, with members inactive, with a pre-loaded accumulator, and against Newton's third law, agreeing to 3e-15 of the acceleration scale - and a deliberate mutation fails 10 of 16. The vectorized path runs at 434 Mpair/s against 140 scalar at 240 macroparticles. The packet inner loop now allocates **nothing** (504 bytes/step before). `Einzel.Compute` still does not exist: one kernel does not need a dispatch layer, and the GPU path PERF-5 needs is what would justify one. See Amendment 38. Diffusive coefficient/face buffers are now reused too: `CoefficientReuseTests` checks exact agreement with fresh assembly, with measured allocation reduced from 7.47 MB to 3.4 kB per 513 x 65 rebuild (Amendment 49). |
+| `CMP-1` | The scalar reference implementation is never deleted or allowed to rot. Collisions and space charge Model Regime Used for Mobility-based, no discrete ... | **Partly met** | The pair sum has two paths, and the scalar one is **selectable** rather than merely retained (`CoulombInteraction.Kernel`), which is what "never allowed to rot" has to mean: a reference nothing can run is a reference nobody can check. They are compared over every size that exercises a different part of the loop, with members inactive, with a pre-loaded accumulator, and against Newton's third law, agreeing to 3e-15 of the acceleration scale - and a deliberate mutation fails 10 of 16. The vectorized path runs at 434 Mpair/s against 140 scalar at 240 macroparticles. The packet inner loop now allocates **nothing** (504 bytes/step before). See Amendment 38. **The volume solve has two paths too (2026-12-24)**: the finest level on a graphics card (`Einzel.Compute`, ILGPU) and the processor's loops, which `EINZEL_COMPUTE=cpu` selects. `CardSolveTests` runs both, on a card or on ILGPU's processor device, and holds them to the last bit over both hierarchies, with sources, cut surfaces, mirror faces and three spacings; kernels made to round a product and a sum once fail it, and so did the first real run on an RTX 4060 Ti, whose compiler had merged them. Each process repeats the check on a small mesh before using a card. The integrator has one path. Diffusive coefficient/face buffers are now reused too: `CoefficientReuseTests` checks exact agreement with fresh assembly, with measured allocation reduced from 7.47 MB to 3.4 kB per 513 x 65 rebuild (Amendment 49). |
 
 ### Collisions (§11)
 

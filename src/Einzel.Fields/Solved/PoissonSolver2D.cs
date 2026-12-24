@@ -44,6 +44,12 @@ public sealed record SolveReport(
     /// </summary>
     public bool Reused { get; init; }
 
+    /// <summary>
+    /// The graphics card the finest level was solved on, or null where the processor solved it.
+    /// The field is the same to the last bit either way.
+    /// </summary>
+    public string? Device { get; init; }
+
     /// <summary>Smoothing sweeps over every level, summed across all cycles.</summary>
     /// <remarks>
     /// The unit of work a cycle count is usually taken to stand for, reported because

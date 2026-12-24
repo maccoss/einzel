@@ -1,5 +1,9 @@
 # GPU work: a handoff
 
+**Built (2026-12-24)**: the finest level of a volume solve runs on a card, through `Einzel.Compute`. What it gains and how it is held to the processor's
+answer is in [Numerics](numerics.md), "The finest level on a graphics card, measured". What follows is how the decision was reached, and is still the place to start
+for another kernel or another make of card.
+
 **Read this before writing any GPU code.** It exists because the specification says a
 quadrupole stability scan is "GPU-bound; why ILGPU is in the stack", and measuring that on
 the machine this project was written on found both halves of it wrong — the scan is not
@@ -436,3 +440,11 @@ On `linear-ion-trap-3d` the solve proper is 2.6 of 4.3 s, so a card that made it
 large meshes and is not made for the shipped ones.**
 
 Asked for its best device, ILGPU gave the integrated graphics here, which does no double precision. Ask for the CUDA device.
+
+### What of section 7 is done
+
+A card and the processor are two paths behind one dispatch, and `CardSolveTests` runs both, on the card where there is one and on ILGPU's own processor device where there is not, so CI checks the kernels with no GPU. They agree to the last bit, and
+kernels made to round once fail the comparison. The speedup is against the threaded solver with the crossing point stated.
+
+**Not done.** No AMD or Intel card has been tried: one through OpenCL that merges a product and a sum would be found by the check and refused, since there is no way here to state a rounding to it. The coarse levels, which are half of a large solve, are the
+processor's. The probe of section 8 has still not been run on the RTX 4060 Ti.

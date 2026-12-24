@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Einzel.Core.Errors;
 using Einzel.Core.Model;
+using Einzel.Fields;
 using Einzel.Io;
 using Einzel.Project;
 using Einzel.Sweeps;
@@ -522,7 +523,7 @@ public static class StudyCommand
             EngineVersion = EngineBuild.Version,
             SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
             TransportMode = transportMode,
-            ComputePath = EngineBuild.ComputePath,
+            ComputePath = ComputeLedger.Path,
             Seeds = [seed],
             Extensions = extension is null ? [] : [extension.Identity],
             Interpreter = extension?.Interpreter,
@@ -625,6 +626,8 @@ public static class StudyCommand
     /// <exception cref="EinzelException">The study or the model does not validate.</exception>
     public static SweepOutcome Sweep(string studyPath, ProjectLayout project, bool dryRun = false)
     {
+        using var computed = ComputeLedger.Open();
+
         ArgumentNullException.ThrowIfNull(project);
 
         var (study, modelPath, absolute) = Load(studyPath);
@@ -1146,6 +1149,8 @@ public static class StudyCommand
         Action? writeStudy,
         CancellationToken stopping)
     {
+        using var computed = ComputeLedger.Open();
+
         var figure = Figure(Required(study.FigureOfMerit));
         var axis = StudyBinding.Axis(study);
         var modelText = File.ReadAllText(modelPath);
@@ -1261,6 +1266,8 @@ public static class StudyCommand
     /// </remarks>
     public static BoundaryOutcome Boundary(string studyPath, ProjectLayout project, bool dryRun = false)
     {
+        using var computed = ComputeLedger.Open();
+
         ArgumentNullException.ThrowIfNull(project);
 
         var (study, modelPath, absolute) = Load(studyPath);
@@ -1375,6 +1382,8 @@ public static class StudyCommand
         Action? writeStudy,
         CancellationToken stopping)
     {
+        using var computed = ComputeLedger.Open();
+
         var figure = Figure(Required(study.FigureOfMerit));
         var variables = StudyBinding.Variables(study);
         var algorithm = StudyBinding.Algorithm(study);

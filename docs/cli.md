@@ -82,6 +82,11 @@ drifted from the code is worse than none, because it is trusted.
 If the XML file is absent the schema still emits, structurally complete and
 without descriptions, and says so in its own `$comment`. `doctor` reports it too.
 
+**`doctor` lists the graphics cards** and says what is done with each: used, or why not. Having none is not a fault.
+Volume meshes of four million nodes or more are solved with the help of a card that does double precision, and the field is the
+same to the last bit as without one. `solve` names the card where one took part, as `device` under `--json`. Setting the environment
+variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or `auto`, allows a card.
+
 ## Working
 
 | Command | Does |
@@ -1560,7 +1565,7 @@ would be refused. They pass the whole list now, and the CLI prints one line per 
 
 | Path | Contents |
 | --- | --- |
-| `results/<name>.manifest.json` | Model hash, engine version, solver-behavior version, transport mode, compute path, machine, timestamp |
+| `results/<name>.manifest.json` | Model hash, engine version, solver-behavior version, transport mode, compute path (`scalar`, and the graphics card where one took part in a solve), machine, timestamp |
 | `results/<name>.result.json` | The figures of merit, each as a full envelope |
 | `results/<name>.progress.json` | **Only while the run is going** - where it has got to, and the phases that finished. Removed when the run writes its answer, so finding one means the run did not |
 | `.einzel/<name>.trajectory.vtu` | The sampled trajectory, with provenance in a comment block |
