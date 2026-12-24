@@ -120,10 +120,7 @@ public static class PoissonSolver3D
         // Built once, not per cycle: the operator does not change while the solve runs,
         // and forming it is the expensive part of using it.
         var hierarchy = (galerkin ?? WorthGalerkin(mask))
-            ? GalerkinHierarchy3D.Build(
-                OperatorStencil3D.Assemble(mask, potential),
-                mask,
-                0.5 * grid.SpacingX * grid.SpacingX)
+            ? FormHierarchy(mask, potential)
             : null;
 
         var switched = false;
@@ -178,10 +175,7 @@ public static class PoissonSolver3D
                 break;
             }
 
-            hierarchy = GalerkinHierarchy3D.Build(
-                OperatorStencil3D.Assemble(mask, potential),
-                mask,
-                0.5 * grid.SpacingX * grid.SpacingX);
+            hierarchy = FormHierarchy(mask, potential);
 
             switched = true;
             stalled = 0;
@@ -522,7 +516,12 @@ public static class PoissonSolver3D
 
         Residual(potential, rightHandSide, mask, residual);
 
-        var correction = hierarchy.Correct(residual, mask);
+        ScalarField3D correction;
+
+        using (PhaseClock.Time("coarse-correction"))
+        {
+            correction = hierarchy.Correct(residual, mask);
+        }
 
         GalerkinHierarchy3D.Apply(correction, potential, mask);
 
@@ -532,6 +531,20 @@ public static class PoissonSolver3D
         }
 
         work.Sweeps += PostSmooth;
+    }
+
+    /// <summary>The coarse levels formed from the fine operator, timed as a phase.</summary>
+    /// <param name="mask">The fine geometry.</param>
+    /// <param name="potential">A field on the finest grid.</param>
+    /// <returns>The hierarchy, or null where the grid cannot coarsen at all.</returns>
+    private static GalerkinHierarchy3D? FormHierarchy(DirichletMask3D mask, ScalarField3D potential)
+    {
+        using var timed = PhaseClock.Time("coarse-operators");
+
+        return GalerkinHierarchy3D.Build(
+            OperatorStencil3D.Assemble(mask, potential),
+            mask,
+            0.5 * mask.Grid.SpacingX * mask.Grid.SpacingX);
     }
 
     private static void Cycle(

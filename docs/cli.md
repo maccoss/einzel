@@ -2022,12 +2022,13 @@ density, next step and seed, its coefficients, its face operator and, cycle-aver
 machine is made whatever holds the peak**: it was the tail of the solved-field explanation, so a
 diffusive run through analytic fields, with no solve, was never compared at all.
 
-**The fields the old comment listed are 24 of the 149.5.** On the Galerkin hierarchy the peak
+**The fields the old comment listed are 24 of the 129.5.** On the Galerkin hierarchy the peak
 is while the first coarse level is being formed: the conductor mask (9), the cut links (5.5,
 below), the potential, right-hand side and residual (24), the fine operator as a stored
-stencil (64), the forming scratch over the fine grid (20) and the first coarse level itself
-(27). **The Astral at a 1 mm cell was billed 3.1 GiB, measured to need 15.3, and needs 9.5
-now that the cut links are sparse.** A plane solve was short for the same reason, by a factor
+stencil (64) and the first coarse level itself (27). It was 149.5 while forming that level took
+three scratch arrays over the fine grid (20); each thread now works in a window of a few
+kilobytes. **The Astral at a 1 mm cell was billed 3.1 GiB, measured to need 15.3, needed 9.5
+once the cut links were sparse, and is billed 8.3 now.** A plane solve was short for the same reason, by a factor
 of three: its mask and four cut-link arms were not in the 48 either. The one plane geometry measured well
 under its statement is the mirror pair, whose boards are edge profiles with no cut cells - 73
 bytes a node at its shipped 17 k nodes, over-billed in the safe direction.
@@ -2035,7 +2036,7 @@ bytes a node at its shipped 17 k nodes, over-billed in the safe direction.
 **Which hierarchy is asked of the solver**, by `PoissonSolver3D.UsesGalerkin` - the same
 function the solve calls, on what the geometry declares rather than on a rasterized mask. It
 cannot know whether an electrode fixes an interior node without rasterizing, so it assumes one
-does; a geometry whose every conductor is thinner than a cell can be billed the Galerkin 149.5
+does; a geometry whose every conductor is thinner than a cell can be billed the Galerkin 129.5
 where it will use 51. That is the safe direction.
 
 **The cut links are stored over the cut arms alone.** They were the largest single term when
@@ -2196,7 +2197,7 @@ nodes. The recommendation for when that branch lands is to refuse at validation 
 the code cannot index, and leave memory to the estimate, which now states the live peak and
 compares it with what this machine offers. Keeping 64 M is defensible as a judgment - "about
 9 GiB, a workstation's worth" - but it should say that rather than quote three fields. The
-Astral at 1 mm is 68.3 M nodes, 6.7 percent over, and needs 9.5 GiB (15.3 while the cut links
+Astral at 1 mm is 68.3 M nodes, 6.7 percent over, and needs 8.3 GiB (15.3 while the cut links
 stored every arm). Not changed when this
 was measured, because the limit then lived on an unmerged branch; that branch has landed, and
 restating the limit is item 10 of SPEC.md's "What to do next".

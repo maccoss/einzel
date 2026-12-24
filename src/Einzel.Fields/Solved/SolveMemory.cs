@@ -38,8 +38,13 @@ public sealed record SolveMemory(
 /// correction and restriction buffers" - and a volume solve held five times that. What it
 /// left out is the geometry: a conductor mask, and cut links that were six arms of two
 /// doubles a node, 96 bytes before a single field was allocated. The Galerkin hierarchy then
-/// assembles the fine operator as a stored stencil of eight doubles a node, and forms the
-/// first coarse level from it with three scratch arrays over the fine grid.
+/// assembles the fine operator as a stored stencil of eight doubles a node, and holds it while
+/// it forms the first coarse level.
+/// </para>
+/// <para>
+/// <b>Forming that level used to take three arrays over the fine grid, 20 bytes a node.</b> It
+/// now works in a window of seven nodes a side for each thread, a few kilobytes whatever the
+/// grid, so there is no term for it and the Galerkin peak is 20 lower than it was.
 /// </para>
 /// <para>
 /// <b>The cut links are now stored over the cut arms alone</b>, which took them from 96 bytes
@@ -148,11 +153,6 @@ public static class SolveMemoryModel
     public const double VolumeStencil = (1 + 6 + 1) * sizeof(double);
 
     /// <summary>
-    /// Forming a Galerkin level: a column and its image over the fine grid, and a stamp.
-    /// </summary>
-    public const double GalerkinForming = (2 * sizeof(double)) + sizeof(int);
-
-    /// <summary>
     /// The first coarse Galerkin level: twenty-seven coefficients on an eighth of the nodes,
     /// which is what it comes to on a grid many cells deep on every axis.
     /// </summary>
@@ -173,7 +173,7 @@ public static class SolveMemoryModel
     /// the hierarchy is built the stencil and the scratch are garbage and the solve holds about 80.
     /// </remarks>
     public const double VolumeGalerkinPeak =
-        VolumeMask + VolumeCutLinks + Fields + VolumeStencil + GalerkinForming + GalerkinFirstLevel;
+        VolumeMask + VolumeCutLinks + Fields + VolumeStencil + GalerkinFirstLevel;
 
     /// <summary>
     /// A volume solve on the rediscretized hierarchy, at its peak, on a grid many cells deep on
@@ -227,7 +227,7 @@ public static class SolveMemoryModel
 
         var firstLevel = grid.CanCoarsen ? (double)grid.Coarsen().NodeCount / grid.NodeCount : 0.0;
 
-        return VolumeMask + VolumeCutLinks + Fields + VolumeStencil + GalerkinForming
+        return VolumeMask + VolumeCutLinks + Fields + VolumeStencil
             + (GalerkinOperator3D.Entries * sizeof(double) * firstLevel);
     }
 

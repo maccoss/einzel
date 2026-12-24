@@ -1,4 +1,7 @@
+using System.Runtime.CompilerServices;
+
 using Einzel.Core.Model;
+using Einzel.Core.Numerics;
 
 namespace Einzel.Fields.Solved;
 
@@ -160,7 +163,7 @@ public static class GeometryBuilder3D
     /// fixes a node away from the faces, which only rasterizing can answer; this assumes it
     /// does whenever there are electrodes. A geometry whose every conductor is thinner than a
     /// cell, or lies on a face, then reads as taking the Galerkin hierarchy when it will not,
-    /// and is costed at 149.5 bytes a node where it needs about 49.
+    /// and is costed at 129.5 bytes a node where it needs about 49.
     /// </para>
     /// </remarks>
     public static SolveMemory Memory(Geometry3D geometry)
@@ -1602,28 +1605,68 @@ public static class GeometryBuilder3D
     private static bool Rasterize(
         DirichletMask3D mask, Grid3D grid, CompiledElectrode3D electrode, double potential, double slack, NodeBox box)
     {
-        var any = false;
-
-        for (var k = box.LowK; k <= box.HighK; k++)
+        if (box.IsEmpty)
         {
-            var z = grid.Z(k);
+            return false;
+        }
 
-            for (var j = box.LowJ; j <= box.HighJ; j++)
+        var countJ = box.HighJ - box.LowJ + 1;
+        var rows = countJ * (box.HighK - box.LowK + 1);
+        var degree = SweepThreads.DegreeFor((long)rows * (box.HighI - box.LowI + 1));
+
+        var any = 0;
+        var nodes = 0;
+        var interior = 0;
+
+        // One electrode at a time, so where two overlap the last one written still wins; the
+        // rows of one touch nothing in common.
+        SweepThreads.Over(rows, degree, row =>
+        {
+            var (hit, free, within) = RasterizeRow(
+                mask, grid, electrode, potential, slack, box, box.LowJ + (row % countJ), box.LowK + (row / countJ));
+
+            if (hit)
             {
-                var y = grid.Y(j);
+                Volatile.Write(ref any, 1);
+                Interlocked.Add(ref nodes, free);
+                Interlocked.Add(ref interior, within);
+            }
+        });
 
-                for (var i = box.LowI; i <= box.HighI; i++)
-                {
-                    if (electrode.Contains(grid.X(i), y, z, slack))
-                    {
-                        mask.Fix(i, j, k, potential);
-                        any = true;
-                    }
-                }
+        mask.CountFixed(nodes, interior);
+
+        return any != 0;
+    }
+
+    /// <summary>Fixes the nodes of one row inside an electrode.</summary>
+    /// <returns>Whether there were any, how many were free before, and how many of those are on no face.</returns>
+    private static (bool Hit, int Free, int Interior) RasterizeRow(
+        DirichletMask3D mask, Grid3D grid, CompiledElectrode3D electrode, double potential, double slack, NodeBox box,
+        int j, int k)
+    {
+        var (hit, free, interior) = (false, 0, 0);
+
+        var y = grid.Y(j);
+        var z = grid.Z(k);
+        var onFace = j == 0 || k == 0 || j == grid.CountY - 1 || k == grid.CountZ - 1;
+
+        for (var i = box.LowI; i <= box.HighI; i++)
+        {
+            if (!electrode.Contains(grid.X(i), y, z, slack))
+            {
+                continue;
+            }
+
+            hit = true;
+
+            if (mask.FixUncounted(grid.Index(i, j, k), potential))
+            {
+                free++;
+                interior += onFace || i == 0 || i == grid.CountX - 1 ? 0 : 1;
             }
         }
 
-        return any;
+        return (hit, free, interior);
     }
 
     /// <summary>Fixes every node inside an electrode, and says whether it found any.</summary>
@@ -1856,33 +1899,33 @@ public static class GeometryBuilder3D
         var blocksY = ((grid.CountY - 1) >> BlockShift) + 1;
         var blocks = Candidates(reach, grid, blocksX, blocksY);
 
-        for (var k = 0; k < grid.CountZ; k++)
+        // What each electrode holds, asked once and here: the function is the caller's, and need
+        // not be one that several threads may call.
+        var holds = new double[geometry.Electrodes.Count];
+
+        for (var index = 0; index < holds.Length; index++)
         {
-            for (var j = 0; j < grid.CountY; j++)
+            holds[index] = potentialOf?.Invoke(geometry.Electrodes[index]) ?? geometry.Electrodes[index].Potential;
+        }
+
+        var degree = SweepThreads.DegreeFor(grid.NodeCount);
+
+        if (degree > 1)
+        {
+            CutAcrossRows(geometry, grid, mask, holds, slack, reach, blocks, blocksX, blocksY, cuts, degree);
+        }
+        else
+        {
+            // One list does for every row, emptied into the store as each is done.
+            var row = new List<FoundCut>();
+
+            for (var index = 0; index < grid.CountY * grid.CountZ; index++)
             {
-                for (var i = 0; i < grid.CountX; i++)
-                {
-                    if (mask.IsFixed(i, j, k))
-                    {
-                        // A node inside metal has no free stencil to cut.
-                        continue;
-                    }
-
-                    var near = blocks[
-                        (i >> BlockShift) + (blocksX * ((j >> BlockShift) + (blocksY * (k >> BlockShift))))];
-
-                    if (near.Length == 0)
-                    {
-                        continue;
-                    }
-
-                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, slack, i, j, k, 1, 0, 0, Arm3D.East);
-                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, slack, i, j, k, -1, 0, 0, Arm3D.West);
-                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, slack, i, j, k, 0, 1, 0, Arm3D.North);
-                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, slack, i, j, k, 0, -1, 0, Arm3D.South);
-                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, slack, i, j, k, 0, 0, 1, Arm3D.Up);
-                    CutTowards(geometry, reach, near, grid, cuts, potentialOf, slack, i, j, k, 0, 0, -1, Arm3D.Down);
-                }
+                row.Clear();
+                CutRow(
+                    geometry, grid, mask, holds, slack, reach, blocks, blocksX, blocksY, row,
+                    index % grid.CountY, index / grid.CountY);
+                Record(cuts, row, index % grid.CountY, index / grid.CountY);
             }
         }
 
@@ -1891,6 +1934,101 @@ public static class GeometryBuilder3D
             // The packed arms grew by doubling, and are held for the whole solve.
             cuts.TrimExcess();
             mask.Cuts = cuts;
+        }
+    }
+
+    /// <summary>
+    /// Finds the cut links a row at a time, on any thread, and records them afterwards in the
+    /// order of the nodes: the order the store is quick in, and the one the reference records in.
+    /// </summary>
+    private static void CutAcrossRows(
+        Geometry3D geometry,
+        Grid3D grid,
+        DirichletMask3D mask,
+        double[] holds,
+        double slack,
+        NodeBox[] reach,
+        int[][] blocks,
+        int blocksX,
+        int blocksY,
+        CutLinks3D cuts,
+        int degree)
+    {
+        var found = GridArrays.New<List<FoundCut>?>(grid.CountY * grid.CountZ);
+
+        SweepThreads.Over(found.Length, degree, index =>
+        {
+            var row = new List<FoundCut>();
+
+            CutRow(
+                geometry, grid, mask, holds, slack, reach, blocks, blocksX, blocksY, row,
+                index % grid.CountY, index / grid.CountY);
+
+            if (row.Count > 0)
+            {
+                found[index] = row;
+            }
+        });
+
+        for (var index = 0; index < found.Length; index++)
+        {
+            if (found[index] is { } row)
+            {
+                Record(cuts, row, index % grid.CountY, index / grid.CountY);
+            }
+        }
+    }
+
+    /// <summary>Records one row's cut links in the store, in the order they were found.</summary>
+    private static void Record(CutLinks3D cuts, List<FoundCut> row, int j, int k)
+    {
+        foreach (var cut in row)
+        {
+            cuts.Cut(cut.I, j, k, cut.Arm, cut.Fraction, cut.Potential);
+        }
+    }
+
+    /// <summary>A cut link found on a row, before it is recorded.</summary>
+    private readonly record struct FoundCut(int I, Arm3D Arm, double Fraction, double Potential);
+
+    /// <summary>Finds the cut links of one row's nodes, in the order they are recorded.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void CutRow(
+        Geometry3D geometry,
+        Grid3D grid,
+        DirichletMask3D mask,
+        double[] holds,
+        double slack,
+        NodeBox[] reach,
+        int[][] blocks,
+        int blocksX,
+        int blocksY,
+        List<FoundCut> row,
+        int j,
+        int k)
+    {
+        for (var i = 0; i < grid.CountX; i++)
+        {
+            if (mask.IsFixed(i, j, k))
+            {
+                // A node inside metal has no free stencil to cut.
+                continue;
+            }
+
+            var near = blocks[
+                (i >> BlockShift) + (blocksX * ((j >> BlockShift) + (blocksY * (k >> BlockShift))))];
+
+            if (near.Length == 0)
+            {
+                continue;
+            }
+
+            CutTowards(geometry, reach, near, grid, row, holds, slack, i, j, k, 1, 0, 0, Arm3D.East);
+            CutTowards(geometry, reach, near, grid, row, holds, slack, i, j, k, -1, 0, 0, Arm3D.West);
+            CutTowards(geometry, reach, near, grid, row, holds, slack, i, j, k, 0, 1, 0, Arm3D.North);
+            CutTowards(geometry, reach, near, grid, row, holds, slack, i, j, k, 0, -1, 0, Arm3D.South);
+            CutTowards(geometry, reach, near, grid, row, holds, slack, i, j, k, 0, 0, 1, Arm3D.Up);
+            CutTowards(geometry, reach, near, grid, row, holds, slack, i, j, k, 0, 0, -1, Arm3D.Down);
         }
     }
 
@@ -1956,8 +2094,8 @@ public static class GeometryBuilder3D
         NodeBox[] reach,
         int[] near,
         Grid3D grid,
-        CutLinks3D cuts,
-        Func<CompiledElectrode3D, double>? potentialOf,
+        List<FoundCut> row,
+        double[] holds,
         double slack,
         int i,
         int j,
@@ -2017,13 +2155,13 @@ public static class GeometryBuilder3D
             }
 
             nearest = entry;
-            potential = potentialOf?.Invoke(electrode) ?? electrode.Potential;
+            potential = holds[index];
             found = true;
         }
 
         if (found)
         {
-            cuts.Cut(i, j, k, arm, nearest, potential);
+            row.Add(new FoundCut(i, arm, nearest, potential));
         }
     }
 }
