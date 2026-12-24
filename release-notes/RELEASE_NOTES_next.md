@@ -86,6 +86,10 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   it. **Show hidden ions** turns it off, and `einzel render still --through-metal` draws the same.
 - With no model open, the window offers the models opened last and every shipped instrument to start
   from.
+- A gas can be made to scatter an ion more weakly the faster they meet, as a real molecule is
+  scattered: `crossSectionSpeedExponent` beside the cross section. Schema 0.36. Left out, nothing
+  changes, and the shipped traps leave it out: neither the ions they detect nor their peak widths
+  depend on it.
 
 ## Bug Fixes
 - **See through metal** in the window is as clear as in a saved picture. Grounded electrodes had all

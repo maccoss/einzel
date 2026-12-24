@@ -10475,3 +10475,15 @@ Two findings from Stage 1 that bear on the spec:
   that hid half the shift. It was first blamed for a downward shift at 600,000 in the coarse linear trap, and a run made to test that gave none.
 
   `SpaceChargeSofteningTests`, `PushedSpeciesTests`; the study is hand-run, in no test: `tools/trap-space-charge`.
+
+- **Helium that is met more weakly at speed, and it was not what was wrong with the traps.** Schema 0.36 adds `gas.crossSectionSpeedExponent`. The question was whether the rigid helium here scatters ions too strongly at ejection, which would explain both
+  the linear trap's losses and the LCQ's wide peaks. It does scatter too strongly: helium flown atom by atom at a floppy 524 Da molecule takes two thirds of the forward momentum at 10 km/s that it does in a drift tube, and half the sideways kick. And it explains neither.
+  The linear trap detects 57.0 ± 1.2 percent rigid and 57.4 ± 1.5 with the stronger fall; the LCQ's widths over sixteen matched sets change by +0.002 ± 0.013 Da. The templates are unchanged.
+
+  **The pressure series had the answer in it already.** From 4.0e-3 to 2.0e-3 mbar the share does not move, so no correction worth a factor of two could have moved it. What helps is several times less helium, 70 percent below 1e-3 mbar, and half the resonance voltage, which
+  takes the peaks from 0.86 to 0.27 Da at no cost in ions.
+
+  **48 runs were thrown away.** The study's script used one name for the cross section and for a width in the cloud, so runs asked for with 150 square angstroms were flown with 6, and detected 70 to 75 percent, which is what the idea being tested predicted. The models written beside the results
+  showed it. The runs were repeated, and the cross section read back out of every model flown.
+
+  `CrossSectionSpeedTests`, `CrossSectionSpeedDocumentTests`; `tools/helium-scattering`, `tools/trap-space-charge`. `docs/pressure.md`, "A cross section that falls with speed".
