@@ -59,8 +59,9 @@ public sealed record SolveMemory(
 /// </para>
 /// <list type="table">
 /// <item><description>
-/// volume, Galerkin: astral-3d at 1.12 M and 8.68 M nodes, <b>150.8</b> and <b>148.2</b> bytes
-/// a node; <b>241.8</b> and <b>240.9</b> with dense cut links
+/// volume, Galerkin: astral-3d at 1.12 M and 8.68 M nodes, <b>132.2</b> and <b>128.4</b> bytes
+/// a node, on one processor; <b>150.8</b> and <b>148.2</b> while forming the first coarse level
+/// took three scratch arrays over the fine grid, <b>241.8</b> and <b>240.9</b> with dense cut links
 /// </description></item>
 /// <item><description>
 /// volume, rediscretized: segmented-quadrupole at 0.14 M and 1.09 M nodes, <b>47.1</b> and
@@ -169,7 +170,9 @@ public static class SolveMemoryModel
     /// being formed from the fine stencil.
     /// </summary>
     /// <remarks>
-    /// 149.5 bytes a node, against a measured 150.8; 240 with the cut links stored densely. After
+    /// 129.5 bytes a node on a deep grid; 131.3 on the Astral at 1.12 M nodes, against a measured
+    /// 132.2. It was 149.5 with three scratch arrays over the fine grid, and 240 with the cut links
+    /// stored densely. After
     /// the hierarchy is built the stencil and the scratch are garbage and the solve holds about 80.
     /// </remarks>
     public const double VolumeGalerkinPeak =

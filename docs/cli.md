@@ -1893,7 +1893,7 @@ some restriction buffers, and nothing measured it.
 
 | solve | bytes a node at peak | measured, Release, live set of the build |
 | --- | --- | --- |
-| volume, Galerkin hierarchy | 149.5 on a deep grid; 151.3 Astral at 1.12 M nodes, 150.4 at 8.68 M | 150.8 and 148.2 |
+| volume, Galerkin hierarchy | 129.5 on a deep grid; 131.3 Astral at 1.12 M nodes, 130.4 at 8.68 M | 132.2 and 128.4, on one processor (149.5 stated, and 150.8 and 148.2 measured, while forming the first coarse level took three scratch arrays over the fine grid) |
 | volume, rediscretized hierarchy | 48.8 on a deep grid; the largest instant of a cycle over the real levels, every memoized coarse mask and the bottom solve's scratch included - 46.5 with no coarse level | with each geometry's real cut arms, a sphere 45.0 against 45.0 deep, 42.50 against 42.50 with no coarse level, 44.87 against 44.71 one level deep, 43.87 against 43.87 on a thin grid two levels deep; 45.3 to 47.1 on the C-trap and segmented quadrupole against 48.8 to 48.9 billed (51.2 stated, and 47.8 to 48.7 measured, while first-tier code kept the V-cycle residual) |
 | plane | 141.33: the 135.25 below, and every deeper coarse level's mask and cut links, kept for the solve | 141.51 on four rods at 66 k and 263 k, first-tier and fully optimized alike; before the coarse masks were kept, 135.3 on the quadrupole at 1.05 M to 16.8 M nodes and 135.4 to 135.7 on four rods at 66 k and 263 k, first-tier and fully optimized alike (143.25 stated, and 143.3 to 143.9 measured, while first-tier code kept the V-cycle residual) |
 | each basis channel before the last | + 8 | 156.1 linear ion trap, two channels, against 158.4 |
@@ -2045,7 +2045,7 @@ allocated whatever was cut - and 3.6 percent of arms are cut on the Astral at 4 
 C-trap. A node now carries a byte naming its cut arms, every eight nodes share an `int`
 counting the cut arms before them, and the fractions and potentials are packed in node order:
 **1.5 bytes a node and 16 a cut arm**, 5.0 a node on the Astral and 2.4 to 3.2 on the other
-shipped volume templates. The Galerkin peak fell from 240 to 149.5 and the rediscretized one from
+shipped volume templates. The Galerkin peak fell from 240 to 149.5 with that (129.5 now) and the rediscretized one from
 141.7 to 51.2.
 
 *How many arms are cut is a property of the geometry, and the statement does not rasterize*, so

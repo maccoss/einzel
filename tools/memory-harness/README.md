@@ -69,6 +69,11 @@ collection at every array is what makes the live peak exact, and it is also what
 working set down. And the peak working set only ever rises, so a second run in one
 process would read the first one's peak. `sweep.py` starts one process per point, sequentially.
 
+**Measure a volume live on one processor** (`DOTNET_PROCESSOR_COUNT=1`). A volume solve's workers
+allocate small lists of their own while the cut arms are found, outside `GridArrays`, and a live
+run then says the measurement was disturbed rather than reporting a verdict. The arrays the size of
+the grid are the same on any number of processors.
+
 **The working set is not a bound.** The collector frees large arrays lazily when memory is
 plentiful and gives them back when it is not: under a hard heap limit the Astral at 4 mm completed
 at 279 MiB and ran out at 275, against a live peak of 259 (`docs/cli.md`). So the live set plus a
