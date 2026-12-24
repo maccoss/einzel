@@ -1,0 +1,98 @@
+"""What the runs scan.py wrote say together: peak shift, width and recovery against the number of ions.
+
+    python pool.py <project folder>/out [detected] [csv=<file>]
+
+One row per trap, launch and number of ions, over every seed there. Shifts are from the same trap with no push. An
+error is the standard error over seeds, a run being one sample: the ions of one run share a packet and a scan, and a
+bootstrap over them is several times too sure. detected takes the peak from the ions that reach a detector alone,
+in place of all that leave the trap; it has a third of the ions and the errors to go with that.
+
+CLUMPS marks trajectories that stand for too many ions each (spacecharge.clumps), whose shift is not the ions'. The
+softening is to be compared with the cooled cloud (0.03 mm across in the linear trap; 0.04 along the LCQ's axis and 0.09
+across it, from kT and the secular frequencies), and not with the launch, which is what the run's own spacecharge.softening compares it with.
+"""
+import collections
+import json
+import pathlib
+import re
+import statistics
+import sys
+
+COLUMNS = ("trap", "heavy", "launch_mm", "cool_us", "us_per_da", "ions", "trajectories", "runs", "mass", "shift_da", "shift_se",
+           "iqr_da", "iqr_se", "detected", "detected_se", "metal", "before_scan", "held", "clumps", "softening_mm")
+
+
+def detected(event):
+    return event["outcome"] == "StopConditionMet" or str(event.get("surface", "")).startswith("dynode")
+
+
+def mean_se(values):
+    return statistics.mean(values), (statistics.stdev(values) / len(values) ** 0.5 if len(values) > 1 else float("nan"))
+
+
+def quartiles(values):
+    a = sorted(values)
+    at = lambda f: a[int(f * (len(a) - 1))]
+    return at(0.25), at(0.5), at(0.75)
+
+
+def rows(folder, only_detected=False):
+    groups = collections.defaultdict(list)
+    for path in sorted(pathlib.Path(folder).glob("*.json")):
+        result = json.loads(path.read_text(encoding="utf-8"))
+        study = result.get("study")
+        if study:
+            key = (study["trap"], study["heavy"], study["launch"], study["cool"], study["rate"])
+            groups[key, study["ions"], study["each"]].append((study, result["flown"]))
+
+    table = []
+    for ((key, ions, each), runs) in sorted(groups.items(), key=lambda g: (g[0][0], g[0][1], g[0][2])):
+        for k, mass in enumerate(runs[0][0]["masses"]):
+            middles, widths, shares = [], [], collections.defaultdict(list)
+            for study, flown in runs:
+                events, cool = flown[k]["ensemble"]["events"], study["cool"]
+                held = [e for e in events if e["outcome"] == "MaximumFlightTimeReached"]
+                out = [e for e in events if e["outcome"] != "MaximumFlightTimeReached" and e["timeUs"] > cool]
+                hit = [e for e in out if detected(e)]
+                for what, count in (("detected", len(hit)), ("metal", len(out) - len(hit)), ("held", len(held)),
+                                    ("before", len(events) - len(out) - len(held))):
+                    shares[what].append(count / len(events))
+                peak = hit if only_detected else out
+                if len(peak) >= 4:
+                    low, middle, high = quartiles([(e["timeUs"] - cool) / study["rate"] - study["half"] + 524.8 - mass for e in peak])
+                    middles.append(middle)
+                    widths.append(high - low)
+            said = {w["code"]: w["message"] for w in runs[0][1][0]["flightTime"]["warnings"]}
+            softening = re.search(r"below ([0-9.]+) mm", said.get("spacecharge.softening", ""))
+            table.append({"key": key, "ions": ions, "each": each, "mass": mass, "runs": len(runs), "middles": middles, "widths": widths,
+                          "shares": shares, "clumps": "spacecharge.clumps" in said,
+                          "softening": float(softening[1]) if softening else float("nan")})
+
+    for row in table:
+        # Every control of the same trap, launch and scan: with no push the trajectories do not know how many they are.
+        control = [m for other in table if other["key"] == row["key"] and other["mass"] == row["mass"] and other["ions"] == 0
+                   for m in other["middles"]]
+        shift = (float("nan"),) * 2
+        if row["ions"] and row["middles"] and len(control) > 1:
+            (a, da), (b, db) = mean_se(row["middles"]), mean_se(control)
+            shift = a - b, (da ** 2 + db ** 2) ** 0.5
+        width = mean_se(row["widths"]) if row["widths"] else (float("nan"),) * 2
+        found = mean_se(row["shares"]["detected"])
+        yield dict(zip(COLUMNS, (
+            row["key"][0], row["key"][1], row["key"][2], row["key"][3], row["key"][4], row["ions"], row["each"], row["runs"], row["mass"],
+            *shift, *width, *found, *(statistics.mean(row["shares"][w]) for w in ("metal", "before", "held")), row["clumps"], row["softening"])))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    table = list(rows(sys.argv[1], "detected" in sys.argv[2:]))
+    for r in table:
+        print(f"{r['trap']:>6} {('heavy ' + format(r['heavy'], 'g')) if r['heavy'] else '':9} launch {r['launch_mm']:g} {r['ions']:>8} ions "
+              f"{r['trajectories']:>4} x {r['runs']} m/z {r['mass']:g}: shift {r['shift_da']:+.3f} +/- {r['shift_se']:.3f}  "
+              f"width {r['iqr_da']:.2f} +/- {r['iqr_se']:.2f}  detected {100 * r['detected']:.0f} +/- {100 * r['detected_se']:.0f} %  "
+              f"metal {100 * r['metal']:.0f}  before {100 * r['before_scan']:.1f}  held {100 * r['held']:.1f}  softened below {r['softening_mm']:.3f} mm{'  CLUMPS' if r['clumps'] else ''}")
+    name = next((a[4:] for a in sys.argv[2:] if a.startswith("csv=")), None)
+    if name:
+        lines = [",".join(COLUMNS)] + [",".join(f"{r[c]:.6g}" if isinstance(r[c], float) else str(r[c]) for c in COLUMNS) for r in table]
+        pathlib.Path(name).write_text("\n".join(lines) + "\n", encoding="utf-8")
