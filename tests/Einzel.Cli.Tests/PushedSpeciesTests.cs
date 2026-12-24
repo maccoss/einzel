@@ -97,6 +97,27 @@ public sealed class PushedSpeciesTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
+    /// Whether the trajectories stand for too many ions each is asked of the species that stands
+    /// for the most, and at the least count the packet flies, whichever is declared first.
+    /// </summary>
+    [Theory]
+    [InlineData(200_000, 60, true)]
+    [InlineData(60, 200_000, true)]
+    [InlineData(60, 60, false)]
+    public void TheSpeciesThatStandsForTheMostSaysWhetherTheyClump(int first, int second, bool clumped)
+    {
+        var codes = Codes(Run(Write(Model(
+            $$"""
+            [ { "name": "a", "massToCharge": { "value": 500, "unit": "Da" }, "population": {{first}} },
+              { "name": "b", "massToCharge": { "value": 520, "unit": "Da" }, "population": {{second}} } ]
+            """,
+            "direct",
+            """ "cloud": { "ions": 20, "seed": 3, "temperature": { "value": 300, "unit": "K" }, "transverseSpread": { "value": 0.05, "unit": "mm" }, "longitudinalSpread": { "value": 0.05, "unit": "mm" } } """))));
+
+        Assert.Equal(clumped, codes.Contains("spacecharge.clumps"));
+    }
+
+    /// <summary>
     /// A species that stands for next to nothing is pushed and does not push: the other one
     /// flies as a packet of it alone, and this one is spread by it.
     /// </summary>

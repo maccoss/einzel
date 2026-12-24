@@ -202,6 +202,7 @@ public static class WarningWords
         // The ions' own charge.
         ["spacecharge.approaching"] = new("The packet is nearly dense enough for the ions' own charge to matter."),
         ["spacecharge.charge-outside-grid"] = new("Some ions were outside the box the packet's own charge is worked out in, so their push is only roughly right.", "Make the box larger, or set \"spaceCharge\" to \"direct\"."),
+        ["spacecharge.clumps"] = new("Each ion flown stands for so many that they knock each other about, as the real ones would not. A trapped cloud spreads and its peaks move.", "Fly more ions, or put fewer in the packet."),
         ["spacecharge.grid-resolution"] = new("How the mesh for the packet's own charge compares with the distance between ions."),
         ["spacecharge.grid-thin"] = new("The packet is thinner than one cell of the mesh its own charge is worked out on, so its push is too weak.", "Use more nodes, or set \"spaceCharge\" to \"direct\"."),
         ["spacecharge.ignored"] = new(

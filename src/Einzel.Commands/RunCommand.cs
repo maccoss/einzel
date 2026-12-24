@@ -1309,6 +1309,12 @@ public static class RunCommand
 
         return
         [
+            .. ClumpWarnings(
+                model.Cloud.Ions,
+                ((double)(model.Cloud.Population ?? model.Cloud.Ions)) / model.Cloud.Ions,
+                model.ChargeSi,
+                softening,
+                ThermalTemperatureK(model)),
             new ValidityWarning(
                 "spacecharge.softening",
                 $"the mutual force is softened below {softening * 1e3:F3} mm, the mean spacing of "
@@ -1322,6 +1328,57 @@ public static class RunCommand
                     : ", inside it, so the force between neighbors is Coulombic at the scale the packet has"),
                 ratio > 1.0 ? WarningSeverity.ValidityViolation : WarningSeverity.Provenance),
         ];
+    }
+
+    /// <summary>The temperature the packet's own motion is compared with: the gas's, or as launched.</summary>
+    private static double ThermalTemperatureK(CompiledModel model) =>
+        model.Gas.IsPresent ? model.Gas.TemperatureK : model.Cloud.TemperatureK;
+
+    /// <summary>
+    /// Whether the trajectories stand for so many ions each that two of them scatter off one
+    /// another harder than anything in the packet they stand for.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A trajectory carries the charge and the mass of the ions it stands for, W of them. It is
+    /// given one ion's thermal speed, so its kinetic energy is W times kT, and two of them the
+    /// softening length apart have W squared times the energy of two ions there: W times the
+    /// ratio the ions themselves have. Below one the push is the smooth field of the cloud;
+    /// above it a few heavy charges are knocking each other about, which spreads a trapped cloud
+    /// and moves its peaks however carefully the run is otherwise done.
+    /// </para>
+    /// <para>
+    /// The softening is the cube root of a volume over the count, so the ratio falls as the
+    /// two-thirds power of the number of trajectories.
+    /// </para>
+    /// </remarks>
+    /// <param name="trajectories">How many trajectories the packet has.</param>
+    /// <param name="ionsEach">How many ions each stands for, the most of any species.</param>
+    /// <param name="chargeSi">The charge of one of those ions, in coulombs.</param>
+    /// <param name="softening">The softening length, in meters.</param>
+    /// <param name="temperatureK">The temperature to compare with, in kelvin.</param>
+    private static IEnumerable<ValidityWarning> ClumpWarnings(
+        int trajectories, double ionsEach, double chargeSi, double softening, double temperatureK)
+    {
+        if (!(softening > 0.0) || !(temperatureK > 0.0) || ionsEach <= 1.0)
+        {
+            yield break;
+        }
+
+        var ratio = ionsEach * chargeSi * chargeSi * Transport.Interaction.CoulombInteraction.CoulombConstantSi
+            / (softening * Transport.IonCloud.BoltzmannSi * temperatureK);
+
+        if (!(ratio > 1.0) || !double.IsFinite(ratio))
+        {
+            yield break;
+        }
+
+        yield return new ValidityWarning(
+            "spacecharge.clumps",
+            string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"each trajectory carries the charge of {ionsEach:G4} ions, and two of them {softening * 1e3:G3} mm apart, as near as the push is not softened, have {ratio:G3} times their thermal energy at {temperatureK:F0} K between them. They knock each other about as the ions they stand for do not, which spreads a trapped cloud and moves its peaks; about {Math.Ceiling(trajectories * Math.Pow(ratio, 1.5)):G3} trajectories in place of {trajectories} would bring that to one"),
+            WarningSeverity.Qualified);
     }
 
     /// <summary>What a run of several species that push on each other says about how it was done.</summary>
@@ -1382,6 +1439,13 @@ public static class RunCommand
                     : string.Empty),
                 ratio > 1.0 ? WarningSeverity.ValidityViolation : WarningSeverity.Provenance),
         };
+
+        var heaviest = parts
+            .Select((part, i) => (Each: model.Species[i].IonsFor(part.Cloud.Ions) / part.Cloud.Ions, part.ChargeSi))
+            .MaxBy(one => one.Each * one.ChargeSi * one.ChargeSi);
+
+        warnings.AddRange(ClumpWarnings(
+            trajectories, heaviest.Each, heaviest.ChargeSi, softening, ThermalTemperatureK(parts[0])));
 
         if (model.Gas.IsPresent)
         {

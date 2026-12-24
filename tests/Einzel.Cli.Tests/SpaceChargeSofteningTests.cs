@@ -45,6 +45,43 @@ public sealed class SpaceChargeSofteningTests(ITestOutputHelper output) : IDispo
         Assert.Equal("Provenance", compactSoftening.Severity);
     }
 
+    /// <summary>
+    /// A packet whose trajectories stand for so many ions that two of them scatter off each other
+    /// harder than thermal motion says so, and the number of trajectories it asks for is enough.
+    /// </summary>
+    /// <remarks>
+    /// The case that found it: 128 trajectories for two million ions in the linear trap put a
+    /// peak 1 Da low with nothing said, at a pair energy 26 times kT.
+    /// </remarks>
+    [Fact]
+    public void TrajectoriesThatStandForTooManyIonsSaySoAndNameHowManyWouldDo()
+    {
+        var (init, _, _) = Run("init", _root);
+        Assert.Equal(0, init);
+
+        const double Spread = 0.5e-3;
+        const double Population = 500_000.0;
+
+        // e^2 / (4 pi eps0 kT) at 300 K, from the constants rather than from the engine.
+        var bjerrum = 1.602176634e-19 * 1.602176634e-19 / (4.0 * Math.PI * 8.8541878128e-12 * 1.380649e-23 * 300.0);
+        double Ratio(int ions) => Population / ions * bjerrum / (Math.Sqrt(5.0) * Spread / Math.Cbrt(ions));
+
+        var enough = (int)Math.Ceiling(20 * Math.Pow(Ratio(20), 1.5));
+        output.WriteLine($"20 trajectories: {Ratio(20):F3} times kT; {enough} would bring it to {Ratio(enough):F4}");
+        Assert.InRange(Ratio(20), 2.0, 5.0);
+
+        var few = Warnings(Model(0.5, 0.5, 20, (int)Population), "few");
+        var warned = Assert.Single(few, w => w.Code == "spacecharge.clumps");
+        output.WriteLine($"[{warned.Severity}] {warned.Message}");
+
+        Assert.Equal("Qualified", warned.Severity);
+        Assert.Contains($"{Ratio(20).ToString("G3", System.Globalization.CultureInfo.InvariantCulture)} times their thermal energy", warned.Message, StringComparison.Ordinal);
+        Assert.Contains($"about {enough} trajectories", warned.Message, StringComparison.Ordinal);
+
+        Assert.Contains(Warnings(Model(0.5, 0.5, enough - 5, (int)Population), "short"), w => w.Code == "spacecharge.clumps");
+        Assert.DoesNotContain(Warnings(Model(0.5, 0.5, enough, (int)Population), "enough"), w => w.Code == "spacecharge.clumps");
+    }
+
     private List<(string Code, string Severity, string Message)> Warnings(string modelJson, string tag)
     {
         var path = Path.Combine(_root, "models", $"{tag}.json");
@@ -64,7 +101,7 @@ public sealed class SpaceChargeSofteningTests(ITestOutputHelper output) : IDispo
     }
 
     /// <summary>Twenty macroparticles for two thousand ions drifting in a weak uniform field, in vacuum.</summary>
-    private static string Model(double transverseMm, double longitudinalMm) => $$"""
+    private static string Model(double transverseMm, double longitudinalMm, int ions = 20, int population = 2000) => $$"""
     {
       "schemaVersion": "0.9",
       "name": "softening",
@@ -73,7 +110,7 @@ public sealed class SpaceChargeSofteningTests(ITestOutputHelper output) : IDispo
         "position": { "value": [2, 0, 0], "unit": "mm" },
         "direction": { "value": [1, 0, 0] },
         "accelerationPotential": { "value": 1, "unit": "V" },
-        "cloud": { "ions": 20, "population": 2000, "temperature": { "value": 300, "unit": "K" },
+        "cloud": { "ions": {{ions}}, "population": {{population}}, "temperature": { "value": 300, "unit": "K" },
                    "transverseSpread": { "value": {{transverseMm}}, "unit": "mm" },
                    "longitudinalSpread": { "value": {{longitudinalMm}}, "unit": "mm" }, "seed": 11 }
       },
