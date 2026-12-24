@@ -16,6 +16,7 @@ SCAN_US = 4320  # 24 daltons at 0.18 ms each
 OUT = sys.argv[1] if len(sys.argv) > 1 else "lcq-ion-trap.json"
 
 QUARMBY = "S. T. Quarmby, PhD thesis, University of Florida, 1997, Table 1-1"
+FITTED = "tools/lcq-peak-widths: where m/z 134 to 1522 leave this trap at the normal scan"
 MCCLELLAN = "J. E. McClellan, PhD thesis, University of Florida, 2000, ch. 1"
 
 
@@ -68,17 +69,22 @@ PARAMETERS = {
         "Resonance ejection, on the endcaps in opposite phase. 279.8 kHz with ejectionQ at 0.83 is ZoomScan.", "published", MCCLELLAN),
     "ejectionQ": value(
         0.9, "1", 0.1, 0.92, "The Mathieu q at which an ion is meant to leave, by the published formula.", "published", QUARMBY),
-    "exciteAmplitude": value(
+    "exciteAt524": value(
         6, "V", 0, 100,
-        "Resonance ejection, zero to peak, from one endcap to the other. It sets the peak's width more than anything else "
-        "here: 0.6 u at 6 V, 0.8 at 7 and 0.9 at 8, at m/z 524. The LCQ's is calibrated to rise with mass and its values are not "
+        "Resonance ejection at m/z 524.3, zero to peak, from one endcap to the other; exciteAmplitude is this times the mass over 524.3. "
+        "It sets the peak's width more than anything else here. The LCQ's is calibrated to rise with mass and its values are not "
         "published; 6 V is what Quarmby's thesis gives, peak to peak, for earlier Finnigan traps. ZoomScan wants less, 2 to 3 V at m/z 215.", "guess"),
-    "ionMass": value(524.3, "Da", 10, 4000, "The ion's mass-to-charge ratio, which also sets where the scan starts and ends."),
+    "ionMass": value(
+        524.3, "Da", 50, 2000, "The ion's mass-to-charge ratio, which also sets where the scan starts and ends and the resonance voltage."),
     "scanHalfWidth": value(
         12, "1", 1, 500,
-        "How many daltons the scan starts below the ion and ends above it. With the scan phase's 4.32 ms this is 0.18 ms a "
+        "How many daltons the scan starts below where the ion is meant to leave and ends above it. With the scan phase's 4.32 ms this is 0.18 ms a "
         "dalton, the published normal scan; ZoomScan takes 3.6 ms a dalton, 21.6 ms for 3 either side. A phase's length is a "
         "number and not an expression, so change the two together, and maximumFlightTime with them.", "published", MCCLELLAN),
+    "massCalibration": value(
+        1.0066, "1", 0.95, 1.05,
+        "How much more RF than the formula gives the ions leave at, and so the middle of the scan. An instrument's mass calibration does the "
+        "same. ZoomScan's is 1.002 to 1.007 by the resonance voltage. 1 centers the scan on the formula.", "fitted", FITTED),
     "scanPosition": value(
         -1, "1", -1, 1, "Where the scan has got to, from -1 at its start to 1 at its end. The sequence walks it."),
     "heliumPressure": value(
@@ -91,6 +97,7 @@ PARAMETERS = {
         0.05, "mm", 0.02, 1,
         "Mesh cell asked for: thirty across the hole. At 0.1 the m/z 524 peak comes out a quarter to two fifths too narrow at 6 and 7 V; "
         "0.025 agrees with 0.05."),
+    "referenceMass": value(524.3, "Da", 524.3, 524.3, "The mass exciteAt524 is for."),
     "dalton": value(1, "Da", 1, 1, "One dalton, so a count of them can be a mass."),
     "elementaryCharge": value(1, "e", 1, 1, "The charge of a proton."),
     "stretch": derived("endcapHalfSpacing - endcapShapeRadius", "mm", "How far out each endcap has been moved."),
@@ -112,8 +119,10 @@ PARAMETERS = {
         "(ringRadius * ringRadius + 2 * endcapHalfSpacing * endcapHalfSpacing) / (8 * elementaryCharge)", "V",
         "The ring's RF, zero to peak, that puts the ion at ejectionQ: q = 8 e V / (m W^2 (r0^2 + 2 z0^2)), the formula the "
         "LCQ's published q values and its 8500 V at m/z 1850 follow. The field inside is about 1 percent weaker than it says."),
+    "exciteAmplitude": derived(
+        "exciteAt524 * ionMass / referenceMass", "V", "Resonance ejection at this mass, zero to peak, from one endcap to the other."),
     "rfAmplitude": derived(
-        "voltsAtQ * (1 + scanPosition * scanHalfWidth * dalton / ionMass)", "V", "The ring's RF now, zero to peak."),
+        "voltsAtQ * (massCalibration + scanPosition * scanHalfWidth * dalton / ionMass)", "V", "The ring's RF now, zero to peak."),
 }
 
 FACTOR = f"(2 * k / {FACE_SEGMENTS} - 1)"

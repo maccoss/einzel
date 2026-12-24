@@ -52,6 +52,23 @@ public sealed class LcqIonTrapTests(ITestOutputHelper output) : IDisposable
         Assert.InRange(volts, 8500 * 0.996, 8500 * 1.004);
     }
 
+    /// <summary>Whatever the mass in its range, the ring's voltage stays above nothing through the scan and the resonance goes as the mass.</summary>
+    [Theory]
+    [InlineData(50.0)]
+    [InlineData(524.3)]
+    [InlineData(2000.0)]
+    public void TheVoltagesFollowTheMass(double mass)
+    {
+        var start = Compiled(("ionMass", mass)).Parameters;
+        var end = Compiled(("ionMass", mass), ("scanPosition", 1)).Parameters;
+        var aDalton = start["voltsAtQ"].SiValue / mass;
+
+        Assert.True(start["rfAmplitude"].SiValue > 0.5 * start["voltsAtQ"].SiValue, "the ion is held where the scan starts");
+        Assert.Equal(24.0, (end["rfAmplitude"].SiValue - start["rfAmplitude"].SiValue) / aDalton, 1e-6);
+        Assert.Equal(6.0 * mass / 524.3, start["exciteAmplitude"].SiValue, 1e-9);
+        Assert.False(ModelValidator.Validate(ModelJson.Parse(Template(("ionMass", 12)).ToJsonString())).IsValid);
+    }
+
     /// <summary>A size anywhere in its range gives electrodes that do not cross themselves or each other.</summary>
     [Fact]
     public void EveryCornerOfTheSmallSizesValidates()
@@ -112,6 +129,35 @@ public sealed class LcqIonTrapTests(ITestOutputHelper output) : IDisposable
         Assert.True(closed[^1] < 25.0, "nor in the unstretched one with no holes");
     }
 
+    /// <summary>Set to the top of the published mass range and nothing else, every ion leaves before the scan is over; with the scan centered on the formula none does.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HeavyIonsLeaveWithinTheScan(bool uncalibrated)
+    {
+        Assert.Equal(0, Run("init", _root).Exit);
+
+        var model = Template(("ionMass", 1850), ("cellSize", 0.1));
+
+        if (uncalibrated)
+        {
+            model["parameters"]!["massCalibration"]!["value"] = 1;
+            model["parameters"]!["exciteAt524"]!["value"] = 6 * 524.3 / 1850;
+        }
+
+        model["source"]!["cloud"]!["ions"] = 8;
+
+        var path = Path.Combine(_root, "models", "heavy.json");
+        File.WriteAllText(path, model.ToJsonString());
+
+        var run = Run("run", path, "--project", _root, "--json", "--progress", "0");
+        using var result = JsonDocument.Parse(run.Stdout);
+        var held = result.RootElement.GetProperty("ensemble").GetProperty("events").EnumerateArray()
+            .Count(e => e.GetProperty("outcome").GetString() == "MaximumFlightTimeReached");
+
+        Assert.Equal(uncalibrated ? 8 : 0, held);
+    }
+
     private double[] Lingers(string name, double halfSpacing, double hole)
     {
         const double HalfWidth = 8.0;
@@ -119,7 +165,7 @@ public sealed class LcqIonTrapTests(ITestOutputHelper output) : IDisposable
         const double Scan = 2 * HalfWidth * 180.0;
 
         var model = Template(
-            ("driveFrequency", 1030), ("ionMass", 134), ("ejectionQ", 0.908), ("exciteAmplitude", 0), ("scanHalfWidth", HalfWidth),
+            ("driveFrequency", 1030), ("ionMass", 134), ("ejectionQ", 0.908), ("exciteAt524", 0), ("scanHalfWidth", HalfWidth), ("massCalibration", 1),
             ("launchSpread", 0.05), ("endcapHalfSpacing", halfSpacing), ("holeRadius", hole),
             ("cellSize", 0.1)); // Half the template's mesh, and four times quicker to solve.
 
@@ -161,7 +207,7 @@ public sealed class LcqIonTrapTests(ITestOutputHelper output) : IDisposable
         var path = Path.Combine(_root, "field.json");
         var values = Path.Combine(_root, "field.csv");
 
-        File.WriteAllText(path, Template(("endcapHalfSpacing", halfSpacing), ("exciteAmplitude", 0)).ToJsonString());
+        File.WriteAllText(path, Template(("endcapHalfSpacing", halfSpacing), ("exciteAt524", 0)).ToJsonString());
 
         Assert.Equal(0, Run("probe", path, "--line-mm", "0,0,0", "--to-mm", "3,0,0", "--samples", "4", "--at-us", "0", "--csv", values).Exit);
 

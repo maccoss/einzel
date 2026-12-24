@@ -2,7 +2,8 @@
 
     python scan.py <einzel executable> <project folder> <m/z> <daltons either side> <ms a dalton> [parameter=value ...]
 
-Any parameter of the template can be set in its own unit. ions=64 and seed=1 are the script's own. For ZoomScan
+Any parameter of the template can be set in its own unit. ions=64, seed=1 and exciteAmplitude, the resonance at this mass in
+volts, are the script's own. The scan is centered on the formula unless massCalibration is given. For ZoomScan
 say ejectionQ=0.83 exciteFrequency=279.8. Prints where the ions left, in daltons from the m/z at which the published
 formula puts them, the width of that peak at half its height from a smoothed histogram, the width of a Gaussian
 with the same middle half, and where the ions went. The peak counts every ion that leaves, by either endcap.
@@ -30,7 +31,9 @@ def kernel_fwhm(x):
     grid = [low + (high - low) * k / 3000 for k in range(3001)]
     height = [sum(math.exp(-0.5 * ((g - v) / h) ** 2) for v in x) for g in grid]
     above = [g for g, y in zip(grid, height) if y >= max(height) / 2]
-    return grid[height.index(max(height))], above[-1] - above[0], 2.3548 * sigma
+    # The smoothing has a width of its own, a third or more of the peak's, and is taken out as two Gaussians would add.
+    width = math.sqrt(max((above[-1] - above[0]) ** 2 - (2.3548 * h) ** 2, 0.0))
+    return grid[height.index(max(height))], width, 2.3548 * sigma
 
 
 if len(sys.argv) < 6:
@@ -43,7 +46,9 @@ ions, seed = int(chosen.pop("ions", 64)), int(chosen.pop("seed", 1))
 
 template = pathlib.Path(__file__).resolve().parents[2] / "src/Einzel.Library/Templates/lcq-ion-trap.json"
 model = json.loads(template.read_text(encoding="utf-8"))
-for name, value in {"ionMass": mass, "scanHalfWidth": half, **chosen}.items():
+for name, value in {"ionMass": mass, "scanHalfWidth": half, "massCalibration": 1.0, **chosen}.items():
+    if name == "exciteAmplitude":
+        name, value = "exciteAt524", value * model["parameters"]["referenceMass"]["value"] / mass
     if "value" not in model["parameters"].get(name, {}):
         sys.exit(f"the template has no setting '{name}'")
     model["parameters"][name]["value"] = value

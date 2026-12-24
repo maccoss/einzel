@@ -104,20 +104,20 @@
       "source": "S. T. Quarmby, PhD thesis, University of Florida, 1997, Table 1-1",
       "description": "The Mathieu q at which an ion is meant to leave, by the published formula."
     },
-    "exciteAmplitude": {
+    "exciteAt524": {
       "value": 6,
       "unit": "V",
       "minimum": 0,
       "maximum": 100,
       "provenance": "guess",
-      "description": "Resonance ejection, zero to peak, from one endcap to the other. It sets the peak's width more than anything else here: 0.6 u at 6 V, 0.8 at 7 and 0.9 at 8, at m/z 524. The LCQ's is calibrated to rise with mass and its values are not published; 6 V is what Quarmby's thesis gives, peak to peak, for earlier Finnigan traps. ZoomScan wants less, 2 to 3 V at m/z 215."
+      "description": "Resonance ejection at m/z 524.3, zero to peak, from one endcap to the other; exciteAmplitude is this times the mass over 524.3. It sets the peak's width more than anything else here. The LCQ's is calibrated to rise with mass and its values are not published; 6 V is what Quarmby's thesis gives, peak to peak, for earlier Finnigan traps. ZoomScan wants less, 2 to 3 V at m/z 215."
     },
     "ionMass": {
       "value": 524.3,
       "unit": "Da",
-      "minimum": 10,
-      "maximum": 4000,
-      "description": "The ion's mass-to-charge ratio, which also sets where the scan starts and ends."
+      "minimum": 50,
+      "maximum": 2000,
+      "description": "The ion's mass-to-charge ratio, which also sets where the scan starts and ends and the resonance voltage."
     },
     "scanHalfWidth": {
       "value": 12,
@@ -126,7 +126,16 @@
       "maximum": 500,
       "provenance": "published",
       "source": "J. E. McClellan, PhD thesis, University of Florida, 2000, ch. 1",
-      "description": "How many daltons the scan starts below the ion and ends above it. With the scan phase's 4.32 ms this is 0.18 ms a dalton, the published normal scan; ZoomScan takes 3.6 ms a dalton, 21.6 ms for 3 either side. A phase's length is a number and not an expression, so change the two together, and maximumFlightTime with them."
+      "description": "How many daltons the scan starts below where the ion is meant to leave and ends above it. With the scan phase's 4.32 ms this is 0.18 ms a dalton, the published normal scan; ZoomScan takes 3.6 ms a dalton, 21.6 ms for 3 either side. A phase's length is a number and not an expression, so change the two together, and maximumFlightTime with them."
+    },
+    "massCalibration": {
+      "value": 1.0066,
+      "unit": "1",
+      "minimum": 0.95,
+      "maximum": 1.05,
+      "provenance": "fitted",
+      "source": "tools/lcq-peak-widths: where m/z 134 to 1522 leave this trap at the normal scan",
+      "description": "How much more RF than the formula gives the ions leave at, and so the middle of the scan. An instrument's mass calibration does the same. ZoomScan's is 1.002 to 1.007 by the resonance voltage. 1 centers the scan on the formula."
     },
     "scanPosition": {
       "value": -1,
@@ -164,6 +173,13 @@
       "minimum": 0.02,
       "maximum": 1,
       "description": "Mesh cell asked for: thirty across the hole. At 0.1 the m/z 524 peak comes out a quarter to two fifths too narrow at 6 and 7 V; 0.025 agrees with 0.05."
+    },
+    "referenceMass": {
+      "value": 524.3,
+      "unit": "Da",
+      "minimum": 524.3,
+      "maximum": 524.3,
+      "description": "The mass exciteAt524 is for."
     },
     "dalton": {
       "value": 1,
@@ -224,8 +240,13 @@
       "unit": "V",
       "description": "The ring's RF, zero to peak, that puts the ion at ejectionQ: q = 8 e V / (m W^2 (r0^2 + 2 z0^2)), the formula the LCQ's published q values and its 8500 V at m/z 1850 follow. The field inside is about 1 percent weaker than it says."
     },
+    "exciteAmplitude": {
+      "expression": "exciteAt524 * ionMass / referenceMass",
+      "unit": "V",
+      "description": "Resonance ejection at this mass, zero to peak, from one endcap to the other."
+    },
     "rfAmplitude": {
-      "expression": "voltsAtQ * (1 + scanPosition * scanHalfWidth * dalton / ionMass)",
+      "expression": "voltsAtQ * (massCalibration + scanPosition * scanHalfWidth * dalton / ionMass)",
       "unit": "V",
       "description": "The ring's RF now, zero to peak."
     }

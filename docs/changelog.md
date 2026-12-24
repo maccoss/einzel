@@ -10447,12 +10447,17 @@ Two findings from Stage 1 that bear on the spec:
   stability stay 180 to 475 us after they start swinging widely, against 4 to 47 with them moved out, and 4 to 9 with no holes: the holes keep them,
   and the stretch answers the holes. A SIMION run published in 2002 found the same.
 
-  **Its peaks were compared with ones measured on an LCQ**, with nothing adjusted: 0.23, 0.23, 0.32 and 0.36 Da at 2, 3, 4.5 and 6.5 V of resonance, where the instrument gave 0.135, 0.15, 0.20 and 0.31.
-  The same curve, narrowest in the same place, and too wide by about half at the lower voltages. Why is not established.
+  **Its peaks were compared with ones measured on an LCQ**, with nothing adjusted to them: 0.14, 0.26, 0.32 and 0.38 Da at 2, 3, 4.5 and 6.5 V of resonance, where the instrument gave 0.135, 0.15, 0.20 and 0.31.
+  They rise together, and the model is too wide by a half or more in the middle. Why is not established.
 
   **Got wrong on the way.** Ions leaving by the entrance flew through the plate put there to stop them, a cell thick and shorter than one of their
-  steps, and were counted as still in the trap, so the first width was from the ions that were left: 0.8 u where all of them give 1.3. The
+  steps, and were counted as still in the trap, so the first width was from the ions that were left, and a third too narrow. The
   resonance voltage was first the later linear trap's, twice what narrow peaks want. And a 0.1 mm mesh gave peaks a quarter to two fifths too narrow, which
   two runs could not tell from chance and eighteen could.
 
-  `LcqIonTrapTests` (five); `tools/lcq-peak-widths`. `docs/device-templates.md`, "`lcq-ion-trap`".
+  **A review found four faults, all fixed.** Set to m/z 1850 and nothing else, no ion came out: heavy ions leave up to 15 Da above the formula's voltage and the scan ended at 12, with
+  the resonance held at what suits m/z 524. The scan is centered where ions leave now, as an instrument's calibration does it, and the resonance goes with the mass; all leave from m/z 60 to 2000. At m/z 10, which was
+  allowed, the scan began below no voltage at all. The comparison had flown a small ion with a tetrapeptide's cross-section; run again with its own the widths moved within their scatter but at 2 V, so
+  that was not why they are wide. And every width had the smoothing's own in it, 5 to 15 percent.
+
+  `LcqIonTrapTests` (ten); `tools/lcq-peak-widths`. `docs/device-templates.md`, "`lcq-ion-trap`".

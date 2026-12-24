@@ -1700,7 +1700,7 @@ The sizes, the settings and what each rests on are in `device-templates.md`, "`l
 | volts at m/z 1850, q 0.90 / m/z 2000, q 0.83 | 8500 | 8521 / 8495 |
 | an ion's stay at the edge of stability, unstretched | over 1.3 ms, one ion, m/z 134 (SIMION, GCQ) | 0.18 to 0.48 ms, sixteen |
 | the same, stretched | leaves at once | 4 to 47 us |
-| peak width, m/z 215, 1.8 ms a dalton | 0.135 / 0.15 / 0.20 / 0.31 Da at 2 / 3 / 4.5 / 6.5 V | 0.23 / 0.23 / 0.32 / 0.36 |
+| peak width, m/z 215, 1.8 ms a dalton | 0.135 / 0.15 / 0.20 / 0.31 Da at 2 / 3 / 4.5 / 6.5 V | 0.14 / 0.26 / 0.32 / 0.38 |
 
 **Not found**: the endcaps' shape for the LCQ itself, its resonance voltages, and the width of its normal-scan peaks in a source of
 its own. **Not tried**: the injection cutoffs Quarmby measured, and the shift of m/z 524.3 with the number of ions in the trap that Schwartz, Senko

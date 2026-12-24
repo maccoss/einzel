@@ -2739,7 +2739,7 @@ and the ring's voltages follow.
 | helium | 1.5 mTorr (Quarmby), about 3 (McClellan) | they disagree; the template takes the first |
 | **the endcaps' shape** | **a guess**: the hyperboloid of a 7.07 mm trap, moved out unchanged | what Murphy's thesis (2002) says of the GCQ, of the same r0 |
 | **where the faces end, the spacers** | **a guess**: 19.18 and 22.1 mm | an exemplary endcap of US 6,911,651, which does not name the LCQ |
-| **the resonance voltage** | **a guess**: 6 V | not published; it is calibrated to rise with mass |
+| **the resonance voltage** | **a guess**: 6 V at m/z 524, and in proportion to the mass | not published; it is calibrated to rise with mass |
 
 The first six join up by arithmetic. With q = 8eV / (m W^2 (r0^2 + 2 z0^2)), m/z 1850 at q 0.90 takes 8521 V and
 m/z 2000 at 0.83 takes 8495, and 8500 V, 1850 and 2000 are the three numbers Quarmby's table gives.
@@ -2763,8 +2763,8 @@ swings half way to an endcap to when it leaves:
 The delay is shorter than his and the same thing. The last row is the control: the trap needs its stretch because it has holes. In
 daltons the unstretched ions come out over 1.5 u; his unstretched GCQ measured peaks about 1.5 u wide at a tenth of their height.
 
-With the resonance on, m/z 524 at the normal scan and 7 V, three sets of 64 ions: **0.73, 0.83 and 0.87 u** wide at half height
-stretched, **2.20, 3.12 and 2.29** not.
+With the resonance on, m/z 524 at the normal scan and 7 V, three sets of 64 ions: **0.67, 0.75 and 0.83 u** wide at half height
+stretched, **2.04, 2.92 and 2.12** not.
 
 ### Against peaks measured on an LCQ
 
@@ -2772,32 +2772,42 @@ Mulholland measured the width of the m/z 215 peak of 4-(p-nitrobenzyl)pyridine a
 3-2). The rate compared is his fastest, 1.8 ms a dalton; he found the slower ones limited by the steps of the instrument's RF converter.
 Nothing in the model was adjusted to these. Each entry is the mean of four sets of 64 ions, and its standard error:
 
-| resonance voltage | LCQ, read off the figure | model |
-| --- | --- | --- |
-| 2.0 V | 0.135 Da | 0.23 +/- 0.02 |
-| 3.0 | 0.15 | 0.23 +/- 0.04 |
-| 4.5 | 0.20 | 0.32 +/- 0.02 |
-| 6.5 | 0.31 | 0.36 +/- 0.03 |
+| resonance voltage | LCQ, read off the figure | model, 85 square angstroms | model, 150 |
+| --- | --- | --- | --- |
+| 2.0 V | 0.135 Da | 0.14 +/- 0.01 | 0.21 +/- 0.02 |
+| 3.0 | 0.15 | 0.26 +/- 0.02 | 0.21 +/- 0.04 |
+| 4.5 | 0.20 | 0.32 +/- 0.04 | 0.30 +/- 0.02 |
+| 6.5 | 0.31 | 0.38 +/- 0.03 | 0.33 +/- 0.03 |
 
-**The curve has the measured shape and the model is wider**: by about a half from 2 to 4.5 V and by a seventh at 6.5. Both
-are narrowest at 2 to 3 V. Below that the LCQ's peak widens to 0.22 Da at 1 V; the model's ions begin to miss the resonance, 27 of 64
-leaving at 1.5 V in the 4 Da scanned and none at 1. Why the model is wider is not established. The guessed endcap shape is one candidate; the helium
-pressure, on which the sources disagree, is another.
+85 square angstroms is about what an ion of that size has in helium, an estimate and not a measurement; 150 is the template's, about a
+tetrapeptide's, which is what the table was first made with. What matters is the pressure times the cross-section, so the last column is also the smaller one at 2.6 mTorr
+in place of 1.5, near the 3 that two of the theses give.
+
+**The widths rise with the voltage as the measured ones do, and from 3 to 4.5 V the model's are too wide**, by a half or more; at 2 V and at 6.5 they are within a
+quarter of the LCQ's. Below 2 V the LCQ's peak widens to 0.22 Da at 1 V; the model's ions begin to miss the resonance, 27 of 64
+leaving at 1.5 V in the 4 Da scanned and none at 1. Why the model is too wide in the middle is not established. Neither the cross-section nor the helium
+pressure is the reason, by the two columns; the guessed endcap shape is untried.
 
 His figure does not say how the voltage is measured. The model's is zero to peak from one endcap to the other, which is
 the same number as peak to peak on each.
 
 ### What sets the width, and the mesh it needs
 
-At the normal scan the resonance voltage matters most: at m/z 524, over three sets, 0.60, 0.81 and 0.92 u at 6, 7 and 8 V, and
-at 13.5 V (what the LTQ's rule gives) 1.3. Lower is narrower until ions begin to miss the resonance. At m/z 195 and 3.7 V it is
-0.53 u, and at 1522 and 17 V 0.84.
+At the normal scan the resonance voltage matters most: at m/z 524, over three sets, 0.54, 0.75 and 0.84 u at 6, 7 and 8 V, and
+at 13.5 V (what the LTQ's rule gives) 1.2. Lower is narrower until ions begin to miss the resonance. At m/z 195 and 3.7 V it is
+0.48 u, and at 1522 and 17 V between 0.5 and 1.6 from one set to the next, the peak there being narrow with a wide foot.
 
-**A 0.1 mm cell is too coarse, and nothing warned of it.** It gave 0.44 and 0.50 u at 6 and 7 V where 0.05 gives 0.60 and 0.81, on
-the same starts; 0.025 gives 0.74 at 7 V, inside the scatter between sets. So the template asks for 0.05.
+These widths have the smoothing that draws the peak taken out; the script first left it in, 5 to 15 percent too wide.
 
-Peaks sit 0.4 to 0.8 percent above the m/z the formula gives, by an amount that depends on the voltage, partly because the field is 1.1 percent
-weaker than the formula's. An instrument's mass calibration takes that out.
+**A 0.1 mm cell is too coarse, and nothing warned of it.** It gave 0.39 and 0.43 u at 6 and 7 V where 0.05 gives 0.54 and 0.75, on
+the same starts; 0.025 gives 0.66 at 7 V, inside the scatter between sets. So the template asks for 0.05.
+
+### From one mass to another
+
+Ions leave 0.6 to 0.7 percent above the voltage the formula gives at the normal scan, partly because the field is 1.1 percent
+weaker than the formula's. An instrument's mass calibration takes that out, and `massCalibration` does here: the scan is centered 0.66 percent up. **It has to be**: the scan
+goes 12 Da either side, and centered on the formula, with the resonance at the 6 V that suits m/z 524, none of 64 ions of m/z 1850 had left when it ended. The resonance now goes in proportion to
+the mass (`exciteAt524`), and all of 24 leave at each of m/z 60, 134, 195, 1000, 1522, 1850 and 2000, within 0.5 Da of the middle.
 
 About a quarter of the ions leave by each hole, and the rest strike an endcap beside one. `tools/lcq-peak-widths/scan.py`
 makes one row of any of these. **Not modeled**: injection, the ions' own charge (AGC's 500 ions or so), the exit lens and
