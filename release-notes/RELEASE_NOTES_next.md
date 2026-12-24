@@ -112,4 +112,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 
 ## Performance
 
+- **Solving a volume model is 1.2 to 2.4 times as fast on a 24-core machine**, most on models with thin
+  electrodes such as `linear-ion-trap-3d` (10.2 to 4.3 s). The field is the same to the last bit on
+  any number of processors. On a single processor small models are up to a quarter slower.
+
 ## Breaking Changes

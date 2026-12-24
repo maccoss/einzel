@@ -64,35 +64,32 @@ public sealed class GalerkinHierarchy3D
     private const int CoarsestSweeps = 24;
 
     /// <summary>
-    /// Builds every coarse level from a fine operator, down to the smallest grid.
+    /// Builds every coarse level below the first, down to the smallest grid.
     /// </summary>
-    /// <param name="fine">The fine operator, with the geometry already in it.</param>
-    /// <param name="fineMask">The fine geometry, for which nodes are free.</param>
+    /// <param name="first">The first coarse level, formed from the fine operator.</param>
     /// <param name="halfH2">Half the square of the finest cell spacing.</param>
     /// <param name="floor">Stop coarsening at or below this many nodes.</param>
-    /// <returns>The hierarchy, or null where the grid cannot coarsen at all.</returns>
-    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
+    /// <returns>The hierarchy.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="first"/> is null.</exception>
     /// <remarks>
+    /// <para>
+    /// <b>It takes the first level and not the fine operator</b>, whose stored stencil is the
+    /// largest thing a solve holds. A frame that had it and went on to form the deeper levels
+    /// would keep it alive with all of them until the method is optimized
+    /// (<c>FirstTierMemoryTests</c>).
+    /// </para>
+    /// <para>
     /// <b>No geometry guard.</b> That is the whole point: the rediscretized hierarchy
     /// has to stop while a coarse cell still resolves the smallest electrode, because
     /// past that the coarse grid is solving a different problem. This one inherits the
     /// electrode through the coefficients, so it descends until the grid runs out.
+    /// </para>
     /// </remarks>
-    public static GalerkinHierarchy3D? Build(
-        OperatorStencil3D fine, DirichletMask3D fineMask, double halfH2, int floor = 64)
+    public static GalerkinHierarchy3D Build(GalerkinOperator3D first, double halfH2, int floor = 64)
     {
-        ArgumentNullException.ThrowIfNull(fine);
-        ArgumentNullException.ThrowIfNull(fineMask);
+        ArgumentNullException.ThrowIfNull(first);
 
-        if (!fine.Grid.CanCoarsen)
-        {
-            return null;
-        }
-
-        var levels = new List<GalerkinOperator3D>(8)
-        {
-            GalerkinOperator3D.Form(fine, fineMask, fine.Grid.Coarsen()),
-        };
+        var levels = new List<GalerkinOperator3D>(8) { first };
 
         while (levels[^1].Grid.CanCoarsen && levels[^1].Grid.NodeCount > floor)
         {

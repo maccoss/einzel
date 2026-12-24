@@ -541,11 +541,24 @@ public static class PoissonSolver3D
     {
         using var timed = PhaseClock.Time("coarse-operators");
 
-        return GalerkinHierarchy3D.Build(
-            OperatorStencil3D.Assemble(mask, potential),
-            mask,
-            0.5 * mask.Grid.SpacingX * mask.Grid.SpacingX);
+        return mask.Grid.CanCoarsen
+            ? GalerkinHierarchy3D.Build(
+                FirstCoarseLevel(mask, potential),
+                0.5 * mask.Grid.SpacingX * mask.Grid.SpacingX)
+            : null;
     }
+
+    /// <summary>The first coarse level, formed from a fine stencil nothing else holds.</summary>
+    /// <param name="mask">The fine geometry.</param>
+    /// <param name="potential">A field on the finest grid.</param>
+    /// <returns>The level.</returns>
+    /// <remarks>
+    /// A frame of its own, so that the stencil, 64 bytes a node, is dead before the deeper
+    /// levels are formed, whichever tier the code has reached.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static GalerkinOperator3D FirstCoarseLevel(DirichletMask3D mask, ScalarField3D potential) =>
+        GalerkinOperator3D.Form(OperatorStencil3D.Assemble(mask, potential), mask, mask.Grid.Coarsen());
 
     private static void Cycle(
         ScalarField3D potential,

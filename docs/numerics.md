@@ -2487,8 +2487,8 @@ loops whose result cannot depend on the order they run in are shared out: one co
 seven-point sweep reads only the other color; a residual value and a transferred node are
 each written from another array alone. The residual's norm is a sum, whose rounding does
 depend on how it is divided, so it is added up afterwards on the calling thread in node
-order. A Galerkin level's twenty-seven point sweep reads its own color and stays on one
-thread.
+order. A Galerkin level's twenty-seven point sweep reads its own color, and stayed on one
+thread until the section after this one.
 
 Whole `einzel solve` commands, start-up and mask included, best of three, on an 8-core
 i9-9900K with one core busy elsewhere:
@@ -2528,3 +2528,37 @@ called once a row is run unoptimized".
 Smaller levels are not shared out: handing a loop to the pool costs tens of microseconds,
 and one sweep of a level of 4,913 nodes or fewer was faster in one run and up to three
 times slower in the next.
+
+## The rest of a volume solve, threaded, measured
+
+The section above left the Galerkin sweep, the coarse operators' construction, the finding of cut cells and
+the continuation into the metal on one thread. They are shared out now, **and the answer is
+still the one-thread answer to the last bit** (`ThreadedSweepTests`).
+
+**The Galerkin sweep cannot be shared out by color**, because a node reads its own color on
+the rows beside it. So each plane is one thread's, in order, and each of its rows waits until
+the plane before has finished the row one further on (`SweepThreads.OverRowsInOrder`). That
+is every ordering two neighboring rows have in the plain loop, so the result is the loop's.
+Coloring the rows would have waited less and given a different iteration.
+
+The field and its solve alone, without the command's start-up, on an i9-14900K (24 cores, 32
+threads) with nothing else running, old and new taking turns, best of three (best of two on
+one processor):
+
+| model | before | now | | one processor, before | now |
+| --- | --- | --- | --- | --- | --- |
+| `linear-ion-trap-3d` | 10.2 s | 4.3 s | 2.4x | 19.1 s | 17.6 s |
+| `ion-processor-3d` | 9.0 s | 4.0 s | 2.3x | not run | not run |
+| `parallel-plate-gap-3d` | 0.7 s | 0.4 s | 1.8x | 0.8 s | 1.0 s |
+| `segmented-quadrupole` | 0.7 s | 0.5 s | 1.4x | 1.6 s | 1.8 s |
+| `astral-3d` | 4.8 s | 3.6 s | 1.3x | 10.6 s | 10.8 s |
+| `c-trap` | 1.4 s | 1.2 s | 1.2x | 2.4 s | 2.5 s |
+
+"Before" is the build with the section above in it, not a one-thread solver. **The most gained is
+where the coarse levels are Galerkin's**, the first three. Held to eight threads, the first two
+gain 2.0x. **On one processor it runs from 8 percent faster to 25 percent slower**, the worst on the
+smallest model, where it is 0.2 s of times printed to 0.1.
+
+**Many solves at once lose nothing by it.** A 32-point scan of the plate gap's housing, eight times,
+old and new taking turns, took 9.9 to 15.3 s before and 10.7 to 12.0 s now, with every point's answer the same. Another
+program was using about half the machine throughout, so this shows no loss and does not measure a gain.

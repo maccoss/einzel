@@ -60,6 +60,28 @@ public sealed class FirstTierMemoryTests(MeasuredBuilds builds, ITestOutputHelpe
             SolveMemoryTests.WithRealCutArms(sphere, spherePlan));
     }
 
+    /// <summary>
+    /// The Galerkin hierarchy's fine stencil is dead once the first coarse level is formed from it.
+    /// </summary>
+    /// <remarks>
+    /// Held by the frame that goes on to form the deeper levels, it was live with all of them at
+    /// once: 5.3 bytes a node here, 4 percent. Optimized code let it go, so only a Debug build saw it.
+    /// </remarks>
+    [Fact]
+    public void AFirstTierGalerkinSolveHoldsWhatItsStatementSays()
+    {
+        var slabs = SolveMemoryTests.Plates(0.0005);
+        var plan = GeometryBuilder3D.Memory(slabs);
+
+        Assert.True(plan.Galerkin);
+
+        Check(
+            "Galerkin",
+            builds.FirstTier(output, "slabs", 0.0005).Peak,
+            plan.Nodes,
+            SolveMemoryTests.WithRealCutArms(slabs, plan));
+    }
+
     private void Check(string name, LivePeak peak, long nodes, double stated)
     {
         output.WriteLine($"{name} {nodes:N0} nodes, stated {stated / nodes:F2}: {SolveMemoryTests.Describe(peak, nodes)}");

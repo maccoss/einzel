@@ -1206,6 +1206,12 @@ does bring.
 **The volume sweep is threaded (2026-12-12)**: bit-identical to one thread, 1.1x to 1.9x on
 the shipped 3-D templates on eight cores, 4 to 17 percent slower on one processor
 (`ThreadedSweepTests`, 23 cases; `docs/numerics.md`, "A threaded red-black sweep, measured").
+**The rest of the volume solve is threaded (2026-12-24)**: the Galerkin sweep, the coarse operators, the
+cut cells and the continuation, bit-identical again, a further 1.2x to 2.4x on 24 cores
+(`docs/numerics.md`, "The rest of a volume solve, threaded, measured").
+**And the bandwidth is there on a current card**: an RTX 4060 Ti reads and writes memory over 4 times as fast as
+that machine's processor and sweeps 257³ nodes 4 to 6 times as fast, in double precision and to the same bits. That is one sweep and not a solve
+(`docs/gpu-handoff.md`, section 9). Nothing is ported.
 
 `docs/gpu-handoff.md` carries the probe that makes this measurement on any machine in about
 ten minutes, what to look for in its output, and which of the two candidate kernels to port
@@ -3927,9 +3933,8 @@ and changing which electrodes a model has from the window, which is the next thi
 cannot do.
 
 **R5. Interactive speed.** Every edit re-validates, re-solves, re-extracts and re-flies, where
-basis superposition makes a voltage change a re-weighting; the smoother is single-threaded
-(the measured bandwidth ceiling was for concurrent solves, not a tiled red-black sweep); the
-independent-ion cloud loop is single-threaded.
+basis superposition makes a voltage change a re-weighting. When this was written the smoother and the
+independent-ion cloud loop were single-threaded; both are threaded now, the volume solve throughout (2026-12-24).
 **The re-solve is done for the window's redraw (2026-12-08).** A session holds the fields it
 has solved (`SolveReuse`, reached by the shell as `HeldSolves`), and a redraw whose geometry
 is one already solved and whose applied potentials are in the span of ones already solved
@@ -3941,8 +3946,7 @@ parallel plates in 0.15 s against 1.8 s, drawn paths ending within a nanometer o
 solve's. A reused field is within the solve tolerance of a fresh one and not the same bits:
 it says so (`field.reused`), a combination by cancellation is refused and solved, and only
 the redraw uses it - results, the regime view, a watched run and every command line solve.
-Still every redraw: validation, mesh extraction for the picture, and the flights; and the
-two single-threaded loops above.
+Still every redraw: validation, mesh extraction for the picture, and the flights.
 **Where a held-solve redraw's time goes, measured (2026-12-12), and it is not the meshes.**
 With the solves held, a redraw of the shipped templates on an i9-9900K takes 0.07 s (einzel
 lens), 0.4 s (segmented quadrupole), 0.6 to 0.8 s (C-trap), 4.0 s (Astral) and 6.3 s (3-D

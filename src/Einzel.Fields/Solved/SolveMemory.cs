@@ -172,8 +172,8 @@ public static class SolveMemoryModel
     /// <remarks>
     /// 129.5 bytes a node on a deep grid; 131.3 on the Astral at 1.12 M nodes, against a measured
     /// 132.2. It was 149.5 with three scratch arrays over the fine grid, and 240 with the cut links
-    /// stored densely. After
-    /// the hierarchy is built the stencil and the scratch are garbage and the solve holds about 80.
+    /// stored densely. Once that level is formed the stencil is garbage, before any deeper level
+    /// is built, and the solve holds about 80.
     /// </remarks>
     public const double VolumeGalerkinPeak =
         VolumeMask + VolumeCutLinks + Fields + VolumeStencil + GalerkinFirstLevel;
