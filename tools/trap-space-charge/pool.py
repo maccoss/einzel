@@ -18,12 +18,12 @@ import re
 import statistics
 import sys
 
-COLUMNS = ("trap", "heavy", "launch_mm", "cool_us", "us_per_da", "ions", "trajectories", "runs", "mass", "shift_da", "shift_se",
+COLUMNS = ("trap", "heavy", "launch_mm", "cool_us", "us_per_da", "cells", "helium", "ions", "trajectories", "runs", "mass", "shift_da", "shift_se",
            "iqr_da", "iqr_se", "detected", "detected_se", "metal", "before_scan", "held", "clumps", "softening_mm")
 
 
 def detected(event):
-    return event["outcome"] == "StopConditionMet" or str(event.get("surface", "")).startswith("dynode")
+    return event["outcome"] == "StopConditionMet" or event.get("surface") == "detectorLeft"
 
 
 def mean_se(values):
@@ -42,7 +42,8 @@ def rows(folder, only_detected=False):
         result = json.loads(path.read_text(encoding="utf-8"))
         study = result.get("study")
         if study:
-            key = (study["trap"], study["heavy"], study["launch"], study["cool"], study["rate"])
+            key = (study["trap"], study["heavy"], study["launch"], study["cool"], study["rate"],
+                   study.get("cells", 128), study.get("helium", 1))
             groups[key, study["ions"], study["each"]].append((study, result["flown"]))
 
     table = []
@@ -59,7 +60,7 @@ def rows(folder, only_detected=False):
                     shares[what].append(count / len(events))
                 peak = hit if only_detected else out
                 if len(peak) >= 4:
-                    low, middle, high = quartiles([(e["timeUs"] - cool) / study["rate"] - study["half"] + 524.8 - mass for e in peak])
+                    low, middle, high = quartiles([(e["timeUs"] - cool) / study["rate"] - study.get("below", study["half"]) + 524.8 - mass for e in peak])
                     middles.append(middle)
                     widths.append(high - low)
             said = {w["code"]: w["message"] for w in runs[0][1][0]["flightTime"]["warnings"]}
@@ -79,7 +80,7 @@ def rows(folder, only_detected=False):
         width = mean_se(row["widths"]) if row["widths"] else (float("nan"),) * 2
         found = mean_se(row["shares"]["detected"])
         yield dict(zip(COLUMNS, (
-            row["key"][0], row["key"][1], row["key"][2], row["key"][3], row["key"][4], row["ions"], row["each"], row["runs"], row["mass"],
+            row["key"][0], row["key"][1], row["key"][2], row["key"][3], row["key"][4], row["key"][5], row["key"][6], row["ions"], row["each"], row["runs"], row["mass"],
             *shift, *width, *found, *(statistics.mean(row["shares"][w]) for w in ("metal", "before", "held")), row["clumps"], row["softening"])))
 
 
@@ -88,7 +89,7 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     table = list(rows(sys.argv[1], "detected" in sys.argv[2:]))
     for r in table:
-        print(f"{r['trap']:>6} {('heavy ' + format(r['heavy'], 'g')) if r['heavy'] else '':9} launch {r['launch_mm']:g} {r['ions']:>8} ions "
+        print(f"{r['trap']:>6} {('heavy ' + format(r['heavy'], 'g')) if r['heavy'] else '':9} launch {r['launch_mm']:g} cells {r['cells']} helium {r['helium']:g} rate {r['us_per_da']:g} {r['ions']:>8} ions "
               f"{r['trajectories']:>4} x {r['runs']} m/z {r['mass']:g}: shift {r['shift_da']:+.3f} +/- {r['shift_se']:.3f}  "
               f"width {r['iqr_da']:.2f} +/- {r['iqr_se']:.2f}  detected {100 * r['detected']:.0f} +/- {100 * r['detected_se']:.0f} %  "
               f"metal {100 * r['metal']:.0f}  before {100 * r['before_scan']:.1f}  held {100 * r['held']:.1f}  softened below {r['softening_mm']:.3f} mm{'  CLUMPS' if r['clumps'] else ''}")

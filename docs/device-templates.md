@@ -2810,8 +2810,58 @@ goes 12 Da either side, and centered on the formula, with the resonance at the 6
 the mass (`exciteAt524`), and all of 24 leave at each of m/z 60, 134, 195, 1000, 1522, 1850 and 2000, within 0.5 Da of the middle.
 
 About a quarter of the ions leave by each hole, and the rest strike an endcap beside one. `tools/lcq-peak-widths/scan.py`
-makes one row of any of these. **Not modeled**: injection, the ions' own charge (AGC's 500 ions or so), the exit lens and
-dynode, and the isolation and fragmentation steps.
+makes one row of any of these. **Not modeled**: injection, the exit lens and
+dynode, and the isolation and fragmentation steps. The ions' own charge is off unless asked for; the next section asks.
+
+### How many ions it holds before the mass is wrong, beside the linear trap
+
+![Peak shift and detected ions against load, LCQ and linear trap](figures/trap-space-charge.svg)
+
+Half the ions m/z 524.3 and half 525.3, cooled for 0.5 ms and scanned out pushing on each other as one packet, each trap at its own normal
+scan: 0.18 ms a dalton for the LCQ, 0.06 for the linear trap. Twelve runs a row, each with its own starts and collisions. A shift is of the
+median ion that leaves, from the same trap with no push, with its standard error over runs. Width is the middle half of the 524.3 ions. Detected is the share of all ions:
+in the LCQ those that leave by the one hole with a detector behind it, in the linear trap those that leave by either slit.
+
+| trap | ions | 524.3 moves, Da | 525.3 moves, Da | width, Da | detected |
+| --- | --- | --- | --- | --- | --- |
+| LCQ | none pushing | | | 0.49 ± 0.03 | 30.8 ± 0.7 % |
+| | 300 | +0.001 ± 0.015 | +0.019 ± 0.012 | 0.52 ± 0.02 | 30.4 ± 0.9 |
+| | 1,000 | +0.017 ± 0.015 | +0.021 ± 0.010 | 0.46 ± 0.02 | 29.9 ± 1.1 |
+| | 3,000 | +0.047 ± 0.015 | +0.009 ± 0.010 | 0.39 ± 0.02 | 31.0 ± 0.9 |
+| | 10,000 | **+0.108 ± 0.015** | +0.020 ± 0.011 | 0.35 ± 0.01 | 30.7 ± 1.0 |
+| linear | none pushing | | | 0.53 ± 0.05 | 55.9 ± 1.3 |
+| | 10,000 | -0.001 ± 0.015 | +0.098 ± 0.047 | 0.56 ± 0.04 | 57.4 ± 0.6 |
+| | 30,000 | -0.027 ± 0.021 | +0.132 ± 0.047 | 0.77 ± 0.06 | 55.9 ± 1.3 |
+| | 100,000 | **-0.057 ± 0.020** | **+0.192 ± 0.029** | 0.89 ± 0.03 | 54.8 ± 1.1 |
+
+**The two traps go wrong in opposite directions.** The LCQ's lighter isotope comes out late and closes on the heavier one; the linear trap's
+two peaks move apart, 524.3 to lower mass, which is the direction Schwartz, Senko and Syka (2002) print for it. For 524.3 the shift per ion is 19 ± 7
+times smaller in the linear trap, 10,000 ions in one against 100,000 in the other; they print 20. Its 525.3 moves further, and by the peak that
+moves most the advantage is about six at 100,000 ions and not resolved at 10,000. The LCQ is unmoved at 1,000 ions and wrong by a twentieth of a dalton at 3,000; the linear trap's 524.3 is unmoved
+at 10,000 and widens by 30,000.
+
+**The linear trap detects 1.8 times the LCQ's share.** Two thirds of the LCQ's ions leave by its holes, half of them by the entrance, where nothing counts them. The linear trap
+has a detector at each slit and loses only to the metal beside them. **Helium is most of what it still loses**: at a twentieth of the pressure it detects 73 ± 2
+percent, 2.4 times the LCQ's, and its 524.3 peak narrows from 0.53 to 0.16 Da. Whether the helium here scatters more than an instrument's
+is not established; the template's 150 square angstroms, scattering equally every way, is an estimate.
+
+**The volume template cannot answer this.** `linear-ion-trap-3d` has a 0.5 mm cell and the slit is 0.25 mm high. It detected 32 percent, no more than the LCQ, with a peak
+half as wide again, and showed no shift at 200,000 ions; those runs were made first and were wrong. The runs above are `linear-ion-trap`, the
+cross-section, at 128 cells across the inscribed radius, eight to the slit, with a well along the axis that gives the cloud the length the end sections would: 6 mm, one standard deviation.
+
+**It is the charge still in the trap that counts, not its mass.** With nine tenths of the LCQ's ions at m/z 800, which never leave during the
+scan, 524.3 moves +0.086 ± 0.020 at 6,000 ions and +0.214 ± 0.019 at 20,000, where half and half give +0.078 ± 0.017 and +0.190 ± 0.017.
+
+**Far past what an LCQ is run at** the same goes on: at 200,000 ions the two peaks are 0.33 Da apart, +0.336 ± 0.016 and -0.338 ± 0.023, and a fifth of the detected ions are lost.
+
+**The trajectories have to stand for few enough ions each, and `spacecharge.clumps` now says when they do not.** Two that stand for W ions repel W squared
+times as hard as two ions and move as one ion would, so once that energy at the softening length passes kT they scatter off each other as no real ions do.
+Those 200,000 ions in the LCQ gave +0.157 ± 0.030 and -0.197 ± 0.048 with 32 trajectories a mass, where 256 give the figures above: **half the shift was
+lost to it**. Every row of the table is under 0.75 of kT.
+
+**Not modeled**: a spectrum's other ions. A real trap is filled with every mass at once, and these counts are of two.
+
+`tools/trap-space-charge` makes, pools and draws all of this.
 
 ## The traveling-wave guide gets its second generator, and it does not help yet
 

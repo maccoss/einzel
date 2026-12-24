@@ -492,7 +492,7 @@ significantly different. `docs/device-templates.md` carries the full table.
 | What is in the trap | m/z 519.3 to 529.3 isolated; the 524.3 peak of MRFA followed as the load rises | 524.3 and 525.3, half each, pushing on each other as one packet |
 | Direction | to lower mass | to lower mass with no gas; in 3 mTorr helium none resolved at 1,000 and 3,000 ions per mm, and to **higher** mass at 10,000 (+0.089 ± 0.015 u) |
 | Form | linear in the load, about -0.2 u at 6e9 counts (read off the figure) | with no gas linear, -0.031 / -0.090 / -0.175 u at 800 / 2,400 / 4,800 ions per mm |
-| Against a 3-D trap | 20 times less steep per count | not attempted |
+| Against a 3-D trap | 20 times less steep per count | 19 ± 7 times per ion for 524.3: +0.108 ± 0.015 Da at 10,000 ions in the LCQ, -0.057 ± 0.020 at 100,000 in this trap, taking each as in proportion to the load; at the LTQ's normal scan and with the slit resolved it moves to lower mass in the helium too |
 | Axial potentials raised from 8 to 88 V | 1.7 times steeper | not attempted |
 
 **Direction and form without the gas, and not with it.** Ions per count is not given, so the two load axes cannot
@@ -1703,5 +1703,17 @@ The sizes, the settings and what each rests on are in `device-templates.md`, "`l
 | peak width, m/z 215, 1.8 ms a dalton | 0.135 / 0.15 / 0.20 / 0.31 Da at 2 / 3 / 4.5 / 6.5 V | 0.14 / 0.26 / 0.32 / 0.38 |
 
 **Not found**: the endcaps' shape for the LCQ itself, its resonance voltages, and the width of its normal-scan peaks in a source of
-its own. **Not tried**: the injection cutoffs Quarmby measured, and the shift of m/z 524.3 with the number of ions in the trap that Schwartz, Senko
-and Syka (2002) print for an LCQ beside their linear trap's.
+its own. **Not tried**: the injection cutoffs Quarmby measured.
+
+**The shift with the number of ions**, which Schwartz, Senko and Syka (2002) print for an LCQ beside their linear trap's, is in
+`device-templates.md`, "How many ions it holds before the mass is wrong". Murphy's thesis (Table 5-1) has another 3-D trap's, a Finnigan Polaris on electron-impact
+ions with everything in the trap: at a target of 1000, about 100,000 ions if his calculated 5,000 at a target of 50 scales in proportion, m/z 69 / 131 / 264 / 414 / 502 read
++1.66 / +1.11 / +0.28 / +0.09 / 0.00 high.
+
+| | Murphy, Polaris | model, LCQ |
+| --- | --- | --- |
+| direction | higher mass | higher mass, for the isotope with heavier ions still in the trap |
+| the last ions out | not moved (m/z 502) | moved to lower mass, -0.338 ± 0.023 Da at 200,000 |
+| what sets it | the heavier ions left behind: +0.27 in place of +1.66 with m/z 69 alone | the total charge, half or nine tenths of it heavier; heavier by 1 Da or by 276 is the same |
+
+The masses, the drive and the scan are not the same, so the sizes are not laid over each other.

@@ -10461,3 +10461,17 @@ Two findings from Stage 1 that bear on the spec:
   that was not why they are wide. And every width had the smoothing's own in it, 5 to 15 percent.
 
   `LcqIonTrapTests` (ten); `tools/lcq-peak-widths`. `docs/device-templates.md`, "`lcq-ion-trap`".
+
+- **Space charge in the LCQ's trap and in the linear trap, side by side.** Two isotopes in one packet, scanned out of each at its own normal rate, at
+  the loads the instruments are run at. The LCQ's m/z 524.3 is unmoved at 1,000 ions, 0.047 ± 0.015 Da high at 3,000 and 0.108 ± 0.015 at 10,000. The linear trap's is unmoved at
+  10,000 and 0.057 ± 0.020 low at 100,000: per ion 19 ± 7 times less, where the 2002 paper prints 20, and in the paper's direction, which no earlier run in helium here had shown.
+
+  **The first answer was wrong, and a person who had run both instruments saw it.** It said the linear trap detected no more ions than the LCQ and showed no
+  shift at 200,000. The linear trap has two detectors and the LCQ one, so its share should be about double. The volume template's cell is 0.5 mm and the slit
+  0.25 mm high: two thirds of the ions died on a slit the mesh did not have. On the cross-section with eight cells to the slit it detects 56 percent against 31, and 73 in thin helium.
+  **The page for that template already said to read a scan-out on a fine mesh**, and nothing in the run did.
+
+  **`spacecharge.clumps`, a new warning.** A trajectory that stands for thousands of ions repels another by thousands squared and scatters off it as no ion would. At 200,000 ions in the LCQ
+  that hid half the shift. It was first blamed for a downward shift at 600,000 in the coarse linear trap, and a run made to test that gave none.
+
+  `SpaceChargeSofteningTests`, `PushedSpeciesTests`; the study is hand-run, in no test: `tools/trap-space-charge`.
