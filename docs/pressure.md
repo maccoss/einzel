@@ -53,6 +53,45 @@ uniform **cosine**, not a uniform angle; the latter is the classic mistake and
 concentrates directions at the poles, which shows up as too little randomization of
 transverse motion.
 
+### A cross section that falls with speed
+
+A rigid sphere is the same size however fast the helium arrives. A molecule is not: a faster atom goes deeper into it before it
+turns back, and takes more energy out by setting it shaking. That matters in a trap, because an ion being ejected meets helium
+at up to 10 km/s, and the cross section anybody has measured for it was measured in a drift tube at 1 to 2.
+
+`tools/helium-scattering/scatter.cs` computes how much. It flies helium atoms at a floppy molecule of 524 Da, through the
+12-6 potential used to compute helium mobilities (Mesleh and others, 1996), and reports the size of the rigid sphere that would take the same
+forward momentum and the one that would give the same sideways kick, in square angstroms, 6,000 collisions a row:
+
+| relative speed | forward momentum | sideways kick | energy left | the same, softer wall |
+| --- | --- | --- | --- | --- |
+| 1.4 km/s | 162 ± 4 | 164 | 0.90 | 160 ± 4, 162 |
+| 3 | 134 ± 4 | 113 | 0.72 | 130 ± 4, 114 |
+| 6 | 118 ± 4 | 90 | 0.61 | 112 ± 4, 91 |
+| 10 | 106 ± 3 | 77 | 0.56 | 96 ± 3, 75 |
+
+At a drift tube's speed it agrees with 150 to 160 for an ion of this size. At ejection the forward loss is two thirds of that
+and the sideways kick half. Held rigid, the molecule falls to 133 and 119 only, so most of the fall is the shaking. One atom of
+the same potential, at 300 K, gives 19.46 ± 0.38 square angstroms against 19.40 from the tabulated collision integral.
+
+**`gas.crossSectionSpeedExponent` declares it**: the cross section goes as the relative speed to minus that power, the variable hard
+sphere of gas dynamics. With 150 square angstroms declared, 0.24 fits the forward column within 7 percent and 0.385 the sideways one within 8; no single power fits both,
+because scattering here stays elastic and equal in every direction. That is kept on purpose: it is what brings an ion to the gas's
+temperature exactly.
+
+**`crossSection` goes on meaning what an ion mobility measurement reports**, at any power. The curve is normalized so that the average
+low-field mobility takes over it comes to the declared number (1e-8, by quadrature), so the mobility derived for the
+diffusive mode does not move. Left out, it is zero and every run is what it was to the last bit.
+
+| check | result |
+| --- | --- |
+| collisions of a fast ion, power 0.5 | 17,672 against 17,614 expected; a rigid sphere has 46,355 |
+| temperature reached | 0.989 of (3/2)kT, 600 ions |
+| drift against Mason-Schamp with the declared cross section | 1.026 ± 0.020 |
+
+`CrossSectionSpeedTests`, `CrossSectionSpeedDocumentTests`. **Not modeled**: the energy that goes into the ion, so a run says
+nothing of fragmentation.
+
 ## What was checked, against what
 
 Three targets, none of which this code produced.

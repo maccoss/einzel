@@ -150,6 +150,7 @@ public sealed record BackgroundGas
             TemperatureK = gas.TemperatureK,
             MassSi = gas.MassSi,
             CrossSectionSi = gas.CrossSectionSi,
+            CrossSectionSpeedExponent = gas.CrossSectionSpeedExponent,
             PolarizabilitySi = gas.PolarizabilitySi,
             DriftVelocitySi = gas.DriftVelocitySi,
         };
@@ -169,6 +170,56 @@ public sealed record BackgroundGas
 
     /// <summary>Collision cross section, in square meters. Hard sphere only.</summary>
     public double CrossSectionSi { get; init; }
+
+    /// <summary>The power of the relative speed the cross section falls with; zero for a rigid sphere.</summary>
+    public double CrossSectionSpeedExponent { get; init; }
+
+    /// <summary>The cross section met at a relative speed, in square meters.</summary>
+    /// <param name="ionMassSi">Ion mass, in kilograms.</param>
+    /// <param name="relativeSpeedSi">Speed of the ion relative to the neutral, in meters per second.</param>
+    /// <returns>The cross section; the declared one at every speed for a rigid sphere.</returns>
+    /// <remarks>
+    /// The variable hard sphere, sigma(g) = C sigma (g0/g)^p with g0 = sqrt(2kT/mu) and p the exponent.
+    /// C = Gamma(3)/Gamma(3 - p/2) makes the average that low-field mobility takes, over
+    /// g^5 exp(-g^2/g0^2), come to the declared cross section exactly. So <see cref="LowFieldMobilitySi"/>
+    /// needs no change, and what a document declares is what an ion mobility measurement reports.
+    /// Scattering stays isotropic and elastic, which is what keeps equipartition exact.
+    /// </remarks>
+    public double CrossSectionAtSi(double ionMassSi, double relativeSpeedSi)
+    {
+        if (CrossSectionSpeedExponent == 0.0 || !(relativeSpeedSi > 0.0))
+        {
+            return CrossSectionSi;
+        }
+
+        var scale = Math.Sqrt(2.0 * BoltzmannSi * TemperatureK / ReducedMassSi(ionMassSi));
+
+        return CrossSectionSi * MobilityNormalization(CrossSectionSpeedExponent)
+            * Math.Pow(scale / relativeSpeedSi, CrossSectionSpeedExponent);
+    }
+
+    /// <summary>Gamma(3)/Gamma(3 - p/2) for p from 0 to 1.</summary>
+    /// <remarks>
+    /// By Stirling's series at 9 - p/2 and the recurrence back down, whose first omitted term is below 1e-11
+    /// there. A closed form rather than a table because the exponent is any number the document gives.
+    /// </remarks>
+    private static double MobilityNormalization(double exponent)
+    {
+        var z = 3.0 - (0.5 * exponent);
+        var product = 1.0;
+
+        for (; z < 9.0; z += 1.0)
+        {
+            product *= z;
+        }
+
+        var inverse = 1.0 / z;
+        var square = inverse * inverse;
+        var logGamma = ((z - 0.5) * Math.Log(z)) - z + (0.5 * Math.Log(2.0 * Math.PI))
+            + (inverse * ((1.0 / 12.0) - (square * ((1.0 / 360.0) - (square * ((1.0 / 1260.0) - (square / 1680.0)))))));
+
+        return 2.0 * product / Math.Exp(logGamma);
+    }
 
     /// <summary>Polarizability volume, in cubic meters. Langevin only.</summary>
     public double PolarizabilitySi { get; init; }
@@ -322,7 +373,7 @@ public sealed record BackgroundGas
     {
         var rate = Model switch
         {
-            CollisionModel.HardSphere => NumberDensitySi * CrossSectionSi * speedSi,
+            CollisionModel.HardSphere => NumberDensitySi * CrossSectionAtSi(ionMassSi, speedSi) * speedSi,
             CollisionModel.Langevin => NumberDensitySi * LangevinRateSi(ionMassSi, chargeSi),
             _ => 0.0,
         };
@@ -339,7 +390,7 @@ public sealed record BackgroundGas
     /// <returns>The rate.</returns>
     public double CollisionRateSi(double ionMassSi, double chargeSi, double speedSi) => Model switch
     {
-        CollisionModel.HardSphere => NumberDensitySi * CrossSectionSi * speedSi,
+        CollisionModel.HardSphere => NumberDensitySi * CrossSectionAtSi(ionMassSi, speedSi) * speedSi,
         CollisionModel.Langevin => NumberDensitySi * LangevinRateSi(ionMassSi, chargeSi),
         _ => 0.0,
     };
