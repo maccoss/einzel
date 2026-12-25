@@ -1002,21 +1002,6 @@ public static class Program
     /// <param name="Errors">Every error, the first being the one that decided the exit code.</param>
     private sealed record EstimateRefusal(IReadOnlyList<EinzelError> Errors);
 
-    /// <summary>Refuses an estimate with one error, as JSON under --json and prose otherwise.</summary>
-    private static int RefuseEstimate(bool json, EinzelError error)
-    {
-        if (json)
-        {
-            Console.Out.Write(CommandJson.Write(new EstimateRefusal([error])));
-        }
-        else
-        {
-            Console.Error.WriteLine(error.ToString());
-        }
-
-        return (int)ExitFor(error);
-    }
-
     /// <summary>
     /// Writes a command result as JSON, for CLI-2.
     /// </summary>

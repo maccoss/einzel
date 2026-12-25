@@ -91,12 +91,6 @@ internal sealed class DetectorTally
     /// </summary>
     public int AtPlane { get; private set; }
 
-    /// <summary>How many arrivals each further detector plane took, by name.</summary>
-    public IReadOnlyDictionary<string, int> AtFurtherPlanes => _atFurtherPlanes;
-
-    /// <summary>How many arrivals each collecting electrode took, by name.</summary>
-    public IReadOnlyDictionary<string, int> AtCollectors => _atCollectors;
-
     /// <summary>Crossings outside a declared radius, which did not.</summary>
     public int Missed { get; private set; }
 

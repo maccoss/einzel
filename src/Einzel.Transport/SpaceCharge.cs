@@ -13,6 +13,7 @@ namespace Einzel.Transport;
 /// <param name="EnergyFraction">That potential as a fraction of the beam energy.</param>
 /// <param name="TimingFraction">
 /// The flight-time error it implies, as a fraction of the flight time.
+/// Null, as the energy fraction is, for a packet at rest: it has no beam energy to be a fraction of.
 /// </param>
 public sealed record SpaceChargeEstimate(
     int Population,
@@ -21,17 +22,6 @@ public sealed record SpaceChargeEstimate(
     double? EnergyFraction,
     double? TimingFraction)
 {
-    /// <summary>
-    /// Whether the fractions could be computed at all.
-    /// </summary>
-    /// <remarks>
-    /// They are fractions of the beam energy, so a packet with no beam energy has
-    /// none - a packet at rest, before the instrument has accelerated it. The
-    /// self-potential and the effective radius are still real and still reported;
-    /// it is only the conversion to a fractional error that has no denominator.
-    /// </remarks>
-    public bool IsScaled => TimingFraction is not null;
-
     /// <summary>Whether the packet has no spatial extent to spread its charge over.</summary>
     /// <remarks>
     /// More than one ion at a single point is not a small error, it is an infinite

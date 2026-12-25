@@ -1268,8 +1268,6 @@ public sealed record CompiledElectrode3D
         return inside ? -distance : distance;
     }
 
-    private bool PolygonContains(double a, double b) => PolygonDistance(a, b) <= 0.0;
-
     /// <summary>
     /// How many crossings an entry test holds on the stack before it borrows an array: 1 KiB,
     /// which is a revolved outline of 62 vertices or an extruded one of 126.

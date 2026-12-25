@@ -59,13 +59,6 @@ public static class SchemaCheck
         });
     }
 
-    /// <summary>Whether a document conforms, without throwing.</summary>
-    /// <param name="value">The document.</param>
-    /// <param name="schema">The schema, or null to accept anything.</param>
-    /// <returns>Why it does not conform, or null when it does.</returns>
-    public static string? Explain(JsonNode? value, JsonNode? schema) =>
-        schema is null ? null : Check(value, schema, "/")?.Why;
-
     private static (string Path, string Why)? Check(JsonNode? value, JsonNode schema, string path)
     {
         if (schema is not JsonObject rules)

@@ -119,9 +119,6 @@ public sealed class ImageChargeField : ISelfField
     /// <summary>The self-field this adds the images to.</summary>
     public ISelfField Inner => _inner;
 
-    /// <summary>The solver, for the mesh the image potential is on.</summary>
-    public ImageChargeSolver3D Solver => _solver;
-
     /// <inheritdoc/>
     public double Weight => _inner.Weight;
 

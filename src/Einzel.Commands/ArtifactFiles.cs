@@ -75,28 +75,6 @@ public static class ArtifactFiles
         }
     }
 
-    /// <summary>
-    /// Refuses a destination that is one of the files the command reads: the model, a render
-    /// spec, a study.
-    /// </summary>
-    /// <param name="flag">The flag that names the destination, without its dashes; null where the user named none.</param>
-    /// <param name="path">The destination.</param>
-    /// <param name="inputs">The files the command reads.</param>
-    /// <exception cref="EinzelException">The destination is one of them.</exception>
-    /// <remarks>
-    /// <c>--out models/lens.json</c> was accepted, and the picture was written over the model it
-    /// was a picture of. Compared as the file system compares names: without regard to case on
-    /// Windows and macOS.
-    /// </remarks>
-    public static void CheckNotAnInput(string? flag, string path, params string?[] inputs)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        ArgumentNullException.ThrowIfNull(inputs);
-
-        var resolver = new Resolver();
-        NotAnInput(flag, path, ResolvedAt(flag, path, resolver), InputsAt(inputs, resolver));
-    }
-
     // Refuses a resolved destination that is one of the resolved inputs, or that has the name of an
     // input that could not be followed: that one may be the same file reached another way, and
     // nothing can show it is not, so the write is refused rather than allowed to pass.

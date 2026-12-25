@@ -10497,3 +10497,9 @@ Two findings from Stage 1 that bear on the spec:
   against all six faces of the grid.
 
   `SharedFieldTests`, `WellReadsOnceTests`, `TricubicRowsTests`.
+
+- **Twenty-two members that nothing called are gone**, from a sweep for names that occur only where they are defined: among them two refusal helpers of the
+  command line, a second formula for a cloud's radius, the Gaussian resolving power of a peak and the scale functions of the shaded views. One of them was
+  the only thing that raised `PEAK_MODEL_ASSUMED`, a warning `docs/warning-codes.md` said a run attaches; no run ever could, so its entry is gone too.
+  Kept though only tests use them: `BasisFieldSet`, `AdiabaticDrift` and `SensitivityFields`, which are work with a result behind it, and the closed forms
+  other tests are checked against. No output changes.

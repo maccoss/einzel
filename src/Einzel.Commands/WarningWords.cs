@@ -137,7 +137,6 @@ public static class WarningWords
         ["mobility.peak-outside-ramp"] = new("The ions came out before or after the ramp and not during it.", "Lengthen the ramp or the time simulated."),
         ["mobility.peak-unresolved"] = new("All the ions came out within one time step, so the peak has no width that can be measured.", "Use a smaller time step."),
         ["mobility.resolving-power-definition"] = new("Resolving power here is the voltage at the peak divided by the peak's width in volts, as if the peak were bell-shaped. Check that a published value is defined the same way."),
-        ["PEAK_MODEL_ASSUMED"] = new("The resolving power assumes a bell-shaped peak.", "If the peak has a tail, use its measured width."),
         ["PEAK_UNRESOLVED"] = new("All the ions arrived at the same instant, so the peak has no width.", "If they should not have, give the source a temperature, a size or a spread of energy."),
         ["results.no-cloud"] = new("The source launches one ion, so there is no peak and no transmission.", "Give the source a cloud of ions."),
         ["results.no-envelope"] = new("Some numbers are left out because this view cannot give them an uncertainty."),

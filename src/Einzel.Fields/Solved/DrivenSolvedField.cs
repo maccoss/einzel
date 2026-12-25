@@ -441,9 +441,6 @@ public sealed class DrivenSolvedField : ITimeVaryingField, IConductorBounded, IH
     /// </remarks>
     public double FrequencyHz => _frequencies.Length == 0 ? 1.0 : _frequencies.Max();
 
-    /// <summary>Every drive frequency, in hertz, in declaration order.</summary>
-    public IReadOnlyList<double> FrequenciesHz => _frequencies;
-
     /// <summary>How many basis solves the geometry reduced to.</summary>
     /// <remarks>
     /// Reported because it is the number that decides what a driven geometry costs,

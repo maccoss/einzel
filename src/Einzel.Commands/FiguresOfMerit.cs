@@ -1765,32 +1765,6 @@ public static class FiguresOfMerit
             Math.Sqrt(sx / cloud.Length), Math.Sqrt(sy / cloud.Length), Math.Sqrt(sz / cloud.Length), cloud.Length);
     }
 
-    private static double RealizedRadius(PhaseState[] cloud)
-    {
-        if (cloud.Length < 2)
-        {
-            return 0.0;
-        }
-
-        var center = default(Vec3);
-
-        foreach (var one in cloud)
-        {
-            center += one.Position;
-        }
-
-        center *= 1.0 / cloud.Length;
-
-        var meanSquare = 0.0;
-
-        foreach (var one in cloud)
-        {
-            meanSquare += (one.Position - center).LengthSquared;
-        }
-
-        return Math.Sqrt(5.0 / 3.0) * Math.Sqrt(meanSquare / cloud.Length);
-    }
-
     /// <summary>
     /// The emittance of the packet that arrives, or null when too few ions do.
     /// </summary>

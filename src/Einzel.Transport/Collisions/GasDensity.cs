@@ -79,29 +79,6 @@ public interface IGasDensity
 }
 
 /// <summary>
-/// A gas at one density everywhere.
-/// </summary>
-/// <param name="NumberDensitySi">The density, in reciprocal cubic meters.</param>
-/// <remarks>
-/// What <c>transport.gas.pressure</c> means, and what every model meant before a
-/// field could be imported. Right wherever the instrument is one pumped volume.
-/// </remarks>
-public sealed record UniformGasDensity(double NumberDensitySi) : IGasDensity
-{
-    /// <inheritdoc/>
-    public bool IsUniform => true;
-
-    /// <inheritdoc/>
-    public double HighestNumberDensitySi => NumberDensitySi;
-
-    /// <inheritdoc/>
-    public double LowestNumberDensitySi => NumberDensitySi;
-
-    /// <inheritdoc/>
-    public double NumberDensityAt(in Vec3 point) => NumberDensitySi;
-}
-
-/// <summary>
 /// A gas whose density is sampled from a grid.
 /// </summary>
 /// <remarks>

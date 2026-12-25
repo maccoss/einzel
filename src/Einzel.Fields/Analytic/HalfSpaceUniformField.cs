@@ -58,34 +58,6 @@ public sealed class HalfSpaceUniformField : IElectrostaticField
     public static HalfSpaceUniformField Create(Vec3 planePoint, Vec3 inwardNormal, Quantity potentialGradient) =>
         new(planePoint, inwardNormal.Normalized(), potentialGradient.In("V/m"));
 
-    /// <summary>
-    /// Creates a retarding half-space specified by the depth at which a given
-    /// potential is reached, which is how an ion mirror is actually designed.
-    /// </summary>
-    /// <param name="planePoint">A point on the boundary plane.</param>
-    /// <param name="inwardNormal">Unit normal pointing into the field region.</param>
-    /// <param name="capPotential">The potential reached at <paramref name="depth"/>.</param>
-    /// <param name="depth">The depth at which that potential is reached.</param>
-    /// <returns>The field.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">The depth is not positive.</exception>
-    /// <exception cref="Core.Errors.EinzelException">A quantity has the wrong dimension.</exception>
-    /// <remarks>
-    /// An ion accelerated through a potential equal to <paramref name="capPotential"/>
-    /// turns exactly at <paramref name="depth"/>, which makes this the natural
-    /// way to place the turning point where a design wants it.
-    /// </remarks>
-    public static HalfSpaceUniformField FromTurningDepth(
-        Vec3 planePoint,
-        Vec3 inwardNormal,
-        Quantity capPotential,
-        Quantity depth)
-    {
-        var depthM = depth.In("m");
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(depthM);
-
-        return new HalfSpaceUniformField(planePoint, inwardNormal.Normalized(), capPotential.In("V") / depthM);
-    }
-
     /// <summary>The potential gradient inside the field region, in volts per meter.</summary>
     public double PotentialGradientSi => _gradientSi;
 
