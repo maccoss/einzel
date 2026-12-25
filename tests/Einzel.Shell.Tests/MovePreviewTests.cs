@@ -97,22 +97,46 @@ public sealed class MovePreviewTests(ITestOutputHelper output) : IDisposable
 
         Assert.False(following.Follows);
 
-        following.Drew(MovePreview.Longest, moved: false);
+        following.Drew(MovePreview.Longest, solved: false);
         Assert.True(following.Follows);
 
-        following.Drew(slow, moved: false);
+        following.Drew(slow, solved: false);
         Assert.False(following.Follows);
 
         // A voltage was changed: the held field is added up in no time.
-        following.Drew(quick, moved: false);
+        following.Drew(quick, solved: false);
         Assert.False(following.Follows);
 
-        // An electrode was moved, so this one was solved.
-        following.Drew(quick, moved: true);
+        // This one was solved.
+        following.Drew(quick, solved: true);
         Assert.True(following.Follows);
 
         following.Forget();
         Assert.False(following.Follows);
+    }
+
+    /// <summary>
+    /// An electrode moved and put back is a geometry the session still holds, so that redraw is no measure of
+    /// a solve though an electrode had moved, and the window's test of one says so.
+    /// </summary>
+    [Fact]
+    public async Task ARedrawOfAnElectrodePutBackIsNotASolve()
+    {
+        var (_, session, editor) = Opened("einzel-lens", "center");
+
+        async Task<bool> Solved()
+        {
+            var reused = session.Solves.Reused;
+            await session.ViewportAsync();
+
+            return session.Solves.Reused == reused;
+        }
+
+        Assert.True(await Solved());
+        Assert.True(editor.MoveBy([1.0, 0.0, 0.0]), editor.Status);
+        Assert.True(await Solved());
+        Assert.True(editor.MoveBy([-1.0, 0.0, 0.0]), editor.Status);
+        Assert.False(await Solved());
     }
 
     private static double[] Points(ViewportOutcome scene) =>

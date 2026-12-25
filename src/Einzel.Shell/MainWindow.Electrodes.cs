@@ -14,7 +14,7 @@ public sealed partial class MainWindow
     // Where the drag that is moving an electrode began on it, and how far it has come.
     private (double X, double Y, double Z)? _grabbed;
     private ElectrodeStep? _step;
-    private string? _saidBefore;
+    private (string? Text, object? Tip)? _saidBefore;
     private bool _fillingForm;
 
     // The picture that follows the drag: whether there is one, how far the electrode is in the last that
@@ -23,12 +23,8 @@ public sealed partial class MainWindow
     private readonly Coalescing _follow;
     private double[]? _followed;
     private string? _followedSays;
-    private bool _showingMoved;
-    private ViewportCut? _unmovedCut;
+    private readonly DragPicture _dragged = new();
     private int _dragCount;
-
-    // Whether an electrode has changed since a picture was timed, so that the next one is solved afresh.
-    private bool _moved;
 
     private void WireElectrodes()
     {
@@ -118,7 +114,6 @@ public sealed partial class MainWindow
 
             _electrodes.Expect(_editor.Made);
             _current = false;
-            _moved = true;
             _tree.Refresh();
             ShowTree(refused: false);
             Changed();
@@ -284,7 +279,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        _saidBefore ??= _status.Text;
+        _saidBefore ??= (_status.Text, ToolTip.GetTip(_status));
         _status.Text = _step is { } said
             ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{target.Name}: {said.Mm:+0.######;-0.######;0} mm {_editor.AxisLabel(said.Axis)}")
                 + (_followed is { } at && at.SequenceEqual(said.ByMm) ? _followedSays : null)
@@ -335,7 +330,7 @@ public sealed partial class MainWindow
 
         if (moved.Scene is not null)
         {
-            _following.Drew(moved.Took, moved: false);
+            _following.Drew(moved.Took, solved: false);
         }
 
         // Dropped, or another model opened, or the instrument redrawn meanwhile: this is a picture of nothing now.
@@ -348,15 +343,11 @@ public sealed partial class MainWindow
 
         if (moved.Scene is { } scene)
         {
-            if (!_showingMoved)
-            {
-                _unmovedCut = _cut.Cut;
-            }
-
-            _cut.Show(cut, asked);
-            view.ShowMoved(scene, cut);
+            _dragged.Show(scene, cut, asked, _cut);
+            view.ShowMoved(scene, _cut.Cut);
+            ShowCut();
             ShowLegend(scene);
-            _showingMoved = true;
+            CutIfOwed();
             _followedSays = "   ·   " + Words.Picture(scene) + Worst(scene.Warnings);
         }
         else
@@ -373,17 +364,22 @@ public sealed partial class MainWindow
         _followed = null;
         _followedSays = null;
 
-        if (!_showingMoved || _view is not { } view || _drawn is not { } scene)
+        if (_view is not { } view || _drawn is not { } scene || !_dragged.TakeBack(_cut))
         {
             return;
         }
 
-        _showingMoved = false;
-        _ = Worst(scene.Warnings);
-
-        _cut.Show(_unmovedCut, _cut.Asked);
         view.ShowMoved(scene, _cut.Cut);
-        ShowLegend(scene);
+
+        // A run watched before the drag had left its last frame there, which is not in the scene.
+        if (_watched is { } frame)
+        {
+            view.Show(frame);
+        }
+
+        ShowCut();
+        ShowLegend(_watched ?? scene);
+        CutIfOwed();
     }
 
     private void DropElectrode(bool moved)
@@ -399,7 +395,11 @@ public sealed partial class MainWindow
         // The line below was saying how far; it goes back to what the picture ended with.
         if (_saidBefore is { } before)
         {
-            _status.Text = before;
+            _status.Text = before.Text;
+
+            // With the tip it had. Whatever the drag's last line would have brought goes with that line.
+            ToolTip.SetTip(_status, before.Tip);
+            _statusTip = null;
             _saidBefore = null;
         }
 

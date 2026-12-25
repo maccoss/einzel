@@ -18,9 +18,10 @@ public sealed record MovedPicture(ViewportOutcome? Scene, string? Refused, TimeS
 /// the outline moves, as it did before.
 /// </para>
 /// <para>
-/// <b>Judged by the slowest picture since an electrode was last moved.</b> A redraw after a voltage edit
-/// adds up fields the session holds and says nothing of what a solve costs, and a solve once started is
-/// not stopped: one begun by mistake on a large model would run beside the redraw the drop asks for.
+/// <b>Judged by the slowest picture since one was last solved in full.</b> A redraw after a voltage edit, or
+/// after an electrode is put back where it was, adds up fields the session holds and says nothing of what a
+/// solve costs, and a solve once started is not stopped: one begun by mistake on a large model would run
+/// beside the redraw the drop asks for.
 /// </para>
 /// </remarks>
 public sealed class MovePreview
@@ -42,9 +43,9 @@ public sealed class MovePreview
 
     /// <summary>Takes in how long a picture took.</summary>
     /// <param name="took">How long.</param>
-    /// <param name="moved">Whether an electrode had moved since the last one, so that this one was solved.</param>
-    public void Drew(TimeSpan took, bool moved) =>
-        _slowest = moved || _slowest is not { } before || took > before ? took : before;
+    /// <param name="solved">Whether it was a redraw that took no field from those the session holds.</param>
+    public void Drew(TimeSpan took, bool solved) =>
+        _slowest = solved || _slowest is not { } before || took > before ? took : before;
 
     /// <summary>Draws a session's model with an electrode moved, changing nothing.</summary>
     /// <param name="modelPath">The model document.</param>

@@ -765,6 +765,9 @@ public sealed class SceneView : OpenGlControlBase
         if (held && _camera is { } standing)
         {
             standing.Holding(_drawnCut);
+
+            // The camera has not moved, but the flights have, and the marks where they stopped are the overlays'.
+            FramingChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
 
