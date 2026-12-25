@@ -82,6 +82,34 @@ public sealed class SpaceChargeSofteningTests(ITestOutputHelper output) : IDispo
         Assert.DoesNotContain(Warnings(Model(0.5, 0.5, enough, (int)Population), "enough"), w => w.Code == "spacecharge.clumps");
     }
 
+    /// <summary>
+    /// A packet launched with no thermal motion, in no gas, has nothing to hold the clumping
+    /// against, and says that it was not judged; one whose trajectories are single ions has nothing to say.
+    /// </summary>
+    [Fact]
+    public void APacketWithNoThermalMotionSaysItsClumpingWasNotJudged()
+    {
+        var (init, _, _) = Run("init", _root);
+        Assert.Equal(0, init);
+
+        static string Cold(string model)
+        {
+            const string Warm = "\"temperature\": { \"value\": 300, \"unit\": \"K\" },";
+            Assert.Contains(Warm, model, StringComparison.Ordinal);
+            return model.Replace(Warm, string.Empty, StringComparison.Ordinal);
+        }
+
+        var many = Warnings(Cold(Model(0.5, 0.5, 20, 500_000)), "cold");
+        var said = Assert.Single(many, w => w.Code == "spacecharge.clumps-unjudged");
+        output.WriteLine($"[{said.Severity}] {said.Message}");
+
+        Assert.Equal("Provenance", said.Severity);
+        Assert.Contains("the charge of 2.5E+04 ions", said.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(many, w => w.Code == "spacecharge.clumps");
+        Assert.DoesNotContain(Warnings(Cold(Model(0.5, 0.5, 20, 20)), "single"), w => w.Code.StartsWith("spacecharge.clumps", StringComparison.Ordinal));
+        Assert.DoesNotContain(Warnings(Model(0.5, 0.5, 20, 500_000), "warm"), w => w.Code == "spacecharge.clumps-unjudged");
+    }
+
     private List<(string Code, string Severity, string Message)> Warnings(string modelJson, string tag)
     {
         var path = Path.Combine(_root, "models", $"{tag}.json");

@@ -10475,3 +10475,8 @@ Two findings from Stage 1 that bear on the spec:
   that hid half the shift. It was first blamed for a downward shift at 600,000 in the coarse linear trap, and a run made to test that gave none.
 
   `SpaceChargeSofteningTests`, `PushedSpeciesTests`; the study is hand-run, in no test: `tools/trap-space-charge`.
+
+- **`spacecharge.clumps` could be missed, four ways.** A review found them. The packet's species were ranked by charge squared, so one ion of twenty charges, which scatters as itself, answered for a species standing for two hundred each.
+  The temperature was the first species' whichever was judged. A run that changes transport mode never asked. And a cloud with no temperature, in no gas, was passed over in silence, where the comparison cannot be made at all.
+  Every species is now asked at its own temperature and the worst is said, a phased run says it once, and the last case has a code of its own, `spacecharge.clumps-unjudged`.
+  The study's own runs were not affected: one charge, one temperature, no change of mode.

@@ -842,6 +842,16 @@ public static class SequencedRun
                     + "Collisions, when present, are sampled once per macroparticle, not per represented ion",
                     WarningSeverity.Qualified));
             }
+
+            // Once for the run too, at the first phase it is true of.
+            if (alone is CoulombInteraction pairs)
+            {
+                warnings.AddRange(RunCommand.ClumpWarnings(
+                        states.Length, [(perTrajectory, species.ChargeSi, RunCommand.ThermalTemperatureK(model))], pairs.SofteningLengthSi)
+                    .Where(found => !warnings.Any(w => w.Code == found.Code))
+                    .Select(found => found with { Message = FormattableString.Invariant($"from phase {phaseIndex + 1}: {found.Message}") })
+                    .ToList());
+            }
         }
         else
         {
