@@ -49,7 +49,7 @@ def rows(folder, only_detected=False):
     table = []
     for ((key, ions, each), runs) in sorted(groups.items(), key=lambda g: (g[0][0], g[0][1], g[0][2])):
         for k, mass in enumerate(runs[0][0]["masses"]):
-            middles, widths, shares = [], [], collections.defaultdict(list)
+            middles, widths, seeds, shares = [], [], [], collections.defaultdict(list)
             for study, flown in runs:
                 events, cool = flown[k]["ensemble"]["events"], study["cool"]
                 held = [e for e in events if e["outcome"] == "MaximumFlightTimeReached"]
@@ -62,21 +62,22 @@ def rows(folder, only_detected=False):
                 if len(peak) >= 4:
                     low, middle, high = quartiles([(e["timeUs"] - cool) / study["rate"] - study.get("below", study["half"]) + study.get("middle", 524.8) - mass for e in peak])
                     middles.append(middle)
+                    seeds.append((study["seed"], study.get("begin", 0)))
                     widths.append(high - low)
             said = {w["code"]: w["message"] for w in runs[0][1][0]["flightTime"]["warnings"]}
             softening = re.search(r"below ([0-9.]+) mm", said.get("spacecharge.softening", ""))
-            table.append({"key": key, "ions": ions, "each": each, "mass": mass, "runs": len(runs), "middles": middles, "widths": widths,
+            table.append({"key": key, "ions": ions, "each": each, "mass": mass, "runs": len(runs), "middles": middles, "widths": widths, "seeds": seeds,
                           "shares": shares, "clumps": "spacecharge.clumps" in said,
                           "softening": float(softening[1]) if softening else float("nan")})
 
     for row in table:
-        # Every control of the same trap, launch and scan: with no push the trajectories do not know how many they are.
-        control = [m for other in table if other["key"] == row["key"] and other["mass"] == row["mass"] and other["ions"] == 0
-                   for m in other["middles"]]
+        # Against the control that began its scan at the same place: where a scan begins moves a peak further than the push does.
+        control = {s: m for other in table if other["key"] == row["key"] and other["mass"] == row["mass"] and other["ions"] == 0
+                   for s, m in zip(other["seeds"], other["middles"])}
+        moved = [m - control[s] for s, m in zip(row["seeds"], row["middles"]) if s in control]
         shift = (float("nan"),) * 2
-        if row["ions"] and row["middles"] and len(control) > 1:
-            (a, da), (b, db) = mean_se(row["middles"]), mean_se(control)
-            shift = a - b, (da ** 2 + db ** 2) ** 0.5
+        if row["ions"] and len(moved) > 1:
+            shift = mean_se(moved)
         width = mean_se(row["widths"]) if row["widths"] else (float("nan"),) * 2
         found = mean_se(row["shares"]["detected"])
         yield dict(zip(COLUMNS, (

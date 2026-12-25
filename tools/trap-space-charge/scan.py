@@ -3,7 +3,7 @@
     python scan.py <einzel executable> <project folder> <lcq|linear|stellar> <ions in the trap> <trajectories a species> <seed>
                    [launch=<mm>] [cool=<us>] [ms-per-da=<ms>] [half=<Da>] [heavy=<share>] [cells=<across r0, linear>] [helium=<times>]
                    [sigma=<square angstroms>] [falloff=<power of the speed the cross-section falls with>] [excite=<V, linear>]
-                   [natural=1] [endcap=<mm, lcq>] [length=<mm, linear and stellar>]
+                   [natural=1] [endcap=<mm, lcq>] [length=<mm, linear and stellar>] [begin=<Da>]
 
 The ions are half of each mass, cooled in the template's helium and then scanned out as one packet
 ("spaceCharge": "direct"). Zero ions in the trap is the same packet with no push, the control every shift is taken
@@ -15,9 +15,13 @@ Schwartz, Senko and Syka (2002) scanned. endcap is the template's endcapShapeRad
 stellar is that instrument's own trap with m/z 322 and its isotope at 323, 80 / 20 percent; heavy= adds a share at m/z 622, which stays in.
 length is the standard deviation of the cloud along the axis of either linear trap.
 
+begin starts the scan that much further below the peak. The ions leave in bursts whose timing depends on where the scan started, and that alone
+moves a peak by 0.1 to 0.3 Da: a shift read from one start is not a shift. So the seed sets it, an eighth of a dalton a seed, and
+pool.py takes each run's shift from the control with the same seed. Run seeds in eights.
+
 launch is the standard deviation across the cloud as it starts. It sets how near two trajectories may come before the
 push is softened, and helium has the cloud at its own size within the cooling time whatever it was, so the linear trap
-starts at 0.01 mm. Keep the softening within the cooled cloud (0.03 mm across in the linear trap; 0.04 along the LCQ's axis, 0.09
+starts at 0.005 mm. Keep the softening within the cooled cloud (0.03 mm across in the linear trap; 0.04 along the LCQ's axis, 0.09
 across it) and spacecharge.clumps unsaid.
 
 Writes <project folder>/out/<name>.json, which pool.py reads.
@@ -46,7 +50,8 @@ falloff = float(extra.pop("falloff", 0))
 natural = bool(int(extra.pop("natural", 0)))
 endcap = float(extra.pop("endcap", 7.07))
 axial = float(extra.pop("length", 6))
-launch = float(extra.pop("launch", {"linear": 0.01, "stellar": 0.03}.get(trap, 0.08)))
+begin = float(extra.pop("begin", (seed - 1) % 8 / 8))
+launch = float(extra.pop("launch", 0.08 if trap == "lcq" else 0.005))
 if extra or trap not in ("lcq", "linear", "stellar") or (natural and heavy) or (endcap != 7.07 and trap != "lcq"):
     sys.exit(__doc__)
 
@@ -57,6 +62,7 @@ values = model["parameters"]
 MIDDLE = 322.5 if trap == "stellar" else 524.8
 # The linear trap begins further down: its resonance is wide enough to take ions 3 Da above the start as the scan opens.
 below = half + (4.5 if trap == "linear" else 6.5 + 0.02 * seed if trap == "stellar" else 0)
+below += begin
 length = (below + half) * rate
 
 if trap == "lcq":
@@ -122,8 +128,8 @@ model["species"] = [
 
 name = f"{trap}-n{ions}-t{each}-s{seed}" + (f"-heavy{heavy:g}" if heavy else "") + ("-natural" if natural else "")
 name += "".join(f"-{k}{v:g}" for k, v, usual in (
-    ("launch", launch, 0.01 if trap == "linear" else 0.08), ("cool", cool, 500), ("rate", rate, 180), ("half", half, 3.5),
-    ("cells", cells, 128), ("helium", helium, 1), ("sigma", area, 0), ("falloff", falloff, 0), ("excite", excite, 13.5), ("endcap", endcap, 7.07), ("length", axial, 6)) if v != usual)
+    ("launch", launch, 0.08 if trap == "lcq" else 0.005), ("cool", cool, 500), ("rate", rate, 180), ("half", half, 3.5),
+    ("cells", cells, 128), ("helium", helium, 1), ("sigma", area, 0), ("falloff", falloff, 0), ("excite", excite, 13.5), ("endcap", endcap, 7.07), ("length", axial, 6), ("begin", begin, 0)) if v != usual)
 model["name"] = name
 (project / "models").mkdir(parents=True, exist_ok=True)
 (project / "out").mkdir(exist_ok=True)
@@ -140,7 +146,7 @@ except (ValueError, KeyError):
     sys.exit(f"{name}: no result\n{run.stdout[-1500:]}{run.stderr[-1500:]}")
 
 result["study"] = {"trap": trap, "ions": ions, "each": each, "seed": seed, "heavy": heavy, "launch": launch,
-                   "cool": cool, "rate": rate, "half": half, "below": below, "middle": MIDDLE, "cells": cells, "helium": helium, "sigma": area, "falloff": falloff, "excite": excite, "natural": natural, "endcap": endcap, "axial": axial, "masses": list(shares)}
+                   "cool": cool, "rate": rate, "half": half, "below": below, "middle": MIDDLE, "cells": cells, "helium": helium, "sigma": area, "falloff": falloff, "excite": excite, "natural": natural, "endcap": endcap, "axial": axial, "begin": begin, "masses": list(shares)}
 (project / "out" / f"{name}.json").write_text(json.dumps(result), encoding="utf-8")
 said = {w["code"]: w["severity"] for w in flown[0]["flightTime"]["warnings"] if w["code"].startswith("spacecharge.")}
 print(f"{name}: {time.time() - began:.0f} s, {said}")

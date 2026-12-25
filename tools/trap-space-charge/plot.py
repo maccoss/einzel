@@ -14,7 +14,7 @@ if len(sys.argv) != 3:
 INK, SOFT, GRID = "#191919", "#666666", "#e4e4e4"
 COLOR = {"lcq": "#257de0", "linear": "#f47230"}
 NAME = {"lcq": "LCQ (3-D trap)", "linear": "Linear trap"}
-USUAL = {"lcq": 0.08, "linear": 0.01}
+USUAL = {"lcq": 0.08, "linear": 0.005}
 best = {}
 for r in csv.DictReader(open(sys.argv[1], encoding="utf-8")):
     trap, ions, mass = r["trap"], int(r["ions"]), float(r["mass"])
@@ -60,8 +60,8 @@ def series(x, y, points, color, hollow=False):
         out.append(f'<circle cx="{x(n):.1f}" cy="{y(v):.1f}" r="4.5" fill="{"#ffffff" if hollow else color}" stroke="{color if hollow else "#ffffff"}" stroke-width="2"/>')
 
 
-text(20, 26, "m/z 524.3 shifts by 10,000 ions in the LCQ, half as far by 100,000 in the linear trap", weight="bold", size=16)
-text(20, 45, "Half the ions m/z 524.3 and half 525.3, each trap at its own normal scan, in helium. Bars are one standard error over 12 runs.", fill=SOFT)
+text(20, 26, "m/z 524.3 shifts by 10,000 ions in the LCQ, and is not seen to by 100,000 in the linear trap", weight="bold", size=16)
+text(20, 45, "Half the ions m/z 524.3 and half 525.3, each trap at its own normal scan, in helium. Bars are one standard error over 8 runs.", fill=SOFT)
 for k, trap in enumerate(("lcq", "linear")):
     x, y = panel(k, NAME[trap], -0.3, 0.3, (-0.2, -0.1, 0, 0.1, 0.2), lambda t: f"{t:+.1f}" if t else "0", "peak moves, Da")
     for mass, hollow in ((524.3, False), (525.3, True)):

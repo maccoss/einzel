@@ -10464,7 +10464,7 @@ Two findings from Stage 1 that bear on the spec:
 
 - **Space charge in the LCQ's trap and in the linear trap, side by side.** Two isotopes in one packet, scanned out of each at its own normal rate, at
   the loads the instruments are run at. The LCQ's m/z 524.3 is unmoved at 1,000 ions, 0.047 ± 0.015 Da high at 3,000 and 0.108 ± 0.015 at 10,000. The linear trap's is unmoved at
-  10,000 and 0.057 ± 0.020 low at 100,000: per ion 19 ± 7 times less, where the 2002 paper prints 20, and in the paper's direction, which no earlier run in helium here had shown.
+  10,000 and 0.057 ± 0.020 low at 100,000: per ion 19 ± 7 times less, where the 2002 paper prints 20, and in the paper's direction, which no earlier run in helium here had shown. (Withdrawn below for the linear trap: every scan had begun at one place.)
 
   **The first answer was wrong, and a person who had run both instruments saw it.** It said the linear trap detected no more ions than the LCQ and showed no
   shift at 200,000. The linear trap has two detectors and the LCQ one, so its share should be about double. The volume template's cell is 0.5 mm and the slit
@@ -10507,3 +10507,11 @@ Two findings from Stage 1 that bear on the spec:
 - **The Stellar model does not show the space-charge shift a Stellar does.** An overfilled instrument's m/z 322 peak was measured 1.27 Da higher at 11 times its target than at the target, and three times as wide. The model's
   moves 0.00 ± 0.01 Da at 110,000 ions, and nothing upward appears at ten times that. The scan rate, the excitation, heavier ions left behind, the softening and the cloud's length were each varied, and none of them is the reason.
   It is recorded as a miss with its cause unknown. `tools/trap-space-charge/scan.py` takes `stellar` and `length=`. `docs/device-templates.md`, "A Stellar's peaks move with load, and the model's do not".
+
+- **The linear trap's space-charge shift is withdrawn: it was where the scans began.** Every run of the study had begun its scan at one place, and the ions leave in bursts whose timing depends on that place, by 0.1 to 0.3 Da. Begun from eight places, with each run
+  set against the one with no push that began there, 100,000 ions move the linear trap's m/z 524.3 by +0.015 ± 0.032 Da and 525.3 by +0.004 ± 0.028, where the study had said -0.057 ± 0.020 and +0.192 ± 0.029. The LCQ's shift stays: +0.073 ± 0.022 at 3,000 and
+  +0.139 ± 0.020 at 10,000. So the two traps do not go opposite ways, "19 times" becomes at least about 12, and the LCQ is unlike the 2002 paper in direction. The Stellar's 322 peak still does not move, -0.003 ± 0.015 at 33 kDa/s and +0.028 ± 0.036 at 67.
+
+  **What found it was a check meant for something else.** The Stellar's scan was run with the RF 0.39 percent low, which should move every peak by 1.27 Da. They moved by 0.84 to 1.99.
+
+  The seed now sets where `scan.py` begins (`begin=`), `pool.py` pairs each run with its control, and the figure is redrawn. The runs with m/z 800 left in the LCQ, at 200,000 ions, with MRFA's isotopes, and the older "Two masses in the trap" were not made again and began at one place.

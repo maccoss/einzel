@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#191919">
 <title>Peak position and detected ions against the number of ions in an LCQ's trap and in a linear trap</title>
 <rect width="960" height="400" fill="#ffffff"/>
-<text x="20.0" y="26.0" text-anchor="start" fill="#191919" font-size="16" font-weight="bold">m/z 524.3 shifts by 10,000 ions in the LCQ, half as far by 100,000 in the linear trap</text>
-<text x="20.0" y="45.0" text-anchor="start" fill="#666666" font-size="12" font-weight="normal">Half the ions m/z 524.3 and half 525.3, each trap at its own normal scan, in helium. Bars are one standard error over 12 runs.</text>
+<text x="20.0" y="26.0" text-anchor="start" fill="#191919" font-size="16" font-weight="bold">m/z 524.3 shifts by 10,000 ions in the LCQ, and is not seen to by 100,000 in the linear trap</text>
+<text x="20.0" y="45.0" text-anchor="start" fill="#666666" font-size="12" font-weight="normal">Half the ions m/z 524.3 and half 525.3, each trap at its own normal scan, in helium. Bars are one standard error over 8 runs.</text>
 <text x="70.0" y="70.0" text-anchor="start" fill="#191919" font-size="13" font-weight="bold">LCQ (3-D trap)</text>
 <line x1="70" x2="300" y1="290.3" y2="290.3" stroke="#e4e4e4" stroke-width="1"/>
 <text x="63.0" y="294.3" text-anchor="end" fill="#666666" font-size="12" font-weight="normal">-0.2</text>
@@ -22,24 +22,24 @@
 <text x="288.0" y="348.0" text-anchor="middle" fill="#666666" font-size="11" font-weight="normal">100k</text>
 <text x="185.0" y="368.0" text-anchor="middle" fill="#666666" font-size="12" font-weight="normal">ions in the trap</text>
 <text x="20.0" y="211.0" text-anchor="middle" fill="#666666" font-size="12" font-weight="normal" transform="rotate(-90 20 211.0)">peak moves, Da</text>
-<polyline fill="none" stroke="#257de0" stroke-width="2" points="82.0,210.7 124.7,204.1 163.7,192.5 206.3,168.0"/>
-<line x1="82.0" x2="82.0" y1="216.9" y2="204.6" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="82.0" cy="210.7" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
-<line x1="124.7" x2="124.7" y1="210.0" y2="198.2" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="124.7" cy="204.1" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
-<line x1="163.7" x2="163.7" y1="198.5" y2="186.4" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="163.7" cy="192.5" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
-<line x1="206.3" x2="206.3" y1="174.1" y2="161.9" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="206.3" cy="168.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
-<polyline fill="none" stroke="#257de0" stroke-width="2" stroke-dasharray='5 4' points="82.0,203.5 124.7,202.7 163.7,207.6 206.3,203.0"/>
-<line x1="82.0" x2="82.0" y1="208.2" y2="198.7" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="82.0" cy="203.5" r="4.5" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
-<line x1="124.7" x2="124.7" y1="206.5" y2="198.9" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="124.7" cy="202.7" r="4.5" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
-<line x1="163.7" x2="163.7" y1="211.4" y2="203.8" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="163.7" cy="207.6" r="4.5" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
-<line x1="206.3" x2="206.3" y1="207.5" y2="198.5" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="206.3" cy="203.0" r="4.5" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<polyline fill="none" stroke="#257de0" stroke-width="2" points="82.0,205.2 124.7,196.0 163.7,182.1 206.3,155.9"/>
+<line x1="82.0" x2="82.0" y1="212.5" y2="197.8" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="82.0" cy="205.2" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<line x1="124.7" x2="124.7" y1="205.8" y2="186.2" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="124.7" cy="196.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<line x1="163.7" x2="163.7" y1="190.9" y2="173.2" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="163.7" cy="182.1" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<line x1="206.3" x2="206.3" y1="163.8" y2="148.1" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="206.3" cy="155.9" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<polyline fill="none" stroke="#257de0" stroke-width="2" stroke-dasharray='5 4' points="82.0,207.1 124.7,207.4 163.7,203.7 206.3,202.7"/>
+<line x1="82.0" x2="82.0" y1="214.5" y2="199.7" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="82.0" cy="207.1" r="4.5" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<line x1="124.7" x2="124.7" y1="212.6" y2="202.2" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="124.7" cy="207.4" r="4.5" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<line x1="163.7" x2="163.7" y1="209.5" y2="197.9" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="163.7" cy="203.7" r="4.5" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<line x1="206.3" x2="206.3" y1="207.9" y2="197.4" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="206.3" cy="202.7" r="4.5" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
 <circle cx="84" cy="320" r="4.5" fill="#257de0" stroke="#257de0" stroke-width="2"/>
 <text x="94.0" y="324.0" text-anchor="start" fill="#666666" font-size="12" font-weight="normal">m/z 524.3</text>
 <circle cx="184" cy="320" r="4.5" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
@@ -63,20 +63,20 @@
 <text x="593.0" y="348.0" text-anchor="middle" fill="#666666" font-size="11" font-weight="normal">100k</text>
 <text x="490.0" y="368.0" text-anchor="middle" fill="#666666" font-size="12" font-weight="normal">ions in the trap</text>
 <text x="325.0" y="211.0" text-anchor="middle" fill="#666666" font-size="12" font-weight="normal" transform="rotate(-90 325 211.0)">peak moves, Da</text>
-<polyline fill="none" stroke="#f47230" stroke-width="2" points="511.3,211.4 550.3,221.8 593.0,233.7"/>
-<line x1="511.3" x2="511.3" y1="217.5" y2="205.3" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="511.3" cy="211.4" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
-<line x1="550.3" x2="550.3" y1="230.2" y2="213.4" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="550.3" cy="221.8" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
-<line x1="593.0" x2="593.0" y1="241.7" y2="225.6" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="593.0" cy="233.7" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
-<polyline fill="none" stroke="#f47230" stroke-width="2" stroke-dasharray='5 4' points="511.3,172.0 550.3,158.7 593.0,134.9"/>
-<line x1="511.3" x2="511.3" y1="190.8" y2="153.2" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="511.3" cy="172.0" r="4.5" fill="#ffffff" stroke="#f47230" stroke-width="2"/>
-<line x1="550.3" x2="550.3" y1="177.2" y2="140.1" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="550.3" cy="158.7" r="4.5" fill="#ffffff" stroke="#f47230" stroke-width="2"/>
-<line x1="593.0" x2="593.0" y1="146.5" y2="123.4" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="593.0" cy="134.9" r="4.5" fill="#ffffff" stroke="#f47230" stroke-width="2"/>
+<polyline fill="none" stroke="#f47230" stroke-width="2" points="511.3,209.0 550.3,221.9 593.0,205.0"/>
+<line x1="511.3" x2="511.3" y1="222.0" y2="196.0" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="511.3" cy="209.0" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<line x1="550.3" x2="550.3" y1="228.8" y2="214.9" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="550.3" cy="221.9" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<line x1="593.0" x2="593.0" y1="217.9" y2="192.2" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="593.0" cy="205.0" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<polyline fill="none" stroke="#f47230" stroke-width="2" stroke-dasharray='5 4' points="511.3,230.5 550.3,228.1 593.0,209.5"/>
+<line x1="511.3" x2="511.3" y1="241.4" y2="219.6" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="511.3" cy="230.5" r="4.5" fill="#ffffff" stroke="#f47230" stroke-width="2"/>
+<line x1="550.3" x2="550.3" y1="236.5" y2="219.8" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="550.3" cy="228.1" r="4.5" fill="#ffffff" stroke="#f47230" stroke-width="2"/>
+<line x1="593.0" x2="593.0" y1="220.5" y2="198.5" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="593.0" cy="209.5" r="4.5" fill="#ffffff" stroke="#f47230" stroke-width="2"/>
 <circle cx="389" cy="320" r="4.5" fill="#f47230" stroke="#f47230" stroke-width="2"/>
 <text x="399.0" y="324.0" text-anchor="start" fill="#666666" font-size="12" font-weight="normal">m/z 524.3</text>
 <circle cx="489" cy="320" r="4.5" fill="#ffffff" stroke="#f47230" stroke-width="2"/>
@@ -98,25 +98,25 @@
 <text x="878.0" y="348.0" text-anchor="middle" fill="#666666" font-size="11" font-weight="normal">100k</text>
 <text x="795.0" y="368.0" text-anchor="middle" fill="#666666" font-size="12" font-weight="normal">ions in the trap</text>
 <text x="650.0" y="211.0" text-anchor="middle" fill="#666666" font-size="12" font-weight="normal" transform="rotate(-90 650 211.0)">share of all ions, both masses</text>
-<line x1="700" x2="709" y1="225.2" y2="225.2" stroke="#257de0" stroke-width="3"/>
-<polyline fill="none" stroke="#257de0" stroke-width="2" points="712.0,226.6 746.4,228.3 777.8,224.6 812.2,225.5"/>
-<line x1="712.0" x2="712.0" y1="229.3" y2="223.8" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="712.0" cy="226.6" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
-<line x1="746.4" x2="746.4" y1="231.9" y2="224.8" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="746.4" cy="228.3" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
-<line x1="777.8" x2="777.8" y1="228.5" y2="220.8" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="777.8" cy="224.6" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
-<line x1="812.2" x2="812.2" y1="228.8" y2="222.2" stroke="#257de0" stroke-width="1.5"/>
-<circle cx="812.2" cy="225.5" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
-<text x="712.0" y="247.5" text-anchor="start" fill="#191919" font-size="12" font-weight="normal">LCQ, one detector</text>
+<line x1="700" x2="709" y1="224.6" y2="224.6" stroke="#257de0" stroke-width="3"/>
+<polyline fill="none" stroke="#257de0" stroke-width="2" points="712.0,225.3 746.4,223.1 777.8,226.2 812.2,224.9"/>
+<line x1="712.0" x2="712.0" y1="228.1" y2="222.5" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="712.0" cy="225.3" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<line x1="746.4" x2="746.4" y1="225.8" y2="220.3" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="746.4" cy="223.1" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<line x1="777.8" x2="777.8" y1="231.4" y2="220.9" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="777.8" cy="226.2" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<line x1="812.2" x2="812.2" y1="227.8" y2="221.9" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="812.2" cy="224.9" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="712.0" y="246.9" text-anchor="start" fill="#191919" font-size="12" font-weight="normal">LCQ, one detector</text>
 <line x1="700" x2="709" y1="140.1" y2="140.1" stroke="#f47230" stroke-width="3"/>
-<polyline fill="none" stroke="#f47230" stroke-width="2" points="812.2,134.8 843.6,140.1 878.0,143.7"/>
-<line x1="812.2" x2="812.2" y1="138.1" y2="131.4" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="812.2" cy="134.8" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
-<line x1="843.6" x2="843.6" y1="144.5" y2="135.7" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="843.6" cy="140.1" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
-<line x1="878.0" x2="878.0" y1="147.1" y2="140.3" stroke="#f47230" stroke-width="1.5"/>
-<circle cx="878.0" cy="143.7" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
-<text x="772.2" y="165.7" text-anchor="start" fill="#191919" font-size="12" font-weight="normal">Linear, two</text>
+<polyline fill="none" stroke="#f47230" stroke-width="2" points="812.2,135.8 843.6,144.7 878.0,140.4"/>
+<line x1="812.2" x2="812.2" y1="140.3" y2="131.2" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="812.2" cy="135.8" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<line x1="843.6" x2="843.6" y1="146.9" y2="142.5" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="843.6" cy="144.7" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<line x1="878.0" x2="878.0" y1="143.4" y2="137.4" stroke="#f47230" stroke-width="1.5"/>
+<circle cx="878.0" cy="140.4" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="772.2" y="162.4" text-anchor="start" fill="#191919" font-size="12" font-weight="normal">Linear, two</text>
 <text x="700.0" y="386.0" text-anchor="start" fill="#666666" font-size="11" font-weight="normal">marks at the left edge: no push</text>
 </svg>
