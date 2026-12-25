@@ -176,7 +176,7 @@ the manifest's `solverBehaviorVersion`, result keys (`normalizedEmittanceMmMrad`
 codes (`optimizer.*`, `spacecharge.modeled`), figures of merit (`normalizedEmittance`),
 template and example names (`traveling-wave-guide`, `thermalization`), every template's own
 parameter and electrode names, and the public API (`Optimizer`, `SolverBehaviorVersion`).
-The model schema is 0.35.
+The model schema is 0.36.
 
 **What still reads**, held by `LegacySpellingTests`: a model that declares a schema version
 before 0.33 may use the old keys, and reads to the same document; a stored manifest, a
@@ -2716,7 +2716,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-five device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the traveling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-five templates have cost thirty-three schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-five device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the traveling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-five templates have cost thirty-four schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -4070,6 +4070,13 @@ species' flight time, 60-ion cloud and crossings file identical to the run of th
 alone. Every single-ion consumer refuses such a model by name. **Not done**: species that
 act on one another as trajectories; pictures, a preview and figures of merit of a mixture;
 one combined spectrum file; the mesh companion is solved once a species.
+**A cross section may fall with the speed of the meeting (2026-12-24, schema 0.36).**
+`gas.crossSectionSpeedExponent`, the variable hard sphere, normalized so that the declared
+cross section stays the one a mobility gives; left out, runs are what they were to the last bit.
+Evidence, `CrossSectionSpeedTests`: collision count within 0.4 percent of the integral, 0.989 of
+(3/2)kT, drift 1.026 +/- 0.020 of Mason-Schamp. Tried on the LCQ and the linear trap: neither the
+share detected nor the width moves, so the templates stay rigid (`docs/device-templates.md`, "Is
+the helium what loses the ions"). **Not modeled**: energy into the ion, so no fragmentation.
 **A run may start from the ions another recorded (2026-12-22, schema 0.35).** `source.recorded`
 names a crossings table, a plane in it, and how it is moved and turned; each ion starts in its
 recorded state at its recorded time, so two instruments are two models flown one after the

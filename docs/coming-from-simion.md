@@ -270,7 +270,8 @@ Einzel's trajectory mode has two event-driven collision models, set in
 `transport.gas`:
 
 - `hardSphere`: elastic collisions off a declared cross-section, for residual gas
-  up to about 1e-5 mbar.
+  up to about 1e-5 mbar. The cross-section can be made to fall with the speed of the
+  collision (`crossSectionSpeedExponent`), as a molecule's does.
 - `langevin`: polarization capture from a declared polarizability, up to about
   1e-2 mbar.
 

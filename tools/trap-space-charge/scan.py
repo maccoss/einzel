@@ -2,6 +2,7 @@
 
     python scan.py <einzel executable> <project folder> <lcq|linear> <ions in the trap> <trajectories a species> <seed>
                    [launch=<mm>] [cool=<us>] [ms-per-da=<ms>] [half=<Da>] [heavy=<share>] [cells=<across r0, linear>] [helium=<times>]
+                   [sigma=<square angstroms>] [falloff=<power of the speed the cross-section falls with>] [excite=<V, linear>]
 
 The ions are half of each mass, cooled in the template's helium and then scanned out as one packet
 ("spaceCharge": "direct"). Zero ions in the trap is the same packet with no push, the control every shift is taken
@@ -32,6 +33,9 @@ half = float(extra.pop("half", 3.5))
 heavy = float(extra.pop("heavy", 0))
 cells = int(extra.pop("cells", 128))
 helium = float(extra.pop("helium", 1))
+area = float(extra.pop("sigma", 0))
+excite = float(extra.pop("excite", 13.5))
+falloff = float(extra.pop("falloff", 0))
 launch = float(extra.pop("launch", 0.01 if trap == "linear" else 0.08))
 if extra or trap not in ("lcq", "linear"):
     sys.exit(__doc__)
@@ -64,7 +68,7 @@ else:
     model["sequence"] = [
         {"name": "cool", "duration": {"value": cool, "unit": "us"}},
         {"name": "scan", "duration": {"value": length, "unit": "us"},
-         "set": {"exciteAmplitude": {"value": 13.5, "unit": "V"}},
+         "set": {"exciteAmplitude": {"value": excite, "unit": "V"}},
          "ramp": {"rfAmplitude": {"value": middle + half * volts, "unit": "V"}}}]
     model["source"]["direction"] = {"value": [0, 0, 1]}
     # The end sections, as a well along z: 6 mm standard deviation at 300 K, the length the volume template's cooled
@@ -83,6 +87,11 @@ else:
 
 model["source"]["cloud"].update(ions=each, seed=seed)
 model["transport"]["gas"]["seed"] = 1000 + seed
+if area:
+    model["transport"]["gas"]["crossSection"] = {"value": area, "unit": "Å^2"}
+if falloff:
+    model["transport"]["gas"]["crossSectionSpeedExponent"] = {"value": falloff, "unit": "1"}
+    model["schemaVersion"] = "0.36"
 model["transport"]["maximumFlightTime"] = {"value": cool + length, "unit": "us"}
 model["transport"]["spaceCharge"] = "direct"
 model.pop("ion")
@@ -95,7 +104,7 @@ model["species"] = [
 name = f"{trap}-n{ions}-t{each}-s{seed}" + (f"-heavy{heavy:g}" if heavy else "")
 name += "".join(f"-{k}{v:g}" for k, v, usual in (
     ("launch", launch, 0.01 if trap == "linear" else 0.08), ("cool", cool, 500), ("rate", rate, 180), ("half", half, 3.5),
-    ("cells", cells, 128), ("helium", helium, 1)) if v != usual)
+    ("cells", cells, 128), ("helium", helium, 1), ("sigma", area, 0), ("falloff", falloff, 0), ("excite", excite, 13.5)) if v != usual)
 model["name"] = name
 (project / "models").mkdir(parents=True, exist_ok=True)
 (project / "out").mkdir(exist_ok=True)
@@ -112,7 +121,7 @@ except (ValueError, KeyError):
     sys.exit(f"{name}: no result\n{run.stdout[-1500:]}{run.stderr[-1500:]}")
 
 result["study"] = {"trap": trap, "ions": ions, "each": each, "seed": seed, "heavy": heavy, "launch": launch,
-                   "cool": cool, "rate": rate, "half": half, "below": below, "cells": cells, "helium": helium, "masses": list(shares)}
+                   "cool": cool, "rate": rate, "half": half, "below": below, "cells": cells, "helium": helium, "sigma": area, "falloff": falloff, "excite": excite, "masses": list(shares)}
 (project / "out" / f"{name}.json").write_text(json.dumps(result), encoding="utf-8")
 said = {w["code"]: w["severity"] for w in flown[0]["flightTime"]["warnings"] if w["code"].startswith("spacecharge.")}
 print(f"{name}: {time.time() - began:.0f} s, {said}")

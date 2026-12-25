@@ -2788,6 +2788,18 @@ quarter of the LCQ's. Below 2 V the LCQ's peak widens to 0.22 Da at 1 V; the mod
 leaving at 1.5 V in the 4 Da scanned and none at 1. Why the model is too wide in the middle is not established. Neither the cross-section nor the helium
 pressure is the reason, by the two columns; the guessed endcap shape is untried.
 
+**Nor is it the helium being a rigid sphere.** The same sets at 85 square angstroms, with a cross section that falls with speed
+([Pressure](pressure.md), "A cross section that falls with speed"):
+
+| resonance voltage | LCQ | rigid | power 0.24 | power 0.385 |
+| --- | --- | --- | --- | --- |
+| 2.0 V | 0.135 Da | 0.14 +/- 0.01 | 0.14 +/- 0.01 | 0.13 +/- 0.01 |
+| 3.0 | 0.15 | 0.26 +/- 0.02 | 0.23 +/- 0.03 | 0.30 +/- 0.02 |
+| 4.5 | 0.20 | 0.33 +/- 0.04 | 0.31 +/- 0.02 | 0.30 +/- 0.01 |
+| 6.5 | 0.31 | 0.38 +/- 0.03 | 0.34 +/- 0.06 | 0.39 +/- 0.01 |
+
+Set against set over all sixteen, the width changes by -0.020 +/- 0.021 Da at 0.24 and by +0.002 +/- 0.013 at 0.385.
+
 His figure does not say how the voltage is measured. The model's is zero to peak from one endcap to the other, which is
 the same number as peak to peak on each.
 
@@ -2842,10 +2854,10 @@ at 10,000 and widens by 30,000.
 
 **The linear trap detects 1.8 times the LCQ's share.** Two thirds of the LCQ's ions leave by its holes, half of them by the entrance, where nothing counts them. The linear trap
 has a detector at each slit and loses only to the metal beside them. **Helium is most of what it still loses**: at a twentieth of the pressure it detects 73 ± 2
-percent, 2.4 times the LCQ's, and its 524.3 peak narrows from 0.53 to 0.16 Da. Whether the helium here scatters more than an instrument's
-is not established; the template's 150 square angstroms, scattering equally every way, is an estimate.
+percent, 2.4 times the LCQ's, and its 524.3 peak narrows from 0.53 to 0.16 Da. The next section asks whether the helium
+here scatters too much.
 
-**The volume template cannot answer this.** `linear-ion-trap-3d` has a 0.5 mm cell and the slit is 0.25 mm high. It detected 32 percent, no more than the LCQ, with a peak
+**The volume template cannot answer this one.** `linear-ion-trap-3d` has a 0.5 mm cell and the slit is 0.25 mm high. It detected 32 percent, no more than the LCQ, with a peak
 half as wide again, and showed no shift at 200,000 ions; those runs were made first and were wrong. The runs above are `linear-ion-trap`, the
 cross-section, at 128 cells across the inscribed radius, eight to the slit, with a well along the axis that gives the cloud the length the end sections would: 6 mm, one standard deviation.
 
@@ -3032,6 +3044,30 @@ amplitude at zero:
 
 Bounded against unbounded, which is what confinement means. Three earlier versions of that
 assertion compared the wrong pair of quantities and are written up in `docs/lessons.md`.
+
+### Is the helium what loses the ions, and is it too strong
+
+A molecule is a smaller target the faster the helium meets it, and an ion on its way out meets it at up to 10 km/s. The template's rigid sphere of 150 square angstroms
+keeps its size, so at ejection it takes up to four tenths more from the ion than a floppy one would ([Pressure](pressure.md), "A cross section that falls with speed"). The linear trap, with no push between ions, flown
+both ways from the same starts, eight runs a cell of 48 ions of each of m/z 524.3 and 525.3; the share detected, both masses together:
+
+| helium | rigid | power 0.24 | power 0.385 | power 0.385, half the resonance voltage |
+| --- | --- | --- | --- | --- |
+| 6.7e-3 mbar | 49.7 ± 1.1 % | 53.4 ± 1.4 | 53.3 ± 1.8 | 52.7 ± 1.3 |
+| 4.0e-3 mbar | 57.0 ± 1.2 | 52.9 ± 1.6 | 57.4 ± 1.5 | 56.2 ± 1.3 |
+| 5.3e-4 mbar | 70.1 ± 1.5 | 72.1 ± 1.7 | 67.7 ± 1.1 | 72.9 ± 1.4 |
+
+**Too strong, and that is not where the ions go.** Of the nine differences from rigid, taken start by start, six are up and three down, and the largest is 2.3 of its standard errors. The pressure series says why: from 4.0e-3 to 2.0e-3 mbar the share
+stays at 57 to 58 percent, so making the helium weaker by half changes nothing, whichever way it is made weaker. It takes a pressure several times lower: 64.5 ± 1.9 percent at 1.4e-3 mbar and 70 at 8e-4. The LCQ says the same: 31.0 ± 1.4 and 31.3 ± 2.4 percent of the two masses
+rigid, 35.2 ± 2.7 and 33.6 ± 1.6 at a power of 0.385, and widths that do not move.
+
+**So the templates keep the rigid sphere.** The power is there for whoever has a cross section measured at two speeds.
+
+**What a second, thinner cell is worth shows in the same runs.** Halving the resonance voltage from 13.5 V, at a power of 0.385, takes the middle half of the peak
+from 0.84 and 0.88 Da to 0.29 and 0.24 at 4.0e-3 mbar, and from 0.25 and 0.10 to 0.15 and 0.13 at 5.3e-4, with no ions lost for it. The thin cell then has peaks half as wide and
+detects 73 percent against 56. The thick cell has its own use: an ion's energy falls by a factor of e in 152 µs at 6.7e-3 mbar and in 1,901 at 5.3e-4. Those are the two halves of the Velos and the Stellar.
+
+`tools/trap-space-charge/scan.py` with `falloff=`, `helium=` and `excite=` makes any of these. **Not answered**: how many ions fragment, since no energy goes into one here.
 
 ### The slot runs the length of the arc
 

@@ -10480,3 +10480,20 @@ Two findings from Stage 1 that bear on the spec:
   The temperature was the first species' whichever was judged. A run that changes transport mode never asked. And a cloud with no temperature, in no gas, was passed over in silence, where the comparison cannot be made at all.
   Every species is now asked at its own temperature and the worst is said, a phased run says it once, and the last case has a code of its own, `spacecharge.clumps-unjudged`.
   The study's own runs were not affected: one charge, one temperature, no change of mode.
+
+- **Helium that is met more weakly at speed, and it was not what was wrong with the traps.** Schema 0.36 adds `gas.crossSectionSpeedExponent`. The question was whether the rigid helium here scatters ions too strongly at ejection, which would explain both
+  the linear trap's losses and the LCQ's wide peaks. It does scatter too strongly: helium flown atom by atom at a floppy 524 Da molecule takes two thirds of the forward momentum at 10 km/s that it does in a drift tube, and half the sideways kick. And it explains neither.
+  The linear trap detects 57.0 ± 1.2 percent rigid and 57.4 ± 1.5 with the stronger fall; the LCQ's widths over sixteen matched sets change by +0.002 ± 0.013 Da. The templates are unchanged.
+
+  **The pressure series had the answer in it already.** From 4.0e-3 to 2.0e-3 mbar the share does not move, so no correction worth a factor of two could have moved it. What helps is several times less helium, 70 percent below 1e-3 mbar, and half the resonance voltage, which
+  takes the peaks from 0.86 to 0.27 Da at no cost in ions.
+
+  **48 runs were thrown away.** The study's script used one name for the cross section and for a width in the cloud, so runs asked for with 150 square angstroms were flown with 6, and detected 70 to 75 percent, which is what the idea being tested predicted. The models written beside the results
+  showed it. The runs were repeated, and the cross section read back out of every model flown.
+
+  `CrossSectionSpeedTests`, `CrossSectionSpeedDocumentTests`; `tools/helium-scattering`, `tools/trap-space-charge`. `docs/pressure.md`, "A cross section that falls with speed".
+
+- **The mean free path reported for a cross section that falls with speed was up to 18 times too short.** A review found it. The regime figures took the cross section at the ion's own speed, and a run launched from rest passes 1 m/s,
+  where a power of 0.385 makes it 17.7 times the declared one: 0.78 mm was reported in the LCQ's helium where a rigid sphere has 13.8. That could raise `regime.knudsen-continuum` on a run it is not true of.
+  They now take it at the speed of the meeting, the ion's own and the gas's together, within 2 percent of the average over the gas from rest to 12 km/s. No ion flew differently: the collisions themselves always used the true speed.
+  With no exponent declared nothing changes to the last bit.
