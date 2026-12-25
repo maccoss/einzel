@@ -8,7 +8,7 @@ Two families exist. **Upper-case** codes (`UNITS_INCOMPATIBLE`) are error codes,
 
 ## Exit codes
 
-Defined in `src/Einzel.Core/Errors/ExitCode.cs`; the mapping from an error code to an exit code is in `src/Einzel.Cli/Program.cs` (around line 50).
+Defined in `src/Einzel.Core/Errors/ExitCode.cs`; the mapping from an error code to an exit code is in `src/Einzel.Cli/Program.cs` (`ExitFor`).
 
 | Exit | Name | Meaning | Error code that maps to it |
 | --- | --- | --- | --- |
@@ -66,7 +66,7 @@ A solve's mesh - volume or plane - or a particle-in-cell or density grid has mor
 - **Raised by:** `validate` and every verb that reads the model
 - **When:** Each axis rounds its interval count up to a power of two from the requested cell size (at least four intervals on a plane axis) and the product exceeds `VolumeMesh.MaximumNodes`. Also raised for `transport.spaceChargeGrid.nodes` and for `transport.densityGrid`'s interval counts.
 - **What to do:** Use the cell size the suggestion names (it is checked after a round trip through its own text), or shrink the domain.
-- **Source:** `Einzel.Core/Numerics/VolumeMesh.cs:288; Einzel.Core/Model/ModelValidator.cs:4452`
+- **Source:** `Einzel.Core/Numerics/VolumeMesh.cs:288; Einzel.Core/Model/ModelValidator.Electrodes3D.cs; Einzel.Core/Model/ModelValidator.Transport.cs`
 
 ### IO_REFUSED
 
@@ -96,7 +96,7 @@ The document does not satisfy the model schema, or states something inconsistent
 - **Raised by:** Every verb that loads a model, study or render spec
 - **When:** Unparseable or non-object JSON; unrecognized property; wrong type; inconsistent declarations (both `drive` and `drives`, a repeated electrode name in one solve); an unknown transport mode name; a property that belongs to another element kind (`fluxDensity` on a `uniform` element, `capPotential` on anything but a `halfSpaceUniform`, and so on - refused at that property rather than accepted and ignored); a `fringe` on a magnetic element's region; a sequence phase that changes a flux density (B is static in this build).
 - **What to do:** Check spelling against `einzel schema` (generated from the document types). By far the commonest code (over 120 sites).
-- **Source:** `Einzel.Io/ModelJson.cs:74,90; Einzel.Core/Model/ModelValidator.cs:235`
+- **Source:** `Einzel.Io/ModelJson.cs:74,90; Einzel.Core/Model/ModelValidator.cs and the files beside it`
 
 ### TILT_NOT_AVAILABLE
 
@@ -106,7 +106,7 @@ An axisymmetric solve declares a non-zero `tiltHalfTurns`.
 - **Raised by:** `validate`
 - **When:** `tiltHalfTurns` is non-zero on a solve with cylindrical symmetry.
 - **What to do:** Use a translational cross-section, or tilt the electrodes.
-- **Source:** `Einzel.Core/Model/ModelValidator.cs:2905`
+- **Source:** `src/Einzel.Core/Model/ModelValidator.Electrodes.cs`
 
 ### UNITS_INCOMPATIBLE
 
@@ -136,7 +136,7 @@ A unit symbol is not in the unit registry.
 - **Raised by:** `validate` and any verb that loads a model
 - **When:** The symbol is not registered.
 - **What to do:** The suggestion lists close spellings; check against `einzel schema`.
-- **Source:** `Einzel.Core/Units/UnitRegistry.cs:222; Einzel.Core/Model/ModelValidator.cs:5018`
+- **Source:** `Einzel.Core/Units/UnitRegistry.cs:222; Einzel.Core/Model/ModelValidator.cs (TryQuantity)`
 
 ### VALUE_OUT_OF_BOUNDS
 
@@ -146,7 +146,7 @@ A value falls outside its declared or physical bounds.
 - **Raised by:** `validate`; scans, studies and outline edits also use it
 - **When:** A value is outside the bounds declared on a parameter, or outside a range the validator requires (for example `spaceChargeGrid.padding` not above 1).
 - **What to do:** Move the value inside the bound in the constraint, or widen the declared bound.
-- **Source:** `Einzel.Core/Model/ModelValidator.cs:257 (about 90 sites across validator, scan, study and outline code)`
+- **Source:** `Einzel.Core/Model/ModelValidator.cs and the files beside it (about 90 sites across validator, scan, study and outline code)`
 
 ## Field solve and mesh
 
@@ -764,7 +764,7 @@ The requested transport mode, or operation, is outside its validity for the mode
 - **Raised by:** `compare`, viewport watch, `render animation`, diffusive RF, transport mode lookup
 - **When:** (a) a comparison is asked of a model with no gas; (b) a viewport watch is asked of a trajectory model; (c) an animation is asked of a diffusive model; (d) a diffusive RF well is asked of a non-monochromatic drive; (e) a transport mode is named that is declared but not built; (f) a model declaring a magnetic field is asked of a path that cannot apply v x B - the diffusive mode (as the transport mode or in any sequence phase, so also a mode-changing sequence), space charge (`direct` or `pic`), or `einzel compare` - refused at the magnet's own `/fields/N` by the validator, and by `MagneticRefusal` in the engine for a caller that bypasses it.
 - **What to do:** The constraint names which applies and the verb to use instead. The CLI maps this code to exit 2 wherever it surfaces.
-- **Source:** `Einzel.Commands/ModeComparison.cs:119; Einzel.Commands/ViewportCommand.cs:443; Einzel.Render/AnimationRenderer.cs:327; Einzel.Transport/Diffusion/PonderomotiveField.cs:125; Einzel.Transport/ITransportMode.cs:151; Einzel.Core/Model/ModelValidator.cs (ValidateMagneticTransport); Einzel.Fields/Magnetic/IMagneticField.cs (MagneticRefusal)`
+- **Source:** `Einzel.Commands/ModeComparison.cs:119; Einzel.Commands/ViewportCommand.cs:443; Einzel.Render/AnimationRenderer.cs:327; Einzel.Transport/Diffusion/PonderomotiveField.cs:125; Einzel.Transport/ITransportMode.cs:151; Einzel.Core/Model/ModelValidator.Fields.cs (ValidateMagneticTransport); Einzel.Fields/Magnetic/IMagneticField.cs (MagneticRefusal)`
 
 ## Diffusive mode
 

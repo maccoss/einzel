@@ -10511,3 +10511,8 @@ Two findings from Stage 1 that bear on the spec:
   sequence of every shipped example are the same bytes before and after.
 
   Left side by side on purpose: the solvers in the plane and in the volume, the reference and fast forms that tests hold to each other, and the Coulomb kernels.
+
+- **The validator and the command line are in several files each.** `ModelValidator.cs` was 7,900 lines and `Program.cs` 5,300. Each is now a partial class whose files hold
+  what their names say: `ModelValidator.Sources`, `.Fields`, `.Sequence`, `.Electrodes`, `.Electrodes3D`, `.Detectors`, `.Transport`, and `Program.Running`, `.Solving`,
+  `.Studies`, `.Projects`, `.Pictures`, `.Electrodes`, `.Flags`. `ModelValidator.cs` keeps the order of the checks and the readers of quantities, `Program.cs` the dispatch
+  and the refusals. Members moved whole and unedited: every line that was there is there once. The four tests that read these files read all of them.

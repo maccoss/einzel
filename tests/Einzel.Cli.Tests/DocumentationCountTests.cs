@@ -349,7 +349,7 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
     [Fact]
     public void EveryVerbIsOnTheCommandLinePage()
     {
-        var program = Read("src/Einzel.Cli/Program.cs");
+        var program = ReadParts("src/Einzel.Cli/Program.cs");
         var start = program.IndexOf("return args[0] switch", StringComparison.Ordinal);
 
         Assert.True(start >= 0, "the dispatcher's switch was not found in Program.cs");
@@ -513,7 +513,7 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
     [Fact]
     public void EveryElectrodeShapeIsNamedWhereShapesAreListed()
     {
-        var validator = Read("src/Einzel.Core/Model/ModelValidator.cs");
+        var validator = ReadParts("src/Einzel.Core/Model/ModelValidator.cs");
 
         var plane = Regex.Match(validator, @"""an electrode must declare one of: ([a-zA-Z, ]+)""");
         var volume = Regex.Match(validator, @"""an electrode shape must be ([a-zA-Z', ]+)""");
@@ -1032,6 +1032,15 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
     [InlineData("Six", 6)]
     public void ACountIsReadAsWritten(string written, int expected) =>
         Assert.Equal(expected, Number(written));
+
+    // A class in several files: Name.cs first, then Name.*.cs beside it.
+    private static string ReadParts(string relative)
+    {
+        var main = Path.Combine(RepositoryRoot(), relative.Replace('/', Path.DirectorySeparatorChar));
+        var parts = Directory.GetFiles(Path.GetDirectoryName(main)!, Path.GetFileNameWithoutExtension(main) + ".*.cs");
+
+        return string.Join("\n", parts.Order(StringComparer.Ordinal).Prepend(main).Select(File.ReadAllText));
+    }
 
     private static string Read(string relative) =>
         File.ReadAllText(Path.Combine(RepositoryRoot(), relative.Replace('/', Path.DirectorySeparatorChar)));
