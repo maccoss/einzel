@@ -104,6 +104,47 @@ public sealed class CrossSectionSpeedTests(ITestOutputHelper output)
         Assert.True(total < 0.5 * rigid);
     }
 
+    /// <summary>
+    /// The mean free path a run reports is of the cross section the ion meets, which at rest is
+    /// set by the gas's motion and not by its own.
+    /// </summary>
+    [Theory]
+    [InlineData(0.24, 1.0)]
+    [InlineData(0.385, 1.0)]
+    [InlineData(0.385, 1_000.0)]
+    [InlineData(0.385, 12_000.0)]
+    public void TheReportedMeanFreePathIsOfTheCrossSectionMet(double exponent, double speed)
+    {
+        var gas = Helium(0.4, exponent);
+        var species = IonSpecies.FromMassToCharge(524.3, 1);
+
+        // The average over collisions, sigma(g) g over the directions and speeds of the neutrals.
+        double met = 0.0, weight = 0.0;
+        const int Speeds = 400, Angles = 200;
+
+        for (var i = 0; i < Speeds; i++)
+        {
+            var x = (i + 0.5) * 5.0 / Speeds;
+            var u = x * gas.ThermalSpeedSi;
+
+            for (var j = 0; j < Angles; j++)
+            {
+                var cosine = -1.0 + ((j + 0.5) * 2.0 / Angles);
+                var g = Math.Sqrt((speed * speed) + (u * u) - (2.0 * speed * u * cosine));
+                var w = x * x * Math.Exp(-x * x) * g;
+                met += w * gas.CrossSectionAtSi(species.MassSi, g);
+                weight += w;
+            }
+        }
+
+        var expected = 1.0 / (gas.NumberDensitySi * met / weight);
+        var numbers = RegimeDiagnostics.Measure(gas, species, speed, 1e-3, 7.07e-3, 760e3);
+        output.WriteLine($"{speed:G3} m/s: {numbers.MeanFreePathM * 1e3:F4} mm against {expected * 1e3:F4}");
+
+        Assert.Equal(1.0, numbers.MeanFreePathM / expected, 0.02);
+        Assert.Equal(speed * 1e-3 / numbers.MeanFreePathM, numbers.CollisionsPerFlight, 1e-9 * numbers.CollisionsPerFlight);
+    }
+
     [Fact]
     public void AnIonStillSettlesAtTheGasTemperature()
     {

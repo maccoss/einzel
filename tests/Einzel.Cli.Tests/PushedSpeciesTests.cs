@@ -118,6 +118,43 @@ public sealed class PushedSpeciesTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
+    /// A trajectory that stands for one ion of twenty charges scatters as that ion does, and does
+    /// not answer for the species whose trajectories stand for two hundred each.
+    /// </summary>
+    [Fact]
+    public void AHighlyChargedIonDoesNotHideAnotherSpeciesThatClumps()
+    {
+        var run = Run(Write(Model(
+            """
+            [ { "name": "many-charges", "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 20, "population": 20 },
+              { "name": "many-ions", "massToCharge": { "value": 520, "unit": "Da" }, "chargeNumber": 1, "population": 4000 } ]
+            """,
+            "direct",
+            """ "cloud": { "ions": 20, "seed": 3, "temperature": { "value": 300, "unit": "K" }, "transverseSpread": { "value": 0.01, "unit": "mm" }, "longitudinalSpread": { "value": 0.01, "unit": "mm" } } """)));
+
+        Assert.Contains("the charge of 200 ions", Said(run, "spacecharge.clumps"), StringComparison.Ordinal);
+    }
+
+    /// <summary>Each species is compared with its own temperature, whichever is declared first.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASpeciesIsJudgedAtItsOwnTemperature(bool hotFirst)
+    {
+        static string One(string name, int mass, int population, int kelvin) => $$"""
+            { "name": "{{name}}", "massToCharge": { "value": {{mass}}, "unit": "Da" }, "population": {{population}},
+              "source": { "position": { "value": [0, 0, 0], "unit": "mm" }, "direction": { "value": [1, 0, 0] }, "accelerationPotential": { "value": 10, "unit": "V" },
+                          "cloud": { "ions": 20, "seed": {{mass}}, "temperature": { "value": {{kelvin}}, "unit": "K" }, "transverseSpread": { "value": 0.05, "unit": "mm" }, "longitudinalSpread": { "value": 0.05, "unit": "mm" } } } }
+            """;
+
+        var hot = One("hot", 500, 20, 30_000);
+        var clumped = One("clumped", 520, 20_000, 300);
+        var run = Run(Write(Model(hotFirst ? $"[ {hot}, {clumped} ]" : $"[ {clumped}, {hot} ]", "direct")));
+
+        Assert.Contains("at 300 K", Said(run, "spacecharge.clumps"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// A species that stands for next to nothing is pushed and does not push: the other one
     /// flies as a packet of it alone, and this one is spread by it.
     /// </summary>
@@ -369,6 +406,10 @@ public sealed class PushedSpeciesTests(ITestOutputHelper output) : IDisposable
           }
         }
         """;
+
+    private static string Said(JsonElement run, string code) =>
+        Assert.Single(run.GetProperty("flightTime").GetProperty("warnings").EnumerateArray(), w => w.GetProperty("code").GetString() == code)
+            .GetProperty("message").GetString()!;
 
     private static List<string?> Codes(JsonElement run) =>
         [.. run.GetProperty("flightTime").GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("code").GetString())];

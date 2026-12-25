@@ -1311,10 +1311,8 @@ public static class RunCommand
         [
             .. ClumpWarnings(
                 model.Cloud.Ions,
-                ((double)(model.Cloud.Population ?? model.Cloud.Ions)) / model.Cloud.Ions,
-                model.ChargeSi,
-                softening,
-                ThermalTemperatureK(model)),
+                [(((double)(model.Cloud.Population ?? model.Cloud.Ions)) / model.Cloud.Ions, model.ChargeSi, ThermalTemperatureK(model))],
+                softening),
             new ValidityWarning(
                 "spacecharge.softening",
                 $"the mutual force is softened below {softening * 1e3:F3} mm, the mean spacing of "
@@ -1331,7 +1329,7 @@ public static class RunCommand
     }
 
     /// <summary>The temperature the packet's own motion is compared with: the gas's, or as launched.</summary>
-    private static double ThermalTemperatureK(CompiledModel model) =>
+    internal static double ThermalTemperatureK(CompiledModel model) =>
         model.Gas.IsPresent ? model.Gas.TemperatureK : model.Cloud.TemperatureK;
 
     /// <summary>
@@ -1351,25 +1349,50 @@ public static class RunCommand
     /// The softening is the cube root of a volume over the count, so the ratio falls as the
     /// two-thirds power of the number of trajectories.
     /// </para>
+    /// <para>
+    /// Asked of every kind of ion in the packet, each at its own temperature, and said of the
+    /// worst: one that stands for a single ion scatters as that ion does whatever its charge, and
+    /// must not answer for one that stands for thousands. A packet launched with no thermal motion
+    /// in no gas has nothing to compare the pair's energy with, and says that instead.
+    /// </para>
     /// </remarks>
     /// <param name="trajectories">How many trajectories the packet has.</param>
-    /// <param name="ionsEach">How many ions each stands for, the most of any species.</param>
-    /// <param name="chargeSi">The charge of one of those ions, in coulombs.</param>
+    /// <param name="kinds">Each kind of ion: how many a trajectory stands for, the charge of one in coulombs, and the temperature in kelvin.</param>
     /// <param name="softening">The softening length, in meters.</param>
-    /// <param name="temperatureK">The temperature to compare with, in kelvin.</param>
-    private static IEnumerable<ValidityWarning> ClumpWarnings(
-        int trajectories, double ionsEach, double chargeSi, double softening, double temperatureK)
+    internal static IEnumerable<ValidityWarning> ClumpWarnings(
+        int trajectories, IEnumerable<(double IonsEach, double ChargeSi, double TemperatureK)> kinds, double softening)
     {
-        if (!(softening > 0.0) || !(temperatureK > 0.0) || ionsEach <= 1.0)
+        var several = kinds.Where(kind => kind.IonsEach > 1.0).ToList();
+
+        if (!(softening > 0.0) || several.Count == 0)
         {
             yield break;
         }
 
-        var ratio = ionsEach * chargeSi * chargeSi * Transport.Interaction.CoulombInteraction.CoulombConstantSi
-            / (softening * Transport.IonCloud.BoltzmannSi * temperatureK);
+        var (ratio, ionsEach, temperatureK) = several
+            .Where(kind => kind.TemperatureK > 0.0)
+            .Select(kind => (
+                Ratio: kind.IonsEach * kind.ChargeSi * kind.ChargeSi * Transport.Interaction.CoulombInteraction.CoulombConstantSi
+                    / (softening * Transport.IonCloud.BoltzmannSi * kind.TemperatureK),
+                kind.IonsEach,
+                kind.TemperatureK))
+            .DefaultIfEmpty()
+            .MaxBy(kind => kind.Ratio);
 
         if (!(ratio > 1.0) || !double.IsFinite(ratio))
         {
+            var cold = several.Where(kind => !(kind.TemperatureK > 0.0)).Select(kind => kind.IonsEach).DefaultIfEmpty().Max();
+
+            if (cold > 1.0)
+            {
+                yield return new ValidityWarning(
+                    "spacecharge.clumps-unjudged",
+                    string.Create(
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        $"each trajectory carries the charge of {cold:G4} ions, and whether they scatter off one another as those ions would not was not judged: that is measured against their thermal motion, and this packet was launched with none, in no gas. Give the cloud its temperature, or run it again with more trajectories and see that the answer stays"),
+                    WarningSeverity.Provenance);
+            }
+
             yield break;
         }
 
@@ -1440,12 +1463,10 @@ public static class RunCommand
                 ratio > 1.0 ? WarningSeverity.ValidityViolation : WarningSeverity.Provenance),
         };
 
-        var heaviest = parts
-            .Select((part, i) => (Each: model.Species[i].IonsFor(part.Cloud.Ions) / part.Cloud.Ions, part.ChargeSi))
-            .MaxBy(one => one.Each * one.ChargeSi * one.ChargeSi);
-
         warnings.AddRange(ClumpWarnings(
-            trajectories, heaviest.Each, heaviest.ChargeSi, softening, ThermalTemperatureK(parts[0])));
+            trajectories,
+            parts.Select((part, i) => (model.Species[i].IonsFor(part.Cloud.Ions) / part.Cloud.Ions, part.ChargeSi, ThermalTemperatureK(part))),
+            softening));
 
         if (model.Gas.IsPresent)
         {
