@@ -75,6 +75,12 @@ public sealed class GraphicsCard
     /// <summary>Fails the work asked for after this much of it, for driving the way back.</summary>
     internal int? FailAfterForTest { get; set; }
 
+    /// <summary>Fails when a solve takes the card, as a driver that reset since the last one does.</summary>
+    internal bool FailTakingForTest { get; set; }
+
+    /// <summary>Fails when asked how much memory is free.</summary>
+    internal bool FailMemoryForTest { get; set; }
+
     /// <summary>Rounds as a device that contracts a product and a sum into one would.</summary>
     internal bool DisturbForTest { get; set; }
 
@@ -97,6 +103,7 @@ public sealed class GraphicsCard
     /// A solve that finds the card taken runs on the processor rather than waiting: the answers
     /// are the same, and two solves sharing a card take turns with its memory as well as its time.
     /// </remarks>
+    /// <exception cref="GraphicsCardException">The card failed. It is not left taken.</exception>
     public IDisposable? TryTake()
     {
         if (Interlocked.CompareExchange(ref _taken, 1, 0) != 0)
@@ -104,8 +111,21 @@ public sealed class GraphicsCard
             return null;
         }
 
-        // A thread that did not open the card has to say it is using it.
-        Accelerator.Bind();
+        try
+        {
+            // A thread that did not open the card has to say it is using it.
+            Ask("being taken for a solve", FailTakingForTest, () =>
+            {
+                Accelerator.Bind();
+
+                return true;
+            });
+        }
+        catch (GraphicsCardException)
+        {
+            Volatile.Write(ref _taken, 0);
+            throw;
+        }
 
         return new Taken(this);
     }
@@ -117,12 +137,31 @@ public sealed class GraphicsCard
     /// answer that arrives, slower than the processor's. A tenth is left for the display. OpenCL has no way
     /// to ask, so half of such a card is offered.
     /// </remarks>
-    public long AvailableBytes => Accelerator switch
+    /// <exception cref="GraphicsCardException">The card failed.</exception>
+    public long AvailableBytes => Ask("saying how much memory it has free", FailMemoryForTest, () => Accelerator switch
     {
         CudaAccelerator cuda => (long)(0.9 * cuda.GetFreeMemory()),
         CPUAccelerator => long.MaxValue,
         _ => Accelerator.MemorySize / 2,
-    };
+    });
+
+    /// <summary>
+    /// Asks the driver for something outside a solve, where it can fail as it can within one: it
+    /// may have been reset, or updated, since the card was last used.
+    /// </summary>
+    private static T Ask<T>(string doing, bool fail, Func<T> question)
+    {
+        try
+        {
+            return fail ? throw new InvalidOperationException("told to fail") : question();
+        }
+#pragma warning disable CA1031 // Whatever the driver throws, the caller has a processor to fall back on.
+        catch (Exception problem)
+#pragma warning restore CA1031
+        {
+            throw new GraphicsCardException(doing, problem);
+        }
+    }
 
     private static Search Look()
     {

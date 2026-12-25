@@ -10494,3 +10494,9 @@ Two findings from Stage 1 that bear on the spec:
   **The manifest's compute path had been the constant "scalar".** It is collected from the solves now (`ComputeLedger`), and asking with no ledger open is an error, so a new place that writes a manifest cannot record the processor by omission.
 
   `CardSolveTests`, `ComputePathTests`, `ThreadedSweepTests`; the timings are hand-run, in no test. `docs/numerics.md`, "The finest level on a graphics card, measured".
+
+  **Two faults a review found before this was merged.** A card that failed *during* a solve cost time and not the answer, as said above, but one that failed *between* two solves ended the run: taking the card and asking how much memory it has free were outside the part that falls back to the
+  processor, and a card that failed while being taken was left looking busy for the rest of the process. Both are inside it now. The tests had only ever made a card fail at work it was given, so they passed; they now fail it at each of the two questions as well, after a solve that worked.
+
+  **`einzel doctor` had taken a second**, compiling for the card and trying it before printing its first line, against PERF-8's half. It now finds and opens the card, says that it has not been tried, and tries it only for `--check-card`; it looks for the card while making the other checks, and prints
+  each as it is made. The first line comes at 50 ms, the last at 350, and `--json` at 307. Leaving out the trial alone was not enough: starting the drivers' libraries took it past the budget still. (UPD-2 has `doctor --check` for something else, asking whether there is a newer version.)

@@ -117,6 +117,6 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   any number of processors. On a single processor small models are up to a quarter slower.
 - **Large volume models use a graphics card where there is one.** Any NVIDIA card with room for the mesh is found and checked when it is first needed; there is nothing to install or
   set but its driver. `linear-ion-trap-3d` at half its cell size solves in 21 s against 45. It is used from four million nodes, more than any shipped model has at its own mesh, and the field is the
-  same to the last bit. `einzel doctor` says what was found, a run's manifest records what was used, and setting `EINZEL_COMPUTE=cpu` turns it off.
+  same to the last bit. `einzel doctor` says what was found, `einzel doctor --check-card` whether it works, a run's manifest records what was used, and setting `EINZEL_COMPUTE=cpu` turns it off.
 
 ## Breaking Changes

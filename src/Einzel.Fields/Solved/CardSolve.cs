@@ -90,36 +90,48 @@ public sealed class CardSolve : IDisposable
     }
 
     /// <summary>Which graphics cards there are and what is done with each, in a sentence.</summary>
+    /// <param name="check">
+    /// Whether to check the card now, as the first solve to use it would. That compiles for it and
+    /// solves a small mesh four times, which takes about a second; without it a card that has not
+    /// been checked is said to be so.
+    /// </param>
     /// <returns>The sentence.</returns>
-    /// <remarks>
-    /// Checks the card as a solve would, so what it says is what a solve will find. Having none is
-    /// not a fault: the processor's answers are the same.
-    /// </remarks>
-    public static string Describe()
+    /// <remarks>Having none is not a fault: the processor's answers are the same.</remarks>
+    public static string Describe(bool check)
     {
         if (!Allowed)
         {
             return $"not used: {Variable} is set to '{Environment.GetEnvironmentVariable(Variable)}'. Solves run on the processor";
         }
 
-        var used = Usable();
+        if (check)
+        {
+            Usable();
+        }
 
         if (GraphicsCard.Devices.Count == 0)
         {
             return "none found. Solves run on the processor";
         }
 
+        bool known;
+
+        lock (Checking)
+        {
+            known = isChecked;
+        }
+
         return string.Join("; ", GraphicsCard.Devices.Select(device =>
         {
-            var refusal = device.Refusal
-                ?? (used is null ? GraphicsCard.Preferred?.Refusal ?? "it could not be opened" : null);
+            // The one device the search did not refuse is the card, which may have been since.
+            var refusal = device.Refusal ?? GraphicsCard.Preferred?.Refusal;
             var size = string.Create(
                 System.Globalization.CultureInfo.InvariantCulture, $"{device.MemoryBytes / (double)(1L << 30):F0} GiB");
 
             return refusal is null
                 ? string.Create(
                     System.Globalization.CultureInfo.InvariantCulture,
-                    $"{device.Name} ({size}, {device.Through}): used for volume meshes of {MinimumNodes:N0} nodes or more")
+                    $"{device.Name} ({size}, {device.Through}): used for volume meshes of {MinimumNodes:N0} nodes or more{(known ? ", and passed its check" : ", if it passes the check made before the first. 'einzel doctor --check-card' makes it now")}")
                 : $"{device.Name}: not used, {refusal}";
         }));
     }
@@ -142,26 +154,41 @@ public sealed class CardSolve : IDisposable
 
         var card = forced is null ? Usable() : forced.Card;
 
-        if (card is null || card.Refusal is not null || card.TryTake() is not { } taken)
+        if (card is null || card.Refusal is not null)
         {
             return null;
         }
 
+        IDisposable? taken = null;
+
+        // Taking the card and asking for its memory are inside too: a driver that was reset since
+        // the last solve says so at the first thing it is asked.
         try
         {
-            if (card.AvailableBytes < FinestLevel.BytesFor(mask.Grid.NodeCount, mask.Cuts?.CutCount ?? 0, source is not null))
+            taken = card.TryTake();
+
+            if (taken is null
+                || card.AvailableBytes < FinestLevel.BytesFor(mask.Grid.NodeCount, mask.Cuts?.CutCount ?? 0, source is not null))
             {
-                taken.Dispose();
                 return null;
             }
 
-            return new CardSolve(card, taken, Send(card, mask, potential, source));
+            var solve = new CardSolve(card, taken, Send(card, mask, potential, source));
+
+            // The solve gives it back from here.
+            taken = null;
+
+            return solve;
         }
         catch (GraphicsCardException problem)
         {
             Failed(card, problem);
-            taken.Dispose();
+
             return null;
+        }
+        finally
+        {
+            taken?.Dispose();
         }
     }
 

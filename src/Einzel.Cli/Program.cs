@@ -1896,19 +1896,21 @@ public static class Program
             root = ".";
         }
 
-        var outcome = ProjectCommands.Doctor(root);
+        var checkCard = options.Has("check-card");
 
         if (options.Has("json"))
         {
-            return Emit(outcome, outcome.Healthy ? ExitCode.Success : ExitCode.ValidationFailure);
+            var all = ProjectCommands.Doctor(root, checkCard);
+
+            return Emit(all, all.Healthy ? ExitCode.Success : ExitCode.ValidationFailure);
         }
 
-        foreach (var check in outcome.Checks)
+        var outcome = ProjectCommands.Doctor(root, checkCard, check =>
         {
             var mark = check.Ok ? "ok  " : "WARN";
             var stream = check.Ok ? Console.Out : Console.Error;
             stream.WriteLine($"{mark} {check.Check,-20} {check.Detail}");
-        }
+        });
 
         return (int)(outcome.Healthy ? ExitCode.Success : ExitCode.ValidationFailure);
     }
@@ -5168,7 +5170,8 @@ public static class Program
         usage: einzel <command> [arguments]
 
         starting out:
-          doctor [dir]                  check the installation, and a project if given
+          doctor [dir] [--check-card]   check the installation, and a project if given
+                                        (--check-card also tries the graphics card; about a second)
           schema [--study | --units]    the model format, or the study format, as JSON Schema; or the unit symbols
           templates [name]              list device templates, or print one
           examples [name]               list example models, or print one

@@ -232,6 +232,14 @@ public static class ProjectCommands
 
     /// <summary>Checks that the installation and, optionally, a project are sane.</summary>
     /// <param name="root">A project root to check, or null to check only the engine.</param>
+    /// <param name="checkCard">
+    /// Whether to check the graphics card now rather than before the first solve that uses it. Asked
+    /// for, because it takes about a second.
+    /// </param>
+    /// <param name="made">
+    /// Told of each check as it is made, in the order they are returned, so that a reader need not
+    /// wait for the last to see the first (PERF-8).
+    /// </param>
     /// <returns>The checks and their results.</returns>
     /// <remarks>
     /// AGT-8 says the environment is stable within a session, and UPD-2 says the
@@ -239,14 +247,25 @@ public static class ProjectCommands
     /// local question with a local answer, which is also what makes it usable as
     /// the first thing an agent runs.
     /// </remarks>
-    public static DoctorOutcome Doctor(string? root)
+    public static DoctorOutcome Doctor(
+        string? root, bool checkCard = false, Action<DoctorCheck>? made = null)
     {
-        var checks = new List<DoctorCheck>
+        // Begun first and reported in its place: starting the graphics drivers' libraries takes a
+        // quarter of a second, most of which the other checks can have.
+        var card = Task.Run(() => Fields.Solved.CardSolve.Describe(checkCard));
+
+        var checks = new List<DoctorCheck>();
+
+        void Add(DoctorCheck check)
         {
-            new("engine", true, EngineBuild.Version),
-            new("runtime", true, Environment.Version.ToString()),
-            new("platform", true, System.Runtime.InteropServices.RuntimeInformation.OSDescription.Trim()),
-        };
+            checks.Add(check);
+            made?.Invoke(check);
+        }
+
+        Add(new DoctorCheck("engine", true, EngineBuild.Version));
+        Add(new DoctorCheck("runtime", true, Environment.Version.ToString()));
+        Add(new DoctorCheck(
+            "platform", true, System.Runtime.InteropServices.RuntimeInformation.OSDescription.Trim()));
 
         // The schema is generated from XML documentation that ships beside the
         // assembly. Its absence is not fatal and does not stop a run, but it makes
@@ -254,7 +273,7 @@ public static class ProjectCommands
         // should be told why it does not have them today.
         var xml = Path.ChangeExtension(typeof(Core.Model.ModelDocument).Assembly.Location, ".xml");
 
-        checks.Add(new DoctorCheck(
+        Add(new DoctorCheck(
             "schema descriptions",
             File.Exists(xml),
             File.Exists(xml)
@@ -262,12 +281,12 @@ public static class ProjectCommands
                 : "unavailable: no XML documentation beside the engine, so 'einzel schema' will emit "
                     + "structure without descriptions"));
 
-        checks.Add(new DoctorCheck(
+        Add(new DoctorCheck(
             "templates",
             Library.DeviceTemplates.Names().Count > 0,
             string.Join(", ", Library.DeviceTemplates.Names().OrderBy(n => n, StringComparer.Ordinal))));
 
-        checks.Add(new DoctorCheck(
+        Add(new DoctorCheck(
             "examples",
             ExampleModels.Names.Count > 0,
             string.Join(", ", ExampleModels.Names)));
@@ -278,27 +297,27 @@ public static class ProjectCommands
         // 'ext test' is later than finding it out here.
         var interpreter = Extensions.SubprocessRunner.Discover();
 
-        checks.Add(new DoctorCheck(
+        Add(new DoctorCheck(
             "python interpreter",
             interpreter is not null,
             interpreter is not null
                 ? $"{interpreter} (discovered, not vendored - EXT-6 wants one shipped)"
                 : "not found: extensions cannot run. Install python3, or put it on the path"));
 
-        checks.Add(new DoctorCheck(
+        Add(new DoctorCheck(
             "extension isolation",
             true,
             "subprocess, scrubbed environment, isolated interpreter, wall-clock timeout. NOT "
             + "enforced: " + string.Join("; ", Extensions.Sandbox.Unenforced.Select(c => c.Name))));
 
-        checks.Add(new DoctorCheck("graphics card", true, Fields.Solved.CardSolve.Describe()));
+        Add(new DoctorCheck("graphics card", true, card.GetAwaiter().GetResult()));
 
         if (root is not null)
         {
             var layout = new ProjectLayout(Path.GetFullPath(root));
             var models = Directory.Exists(layout.Models);
 
-            checks.Add(new DoctorCheck(
+            Add(new DoctorCheck(
                 "project",
                 models,
                 models ? layout.Root : $"no models directory under {layout.Root}; run 'einzel init' there"));
@@ -306,8 +325,8 @@ public static class ProjectCommands
             if (models)
             {
                 var count = Directory.EnumerateFiles(layout.Models, "*.json").Count();
-                checks.Add(new DoctorCheck("models", count > 0, $"{count} model file(s)"));
-                checks.Add(GuidanceDrift(layout));
+                Add(new DoctorCheck("models", count > 0, $"{count} model file(s)"));
+                Add(GuidanceDrift(layout));
             }
         }
 

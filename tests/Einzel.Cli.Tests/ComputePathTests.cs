@@ -82,6 +82,32 @@ public sealed class ComputePathTests : IDisposable
         Assert.Matches("used for volume meshes of|not used|none found", check.Detail);
     }
 
+    [Fact]
+    public void DoctorTellsOfEachCheckAsItIsMadeAndInTheOrderItReturnsThem()
+    {
+        var told = new List<DoctorCheck>();
+
+        var outcome = ProjectCommands.Doctor(_root, made: told.Add);
+
+        Assert.Equal(outcome.Checks, told);
+        Assert.Equal("engine", told[0].Check);
+    }
+
+    [Fact]
+    public void DoctorChecksTheCardOnlyWhenAsked()
+    {
+        if (!CardSolve.Allowed || GraphicsCard.Preferred is null)
+        {
+            return;
+        }
+
+        // Another test here may have checked it already, so only the asking one is held to words.
+        var asked = ProjectCommands.Doctor(null, checkCard: true).Checks.Single(c => c.Check == "graphics card");
+
+        Assert.Contains("passed its check", asked.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("--check-card", asked.Detail, StringComparison.Ordinal);
+    }
+
     /// <inheritdoc/>
     public void Dispose()
     {

@@ -2599,7 +2599,7 @@ in 21 s where the processor takes 45, with the same peaks, cycles and residuals.
 
 **A sweep is 4 to 6 times as fast on the card and a solve is not**, because half of a large one is the coarse levels. Those are what is left to gain.
 
-`EINZEL_COMPUTE=cpu` keeps every solve on the processor. `einzel doctor` says which cards there are and what is done with each, `einzel solve` names the one that took part, and a run's manifest records it.
+`EINZEL_COMPUTE=cpu` keeps every solve on the processor. `einzel doctor` says which cards there are and what is done with each, `einzel doctor --check-card` checks the one that would be used, `einzel solve` names the one that took part, and a run's manifest records it.
 
 ### Two savings that need no card
 

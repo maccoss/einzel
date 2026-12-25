@@ -133,6 +133,40 @@ public sealed class CardSolveTests(ITestOutputHelper output)
         Assert.Null(On(card, () => PoissonSolver3D.Solve(mask, 1e-3)).Report.Device);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ACardThatFailsBeforeASolveStartsLeavesTheProcessorsAnswerAndIsGivenBack(bool taking)
+    {
+        var card = GraphicsCard.StandIn();
+        var mask = CardCheck.Mesh();
+
+        // A solve on it first: what fails is a card that worked, as after a driver is reset.
+        Assert.NotNull(On(card, () => PoissonSolver3D.Solve(mask, 1e-3)).Report.Device);
+
+        var (expected, reference) = On(null, () => PoissonSolver3D.Solve(mask, 1e-9));
+
+        card.FailTakingForTest = taking;
+        card.FailMemoryForTest = !taking;
+
+        var (actual, report) = On(card, () => PoissonSolver3D.Solve(mask, 1e-9));
+
+        Assert.Null(report.Device);
+        Assert.Contains(
+            taking ? "it failed while being taken" : "it failed while saying how much memory",
+            card.Refusal,
+            StringComparison.Ordinal);
+        Assert.True(CardCheck.Same(expected.Values, actual.Values));
+        Assert.Equal(Said(reference), Said(report));
+
+        // Refused, and not also left looking busy.
+        card.FailTakingForTest = false;
+
+        using var again = card.TryTake();
+
+        Assert.NotNull(again);
+    }
+
     [Fact]
     public void TheCheckPassesTheKernelsAndCatchesOneThatRoundsOnce()
     {
