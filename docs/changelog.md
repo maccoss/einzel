@@ -10496,3 +10496,10 @@ Two findings from Stage 1 that bear on the spec:
   0.004 Da wide. `scan.py` now says when ions leave before the scan begins, and prints the error when a model is refused, where it had ended in silence.
 
   Hand-run, in no test: `tools/lcq-peak-widths`. `docs/device-templates.md`, "Would another endcap shape explain the widths?".
+
+- **The LCQ's space-charge shift goes the other way from the one published for an LCQ, and these notes had not said so.** They said the linear trap's m/z 524.3 moves in the direction
+  Schwartz, Senko and Syka (2002) print, and left out that the same figure prints that direction for the LCQ too, where the model moves to higher mass. Read again from the paper, not from notes on it.
+  A thesis on another 3-D trap has the model's sign. The paper's isotopes in place of two in equal parts, and more curved endcaps, change nothing: +0.053 ± 0.020 and +0.040 ± 0.015 Da at 5,000 ions.
+  Its Figure 8, measured for the first time, has the linear trap's peaks at 0.30, 0.43 and 0.42 Da, and the model's are 0.50, 0.55 and 0.58.
+
+  `tools/trap-space-charge/scan.py` takes `natural=1` and `endcap=`. `docs/device-templates.md`, "How many ions it holds before the mass is wrong".

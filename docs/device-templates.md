@@ -2837,6 +2837,9 @@ More curvature makes the low voltage worse. **Nor does one factor on the voltage
 endcap fits from 2 to 6.5 V as well as 6.85 does at 1, and at 1.5 or 2 times the peaks at 3 V are too wide by a half or so. The model's peak narrows as the voltage falls until
 ions stop leaving, and never widens again as his does.
 
+**The 2002 paper leans the same way, and only leans.** It prints no LCQ spectrum. It says its linear trap's resolution is comparable to that of 3-D traps of the same mass range, and the m/z 524.3 peak in
+its Figure 8 is 0.43 Da wide at half height, read off the page. The model's 0.42 at 6.85 mm is nearer to that than 0.81 at 7.07, at 7 V, a voltage that is itself a guess.
+
 **So the template keeps 7.07.** A curvature between 6.6 and 6.85 mm fits these widths better, and trades against the voltage's scale, so neither is measured here. It is fitted to four points of one
 figure, and may stand for something else: US 6,911,651 calls such a face a hyperboloid with minor additional terms, and shifts one outward by 0.76 mm, which from 7.07 is 7.83. Set
 `endcapShapeRadius` to 6.85 for peaks nearer the measured ones, above 2 V.
@@ -2885,7 +2888,8 @@ in the LCQ those that leave by the one hole with a detector behind it, in the li
 | | 100,000 | **-0.057 ± 0.020** | **+0.192 ± 0.029** | 0.89 ± 0.03 | 54.8 ± 1.1 |
 
 **The two traps go wrong in opposite directions.** The LCQ's lighter isotope comes out late and closes on the heavier one; the linear trap's
-two peaks move apart, 524.3 to lower mass, which is the direction Schwartz, Senko and Syka (2002) print for it. For 524.3 the shift per ion is 19 ± 7
+two peaks move apart, 524.3 to lower mass. **Schwartz, Senko and Syka (2002, Figure 6a) print lower mass for both traps**, a standard LCQ and their linear one, so the linear
+trap goes their way and the LCQ here goes the other. A thesis on another Finnigan 3-D trap has higher mass ([Literature targets](literature-targets.md)), as the model does. Which sign an LCQ shows is not settled here. For 524.3 the shift per ion is 19 ± 7
 times smaller in the linear trap, 10,000 ions in one against 100,000 in the other; they print 20. Its 525.3 moves further, and by the peak that
 moves most the advantage is about six at 100,000 ions and not resolved at 10,000. The LCQ is unmoved at 1,000 ions and wrong by a twentieth of a dalton at 3,000; the linear trap's 524.3 is unmoved
 at 10,000 and widens by 30,000.
@@ -2898,6 +2902,10 @@ here scatters too much.
 **The volume template cannot answer this one.** `linear-ion-trap-3d` has a 0.5 mm cell and the slit is 0.25 mm high. It detected 32 percent, no more than the LCQ, with a peak
 half as wide again, and showed no shift at 200,000 ions; those runs were made first and were wrong. The runs above are `linear-ion-trap`, the
 cross-section, at 128 cells across the inscribed radius, eight to the slit, with a well along the axis that gives the cloud the length the end sections would: 6 mm, one standard deviation.
+
+**Neither the isotopes nor the endcap turns the LCQ's shift round.** The paper scanned MRFA's own isotopes and not two in equal parts. At 5,000 ions shared 73 / 20 / 7 percent between
+524.3, 525.3 and 526.3, eight runs each, 524.3 moves +0.053 ± 0.020 Da with the template's endcaps and +0.040 ± 0.015 with the more curved 6.85 mm ones. The middle half of the peak
+is 0.47 ± 0.02 Da wide with the first and 0.33 ± 0.01 with the second, with no push.
 
 **It is the charge still in the trap that counts, not its mass.** With nine tenths of the LCQ's ions at m/z 800, which never leave during the
 scan, 524.3 moves +0.086 ± 0.020 at 6,000 ions and +0.214 ± 0.019 at 20,000, where half and half give +0.078 ± 0.017 and +0.190 ± 0.017.
@@ -3438,6 +3446,9 @@ The species are flown separately, so there is no space charge and the widths are
 | 524.26 | 48 of 48 | 0.55 u (0.45 to 0.68) | 958 | 0.8672 | 0.62 u |
 | 1421.98 | 48 of 48 | 0.65 u (0.45 to 0.75) | 2201 | 0.8683 | 0.64 u |
 | 1521.97 | 48 of 48 | 0.58 u (0.46 to 0.71) | 2644 | 0.8684 | 0.54 u |
+
+**The paper's own peaks are narrower.** Read off Figure 8 at half height, each to about 0.05 u: 0.30 at m/z 195, 0.43 at 524.3 and 0.42 at 1522, where the table has 0.50, 0.55 and 0.58. Unit resolution
+is met by both, and the model is a third or so too wide. Why is not established.
 
 ![Ejection-instant histograms for the four species](figures/linear-ion-trap-spectrum.svg)
 

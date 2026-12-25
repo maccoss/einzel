@@ -3,10 +3,14 @@
     python scan.py <einzel executable> <project folder> <lcq|linear> <ions in the trap> <trajectories a species> <seed>
                    [launch=<mm>] [cool=<us>] [ms-per-da=<ms>] [half=<Da>] [heavy=<share>] [cells=<across r0, linear>] [helium=<times>]
                    [sigma=<square angstroms>] [falloff=<power of the speed the cross-section falls with>] [excite=<V, linear>]
+                   [natural=1] [endcap=<mm, lcq>]
 
 The ions are half of each mass, cooled in the template's helium and then scanned out as one packet
 ("spaceCharge": "direct"). Zero ions in the trap is the same packet with no push, the control every shift is taken
 from. heavy=0.9 puts that share of the ions at m/z 800, which stays in the trap, in place of 525.3.
+
+natural=1 shares the ions out as the isotopes of MRFA, 524.3 / 525.3 / 526.3 at 73 / 20 / 7 percent, which is what Figure 6a of
+Schwartz, Senko and Syka (2002) scanned. endcap is the template's endcapShapeRadius.
 
 launch is the standard deviation across the cloud as it starts. It sets how near two trajectories may come before the
 push is softened, and helium has the cloud at its own size within the cooling time whatever it was, so the linear trap
@@ -36,8 +40,10 @@ helium = float(extra.pop("helium", 1))
 area = float(extra.pop("sigma", 0))
 excite = float(extra.pop("excite", 13.5))
 falloff = float(extra.pop("falloff", 0))
+natural = bool(int(extra.pop("natural", 0)))
+endcap = float(extra.pop("endcap", 7.07))
 launch = float(extra.pop("launch", 0.01 if trap == "linear" else 0.08))
-if extra or trap not in ("lcq", "linear"):
+if extra or trap not in ("lcq", "linear") or (natural and heavy) or (endcap != 7.07 and trap != "lcq"):
     sys.exit(__doc__)
 
 template = {"lcq": "lcq-ion-trap", "linear": "linear-ion-trap"}[trap]
@@ -50,6 +56,7 @@ below = half + (4.5 if trap == "linear" else 0)
 length = (below + half) * rate
 
 if trap == "lcq":
+    values["endcapShapeRadius"]["value"] = endcap
     values["scanHalfWidth"]["value"], values["ionMass"]["value"] = half, MIDDLE
     model["sequence"][0]["duration"]["value"], model["sequence"][1]["duration"]["value"] = cool, length
     model["source"]["cloud"].pop("population", None)
@@ -97,14 +104,16 @@ model["transport"]["spaceCharge"] = "direct"
 model.pop("ion")
 values["heliumPressure"]["value"] *= helium
 shares = {524.3: 1 - heavy, 800.0: heavy} if heavy else {524.3: 0.5, 525.3: 0.5}
+if natural:
+    shares = {524.3: 0.73, 525.3: 0.20, 526.3: 0.07}
 model["species"] = [
     {"name": f"m{mass:g}".replace(".", "p"), "massToCharge": {"value": mass, "unit": "Da"}, "chargeNumber": 1,
      "population": round(ions * share)} for mass, share in shares.items()]
 
-name = f"{trap}-n{ions}-t{each}-s{seed}" + (f"-heavy{heavy:g}" if heavy else "")
+name = f"{trap}-n{ions}-t{each}-s{seed}" + (f"-heavy{heavy:g}" if heavy else "") + ("-natural" if natural else "")
 name += "".join(f"-{k}{v:g}" for k, v, usual in (
     ("launch", launch, 0.01 if trap == "linear" else 0.08), ("cool", cool, 500), ("rate", rate, 180), ("half", half, 3.5),
-    ("cells", cells, 128), ("helium", helium, 1), ("sigma", area, 0), ("falloff", falloff, 0), ("excite", excite, 13.5)) if v != usual)
+    ("cells", cells, 128), ("helium", helium, 1), ("sigma", area, 0), ("falloff", falloff, 0), ("excite", excite, 13.5), ("endcap", endcap, 7.07)) if v != usual)
 model["name"] = name
 (project / "models").mkdir(parents=True, exist_ok=True)
 (project / "out").mkdir(exist_ok=True)
@@ -121,7 +130,7 @@ except (ValueError, KeyError):
     sys.exit(f"{name}: no result\n{run.stdout[-1500:]}{run.stderr[-1500:]}")
 
 result["study"] = {"trap": trap, "ions": ions, "each": each, "seed": seed, "heavy": heavy, "launch": launch,
-                   "cool": cool, "rate": rate, "half": half, "below": below, "cells": cells, "helium": helium, "sigma": area, "falloff": falloff, "excite": excite, "masses": list(shares)}
+                   "cool": cool, "rate": rate, "half": half, "below": below, "cells": cells, "helium": helium, "sigma": area, "falloff": falloff, "excite": excite, "natural": natural, "endcap": endcap, "masses": list(shares)}
 (project / "out" / f"{name}.json").write_text(json.dumps(result), encoding="utf-8")
 said = {w["code"]: w["severity"] for w in flown[0]["flightTime"]["warnings"] if w["code"].startswith("spacecharge.")}
 print(f"{name}: {time.time() - began:.0f} s, {said}")

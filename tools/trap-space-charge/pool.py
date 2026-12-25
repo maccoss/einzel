@@ -18,7 +18,7 @@ import re
 import statistics
 import sys
 
-COLUMNS = ("trap", "heavy", "launch_mm", "cool_us", "us_per_da", "cells", "helium", "sigma", "falloff", "excite", "ions", "trajectories", "runs", "mass", "shift_da", "shift_se",
+COLUMNS = ("trap", "heavy", "launch_mm", "cool_us", "us_per_da", "cells", "helium", "sigma", "falloff", "excite", "natural", "endcap_mm", "ions", "trajectories", "runs", "mass", "shift_da", "shift_se",
            "iqr_da", "iqr_se", "detected", "detected_se", "metal", "before_scan", "held", "clumps", "softening_mm")
 
 
@@ -43,7 +43,7 @@ def rows(folder, only_detected=False):
         study = result.get("study")
         if study:
             key = (study["trap"], study["heavy"], study["launch"], study["cool"], study["rate"],
-                   study.get("cells", 128), study.get("helium", 1), study.get("sigma", 0), study.get("falloff", 0), study.get("excite", 13.5))
+                   study.get("cells", 128), study.get("helium", 1), study.get("sigma", 0), study.get("falloff", 0), study.get("excite", 13.5), study.get("natural", False), study.get("endcap", 7.07))
             groups[key, study["ions"], study["each"]].append((study, result["flown"]))
 
     table = []

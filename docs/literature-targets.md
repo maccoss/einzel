@@ -1706,7 +1706,7 @@ The sizes, the settings and what each rests on are in `device-templates.md`, "`l
 **Not found**: the endcaps' shape for the LCQ itself, its resonance voltages, and the width of its normal-scan peaks in a source of
 its own. **Not tried**: the injection cutoffs Quarmby measured.
 
-**The shift with the number of ions**, which Schwartz, Senko and Syka (2002) print for an LCQ beside their linear trap's, is in
+**The shift with the number of ions**, which Schwartz, Senko and Syka (2002) print for an LCQ beside their linear trap's, to lower mass in both, is in
 `device-templates.md`, "How many ions it holds before the mass is wrong". Murphy's thesis (Table 5-1) has another 3-D trap's, a Finnigan Polaris on electron-impact
 ions with everything in the trap: at a target of 1000, about 100,000 ions if his calculated 5,000 at a target of 50 scales in proportion, m/z 69 / 131 / 264 / 414 / 502 read
 +1.66 / +1.11 / +0.28 / +0.09 / 0.00 high.
