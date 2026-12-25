@@ -7,6 +7,9 @@ error is the standard error over seeds, a run being one sample: the ions of one 
 bootstrap over them is several times too sure. detected takes the peak from the ions that reach a detector alone,
 in place of all that leave the trap; it has a third of the ions and the errors to go with that.
 
+Runs are pooled only where every setting is the same, and start says where the scans began: each seed at a place of its own (seed), or all at the
+one given, in Da further down. A run the integrator gave up on is left out, and said.
+
 CLUMPS marks trajectories that stand for too many ions each (spacecharge.clumps), whose shift is not the ions'. The
 softening is to be compared with the cooled cloud (0.03 mm across in the linear trap; 0.04 along the LCQ's axis and 0.09
 across it, from kT and the secular frequencies), and not with the launch, which is what the run's own spacecharge.softening compares it with.
@@ -18,7 +21,9 @@ import re
 import statistics
 import sys
 
-COLUMNS = ("trap", "heavy", "launch_mm", "cool_us", "us_per_da", "cells", "helium", "sigma", "falloff", "excite", "natural", "endcap_mm", "length_mm", "ions", "trajectories", "runs", "mass", "shift_da", "shift_se",
+from usual import EVERY, FOLLOWED
+
+COLUMNS = ("trap", "heavy", "launch_mm", "cool_us", "us_per_da", "cells", "helium", "sigma", "falloff", "excite", "natural", "endcap_mm", "length_mm", "half_da", "start", "ions", "trajectories", "runs", "mass", "shift_da", "shift_se",
            "iqr_da", "iqr_se", "detected", "detected_se", "metal", "before_scan", "held", "clumps", "softening_mm")
 
 
@@ -42,8 +47,13 @@ def rows(folder, only_detected=False):
         result = json.loads(path.read_text(encoding="utf-8"))
         study = result.get("study")
         if study:
+            lost = sum(e["outcome"] not in FOLLOWED for f in result["flown"] for e in f["ensemble"]["events"])
+            if lost:
+                print(f"left out {path.name}: {lost} ions were not followed to the end", file=sys.stderr)
+                continue
             key = (study["trap"], study["heavy"], study["launch"], study["cool"], study["rate"],
-                   study.get("cells", 128), study.get("helium", 1), study.get("sigma", 0), study.get("falloff", 0), study.get("excite", 13.5), study.get("natural", False), study.get("endcap", 7.07), study.get("axial", 6))
+                   study.get("cells", 128), study.get("helium", 1), study.get("sigma", 0), study.get("falloff", 0), study.get("excite", 13.5), study.get("natural", False), study.get("endcap", 7.07), study.get("axial", 6),
+                   study["half"], study.get("start", "seed" if "begin" in study else "0"))
             groups[key, study["ions"], study["each"]].append((study, result["flown"]))
 
     table = []
@@ -71,7 +81,7 @@ def rows(folder, only_detected=False):
                           "softening": float(softening[1]) if softening else float("nan")})
 
     for row in table:
-        # Against the control that began its scan at the same place: where a scan begins moves a peak further than the push does.
+        # Against the control that began its scan at the same place: in the linear traps where a scan begins moves a peak further than the push does.
         control = {s: m for other in table if other["key"] == row["key"] and other["mass"] == row["mass"] and other["ions"] == 0
                    for s, m in zip(other["seeds"], other["middles"])}
         moved = [m - control[s] for s, m in zip(row["seeds"], row["middles"]) if s in control]
@@ -90,7 +100,9 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     table = list(rows(sys.argv[1], "detected" in sys.argv[2:]))
     for r in table:
-        print(f"{r['trap']:>6} {('heavy ' + format(r['heavy'], 'g')) if r['heavy'] else '':9} launch {r['launch_mm']:g} cells {r['cells']} helium {r['helium']:g}{f" sigma {r['sigma']:g} falloff {r['falloff']:g}" if r['sigma'] or r['falloff'] else ''} excite {r['excite']:g} rate {r['us_per_da']:g} {r['ions']:>8} ions "
+        more = "".join(f" {what} {r[c]:g}" for what, c, k in (("cool", "cool_us", "cool"), ("endcap", "endcap_mm", "endcap"), ("length", "length_mm", "axial")) if r[c] != EVERY[k])
+        more += " natural" if r["natural"] else ""
+        print(f"{r['trap']:>6} {('heavy ' + format(r['heavy'], 'g')) if r['heavy'] else '':9} launch {r['launch_mm']:g} cells {r['cells']} helium {r['helium']:g}{f" sigma {r['sigma']:g} falloff {r['falloff']:g}" if r['sigma'] or r['falloff'] else ''} excite {r['excite']:g} rate {r['us_per_da']:g} half {r['half_da']:g} from {r['start']}{more} {r['ions']:>8} ions "
               f"{r['trajectories']:>4} x {r['runs']} m/z {r['mass']:g}: shift {r['shift_da']:+.3f} +/- {r['shift_se']:.3f}  "
               f"width {r['iqr_da']:.2f} +/- {r['iqr_se']:.2f}  detected {100 * r['detected']:.0f} +/- {100 * r['detected_se']:.0f} %  "
               f"metal {100 * r['metal']:.0f}  before {100 * r['before_scan']:.1f}  held {100 * r['held']:.1f}  softened below {r['softening_mm']:.3f} mm{'  CLUMPS' if r['clumps'] else ''}")

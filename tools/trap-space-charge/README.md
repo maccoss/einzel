@@ -11,7 +11,8 @@ A study, not a shipped model: m/z 524.3 and 525.3 in one trap, pushing on each o
     python plot.py run/table.csv ../../docs/figures/trap-space-charge.svg
 
 The table is seeds 1 to 8 of each: `lcq` at 0, 300, 1000, 3000 and 10000 with 96 trajectories; `linear` at 0 and 10000 with 64 and at 30000 and
-100000 with 128. **The seed also sets where the scan begins**, which moves a peak by 0.1 to 0.3 Da by itself, so run seeds in eights; `pool.py` pairs each with the control of the same seed. `lcq 200000 256` and `lcq 6000 48 1 heavy=0.9` (six seeds each) are the high load and the m/z 800 control, and
+100000 with 128. **The seed also sets where the scan begins**, which moves the peaks of the two linear traps by 0.1 to 0.3 Da by itself, so run seeds in eights; `pool.py` pairs each with the control of the same seed.
+`begin=` starts every seed at one place instead. `pool.py` gives each different setting a row of its own, so one folder can hold them all, and `plot.py` draws only the runs made as `usual.py` has them. `lcq 200000 256` and `lcq 6000 48 1 heavy=0.9` (six seeds each) are the high load and the m/z 800 control, and
 `linear 0 32 1 helium=0.05 launch=0.028` (eight) is the thin gas. Those three were made with `begin=0`.
 
 `stellar` is the trap of `stellar-ion-trap` with m/z 322 and 323, written up under "A Stellar's peaks move with load, and the model's do not". Its first table is seeds 1 to 8 at 0 with 96 trajectories and

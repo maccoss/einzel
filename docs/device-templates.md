@@ -2877,11 +2877,11 @@ in the LCQ those that leave by the one hole with a detector behind it, in the li
 
 | trap | ions | 524.3 moves, Da | 525.3 moves, Da | width, Da | detected |
 | --- | --- | --- | --- | --- | --- |
-| LCQ | none pushing |  |  | 0.47 ± 0.03 | 31 ± 1 % |
-|  | 300 | +0.015 ± 0.019 | +0.010 ± 0.019 | 0.46 ± 0.02 | 31 ± 1 |
-|  | 1,000 | +0.038 ± 0.025 | +0.009 ± 0.013 | 0.44 ± 0.03 | 31 ± 1 |
-|  | 3,000 | +0.073 ± 0.022 | +0.018 ± 0.015 | 0.45 ± 0.02 | 31 ± 2 |
-|  | 10,000 | **+0.139 ± 0.020** | +0.021 ± 0.013 | 0.36 ± 0.02 | 31 ± 1 |
+| LCQ | none pushing |  |  | 0.43 ± 0.04 | 30 ± 1 % |
+|  | 300 | -0.000 ± 0.014 | -0.027 ± 0.011 | 0.40 ± 0.03 | 32 ± 1 |
+|  | 1,000 | +0.026 ± 0.021 | +0.003 ± 0.011 | 0.44 ± 0.04 | 34 ± 1 |
+|  | 3,000 | +0.041 ± 0.018 | -0.009 ± 0.018 | 0.43 ± 0.03 | 29 ± 1 |
+|  | 10,000 | **+0.131 ± 0.016** | -0.016 ± 0.015 | 0.36 ± 0.02 | 32 ± 1 |
 | linear | none pushing |  |  | 0.58 ± 0.06 | 56 ± 2 |
 |  | 10,000 | +0.005 ± 0.033 | -0.049 ± 0.027 | 0.55 ± 0.06 | 57 ± 1 |
 |  | 30,000 | -0.027 ± 0.018 | -0.043 ± 0.021 | 0.66 ± 0.07 | 54 ± 1 |
@@ -2893,9 +2893,12 @@ about 12 times smaller in the linear trap; Schwartz, Senko and Syka (2002, Figur
 direction is reproduced here. A thesis on another Finnigan 3-D trap has higher mass ([Literature targets](literature-targets.md)), as the LCQ model does. Which sign an LCQ shows is not settled here.
 
 **An earlier table here had the linear trap going to lower mass, and that was where its scans began.** Every run had begun its scan at one place. The ions leave in bursts, and where a scan
-begins sets when: from eight places the same peak with no push has medians 0.1 to 0.2 Da apart, one standard deviation, in either trap, and up to 0.3 in the Stellar's. From the one place 100,000 ions gave -0.057 ± 0.020 for 524.3
+begins sets when: from eight places the same peak with no push has medians 0.1 Da apart, one standard deviation, in the linear trap, and up to 0.3 in the Stellar's. From the one place 100,000 ions gave -0.057 ± 0.020 for 524.3
 and +0.192 ± 0.029 for 525.3, and gave them again with the push softened over half the length, -0.044 ± 0.023 and +0.223 ± 0.067. More runs from one place only make the error bar smaller. The LCQ's shift is there from
 every place but one at 3,000 ions and from all eight at 10,000.
+
+**The LCQ's peaks do not depend on where its scan begins.** With no push their medians are 0.03 to 0.04 Da apart from eight places, and 0.02 to 0.05 over twelve runs from one. Those twelve gave +0.108 ± 0.017 at 10,000 ions.
+A table here before this one said otherwise, and that was the script: it lengthened the LCQ's scan and left its start alone, so each run scanned up to an eighth slower than it was read at.
 
 **The linear trap detects 1.8 times the LCQ's share.** Two thirds of the LCQ's ions leave by its holes, half of them by the entrance, where nothing counts them. The linear trap
 has a detector at each slit and loses only to the metal beside them. **Helium is most of what it still loses**: at a twentieth of the pressure it detects 73 ± 2

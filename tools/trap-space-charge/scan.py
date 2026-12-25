@@ -2,7 +2,7 @@
 
     python scan.py <einzel executable> <project folder> <lcq|linear|stellar> <ions in the trap> <trajectories a species> <seed>
                    [launch=<mm>] [cool=<us>] [ms-per-da=<ms>] [half=<Da>] [heavy=<share>] [cells=<across r0, linear>] [helium=<times>]
-                   [sigma=<square angstroms>] [falloff=<power of the speed the cross-section falls with>] [excite=<V, linear>]
+                   [sigma=<square angstroms>] [falloff=<power of the speed the cross-section falls with>] [excite=<V>]
                    [natural=1] [endcap=<mm, lcq>] [length=<mm, linear and stellar>] [begin=<Da>]
 
 The ions are half of each mass, cooled in the template's helium and then scanned out as one packet
@@ -15,9 +15,12 @@ Schwartz, Senko and Syka (2002) scanned. endcap is the template's endcapShapeRad
 stellar is that instrument's own trap with m/z 322 and its isotope at 323, 80 / 20 percent; heavy= adds a share at m/z 622, which stays in.
 length is the standard deviation of the cloud along the axis of either linear trap.
 
+excite is the resonance voltage, zero to peak; the LCQ's is at m/z 524.3 and grows with mass, as its template has it.
+
 begin starts the scan that much further below the peak. The ions leave in bursts whose timing depends on where the scan started, and that alone
-moves a peak by 0.1 to 0.3 Da: a shift read from one start is not a shift. So the seed sets it, an eighth of a dalton a seed, and
-pool.py takes each run's shift from the control with the same seed. Run seeds in eights.
+moves a peak of the linear traps by 0.1 to 0.3 Da: a shift read from one start is not a shift. So the seed sets it, an eighth of a dalton a seed, and
+pool.py takes each run's shift from the control with the same seed. Run seeds in eights. With begin= given, every seed starts there, and
+pool.py keeps those runs apart.
 
 launch is the standard deviation across the cloud as it starts. It sets how near two trajectories may come before the
 push is softened, and helium has the cloud at its own size within the cooling time whatever it was, so the linear trap
@@ -32,27 +35,38 @@ import subprocess
 import sys
 import time
 
+from usual import FOLLOWED, USUAL
+
 if len(sys.argv) < 7:
     sys.exit(__doc__)
 
 exe, project, trap = sys.argv[1], pathlib.Path(sys.argv[2]), sys.argv[3]
 ions, each, seed = int(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6])
 extra = dict(a.split("=", 1) for a in sys.argv[7:])
-cool = float(extra.pop("cool", 500))
-rate = 1000 * float(extra.pop("ms-per-da", {"lcq": 0.18, "stellar": 0.03}.get(trap, 0.06)))
-half = float(extra.pop("half", 5 if trap == "stellar" else 3.5))
-heavy = float(extra.pop("heavy", 0))
-cells = int(extra.pop("cells", 128))
-helium = float(extra.pop("helium", 1))
-area = float(extra.pop("sigma", 108 if trap == "stellar" else 0))
-excite = float(extra.pop("excite", 4.7 if trap == "stellar" else 13.5))
-falloff = float(extra.pop("falloff", 0))
-natural = bool(int(extra.pop("natural", 0)))
-endcap = float(extra.pop("endcap", 7.07))
-axial = float(extra.pop("length", 6))
+if trap not in USUAL:
+    sys.exit(__doc__)
+usual = USUAL[trap]
+cool = float(extra.pop("cool", usual["cool"]))
+rate = round(1000 * float(extra.pop("ms-per-da", usual["rate"] / 1000)), 6)
+half = float(extra.pop("half", usual["half"]))
+heavy = float(extra.pop("heavy", usual["heavy"]))
+cells = int(extra.pop("cells", usual["cells"]))
+helium = float(extra.pop("helium", usual["helium"]))
+area = float(extra.pop("sigma", usual["sigma"]))
+excite = float(extra.pop("excite", usual["excite"]))
+falloff = float(extra.pop("falloff", usual["falloff"]))
+natural = bool(int(extra.pop("natural", usual["natural"])))
+endcap = float(extra.pop("endcap", usual["endcap"]))
+axial = float(extra.pop("length", usual["axial"]))
+start = f"{float(extra['begin']):g}" if "begin" in extra else "seed"
 begin = float(extra.pop("begin", (seed - 1) % 8 / 8))
-launch = float(extra.pop("launch", 0.08 if trap == "lcq" else 0.005))
-if extra or trap not in ("lcq", "linear", "stellar") or (natural and heavy) or (endcap != 7.07 and trap != "lcq"):
+launch = float(extra.pop("launch", usual["launch"]))
+unused = [what for what, asked, traps in (
+    ("endcap=", endcap != usual["endcap"], ("lcq",)), ("cells=", cells != usual["cells"], ("linear", "stellar")),
+    ("length=", axial != usual["axial"], ("linear", "stellar"))) if asked and trap not in traps]
+if unused:
+    sys.exit(f"{trap} has no {', '.join(unused)}")
+if extra or (natural and (heavy or trap == "stellar")):
     sys.exit(__doc__)
 
 template = {"lcq": "lcq-ion-trap", "linear": "linear-ion-trap", "stellar": "stellar-ion-trap"}[trap]
@@ -66,8 +80,10 @@ below += begin
 length = (below + half) * rate
 
 if trap == "lcq":
-    values["endcapShapeRadius"]["value"] = endcap
+    values["endcapShapeRadius"]["value"], values["exciteAt524"]["value"] = endcap, excite
     values["scanHalfWidth"]["value"], values["ionMass"]["value"] = half, MIDDLE
+    # scanPosition counts in half widths, so a scan that begins further down begins below -1. The phase below is longer by as much.
+    values["scanPosition"]["value"] = values["scanPosition"]["minimum"] = -below / half
     model["sequence"][0]["duration"]["value"], model["sequence"][1]["duration"]["value"] = cool, length
     model["source"]["cloud"].pop("population", None)
     model["source"]["cloud"]["transverseSpread"] = {"value": launch, "unit": "mm"}
@@ -126,10 +142,10 @@ model["species"] = [
     {"name": f"m{mass:g}".replace(".", "p"), "massToCharge": {"value": mass, "unit": "Da"}, "chargeNumber": 1,
      "population": round(ions * share)} for mass, share in shares.items()]
 
-name = f"{trap}-n{ions}-t{each}-s{seed}" + (f"-heavy{heavy:g}" if heavy else "") + ("-natural" if natural else "")
-name += "".join(f"-{k}{v:g}" for k, v, usual in (
-    ("launch", launch, 0.08 if trap == "lcq" else 0.005), ("cool", cool, 500), ("rate", rate, 180), ("half", half, 3.5),
-    ("cells", cells, 128), ("helium", helium, 1), ("sigma", area, 0), ("falloff", falloff, 0), ("excite", excite, 13.5), ("endcap", endcap, 7.07), ("length", axial, 6), ("begin", begin, 0)) if v != usual)
+study = {"heavy": heavy, "launch": launch, "cool": cool, "rate": rate, "half": half, "cells": cells, "helium": helium, "sigma": area, "falloff": falloff,
+         "excite": excite, "natural": natural, "endcap": endcap, "axial": axial}
+name = f"{trap}-n{ions}-t{each}-s{seed}" + "".join(f"-{k}{v:g}" for k, v in study.items() if v != usual[k])
+name += "" if start == "seed" else f"-from{start}"
 model["name"] = name
 (project / "models").mkdir(parents=True, exist_ok=True)
 (project / "out").mkdir(exist_ok=True)
@@ -145,8 +161,9 @@ try:
 except (ValueError, KeyError):
     sys.exit(f"{name}: no result\n{run.stdout[-1500:]}{run.stderr[-1500:]}")
 
-result["study"] = {"trap": trap, "ions": ions, "each": each, "seed": seed, "heavy": heavy, "launch": launch,
-                   "cool": cool, "rate": rate, "half": half, "below": below, "middle": MIDDLE, "cells": cells, "helium": helium, "sigma": area, "falloff": falloff, "excite": excite, "natural": natural, "endcap": endcap, "axial": axial, "begin": begin, "masses": list(shares)}
+result["study"] = {"trap": trap, "ions": ions, "each": each, "seed": seed, **study, "start": start, "begin": begin,
+                   "below": below, "middle": MIDDLE, "masses": list(shares)}
 (project / "out" / f"{name}.json").write_text(json.dumps(result), encoding="utf-8")
 said = {w["code"]: w["severity"] for w in flown[0]["flightTime"]["warnings"] if w["code"].startswith("spacecharge.")}
-print(f"{name}: {time.time() - began:.0f} s, {said}")
+lost = sum(e["outcome"] not in FOLLOWED for f in flown for e in f["ensemble"]["events"])
+print(f"{name}: {time.time() - began:.0f} s, {said}" + (f"  {lost} IONS NOT FOLLOWED TO THE END: pool.py leaves this run out" if lost else ""))
