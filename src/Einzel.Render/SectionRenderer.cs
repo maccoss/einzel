@@ -261,10 +261,12 @@ public static class SectionRenderer
         // and back - so an extent taken from the source and the detector alone put the
         // turning point 105 meters off a 160 mm page. It is one flight either way: this
         // is the same scout the trajectory drawing needed.
-        var mode = Transport.TransportModes.All.FirstOrDefault(
-            m => string.Equals(m.Name, model.TransportMode, StringComparison.OrdinalIgnoreCase));
+        // Asked of every mode the run uses, not of the one the model declares: a trajectory model
+        // whose sequence enters a diffusive phase computes no path through it either.
+        var density = Transport.TransportModes.All.FirstOrDefault(
+            m => !m.ProducesTrajectories && model.Modes.Contains(m.Name));
 
-        var drawable = mode?.ProducesTrajectories ?? true;
+        var drawable = density is null;
 
         IReadOnlyList<TrajectorySample>? flown = null;
 
@@ -493,7 +495,9 @@ public static class SectionRenderer
                 .. warnings,
                 new ValidityWarning(
                     "render.no-trajectories",
-                    $"this model declares '{model.TransportMode}' transport, which computes a "
+                    (string.Equals(density!.Name, model.TransportMode, StringComparison.OrdinalIgnoreCase)
+                        ? $"this model declares '{density.Name}' transport, which computes a "
+                        : $"a phase of this model's sequence uses '{density.Name}' transport, which computes a ")
                     + "density rather than trajectories, so none were drawn. RND-8 forbids drawing "
                     + "lines through a diffusive region: they would depict something the model "
                     + "never produced"

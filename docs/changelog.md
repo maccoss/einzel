@@ -10461,3 +10461,24 @@ Two findings from Stage 1 that bear on the spec:
   that was not why they are wide. And every width had the smoothing's own in it, 5 to 15 percent.
 
   `LcqIonTrapTests` (ten); `tools/lcq-peak-widths`. `docs/device-templates.md`, "`lcq-ion-trap`".
+
+- **Seven faults in what a result says of itself, found by a survey of the code and then by running it.**
+
+  **An ion nobody declared.** The run that steps one density reads a model with several ions as the first one's mass with a
+  mobility worked out from the gas. The window, `render still`, `render animation` and `einzel compare` all called it: a tube of ions with
+  mobilities 0.13 and 0.05 was drawn as one with 0.094. It refuses such a model itself now, and the pictures step every ion and draw them
+  together, saying so (`render.species-summed`). `render section --at-us` had drawn the end of such a run and said it could not do better;
+  the stepper had been able to record instants for some time and was not asked to.
+
+  **Warnings lost on the way to the page.** `render section` and `render animation` ran the density and dropped what the run said, so the
+  example drift tube, outside its mobility's fit and three cells wide, was drawn clean. A sequence's warnings were on the page as notes
+  and in neither the taint mark nor `--json`.
+
+  **`einzel preview` gave a density a flight time**, one ion's, looking like a run's. It is refused. **A line was drawn through a diffusive phase** of a model
+  that declares trajectories, by `render section`, and the regime reported along it (RND-8). **A volume with stages and no drive had a period of a second**:
+  the placeholder taken out of the cross-section solver, with a lesson written about it, was still in the volume one. They share
+  the function now. **`render still` read the model twice**, once for the hash it is stamped with and once for the picture.
+
+  **The spec `einzel render animation` tells you to write when handed a model was refused with the same words**, having no version in it. It has one.
+
+  `DrawnRunTests` (nine), `StagedWithoutDrive3DTests`. The double read has no test: it needs an edit between two lines.

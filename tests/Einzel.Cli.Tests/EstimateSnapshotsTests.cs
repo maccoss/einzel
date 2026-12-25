@@ -194,20 +194,19 @@ public sealed class EstimateSnapshotsTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(expected, three.MemoryMiB - none.MemoryMiB, 6);
     }
 
-    /// <summary>A mixture's run with no timeline records no instants, so recorded instants are refused for it.</summary>
+    /// <summary>A mixture with no timeline is billed for its instants as one with a timeline is: a copy a species, and their sum.</summary>
     [Fact]
-    public void RecordedInstantsAreRefusedForAMixture()
+    public void RecordedInstantsAreBilledForAMixtureWithNoTimeline()
     {
         var mixture = Model("tube-mixture");
+        var none = EstimateCommand.Execute(mixture, calibrate: false);
+        var two = EstimateCommand.Execute(mixture, calibrate: false, snapshots: 2);
 
-        var refused = Assert.Throws<EinzelException>(
-            () => EstimateCommand.Execute(mixture, calibrate: false, snapshots: 2));
+        var model = Core.Model.ModelValidator.Validate(Io.ModelJson.Parse(File.ReadAllText(mixture)), null, _root).Model!;
+        var expected = 2.0 * (model.Species.Count + 1) * sizeof(double) * DiffusionRun.GridFor(model).NodeCount / (1024.0 * 1024.0);
 
-        output.WriteLine(refused.Error.ToString());
-
-        Assert.Equal("/args/--snapshots", refused.Error.Path);
-        Assert.Contains("2 species", refused.Error.Constraint, StringComparison.Ordinal);
-        Assert.True(EstimateCommand.Execute(mixture, calibrate: false).MemoryMiB > 0.0);
+        Assert.False(model.NeedsSequencedTransport);
+        Assert.Equal(expected, two.MemoryMiB - none.MemoryMiB, 6);
     }
 
     /// <summary>

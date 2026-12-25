@@ -3729,7 +3729,7 @@ public static class Program
                 + "its time mapping.");
 
             Console.Error.WriteLine(
-                "Write one with an \"animation\" block: {\"model\": \"...\", \"animation\": "
+                "Write one with an \"animation\" block: {\"renderSpecVersion\": \"0.1\", \"model\": \"...\", \"animation\": "
                 + "{\"framesPerSecond\": 30, \"phases\": [{\"until\": {\"value\": 10, "
                 + "\"unit\": \"us\"}, \"rate\": {\"value\": 1, \"unit\": \"us/s\"}}]}}");
 
@@ -3794,8 +3794,9 @@ public static class Program
         {
             using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
 
-            return document.RootElement.TryGetProperty("renderSpecVersion", out _)
-                || document.RootElement.TryGetProperty("kind", out _);
+            return document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                && (document.RootElement.TryGetProperty("renderSpecVersion", out _)
+                    || document.RootElement.TryGetProperty("kind", out _));
         }
         catch (System.Text.Json.JsonException)
         {

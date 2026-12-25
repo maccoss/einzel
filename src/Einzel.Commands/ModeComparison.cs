@@ -186,6 +186,20 @@ public static class ModeComparison
             });
         }
 
+        // Both sides are asked about one ion, and a mixture read as one is the first population's mass
+        // with nobody's mobility.
+        if (model.IsMixture)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/species",
+                Constraint = "einzel compare sets one ion's transit in the two modes side by side, and this "
+                    + $"model declares {model.Species.Count} ion populations",
+                Suggestion = "compare a copy of the model that declares one of them as its \"ion\"",
+            });
+        }
+
         // The comparison is of two transit times, and a beam has none.
         DiffusionRun.RefuseTransitOfABeam(model, "einzel compare");
 

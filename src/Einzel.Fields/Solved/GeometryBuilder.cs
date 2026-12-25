@@ -1940,7 +1940,7 @@ public static class GeometryBuilder
     /// field already has, and a stage boundary is landed on through NextSwitchAfter.
     /// </para>
     /// </remarks>
-    private static (List<double> Frequencies, List<RfWaveform> Waveforms, List<bool> Quadrature)
+    internal static (List<double> Frequencies, List<RfWaveform> Waveforms, List<bool> Quadrature)
         Clocks(IReadOnlyList<Core.Model.CompiledDrive> drives)
     {
         var frequencies = new List<double>(drives.Count);

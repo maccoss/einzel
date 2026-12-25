@@ -193,10 +193,10 @@ public static class RegimeCommand
             return new RegimeProfile(absolute, model.TransportMode, 0.0, [], [], warnings);
         }
 
-        var mode = TransportModes.All.FirstOrDefault(
-            m => string.Equals(m.Name, model.TransportMode, StringComparison.Ordinal));
-
-        if (!(mode?.ProducesTrajectories ?? true))
+        // Asked of every mode the run uses: a trajectory model whose sequence enters a diffusive
+        // phase has no path through it either.
+        if (TransportModes.All.FirstOrDefault(
+            m => !m.ProducesTrajectories && model.Modes.Contains(m.Name)) is { } mode)
         {
             // RND-8, asked of the mode rather than of the pressure. A density has no path,
             // so flying an ion to report the regime along would be reporting it along a
@@ -204,7 +204,7 @@ public static class RegimeCommand
             // exactly as authoritative as real ones.
             warnings.Add(new ValidityWarning(
                 "regime.no-trajectory",
-                $"the '{model.TransportMode}' transport mode computes a density rather than "
+                $"the '{mode.Name}' transport mode computes a density rather than "
                 + "trajectories, so there is no path to report the regime along. The "
                 + "numbers still vary in space; what is missing is the route through them",
                 WarningSeverity.Provenance));

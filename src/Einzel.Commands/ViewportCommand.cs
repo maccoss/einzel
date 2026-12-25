@@ -354,10 +354,27 @@ public static class ViewportCommand
         string modelPath, int samplesPerPath = 256, double? densityAtSeconds = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+
+        return ExecuteText(modelPath, File.ReadAllText(Path.GetFullPath(modelPath)), samplesPerPath, densityAtSeconds);
+    }
+
+    /// <summary>Reads what a viewport should draw of a document that has not been written.</summary>
+    /// <param name="modelPath">Where the document would be, which is where the files it names are looked for.</param>
+    /// <param name="text">The document.</param>
+    /// <param name="samplesPerPath">How finely to sample each path.</param>
+    /// <param name="densityAtSeconds">The instant to draw a diffusive model's density at, or null to choose one.</param>
+    /// <returns>What <see cref="Execute"/> gives once the text is in the file.</returns>
+    /// <remarks>For showing what a change would do while it is still being made. Nothing is written.</remarks>
+    /// <exception cref="ArgumentException"><paramref name="modelPath"/> is blank.</exception>
+    /// <exception cref="Core.Errors.EinzelException">The document does not validate.</exception>
+    public static ViewportOutcome ExecuteText(
+        string modelPath, string text, int samplesPerPath = 256, double? densityAtSeconds = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+        ArgumentNullException.ThrowIfNull(text);
         ArgumentOutOfRangeException.ThrowIfLessThan(samplesPerPath, 2);
 
         var absolute = Path.GetFullPath(modelPath);
-        var text = File.ReadAllText(absolute);
         var validation = ModelValidator.Validate(
             Io.ModelJson.Parse(text), null, Path.GetDirectoryName(absolute));
 
@@ -764,14 +781,19 @@ public static class ViewportCommand
         }
         else
         {
-            var run = DiffusionRun.Execute(model, field, [], progress: relay);
+            var run = DiffusionRun.ForDrawing(model, field, progress: relay);
 
             runWarnings = run.Warnings;
-            last = run.Result.Density;
-            elapsedSeconds = run.Result.ElapsedSeconds;
+            last = run.Last;
+            elapsedSeconds = run.ElapsedSeconds;
         }
 
         warnings.AddRange(runWarnings);
+
+        if (last is not null && DiffusionRun.DrawnSummed(model) is { } together)
+        {
+            warnings.Add(together);
+        }
 
         IReadOnlyList<DensityShell> shells = [];
         double? peak = null;
@@ -1110,12 +1132,12 @@ public static class ViewportCommand
             }
             else
             {
-                var run = DiffusionRun.Execute(model, field, [], snapshotSeconds: wanted);
+                var run = DiffusionRun.ForDrawing(model, field, wanted);
 
                 runWarnings = run.Warnings;
-                snapshots = run.Result.Snapshots;
-                last = run.Result.Density;
-                elapsedSeconds = run.Result.ElapsedSeconds;
+                snapshots = run.Snapshots;
+                last = run.Last;
+                elapsedSeconds = run.ElapsedSeconds;
             }
         }
         catch (Core.Errors.EinzelException failure)
@@ -1133,6 +1155,11 @@ public static class ViewportCommand
         }
 
         warnings.AddRange(runWarnings);
+
+        if (DiffusionRun.DrawnSummed(model) is { } together)
+        {
+            warnings.Add(together);
+        }
 
         // The middle of the instants that hold something, so the packet is as far along
         // as it can be while still being a packet. The final density is the fallback
