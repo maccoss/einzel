@@ -10503,3 +10503,7 @@ Two findings from Stage 1 that bear on the spec:
   Its Figure 8, measured for the first time, has the linear trap's peaks at 0.30, 0.43 and 0.42 Da, and the model's are 0.50, 0.55 and 0.58.
 
   `tools/trap-space-charge/scan.py` takes `natural=1` and `endcap=`. `docs/device-templates.md`, "How many ions it holds before the mass is wrong".
+
+- **The Stellar model does not show the space-charge shift a Stellar does.** An overfilled instrument's m/z 322 peak was measured 1.27 Da higher at 11 times its target than at the target, and three times as wide. The model's
+  moves 0.00 ± 0.01 Da at 110,000 ions, and nothing upward appears at ten times that. The scan rate, the excitation, heavier ions left behind, the softening and the cloud's length were each varied, and none of them is the reason.
+  It is recorded as a miss with its cause unknown. `tools/trap-space-charge/scan.py` takes `stellar` and `length=`. `docs/device-templates.md`, "A Stellar's peaks move with load, and the model's do not".

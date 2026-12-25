@@ -3840,6 +3840,48 @@ the box and were reported meters away as still in flight. Both templates now car
 housing walls on the three sides without a detector: electrically nothing, since the edge
 was grounded anyway, but a named surface a loss can be charged to.
 
+### A Stellar's peaks move with load, and the model's do not
+
+**The model does not reproduce this, and why is not known.** An overfilled Stellar's m/z 322 peak moves to higher mass
+and broadens, and its isotope at 323 goes with it. These are unpublished measurements given to the project by a user of the
+instrument, read off a figure. The user puts the 1x target at about 10,000 ions, believes m/z 322 was isolated, and
+is not sure of the scan rate, probably 66 kDa/s. The width at 1x is nearer the 0.35 Th the paper gives for 33 kDa/s than its 0.5 for 67,
+though the paper's are at m/z 622.
+
+| target | 322 peak | full width at half maximum | 323 peak |
+| --- | --- | --- | --- |
+| 1x | 322.03 | 0.34 | 323.12 |
+| 5x | 322.35 | 0.46 | 323.34 |
+| 7x | 322.49 | 0.57 | 323.47 |
+| 9x | 322.80 | 0.76 | 323.81 |
+| 11x | 323.30 | 1.16 | 324.47 |
+
+The model holds m/z 322 and 323 at 80 / 20 percent, 6 mm standard deviation along the axis, cooled for 500 µs, on the cross-section. Shifts are of the
+median from the same scan with no push, in Da, four runs each; 5.6 and 4.7 V are guesses, as the template's excitation is:
+
+| ions | 322, 33 kDa/s, 4.7 V | 323 | 322, 67 kDa/s, 5.6 V | 323 |
+| --- | --- | --- | --- | --- |
+| 10,000 | -0.03 ± 0.01 | +0.04 ± 0.01 | 0.00 ± 0.02 | 0.00 ± 0.01 |
+| 50,000 | -0.01 ± 0.01 | +0.23 ± 0.02 | -0.01 ± 0.02 | 0.00 ± 0.02 |
+| 110,000 | 0.00 ± 0.01 | +0.20 ± 0.02 | -0.01 ± 0.02 | -0.01 ± 0.02 |
+| 330,000 | -0.01 ± 0.01 | +0.08 ± 0.03 | -0.01 ± 0.02 | -0.08 ± 0.02 |
+| 1,100,000 | -0.06 ± 0.03 | 0.00 ± 0.01 | -0.07 ± 0.02 | -0.12 ± 0.02 |
+
+The last two rows carry `spacecharge.clumps`, so they say only that no large shift upward appears. What was varied without finding the measured shift:
+
+- **The number of ions**, to ten times the load at which the instrument moved by 1.3 Da.
+- **The scan rate and the excitation.** At 67 kDa/s and 6.6 V, 110,000 ions move 322 by -0.12 ± 0.04 and 323 by +0.21 ± 0.06. So the 323 peak's shift depends on a guessed voltage, and is not a prediction.
+- **Heavier ions left in the trap.** Half the charge at m/z 622 moves 322 by +0.04 ± 0.01 at 110,000.
+- **The softening of the push**, 0.051 mm against 0.014 at 110,000 ions: the 322 peak moves +0.01 and 0.00, the 323 peak +0.23 and +0.20.
+- **A cloud a quarter as long**, 1.5 mm: +0.04 ± 0.02 for 322 at 110,000.
+
+A lone mass in a quadrupole field is expected to feel little of its own charge: the push between two ions is equal and opposite, so the cloud's center is
+driven out as one ion would be. The instrument's 323 peak is harder still to explain by mutual push. It moves 1.35 Da at 11x, when most of the 322 ions should have left before it and
+it is itself about a fifth of the charge. That points at something that lasts through the scan and is not in the model. What it is has not been tested.
+
+The model's peaks are also far too narrow at the faster rate, 0.11 Da against 0.5 Th, and their position jumps with the voltage: with no charge 322 and 323 come out
+1.07, 1.26 and 0.72 Da apart, by their medians, at 4.7, 5.6 and 6.6 V.
+
 ## `linear-ion-trap-3d` - the three sections, in a volume
 
 The cross-section cannot say what the paper's three axial sections do, because the axis is

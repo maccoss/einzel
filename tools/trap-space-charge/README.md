@@ -1,4 +1,4 @@
-# Space charge in the LCQ's trap and in the linear trap
+# Space charge in the LCQ's trap, the linear trap and the Stellar's
 
 A study, not a shipped model: m/z 524.3 and 525.3 in one trap, pushing on each other, cooled and scanned out on the
 `lcq-ion-trap` template and on `linear-ion-trap`, the cross-section, with a well along its axis. What it found is in
@@ -13,6 +13,10 @@ A study, not a shipped model: m/z 524.3 and 525.3 in one trap, pushing on each o
 The table is seeds 1 to 12 of each: `lcq` at 0, 300, 1000, 3000 and 10000 with 96 trajectories; `linear` at 0, 10000 and 30000 with 64 and at
 100000 with 128. `lcq 200000 256` and `lcq 6000 48 1 heavy=0.9` (six seeds each) are the high load and the m/z 800 control, and
 `linear 0 32 1 helium=0.05 launch=0.028` (eight) is the thin gas.
+
+`stellar` is the trap of `stellar-ion-trap` with m/z 322 and 323, written up under "A Stellar's peaks move with load, and the model's do not". Its table is seeds 1 to 4 with `launch=0.005`:
+0 and 10000 with 96 trajectories, 50000, 330000 and 1100000 with 220, and 110000 with 440 (220 at the faster rate). `ms-per-da=0.015 excite=5.6` is the faster rate,
+and `heavy=0.5` and `length=1.5` the two controls. `natural=1` and `endcap=6.85` are the LCQ's, at `lcq 5000 72`, seeds 1 to 8.
 
 On a 24-core machine, 26 at a time: 15 to 20 minutes for an LCQ run, 10 for a linear one and 30 for the linear trap at 100000. A pair sum costs the square of the trajectories.
 

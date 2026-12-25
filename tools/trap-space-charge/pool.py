@@ -18,7 +18,7 @@ import re
 import statistics
 import sys
 
-COLUMNS = ("trap", "heavy", "launch_mm", "cool_us", "us_per_da", "cells", "helium", "sigma", "falloff", "excite", "natural", "endcap_mm", "ions", "trajectories", "runs", "mass", "shift_da", "shift_se",
+COLUMNS = ("trap", "heavy", "launch_mm", "cool_us", "us_per_da", "cells", "helium", "sigma", "falloff", "excite", "natural", "endcap_mm", "length_mm", "ions", "trajectories", "runs", "mass", "shift_da", "shift_se",
            "iqr_da", "iqr_se", "detected", "detected_se", "metal", "before_scan", "held", "clumps", "softening_mm")
 
 
@@ -43,7 +43,7 @@ def rows(folder, only_detected=False):
         study = result.get("study")
         if study:
             key = (study["trap"], study["heavy"], study["launch"], study["cool"], study["rate"],
-                   study.get("cells", 128), study.get("helium", 1), study.get("sigma", 0), study.get("falloff", 0), study.get("excite", 13.5), study.get("natural", False), study.get("endcap", 7.07))
+                   study.get("cells", 128), study.get("helium", 1), study.get("sigma", 0), study.get("falloff", 0), study.get("excite", 13.5), study.get("natural", False), study.get("endcap", 7.07), study.get("axial", 6))
             groups[key, study["ions"], study["each"]].append((study, result["flown"]))
 
     table = []
@@ -60,7 +60,7 @@ def rows(folder, only_detected=False):
                     shares[what].append(count / len(events))
                 peak = hit if only_detected else out
                 if len(peak) >= 4:
-                    low, middle, high = quartiles([(e["timeUs"] - cool) / study["rate"] - study.get("below", study["half"]) + 524.8 - mass for e in peak])
+                    low, middle, high = quartiles([(e["timeUs"] - cool) / study["rate"] - study.get("below", study["half"]) + study.get("middle", 524.8) - mass for e in peak])
                     middles.append(middle)
                     widths.append(high - low)
             said = {w["code"]: w["message"] for w in runs[0][1][0]["flightTime"]["warnings"]}
