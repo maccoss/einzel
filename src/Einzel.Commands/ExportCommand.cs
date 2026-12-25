@@ -545,15 +545,7 @@ public static class ExportCommand
 
         var absolute = Path.GetFullPath(modelPath);
         var text = File.ReadAllText(absolute);
-        var validation = ModelValidator.Validate(
-            Io.ModelJson.Parse(text), null, Path.GetDirectoryName(absolute));
-
-        if (!validation.IsValid)
-        {
-            throw new EinzelException(validation.Errors);
-        }
-
-        var model = validation.Model!;
+        var model = ModelFile.Compiled(absolute, text);
         var stem = Path.GetFileNameWithoutExtension(absolute);
         var hash = ModelHash.Of(text);
         var artifacts = new List<string>();

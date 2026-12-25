@@ -183,22 +183,7 @@ public static class ElectrodeOverlap3D
         ArgumentNullException.ThrowIfNull(electrodes);
         ArgumentNullException.ThrowIfNull(stages);
 
-        var states = new List<IReadOnlyList<CompiledElectrode3D>> { electrodes };
-
-        foreach (var stage in stages)
-        {
-            if (stage.Electrodes.Count == electrodes.Count)
-            {
-                states.Add(stage.Electrodes);
-            }
-
-            if (stage.EndElectrodes is { } end && end.Count == electrodes.Count)
-            {
-                states.Add(end);
-            }
-        }
-
-        return states;
+        return IHeldElectrode.States(electrodes, stages.Select(stage => (stage.Electrodes, stage.EndElectrodes)));
     }
 
     /// <summary>Which stage a set of electrodes came from, for the message.</summary>
@@ -228,28 +213,7 @@ public static class ElectrodeOverlap3D
     /// order really do hold the same thing, and calling them different costs a spurious
     /// complaint rather than a silent wrong field.
     /// </remarks>
-    public static bool Agrees(CompiledElectrode3D a, CompiledElectrode3D b)
-    {
-        ArgumentNullException.ThrowIfNull(a);
-        ArgumentNullException.ThrowIfNull(b);
-
-        if (a.Potential != b.Potential || a.Taps.Count != b.Taps.Count)
-        {
-            return false;
-        }
-
-        for (var k = 0; k < a.Taps.Count; k++)
-        {
-            if (a.Taps[k].Drive != b.Taps[k].Drive
-                || a.Taps[k].Amplitude != b.Taps[k].Amplitude
-                || a.Taps[k].Phase != b.Taps[k].Phase)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    public static bool Agrees(CompiledElectrode3D a, CompiledElectrode3D b) => IHeldElectrode.Agree(a, b);
 
     private static string Describe(CompiledElectrode3D e) =>
         e.IsDriven

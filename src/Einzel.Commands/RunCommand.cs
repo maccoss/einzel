@@ -2889,16 +2889,11 @@ public static class RunCommand
     {
         var species = IonSpecies.FromModel(model);
 
-        var launch = new PhaseState(
-            model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
+        var launch = DeclaredFlight.Launch(model);
 
         var detector = DetectorSurface.Of(model);
 
-        var settings = new IntegrationSettings
-        {
-            RelativeTolerance = model.RelativeTolerance,
-            MaximumFlightTime = model.MaximumFlightTimeSi,
-        };
+        var settings = DeclaredFlight.Settings(model);
 
         // REG-1's seam, on the execution path rather than beside it. The validator
         // refuses an unbuilt mode earlier with the same message; this is what stops

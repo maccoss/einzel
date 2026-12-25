@@ -91,17 +91,7 @@ public static class PreviewCommand
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
 
         var absolute = Path.GetFullPath(modelPath);
-        var validation = ModelValidator.Validate(
-            ModelJson.Parse(File.ReadAllText(absolute)),
-            null,
-            Path.GetDirectoryName(absolute));
-
-        if (!validation.IsValid)
-        {
-            throw new Core.Errors.EinzelException(validation.Errors);
-        }
-
-        var model = validation.Model!;
+        var model = ModelFile.Compiled(absolute);
 
         // A preview is the run told to stop trying so hard, not another description of the ions. A
         // density has no flight time, and one ion flown instead would be given one that looks like a run's.
@@ -122,7 +112,7 @@ public static class PreviewCommand
 
         var (field, fieldWarnings) = FieldAssembly.BuildReported(model);
         var species = IonSpecies.FromModel(model);
-        var launch = new PhaseState(model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
+        var launch = DeclaredFlight.Launch(model);
 
         var detector = DetectorSurface.Of(model);
 

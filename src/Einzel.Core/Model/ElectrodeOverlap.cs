@@ -125,22 +125,7 @@ public static class ElectrodeOverlap
         ArgumentNullException.ThrowIfNull(electrodes);
         ArgumentNullException.ThrowIfNull(stages);
 
-        var states = new List<IReadOnlyList<CompiledElectrode>> { electrodes };
-
-        foreach (var stage in stages)
-        {
-            if (stage.Electrodes.Count == electrodes.Count)
-            {
-                states.Add(stage.Electrodes);
-            }
-
-            if (stage.EndElectrodes is { } end && end.Count == electrodes.Count)
-            {
-                states.Add(end);
-            }
-        }
-
-        return states;
+        return IHeldElectrode.States(electrodes, stages.Select(stage => (stage.Electrodes, stage.EndElectrodes)));
     }
 
     /// <summary>Which stage a set of electrodes came from, for the message.</summary>
@@ -172,32 +157,7 @@ public static class ElectrodeOverlap
     /// written last, so that is a field of a geometry nobody described, arrived at
     /// through the one check that exists to prevent it.
     /// </remarks>
-    public static bool Agrees(CompiledElectrode a, CompiledElectrode b)
-    {
-        ArgumentNullException.ThrowIfNull(a);
-        ArgumentNullException.ThrowIfNull(b);
-
-        if (a.Potential != b.Potential || a.Taps.Count != b.Taps.Count)
-        {
-            return false;
-        }
-
-        // Order matters, and that is the conservative reading: two electrodes whose
-        // taps are the same set in a different order really do hold the same thing,
-        // and calling them different costs a spurious refusal rather than a silent
-        // wrong field. Templates write their taps in one order anyway.
-        for (var k = 0; k < a.Taps.Count; k++)
-        {
-            if (a.Taps[k].Drive != b.Taps[k].Drive
-                || a.Taps[k].Amplitude != b.Taps[k].Amplitude
-                || a.Taps[k].Phase != b.Taps[k].Phase)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    public static bool Agrees(CompiledElectrode a, CompiledElectrode b) => IHeldElectrode.Agree(a, b);
 
     private static string Describe(CompiledElectrode e) =>
         e.IsDriven

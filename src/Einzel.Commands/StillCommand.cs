@@ -387,11 +387,7 @@ public static class StillCommand
             return new HashSet<string>(StringComparer.Ordinal);
         }
 
-        var validation = ModelValidator.Validate(ModelJson.Parse(text), null, Path.GetDirectoryName(absolute));
-
-        return validation.IsValid
-            ? ViewportElectrodes.Hidden(validation.Model!, hide)
-            : throw new Core.Errors.EinzelException(validation.Errors);
+        return ViewportElectrodes.Hidden(ModelFile.Compiled(absolute, text), hide);
     }
 
     /// <summary>A composed layer, as the rasterizer takes it.</summary>

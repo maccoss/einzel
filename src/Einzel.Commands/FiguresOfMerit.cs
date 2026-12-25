@@ -1541,11 +1541,7 @@ public static class FiguresOfMerit
             ions,
             field,
             interaction,
-            new IntegrationSettings
-            {
-                RelativeTolerance = model.RelativeTolerance,
-                MaximumFlightTime = model.MaximumFlightTimeSi,
-            },
+            DeclaredFlight.Settings(model),
             DetectorSurface.Of(first),
             samplers);
 
@@ -2929,11 +2925,7 @@ public static class FiguresOfMerit
 
         var detector = DetectorSurface.Of(model);
 
-        var settings = new IntegrationSettings
-        {
-            RelativeTolerance = model.RelativeTolerance,
-            MaximumFlightTime = model.MaximumFlightTimeSi,
-        };
+        var settings = DeclaredFlight.Settings(model);
 
         // A DECLARED GAS TAKES PART, which it did not before: every figure of merit
         // reached through here flew in vacuum however much gas the document declared,

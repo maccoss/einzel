@@ -375,15 +375,7 @@ public static class ViewportCommand
         ArgumentOutOfRangeException.ThrowIfLessThan(samplesPerPath, 2);
 
         var absolute = Path.GetFullPath(modelPath);
-        var validation = ModelValidator.Validate(
-            Io.ModelJson.Parse(text), null, Path.GetDirectoryName(absolute));
-
-        if (!validation.IsValid)
-        {
-            throw new Core.Errors.EinzelException(validation.Errors);
-        }
-
-        var model = validation.Model!;
+        var model = ModelFile.Compiled(absolute, text);
         var probe = Assembled(model, absolute, text);
 
         return Scene(model, absolute, probe, samplesPerPath, densityAtSeconds) with { Probe = probe };
@@ -460,14 +452,9 @@ public static class ViewportCommand
 
         var detector = DetectorSurface.Of(model);
 
-        var settings = new IntegrationSettings
-        {
-            RelativeTolerance = model.RelativeTolerance,
-            MaximumFlightTime = model.MaximumFlightTimeSi,
-        };
+        var settings = DeclaredFlight.Settings(model);
 
-        var nominal = new PhaseState(
-            model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
+        var nominal = DeclaredFlight.Launch(model);
 
         var cloud = IonCloud.Draw(in nominal, species, model.Cloud, model.SourceDirection);
         var paths = new List<TrajectoryPath>(cloud.Length);
@@ -716,15 +703,7 @@ public static class ViewportCommand
 
         var absolute = Path.GetFullPath(modelPath);
         var text = File.ReadAllText(absolute);
-        var validation = ModelValidator.Validate(
-            Io.ModelJson.Parse(text), null, Path.GetDirectoryName(absolute));
-
-        if (!validation.IsValid)
-        {
-            throw new Core.Errors.EinzelException(validation.Errors);
-        }
-
-        var model = validation.Model!;
+        var model = ModelFile.Compiled(absolute, text);
 
         if (!model.Modes.Contains("diffusion"))
         {

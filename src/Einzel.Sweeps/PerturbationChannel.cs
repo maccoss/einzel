@@ -116,31 +116,7 @@ public sealed record PerturbationChannel(
     {
         ArgumentNullException.ThrowIfNull(surface);
 
-        if (!surface.Parameters.TryGetValue(Parameter, out var parameter))
-        {
-            throw new EinzelException(new EinzelError
-            {
-                Code = ErrorCodes.SchemaInvalid,
-                Path = path,
-                Constraint = $"'{Parameter}' is not a parameter of this model",
-                Suggestion = surface.FreeParameters.Count == 0
-                    ? "the model declares no free parameters to perturb"
-                    : $"free parameters are: {string.Join(", ", surface.FreeParameters.Select(p => p.Name))}",
-            });
-        }
-
-        if (parameter.IsDerived)
-        {
-            // Perturbing a derived parameter would be perturbing a consequence,
-            // and whatever it is derived from would immediately overwrite it.
-            throw new EinzelException(new EinzelError
-            {
-                Code = ErrorCodes.SchemaInvalid,
-                Path = path,
-                Constraint = $"'{Parameter}' is derived from other parameters and cannot be perturbed directly",
-                Suggestion = "perturb the parameters its expression depends on instead",
-            });
-        }
+        var parameter = StudyModel.Free(surface, Parameter, path, "perturb", "perturbed");
 
         if (HalfWidth.Dimension != parameter.Value.Dimension)
         {

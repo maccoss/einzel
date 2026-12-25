@@ -145,15 +145,7 @@ public static class RegimeCommand
         stopping.ThrowIfCancellationRequested();
 
         var absolute = Path.GetFullPath(modelPath);
-        var validation = ModelValidator.Validate(
-            Io.ModelJson.Parse(File.ReadAllText(absolute)), null, Path.GetDirectoryName(absolute));
-
-        if (!validation.IsValid)
-        {
-            throw new EinzelException(validation.Errors);
-        }
-
-        var model = validation.Model!;
+        var model = ModelFile.Compiled(absolute);
         var warnings = new List<ValidityWarning>();
 
         // THE SOLVE IS THE LONGEST SILENT STRETCH, as it is of a run, so it is announced
@@ -405,14 +397,9 @@ public static class RegimeCommand
 
         var detector = Stoppable(DetectorSurface.Of(model), stopping);
 
-        var settings = new IntegrationSettings
-        {
-            RelativeTolerance = model.RelativeTolerance,
-            MaximumFlightTime = model.MaximumFlightTimeSi,
-        };
+        var settings = DeclaredFlight.Settings(model);
 
-        var launch = new PhaseState(
-            model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
+        var launch = DeclaredFlight.Launch(model);
 
         // Scouted at the model's own cadence to learn how long the flight is, then flown
         // again at a cadence chosen from it - the pair of flights the section renderer and

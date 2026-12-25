@@ -3256,70 +3256,79 @@ public static class ModelValidator
         IReadOnlyList<PhaseSurface> timeline,
         IReadOnlyList<CompiledElectrode> baseline,
         IReadOnlyList<CompiledDrive> drives,
-        List<EinzelError> errors)
-    {
-        var stages = new List<CompiledStage>();
+        List<EinzelError> errors) =>
+        solve.Electrodes is not { } declared ? [] : Staged(
+            timeline,
+            baseline,
+            (phase, surface, found) =>
+            {
+                var into = new List<CompiledElectrode>();
 
-        if (timeline.Count == 0 || solve.Electrodes is not { } declaredElectrodes)
-        {
-            return stages;
-        }
+                for (var i = 0; i < declared.Count; i++)
+                {
+                    Expand(declared[i], i, $"{phase.Path}/electrodes/{i}", drives, surface, into, found);
+                }
+
+                return into;
+            },
+            StageChanges,
+            (phase, electrodes, end) => new CompiledStage(phase.Name, phase.DurationSeconds, electrodes) { EndElectrodes = end },
+            errors);
+
+    /// <summary>What a set of electrodes is at each phase, checked to be the same metal throughout.</summary>
+    /// <typeparam name="TElectrode">The plane's electrode or the volume's.</typeparam>
+    /// <typeparam name="TStage">The stage that holds them.</typeparam>
+    /// <param name="timeline">The phases.</param>
+    /// <param name="baseline">The electrodes as the model declares them.</param>
+    /// <param name="compile">Compiles the electrodes over one set of parameter values.</param>
+    /// <param name="difference">What a stage may not change about an electrode and has, or null.</param>
+    /// <param name="stage">Makes the stage from its electrodes, and those at its end where it ramps.</param>
+    /// <param name="errors">Where errors go.</param>
+    /// <returns>The stages.</returns>
+    private static List<TStage> Staged<TElectrode, TStage>(
+        IReadOnlyList<PhaseSurface> timeline,
+        IReadOnlyList<TElectrode> baseline,
+        Func<PhaseSurface, IReadOnlyDictionary<string, Quantity>, List<EinzelError>, List<TElectrode>> compile,
+        Func<TElectrode, TElectrode, string, string, EinzelError?> difference,
+        Func<PhaseSurface, List<TElectrode>, List<TElectrode>?, TStage> stage,
+        List<EinzelError> errors)
+        where TElectrode : IHeldElectrode
+    {
+        var stages = new List<TStage>();
 
         foreach (var phase in timeline)
         {
-            var electrodes = new List<CompiledElectrode>();
+            var electrodes = compile(phase, phase.Surface, errors);
 
-            for (var i = 0; i < declaredElectrodes.Count; i++)
-            {
-                Expand(
-                    declaredElectrodes[i], i, $"{phase.Path}/electrodes/{i}", drives,
-                    phase.Surface, electrodes, errors);
-            }
-
-            if (!SameGeometry(baseline, electrodes, phase.Name, phase.Path, errors))
+            if (!SameGeometry(baseline, electrodes, phase, difference, errors))
             {
                 continue;
             }
 
-            List<CompiledElectrode>? endElectrodes = null;
+            List<TElectrode>? end = null;
+
             if (phase.EndSurface is not null && phase.MidSurface is not null)
             {
-                endElectrodes = [];
-                var midElectrodes = new List<CompiledElectrode>();
+                // What is wrong with an electrode was said where the phase begins.
                 var ignored = new List<EinzelError>();
-                for (var i = 0; i < declaredElectrodes.Count; i++)
-                {
-                    Expand(declaredElectrodes[i], i, $"{phase.Path}/electrodes/{i}", drives, phase.EndSurface, endElectrodes, ignored);
-                    Expand(declaredElectrodes[i], i, $"{phase.Path}/electrodes/{i}", drives, phase.MidSurface, midElectrodes, ignored);
-                }
-                if (!SameGeometry(baseline, endElectrodes, phase.Name, phase.Path, errors)
-                    || !RampIsLinear(Excitations(electrodes), Excitations(midElectrodes), Excitations(endElectrodes), phase.Name, phase.Path, errors))
+                end = compile(phase, phase.EndSurface, ignored);
+                var middle = compile(phase, phase.MidSurface, ignored);
+
+                if (!SameGeometry(baseline, end, phase, difference, errors)
+                    || !RampIsLinear(Excitations(electrodes), Excitations(middle), Excitations(end), phase.Name, phase.Path, errors))
                 {
                     continue;
                 }
             }
 
-            stages.Add(new CompiledStage(phase.Name, phase.DurationSeconds, electrodes) { EndElectrodes = endElectrodes });
+            stages.Add(stage(phase, electrodes, end));
         }
 
         return stages;
     }
 
-    /// <summary>
-    /// Whether every electrode's potential and drive amplitude at the phase's midpoint is
-    /// the mean of its start and end values - which is what makes interpolating the
-    /// solved channel weights linearly in time exact - and no drive phase moves.
-    /// </summary>
-    /// <remarks>
-    /// Checked rather than assumed because a potential is an expression over the ramped
-    /// parameter and nothing stops it being its square root. A ramp of such a parameter
-    /// would still run, with the field at every instant between the ends but on the
-    /// wrong curve, and nothing in the result would say so.
-    /// </remarks>
-    private static List<(string Name, double Potential, IReadOnlyList<CompiledTap> Taps)> Excitations(List<CompiledElectrode> electrodes) =>
-        [.. electrodes.Select(e => (e.Name, e.Potential, e.Taps))];
-
-    private static List<(string Name, double Potential, IReadOnlyList<CompiledTap> Taps)> Excitations(List<CompiledElectrode3D> electrodes) =>
+    private static List<(string Name, double Potential, IReadOnlyList<CompiledTap> Taps)> Excitations<TElectrode>(List<TElectrode> electrodes)
+        where TElectrode : IHeldElectrode =>
         [.. electrodes.Select(e => (e.Name, e.Potential, e.Taps))];
 
     private static bool RampIsLinear(
@@ -3405,11 +3414,11 @@ public static class ModelValidator
     }
 
     /// <summary>Whether two compilations put the same metal in the same places.</summary>
-    private static bool SameGeometry(
-        IReadOnlyList<CompiledElectrode> baseline,
-        List<CompiledElectrode> staged,
-        string stage,
-        string path,
+    private static bool SameGeometry<TElectrode>(
+        IReadOnlyList<TElectrode> baseline,
+        List<TElectrode> staged,
+        PhaseSurface phase,
+        Func<TElectrode, TElectrode, string, string, EinzelError?> difference,
         List<EinzelError> errors)
     {
         if (baseline.Count != staged.Count)
@@ -3417,9 +3426,9 @@ public static class ModelValidator
             errors.Add(new EinzelError
             {
                 Code = ErrorCodes.ValueOutOfBounds,
-                Path = $"{path}/set",
+                Path = $"{phase.Path}/set",
                 Constraint =
-                    $"stage '{stage}' changes how many electrodes there are, from {baseline.Count} to {staged.Count}",
+                    $"stage '{phase.Name}' changes how many electrodes there are, from {baseline.Count} to {staged.Count}",
                 Observed = new ObservedValue(staged.Count, "electrodes"),
                 Suggestion = "a stage may change what an electrode holds, not whether it exists",
             });
@@ -3429,52 +3438,9 @@ public static class ModelValidator
 
         for (var i = 0; i < baseline.Count; i++)
         {
-            var a = baseline[i];
-            var b = staged[i];
-
-            // An edge profile keeps its volts in its profile, and the channel decomposition
-            // weights a solved pattern by a scalar - so a profile that differs between two
-            // stages is two spatial patterns wearing one coefficient, and the second stage
-            // would silently run the first one's field. Refused rather than approximated:
-            // scaling every point by one factor WOULD be expressible, and is not detected
-            // here, so the message names the whole restriction rather than half of it.
-            if (!a.Profile.SequenceEqual(b.Profile))
+            if (difference(baseline[i], staged[i], phase.Name, phase.Path) is { } changed)
             {
-                errors.Add(new EinzelError
-                {
-                    Code = ErrorCodes.ValueOutOfBounds,
-                    Path = $"{path}/set",
-                    Constraint =
-                        $"stage '{stage}' changes the profile on edge electrode '{a.Name}', which a "
-                        + "sequenced solve cannot express: a profile is a spatial pattern and a stage "
-                        + "may only re-weight one",
-                    Observed = new ObservedValue(b.Profile.Count, "profile points"),
-                    Suggestion =
-                        "hold the profile fixed and put what the stage changes on an ordinary "
-                        + "electrode, whose potential a stage may set freely",
-                });
-
-                return false;
-            }
-
-            // Its holes too: a stage that moved or resized a bore would change the metal as
-            // surely as one that moved the electrode.
-            var moved = !SamePlace(a, b);
-
-            if (moved)
-            {
-                errors.Add(new EinzelError
-                {
-                    Code = ErrorCodes.ValueOutOfBounds,
-                    Path = $"{path}/set",
-                    Constraint =
-                        $"stage '{stage}' moves electrode '{a.Name}', and a sequence may only change "
-                        + "what an electrode holds, not where it is",
-                    Observed = new ObservedValue(0.0, a.Name),
-                    Suggestion =
-                        "set only the parameters that reach potentials, amplitudes and phases; a stage that "
-                        + "moves metal would need its own solve and its own grid",
-                });
+                errors.Add(changed);
 
                 return false;
             }
@@ -3482,6 +3448,50 @@ public static class ModelValidator
 
         return true;
     }
+
+    /// <summary>What a stage changes about an electrode of a cross-section that it may not, or null.</summary>
+    private static EinzelError? StageChanges(CompiledElectrode a, CompiledElectrode b, string stage, string path)
+    {
+        // An edge profile keeps its volts in its profile, and the channel decomposition
+        // weights a solved pattern by a scalar - so a profile that differs between two
+        // stages is two spatial patterns wearing one coefficient, and the second stage
+        // would silently run the first one's field. Refused rather than approximated:
+        // scaling every point by one factor WOULD be expressible, and is not detected
+        // here, so the message names the whole restriction rather than half of it.
+        if (!a.Profile.SequenceEqual(b.Profile))
+        {
+            return new EinzelError
+            {
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = $"{path}/set",
+                Constraint =
+                    $"stage '{stage}' changes the profile on edge electrode '{a.Name}', which a "
+                    + "sequenced solve cannot express: a profile is a spatial pattern and a stage "
+                    + "may only re-weight one",
+                Observed = new ObservedValue(b.Profile.Count, "profile points"),
+                Suggestion =
+                    "hold the profile fixed and put what the stage changes on an ordinary "
+                    + "electrode, whose potential a stage may set freely",
+            };
+        }
+
+        // Its holes too: a stage that moved or resized a bore would change the metal as
+        // surely as one that moved the electrode.
+        return SamePlace(a, b) ? null : Moved(a.Name, stage, path);
+    }
+
+    private static EinzelError Moved(string electrode, string stage, string path) => new()
+    {
+        Code = ErrorCodes.ValueOutOfBounds,
+        Path = $"{path}/set",
+        Constraint =
+            $"stage '{stage}' moves electrode '{electrode}', and a sequence may only change "
+            + "what an electrode holds, not where it is",
+        Observed = new ObservedValue(0.0, electrode),
+        Suggestion =
+            "set only the parameters that reach potentials, amplitudes and phases; a stage that "
+            + "moves metal would need its own solve and its own grid",
+    };
 
     /// <summary>Compiles one declared 3D electrode into the electrodes it stands for.</summary>
     /// <remarks>
@@ -3495,86 +3505,15 @@ public static class ModelValidator
         IReadOnlyList<CompiledDrive> drives,
         IReadOnlyDictionary<string, Quantity> p,
         List<CompiledElectrode3D> into,
-        List<EinzelError> errors)
-    {
-        var name = ElectrodeName(declared.Name, position);
-
-        if (declared.Repeat is not { } repeat)
+        List<EinzelError> errors) =>
+        Repeated(declared.Name, declared.Repeat, position, path, p, "3", "'rod' or 'section'", errors, (name, at, values) =>
         {
-            var single = CompileElectrode3D(declared, name, path, drives, p, errors);
-
-            if (single is not null && WithHoles(single, declared, path, p, errors) is { } cut)
+            if (CompileElectrode3D(declared with { Repeat = null }, name, at, drives, values, errors) is { } one
+                && WithHoles(one, declared, at, values, errors) is { } cut)
             {
                 into.Add(cut with { Transparent = declared.Transparent });
             }
-
-            return;
-        }
-
-        var count = TryQuantity(repeat.Count, $"{path}/repeat/count", Dimension.Dimensionless, p, errors);
-
-        if (count is null)
-        {
-            return;
-        }
-
-        var copies = (int)Math.Round(count.Value.SiValue);
-
-        if (copies < 1 || Math.Abs(count.Value.SiValue - copies) > 1e-9)
-        {
-            errors.Add(new EinzelError
-            {
-                Code = ErrorCodes.ValueOutOfBounds,
-                Path = $"{path}/repeat/count",
-                Constraint = "a repeat count must be a whole number of at least one",
-                Observed = new ObservedValue(count.Value.SiValue, "1"),
-                Suggestion = "use a parameter that evaluates to a whole number, for example 3",
-            });
-
-            return;
-        }
-
-        var index = repeat.Index ?? "index";
-
-        if (p.ContainsKey(index))
-        {
-            errors.Add(new EinzelError
-            {
-                Code = ErrorCodes.SchemaInvalid,
-                Path = $"{path}/repeat/index",
-                Constraint = $"'{index}' is already a declared parameter, and binding it here would shadow it",
-                Observed = new ObservedValue(0.0, index),
-                Suggestion = "choose another index name, such as 'rod' or 'section'",
-            });
-
-            return;
-        }
-
-        for (var k = 0; k < copies; k++)
-        {
-            var scoped = new Dictionary<string, Quantity>(p, StringComparer.Ordinal)
-            {
-                [index] = Quantity.Si(k, Dimension.Dimensionless),
-            };
-
-            var copy = CompileElectrode3D(
-                declared with { Repeat = null },
-                $"{name}-{k.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
-                $"{path}/repeat/{k.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
-                drives,
-                scoped,
-                errors);
-
-            if (copy is not null
-                && WithHoles(
-                    copy, declared,
-                    $"{path}/repeat/{k.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
-                    scoped, errors) is { } cut)
-            {
-                into.Add(cut with { Transparent = declared.Transparent });
-            }
-        }
-    }
+        });
 
     /// <summary>Compiles an electrode whose surface is read from an STL file.</summary>
     /// <remarks>
@@ -4731,115 +4670,24 @@ public static class ModelValidator
         IReadOnlyList<PhaseSurface> timeline,
         IReadOnlyList<CompiledElectrode3D> baseline,
         IReadOnlyList<CompiledDrive> drives,
-        List<EinzelError> errors)
-    {
-        var stages = new List<CompiledStage3D>();
-
-        if (timeline.Count == 0 || solve.Electrodes is not { } declaredElectrodes)
-        {
-            return stages;
-        }
-
-        foreach (var phase in timeline)
-        {
-            var electrodes = new List<CompiledElectrode3D>();
-
-            for (var i = 0; i < declaredElectrodes.Count; i++)
+        List<EinzelError> errors) =>
+        solve.Electrodes is not { } declared ? [] : Staged(
+            timeline,
+            baseline,
+            (phase, surface, found) =>
             {
-                Expand3D(
-                    declaredElectrodes[i], i, $"{phase.Path}/electrodes/{i}", drives,
-                    phase.Surface, electrodes, errors);
-            }
+                var into = new List<CompiledElectrode3D>();
 
-            if (!SameGeometry3D(baseline, electrodes, phase.Name, phase.Path, errors))
-            {
-                continue;
-            }
-
-            List<CompiledElectrode3D>? endElectrodes = null;
-            if (phase.EndSurface is not null && phase.MidSurface is not null)
-            {
-                endElectrodes = [];
-                var midElectrodes = new List<CompiledElectrode3D>();
-                var ignored = new List<EinzelError>();
-                for (var i = 0; i < declaredElectrodes.Count; i++)
+                for (var i = 0; i < declared.Count; i++)
                 {
-                    Expand3D(declaredElectrodes[i], i, $"{phase.Path}/electrodes/{i}", drives, phase.EndSurface, endElectrodes, ignored);
-                    Expand3D(declaredElectrodes[i], i, $"{phase.Path}/electrodes/{i}", drives, phase.MidSurface, midElectrodes, ignored);
+                    Expand3D(declared[i], i, $"{phase.Path}/electrodes/{i}", drives, surface, into, found);
                 }
 
-                if (!SameGeometry3D(baseline, endElectrodes, phase.Name, phase.Path, errors)
-                    || !RampIsLinear(Excitations(electrodes), Excitations(midElectrodes), Excitations(endElectrodes), phase.Name, phase.Path, errors))
-                {
-                    continue;
-                }
-            }
-
-            stages.Add(new CompiledStage3D(phase.Name, phase.DurationSeconds, electrodes) { EndElectrodes = endElectrodes });
-        }
-
-        return stages;
-    }
-
-    /// <summary>Whether two compiled electrodes are the same shape in the same place, holes included.</summary>
-    /// <remarks>
-    /// Every number that places metal: the shape's own, how a box is turned, how far an
-    /// outline is swept, and each hole by the same test. A turn and a sweep were not
-    /// compared before holes were added, so a stage that changed either passed.
-    /// </remarks>
-    private static bool SamePlace3D(CompiledElectrode3D a, CompiledElectrode3D b) => ElectrodePlacement.Same(a, b);
-
-    /// <summary>Whether two compilations put the same metal in the same places.</summary>
-    private static bool SameGeometry3D(
-        IReadOnlyList<CompiledElectrode3D> baseline,
-        List<CompiledElectrode3D> staged,
-        string stage,
-        string path,
-        List<EinzelError> errors)
-    {
-        if (baseline.Count != staged.Count)
-        {
-            errors.Add(new EinzelError
-            {
-                Code = ErrorCodes.ValueOutOfBounds,
-                Path = $"{path}/set",
-                Constraint =
-                    $"stage '{stage}' changes how many electrodes there are, from {baseline.Count} to {staged.Count}",
-                Observed = new ObservedValue(staged.Count, "electrodes"),
-                Suggestion = "a stage may change what an electrode holds, not whether it exists",
-            });
-
-            return false;
-        }
-
-        for (var i = 0; i < baseline.Count; i++)
-        {
-            var a = baseline[i];
-            var b = staged[i];
-
-            var moved = !SamePlace3D(a, b);
-
-            if (moved)
-            {
-                errors.Add(new EinzelError
-                {
-                    Code = ErrorCodes.ValueOutOfBounds,
-                    Path = $"{path}/set",
-                    Constraint =
-                        $"stage '{stage}' moves electrode '{a.Name}', and a sequence may only change "
-                        + "what an electrode holds, not where it is",
-                    Observed = new ObservedValue(0.0, a.Name),
-                    Suggestion =
-                        "set only the parameters that reach potentials, amplitudes and phases; a stage that "
-                        + "moves metal would need its own solve and its own grid",
-                });
-
-                return false;
-            }
-        }
-
-        return true;
-    }
+                return into;
+            },
+            (a, b, name, path) => ElectrodePlacement.Same(a, b) ? null : Moved(a.Name, name, path),
+            (phase, electrodes, end) => new CompiledStage3D(phase.Name, phase.DurationSeconds, electrodes) { EndElectrodes = end },
+            errors);
 
     private static CompiledField? CompileSolvedField(
         SolvedFieldDocument? solve,
@@ -5485,40 +5333,64 @@ public static class ModelValidator
         IReadOnlyList<CompiledDrive> drives,
         IReadOnlyDictionary<string, Quantity> p,
         List<CompiledElectrode> into,
-        List<EinzelError> errors)
-    {
-        var name = ElectrodeName(declared.Name, position);
-
-        if (declared.Repeat is not { } repeat)
+        List<EinzelError> errors) =>
+        Repeated(declared.Name, declared.Repeat, position, path, p, "24", "'ring' or 'plate'", errors, (name, at, values) =>
         {
-            var single = CompileElectrode(declared, name, path, drives, p, errors);
-
-            if (single is not null && WithPlaneHoles(single, declared, path, p, errors) is { } cut)
+            if (CompileElectrode(declared with { Repeat = null }, name, at, drives, values, errors) is { } one
+                && WithPlaneHoles(one, declared, at, values, errors) is { } cut)
             {
                 into.Add(cut with { Transparent = declared.Transparent });
             }
+        });
+
+    /// <summary>
+    /// Compiles what a repeat stands for: the declaration once, or once for each value of its index.
+    /// </summary>
+    /// <param name="declaredName">What the electrode is called, or null for its position.</param>
+    /// <param name="repeat">The repeat, or null for a single electrode.</param>
+    /// <param name="position">Where the declaration sits in its solve's list.</param>
+    /// <param name="path">Where it is declared, for errors.</param>
+    /// <param name="p">The parameters in scope.</param>
+    /// <param name="count">A count to suggest.</param>
+    /// <param name="names">Index names to suggest.</param>
+    /// <param name="errors">Where errors go.</param>
+    /// <param name="compile">Compiles one copy, given its name, its path and the parameters it sees.</param>
+    private static void Repeated(
+        string? declaredName,
+        RepeatDocument? repeat,
+        int position,
+        string path,
+        IReadOnlyDictionary<string, Quantity> p,
+        string count,
+        string names,
+        List<EinzelError> errors,
+        Action<string, string, IReadOnlyDictionary<string, Quantity>> compile)
+    {
+        var name = ElectrodeName(declaredName, position);
+
+        if (repeat is null)
+        {
+            compile(name, path, p);
 
             return;
         }
 
-        var count = TryQuantity(repeat.Count, $"{path}/repeat/count", Dimension.Dimensionless, p, errors);
-
-        if (count is null)
+        if (TryQuantity(repeat.Count, $"{path}/repeat/count", Dimension.Dimensionless, p, errors) is not { } declared)
         {
             return;
         }
 
-        var copies = (int)Math.Round(count.Value.SiValue);
+        var copies = (int)Math.Round(declared.SiValue);
 
-        if (copies < 1 || Math.Abs(count.Value.SiValue - copies) > 1e-9)
+        if (copies < 1 || Math.Abs(declared.SiValue - copies) > 1e-9)
         {
             errors.Add(new EinzelError
             {
                 Code = ErrorCodes.ValueOutOfBounds,
                 Path = $"{path}/repeat/count",
                 Constraint = "a repeat count must be a whole number of at least one",
-                Observed = new ObservedValue(count.Value.SiValue, "1"),
-                Suggestion = "use a parameter that evaluates to a whole number, for example 24",
+                Observed = new ObservedValue(declared.SiValue, "1"),
+                Suggestion = $"use a parameter that evaluates to a whole number, for example {count}",
             });
 
             return;
@@ -5534,7 +5406,7 @@ public static class ModelValidator
                 Path = $"{path}/repeat/index",
                 Constraint = $"'{index}' is already a declared parameter, and binding it here would shadow it",
                 Observed = new ObservedValue(0.0, index),
-                Suggestion = "choose another index name, such as 'ring' or 'plate'",
+                Suggestion = $"choose another index name, such as {names}",
             });
 
             return;
@@ -5549,24 +5421,9 @@ public static class ModelValidator
 
             // Named by position so a loss itemization, a channel report or an error
             // says which one - "ring-17" rather than "ring", seventeen times.
-            var copy = CompileElectrode(
-                declared with { Repeat = null },
-                $"{name}-{k.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
-                $"{path}/repeat/{k.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
-                drives,
-                scoped,
-                errors);
+            var copy = k.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-            if (copy is not null
-                && WithPlaneHoles(
-                    copy,
-                    declared,
-                    $"{path}/repeat/{k.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
-                    scoped,
-                    errors) is { } cut)
-            {
-                into.Add(cut with { Transparent = declared.Transparent });
-            }
+            compile($"{name}-{copy}", $"{path}/repeat/{copy}", scoped);
         }
     }
 

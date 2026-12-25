@@ -108,7 +108,7 @@ internal static class CmaEs
 
                 for (var d = 0; d < n; d++)
                 {
-                    z[d] = Gaussian(random);
+                    z[d] = Core.Numerics.NormalDeviate.Next(random);
                 }
 
                 // y = B D z: a sample from the current ellipsoid, before sigma.
@@ -408,19 +408,4 @@ internal static class CmaEs
         return (basis, scales);
     }
 
-    /// <summary>A standard normal deviate, by the polar Box-Muller method.</summary>
-    private static double Gaussian(Random random)
-    {
-        double u, v, s;
-
-        do
-        {
-            u = (2.0 * random.NextDouble()) - 1.0;
-            v = (2.0 * random.NextDouble()) - 1.0;
-            s = (u * u) + (v * v);
-        }
-        while (s is <= 0.0 or >= 1.0);
-
-        return u * Math.Sqrt(-2.0 * Math.Log(s) / s);
-    }
 }

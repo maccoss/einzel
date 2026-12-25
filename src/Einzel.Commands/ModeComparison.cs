@@ -95,15 +95,7 @@ public static class ModeComparison
 
         var absolute = Path.GetFullPath(modelPath);
         var text = File.ReadAllText(absolute);
-        var validation = ModelValidator.Validate(
-            ModelJson.Parse(text), null, Path.GetDirectoryName(absolute));
-
-        if (!validation.IsValid)
-        {
-            throw new EinzelException(validation.Errors);
-        }
-
-        var model = validation.Model!;
+        var model = ModelFile.Compiled(absolute, text);
 
         // REG-3 compares the trajectory mode with the diffusive one, and the diffusive one
         // cannot apply v x B. A comparison with one side blind to the magnet would report the
@@ -376,7 +368,7 @@ public static class ModeComparison
         };
 
         var cloud = IonCloud.Draw(
-            new PhaseState(model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi()),
+            DeclaredFlight.Launch(model),
             species,
             model.Cloud with { Ions = ions },
             model.SourceDirection);

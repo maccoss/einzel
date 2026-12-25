@@ -151,19 +151,13 @@ public static class RenderCommand
         ArtifactFiles.CheckAll([(outFlag, path)], absolute, spec0);
 
         var text = File.ReadAllText(absolute);
-        var validation = ModelValidator.Validate(
-            ModelJson.Parse(text), null, Path.GetDirectoryName(absolute));
-
-        if (!validation.IsValid)
-        {
-            throw new EinzelException(validation.Errors);
-        }
+        var model = ModelFile.Compiled(absolute, text);
 
         var hash = ModelHash.Of(text);
 
         // One field for the transport behind a density and for the drawing, solved when first
         // asked for; the probe round it knows what the electrodes hold.
-        var handed = new Lazy<FieldProbe>(() => FieldProbe.Assemble(validation.Model!, absolute, text));
+        var handed = new Lazy<FieldProbe>(() => FieldProbe.Assemble(model, absolute, text));
 
         // PRJ-3 in a figure: enough to regenerate it, and enough to notice when it
         // has stopped matching the model beside it.
@@ -203,7 +197,7 @@ public static class RenderCommand
         // being drawn by the wholly diffusive solver, which reads the field once and never
         // looks at the timeline. `einzel run`'s fork was corrected the same way, and this
         // is the second path it had to be corrected in.
-        if (spec.DensityContours > 0 && validation.Model!.Modes.Contains("diffusion"))
+        if (spec.DensityContours > 0 && model.Modes.Contains("diffusion"))
         {
             try
             {
@@ -222,10 +216,10 @@ public static class RenderCommand
                 var watcher = Watch(progress);
 
                 // A mixture with no timeline. One with a timeline is run through it, below.
-                if (validation.Model!.IsMixture && !validation.Model!.NeedsSequencedTransport)
+                if (model.IsMixture && !model.NeedsSequencedTransport)
                 {
                     var mixture = DiffusionRun.ExecuteMixture(
-                        validation.Model!, built, [], progress: watcher,
+                        model, built, [], progress: watcher,
                         snapshotSeconds: spec.AtSeconds > 0.0 ? [spec.AtSeconds] : null);
 
                     runWarnings.AddRange(mixture.Warnings);
@@ -253,7 +247,7 @@ public static class RenderCommand
                             + "drawn are the ones it finished with");
                     }
                 }
-                else if (validation.Model!.NeedsSequencedTransport)
+                else if (model.NeedsSequencedTransport)
                 {
                     // A model with a timeline is run THROUGH its timeline. Drawing it with
                     // the wholly diffusive solver gave a figure of an instrument nobody
@@ -261,9 +255,9 @@ public static class RenderCommand
                     // the ramp was drawn still parked, with nothing anywhere saying the
                     // sequence had been skipped.
                     var sequenced = SequencedRun.Execute(
-                        validation.Model!,
+                        model,
                         built,
-                        DeclaredFlight.GasFor(validation.Model!),
+                        DeclaredFlight.GasFor(model),
                         watcher,
                         snapshotSeconds: spec.AtSeconds > 0.0 ? [spec.AtSeconds] : null);
 
@@ -303,7 +297,7 @@ public static class RenderCommand
 
                     runWarnings.AddRange(sequenced.Warnings);
 
-                    if (shot is not null && DiffusionRun.DrawnSummed(validation.Model!) is { } together)
+                    if (shot is not null && DiffusionRun.DrawnSummed(model) is { } together)
                     {
                         runWarnings.Add(together);
                     }
@@ -318,13 +312,13 @@ public static class RenderCommand
                     // which throws away everything after the moment being looked at.
                     var outcome = spec.AtSeconds > 0.0
                         ? DiffusionRun.Execute(
-                            validation.Model!,
+                            model,
                             built,
                             [],
                             snapshotSeconds: [spec.AtSeconds],
                             progress: watcher)
                         : DiffusionRun.Execute(
-                            validation.Model!, built, [], progress: watcher);
+                            model, built, [], progress: watcher);
 
                     runWarnings.AddRange(outcome.Warnings);
 
@@ -361,12 +355,12 @@ public static class RenderCommand
 
         }
 
-        var renderGas = DeclaredFlight.GasFor(validation.Model!);
+        var renderGas = DeclaredFlight.GasFor(model);
 
         var figure = SectionRenderer.Render(
-            validation.Model!, spec, provenance, densities, Plan(handed.Value),
+            model, spec, provenance, densities, Plan(handed.Value),
             gas: renderGas,
-            transportWarnings: Said(DeclaredFlight.RegimeWarnings(validation.Model!, renderGas), runWarnings));
+            transportWarnings: Said(DeclaredFlight.RegimeWarnings(model, renderGas), runWarnings));
 
         if (!dryRun)
         {
@@ -488,16 +482,10 @@ public static class RenderCommand
         ArtifactFiles.CheckFrames(outFlag, directory, extension, absolute, spec0);
 
         var text = File.ReadAllText(absolute);
-        var validation = ModelValidator.Validate(
-            ModelJson.Parse(text), null, Path.GetDirectoryName(absolute));
-
-        if (!validation.IsValid)
-        {
-            throw new EinzelException(validation.Errors);
-        }
+        var model = ModelFile.Compiled(absolute, text);
 
         var hash = ModelHash.Of(text);
-        var handed = new Lazy<FieldProbe>(() => FieldProbe.Assemble(validation.Model!, absolute, text));
+        var handed = new Lazy<FieldProbe>(() => FieldProbe.Assemble(model, absolute, text));
         var animation = spec.Animation.Compile();
 
         var provenance = new List<string>
@@ -516,7 +504,7 @@ public static class RenderCommand
         IReadOnlyList<Transport.Diffusion.DensityField>? densities = null;
         List<ValidityWarning> runWarnings = [];
 
-        if (validation.Model!.Modes.Contains("diffusion"))
+        if (model.Modes.Contains("diffusion"))
         {
             var instants = TimeMapping.Frames(animation)
                 .Select(f => f.SimulatedSeconds)
@@ -537,12 +525,12 @@ public static class RenderCommand
 
             IReadOnlyList<Transport.Diffusion.DensitySnapshot> frameDensities;
 
-            if (validation.Model!.NeedsSequencedTransport)
+            if (model.NeedsSequencedTransport)
             {
                 var sequenced = SequencedRun.Execute(
-                    validation.Model!,
+                    model,
                     built,
-                    DeclaredFlight.GasFor(validation.Model!),
+                    DeclaredFlight.GasFor(model),
                     watcher,
                     snapshotSeconds: instants);
 
@@ -551,13 +539,13 @@ public static class RenderCommand
             }
             else
             {
-                var stepped = DiffusionRun.ForDrawing(validation.Model!, built, instants, watcher);
+                var stepped = DiffusionRun.ForDrawing(model, built, instants, watcher);
 
                 frameDensities = stepped.Snapshots;
                 runWarnings.AddRange(stepped.Warnings);
             }
 
-            if (DiffusionRun.DrawnSummed(validation.Model!) is { } together)
+            if (DiffusionRun.DrawnSummed(model) is { } together)
             {
                 runWarnings.Add(together);
             }
@@ -584,18 +572,18 @@ public static class RenderCommand
 
             provenance.Add(
                 $"density recorded at {densities.Count} instants"
-                + (validation.Model!.NeedsSequencedTransport
+                + (model.NeedsSequencedTransport
                     ? ", through the model's own sequence"
                     : string.Empty));
         }
 
-        var animationGas = DeclaredFlight.GasFor(validation.Model!);
+        var animationGas = DeclaredFlight.GasFor(model);
 
         var frames = AnimationRenderer.Render(
-            validation.Model!, spec, animation, provenance, densities,
+            model, spec, animation, provenance, densities,
             gas: animationGas,
             built: () => Plan(handed.Value),
-            transportWarnings: Said(DeclaredFlight.RegimeWarnings(validation.Model!, animationGas), runWarnings));
+            transportWarnings: Said(DeclaredFlight.RegimeWarnings(model, animationGas), runWarnings));
 
         var artifacts = new List<string>(frames.Count + 1);
 

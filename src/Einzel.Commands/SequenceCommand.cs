@@ -93,15 +93,7 @@ public static class SequenceCommand
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
 
         var absolute = Path.GetFullPath(modelPath);
-        var validation = ModelValidator.Validate(
-            Io.ModelJson.Parse(File.ReadAllText(absolute)), null, Path.GetDirectoryName(absolute));
-
-        if (!validation.IsValid)
-        {
-            throw new EinzelException(validation.Errors);
-        }
-
-        var model = validation.Model!;
+        var model = ModelFile.Compiled(absolute);
         var warnings = new List<ValidityWarning>();
 
         if (model.Phases.Count == 0)

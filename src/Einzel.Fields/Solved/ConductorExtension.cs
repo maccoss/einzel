@@ -98,15 +98,6 @@ public sealed class ConductorExtension
     private const double NearSurface = 0.5;
 
     /// <summary>
-    /// How much further a straight line counts as carried than a parabola over the same
-    /// nodes, when lines are weighed against each other.
-    /// </summary>
-    private const double StraightLine = 4.0;
-
-    /// <summary>How far a line with nothing but its surface point counts as carried.</summary>
-    private const double SurfaceAlone = 100.0;
-
-    /// <summary>
     /// How far apart two lines' continuations of one metal node may be, as a fraction of how
     /// far the further of them departs from the metal's own potential, before the node is
     /// taken to be at a corner and keeps the metal's potential.
@@ -421,8 +412,8 @@ public sealed class ConductorExtension
             beside[node] = (byte)(Has(_fixed, node) ? 0 : 1);
         }
 
-        Spread(beside, spread, 1, grid.CountX, below: Around, above: Around);
-        Spread(spread, beside, grid.CountX, grid.CountY, below: Around, above: Around);
+        ExtensionLines.Spread(beside, spread, 1, grid.CountX, below: Around, above: Around);
+        ExtensionLines.Spread(spread, beside, grid.CountX, grid.CountY, below: Around, above: Around);
 
         // A node inside the metal is given a value where a line reaches it. A free node has
         // two sides where a parabola would reach it from across a conductor.
@@ -755,8 +746,8 @@ public sealed class ConductorExtension
         var back2 = 0.0;
         var has2 = has1 && Behind(cuts, values, i, j, arm, 2, out back2);
 
-        first = Continued(theta, surface, values[source], has1, back1, has2, back2, 1, out carriedFirst);
-        second = Continued(theta, surface, values[source], has1, back1, has2, back2, 2, out carriedSecond);
+        first = ExtensionLines.Continued(theta, surface, values[source], has1, back1, has2, back2, 1, NearSurface, out carriedFirst);
+        second = ExtensionLines.Continued(theta, surface, values[source], has1, back1, has2, back2, 2, NearSurface, out carriedSecond);
     }
 
     /// <summary>
@@ -791,79 +782,11 @@ public sealed class ConductorExtension
     }
 
     /// <summary>
-    /// The polynomial through the surface point and the free nodes behind it, at a whole
-    /// number of cells past the last free node.
-    /// </summary>
-    /// <param name="theta">The fraction of a cell from the last free node to the surface.</param>
-    /// <param name="surface">The potential on the surface.</param>
-    /// <param name="here">The potential at the last free node.</param>
-    /// <param name="has1">Whether there is a free node one behind it.</param>
-    /// <param name="back1">That node's potential.</param>
-    /// <param name="has2">Whether there is a free node two behind it.</param>
-    /// <param name="back2">That node's potential.</param>
-    /// <param name="reach">How many cells past the last free node to evaluate at.</param>
-    /// <param name="carried">
-    /// How far the polynomial is carried, for weighing one line against another: the product
-    /// of the distances from where it is evaluated to the points it is put through, which is
-    /// what its error grows with.
-    /// </param>
-    private static double Continued(
-        double theta,
-        double surface,
-        double here,
-        bool has1,
-        double back1,
-        bool has2,
-        double back2,
-        int reach,
-        out double carried)
-    {
-        double x = reach;
-
-        if (theta >= NearSurface)
-        {
-            if (has1)
-            {
-                carried = (x + 1.0) * x * (x - theta);
-                return Quadratic(-1.0, back1, 0.0, here, theta, surface, x);
-            }
-
-            carried = StraightLine * x * (x - theta);
-            return Linear(0.0, here, theta, surface, x);
-        }
-
-        if (has1 && has2)
-        {
-            carried = (x + 2.0) * (x + 1.0) * (x - theta);
-            return Quadratic(-2.0, back2, -1.0, back1, theta, surface, x);
-        }
-
-        if (has1)
-        {
-            carried = StraightLine * (x + 1.0) * (x - theta);
-            return Linear(-1.0, back1, theta, surface, x);
-        }
-
-        // One free node, almost on the surface, and nothing behind it: the slope is not
-        // known from this line, so it offers the surface's own potential.
-        carried = SurfaceAlone;
-        return surface;
-    }
-
-    /// <summary>
     /// What a line counts for against the others offered to a node: one over the square of
     /// how far it is carried, and all but everything where it is not carried at all - the
     /// node is the line's own surface point.
     /// </summary>
     private static double Weight(double carried) => 1.0 / Math.Max(carried * carried, 1e-12);
-
-    private static double Linear(double x0, double y0, double x1, double y1, double x) =>
-        y0 + ((y1 - y0) * (x - x0) / (x1 - x0));
-
-    private static double Quadratic(double x0, double y0, double x1, double y1, double x2, double y2, double x) =>
-        (y0 * (x - x1) * (x - x2) / ((x0 - x1) * (x0 - x2)))
-        + (y1 * (x - x0) * (x - x2) / ((x1 - x0) * (x1 - x2)))
-        + (y2 * (x - x0) * (x - x1) / ((x2 - x0) * (x2 - x1)));
 
     /// <summary>
     /// Whether the free nodes a node's parabolas start from are all joined to one another
@@ -958,8 +881,8 @@ public sealed class ConductorExtension
 
         // A cell's stencil runs from one node below its lowest corner to two above, on each
         // axis: spread the marks that way an axis at a time.
-        Spread(marked, spread, 1, grid.CountX, below: 1, above: 2);
-        Spread(spread, marked, grid.CountX, grid.CountY, below: 1, above: 2);
+        ExtensionLines.Spread(marked, spread, 1, grid.CountX, below: 1, above: 2);
+        ExtensionLines.Spread(spread, marked, grid.CountX, grid.CountY, below: 1, above: 2);
 
         // Only where the whole stencil is on the grid: a cell against an edge of the domain
         // keeps the interpolant's own edge rule. And only where a corner is free: a cell
@@ -1007,37 +930,6 @@ public sealed class ConductorExtension
         }
 
         return false;
-    }
-
-    /// <summary>
-    /// Along one axis, sets at each node what is set at the nodes up to a number below it,
-    /// itself and up to a number above it.
-    /// </summary>
-    /// <remarks>
-    /// One below and two above are the nodes a cell's stencil holds on that axis, at the
-    /// cell's lowest node.
-    /// </remarks>
-    private static void Spread(byte[] from, byte[] into, int stride, int count, int below, int above)
-    {
-        var nodes = from.Length;
-
-        for (var node = 0; node < nodes; node++)
-        {
-            var along = node / stride % count;
-            var any = from[node];
-
-            for (var back = 1; back <= below && back <= along; back++)
-            {
-                any |= from[node - (back * stride)];
-            }
-
-            for (var on = 1; on <= above && along + on < count; on++)
-            {
-                any |= from[node + (on * stride)];
-            }
-
-            into[node] = any;
-        }
     }
 
     /// <summary>

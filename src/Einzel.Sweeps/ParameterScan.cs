@@ -340,7 +340,7 @@ public static class ParameterScan
         ArgumentNullException.ThrowIfNull(axis);
         ArgumentNullException.ThrowIfNull(evaluate);
 
-        var baseline = Compile(document, sourceDirectory);
+        var baseline = StudyModel.Compile(document, sourceDirectory);
         var parameter = axis.Bind(baseline.Parameters, "/scan");
 
         var warnings = new List<ValidityWarning>();
@@ -487,15 +487,4 @@ public static class ParameterScan
         }
     }
 
-    private static CompiledModel Compile(ModelDocument document, string? sourceDirectory)
-    {
-        var validation = ModelValidator.Validate(document, null, sourceDirectory);
-
-        if (!validation.IsValid)
-        {
-            throw new EinzelException(validation.Errors[0]);
-        }
-
-        return validation.Model!;
-    }
 }
