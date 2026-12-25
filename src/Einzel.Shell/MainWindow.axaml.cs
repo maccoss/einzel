@@ -179,6 +179,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _redraw = new Coalescing(DrawOnceAsync);
         _cutting = new Coalescing(CutOnceAsync);
+        _follow = new Coalescing(FollowOnceAsync);
         _redraw.BusyChanged += (_, _) =>
         {
             UpdateControls();
@@ -616,6 +617,8 @@ public sealed partial class MainWindow : Window, IDisposable
 
         // Whatever the last model left showing goes with it.
         _current = false;
+        _showingMoved = false;
+        _following.Forget();
         _read.Clear();
         _resultsShown = false;
         _regimeShown = false;
@@ -726,6 +729,9 @@ public sealed partial class MainWindow : Window, IDisposable
 
         ViewportOutcome outcome;
 
+        // Beside a picture of the drag that has just ended this one is slow for a reason of its own.
+        var (clock, alone, edited) = (System.Diagnostics.Stopwatch.StartNew(), !_follow.Busy, _moved);
+
         try
         {
             outcome = await drawing.ConfigureAwait(true);
@@ -740,6 +746,9 @@ public sealed partial class MainWindow : Window, IDisposable
             }
 
             _current = false;
+
+            // The picture that followed the drag is of a model nobody could draw again.
+            ShowUnmoved();
             _status.Text = (_view is null
                 ? "Could not draw this model: "
                 : "The viewport still shows the model as it last drew, because this one "
@@ -754,6 +763,12 @@ public sealed partial class MainWindow : Window, IDisposable
             // A picture of the model the window has just stopped looking at. The redraw the
             // new model asked for runs next and draws it.
             return;
+        }
+
+        if (alone)
+        {
+            _following.Drew(clock.Elapsed, edited);
+            _moved = false;
         }
 
         // The new scene's own cut, made before it is drawn, so the two arrive together.
@@ -803,6 +818,7 @@ public sealed partial class MainWindow : Window, IDisposable
         var cut = _cut.Cut;
 
         _drawn = outcome;
+        _showingMoved = false;
         _showingWatchedFrame = false;
 
         if (_view is null)

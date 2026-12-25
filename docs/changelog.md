@@ -10461,3 +10461,15 @@ Two findings from Stage 1 that bear on the spec:
   that was not why they are wide. And every width had the smoothing's own in it, 5 to 15 percent.
 
   `LcqIonTrapTests` (ten); `tools/lcq-peak-widths`. `docs/device-templates.md`, "`lcq-ion-trap`".
+
+- **The picture follows an electrode while it is dragged.** Only an outline moved before, and what the move did was seen after the drop.
+  Where the model draws in a second or less, the metal, the field and the ions' paths are now redrawn along the way. It is the
+  picture the drop gives, to the bit, and nothing is written until then.
+
+  **How long a picture takes was measured before choosing which models get one.** Of the twenty-five templates, sixteen draw in under a
+  second, ten of those in 150 ms or less; two take four seconds and seven more than twenty. A solve once started is not stopped, so a model is
+  judged by its slowest picture since an electrode last moved: after a voltage edit even a large one redraws at once, from fields
+  it holds, and would have been taken for quick.
+
+  `ViewportCommand.ExecuteText` draws a model from text that is not on the disk. `MovePreviewTests` (four); five deliberate breakages
+  each fail one. `docs/shell.md`, "Electrodes are moved, copied, removed and added in the picture".

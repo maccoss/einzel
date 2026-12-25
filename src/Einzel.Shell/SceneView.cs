@@ -71,6 +71,9 @@ public sealed class SceneView : OpenGlControlBase
     private ViewportOutcome? _replacement;
     private ViewportCut? _replacementCut;
 
+    // Whether the replacement waiting is drawn from where the camera is, and not fitted again.
+    private bool _replacementHeld;
+
     // Read on the UI thread by the see-through toggle and replaced on the render thread when
     // an edit redraws the scene, so every read sees one whole scene or the other.
     private volatile ViewportOutcome? _scene;
@@ -188,6 +191,30 @@ public sealed class SceneView : OpenGlControlBase
 
         lock (_gate)
         {
+            _replacement = scene;
+            _replacementCut = cut;
+            _replacementHeld = false;
+            _pending = null;
+        }
+
+        RequestNextFrameRendering();
+    }
+
+    /// <summary>Shows a scene in place of this one with the camera left where it is.</summary>
+    /// <param name="scene">The scene.</param>
+    /// <param name="cut">The plane it is cut open on, or null for none.</param>
+    /// <remarks>
+    /// For the picture that follows an electrode being dragged. <see cref="Replace"/> fits the frame
+    /// again, which would slide the instrument under the mouse and change how far a pixel of the drag is.
+    /// </remarks>
+    public void ShowMoved(ViewportOutcome scene, ViewportCut? cut = null)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+
+        lock (_gate)
+        {
+            // A redraw still waiting to be drawn has not been fitted yet, and is owed that.
+            _replacementHeld = _replacement is null || _replacementHeld;
             _replacement = scene;
             _replacementCut = cut;
             _pending = null;
@@ -537,6 +564,7 @@ public sealed class SceneView : OpenGlControlBase
 
         ViewportOutcome? arrived;
         ViewportOutcome? replaced;
+        bool held;
 
         lock (_gate)
         {
@@ -546,6 +574,7 @@ public sealed class SceneView : OpenGlControlBase
             _pending = null;
             replaced = _replacement;
             _replacement = null;
+            held = _replacementHeld;
 
             if (replaced is not null)
             {
@@ -557,7 +586,7 @@ public sealed class SceneView : OpenGlControlBase
         // new scene, and taking it into the old one's camera would be lost on the rebuild.
         if (replaced is { } scene)
         {
-            Rebuild(api, scene);
+            Rebuild(api, scene, held);
         }
 
         if (_metalChanged)
@@ -710,7 +739,7 @@ public sealed class SceneView : OpenGlControlBase
     }
 
     /// <summary>Releases everything uploaded and uploads a new scene in its place.</summary>
-    private void Rebuild(GL api, ViewportOutcome scene)
+    private void Rebuild(GL api, ViewportOutcome scene, bool held)
     {
         foreach (var layer in _uploaded.Values)
         {
@@ -732,6 +761,12 @@ public sealed class SceneView : OpenGlControlBase
         _drawnHidden = _hidden;
         _drawnCut = _cut;
         _metalChanged = false;
+
+        if (held && _camera is { } standing)
+        {
+            standing.Holding(_drawnCut);
+            return;
+        }
 
         var camera = new ViewportCamera(scene, _view);
         camera.Holding(_drawnCut);

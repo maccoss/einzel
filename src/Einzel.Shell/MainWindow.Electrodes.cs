@@ -17,6 +17,19 @@ public sealed partial class MainWindow
     private string? _saidBefore;
     private bool _fillingForm;
 
+    // The picture that follows the drag: whether there is one, how far the electrode is in the last that
+    // was drawn or refused, what that said, and which drag it is of.
+    private readonly MovePreview _following = new();
+    private readonly Coalescing _follow;
+    private double[]? _followed;
+    private string? _followedSays;
+    private bool _showingMoved;
+    private ViewportCut? _unmovedCut;
+    private int _dragCount;
+
+    // Whether an electrode has changed since a picture was timed, so that the next one is solved afresh.
+    private bool _moved;
+
     private void WireElectrodes()
     {
         var moving = this.FindControl<ToggleButton>("MoveElectrode")!;
@@ -105,6 +118,7 @@ public sealed partial class MainWindow
 
             _electrodes.Expect(_editor.Made);
             _current = false;
+            _moved = true;
             _tree.Refresh();
             ShowTree(refused: false);
             Changed();
@@ -258,10 +272,118 @@ public sealed partial class MainWindow
         _step = ElectrodeDrag.Along(target, grabbed, matrix, width, height, at.X - _dragStart.X, at.Y - _dragStart.Y);
         ShowGhost();
 
+        SayHowFar();
+        _ = _follow.RequestAsync();
+    }
+
+    /// <summary>Says how far the electrode has been taken, and what it does there once that is known.</summary>
+    private void SayHowFar()
+    {
+        if (_editor?.Target is not { } target)
+        {
+            return;
+        }
+
         _saidBefore ??= _status.Text;
         _status.Text = _step is { } said
             ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{target.Name}: {said.Mm:+0.######;-0.######;0} mm {_editor.AxisLabel(said.Axis)}")
+                + (_followed is { } at && at.SequenceEqual(said.ByMm) ? _followedSays : null)
             : $"{target.Name} cannot go any way this view shows. Turn the picture, or type how far.";
+    }
+
+    /// <summary>Draws the instrument with the electrode where the drag has it, where that is quick enough.</summary>
+    /// <remarks>
+    /// One at a time, each of where the electrode is when it starts, so the picture is never more than
+    /// one behind. Not while the ions are playing: they fly along the paths of the picture before.
+    /// </remarks>
+    private async Task FollowOnceAsync()
+    {
+        if (_grabbed is null || _session is not { } session || _editor?.Target is not { } target || _drawn is not { } standing
+            || _step is not { } step || !_following.Follows || _redraw.Busy || !_current || _play.On)
+        {
+            return;
+        }
+
+        if (step.Mm == 0.0)
+        {
+            ShowUnmoved();
+            return;
+        }
+
+        if (_followed is { } last && last.SequenceEqual(step.ByMm))
+        {
+            return;
+        }
+
+        var (path, drag, asked) = (session.Journal.ModelPath, _dragCount, _cut.Asked);
+        double[] by = [.. step.ByMm];
+        var moved = await Task.Run(() => MovePreview.Draw(path, target, by)).ConfigureAwait(true);
+
+        ViewportCut? cut = null;
+
+        if (moved.Scene is { } open && _cut.On)
+        {
+            try
+            {
+                cut = await Task.Run(_cut.Making(open, Matrix(open))).ConfigureAwait(true);
+            }
+            catch (Exception)
+            {
+                // The plane does not meet the instrument as it would be. The redraw after the drop says so.
+            }
+        }
+
+        if (moved.Scene is not null)
+        {
+            _following.Drew(moved.Took, moved: false);
+        }
+
+        // Dropped, or another model opened, or the instrument redrawn meanwhile: this is a picture of nothing now.
+        if (_grabbed is null || drag != _dragCount || !ReferenceEquals(session, _session) || !ReferenceEquals(standing, _drawn) || _view is not { } view)
+        {
+            return;
+        }
+
+        _followed = by;
+
+        if (moved.Scene is { } scene)
+        {
+            if (!_showingMoved)
+            {
+                _unmovedCut = _cut.Cut;
+            }
+
+            _cut.Show(cut, asked);
+            view.ShowMoved(scene, cut);
+            ShowLegend(scene);
+            _showingMoved = true;
+            _followedSays = "   ·   " + Words.Picture(scene) + Worst(scene.Warnings);
+        }
+        else
+        {
+            _followedSays = $"   ·   not there: {moved.Refused}";
+        }
+
+        SayHowFar();
+    }
+
+    /// <summary>Puts back the picture from before the drag.</summary>
+    private void ShowUnmoved()
+    {
+        _followed = null;
+        _followedSays = null;
+
+        if (!_showingMoved || _view is not { } view || _drawn is not { } scene)
+        {
+            return;
+        }
+
+        _showingMoved = false;
+        _ = Worst(scene.Warnings);
+
+        _cut.Show(_unmovedCut, _cut.Asked);
+        view.ShowMoved(scene, _cut.Cut);
+        ShowLegend(scene);
     }
 
     private void DropElectrode(bool moved)
@@ -270,6 +392,9 @@ public sealed partial class MainWindow
 
         _grabbed = null;
         _step = null;
+        _followed = null;
+        _followedSays = null;
+        _dragCount++;
 
         // The line below was saying how far; it goes back to what the picture ended with.
         if (_saidBefore is { } before)
@@ -280,9 +405,14 @@ public sealed partial class MainWindow
 
         ShowGhost();
 
-        if (moved && step is { Mm: not 0.0 } && !_gate.Busy)
+        // Where it was dropped is on the screen already, or nearly; the redraw takes its place.
+        var made = moved && step is { Mm: not 0.0 } && !_gate.Busy ? _editor?.MoveBy(step.ByMm) : null;
+
+        if (made != true)
         {
-            Edited(_editor?.MoveBy(step.ByMm));
+            ShowUnmoved();
         }
+
+        Edited(made);
     }
 }
