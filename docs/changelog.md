@@ -10481,4 +10481,9 @@ Two findings from Stage 1 that bear on the spec:
 
   **The spec `einzel render animation` tells you to write when handed a model was refused with the same words**, having no version in it. It has one.
 
-  `DrawnRunTests` (nine), `StagedWithoutDrive3DTests`. The double read has no test: it needs an edit between two lines.
+  **A review found two more, both fixed.** A watched run of a mixture drew the first ion alone in every frame and all of them in the last,
+  so the others seemed to come from nowhere; each frame is of them all. And a section of a density in a field nobody solves was sized from the source and the detector
+  alone, which cut the packet off at the edge of the page: the line wrongly drawn through it had been what made the page wide enough. It is sized
+  to the density's own grid too, as the viewport is.
+
+  `DrawnRunTests` (eleven), `StagedWithoutDrive3DTests`. The double read has no test: it needs an edit between two lines.

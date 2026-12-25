@@ -1553,7 +1553,7 @@ Inside a conductor the summed field reads something other than what the conducto
 The density drawn is of every ion population together.
 
 - **Severity:** Provenance
-- **Raised by:** viewport, `render still`, `render animation`, and `render section --at-us` through a sequence
+- **Raised by:** viewport and every frame of a watched run, `render still`, `render animation`, and `render section --at-us` through a sequence
 - **When:** The model declares several species and the picture has room for one density.
 - **What to do:** Informational. `render section` contours each population apart.
 - **Source:** `src/Einzel.Commands/DiffusionRun.cs` (`DrawnSummed`)
@@ -1570,13 +1570,13 @@ A potential surface's range is rounding noise, so it is drawn flat.
 
 ### render.first-species
 
-A frame draws only the first of several populations.
+A surface of potential energy is drawn for the first of several populations.
 
 - **Severity:** Provenance
-- **Raised by:** viewport watch
-- **When:** More than one species.
+- **Raised by:** `render surface --height energy`
+- **When:** The model declares several species, whose charges may differ.
 - **What to do:** Informational.
-- **Source:** `Einzel.Commands/ViewportCommand.cs:585`
+- **Source:** `src/Einzel.Commands/SurfaceCommand.cs`
 
 ### render.mixed-sequence
 

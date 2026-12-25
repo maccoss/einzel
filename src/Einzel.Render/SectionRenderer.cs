@@ -263,8 +263,7 @@ public static class SectionRenderer
         // is the same scout the trajectory drawing needed.
         // Asked of every mode the run uses, not of the one the model declares: a trajectory model
         // whose sequence enters a diffusive phase computes no path through it either.
-        var density = Transport.TransportModes.All.FirstOrDefault(
-            m => !m.ProducesTrajectories && model.Modes.Contains(m.Name));
+        var density = DensityMode(model);
 
         var drawable = density is null;
 
@@ -585,6 +584,10 @@ public static class SectionRenderer
             : new SectionPlane(Vec3.Zero, new Vec3(0.0, 1.0, 0.0), new Vec3(0.0, 0.0, 1.0));
     }
 
+    /// <summary>The mode the run steps a density in, of all it uses; null where every one flies ions.</summary>
+    private static Transport.ITransportMode? DensityMode(CompiledModel model) =>
+        Transport.TransportModes.All.FirstOrDefault(m => !m.ProducesTrajectories && model.Modes.Contains(m.Name));
+
     private static (double MinU, double MinV, double MaxU, double MaxV) Extent(
         CompiledModel model, SectionPlane plane, IReadOnlyList<TrajectorySample>? flown)
     {
@@ -649,6 +652,14 @@ public static class SectionRenderer
         {
             Include(model.SourcePosition);
             Include(model.DetectorPoint);
+
+            // A density has no flight to say how far it went. It is stepped over a declared region,
+            // the whole of which it may come to fill.
+            if (model.DensityGrid is { } region && DensityMode(model) is not null)
+            {
+                Include(new Vec3(region.MinX, region.MinY, 0.0));
+                Include(new Vec3(region.MaxX, region.MaxY, 0.0));
+            }
 
             if (flown is not null)
             {
