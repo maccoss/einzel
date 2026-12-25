@@ -10487,3 +10487,8 @@ Two findings from Stage 1 that bear on the spec:
   showed it. The runs were repeated, and the cross section read back out of every model flown.
 
   `CrossSectionSpeedTests`, `CrossSectionSpeedDocumentTests`; `tools/helium-scattering`, `tools/trap-space-charge`. `docs/pressure.md`, "A cross section that falls with speed".
+
+- **The mean free path reported for a cross section that falls with speed was up to 18 times too short.** A review found it. The regime figures took the cross section at the ion's own speed, and a run launched from rest passes 1 m/s,
+  where a power of 0.385 makes it 17.7 times the declared one: 0.78 mm was reported in the LCQ's helium where a rigid sphere has 13.8. That could raise `regime.knudsen-continuum` on a run it is not true of.
+  They now take it at the speed of the meeting, the ion's own and the gas's together, within 2 percent of the average over the gas from rest to 12 km/s. No ion flew differently: the collisions themselves always used the true speed.
+  With no exponent declared nothing changes to the last bit.

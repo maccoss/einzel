@@ -356,6 +356,16 @@ public sealed record BackgroundGas
             * Math.Sqrt(Math.PI * PolarizabilitySi / (VacuumPermittivitySi * reduced));
     }
 
+    /// <summary>The cross section an ion at this speed typically meets, in square meters.</summary>
+    /// <remarks>
+    /// The speed that counts is the one relative to the neutral, which for a slow ion is the
+    /// neutral's own: at the root mean square, sqrt(v^2 + 3kT/m). Taken at the ion's speed alone, a
+    /// cross section that falls with speed grows without bound as the ion comes to rest, and the
+    /// mean free path of an ion launched from rest came out 18 times too short.
+    /// </remarks>
+    private double TypicalCrossSectionSi(double ionMassSi, double speedSi) => CrossSectionAtSi(
+        ionMassSi, Math.Sqrt((speedSi * speedSi) + (1.5 * ThermalSpeedSi * ThermalSpeedSi)));
+
     /// <summary>
     /// The mean free path of an ion moving much faster than the gas, in meters.
     /// </summary>
@@ -373,7 +383,7 @@ public sealed record BackgroundGas
     {
         var rate = Model switch
         {
-            CollisionModel.HardSphere => NumberDensitySi * CrossSectionAtSi(ionMassSi, speedSi) * speedSi,
+            CollisionModel.HardSphere => NumberDensitySi * TypicalCrossSectionSi(ionMassSi, speedSi) * speedSi,
             CollisionModel.Langevin => NumberDensitySi * LangevinRateSi(ionMassSi, chargeSi),
             _ => 0.0,
         };
@@ -390,7 +400,7 @@ public sealed record BackgroundGas
     /// <returns>The rate.</returns>
     public double CollisionRateSi(double ionMassSi, double chargeSi, double speedSi) => Model switch
     {
-        CollisionModel.HardSphere => NumberDensitySi * CrossSectionAtSi(ionMassSi, speedSi) * speedSi,
+        CollisionModel.HardSphere => NumberDensitySi * TypicalCrossSectionSi(ionMassSi, speedSi) * speedSi,
         CollisionModel.Langevin => NumberDensitySi * LangevinRateSi(ionMassSi, chargeSi),
         _ => 0.0,
     };

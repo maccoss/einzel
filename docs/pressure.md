@@ -88,6 +88,10 @@ diffusive mode does not move. Left out, it is zero and every run is what it was 
 | collisions of a fast ion, power 0.5 | 17,672 against 17,614 expected; a rigid sphere has 46,355 |
 | temperature reached | 0.989 of (3/2)kT, 600 ions |
 | drift against Mason-Schamp with the declared cross section | 1.026 ± 0.020 |
+| mean free path a run reports, m/z 524.3 at rest to 12 km/s, against the average over the gas | within 2 percent |
+
+The mean free path, the Knudsen number and the collisions per cycle are taken at the speed an ion typically meets an atom at, the root of its own speed
+squared plus the gas's mean square. At rest that is the gas's motion alone.
 
 `CrossSectionSpeedTests`, `CrossSectionSpeedDocumentTests`. **Not modeled**: the energy that goes into the ion, so a run says
 nothing of fragmentation.
