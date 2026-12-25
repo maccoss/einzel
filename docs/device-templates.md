@@ -2737,7 +2737,7 @@ and the ring's voltages follow.
 | normal scan | 0.18 ms a dalton, out at q 0.90 with 348 kHz | Quarmby; McClellan |
 | ZoomScan | 3.6 ms a dalton, at q 0.83 with 279.8 kHz | McClellan; Mulholland |
 | helium | 1.5 mTorr (Quarmby), about 3 (McClellan) | they disagree; the template takes the first |
-| **the endcaps' shape** | **a guess**: the hyperboloid of a 7.07 mm trap, moved out unchanged | what Murphy's thesis (2002) says of the GCQ, of the same r0 |
+| **the endcaps' shape** | **a guess**: the hyperboloid of a 7.07 mm trap, moved out unchanged; 6.6 to 6.85 fits the peak widths better | what Murphy's thesis (2002) says of the GCQ, of the same r0 |
 | **where the faces end, the spacers** | **a guess**: 19.18 and 22.1 mm | an exemplary endcap of US 6,911,651, which does not name the LCQ |
 | **the resonance voltage** | **a guess**: 6 V at m/z 524, and in proportion to the mass | not published; it is calibrated to rise with mass |
 
@@ -2786,7 +2786,7 @@ in place of 1.5, near the 3 that two of the theses give.
 **The widths rise with the voltage as the measured ones do, and from 3 to 4.5 V the model's are too wide**, by a half or more; at 2 V and at 6.5 they are within a
 quarter of the LCQ's. Below 2 V the LCQ's peak widens to 0.22 Da at 1 V; the model's ions begin to miss the resonance, 27 of 64
 leaving at 1.5 V in the 4 Da scanned and none at 1. Why the model is too wide in the middle is not established. Neither the cross-section nor the helium
-pressure is the reason, by the two columns; the guessed endcap shape is untried.
+pressure is the reason, by the two columns. The guessed endcap shape may be much of it: "Would another endcap shape explain the widths?", below.
 
 **Nor is it the helium being a rigid sphere.** The same sets at 85 square angstroms, with a cross section that falls with speed
 ([Pressure](pressure.md), "A cross section that falls with speed"):
@@ -2802,6 +2802,44 @@ Set against set over all sixteen, the width changes by -0.020 +/- 0.021 Da at 0.
 
 His figure does not say how the voltage is measured. The model's is zero to peak from one endcap to the other, which is
 the same number as peak to peak on each.
+
+### Would another endcap shape explain the widths?
+
+The endcaps' curvature is the template's largest guess, so it was varied, with the faces held at 7.85 mm. `endcapShapeRadius` is the z0 the
+hyperbola is cut for: smaller is more curved. What it changes is the fourth-order term of the field on the axis, over the quadrupole at r0:
+
+| endcapShapeRadius | 5 mm | 5.6 | 6.3 | **7.07** | 7.46 | 7.85 | 9 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| fourth-order term | +3.1 % | +2.3 | +1.4 | **+0.6** | +0.2 | -0.2 | -1.1 |
+| width at 4.5 V, a first look with one set | no ion out | 9 of 64 out | 0.14 Da | 0.41 | 0.54 | 0.81 | 1.55 |
+
+Where the face stops (14 to 21 mm) and the metal's thickness (1 or 3 mm) move that term by less than 0.1 percent. In both shapes the ions were scanned over the
+same daltons, m/z 215 at 1.8 ms a dalton, eight sets of 64 at 3 and 4.5 V and four at the others:
+
+| resonance voltage | LCQ | 7.07 mm, the template | 6.85 mm |
+| --- | --- | --- | --- |
+| 2.0 V | 0.135 Da | 0.149 +/- 0.015 | 0.146 +/- 0.023 |
+| 3.0 | 0.15 | 0.211 +/- 0.011 | 0.167 +/- 0.012 |
+| 4.5 | 0.20 | 0.284 +/- 0.020 | 0.216 +/- 0.009 |
+| 6.5 | 0.31 | 0.298 +/- 0.048 | 0.259 +/- 0.044 |
+
+**An endcap 0.2 mm more curved takes out most of the excess**: set against set, 0.044 +/- 0.021 Da at 3 V and 0.068 +/- 0.025 at 4.5. At the normal scan, m/z 524 at
+7 V, three sets go from 0.81 +/- 0.09 to 0.42 +/- 0.08 u. The template's own widths here are below the first table's, 0.26 and 0.32, which had four sets and another scan window.
+
+**It does not explain the LCQ at 1 V**, where its peak is 0.22 Da wide. Scanned on past the edge of stability, two sets of 64 at each:
+
+| | on the resonance | near the edge, 20 to 24 Da later |
+| --- | --- | --- |
+| 1 V, 7.07 / 6.85 / 6.6 mm | 12 / 0 / 0 of 128 | 116 / 128 / 128, in a peak 0.8 to 1.2 Da wide |
+| 1.25 V, 7.07 / 6.85 / 6.6 mm | 82 / 8 / 0 of 128 | 46 / 120 / 128, 0.6 to 1.2 Da |
+
+More curvature makes the low voltage worse. **Nor does one factor on the voltage mend it**, his figure not saying how the voltage was measured: at 1.25 times his numbers a 6.6 mm
+endcap fits from 2 to 6.5 V as well as 6.85 does at 1, and at 1.5 or 2 times the peaks at 3 V are too wide by a half or so. The model's peak narrows as the voltage falls until
+ions stop leaving, and never widens again as his does.
+
+**So the template keeps 7.07.** A curvature between 6.6 and 6.85 mm fits these widths better, and trades against the voltage's scale, so neither is measured here. It is fitted to four points of one
+figure, and may stand for something else: US 6,911,651 calls such a face a hyperboloid with minor additional terms, and shifts one outward by 0.76 mm, which from 7.07 is 7.83. Set
+`endcapShapeRadius` to 6.85 for peaks nearer the measured ones, above 2 V.
 
 ### What sets the width, and the mesh it needs
 

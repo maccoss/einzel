@@ -10487,3 +10487,12 @@ Two findings from Stage 1 that bear on the spec:
   showed it. The runs were repeated, and the cross section read back out of every model flown.
 
   `CrossSectionSpeedTests`, `CrossSectionSpeedDocumentTests`; `tools/helium-scattering`, `tools/trap-space-charge`. `docs/pressure.md`, "A cross section that falls with speed".
+
+- **The LCQ's endcap shape, varied: it is probably much of the excess width, and not all that is wrong.** With the endcaps cut for 6.85 mm in place of the guessed 7.07 the m/z 215 peaks go from 0.211 to 0.167 Da at 3 V and 0.284 to 0.216 at 4.5,
+  against 0.15 and 0.20 measured. At 1 V, where the LCQ has a peak, nearly every ion misses the resonance and leaves 20 Da later, and more curvature makes that worse. No single factor on the voltage mends it.
+  The template keeps 7.07: the better value is a fit to one figure.
+
+  **The first comparison flattered the new shape**, having scanned the two over different daltons. And 24 sets at 9 to 13 V were scanned from too near the resonance, which threw ions out while they cooled; at 13 V that read as a peak
+  0.004 Da wide. `scan.py` now says when ions leave before the scan begins, and prints the error when a model is refused, where it had ended in silence.
+
+  Hand-run, in no test: `tools/lcq-peak-widths`. `docs/device-templates.md`, "Would another endcap shape explain the widths?".

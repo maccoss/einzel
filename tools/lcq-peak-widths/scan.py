@@ -7,7 +7,8 @@ angstroms), falloff= (the power of the speed it falls with) and exciteAmplitude,
 volts, are the script's own. The scan is centered on the formula unless massCalibration is given. For ZoomScan
 say ejectionQ=0.83 exciteFrequency=279.8. Prints where the ions left, in daltons from the m/z at which the published
 formula puts them, the width of that peak at half its height from a smoothed histogram, the width of a Gaussian
-with the same middle half, and where the ions went. The peak counts every ion that leaves, by either endcap.
+with the same middle half, and where the ions went. The peak counts every ion that leaves, by either endcap. Moving the
+scan with massCalibration can start it on the resonance, which throws ions out while they cool; it says so when any are.
 
 The comparison with Mulholland's Figure 3-2 is
 
@@ -73,7 +74,7 @@ path = folder / "models" / f"{model['name']}.json"
 path.write_text(json.dumps(model, indent=1), encoding="utf-8")
 run = subprocess.run([einzel, "run", str(path), "--project", str(folder), "--json", "--progress", "0"], capture_output=True, text=True)
 if not run.stdout or "ensemble" not in (result := json.loads(run.stdout)):
-    sys.exit(run.stderr)
+    sys.exit(run.stderr or run.stdout or f"einzel ended with {run.returncode} and said nothing")
 
 events = result["ensemble"]["events"]
 left = sorted((e["timeUs"] - COOL_US) / per_dalton - half for e in events if e["outcome"] != "MaximumFlightTimeReached")
@@ -81,5 +82,8 @@ went = collections.Counter(e.get("surface") or {"StopConditionMet": "out of the 
     e["outcome"], e["outcome"]) for e in events)
 if len(left) < 8:
     sys.exit(f"{model['name']}: {len(left)} of {ions} ions left, too few for a width; {dict(went)}")
+early = sum(e["timeUs"] < COOL_US for e in events if e["outcome"] != "MaximumFlightTimeReached")
+if early:
+    print(f"{early} of {ions} ions left before the scan began, so what follows is no peak: start the scan lower, with a smaller massCalibration")
 peak, width, middle = kernel_fwhm(left)
 print(f"{model['name']}: peak at {peak:+.2f} Da, {width:.2f} Da wide at half height ({middle:.2f} from the middle half), {len(left)} of {ions}; {dict(went)}")
