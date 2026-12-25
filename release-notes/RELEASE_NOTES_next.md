@@ -8,7 +8,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   a mass scan. Set the ion's mass and the voltages follow.
 
 - A run with space charge says when its trajectories stand for so many ions each that they knock each other
-  about as real ions do not, and how many trajectories would do (`spacecharge.clumps`).
+  about as real ions do not, and how many trajectories would do (`spacecharge.clumps`). Where the packet
+  has no temperature to judge it by, it says that instead (`spacecharge.clumps-unjudged`).
 
 - `tools/trap-space-charge` scans the LCQ's trap and the linear trap with the ions pushing on each other, and
   `docs/device-templates.md` has what it found: the LCQ's m/z 524.3 peak is a tenth of a dalton high at
