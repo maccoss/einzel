@@ -344,6 +344,44 @@ public static class FieldAssembly
         public void Dispose() => BuildCount.Value = before;
     }
 
+    private sealed class Shared
+    {
+        public CompiledModel? Model;
+        public (IElectrostaticField, IReadOnlyList<Core.Results.ValidityWarning>, IReadOnlyList<FieldLeaf>) Built;
+    }
+
+    private static readonly AsyncLocal<Shared?> Sharing = new();
+
+    /// <summary>
+    /// Builds a model's field once for all that asks for it in the calling flow, until disposed.
+    /// </summary>
+    /// <returns>What ends the sharing and lets the field go.</returns>
+    /// <remarks>
+    /// <para>
+    /// For work that asks many questions of one model, as a list of figures does: each would assemble,
+    /// and solve, the same field. It is the same object handed out again, so every number is the one a
+    /// field of its own would give, to the bit, and there is nothing to say about it - unlike
+    /// <see cref="Solved.SolveReuse"/>, which adds up other solutions.
+    /// </para>
+    /// <para>
+    /// One model's at a time, the last asked for. A model is the same one if it differs in nothing but its
+    /// ions, which the field does not see: a figure that flies a changed cloud asks for a copy.
+    /// </para>
+    /// </remarks>
+    public static IDisposable ShareWithin()
+    {
+        var before = Sharing.Value;
+        Sharing.Value = new Shared();
+
+        return new StopSharing(before);
+    }
+
+    private sealed class StopSharing(Shared? before) : IDisposable
+    {
+        /// <inheritdoc/>
+        public void Dispose() => Sharing.Value = before;
+    }
+
     /// <summary>
     /// Builds the field as <see cref="BuildReported"/> does, and hands out its conductor-bearing
     /// leaves: for every solved element, where its metal is, the solve that says what the metal
@@ -379,6 +417,27 @@ public static class FieldAssembly
     {
         ArgumentNullException.ThrowIfNull(model);
 
+        if (Sharing.Value is not { } shared)
+        {
+            return Assemble(model);
+        }
+
+        lock (shared)
+        {
+            if (shared.Model is not { } held
+                || (model with { Cloud = held.Cloud, SpaceChargeMode = held.SpaceChargeMode }) != held)
+            {
+                (shared.Model, shared.Built) = (null, default);
+                (shared.Built, shared.Model) = (Assemble(model), model);
+            }
+
+            return shared.Built;
+        }
+    }
+
+    private static (IElectrostaticField Field, IReadOnlyList<Core.Results.ValidityWarning> Warnings, IReadOnlyList<FieldLeaf> Leaves)
+        Assemble(CompiledModel model)
+    {
         if (BuildCount.Value is { } counted)
         {
             Interlocked.Increment(ref counted.Builds);

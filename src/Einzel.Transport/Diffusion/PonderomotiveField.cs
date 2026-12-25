@@ -346,8 +346,8 @@ public sealed class PonderomotiveField : IElectrostaticField
     /// <returns>The well, in volts.</returns>
     /// <remarks>
     /// <para>
-    /// The expensive half: two passes of the cycle sampling over the field, against
-    /// one pass over the potential for the direct term.
+    /// The expensive half: the cycle sampled in the field at every node, against one
+    /// evaluation of the potential for the direct term where the field gives its mean.
     /// </para>
     /// <para>
     /// Psi is an energy; divided by the charge it is a potential, which is what the
@@ -366,25 +366,26 @@ public sealed class PonderomotiveField : IElectrostaticField
     /// Two passes rather than one because the oscillating part is defined relative to
     /// the cycle mean, and a structure with an asymmetric duty cycle has a mean that
     /// is not zero - which is a real DC offset and belongs in the direct term, not in
-    /// the well.
+    /// the well. The field is read once and kept, being the whole cost.
     /// </remarks>
     private double MeanSquareOscillating(in Vec3 position)
     {
+        Span<Vec3> read = _samples <= 64 ? stackalloc Vec3[_samples] : new Vec3[_samples];
         var mean = default(Vec3);
 
-        for (var s = 0; s < _samples; s++)
+        for (var s = 0; s < read.Length; s++)
         {
-            mean += _driven.ElectricFieldAt(in position, PeriodSeconds * s / _samples);
+            read[s] = _driven.ElectricFieldAt(in position, PeriodSeconds * s / _samples);
+            mean += read[s];
         }
 
         mean *= 1.0 / _samples;
 
         var meanSquare = 0.0;
 
-        for (var s = 0; s < _samples; s++)
+        for (var s = 0; s < read.Length; s++)
         {
-            var oscillating =
-                _driven.ElectricFieldAt(in position, PeriodSeconds * s / _samples) - mean;
+            var oscillating = read[s] - mean;
 
             meanSquare += oscillating.LengthSquared;
         }

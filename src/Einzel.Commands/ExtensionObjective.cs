@@ -208,6 +208,8 @@ public static class ExtensionObjective
 
         var figures = new JsonObject();
 
+        using var once = Fields.FieldAssembly.ShareWithin();
+
         foreach (var figure in manifest.Figures)
         {
             var value = FiguresOfMerit.Evaluator(figure, energySpread, ions)(model);

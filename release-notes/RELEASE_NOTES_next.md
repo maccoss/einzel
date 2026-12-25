@@ -121,4 +121,6 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 
 ## Performance
 
+- `einzel results`, the Results pane and `einzel test` solve a model's field once for all the figures asked of it. It takes about half the time or less where the field is solved, and the numbers are the same.
+
 ## Breaking Changes

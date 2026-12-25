@@ -520,8 +520,8 @@ gradient was wrong.
 
 A ramped diffusive phase re-samples its coefficients and rebuilds its face
 operator at every step, and where the field is driven every sample is a cycle
-average: **one pass over the potential for the direct term and two passes over
-the field for the well**, at each of seven points per node — the node itself and
+average: **one pass over the potential for the direct term and one over
+the field for the well** (two until 2026-12-24, when the cycle it samples was kept), at each of seven points per node — the node itself and
 the two ends of the central difference on each axis. An elution scan holds every
 RF amplitude and walks only the DC, so the *oscillating* field is the same at
 every step and so is its mean square. Only the direct term moves.

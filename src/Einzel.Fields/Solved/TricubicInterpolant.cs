@@ -73,7 +73,21 @@ public sealed class TricubicInterpolant
             Gather(i, j, k, cube);
         }
 
-        return Contract(cube, tx, ty, tz, derivative: -1);
+        Span<double> rows = stackalloc double[16];
+
+        for (var s = 0; s < 16; s++)
+        {
+            rows[s] = Along(cube, s, tx);
+        }
+
+        Span<double> columns = stackalloc double[4];
+
+        for (var s = 0; s < 4; s++)
+        {
+            columns[s] = Along(rows, s, ty);
+        }
+
+        return Along(columns, 0, tz);
     }
 
     /// <summary>The interpolated gradient.</summary>
@@ -103,10 +117,36 @@ public sealed class TricubicInterpolant
 
         var grid = _field.Grid;
 
-        gradX = Contract(cube, tx, ty, tz, derivative: 0) / grid.SpacingX;
-        gradY = Contract(cube, tx, ty, tz, derivative: 1) / grid.SpacingY;
-        gradZ = Contract(cube, tx, ty, tz, derivative: 2) / grid.SpacingZ;
+        Span<double> slopes = stackalloc double[16];
+        Span<double> values = stackalloc double[16];
+
+        for (var s = 0; s < 16; s++)
+        {
+            var (p0, p1, p2, p3) = (cube[s * 4], cube[(s * 4) + 1], cube[(s * 4) + 2], cube[(s * 4) + 3]);
+
+            slopes[s] = Slope(p0, p1, p2, p3, tx);
+            values[s] = Spline(p0, p1, p2, p3, tx);
+        }
+
+        // The rows along x are the same for the other two axes, and so are the columns after them.
+        Span<double> alongX = stackalloc double[4];
+        Span<double> alongY = stackalloc double[4];
+        Span<double> alongZ = stackalloc double[4];
+
+        for (var s = 0; s < 4; s++)
+        {
+            alongX[s] = Along(slopes, s, ty);
+            alongY[s] = Slope(values[s * 4], values[(s * 4) + 1], values[(s * 4) + 2], values[(s * 4) + 3], ty);
+            alongZ[s] = Along(values, s, ty);
+        }
+
+        gradX = Along(alongX, 0, tz) / grid.SpacingX;
+        gradY = Along(alongY, 0, tz) / grid.SpacingY;
+        gradZ = Slope(alongZ[0], alongZ[1], alongZ[2], alongZ[3], tz) / grid.SpacingZ;
     }
+
+    private static double Along(ReadOnlySpan<double> rows, int s, double t) =>
+        Spline(rows[s * 4], rows[(s * 4) + 1], rows[(s * 4) + 2], rows[(s * 4) + 3], t);
 
     private void Locate(
         double x, double y, double z,
@@ -137,6 +177,25 @@ public sealed class TricubicInterpolant
 
     private void Gather(int i, int j, int k, Span<double> cube)
     {
+        var grid = _field.Grid;
+
+        // Every node of the stencil inside the grid, which is every cell but those on its faces.
+        if (i > 0 && j > 0 && k > 0 && i < grid.CountX - 2 && j < grid.CountY - 2 && k < grid.CountZ - 2)
+        {
+            for (var dk = 0; dk < 4; dk++)
+            {
+                for (var dj = 0; dj < 4; dj++)
+                {
+                    for (var di = 0; di < 4; di++)
+                    {
+                        cube[(dk * 16) + (dj * 4) + di] = _field[i + di - 1, j + dj - 1, k + dk - 1];
+                    }
+                }
+            }
+
+            return;
+        }
+
         for (var dk = -1; dk <= 2; dk++)
         {
             for (var dj = -1; dj <= 2; dj++)
@@ -147,41 +206,6 @@ public sealed class TricubicInterpolant
                 }
             }
         }
-    }
-
-    /// <summary>Tensor contraction, differentiating along one axis or none.</summary>
-    /// <param name="cube">The gathered four-cubed stencil.</param>
-    /// <param name="tx">Position within the cell along x.</param>
-    /// <param name="ty">Position within the cell along y.</param>
-    /// <param name="tz">Position within the cell along z.</param>
-    /// <param name="derivative">0, 1 or 2 for the axis to differentiate; -1 for none.</param>
-    private static double Contract(ReadOnlySpan<double> cube, double tx, double ty, double tz, int derivative)
-    {
-        Span<double> alongX = stackalloc double[16];
-
-        for (var s = 0; s < 16; s++)
-        {
-            var basis = cube.Slice(s * 4, 4);
-
-            alongX[s] = derivative == 0
-                ? Slope(basis[0], basis[1], basis[2], basis[3], tx)
-                : Spline(basis[0], basis[1], basis[2], basis[3], tx);
-        }
-
-        Span<double> alongY = stackalloc double[4];
-
-        for (var s = 0; s < 4; s++)
-        {
-            var basis = alongX.Slice(s * 4, 4);
-
-            alongY[s] = derivative == 1
-                ? Slope(basis[0], basis[1], basis[2], basis[3], ty)
-                : Spline(basis[0], basis[1], basis[2], basis[3], ty);
-        }
-
-        return derivative == 2
-            ? Slope(alongY[0], alongY[1], alongY[2], alongY[3], tz)
-            : Spline(alongY[0], alongY[1], alongY[2], alongY[3], tz);
     }
 
     /// <summary>Catmull-Rom through four points, at a position within the middle span.</summary>

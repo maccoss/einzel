@@ -106,7 +106,7 @@ public sealed record DiffusionResult(
     /// </para>
     /// <para>
     /// Reported for the same reason <see cref="Assemblies"/> is: the well is the
-    /// expensive half of a cycle average - two passes over the field at every node
+    /// expensive half of a cycle average - a cycle of the field at every node
     /// against one pass over the potential - and a saving nothing reports is a saving
     /// nobody can check. It is also the only place a reader can see that the cache did
     /// its job, since by construction the density is unmoved either way.
