@@ -1124,6 +1124,65 @@ public sealed class DetectorExtentTests : IDisposable
     }
 
     /// <summary>
+    /// Of several species the picture says of the crossings what the run says, word for word: each
+    /// species is held to a shadow that holds its own source, and the one that earned it is named.
+    /// </summary>
+    /// <remarks>
+    /// The second species starts 12 mm off the axis of a section that reaches 5 mm and flies
+    /// straight, so it lands outside the first one's shadow and inside its own. Where the first is
+    /// a single ion nothing is beyond anything; where it is a thermal cloud, part of it is.
+    /// </remarks>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EachSpeciesIsHeldToTheShadowOfItsOwnSource(bool cloud)
+    {
+        Assert.Equal(0, Cli("init", _root).ExitCode);
+
+        var model = JsonNode.Parse(GroundedSection(60, radius: null))!.AsObject();
+        var ion = model["ion"]!.DeepClone();
+        var source = model["source"]!.DeepClone();
+        var off = source.DeepClone();
+        off["position"]!["value"] = new JsonArray(-15.0, 12.0, 0.0);
+        off.AsObject().Remove("cloud");
+
+        if (!cloud)
+        {
+            source.AsObject().Remove("cloud");
+        }
+
+        JsonNode Species(string name, JsonNode from)
+        {
+            var member = ion.DeepClone();
+            member["name"] = name;
+            member["source"] = from;
+
+            return member;
+        }
+
+        model.Remove("ion");
+        model.Remove("source");
+        model["schemaVersion"] = "0.36";
+        model["species"] = new JsonArray(Species("near", source), Species("off", off));
+
+        // On a cloud the run says it of the transmission, and on one ion of its flight time.
+        var ran = Run("species", model.ToJsonString())["flown"]!.AsArray()
+            .SelectMany(
+                member => (member!["ensemble"]?["transmission"] ?? member["flightTime"])!["warnings"]!.AsArray(),
+                (member, warning) => (Name: member!["name"]!.GetValue<string>(), Warning: warning!))
+            .Where(w => w.Warning["code"]!.GetValue<string>() == DetectorTally.BeyondCode)
+            .Select(w => $"species '{w.Name}': {w.Warning["message"]!.GetValue<string>()}");
+
+        var drawn = ViewportCommand.Execute(Path.Combine(_root, "models", "species.json"), samplesPerPath: 16);
+        var said = drawn.Warnings.Where(w => w.Code == DetectorTally.BeyondCode).Select(w => w.Message).ToList();
+
+        Assert.Equal(12.0, drawn.Trajectories[^1].PointsMm[^1][1], 6);
+        Assert.Equal(ran, said);
+        Assert.Equal(cloud ? 1 : 0, said.Count);
+        Assert.All(said, message => Assert.StartsWith("species 'near': ", message, StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// A sequence with a trajectory leg names that leg on the warning an unbounded plane
     /// earns there, so each leg's count can be told apart.
     /// </summary>

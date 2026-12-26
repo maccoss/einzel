@@ -10656,6 +10656,8 @@ Two findings from Stage 1 that bear on the spec:
 
   **A model with several species flown as trajectories could not be drawn at all**, so no picture had two masses in it. `ViewportCommand` now flies each species as `run` does,
   with its own source, seed and collision streams, and together where they push on each other. A species of a mixture is drawn as the model of that ion alone is, to the last bit.
+  Each is held to a detector shadow that holds its own source, as `run` holds it, so the picture does not warn of arrivals beyond the instrument that the run counts inside it.
+  **A redraw is journaled as `render still`**, which draws whatever the window does; it was `render section`, which takes one ion, so the journal kept a line that could not be run.
 
   **By m/z the colors are spaced by order, not value**, so isotopes beside a much heavier ion do not share one, and a key names each. **Behind metal** a flight is a paler form of its own
   color, found by looking: with the one pale yellow, the default view of a quadrupole showed almost none of the coloring.
@@ -10665,4 +10667,4 @@ Two findings from Stage 1 that bear on the spec:
 
   **The play bar did not fit its window** at the size it opens: the rate was a word to a line and the speed chooser lay over **Save film...**. Its rows wrap now.
 
-  `FlightColoringTests`, `SavePictureTests`.
+  `FlightColoringTests`, `SavePictureTests`, `DetectorExtentTests`.

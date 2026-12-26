@@ -498,9 +498,10 @@ public static class ViewportCommand
         var thinned = 0;
         var flightWarnings = new Dictionary<string, (ValidityWarning Warning, int Paths)>(StringComparer.Ordinal);
 
-        // One tally over the whole bundle, so a picture labeling a crossing "arrived" says,
-        // as run does, when an unbounded plane counted it beyond the instrument's shadow.
-        var tally = new DetectorTally(model);
+        // One tally for each species, or one for the bundle of one ion, so a picture labeling a
+        // crossing "arrived" says, as run does, when an unbounded plane counted it beyond the
+        // instrument's shadow. That shadow holds the source, and a species may have its own.
+        var tallies = parts.Select(part => new DetectorTally(part)).ToArray();
 
         // Each member born when the run's member of that index is, so a drawn ion meets a
         // driven field or a sequence as the reported one does.
@@ -568,32 +569,41 @@ public static class ViewportCommand
         {
             var (_, part, member, _) = cloud[ion];
 
-            if (PathOf(flown[ion]!, IonCloud.BirthTime(parts[part].Cloud, member), ions[part], pointsAPath, ref thinned, flightWarnings, tally) is { } path)
+            if (PathOf(flown[ion]!, IonCloud.BirthTime(parts[part].Cloud, member), ions[part], pointsAPath, ref thinned, flightWarnings, tallies[part]) is { } path)
             {
                 paths.Add(model.IsFlownMixture ? path with { Species = model.Species[part].Name } : path);
             }
         }
 
-        tally.Report(warnings.Add);
+        // Of several species, each code from the first that earned it and saying which, as the run has it.
+        void Said(int part, ValidityWarning warning)
+        {
+            if (!model.IsFlownMixture)
+            {
+                warnings.Add(warning);
+            }
+            else if (warnings.TrueForAll(held => held.Code != warning.Code))
+            {
+                warnings.Add(warning with { Message = $"species '{model.Species[part].Name}': {warning.Message}" });
+            }
+        }
+
+        for (var part = 0; part < parts.Count; part++)
+        {
+            var of = part;
+            tallies[part].Report(warning => Said(of, warning));
+        }
 
         // AND THE EVIDENCE ABOUT THE FLIGHT TRAVELS WITH IT (GRD-2). A bundle that is the
         // run's flight carries what the run says about that flight: REG-2's verdict on the
         // trajectory mode in this gas, and what each member's collision stream said about
         // its own quality. Before, the bundle was flown in vacuum and neither applied; once
         // it flew the gas, a picture claiming to be the run's flight dropped both.
-        // Of several species, each code from the first that earned it and saying which, as the run has it.
         for (var part = 0; part < parts.Count; part++)
         {
             foreach (var warning in DeclaredFlight.RegimeWarnings(parts[part], gas))
             {
-                if (!model.IsFlownMixture)
-                {
-                    warnings.Add(warning);
-                }
-                else if (warnings.TrueForAll(held => held.Code != warning.Code))
-                {
-                    warnings.Add(warning with { Message = $"species '{model.Species[part].Name}': {warning.Message}" });
-                }
+                Said(part, warning);
             }
         }
 

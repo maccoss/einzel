@@ -836,7 +836,7 @@ tolerance; a sum is within the sum of the coefficients' sizes times that. So:
   difference of two nearly equal solutions) is refused, and solved;
 - a held solution answers only a request at its own tolerance or looser;
 - **only the redraw uses it.** Results, the regime view, a watched run, and every command
-  line - including the `einzel render section` the session journals for the redraw - solve.
+  line - including the `einzel render still` the session journals for the redraw - solve.
   Amendment 25 is not touched: the journaled command computes the same picture, from a
   fresh solve, to the solve's tolerance.
 
@@ -1811,7 +1811,7 @@ instrument, which it does not do. Looked at in a live window on the einzel lens.
 ### The window in the words of somebody looking at an instrument
 
 Opened as a newcomer would open it (2026-12-22), the window worked and spoke like a command line.
-Its heading was a path, its status `einzel render section C:\...\lens.json`, its first tab an
+Its heading was a path, its status the command the journal kept (`einzel render section C:\...\lens.json` then), its first tab an
 empty journal, and its results began with three rows saying what the run had not produced.
 
 - **The heading and the status say what is in the picture** (`Words`): "einzel-lens.json, 3
