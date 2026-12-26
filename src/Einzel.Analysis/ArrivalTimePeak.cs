@@ -90,9 +90,6 @@ public sealed class ArrivalTimePeak
         }
     }
 
-    /// <summary>Full width of the arrival distribution, in seconds.</summary>
-    public double FullWidthSeconds => _arrivals[^1] - _arrivals[0];
-
     /// <summary>
     /// The width containing a given fraction of the arrivals, centered on the
     /// median, in seconds.
@@ -207,36 +204,6 @@ public sealed class ArrivalTimePeak
             UncertaintyInterval.Symmetric(quantity, Quantity.Number(value * relative), confidenceLevel: 0.68),
             new Evidence.Ensemble(Arrived, Converged: Arrived >= 100),
             warnings);
-    }
-
-    /// <summary>
-    /// Resolving power from the Gaussian-equivalent width, as the GRD-1 envelope.
-    /// </summary>
-    /// <returns>The resolving power, with the peak model named in its evidence.</returns>
-    public Measured GaussianResolvingPower()
-    {
-        var width = GaussianEquivalentFwhmSeconds;
-        var mean = MeanSeconds;
-
-        if (width <= 0.0)
-        {
-            return Unresolved(mean);
-        }
-
-        var value = mean / (2.0 * width);
-        var relative = 1.0 / Math.Sqrt(2.0 * Arrived);
-        var quantity = Quantity.Number(value);
-
-        return new Measured(
-            quantity,
-            UncertaintyInterval.Symmetric(quantity, Quantity.Number(value * relative), confidenceLevel: 0.68),
-            new Evidence.Analytic($"Gaussian-equivalent FWHM from n = {Arrived}, skewness {Skewness:F3}"),
-            [
-                new ValidityWarning(
-                    "PEAK_MODEL_ASSUMED",
-                    $"this resolving power assumes a Gaussian peak; the observed skewness is {Skewness:F3}",
-                    WarningSeverity.Advisory),
-            ]);
     }
 
     /// <summary>Transmission: the fraction of launched ions that arrived.</summary>

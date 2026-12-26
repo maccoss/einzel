@@ -132,9 +132,6 @@ public sealed record Emittance
     /// </remarks>
     public double MillimeterMilliradian => GeometricM * 1e6;
 
-    /// <summary>The Twiss beta, in meters: how the size relates to the area.</summary>
-    public double TwissBetaM => GeometricM > 0.0 ? RmsSizeM * RmsSizeM / GeometricM : double.NaN;
-
     /// <summary>
     /// The Twiss alpha, dimensionless: positive while converging, zero at a waist,
     /// negative once past it.

@@ -109,20 +109,6 @@ public sealed class MirrorPair
     /// </summary>
     public IReadOnlyList<Einzel.Core.Results.ValidityWarning> Warnings => Mirror.Warnings;
 
-    /// <summary>
-    /// The cap-to-cap distance that puts a mirror pair at its first-order energy
-    /// focus, given a turning depth.
-    /// </summary>
-    /// <param name="turningDepth">Depth the ion reaches in each mirror, in meters.</param>
-    /// <returns>The separation, in meters.</returns>
-    /// <remarks>
-    /// Four penetration depths, the same condition a single-stage reflectron
-    /// obeys and for the same reason: the drift time falls with velocity while the
-    /// time in the mirror rises with it, and the two rates cancel when the
-    /// field-free path is four times the depth.
-    /// </remarks>
-    public static double FirstOrderFocusSeparation(double turningDepth) => 4.0 * turningDepth;
-
     /// <summary>Flies one ion for a fixed number of oscillations.</summary>
     /// <param name="species">The ion.</param>
     /// <param name="kineticEnergy">Kinetic energy at launch.</param>

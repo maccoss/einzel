@@ -205,18 +205,4 @@ public static class Shading
 
         return gap > KneeGap ? below / 10.0 : null;
     }
-
-    /// <summary>A potential's place on the scale, before it is divided by the span's.</summary>
-    /// <param name="volts">The potential.</param>
-    /// <param name="knee">The knee, or null for a linear scale.</param>
-    /// <returns><c>asinh(V / knee)</c>, or <c>V</c> itself without a knee.</returns>
-    public static double OnScale(double volts, double? knee) =>
-        knee is { } k && k > 0.0 ? Math.Asinh(volts / k) : volts;
-
-    /// <summary>The potential at a place on the scale: the inverse of <see cref="OnScale"/>.</summary>
-    /// <param name="position">A value <see cref="OnScale"/> returned, or one between two of them.</param>
-    /// <param name="knee">The knee, or null for a linear scale.</param>
-    /// <returns>Volts.</returns>
-    public static double FromScale(double position, double? knee) =>
-        knee is { } k && k > 0.0 ? k * Math.Sinh(position) : position;
 }

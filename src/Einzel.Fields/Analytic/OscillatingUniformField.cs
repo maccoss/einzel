@@ -64,9 +64,6 @@ public sealed class OscillatingUniformField : ITimeVaryingField
         return new OscillatingUniformField(amplitude, hertz, waveform ?? new RfWaveform.Sinusoid());
     }
 
-    /// <summary>The peak field vector, in volts per meter.</summary>
-    public Vec3 AmplitudeSi => _amplitude;
-
     /// <summary>The fundamental frequency, in hertz.</summary>
     public double FrequencyHz => _frequencyHz;
 

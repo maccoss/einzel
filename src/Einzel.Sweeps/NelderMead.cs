@@ -28,15 +28,6 @@ internal static class NelderMead
     private const double Contract = 0.5;
     private const double Shrink = 0.5;
 
-    /// <summary>The initial simplex edge, as a fraction of the box.</summary>
-    /// <remarks>
-    /// A quarter of the box. Small enough not to start by evaluating the extremes,
-    /// large enough that a search does not spend its first iterations discovering
-    /// the objective's scale. The normalized box is what makes one number
-    /// defensible across a length, a voltage, and a ratio.
-    /// </remarks>
-    private const double InitialEdge = 0.25;
-
     internal static (double[] Best, double[] Spread, int Iterations, bool Converged) Search(SearchProblem problem)
     {
         var n = problem.Dimension;

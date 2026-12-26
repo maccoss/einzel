@@ -110,9 +110,6 @@ public sealed class ImageChargeSolver3D
         || _mask.LowerY == EdgeCondition.Neumann || _mask.UpperY == EdgeCondition.Neumann
         || _mask.LowerZ == EdgeCondition.Neumann || _mask.UpperZ == EdgeCondition.Neumann;
 
-    /// <summary>How many boundary points a solve evaluates the free potential at.</summary>
-    public int BoundaryPoints => _mask.BoundaryLength;
-
     /// <summary>Whether a point is inside the solved box.</summary>
     /// <param name="point">The point, in meters.</param>
     public bool Contains(in Vec3 point) => Grid.Contains(point.X, point.Y, point.Z);

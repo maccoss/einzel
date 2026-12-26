@@ -251,9 +251,6 @@ public sealed class RunCheckpointWriter : IRunProgress
         return new RunCheckpointWriter(progress);
     }
 
-    /// <summary>Where the checkpoint is written, or null where none is.</summary>
-    public string? CheckpointPath => _path;
-
     /// <summary>How many reports have been made.</summary>
     public int Reports { get; private set; }
 
