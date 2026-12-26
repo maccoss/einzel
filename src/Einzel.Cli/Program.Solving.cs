@@ -302,6 +302,11 @@ public static partial class Program
             Console.Out.WriteLine(string.Create(
                 invariant, $"          peak |phi| {element.PeakPotentialVolts:G6} V"));
 
+            if (element.Device is { } device)
+            {
+                Console.Out.WriteLine($"          finest level on {device}");
+            }
+
             if (!element.Converged)
             {
                 Console.Error.WriteLine($"{label} did not converge");

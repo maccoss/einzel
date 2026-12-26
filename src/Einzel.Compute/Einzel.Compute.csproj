@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Einzel.Compute</RootNamespace>
+    <Description>
+      Work handed to a graphics card (spec section 6): which cards there are, and the
+      sweeps of a volume solve. Knows arrays and spacings and nothing of electrodes; the
+      field solver decides what to send here and holds the reference it is checked against.
+    </Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ILGPU" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Einzel.Core\Einzel.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- For the stand-in device: ILGPU runs the same kernels on the processor, which is how
+         they are checked on a machine with no card. Nobody else is offered it. -->
+    <InternalsVisibleTo Include="Einzel.Fields" />
+    <InternalsVisibleTo Include="Einzel.Fields.Tests" />
+    <InternalsVisibleTo Include="Einzel.Cli.Tests" />
+    <!-- The assembly ILGPU writes the processor's version of a kernel into, which names the
+         kernel's parameter types. -->
+    <InternalsVisibleTo Include="ILGPURuntime" />
+  </ItemGroup>
+
+</Project>

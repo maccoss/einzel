@@ -25,6 +25,13 @@ public sealed class CostGateTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    /// <summary>
+    /// Draws no machine is estimated to do in thirty seconds. The estimate times the machine and
+    /// flies none of them; at 200,000 it said 58 s cold, and under 30 late in a full run of this
+    /// assembly on an idle i9-14900K, where the same code had been compiled again and better.
+    /// </summary>
+    private const int OverTheGateAnywhere = 20_000_000;
+
     private string Study(string figureOfMerit, int draws)
     {
         if (!Directory.Exists(Path.Combine(_root, "models")))
@@ -89,7 +96,7 @@ public sealed class CostGateTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void TheRefusalSaysTheStudyIsNotBlockedAndHowToMoveTheThreshold()
     {
-        var (exit, _, stderr) = Run("estimate", Study("flightTime", 200_000));
+        var (exit, _, stderr) = Run("estimate", Study("flightTime", OverTheGateAnywhere));
         output.WriteLine(stderr.Trim());
 
         Assert.Equal(3, exit);
@@ -121,7 +128,7 @@ public sealed class CostGateTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void AThresholdGivenOnOneInvocationDoesNotOutliveIt()
     {
-        var study = Study("flightTime", 200_000);
+        var study = Study("flightTime", OverTheGateAnywhere);
 
         var (raised, _, raisedErr) = Run("estimate", study, "--threshold", "1e12");
         var (plain, _, plainErr) = Run("estimate", study);

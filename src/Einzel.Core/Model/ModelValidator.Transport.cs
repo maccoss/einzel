@@ -987,13 +987,47 @@ public static partial class ModelValidator
             ? Quantity.Si(0.0, Dimension.Area)
             : TryQuantity(gas.CrossSection, "/transport/gas/crossSection", Dimension.Area, p, errors);
 
+        var falloff = gas.CrossSectionSpeedExponent is null
+            ? Quantity.Si(0.0, Dimension.Dimensionless)
+            : TryQuantity(gas.CrossSectionSpeedExponent, "/transport/gas/crossSectionSpeedExponent",
+                Dimension.Dimensionless, p, errors);
+
         var polarizability = gas.Polarizability is null
             ? Quantity.Si(0.0, Dimension.Volume)
             : TryQuantity(gas.Polarizability, "/transport/gas/polarizability", Dimension.Volume, p, errors);
 
         if (pressure is null || mass is null || temperature is null
-            || crossSection is null || polarizability is null)
+            || crossSection is null || falloff is null || polarizability is null)
         {
+            return null;
+        }
+
+        // At one the collision rate stops depending on speed, which is polarization capture and has
+        // a model of its own; past it the rate falls with speed and the scheduler's bound is no bound.
+        if (falloff.Value.SiValue is not (>= 0.0 and < 1.0))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = "/transport/gas/crossSectionSpeedExponent",
+                Constraint = "the power a cross section falls with is at least 0 and less than 1",
+                Observed = new ObservedValue(falloff.Value.SiValue, "1"),
+                Suggestion = "0 is a rigid sphere and about 0.25 a peptide in helium; for a collision rate that does "
+                    + "not depend on speed set \"model\": \"langevin\"",
+            });
+            return null;
+        }
+
+        if (gas.Model != "hardSphere" && falloff.Value.SiValue > 0.0)
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = "/transport/gas/crossSectionSpeedExponent",
+                Constraint = "only the hard-sphere model has a cross section to fall with speed",
+                Observed = new ObservedValue(falloff.Value.SiValue, "1"),
+                Suggestion = "leave it out, or set \"model\": \"hardSphere\"",
+            });
             return null;
         }
 
@@ -1112,6 +1146,7 @@ public static partial class ModelValidator
             TemperatureK = temperature.Value.SiValue,
             MassSi = mass.Value.SiValue,
             CrossSectionSi = crossSection.Value.SiValue,
+            CrossSectionSpeedExponent = falloff.Value.SiValue,
             PolarizabilitySi = polarizability.Value.SiValue,
             DriftVelocitySi = drift,
             VelocityFieldPath = gas.VelocityField?.Path,

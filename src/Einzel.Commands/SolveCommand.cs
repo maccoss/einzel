@@ -70,6 +70,10 @@ public sealed record SolvedElement
     /// </remarks>
     public long CoarsestNodes { get; init; }
 
+    /// <summary>The graphics card that relaxed the finest level, or null where the processor did it all.</summary>
+    /// <remarks>Either gives the same field to the last bit.</remarks>
+    public string? Device { get; init; }
+
     /// <summary>Residual reduction per cycle.</summary>
     public required double ConvergenceFactor { get; init; }
 
@@ -242,6 +246,7 @@ public static class SolveCommand
                         Levels = channel.Report.Levels,
                         Sweeps = channel.Report.Sweeps,
                         CoarsestNodes = channel.Report.CoarsestNodes,
+                        Device = channel.Report.Device,
                         ConvergenceFactor = channel.Report.ConvergenceFactor,
                         RelativeResidual = channel.Report.InitialResidual > 0.0
                             ? channel.Report.FinalResidual / channel.Report.InitialResidual

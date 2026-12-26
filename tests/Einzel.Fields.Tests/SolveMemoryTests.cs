@@ -318,8 +318,8 @@ public sealed class SolveMemoryTests(MeasuredBuilds builds, ITestOutputHelper ou
 
         const double firstLevel = (16385.0 * 3 * 3) / (32769.0 * 5 * 5);
         // The mask 9; the cut links' index 1.5 and a quarter of a 16-byte cut arm billed; the
-        // fields 24, the stored stencil 64 and the forming scratch 20.
-        const double expected = 9 + 1.5 + (0.25 * 16) + 24 + 64 + 20 + (27.0 * 8 * firstLevel);
+        // fields 24 and the stored stencil 64. Forming the level takes nothing a node.
+        const double expected = 9 + 1.5 + (0.25 * 16) + 24 + 64 + (27.0 * 8 * firstLevel);
 
         output.WriteLine(
             $"first level {firstLevel:F4} of the fine grid: {plan.PeakBytes / plan.Nodes:F2} B/node, "

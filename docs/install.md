@@ -55,6 +55,11 @@ needs a desktop session with OpenGL and the usual desktop libraries; over SSH or
 the command line. On macOS the binaries are not signed or notarized; `PORTABLE.txt` in the
 archive says how to get past Gatekeeper.
 
+## A graphics card
+
+Nothing to install or choose. An NVIDIA card is found when a volume model is large enough to gain from one, given only its ordinary driver; `einzel doctor` says
+whether yours was, and `einzel doctor --check-card` whether it gives the right answers. Without one everything runs on the processor and gives the same fields. A card found through OpenCL is used on the same terms and none has been tried.
+
 ## From source
 
 See [Build and run](../README.md#build-and-run) in the README.

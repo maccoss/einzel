@@ -1612,13 +1612,28 @@ at it. The electrode's outline is drawn over the metal in front of it, and one c
 twentieth of the picture can be taken hold of by that outline, since a ring inside a tube cannot be
 clicked at all.
 
-**The electrode stays where it was until the drag ends**, and only the outline moves: the field
-takes a solve to draw. A drop that cannot stand - metal at two potentials in one place - changes
-nothing and the card says why.
+**The picture follows the drag where the model is quick to solve.** The metal, the field lines and the
+ions' paths are drawn with the electrode where the mouse has it, and the line at the foot of the
+window says what the ions do there. It is the picture the drop would give, to the bit
+(`MovePreviewTests`), and nothing is written or journaled until the drop. The camera stays still,
+so the electrode does not slide from under the mouse; the drop fits the frame again.
+
+Pictures are drawn one at a time, each of where the electrode is when it starts, and the outline is
+always where the mouse is. **Quick means a second or less**, judged by the slowest picture since an
+electrode last moved: a redraw after a voltage edit adds up fields already held and says nothing of
+what a solve costs. Sixteen of the twenty-five templates draw that quickly on the machine this was measured on, ten in under
+150 ms. Three are close to the limit, `linear-ion-trap`, `c-trap` and `stellar-ion-trap`, and `c-trap`, whose first
+picture takes longer, follows from its second move on. For the rest, the solved volumes and the largest cross-sections, only the outline moves until the drop. So it is while the ions are being played.
+
+Where the electrode cannot stand - metal at two potentials in one place - the line says why during
+the drag, the last picture that could be drawn stays, and dropping it there changes nothing.
 
 **Checked in a live window** on the einzel lens and the segmented quadrupole: a drag that was refused,
 one that was made, undo, an added ring, and that ring dragged by its outline inside the middle tube.
-**Not done**: a live redraw during the drag, changing a size by dragging an edge (an added electrode's
+The picture that follows was checked in a live window on the lens, by mouse events raised inside it: the
+camera and the file unchanged during the drag, a refused place, a drag taken back, one with a cut open,
+and the drop. How smooth it looks was not judged: that screen was drawing about four frames a second.
+**Not done**: changing a size by dragging an edge (an added electrode's
 size is in the settings list), turning an electrode, adding one with RF except by copying one that has
 it, and adding a prism, a swept shape or a CAD part from the window.
 

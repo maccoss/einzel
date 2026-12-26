@@ -850,7 +850,8 @@ public static partial class Program
         usage: einzel <command> [arguments]
 
         starting out:
-          doctor [dir]                  check the installation, and a project if given
+          doctor [dir] [--check-card]   check the installation, and a project if given
+                                        (--check-card also tries the graphics card; about a second)
           schema [--study | --units]    the model format, or the study format, as JSON Schema; or the unit symbols
           templates [name]              list device templates, or print one
           examples [name]               list example models, or print one
