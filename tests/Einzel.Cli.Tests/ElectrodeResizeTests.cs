@@ -171,6 +171,10 @@ public sealed class ElectrodeResizeTests(ITestOutputHelper output) : IDisposable
         var kept = Settings(File.ReadAllText(pair));
         Assert.Equal((2.0, 4.0, 2.0), (kept["place"].Value, kept["size"].Value, kept["rodGrowLowX"].Value));
         Assert.Equal((-2.0, 4.0), (ElectrodeCommand.Find(pair, "rod", 0)!.LowMm![0], ElectrodeCommand.Find(pair, "rod", 0)!.HighMm![0]));
+
+        // The middle and what the first face was grown by would give the other face its change between them, and neither is for that.
+        var both = Settings(ElectrodeCommand.Resize(pair, "rod", "high-x", 1.0).Text);
+        Assert.Equal((2.0, 2.0, 1.0), (both["place"].Value, both["rodGrowLowX"].Value, both["rodGrowHighX"].Value));
     }
 
     /// <summary>A setting that stops having an effect part of the way is not the one that sets the size.</summary>
