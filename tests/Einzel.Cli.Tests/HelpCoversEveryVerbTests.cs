@@ -80,7 +80,10 @@ public sealed class HelpCoversEveryVerbTests(ITestOutputHelper output)
                 continue;
             }
 
-            var source = File.ReadAllText(program);
+            // Program is in several files, Program.cs and Program.*.cs beside it.
+            var source = string.Join(
+                "\n",
+                Directory.GetFiles(Path.GetDirectoryName(program)!, "Program*.cs").Order(StringComparer.Ordinal).Select(File.ReadAllText));
 
             // An arm looks like  "run" => Run(options),  and may carry aliases:
             //   "optimize" or "optimise" => Optimize(options),   (legacy-spelling)

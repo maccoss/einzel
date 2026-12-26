@@ -54,7 +54,10 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
         }
     }
 
-    private static string ProgramSource() => File.ReadAllText(ProgramPath());
+    // Program is in several files, Program.cs and Program.*.cs beside it.
+    private static string ProgramSource() => string.Join(
+        "\n",
+        Directory.GetFiles(Path.GetDirectoryName(ProgramPath())!, "Program*.cs").Order(StringComparer.Ordinal).Select(File.ReadAllText));
 
     private static string ProgramPath()
     {
