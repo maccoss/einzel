@@ -2,23 +2,27 @@
 
     python plot.py <table.csv> <figure.svg>
 
-Takes the row with the most trajectories where a trap was run twice at one load, and leaves out the heavy= and helium=
-runs, the launches that are not scan.py's own, and loads past 100,000, which neither instrument is run at.
+Draws the runs of the LCQ and the linear trap made as usual.py has them, with a start for each seed, and leaves out every other, and loads past
+100,000, which neither instrument is run at. Takes the row with the most trajectories where a trap was run twice at one load.
 """
 import csv
 import math
 import sys
+
+from usual import USUAL
 
 if len(sys.argv) != 3:
     sys.exit(__doc__)
 INK, SOFT, GRID = "#191919", "#666666", "#e4e4e4"
 COLOR = {"lcq": "#257de0", "linear": "#f47230"}
 NAME = {"lcq": "LCQ (3-D trap)", "linear": "Linear trap"}
-USUAL = {"lcq": 0.08, "linear": 0.01}
+COLUMN = {"heavy": "heavy", "launch": "launch_mm", "cool": "cool_us", "rate": "us_per_da", "cells": "cells", "helium": "helium", "sigma": "sigma",
+          "falloff": "falloff", "excite": "excite", "endcap": "endcap_mm", "axial": "length_mm", "half": "half_da"}
 best = {}
 for r in csv.DictReader(open(sys.argv[1], encoding="utf-8")):
     trap, ions, mass = r["trap"], int(r["ions"]), float(r["mass"])
-    if float(r["heavy"]) or float(r["launch_mm"]) != USUAL[trap] or float(r["helium"]) != 1 or ions > 100000:
+    if (trap not in COLOR or ions > 100000 or r["natural"] != "False" or r["start"] != "seed"
+            or any(float(r[column]) != USUAL[trap][k] for k, column in COLUMN.items())):
         continue
     key = trap, mass, ions
     if key not in best or int(r["trajectories"]) > int(best[key]["trajectories"]):
@@ -60,8 +64,8 @@ def series(x, y, points, color, hollow=False):
         out.append(f'<circle cx="{x(n):.1f}" cy="{y(v):.1f}" r="4.5" fill="{"#ffffff" if hollow else color}" stroke="{color if hollow else "#ffffff"}" stroke-width="2"/>')
 
 
-text(20, 26, "m/z 524.3 shifts by 10,000 ions in the LCQ, half as far by 100,000 in the linear trap", weight="bold", size=16)
-text(20, 45, "Half the ions m/z 524.3 and half 525.3, each trap at its own normal scan, in helium. Bars are one standard error over 12 runs.", fill=SOFT)
+text(20, 26, "m/z 524.3 shifts by 10,000 ions in the LCQ, and is not seen to by 100,000 in the linear trap", weight="bold", size=16)
+text(20, 45, "Half the ions m/z 524.3 and half 525.3, each trap at its own normal scan, in helium. Bars are one standard error over 8 runs.", fill=SOFT)
 for k, trap in enumerate(("lcq", "linear")):
     x, y = panel(k, NAME[trap], -0.3, 0.3, (-0.2, -0.1, 0, 0.1, 0.2), lambda t: f"{t:+.1f}" if t else "0", "peak moves, Da")
     for mass, hollow in ((524.3, False), (525.3, True)):
@@ -82,8 +86,7 @@ for trap in ("lcq", "linear"):
     base = sum(float(r["detected"]) for r in zero) / 2
     out.append(f'<line x1="{PANELS[2][0] - 0}" x2="{PANELS[2][0] + 9}" y1="{y(base):.1f}" y2="{y(base):.1f}" stroke="{COLOR[trap]}" stroke-width="3"/>')
     series(x, y, points, COLOR[trap])
-    n, v, _ = points[-1]
-    text(x(points[0][0]) - (0 if trap == "lcq" else 40), y(v) + 22, "LCQ, one detector" if trap == "lcq" else "Linear, two")
+    text(x(points[0][0]) - (0 if trap == "lcq" else 40), y(min(v for _, v, _ in points)) + 22, "LCQ, one detector" if trap == "lcq" else "Linear, two")
 text(PANELS[2][0], BOTTOM + 56, "marks at the left edge: no push", fill=SOFT, size=11)
 out.append("</svg>")
 open(sys.argv[2], "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")

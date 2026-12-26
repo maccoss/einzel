@@ -2737,7 +2737,7 @@ and the ring's voltages follow.
 | normal scan | 0.18 ms a dalton, out at q 0.90 with 348 kHz | Quarmby; McClellan |
 | ZoomScan | 3.6 ms a dalton, at q 0.83 with 279.8 kHz | McClellan; Mulholland |
 | helium | 1.5 mTorr (Quarmby), about 3 (McClellan) | they disagree; the template takes the first |
-| **the endcaps' shape** | **a guess**: the hyperboloid of a 7.07 mm trap, moved out unchanged | what Murphy's thesis (2002) says of the GCQ, of the same r0 |
+| **the endcaps' shape** | **a guess**: the hyperboloid of a 7.07 mm trap, moved out unchanged; 6.6 to 6.85 fits the peak widths better | what Murphy's thesis (2002) says of the GCQ, of the same r0 |
 | **where the faces end, the spacers** | **a guess**: 19.18 and 22.1 mm | an exemplary endcap of US 6,911,651, which does not name the LCQ |
 | **the resonance voltage** | **a guess**: 6 V at m/z 524, and in proportion to the mass | not published; it is calibrated to rise with mass |
 
@@ -2786,7 +2786,7 @@ in place of 1.5, near the 3 that two of the theses give.
 **The widths rise with the voltage as the measured ones do, and from 3 to 4.5 V the model's are too wide**, by a half or more; at 2 V and at 6.5 they are within a
 quarter of the LCQ's. Below 2 V the LCQ's peak widens to 0.22 Da at 1 V; the model's ions begin to miss the resonance, 27 of 64
 leaving at 1.5 V in the 4 Da scanned and none at 1. Why the model is too wide in the middle is not established. Neither the cross-section nor the helium
-pressure is the reason, by the two columns; the guessed endcap shape is untried.
+pressure is the reason, by the two columns. The guessed endcap shape may be much of it: "Would another endcap shape explain the widths?", below.
 
 **Nor is it the helium being a rigid sphere.** The same sets at 85 square angstroms, with a cross section that falls with speed
 ([Pressure](pressure.md), "A cross section that falls with speed"):
@@ -2802,6 +2802,47 @@ Set against set over all sixteen, the width changes by -0.020 +/- 0.021 Da at 0.
 
 His figure does not say how the voltage is measured. The model's is zero to peak from one endcap to the other, which is
 the same number as peak to peak on each.
+
+### Would another endcap shape explain the widths?
+
+The endcaps' curvature is the template's largest guess, so it was varied, with the faces held at 7.85 mm. `endcapShapeRadius` is the z0 the
+hyperbola is cut for: smaller is more curved. What it changes is the fourth-order term of the field on the axis, over the quadrupole at r0:
+
+| endcapShapeRadius | 5 mm | 5.6 | 6.3 | **7.07** | 7.46 | 7.85 | 9 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| fourth-order term | +3.1 % | +2.3 | +1.4 | **+0.6** | +0.2 | -0.2 | -1.1 |
+| width at 4.5 V, a first look with one set | no ion out | 9 of 64 out | 0.14 Da | 0.41 | 0.54 | 0.81 | 1.55 |
+
+Where the face stops (14 to 21 mm) and the metal's thickness (1 or 3 mm) move that term by less than 0.1 percent. In both shapes the ions were scanned over the
+same daltons, m/z 215 at 1.8 ms a dalton, eight sets of 64 at 3 and 4.5 V and four at the others:
+
+| resonance voltage | LCQ | 7.07 mm, the template | 6.85 mm |
+| --- | --- | --- | --- |
+| 2.0 V | 0.135 Da | 0.149 +/- 0.015 | 0.146 +/- 0.023 |
+| 3.0 | 0.15 | 0.211 +/- 0.011 | 0.167 +/- 0.012 |
+| 4.5 | 0.20 | 0.284 +/- 0.020 | 0.216 +/- 0.009 |
+| 6.5 | 0.31 | 0.298 +/- 0.048 | 0.259 +/- 0.044 |
+
+**An endcap 0.2 mm more curved takes out most of the excess**: set against set, 0.044 +/- 0.021 Da at 3 V and 0.068 +/- 0.025 at 4.5. At the normal scan, m/z 524 at
+7 V, three sets go from 0.81 +/- 0.09 to 0.42 +/- 0.08 u. The template's own widths here are below the first table's, 0.26 and 0.32, which had four sets and another scan window.
+
+**It does not explain the LCQ at 1 V**, where its peak is 0.22 Da wide. Scanned on past the edge of stability, two sets of 64 at each:
+
+| | on the resonance | near the edge, 20 to 24 Da later |
+| --- | --- | --- |
+| 1 V, 7.07 / 6.85 / 6.6 mm | 12 / 0 / 0 of 128 | 116 / 128 / 128, in a peak 0.8 to 1.2 Da wide |
+| 1.25 V, 7.07 / 6.85 / 6.6 mm | 82 / 8 / 0 of 128 | 46 / 120 / 128, 0.6 to 1.2 Da |
+
+More curvature makes the low voltage worse. **Nor does one factor on the voltage mend it**, his figure not saying how the voltage was measured: at 1.25 times his numbers a 6.6 mm
+endcap fits from 2 to 6.5 V as well as 6.85 does at 1, and at 1.5 or 2 times the peaks at 3 V are too wide by a half or so. The model's peak narrows as the voltage falls until
+ions stop leaving, and never widens again as his does.
+
+**The 2002 paper leans the same way, and only leans.** It prints no LCQ spectrum. It says its linear trap's resolution is comparable to that of 3-D traps of the same mass range, and the m/z 524.3 peak in
+its Figure 8 is 0.43 Da wide at half height, read off the page. The model's 0.42 at 6.85 mm is nearer to that than 0.81 at 7.07, at 7 V, a voltage that is itself a guess.
+
+**So the template keeps 7.07.** A curvature between 6.6 and 6.85 mm fits these widths better, and trades against the voltage's scale, so neither is measured here. It is fitted to four points of one
+figure, and may stand for something else: US 6,911,651 calls such a face a hyperboloid with minor additional terms, and shifts one outward by 0.76 mm, which from 7.07 is 7.83. Set
+`endcapShapeRadius` to 6.85 for peaks nearer the measured ones, above 2 V.
 
 ### What sets the width, and the mesh it needs
 
@@ -2830,36 +2871,49 @@ dynode, and the isolation and fragmentation steps. The ions' own charge is off u
 ![Peak shift and detected ions against load, LCQ and linear trap](figures/trap-space-charge.svg)
 
 Half the ions m/z 524.3 and half 525.3, cooled for 0.5 ms and scanned out pushing on each other as one packet, each trap at its own normal
-scan: 0.18 ms a dalton for the LCQ, 0.06 for the linear trap. Twelve runs a row, each with its own starts and collisions. A shift is of the
-median ion that leaves, from the same trap with no push, with its standard error over runs. Width is the middle half of the 524.3 ions. Detected is the share of all ions:
+scan: 0.18 ms a dalton for the LCQ, 0.06 for the linear trap. Eight runs a row, each with its own starts and collisions and each beginning its scan at its own place, an eighth
+of a dalton further down than the last. A shift is of the median ion that leaves, from the run with no push that began at the same place, with its standard error over the eight. Width is the middle half of the 524.3 ions. Detected is the share of all ions:
 in the LCQ those that leave by the one hole with a detector behind it, in the linear trap those that leave by either slit.
 
 | trap | ions | 524.3 moves, Da | 525.3 moves, Da | width, Da | detected |
 | --- | --- | --- | --- | --- | --- |
-| LCQ | none pushing | | | 0.49 ± 0.03 | 30.8 ± 0.7 % |
-| | 300 | +0.001 ± 0.015 | +0.019 ± 0.012 | 0.52 ± 0.02 | 30.4 ± 0.9 |
-| | 1,000 | +0.017 ± 0.015 | +0.021 ± 0.010 | 0.46 ± 0.02 | 29.9 ± 1.1 |
-| | 3,000 | +0.047 ± 0.015 | +0.009 ± 0.010 | 0.39 ± 0.02 | 31.0 ± 0.9 |
-| | 10,000 | **+0.108 ± 0.015** | +0.020 ± 0.011 | 0.35 ± 0.01 | 30.7 ± 1.0 |
-| linear | none pushing | | | 0.53 ± 0.05 | 55.9 ± 1.3 |
-| | 10,000 | -0.001 ± 0.015 | +0.098 ± 0.047 | 0.56 ± 0.04 | 57.4 ± 0.6 |
-| | 30,000 | -0.027 ± 0.021 | +0.132 ± 0.047 | 0.77 ± 0.06 | 55.9 ± 1.3 |
-| | 100,000 | **-0.057 ± 0.020** | **+0.192 ± 0.029** | 0.89 ± 0.03 | 54.8 ± 1.1 |
+| LCQ | none pushing |  |  | 0.43 ± 0.04 | 30 ± 1 % |
+|  | 300 | -0.000 ± 0.014 | -0.027 ± 0.011 | 0.40 ± 0.03 | 32 ± 1 |
+|  | 1,000 | +0.026 ± 0.021 | +0.003 ± 0.011 | 0.44 ± 0.04 | 34 ± 1 |
+|  | 3,000 | +0.041 ± 0.018 | -0.009 ± 0.018 | 0.43 ± 0.03 | 29 ± 1 |
+|  | 10,000 | **+0.131 ± 0.016** | -0.016 ± 0.015 | 0.36 ± 0.02 | 32 ± 1 |
+| linear | none pushing |  |  | 0.58 ± 0.06 | 56 ± 2 |
+|  | 10,000 | +0.005 ± 0.033 | -0.049 ± 0.027 | 0.55 ± 0.06 | 57 ± 1 |
+|  | 30,000 | -0.027 ± 0.018 | -0.043 ± 0.021 | 0.66 ± 0.07 | 54 ± 1 |
+|  | 100,000 | +0.015 ± 0.032 | +0.004 ± 0.028 | 0.72 ± 0.08 | 56 ± 1 |
 
-**The two traps go wrong in opposite directions.** The LCQ's lighter isotope comes out late and closes on the heavier one; the linear trap's
-two peaks move apart, 524.3 to lower mass, which is the direction Schwartz, Senko and Syka (2002) print for it. For 524.3 the shift per ion is 19 ± 7
-times smaller in the linear trap, 10,000 ions in one against 100,000 in the other; they print 20. Its 525.3 moves further, and by the peak that
-moves most the advantage is about six at 100,000 ions and not resolved at 10,000. The LCQ is unmoved at 1,000 ions and wrong by a twentieth of a dalton at 3,000; the linear trap's 524.3 is unmoved
-at 10,000 and widens by 30,000.
+**The LCQ's lighter isotope moves to higher mass, and the linear trap's peaks are not seen to move.** In the LCQ 524.3 comes out late and closes on 525.3. In the linear trap neither peak is resolved
+from where it was, at up to 100,000 ions, and 524.3 widens. Taking each shift as in proportion to the load, and two standard errors against the claim on both sides, the shift per ion is at least
+about 12 times smaller in the linear trap; Schwartz, Senko and Syka (2002, Figure 6a) print 20. **They print lower mass for both traps**, a standard LCQ and their linear one, and neither
+direction is reproduced here. A thesis on another Finnigan 3-D trap has higher mass ([Literature targets](literature-targets.md)), as the LCQ model does. Which sign an LCQ shows is not settled here.
+
+**An earlier table here had the linear trap going to lower mass, and that was where its scans began.** Every run had begun its scan at one place. The ions leave in bursts, and where a scan
+begins sets when: from eight places the same peak with no push has medians 0.1 Da apart, one standard deviation, in the linear trap, and up to 0.3 in the Stellar's. From the one place 100,000 ions gave -0.057 ± 0.020 for 524.3
+and +0.192 ± 0.029 for 525.3, and gave them again with the push softened over half the length, -0.044 ± 0.023 and +0.223 ± 0.067. More runs from one place only make the error bar smaller. The LCQ's shift is there from
+every place but one at 3,000 ions and from all eight at 10,000.
+
+**The LCQ's peaks do not depend on where its scan begins.** With no push their medians are 0.03 to 0.04 Da apart from eight places, and 0.02 to 0.05 over twelve runs from one. Those twelve gave +0.108 ± 0.017 at 10,000 ions.
+A table here before this one said otherwise, and that was the script: it lengthened the LCQ's scan and left its start alone, so each run scanned up to an eighth slower than it was read at.
 
 **The linear trap detects 1.8 times the LCQ's share.** Two thirds of the LCQ's ions leave by its holes, half of them by the entrance, where nothing counts them. The linear trap
 has a detector at each slit and loses only to the metal beside them. **Helium is most of what it still loses**: at a twentieth of the pressure it detects 73 ± 2
-percent, 2.4 times the LCQ's, and its 524.3 peak narrows from 0.53 to 0.16 Da. The next section asks whether the helium
+percent, 2.4 times the LCQ's, and its 524.3 peak narrows from 0.53 to 0.16 Da, both from one starting place. The next section asks whether the helium
 here scatters too much.
 
 **The volume template cannot answer this one.** `linear-ion-trap-3d` has a 0.5 mm cell and the slit is 0.25 mm high. It detected 32 percent, no more than the LCQ, with a peak
 half as wide again, and showed no shift at 200,000 ions; those runs were made first and were wrong. The runs above are `linear-ion-trap`, the
 cross-section, at 128 cells across the inscribed radius, eight to the slit, with a well along the axis that gives the cloud the length the end sections would: 6 mm, one standard deviation.
+
+**Neither the isotopes nor the endcap turns the LCQ's shift round.** The paper scanned MRFA's own isotopes and not two in equal parts. At 5,000 ions shared 73 / 20 / 7 percent between
+524.3, 525.3 and 526.3, eight runs each, 524.3 moves +0.053 ± 0.020 Da with the template's endcaps and +0.040 ± 0.015 with the more curved 6.85 mm ones. The middle half of the peak
+is 0.47 ± 0.02 Da wide with the first and 0.33 ± 0.01 with the second, with no push. These scans began at one place.
+
+The runs from here to the end of the section each began at one place.
 
 **It is the charge still in the trap that counts, not its mass.** With nine tenths of the LCQ's ions at m/z 800, which never leave during the
 scan, 524.3 moves +0.086 ± 0.020 at 6,000 ions and +0.214 ± 0.019 at 20,000, where half and half give +0.078 ± 0.017 and +0.190 ± 0.017.
@@ -2869,7 +2923,7 @@ scan, 524.3 moves +0.086 ± 0.020 at 6,000 ions and +0.214 ± 0.019 at 20,000, w
 **The trajectories have to stand for few enough ions each, and `spacecharge.clumps` now says when they do not.** Two that stand for W ions repel W squared
 times as hard as two ions and move as one ion would, so once that energy at the softening length passes kT they scatter off each other as no real ions do.
 Those 200,000 ions in the LCQ gave +0.157 ± 0.030 and -0.197 ± 0.048 with 32 trajectories a mass, where 256 give the figures above: **half the shift was
-lost to it**. Every row of the table is under 0.75 of kT.
+lost to it**. In the table only the linear trap at 100,000 carries the warning, in six of its eight runs and just over the line, at 1.02 to 1.13 of kT.
 
 **Not modeled**: a spectrum's other ions. A real trap is filled with every mass at once, and these counts are of two.
 
@@ -3401,6 +3455,9 @@ The species are flown separately, so there is no space charge and the widths are
 | 1421.98 | 48 of 48 | 0.65 u (0.45 to 0.75) | 2201 | 0.8683 | 0.64 u |
 | 1521.97 | 48 of 48 | 0.58 u (0.46 to 0.71) | 2644 | 0.8684 | 0.54 u |
 
+**The paper's own peaks are narrower.** Read off Figure 8 at half height, each to about 0.05 u: 0.30 at m/z 195, 0.43 at 524.3 and 0.42 at 1522, where the table has 0.50, 0.55 and 0.58. Unit resolution
+is met by both, and the model is a third or so too wide. Why is not established.
+
 ![Ejection-instant histograms for the four species](figures/linear-ion-trap-spectrum.svg)
 
 **Under one u from 195 to 1522, nothing tuned** - the paper's claim, and the same reading the
@@ -3790,6 +3847,59 @@ domain edge is a boundary condition rather than a conductor, so those ions coast
 the box and were reported meters away as still in flight. Both templates now carry grounded
 housing walls on the three sides without a detector: electrically nothing, since the edge
 was grounded anyway, but a named surface a loss can be charged to.
+
+### A Stellar's peaks move with load, and the model's do not
+
+**The model does not reproduce this, and why is not known.** An overfilled Stellar's m/z 322 peak moves to higher mass
+and broadens, and its isotope at 323 goes with it. These are unpublished measurements given to the project by a user of the
+instrument, read off a figure. The user puts the 1x target at about 10,000 ions, believes m/z 322 was isolated, and
+is not sure of the scan rate, probably 66 kDa/s. The width at 1x is nearer the 0.35 Th the paper gives for 33 kDa/s than its 0.5 for 67,
+though the paper's are at m/z 622.
+
+| target | 322 peak | full width at half maximum | 323 peak |
+| --- | --- | --- | --- |
+| 1x | 322.03 | 0.34 | 323.12 |
+| 5x | 322.35 | 0.46 | 323.34 |
+| 7x | 322.49 | 0.57 | 323.47 |
+| 9x | 322.80 | 0.76 | 323.81 |
+| 11x | 323.30 | 1.16 | 324.47 |
+
+The model holds m/z 322 and 323 at 80 / 20 percent, 6 mm standard deviation along the axis, cooled for 500 µs, on the cross-section. The excitation voltages are guesses, as the template's is.
+With 110,000 ions, eight runs, each beginning its scan at its own place and set against the run with no push that began there:
+
+| scan | 322 moves, Da | its middle half widens by | 323 moves, Da |
+| --- | --- | --- | --- |
+| 33 kDa/s, 4.7 V | -0.003 ± 0.015 | 0.10 ± 0.02 | +0.04 ± 0.08 |
+| 67 kDa/s, 5.6 V | +0.028 ± 0.036 | 0.16 ± 0.03 | -0.23 ± 0.12 |
+
+The other loads were run four times from nearly one place, so what they say is coarser than their error bars: where a scan begins moves these peaks by 0.2 to 0.3 Da by itself.
+
+| ions | 322, 33 kDa/s, 4.7 V | 323 | 322, 67 kDa/s, 5.6 V | 323 |
+| --- | --- | --- | --- | --- |
+| 10,000 | -0.03 ± 0.01 | +0.04 ± 0.01 | 0.00 ± 0.02 | 0.00 ± 0.01 |
+| 50,000 | -0.01 ± 0.01 | +0.23 ± 0.02 | -0.01 ± 0.02 | 0.00 ± 0.02 |
+| 110,000 | 0.00 ± 0.01 | +0.20 ± 0.02 | -0.01 ± 0.02 | -0.01 ± 0.02 |
+| 330,000 | -0.01 ± 0.01 | +0.08 ± 0.03 | -0.01 ± 0.02 | -0.08 ± 0.02 |
+| 1,100,000 | -0.06 ± 0.03 | 0.00 ± 0.01 | -0.07 ± 0.02 | -0.12 ± 0.02 |
+
+The last two rows carry `spacecharge.clumps`, so they say only that no large shift upward appears. What was varied without finding the measured shift:
+
+- **The number of ions**, to ten times the load at which the instrument moved by 1.3 Da.
+- **The scan rate and the excitation.** At 67 kDa/s and 6.6 V, 110,000 ions move 322 by -0.12 ± 0.04 and 323 by +0.21 ± 0.06, from one starting place.
+- **Heavier ions left in the trap.** Half the charge at m/z 622 moves 322 by +0.04 ± 0.01 at 110,000.
+- **The softening of the push**, 0.051 mm against 0.014 at 110,000 ions: the 322 peak moves +0.01 and 0.00, the 323 peak +0.23 and +0.20.
+- **A cloud a quarter as long**, 1.5 mm: +0.04 ± 0.02 for 322 at 110,000.
+
+- **The ions' effect on the RF**, by arithmetic and not by a run. The shift needs the RF 0.39 percent low. For rods and circuit of 10 pF or more, 110,000 ions taking 1 keV each from it lower it by 1e-6, which is 0.0003 Da, and all their charge
+  landing on one rod pair is 0.0009 Da. The pull of the charge they induce on the rods, taken as a grounded pipe with the cloud near its axis, is 0.013. A steadily low RF would not widen the peaks as the instrument's are widened either: the
+  width added in quadrature is 0.31, 0.46, 0.68 and 1.11 Da at 5x to 11x, about as much as the shift. The instrument setting its RF otherwise at high load is not excluded.
+
+A lone mass in a quadrupole field is expected to feel little of its own charge: the push between two ions is equal and opposite, so the cloud's center is
+driven out as one ion would be. The instrument's 323 peak is harder still to explain by mutual push. It moves 1.35 Da at 11x, when most of the 322 ions should have left before it and
+it is itself about a fifth of the charge. That points at something that lasts through the scan and is not in the model. What it is has not been tested.
+
+The model's peaks are also far too narrow at the faster rate, 0.11 Da against 0.5 Th, and their position jumps with the voltage: with no charge 322 and 323 come out
+1.07, 1.26 and 0.72 Da apart, by their medians, at 4.7, 5.6 and 6.6 V.
 
 ## `linear-ion-trap-3d` - the three sections, in a volume
 
