@@ -1632,6 +1632,47 @@ and the drop. How smooth it looks was not judged: that screen was drawing about 
 size is in the settings list), turning an electrode, adding one with RF except by copying one that has
 it, and adding a prism, a swept shape or a CAD part from the window.
 
+### A setting is tried on the picture before it is kept
+
+**Click a setting's value and change it, and the picture changes with it.** Type a number, step it with
+the up and down arrows, or drag the slider that appears under the list. The line at the foot of the
+window says what is being tried and what the ions do there. **Enter keeps it** (so does leaving the box,
+as before), and so does letting go of the slider; **Esc** goes back to the value and the picture there were.
+Before this a value did nothing until Enter, and finding the voltage that focuses was typing, waiting and
+typing again.
+
+What is drawn is the picture there will be once the value is kept, to the bit. Until then nothing is written,
+nothing is journaled, and a whole slide is one line in the journal and one thing to undo (`SettingTrialTests`). A value the
+model refuses says why, with the last picture that could be drawn left up.
+
+**Two reasons a picture can follow**, both measured and neither asked of the model's type:
+
+- The model draws in a second or less, by the rule a dragged electrode follows. Every setting is then tried.
+- The value is a voltage, and the fields the session holds add up to it. That takes no solve, so a volume follows its voltages
+  when it is far too slow to follow a size. It is found out by trying: `HeldSolves.Try` with solving not allowed stops
+  where a solve would begin (`NotHeldException`), which is remembered until the next redraw. A voltage on a slow
+  model that was not solved for on its own waits for Enter once and follows from then on.
+
+Otherwise the picture waits for Enter and the line says so: a solve once started is not stopped, and one begun by a slip of the
+keyboard would run for minutes beside the one asked for.
+
+Of the twenty-five templates sixteen follow any setting on the machine this was measured on, and four large volumes,
+`linear-ion-trap-3d`, `astral-3d`, `compact-astral-3d` and `ion-processor-3d`, follow a voltage in 0.3 to 0.9 s where a
+size takes 2 to 3 s. The other five, `lcq-ion-trap`, `pnnl-ion-funnel` and the three TIMS models, take longer than
+that to fly their ions and wait for Enter.
+
+**A picture only being tried uses the held fields and adds nothing to them** (`SolveReuse.Purpose`). Kept, five sizes
+tried would have pushed out the fields of the model they were tried on.
+
+**The slider goes as far each way as the value is from zero**, within its bounds, in steps of one, two or five of a decade
+(`SettingRange`). From bound to bound, a lens at 500 V allowed 20 kV either way would move by a hundred volts a pixel. It keeps its
+range while the value is on it. It does not take the cursor from the box, since leaving the box is what keeps a value.
+
+Not while the ions are being played or a run is going. Typing rests for 0.3 s before it is drawn, so 350 is not drawn as 3 and 35 on the way.
+
+**Checked in a live window**, by keys raised in it and mouse messages sent to it: the lens, the plates in a volume, the plates at a mesh that takes 3 s, and
+`linear-ion-trap-3d`. **Not done**: trying a setting of the sequence, or two settings at once.
+
 ### The electrode clicked is marked, the stop marks have a key, and the picture can be saved
 
 **The others fade, and the one clicked keeps its color.** An electrode's color stands for its

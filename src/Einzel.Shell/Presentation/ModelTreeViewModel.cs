@@ -31,6 +31,15 @@ public sealed class ParameterRow(ParameterOutline outline)
         ?? outline.Value?.ToString("G6", CultureInfo.InvariantCulture)
         ?? string.Empty;
 
+    /// <summary>Its value in that unit; null for a calculated one.</summary>
+    public double? Value { get; } = outline.Editable ? outline.Value : null;
+
+    /// <summary>The least it declares it may be, or null.</summary>
+    public double? Minimum { get; } = outline.Minimum;
+
+    /// <summary>The most it declares it may be, or null.</summary>
+    public double? Maximum { get; } = outline.Maximum;
+
     /// <summary>The unit its value is in.</summary>
     public string Unit { get; } = outline.Unit ?? string.Empty;
 
@@ -407,7 +416,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         Valid = outline.Valid;
 
         Status = outline.Valid
-            ? "Ready. Type a value and press Enter to change the model."
+            ? "Ready. Click a value to try others on the picture; Enter keeps one."
             : string.Join(
                 "; ", outline.Errors.Select(e => $"{e.Path}: {e.Constraint}"));
     }

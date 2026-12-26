@@ -34,6 +34,20 @@ namespace Einzel.Fields.Solved;
 /// </remarks>
 public sealed class SolveReuse
 {
+    /// <summary>What a flow does with the fields that are held.</summary>
+    public enum Purpose
+    {
+        /// <summary>Uses them, and keeps what it solves: a redraw of the model as it stands.</summary>
+        Keep,
+
+        /// <summary>Uses them and solves the rest, keeping nothing: a picture of something only being tried.</summary>
+        /// <remarks>Kept, a size taken through ten values would have pushed out the fields of the model it is tried on.</remarks>
+        Look,
+
+        /// <summary>Uses them, and stops with <see cref="NotHeldException"/> where a field would have to be solved.</summary>
+        LookOnly,
+    }
+
     /// <summary>How many solutions are held for one geometry before the oldest is let go.</summary>
     public const int SolutionsPerGeometry = 6;
 
@@ -71,14 +85,17 @@ public sealed class SolveReuse
     /// </summary>
     private const double IndependenceSquared = 1e-12;
 
-    private static readonly AsyncLocal<SolveReuse?> Ambient = new();
+    private static readonly AsyncLocal<(SolveReuse? Cache, Purpose For)> Ambient = new();
 
     private readonly object _gate = new();
     private readonly List<Geometry> _geometries = [];
     private readonly List<(object Key, object Value, long Values)> _beside = [];
 
     /// <summary>The cache in use in this flow, or null where none was asked for.</summary>
-    public static SolveReuse? Current => Ambient.Value;
+    public static SolveReuse? Current => Ambient.Value.Cache;
+
+    /// <summary>Whether the calling flow keeps what it makes, or is only trying something.</summary>
+    internal static bool Keeps => Ambient.Value.For == Purpose.Keep;
 
     /// <summary>How many solves were answered by adding held solutions up.</summary>
     public int Reused { get; private set; }
@@ -87,11 +104,12 @@ public sealed class SolveReuse
     public int Solved { get; private set; }
 
     /// <summary>Makes this the cache in use in the calling flow until the result is disposed.</summary>
+    /// <param name="purpose">What the flow does with the fields that are held.</param>
     /// <returns>What restores the flow's previous cache.</returns>
-    public IDisposable Use()
+    public IDisposable Use(Purpose purpose = Purpose.Keep)
     {
         var previous = Ambient.Value;
-        Ambient.Value = this;
+        Ambient.Value = (this, purpose);
         return new Restore(previous);
     }
 
@@ -100,8 +118,18 @@ public sealed class SolveReuse
     public static IDisposable None()
     {
         var previous = Ambient.Value;
-        Ambient.Value = null;
+        Ambient.Value = default;
         return new Restore(previous);
+    }
+
+    /// <summary>Stops a flow that must not solve, where a solve is about to begin.</summary>
+    /// <exception cref="NotHeldException">The flow is <see cref="Purpose.LookOnly"/>.</exception>
+    internal static void AboutToSolve()
+    {
+        if (Ambient.Value.For == Purpose.LookOnly)
+        {
+            throw new NotHeldException();
+        }
     }
 
     /// <summary>Answers a solve from what is held, where it can be.</summary>
@@ -323,7 +351,7 @@ public sealed class SolveReuse
     /// <param name="bytes">What it weighs.</param>
     internal void Keep(object? exact, object? kept, long bytes)
     {
-        if (exact is not Solution solution)
+        if (exact is not Solution solution || !Keeps)
         {
             return;
         }
@@ -364,6 +392,11 @@ public sealed class SolveReuse
     {
         // A field too large to hold beside the rest is not held: the session then solves
         // that geometry every time, as it would with no cache.
+        if (!Keeps)
+        {
+            return null;
+        }
+
         if (nodes * (1 + maskValuesPerNode) > NodesHeld)
         {
             lock (_gate)
@@ -475,7 +508,7 @@ public sealed class SolveReuse
 
         var values = (bytes + sizeof(double) - 1) / sizeof(double);
 
-        if (values > NodesHeld / 4)
+        if (values > NodesHeld / 4 || !Keeps)
         {
             return;
         }
@@ -594,6 +627,11 @@ public sealed class SolveReuse
     /// <param name="aside">What to keep.</param>
     internal void KeepAside(IHeldPlacement placement, object aside)
     {
+        if (!Keeps)
+        {
+            return;
+        }
+
         lock (_gate)
         {
             foreach (var held in _geometries)
@@ -910,7 +948,7 @@ public sealed class SolveReuse
         public SolveReport Report { get; } = report;
     }
 
-    private sealed class Restore(SolveReuse? previous) : IDisposable
+    private sealed class Restore((SolveReuse? Cache, Purpose For) previous) : IDisposable
     {
         public void Dispose() => Ambient.Value = previous;
     }

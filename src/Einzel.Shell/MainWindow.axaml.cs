@@ -181,6 +181,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _redraw = new Coalescing(DrawOnceAsync);
         _cutting = new Coalescing(CutOnceAsync);
         _follow = new Coalescing(FollowOnceAsync);
+        _trying = new Coalescing(TryOnceAsync);
         _redraw.BusyChanged += (_, _) =>
         {
             UpdateControls();
@@ -190,6 +191,8 @@ public sealed partial class MainWindow : Window, IDisposable
             if (!_redraw.Busy)
             {
                 CutIfOwed();
+
+                TryAfterRedraw();
             }
         };
 
@@ -357,6 +360,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _parameters.AddHandler(InputElement.KeyDownEvent, OnValueKey, RoutingStrategies.Tunnel);
         _parameters.AddHandler(InputElement.LostFocusEvent, OnValueLeft, RoutingStrategies.Bubble);
         _parameters.AddHandler(InputElement.GotFocusEvent, OnValueEntered, RoutingStrategies.Bubble);
+        WireSettings();
 
         var search = this.FindControl<TextBox>("ParameterSearch")!;
         var calculated = this.FindControl<CheckBox>("ShowCalculated")!;
@@ -633,7 +637,8 @@ public sealed partial class MainWindow : Window, IDisposable
         _current = false;
         _dragged.Forget();
         _watched = null;
-        _following.Forget();
+        KeptTrial();
+        _trial.Reset();
         _read.Clear();
         _resultsShown = false;
         _regimeShown = false;
@@ -745,7 +750,7 @@ public sealed partial class MainWindow : Window, IDisposable
         ViewportOutcome outcome;
 
         // Beside a picture of the drag that has just ended this one is slow for a reason of its own.
-        var (clock, alone, reused) = (System.Diagnostics.Stopwatch.StartNew(), !_follow.Busy, session.Solves.Reused);
+        var (clock, alone, reused) = (System.Diagnostics.Stopwatch.StartNew(), !_follow.Busy && !_trying.Busy, session.Solves.Reused);
 
         try
         {
@@ -782,7 +787,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         if (alone)
         {
-            _following.Drew(clock.Elapsed, solved: session.Solves.Reused == reused);
+            _trial.Redrew(clock.Elapsed, session.FieldTook, solved: session.Solves.Reused == reused);
         }
 
         // The new scene's own cut, made before it is drawn, so the two arrive together.
@@ -1419,6 +1424,18 @@ public sealed partial class MainWindow : Window, IDisposable
             point.Position.X, point.Position.Y, _host.Bounds.Width, _host.Bounds.Height);
 
         _drag = ViewportGestures.On(_drag, Moving, Moving && OnSelected(clipX, clipY, point.Position));
+
+        if (_drag == ViewportDrag.Electrode && _trial.Row is { } trying)
+        {
+            // One thing is tried at a time. The value goes back, as it does when the move makes the rows again.
+            if (_editing is { } box && ReferenceEquals(box.DataContext, trying))
+            {
+                box.Text = trying.Shown;
+            }
+
+            LeaveTrial();
+        }
+
         _pivot = _drag == ViewportDrag.Turn ? view.Pick(clipX, clipY)?.PointMm : null;
         _grabbed = _drag == ViewportDrag.Electrode ? view.Pick(clipX, clipY)?.PointMm : null;
 
@@ -1836,8 +1853,9 @@ public sealed partial class MainWindow : Window, IDisposable
     /// <summary>Says what the setting being typed into means, under the list.</summary>
     private void OnValueEntered(object? sender, RoutedEventArgs e)
     {
-        if (e.Source is TextBox { DataContext: ParameterRow row })
+        if (e.Source is TextBox { DataContext: ParameterRow row } box)
         {
+            ShowSlider(box);
             this.FindControl<TextBlock>("SettingHelpText")!.Text = row.About;
             this.FindControl<Border>("SettingHelp")!.IsVisible = true;
         }
@@ -1881,6 +1899,20 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             // Back to what the model holds, which is what Escape means in every other box.
             box.Text = row.Shown;
+            LeaveTrial();
+            e.Handled = true;
+        }
+        else if (e.Key is Key.Up or Key.Down)
+        {
+            e.Handled = StepValue(box, e.Key == Key.Up ? 1 : -1);
+        }
+        else if (e.Key == Key.Z && (e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
+            && _undo.IsEnabled && box.DataContext is ParameterRow same && box.Text == same.Shown)
+        {
+            // Nothing typed to take back, so it is the model's: the cursor stays in the box after a slide,
+            // and the slide is what there is to undo.
+            Undo();
+            GoTo(same.Name);
             e.Handled = true;
         }
     }
@@ -1892,6 +1924,12 @@ public sealed partial class MainWindow : Window, IDisposable
         if (e.Source is TextBox box)
         {
             Commit(box);
+
+            // Unless another box has the cursor by now.
+            if (ReferenceEquals(box, _editing))
+            {
+                ShowSlider(null);
+            }
         }
     }
 
@@ -1922,16 +1960,19 @@ public sealed partial class MainWindow : Window, IDisposable
         switch (_tree.Commit(row, box.Text))
         {
             case ParameterEdit.Unchanged:
+                LeaveTrial();
                 return;
 
             case ParameterEdit.Refused:
                 box.Text = row.Shown;
+                LeaveTrial();
                 ShowTree(refused: true);
                 return;
 
             case ParameterEdit.Applied:
                 // Its box has gone, and with it the event that would have taken the help away.
                 this.FindControl<Border>("SettingHelp")!.IsVisible = false;
+                KeptTrial();
                 _current = false;
                 ShowTree(refused: false);
                 Changed();

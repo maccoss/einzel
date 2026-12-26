@@ -1,3 +1,4 @@
+using Einzel.Fields;
 using Einzel.Fields.Solved;
 
 namespace Einzel.Commands;
@@ -37,4 +38,38 @@ public sealed class HeldSolves
     /// </summary>
     /// <returns>What ends the use.</returns>
     public IDisposable Begin() => _reuse.Use();
+
+    /// <summary>Draws a model as it stands, from the held fields where they answer, and holds what it solves.</summary>
+    /// <param name="modelPath">The model.</param>
+    /// <returns>The picture, and how much of the time it took was its field.</returns>
+    public (ViewportOutcome Outcome, TimeSpan Field) Redraw(string modelPath)
+    {
+        using var held = Begin();
+        using var timed = PhaseClock.Read(out var phases);
+
+        return (ViewportCommand.Execute(modelPath), TimeSpan.FromMilliseconds(phases.Milliseconds("field")));
+    }
+
+    /// <summary>Draws a model as it would be, from the held fields where they answer, and keeps nothing of it.</summary>
+    /// <param name="modelPath">The model, for resolving what it references.</param>
+    /// <param name="text">The document as it would be.</param>
+    /// <param name="solve">Whether a field that is not held may be solved, which on a volume is minutes.</param>
+    /// <returns>The picture; null where a field is not held and may not be solved.</returns>
+    /// <remarks>
+    /// For something being tried in a window. A voltage is the held fields added up, whatever the size of the
+    /// model; a size is another geometry, and is only as quick as its solve.
+    /// </remarks>
+    public ViewportOutcome? Try(string modelPath, string text, bool solve)
+    {
+        using var looking = _reuse.Use(solve ? SolveReuse.Purpose.Look : SolveReuse.Purpose.LookOnly);
+
+        try
+        {
+            return ViewportCommand.ExecuteText(modelPath, text);
+        }
+        catch (Exception stopped) when (NotHeldException.Is(stopped))
+        {
+            return null;
+        }
+    }
 }

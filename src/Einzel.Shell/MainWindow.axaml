@@ -286,7 +286,21 @@
 
         <!-- What the setting being typed into means, for as long as it is being typed into. -->
         <Border x:Name="SettingHelp" DockPanel.Dock="Bottom" Background="#1F2A35" Padding="8,6" IsVisible="False">
-          <TextBlock x:Name="SettingHelpText" FontSize="11" Foreground="#C8D8E8" TextWrapping="Wrap" MaxHeight="96" />
+          <StackPanel Spacing="4">
+            <TextBlock x:Name="SettingHelpText" FontSize="11" Foreground="#C8D8E8" TextWrapping="Wrap" MaxHeight="96" />
+            <!--
+              Tries values on the picture, and keeps the one it is let go at. It does not take the
+              cursor out of the box, which would keep the value and take the slider away; from the keyboard
+              the up and down arrows do the same in the box.
+            -->
+            <Grid x:Name="SettingSlide" ColumnDefinitions="Auto,*,Auto">
+              <TextBlock x:Name="SettingLow" FontSize="11" Foreground="#9FB0C0" VerticalAlignment="Center" />
+              <Slider x:Name="SettingSlider" Grid.Column="1" Focusable="False" Margin="8,0"
+                      AutomationProperties.Name="Try values of this setting"
+                      ToolTip.Tip="Drag to try values on the picture; let go to keep one. In the box, the up and down arrows step it" />
+              <TextBlock x:Name="SettingHigh" Grid.Column="2" FontSize="11" Foreground="#9FB0C0" VerticalAlignment="Center" />
+            </Grid>
+          </StackPanel>
         </Border>
 
         <ScrollViewer>
