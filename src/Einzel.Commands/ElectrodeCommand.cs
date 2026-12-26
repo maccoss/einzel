@@ -984,10 +984,10 @@ public static partial class ElectrodeCommand
                 ? PartsOf(was, target.Element, target.Name, repeated).Count
                 : parts.Count);
 
+            var stoodAt = _before.Model is { } earlier && action is "move" or "resize" ? PartsOf(earlier, target.Element, target.Name, repeated) : [];
+
             if (parts.Count > 0 && BoxOf(after.Model!, target.Element) is { } box)
             {
-                var stoodAt = _before.Model is { } earlier && action is "move" or "resize" ? PartsOf(earlier, target.Element, target.Name, repeated) : [];
-
                 bool Outside((string Name, double[] Low, double[] High) p) =>
                     Enumerable.Range(0, box.Low.Length).Any(a => p.High[a] <= box.Low[a] || p.Low[a] >= box.High[a]);
 
@@ -1025,8 +1025,13 @@ public static partial class ElectrodeCommand
                 }
             }
 
-            // A sheet is a thing a model may declare. Nobody makes one by taking the last of an electrode away.
-            if (action == "resize" && errors.Count == 0 && parts.Any(p => p.Low.Zip(p.High, (a, b) => b - a).Any(d => d <= 1e-9)))
+            // A sheet is a thing a model may declare, and one may be made wider. Nobody makes one by taking the last
+            // of an electrode away.
+            bool Gone((string Name, double[] Low, double[] High) p, int copy) => p.Low.Select((low, a) =>
+                p.High[a] - low <= 1e-9 && !(copy < stoodAt.Count && stoodAt[copy].High[a] - stoodAt[copy].Low[a] <= 1e-9)).Any(gone => gone);
+
+            if (action == "resize" && errors.Count == 0 && parts.Count > 0
+                && (parts.Select(Gone).Any(gone => gone) || Hollow(after.Model!, target.Element, target.Name, repeated)))
             {
                 errors =
                 [
@@ -1038,6 +1043,12 @@ public static partial class ElectrodeCommand
                         Suggestion = "remove it if it is not wanted",
                     },
                 ];
+            }
+
+            if (action == "resize" && errors.Count == 0 && _before.Model is { } open && after.Model is { } now
+                && Stopped(open, now, target.Element, target.Name, repeated))
+            {
+                notes.Add($"a hole that came out of '{target.Name}' no longer does: the metal now goes past the hole's end, so make the hole longer if it is to stay open");
             }
 
             if (copies > 1)

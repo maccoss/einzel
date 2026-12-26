@@ -203,11 +203,15 @@ bore, so growing at `low-y` narrows the bore. It is written by the same rule as 
 - One free setting that gives the size and that nothing else uses is changed, by twice as much where it is a diameter.
 - So are two, where the size is a middle and a length, as `add` writes it: the length by the whole and
   the middle by half.
-- Otherwise the face is given a setting of its own (`centerGrowHighX`), which the next resize finds.
+- Otherwise the face is given a setting of its own (`centerGrowHighX`), which the next resize finds. A setting an earlier move or resize made is not
+  one of a pair: it goes on saying what that edit did.
+
+A hole cut in the electrode that comes out at the face goes with it, so a plate made thicker keeps its aperture open. A hole in the side of
+something round has no end that goes with a `radius`; where the metal grows past one, the command says that it no longer comes out.
 
 A disk, a sphere and a cylinder have one face round them, `radius`, and a cylinder and a prism have their two
 ends. A polygon, a swept shape, a printed board, a CAD part and a box that is tilted have no face that goes by itself: their size is in
-their own settings. One that would leave nothing of the electrode is not written.
+their own settings. One that would leave nothing of the electrode, or only what a hole has taken, is not written.
 
 A setting a sequence phase sets is counted as used elsewhere. Holes cut out of an electrode go with
 it. A repeated electrode is one declaration, so its copies go together, and one copy's name
