@@ -1924,6 +1924,10 @@ drawn, so nothing is solved or flown and it starts at once; the paths go faint, 
 stopped appear as each ion stops. `PlaybackControl` holds what a person does to the time and `FlightPlayback`
 in the command layer where each ion is, so both are tested without a window.
 
+- **Each ion trails a short piece of its own line**, narrowing away from it (`FlightPlayback.Trails`): a dot does not say which
+  way it goes, and paused nothing else did. It is what the ion flew in the last 0.6 s of watching at the ordinary speed, and
+  never more than twelve of the dot's radii, or an ion held in a trap would scribble over it. Past 400 ions there are none:
+  they hide the packet's shape, which is what so many are drawn for.
 - **Under the slider is the instant, the phase, how many ions are in flight and the rate**, always: how
   much slower than the ion this is cannot be seen from watching it.
 - **An edit leaves the instant where it was**, so the effect of a voltage on the packet at the slit is one edit away.

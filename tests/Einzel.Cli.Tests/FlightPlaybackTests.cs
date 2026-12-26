@@ -516,7 +516,7 @@ public sealed class FlightPlaybackTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(at, document.RootElement.GetProperty("errors")[0].GetProperty("path").GetString());
     }
 
-    private static (int Width, int Height, byte[] Rgb) Decode(byte[] png)
+    internal static (int Width, int Height, byte[] Rgb) Decode(byte[] png)
     {
         int Number(int at) => System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(at));
 

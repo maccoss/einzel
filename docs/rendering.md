@@ -926,6 +926,9 @@ instants to what 255 colors allow (`AFilmIsItsStillsOneAfterAnother`).
 - **Each phase of a sequence gets the same time on the screen.** At one rate a trap that holds for two
   milliseconds and ejects in one microsecond is all hold. The rate said changes with the phase, and the phase's
   name is beside the clock.
+- **A short trail says which way each ion goes** (`FlightTrailTests`), for up to 400 ions: the piece of its path flown in the last 0.6 s
+  of playing at the ordinary speed, at most twelve of the dot's radii long. By the ordinary speed whatever `--speed` is, so that a frame is
+  still the still at its instant.
 - **An ion that has not been born yet is not drawn**, one that has stopped is a mark where it stopped, and
   one still held when the time runs out is there to the end.
 
