@@ -3887,7 +3887,8 @@ an angle~~ - **done, 2026-12-22**: tilt sliders and **Face me** on the cut bar, 
 --cut-tilt`. ~~A key to the potential surface's colors seen from above, where its height bar is a
 point~~ - **done, 2026-12-22** (`scaleKind: "color"`). **The ions are played
 along their paths, 2026-12-23** (section 16's animation timeline, scrubbing and frame export): **Play ions** in the window, `render still
---ions-at-us`, `render film` to a GIF, the rate always on the screen (`FlightPlaybackTests`, `PlaybackControlTests`).
+--ions-at-us`, `render film` to a GIF, the rate always on the screen (`FlightPlaybackTests`, `PlaybackControlTests`), and since 2026-12-26 a short
+trail behind each ion (`FlightTrailTests`).
 **Bundles are colored by m/z or by fate as well as by energy, 2026-12-25** (section 16 asks for all three): the window's
 chooser and `--color-ions`, for a model whose several species fly as trajectories too, which no picture could draw before (`FlightColoringTests`). ~~The surface
 view in the window~~ - **done, 2026-12-20**: a **Surface** tab draws it by `render surface` and

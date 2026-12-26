@@ -7,9 +7,10 @@ using Einzel.Commands;
 
 namespace Einzel.Shell;
 
-/// <summary>The ions at an instant, and the marks where those that have stopped did, drawn over the viewport.</summary>
+/// <summary>The ions at an instant with their trails, and the marks where those that have stopped did, drawn over the viewport.</summary>
 /// <remarks>
-/// Where each is and what color come from <see cref="FlightPlayback.Dots"/>, which a still draws with too. A
+/// Where each is and what color come from <see cref="FlightPlayback.Dots"/>, and the trails from
+/// <see cref="FlightPlayback.Trails"/>, which a still draws with too. A
 /// control of its own and not the ruler's, since this is drawn thirty times a second and where
 /// the ruler goes is worked out from every triangle in the picture.
 /// </remarks>
@@ -66,6 +67,14 @@ public sealed class IonOverlay : Control
         var radius = FlightPlayback.DotRadiusPxFor(width, height, flights.Flown);
         var (ir, ig, ib) = ScaleIndicator.Ink;
         var edge = new SolidColorBrush(Color.FromRgb(ScaleOverlay.Byte(ir), ScaleOverlay.Byte(ig), ScaleOverlay.Byte(ib)));
+
+        foreach (var trail in flights.Trails(at, matrix, width, height, _view.FlightsColoredBy))
+        {
+            var brush = new SolidColorBrush(Color.FromRgb(ScaleOverlay.Byte(trail.R), ScaleOverlay.Byte(trail.G), ScaleOverlay.Byte(trail.B)));
+
+            context.DrawLine(
+                new Pen(brush, trail.WidthPx, lineCap: PenLineCap.Round), new Point(trail.FromX, trail.FromY), new Point(trail.ToX, trail.ToY));
+        }
 
         foreach (var dot in dots)
         {

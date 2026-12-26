@@ -10710,3 +10710,13 @@ Two findings from Stage 1 that bear on the spec:
   that zero stands for a length only by itself, and in a sum it is a plain number.
 
   `ElectrodeResizeTests`.
+
+- **A played ion has a short trail behind it**, in the window, a still at an instant and a film: the piece of its own line it has just flown, narrowing away from it. In a picture that does
+  not move, a dot does not say which way it goes.
+
+  **As long as a time and as long as a length, whichever is shorter.** By time alone, an ion held in a trap covers it in scribble; by length alone, a slow ion looks as fast as a quick one.
+  The time is that of playing at the ordinary speed, whatever speed is chosen, so a film's frame is still the still at its instant.
+
+  **None past 400 ions**, where they hide the packet's shape. At 400 the window draws them in the time it takes over 2,000 dots.
+
+  `FlightTrailTests`.

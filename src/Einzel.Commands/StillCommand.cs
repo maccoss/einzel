@@ -509,12 +509,17 @@ public static class StillCommand
         return playback;
     }
 
-    /// <summary>The ions at an instant, as disks with a dark rim, over everything.</summary>
+    /// <summary>The ions at an instant, as disks with a dark rim, over everything, with their trails under them all.</summary>
     private static RasterOverlay Dots(FlightPlayback playback, double atUs, double[] matrix, int width, int height, FlightColoring coloredBy)
     {
         var (ir, ig, ib) = ScaleIndicator.Ink;
         var radius = FlightPlayback.DotRadiusPxFor(width, height, playback.Flown);
         var strokes = new List<OverlayStroke>();
+
+        foreach (var trail in playback.Trails(atUs, matrix, width, height, coloredBy))
+        {
+            strokes.Add(new OverlayStroke([trail.FromX, trail.FromY, trail.ToX, trail.ToY], trail.R, trail.G, trail.B, trail.WidthPx));
+        }
 
         foreach (var dot in playback.Dots(atUs, matrix, width, height, coloredBy))
         {

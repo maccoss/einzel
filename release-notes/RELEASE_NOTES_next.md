@@ -22,7 +22,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   ion paths are redrawn as you drag. `einzel electrode list | move | resize | copy | add | remove` does the
   same on the command line.
 
-- **Play ions** in the window moves the ions along their paths, slowed down, with pause, step, a slider
+- **Play ions** in the window moves the ions along their paths, slowed down and each with a short trail, with pause, step, a slider
   and a choice of speed. **Save film...** writes them moving to a GIF for a slide or a web page;
   on the command line that is `einzel render film`, and `einzel render still --ions-at-us` draws them at
   one instant.

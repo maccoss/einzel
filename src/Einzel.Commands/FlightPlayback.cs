@@ -31,6 +31,17 @@ public readonly record struct PlayedIon(int Path, double X, double Y, double Z, 
 /// <param name="B">Blue, zero to one.</param>
 public readonly record struct PlayedDot(double X, double Y, double R, double G, double B);
 
+/// <summary>A piece of the trail behind an ion: a line, in pixels from the picture's top left corner.</summary>
+/// <param name="FromX">Its older end, across.</param>
+/// <param name="FromY">Its older end, down.</param>
+/// <param name="ToX">Its newer end, across.</param>
+/// <param name="ToY">Its newer end, down.</param>
+/// <param name="WidthPx">How wide it is, in pixels: widest at the ion.</param>
+/// <param name="R">Red, zero to one.</param>
+/// <param name="G">Green, zero to one.</param>
+/// <param name="B">Blue, zero to one.</param>
+public readonly record struct PlayedTrail(double FromX, double FromY, double ToX, double ToY, double WidthPx, double R, double G, double B);
+
 /// <summary>
 /// A drawn bundle as something that happens: where every ion is at an instant, and how fast the
 /// instants go by.
@@ -202,28 +213,33 @@ public sealed class FlightPlayback
                 continue;
             }
 
-            // The last point at or before the instant.
-            int low = 0, high = path.TimesUs.Count - 1;
-
-            while (high - low > 1)
-            {
-                var middle = (low + high) / 2;
-                (low, high) = path.TimesUs[middle] <= us ? (middle, high) : (low, middle);
-            }
-
-            var span = path.TimesUs[high] - path.TimesUs[low];
-            var f = span > 0.0 ? Math.Clamp((us - path.TimesUs[low]) / span, 0.0, 1.0) : 1.0;
-            var (a, b) = (path.PointsMm[low], path.PointsMm[high]);
-
-            ions.Add(new PlayedIon(
-                p,
-                a[0] + (f * (b[0] - a[0])),
-                a[1] + (f * (b[1] - a[1])),
-                a[2] + (f * (b[2] - a[2])),
-                path.EnergyEv[low] + (f * (path.EnergyEv[high] - path.EnergyEv[low]))));
+            ions.Add(On(path, p, us).Ion);
         }
 
         return ions;
+    }
+
+    // Where an ion is on its path at an instant, and the last of the path's points at or before it.
+    private static (PlayedIon Ion, int Before) On(TrajectoryPath path, int which, double us)
+    {
+        int low = 0, high = path.TimesUs.Count - 1;
+
+        while (high - low > 1)
+        {
+            var middle = (low + high) / 2;
+            (low, high) = path.TimesUs[middle] <= us ? (middle, high) : (low, middle);
+        }
+
+        var span = path.TimesUs[high] - path.TimesUs[low];
+        var f = span > 0.0 ? Math.Clamp((us - path.TimesUs[low]) / span, 0.0, 1.0) : 1.0;
+        var (a, b) = (path.PointsMm[low], path.PointsMm[high]);
+
+        return (new PlayedIon(
+            which,
+            a[0] + (f * (b[0] - a[0])),
+            a[1] + (f * (b[1] - a[1])),
+            a[2] + (f * (b[2] - a[2])),
+            path.EnergyEv[low] + (f * (path.EnergyEv[high] - path.EnergyEv[low]))), low);
     }
 
     /// <summary>
@@ -247,9 +263,7 @@ public sealed class FlightPlayback
     {
         ArgumentNullException.ThrowIfNull(matrix);
 
-        // Thirty times a second for one choice of coloring: worked out when it changes.
-        var colors = _colors is { } held && held.By == coloredBy ? held.Of : (_colors = (coloredBy, FlightColors.Of(_outcome, coloredBy))).Value.Of;
-
+        var colors = Colors(coloredBy);
         var dots = new List<PlayedDot>();
         var radius = DotRadiusPxFor(widthPx, heightPx, Flown);
 
@@ -259,15 +273,147 @@ public sealed class FlightPlayback
 
             if (px >= -radius && py >= -radius && px <= widthPx + radius && py <= heightPx + radius)
             {
-                var (r, g, b) = colors is not null
-                    ? colors[ion.Path]
-                    : ColorRamp.At(_width > 0.0 ? Math.Clamp((ion.EnergyEv - _low) / _width, 0.0, 1.0) : 0.5);
+                var (r, g, b) = Color(colors, ion.Path, ion.EnergyEv);
 
                 dots.Add(new PlayedDot(px, py, r, g, b));
             }
         }
 
         return dots;
+    }
+
+    // Thirty times a second for one choice of coloring: worked out when it changes.
+    private IReadOnlyList<(double R, double G, double B)>? Colors(FlightColoring by) =>
+        _colors is { } held && held.By == by ? held.Of : (_colors = (by, FlightColors.Of(_outcome, by))).Value.Of;
+
+    private (double R, double G, double B) Color(IReadOnlyList<(double R, double G, double B)>? colors, int path, double energyEv) =>
+        colors is not null
+            ? colors[path]
+            : ColorRamp.At(_width > 0.0 ? Math.Clamp((energyEv - _low) / _width, 0.0, 1.0) : 0.5);
+
+    /// <summary>How far back a trail goes, in seconds of playing at the ordinary speed.</summary>
+    /// <remarks>
+    /// Of the ordinary speed whatever is chosen, so a film's frame at any speed is the still at its instant.
+    /// </remarks>
+    public const double TrailSeconds = 0.6;
+
+    /// <summary>The most of a trail there is, in radii of the ion's dot along the line it is drawn on.</summary>
+    /// <remarks>
+    /// An ion held in a trap goes to and fro many times in a tenth of a second of playing, and all of it drawn would be
+    /// a scribble over the trap and no trail.
+    /// </remarks>
+    public const double TrailRadii = 12.0;
+
+    /// <summary>The ions a picture may have and still draw their trails; past it they are a fog over the packet's shape.</summary>
+    public const int MostTrailed = 400;
+
+    /// <summary>Which way each ion in flight has come: a short piece of its own path, narrowing away from it.</summary>
+    /// <param name="us">The instant, in microseconds.</param>
+    /// <param name="matrix">Column-major 4x4 from millimeters to clip space, as the picture is drawn with.</param>
+    /// <param name="widthPx">The picture's width, in pixels.</param>
+    /// <param name="heightPx">The picture's height, in pixels.</param>
+    /// <param name="coloredBy">What they are colored by: what the paths are.</param>
+    /// <returns>The pieces, the oldest of each trail first; none for more than <see cref="MostTrailed"/> ions.</returns>
+    /// <remarks>
+    /// A dot says where an ion is and not which way it goes, and in one picture of a film, or a paused one,
+    /// nothing else does. Drawn under the dots.
+    /// </remarks>
+    public IReadOnlyList<PlayedTrail> Trails(
+        double us, IReadOnlyList<double> matrix, double widthPx, double heightPx, FlightColoring coloredBy = FlightColoring.Energy)
+    {
+        ArgumentNullException.ThrowIfNull(matrix);
+
+        var trails = new List<PlayedTrail>();
+
+        if (Flown > MostTrailed)
+        {
+            return trails;
+        }
+
+        var colors = Colors(coloredBy);
+        var radius = DotRadiusPxFor(widthPx, heightPx, Flown);
+        var most = TrailRadii * radius;
+        var since = AtUs(SecondsAt(us) - TrailSeconds);
+        var line = new List<(double X, double Y, double Back, double EnergyEv)>();
+
+        for (var p = 0; p < _outcome.Trajectories.Count; p++)
+        {
+            var path = _outcome.Trajectories[p];
+
+            if (!Timed(path) || us < path.TimesUs[0] || Stopped(path, us))
+            {
+                continue;
+            }
+
+            var (ion, at) = On(path, p, us);
+            var (x, y) = ViewportPicture.OnScreen(matrix, ion.X, ion.Y, ion.Z, widthPx, heightPx);
+
+            if (!(x >= -most && y >= -most && x <= widthPx + most && y <= heightPx + most))
+            {
+                continue;
+            }
+
+            line.Clear();
+            line.Add((x, y, 0.0, ion.EnergyEv));
+
+            // Back along the path, from point to point, to the place it was at when the trail begins.
+            for (var k = at; line[^1].Back < most; k--)
+            {
+                var first = k < 0 || path.TimesUs[k] <= since;
+                var was = first
+                    ? On(path, p, Math.Max(since, path.TimesUs[0])).Ion
+                    : new PlayedIon(p, path.PointsMm[k][0], path.PointsMm[k][1], path.PointsMm[k][2], path.EnergyEv[k]);
+                var (nx, ny) = ViewportPicture.OnScreen(matrix, was.X, was.Y, was.Z, widthPx, heightPx);
+                var (lx, ly, back, energy) = line[^1];
+                var step = Math.Sqrt(((nx - lx) * (nx - lx)) + ((ny - ly) * (ny - ly)));
+
+                // Nothing a pixel wide is a bend; a path has far more points than a picture has room for.
+                if (step >= 1.0 || first)
+                {
+                    var f = step > 0.0 ? Math.Min(1.0, (most - back) / step) : 0.0;
+
+                    line.Add((lx + (f * (nx - lx)), ly + (f * (ny - ly)), back + (f * step), energy + (f * (was.EnergyEv - energy))));
+                }
+
+                if (first)
+                {
+                    break;
+                }
+            }
+
+            Narrowing(trails, line, 2.0 * DotColored * radius, colors, p);
+        }
+
+        return trails;
+    }
+
+    // The line as pieces, each its own width: from the dot's at the ion to nothing where the trail ends.
+    private void Narrowing(
+        List<PlayedTrail> trails, List<(double X, double Y, double Back, double EnergyEv)> line, double widest,
+        IReadOnlyList<(double R, double G, double B)>? colors, int path)
+    {
+        const int Pieces = 10;
+
+        var whole = line[^1].Back;
+
+        for (var k = line.Count - 1; k > 0; k--)
+        {
+            var (older, newer) = (line[k], line[k - 1]);
+            var length = older.Back - newer.Back;
+            var parts = Math.Max(1, (int)Math.Ceiling(Pieces * length / whole));
+
+            for (var i = 0; i < parts && length > 0.0; i++)
+            {
+                var (a, b) = ((double)i / parts, (i + 1.0) / parts);
+                double Between(double from, double to, double f) => from + (f * (to - from));
+                var middle = 0.5 * (a + b);
+                var (r, g, bl) = Color(colors, path, Between(older.EnergyEv, newer.EnergyEv, middle));
+
+                trails.Add(new PlayedTrail(
+                    Between(older.X, newer.X, a), Between(older.Y, newer.Y, a), Between(older.X, newer.X, b), Between(older.Y, newer.Y, b),
+                    widest * (1.0 - (Between(older.Back, newer.Back, middle) / whole)), r, g, bl));
+            }
+        }
     }
 
     /// <summary>A dot's radius, in pixels, for a picture of this size, its dark edge included.</summary>
