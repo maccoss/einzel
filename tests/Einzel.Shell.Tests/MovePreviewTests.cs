@@ -29,16 +29,19 @@ public sealed class MovePreviewTests(ITestOutputHelper output) : IDisposable
     /// What is drawn during the drag is what is drawn after the drop, to the bit; and until the drop
     /// nothing is written and nothing journaled.
     /// </summary>
-    [Fact]
-    public void ThePictureDuringTheDragIsThePictureAfterTheDrop()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("high-x")]
+    [InlineData("low-y")]
+    public void ThePictureDuringTheDragIsThePictureAfterTheDrop(string? face)
     {
         var (path, session, editor) = Opened("einzel-lens", "center");
         var before = File.ReadAllBytes(path);
         var unmoved = session.Viewport();
         var actions = session.Actions.Count;
-        double[] by = [1.5, 0.0, 0.0];
+        var step = new ElectrodeStep('x', 1.5, face is null ? [1.5, 0.0, 0.0] : [0.0, 0.0, 0.0]) { Face = face };
 
-        var during = MovePreview.Draw(path, editor.Target!, by);
+        var during = MovePreview.Draw(path, editor.Target!, step);
 
         output.WriteLine($"drawn in {during.Took.TotalMilliseconds:F0} ms");
         Assert.Null(during.Refused);
@@ -46,7 +49,7 @@ public sealed class MovePreviewTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(actions, session.Actions.Count);
         Assert.Empty(session.Journal.Entries);
 
-        Assert.True(editor.MoveBy(by), editor.Status);
+        Assert.True(editor.Make(step), editor.Status);
         var after = ViewportCommand.Execute(path);
 
         Assert.Equal(Points(after), Points(during.Scene!));
@@ -65,7 +68,7 @@ public sealed class MovePreviewTests(ITestOutputHelper output) : IDisposable
         var (path, _, editor) = Opened("einzel-lens", "center");
         double[] by = [40.0, 0.0, 0.0];
 
-        var during = MovePreview.Draw(path, editor.Target!, by);
+        var during = MovePreview.Draw(path, editor.Target!, new ElectrodeStep('x', by[0], by));
 
         Assert.Null(during.Scene);
         Assert.False(editor.MoveBy(by));
@@ -79,7 +82,7 @@ public sealed class MovePreviewTests(ITestOutputHelper output) : IDisposable
         var (path, _, editor) = Opened("einzel-lens", "center");
         File.WriteAllText(path, "{ \"half");
 
-        var during = MovePreview.Draw(path, editor.Target!, [1.0, 0.0, 0.0]);
+        var during = MovePreview.Draw(path, editor.Target!, new ElectrodeStep('x', 1.0, [1.0, 0.0, 0.0]));
 
         Assert.Null(during.Scene);
         Assert.False(string.IsNullOrWhiteSpace(during.Refused));

@@ -21,7 +21,7 @@ public sealed class ElectrodeField(string key, string label, string value)
     public string Value { get; set; } = value;
 }
 
-/// <summary>Moving, copying, removing and adding electrodes from the window.</summary>
+/// <summary>Moving, resizing, copying, removing and adding electrodes from the window.</summary>
 /// <remarks>
 /// What is typed is read here and nothing else is decided: how a move is written into a model, and
 /// whether it may stand, are <see cref="ElectrodeCommand"/>'s, which <c>einzel electrode</c> asks too.
@@ -114,6 +114,67 @@ public sealed class ElectrodeEditor
         return Target is { } t && Do(
             () => ElectrodeCommand.Move(_session.Journal.ModelPath, t.Name, byMm, t.Element),
             path => $"einzel electrode move {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --by-mm {Written(byMm)}");
+    }
+
+    /// <summary>Makes the selected electrode larger or smaller at one face, by what was typed.</summary>
+    /// <param name="face">The face, of <see cref="ElectrodeCommand.Faces"/>.</param>
+    /// <param name="grow">How much larger, in millimeters; less than zero for smaller.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Resize(string face, string? grow)
+    {
+        if (Number(grow) is { } mm)
+        {
+            return Resize(face, mm);
+        }
+
+        Status = "How much larger is a number of millimeters, less than zero for smaller.";
+        return false;
+    }
+
+    /// <summary>Makes the selected electrode larger or smaller at one face.</summary>
+    /// <param name="face">The face, of <see cref="ElectrodeCommand.Faces"/>.</param>
+    /// <param name="growMm">How much larger, in millimeters; less than zero for smaller.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Resize(string face, double growMm) => Target is { } t && Do(
+        () => ElectrodeCommand.Resize(_session.Journal.ModelPath, t.Name, face, growMm, t.Element),
+        path => $"einzel electrode resize {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --face {face} --grow-mm {Written(growMm)}");
+
+    /// <summary>Does what a drag asked for: a move, or a change of size.</summary>
+    /// <param name="step">The drag.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Make(ElectrodeStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+
+        return step.Face is { } face ? Resize(face, step.Mm) : MoveBy(step.ByMm);
+    }
+
+    /// <summary>What a face of the selected electrode is called.</summary>
+    /// <param name="face">The face, of <see cref="ElectrodeCommand.Faces"/>.</param>
+    /// <returns>Which axis it is across and which end of it; for a ring, its bore and its outside.</returns>
+    public string FaceName(string face)
+    {
+        ArgumentNullException.ThrowIfNull(face);
+
+        return (face, Target?.Radial) switch
+        {
+            (ElectrodeCommand.Radius, _) => "radius",
+            ("low-y", true) => "bore",
+            ("high-y", true) => "outside",
+            _ => $"{face.Split('-')[0]} {face[^1]} side",
+        };
+    }
+
+    /// <summary>What a drag has done so far, in words.</summary>
+    /// <param name="step">The drag.</param>
+    /// <returns>How far, and along which axis or at which face.</returns>
+    public string Said(ElectrodeStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+
+        return step.Face is { } face
+            ? string.Create(CultureInfo.InvariantCulture, $"{Math.Abs(step.Mm):0.######} mm {(step.Mm < 0.0 ? "smaller" : "larger")} {(face == ElectrodeCommand.Radius ? "in" : "at its")} {FaceName(face)}")
+            : string.Create(CultureInfo.InvariantCulture, $"{step.Mm:+0.######;-0.######;0} mm {AxisLabel(step.Axis)}");
     }
 
     /// <summary>Puts a copy of the selected electrode where a move by what was typed would put it.</summary>
@@ -328,8 +389,8 @@ public sealed class ElectrodeEditor
     }
 
     // The document's own way of writing a number: a point, and no grouping.
-    private static double? Number(string text) =>
-        double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) ? value : null;
+    private static double? Number(string? text) =>
+        double.TryParse(text?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) ? value : null;
 
     private static string Written(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 

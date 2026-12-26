@@ -612,7 +612,7 @@
               <SelectableTextBlock x:Name="ElectrodeHolds" FontSize="12" Foreground="#303840" TextWrapping="Wrap" />
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <ToggleButton x:Name="MoveElectrode" Content="Move" MinWidth="56"
-                              ToolTip.Tip="Move, copy or remove this electrode. While this is in, drag the electrode in the picture and it goes along whichever of its axes the mouse follows." />
+                              ToolTip.Tip="Move, resize, copy or remove this electrode. While this is in, drag the electrode in the picture and it goes along whichever of its axes the mouse follows; drag one of the handles round it and that side goes." />
                 <Button x:Name="HideElectrode" Content="Hide" MinWidth="56"
                         Background="#E4E8EC" Foreground="#202830"
                         ToolTip.Tip="Leave this electrode out of the picture. The field and the flights are unchanged." />
@@ -652,6 +652,14 @@
                           ToolTip.Tip="Leave this electrode and put another like it that far away" />
                   <Button x:Name="RemoveElectrode" Content="Remove"
                           ToolTip.Tip="Take this electrode out of the model. Undo puts it back." />
+                </StackPanel>
+                <StackPanel x:Name="ElectrodeResizing" Orientation="Horizontal" Spacing="6">
+                  <ComboBox x:Name="ResizeFace" MinHeight="26" Padding="6,2" FontSize="12"
+                            AutomationProperties.Name="Which side to make larger or smaller" />
+                  <TextBox x:Name="GrowBy" Width="58" MinHeight="26" Padding="5,3" FontSize="12"
+                           AutomationProperties.Name="How much larger, in millimeters" />
+                  <Button x:Name="ResizeBy" Content="Larger by this"
+                          ToolTip.Tip="Move that side outward by the distance typed, less than zero to make the electrode smaller. The other sides stay where they are." />
                 </StackPanel>
                 <TextBlock x:Name="MoveStatus" FontSize="12" Foreground="#8A2A2A" TextWrapping="Wrap" />
               </StackPanel>

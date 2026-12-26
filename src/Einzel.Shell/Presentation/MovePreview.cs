@@ -50,24 +50,27 @@ public sealed class MovePreview
     public void Drew(TimeSpan took, bool solved) =>
         _slowest = solved || _slowest is not { } before || took > before ? took : before;
 
-    /// <summary>Draws a session's model with an electrode moved, changing nothing.</summary>
+    /// <summary>Draws a session's model with an electrode moved or resized, changing nothing.</summary>
     /// <param name="modelPath">The model document.</param>
     /// <param name="electrode">The electrode.</param>
-    /// <param name="byMm">How far it has been taken, in millimeters.</param>
-    /// <returns>The picture <see cref="ShellSession.Viewport"/> would give after the same move, or why there is none.</returns>
+    /// <param name="step">How far it, or one face of it, has been taken.</param>
+    /// <returns>The picture <see cref="ShellSession.Viewport"/> would give after the same change, or why there is none.</returns>
     /// <remarks>
-    /// Not journaled, because nothing is done: the move is, when the electrode is dropped. Both halves are
-    /// the commands' own, what <c>einzel electrode move</c> would write and the redraw after it.
+    /// Not journaled, because nothing is done: the change is, when the electrode is dropped. Both halves are
+    /// the commands' own, what <c>einzel electrode</c> would write and the redraw after it.
     /// </remarks>
-    public static MovedPicture Draw(string modelPath, DeclaredElectrode electrode, IReadOnlyList<double> byMm)
+    public static MovedPicture Draw(string modelPath, DeclaredElectrode electrode, ElectrodeStep step)
     {
         ArgumentNullException.ThrowIfNull(electrode);
+        ArgumentNullException.ThrowIfNull(step);
 
         var clock = Stopwatch.StartNew();
 
         try
         {
-            var (text, outcome) = ElectrodeCommand.Move(modelPath, electrode.Name, byMm, electrode.Element);
+            var (text, outcome) = step.Face is { } face
+                ? ElectrodeCommand.Resize(modelPath, electrode.Name, face, step.Mm, electrode.Element)
+                : ElectrodeCommand.Move(modelPath, electrode.Name, step.ByMm, electrode.Element);
 
             return outcome.Applied
                 ? new MovedPicture(ViewportCommand.ExecuteText(modelPath, text), null, clock.Elapsed)

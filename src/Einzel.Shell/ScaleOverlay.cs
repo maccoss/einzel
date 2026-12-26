@@ -36,6 +36,9 @@ namespace Einzel.Shell;
 /// </remarks>
 public sealed class ScaleOverlay : Control
 {
+    // Half the side of a handle's square, in pixels.
+    private const double HandlePx = 4.5;
+
     private readonly SceneView _view;
 
     /// <summary>Draws a scale indicator over a viewport.</summary>
@@ -92,13 +95,19 @@ public sealed class ScaleOverlay : Control
         {
             var (hr, hg, hb) = ViewportPicture.Highlight;
             var ghost = new Pen(new SolidColorBrush(Color.FromRgb(Byte(hr), Byte(hg), Byte(hb))), 2.0, lineCap: PenLineCap.Round);
+            var (lines, handles) = outline(matrix, width, height);
 
-            foreach (var line in outline(matrix, width, height))
+            foreach (var line in lines)
             {
                 for (var i = 2; i + 1 < line.Count; i += 2)
                 {
                     context.DrawLine(ghost, new Point(line[i - 2], line[i - 1]), new Point(line[i], line[i + 1]));
                 }
+            }
+
+            foreach (var handle in handles)
+            {
+                context.DrawRectangle(Brushes.White, ghost, new Rect(handle.XPx - HandlePx, handle.YPx - HandlePx, 2.0 * HandlePx, 2.0 * HandlePx));
             }
         }
 

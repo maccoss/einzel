@@ -1,10 +1,22 @@
 namespace Einzel.Commands;
 
-/// <summary>How far a drag across the picture takes an electrode.</summary>
-/// <param name="Axis">The axis it goes along: <c>x</c>, <c>y</c> or <c>z</c>.</param>
+/// <summary>How far a drag across the picture takes an electrode, or one face of it.</summary>
+/// <param name="Axis">The axis it goes along: <c>x</c>, <c>y</c> or <c>z</c>, or <c>r</c> for a radius.</param>
 /// <param name="Mm">How far, in millimeters, in the model's own direction.</param>
 /// <param name="ByMm">The same as x, y and z, as <see cref="ElectrodeCommand.Move"/> takes it.</param>
-public sealed record ElectrodeStep(char Axis, double Mm, IReadOnlyList<double> ByMm);
+public sealed record ElectrodeStep(char Axis, double Mm, IReadOnlyList<double> ByMm)
+{
+    /// <summary>
+    /// The face that goes, of <see cref="ElectrodeCommand.Faces"/>, where the electrode is being resized and
+    /// <see cref="Mm"/> is how much larger it is; null where the whole of it goes.
+    /// </summary>
+    public string? Face { get; init; }
+
+    /// <summary>Whether another step takes the electrode to the same place.</summary>
+    /// <param name="other">The other, or null.</param>
+    /// <returns>True where they are the same change.</returns>
+    public bool Same(ElectrodeStep? other) => other is not null && other.Face == Face && other.ByMm.SequenceEqual(ByMm) && other.Mm == Mm;
+}
 
 /// <summary>
 /// Turns a drag of the mouse into a move of an electrode, and draws where it would go.
@@ -65,8 +77,7 @@ public static class ElectrodeDrag
         }
 
         // The scale of the picture: every axis the instrument has, not only those this electrode may go along.
-        var scale = Enumerable.Range(0, 3).Max(a => Math.Sqrt(
-            Math.Pow(0.5 * widthPx * matrix[4 * a], 2) + Math.Pow(0.5 * heightPx * matrix[(4 * a) + 1], 2)));
+        var scale = Scale(matrix, widthPx, heightPx);
 
         seen.RemoveAll(s => !(s.Length >= SeenAtLeast * scale) || s.Length == 0.0);
 
@@ -88,6 +99,11 @@ public static class ElectrodeDrag
         return new ElectrodeStep(best.Axis, mm, by);
     }
 
+    /// <summary>How many pixels a millimeter covers along whichever axis of the instrument is seen best.</summary>
+    internal static double Scale(IReadOnlyList<double> matrix, double widthPx, double heightPx) =>
+        Enumerable.Range(0, 3).Max(a => Math.Sqrt(
+            Math.Pow(0.5 * widthPx * matrix[4 * a], 2) + Math.Pow(0.5 * heightPx * matrix[(4 * a) + 1], 2)));
+
     /// <summary>The round step for a scale.</summary>
     /// <param name="pixelsPerMm">How many pixels a millimeter covers.</param>
     /// <returns>One, two or five times a power of ten, covering at least <see cref="StepPixels"/>.</returns>
@@ -99,32 +115,33 @@ public static class ElectrodeDrag
         return Steps.First(m => m * decade >= least * (1.0 - 1e-9)) * decade;
     }
 
-    /// <summary>The box round the selected electrode, where a move would put it, as lines on the picture.</summary>
+    /// <summary>The box round the selected electrode, where a drag would put it, as lines on the picture.</summary>
     /// <param name="scene">The scene drawn.</param>
     /// <param name="hidden">Names left out of it.</param>
     /// <param name="selected">The electrode drawn as selected.</param>
     /// <param name="electrode">Its declaration.</param>
-    /// <param name="byMm">The move.</param>
+    /// <param name="step">The move, or the change of size; null for where it is.</param>
     /// <param name="matrix">The matrix the picture is drawn with.</param>
     /// <param name="widthPx">The picture's width.</param>
     /// <param name="heightPx">Its height.</param>
     /// <returns>Each line as x and y pairs in pixels, from the top left.</returns>
     public static IReadOnlyList<IReadOnlyList<double>> Outline(
         ViewportOutcome scene, IReadOnlySet<string>? hidden, ElectrodeHolding selected, DeclaredElectrode electrode,
-        IReadOnlyList<double> byMm, IReadOnlyList<double> matrix, double widthPx, double heightPx)
+        ElectrodeStep? step, IReadOnlyList<double> matrix, double widthPx, double heightPx)
     {
         ArgumentNullException.ThrowIfNull(electrode);
-        ArgumentNullException.ThrowIfNull(byMm);
         ArgumentNullException.ThrowIfNull(matrix);
 
         var lines = new List<IReadOnlyList<double>>();
+        var byMm = step?.ByMm ?? [0.0, 0.0, 0.0];
 
         // Four lines a box, the first of them round its two ends, so its middle is that line's.
         foreach (var box in ViewportPicture.Selection(scene, hidden, selected).Chunk(4))
         {
             var ends = box[0].PointsMm;
-            double[] middle = [.. Enumerable.Range(0, 3).Select(a =>
-                0.5 * (ends.Where((_, i) => i % 3 == a).Min() + ends.Where((_, i) => i % 3 == a).Max()))];
+            double[] low = [.. Enumerable.Range(0, 3).Select(a => ends.Where((_, i) => i % 3 == a).Min())];
+            double[] high = [.. Enumerable.Range(0, 3).Select(a => ends.Where((_, i) => i % 3 == a).Max())];
+            double[] middle = [.. low.Zip(high, (a, b) => 0.5 * (a + b))];
             var along = Direction(electrode, 0, middle)[0] * byMm[0];
 
             foreach (var line in box)
@@ -137,7 +154,12 @@ public static class ElectrodeDrag
 
                     x += along;
 
-                    if (electrode.Radial)
+                    if (step?.Face is not null)
+                    {
+                        var grown = ElectrodeHandles.Grown(electrode, selected.Name, step, low, high, [x, y, z]);
+                        (x, y, z) = (grown[0], grown[1], grown[2]);
+                    }
+                    else if (electrode.Radial)
                     {
                         // A ring moved out is a larger ring: its box grows on every side.
                         y += Math.Sign(y) * byMm[1];
@@ -217,7 +239,7 @@ public static class ElectrodeDrag
     /// so a tube grabbed by its middle could not be made wider at all. Looking along the axis there is
     /// no such way across, and there the point taken hold of does say which way is out.
     /// </remarks>
-    private static double[] Outward(IReadOnlyList<double> matrix, double[] at)
+    internal static double[] Outward(IReadOnlyList<double> matrix, double[] at)
     {
         double[] right = [matrix[0], matrix[4], matrix[8]];
         double[] up = [matrix[1], matrix[5], matrix[9]];

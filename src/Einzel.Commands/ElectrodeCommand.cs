@@ -34,6 +34,15 @@ public sealed record DeclaredElectrode(
 
     /// <summary>The plane in x its field is mirrored about, in millimeters; null where it is not.</summary>
     public double? MirrorXMm { get; init; }
+
+    /// <summary>The faces it can be made larger or smaller at, of <see cref="ElectrodeCommand.Faces"/>.</summary>
+    public IReadOnlyList<string> Faces { get; init; } = [];
+
+    /// <summary>Each copy's own corners in millimeters; empty where the model does not validate.</summary>
+    internal IReadOnlyList<(string Name, double[] Low, double[] High)> Parts { get; init; } = [];
+
+    /// <summary>The corners of the box its field is solved in, past which none of it is drawn; null where the model does not validate.</summary>
+    internal (double[] Low, double[] High)? Solved { get; init; }
 }
 
 /// <summary>What <c>einzel electrode list</c> reports.</summary>
@@ -73,7 +82,7 @@ public sealed record NewElectrode(string Shape, IReadOnlyList<double> AtMm)
 
 /// <summary>What changing a model's electrodes did, or why it was not done.</summary>
 /// <param name="ModelPath">The model.</param>
-/// <param name="Action"><c>add</c>, <c>copy</c>, <c>move</c> or <c>remove</c>.</param>
+/// <param name="Action"><c>add</c>, <c>copy</c>, <c>move</c>, <c>resize</c> or <c>remove</c>.</param>
 /// <param name="Name">The electrode's name.</param>
 /// <param name="Element">The field element that declares it.</param>
 /// <param name="Copies">How many electrodes the change was to: more than one where the declaration repeats.</param>
@@ -90,7 +99,7 @@ public sealed record ElectrodeEditOutcome(
 }
 
 /// <summary>
-/// Adds, copies, moves and removes the electrodes a model declares: <c>einzel electrode</c>, and what
+/// Adds, copies, moves, resizes and removes the electrodes a model declares: <c>einzel electrode</c>, and what
 /// the window does when one is dragged.
 /// </summary>
 /// <remarks>
@@ -114,7 +123,7 @@ public sealed record ElectrodeEditOutcome(
 /// cannot be drawn to show what went wrong. A model that was invalid already can still be edited.
 /// </para>
 /// </remarks>
-public static class ElectrodeCommand
+public static partial class ElectrodeCommand
 {
     private const string Volume = "solve3d";
     private const string Section = "solve";
@@ -342,6 +351,9 @@ public static class ElectrodeCommand
                 {
                     Repeated = electrode["repeat"] is not null,
                     Radial = Rings(solve),
+                    Faces = [.. FacesOf(solve, electrode, volume)],
+                    Parts = parts,
+                    Solved = model is null ? null : BoxOf(model, element),
                     MirrorXMm = 1e3 * (model?.Fields[element].Solve?.ReflectAboutX ?? model?.Fields[element].Solve3D?.ReflectAboutX),
                 });
             }
@@ -441,20 +453,20 @@ public static class ElectrodeCommand
     private static double CellMm(CompiledModel model, int element) =>
         1e3 * (model.Fields[element].Solve?.CellSize ?? model.Fields[element].Solve3D?.CellSize ?? 0.0);
 
-    private static List<(double[] Low, double[] High)> PartsOf(CompiledModel model, int element, string name, bool repeated)
+    private static List<(string Name, double[] Low, double[] High)> PartsOf(CompiledModel model, int element, string name, bool repeated)
     {
         bool Mine(string n) => Names(name, repeated, n);
 
         if (model.Fields[element].Solve3D is { } volume)
         {
-            return [.. volume.Electrodes.Where(e => Mine(e.Name)).Select(e => e.Bounds).Select(b =>
-                (new[] { 1e3 * b.MinX, 1e3 * b.MinY, 1e3 * b.MinZ }, new[] { 1e3 * b.MaxX, 1e3 * b.MaxY, 1e3 * b.MaxZ }))];
+            return [.. volume.Electrodes.Where(e => Mine(e.Name)).Select(e => (e.Name, Box: e.Bounds)).Select(b =>
+                (b.Name, new[] { 1e3 * b.Box.MinX, 1e3 * b.Box.MinY, 1e3 * b.Box.MinZ }, new[] { 1e3 * b.Box.MaxX, 1e3 * b.Box.MaxY, 1e3 * b.Box.MaxZ }))];
         }
 
         return
         [
-            .. (model.Fields[element].Solve?.Electrodes ?? []).Where(e => Mine(e.Name)).Select(PlaneBounds)
-                .OfType<(double[], double[])>(),
+            .. (model.Fields[element].Solve?.Electrodes ?? []).Where(e => Mine(e.Name))
+                .Select(e => (e.Name, Box: PlaneBounds(e))).Where(e => e.Box is not null).Select(e => (e.Name, e.Box!.Value.Low, e.Box.Value.High)),
         ];
     }
 
@@ -497,7 +509,7 @@ public static class ElectrodeCommand
     private sealed record Target(int Element, bool Volume, JsonObject Solve, JsonObject Electrode, string Name);
 
     /// <summary>A document being changed, as the tree the model writer makes of it.</summary>
-    private sealed class Editing
+    private sealed partial class Editing
     {
         private readonly string _path;
         private readonly JsonObject _root;
@@ -974,12 +986,12 @@ public static class ElectrodeCommand
 
             if (parts.Count > 0 && BoxOf(after.Model!, target.Element) is { } box)
             {
-                var stoodAt = _before.Model is { } earlier && action == "move" ? PartsOf(earlier, target.Element, target.Name, repeated) : [];
+                var stoodAt = _before.Model is { } earlier && action is "move" or "resize" ? PartsOf(earlier, target.Element, target.Name, repeated) : [];
 
-                bool Outside((double[] Low, double[] High) p) =>
+                bool Outside((string Name, double[] Low, double[] High) p) =>
                     Enumerable.Range(0, box.Low.Length).Any(a => p.High[a] <= box.Low[a] || p.Low[a] >= box.High[a]);
 
-                double Past(IEnumerable<(double[] Low, double[] High)> of) => of
+                double Past(IEnumerable<(string Name, double[] Low, double[] High)> of) => of
                     .SelectMany(p => Enumerable.Range(0, box.Low.Length).Select(a => Math.Max(box.Low[a] - p.Low[a], p.High[a] - box.High[a])))
                     .DefaultIfEmpty(0.0).Max();
 
@@ -1011,6 +1023,21 @@ public static class ElectrodeCommand
                         notes.Add($"part of '{target.Name}' is {Said(stands)} mm outside the box its field is solved in, and that part is not in the field");
                     }
                 }
+            }
+
+            // A sheet is a thing a model may declare. Nobody makes one by taking the last of an electrode away.
+            if (action == "resize" && errors.Count == 0 && parts.Any(p => p.Low.Zip(p.High, (a, b) => b - a).Any(d => d <= 1e-9)))
+            {
+                errors =
+                [
+                    new EinzelError
+                    {
+                        Code = ErrorCodes.ValueOutOfBounds,
+                        Path = $"/fields/{target.Element}",
+                        Constraint = $"nothing would be left of '{target.Name}'",
+                        Suggestion = "remove it if it is not wanted",
+                    },
+                ];
             }
 
             if (copies > 1)
