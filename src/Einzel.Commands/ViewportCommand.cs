@@ -56,6 +56,12 @@ public sealed record TrajectoryPath(
     /// </summary>
     /// <remarks>The instrument's clock and not the ion's: an ion born late sets out late, and the rest are already on their way.</remarks>
     public IReadOnlyList<double> TimesUs { get; init; } = [];
+
+    /// <summary>The ion's mass-to-charge ratio, in daltons per elementary charge; null for a path made by hand.</summary>
+    public double? MassToChargeDa { get; init; }
+
+    /// <summary>What the model calls the ion; null where it declares one ion, which has no name.</summary>
+    public string? Species { get; init; }
 }
 
 /// <summary>How a drawn flight ended, as a picture tells them apart.</summary>
@@ -173,7 +179,15 @@ public sealed record FlightEnds(
 
     /// <summary>The detector's further planes, in the order declared; empty where it has one plane.</summary>
     public IReadOnlyList<DetectorPlaneMark> FurtherPlanes { get; init; } = [];
+
+    /// <summary>The other places ions start from, where the species of a mixture have sources of their own; empty otherwise.</summary>
+    public IReadOnlyList<SourceMark> FurtherSources { get; init; } = [];
 }
+
+/// <summary>One further place ions start from.</summary>
+/// <param name="PointMm">Where, in millimeters.</param>
+/// <param name="Direction">The way the nominal ion sets off.</param>
+public sealed record SourceMark(IReadOnlyList<double> PointMm, IReadOnlyList<double> Direction);
 
 /// <summary>One further plane of a detector, as a picture needs it.</summary>
 /// <param name="Name">The plane's declared name.</param>
@@ -448,16 +462,31 @@ public static class ViewportCommand
                 shells, peak, at, Ends(model, []), warnings);
         }
 
-        var species = IonSpecies.FromModel(model);
-
         var detector = DetectorSurface.Of(model);
 
         var settings = DeclaredFlight.Settings(model);
 
-        var nominal = DeclaredFlight.Launch(model);
+        // EVERY ION THE MODEL DECLARES. Several species are flown as `einzel run` flies them, each as
+        // the model of that ion alone; where they push on each other each starts where the run's packet
+        // puts it, and on the gas stream it has there.
+        var pushed = model.IsFlownMixture && model.ModelsSpaceCharge;
+        IReadOnlyList<CompiledModel> parts = !model.IsFlownMixture
+            ? [model]
+            : [.. Enumerable.Range(0, model.Species.Count).Select(i => pushed ? FiguresOfMerit.InPacket(model, i) : model.ForSpecies(i))];
 
-        var cloud = IonCloud.Draw(in nominal, species, model.Cloud, model.SourceDirection);
-        var paths = new List<TrajectoryPath>(cloud.Length);
+        var ions = parts.Select(IonSpecies.FromModel).ToArray();
+        var cloud = new List<(PhaseState Launch, int Part, int Member, int Stream)>();
+
+        for (var part = 0; part < parts.Count; part++)
+        {
+            var nominal = DeclaredFlight.Launch(parts[part]);
+            var before = pushed ? cloud.Count : 0;
+
+            cloud.AddRange(IonCloud.Draw(in nominal, ions[part], parts[part].Cloud, parts[part].SourceDirection)
+                .Select((launch, member) => (launch, part, member, before + member)));
+        }
+
+        var paths = new List<TrajectoryPath>(cloud.Count);
 
         // THE DRAWN BUNDLE IS THE FLOWN BUNDLE. Each member goes through the gas the model
         // declares, on the stream `einzel run` gives the member of that index, so a drawn
@@ -465,7 +494,7 @@ public static class ViewportCommand
         // sampler at all: a picture of a model in gas showed vacuum rays, and on the
         // einzel-lens gallery's pressure series the figures came out almost identical to
         // the vacuum one beside transmissions that had halved.
-        var gas = DeclaredFlight.GasFor(model);
+        var gas = DeclaredFlight.GasFor(parts[0]);
         var thinned = 0;
         var flightWarnings = new Dictionary<string, (ValidityWarning Warning, int Paths)>(StringComparer.Ordinal);
 
@@ -494,50 +523,54 @@ public static class ViewportCommand
         // a collisional one, and the rest of the flight would be dropped - a path ending
         // short of where the ion went. What is drawn is thinned to the ceiling below.
         var pointsAPath = PointsPerSample * samplesPerPath;
-        var flown = new RecordedFlight?[cloud.Length];
-        var failures = new System.Runtime.ExceptionServices.ExceptionDispatchInfo?[cloud.Length];
+        var flown = new RecordedFlight?[cloud.Count];
+        var failures = new System.Runtime.ExceptionServices.ExceptionDispatchInfo?[cloud.Count];
 
-        void FlyOne(int member)
+        void FlyOne(int ion)
         {
             try
             {
-                flown[member] = DeclaredFlight.RecordOnce(
-                    model, gas, species, field, settings, detector, in cloud[member], member,
-                    IonCloud.BirthTime(model.Cloud, member), samplesPerPath);
+                var (launch, part, member, stream) = cloud[ion];
+
+                flown[ion] = DeclaredFlight.RecordOnce(
+                    parts[part], gas, ions[part], field, settings, detector, in launch, stream,
+                    IonCloud.BirthTime(parts[part].Cloud, member), samplesPerPath);
             }
             catch (Exception failure)
             {
                 // Kept, not thrown from the pool, so the first member's failure is the one
                 // thrown and as itself, which is what a flight on one thread meets.
-                failures[member] = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure);
+                failures[ion] = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure);
             }
         }
 
-        var threads = FiguresOfMerit.CloudThreads(cloud.Length);
+        var threads = FiguresOfMerit.CloudThreads(cloud.Count);
 
         using (PhaseClock.Time("flights"))
         {
             if (threads > 1)
             {
-                Parallel.For(0, cloud.Length, new ParallelOptions { MaxDegreeOfParallelism = threads }, FlyOne);
+                Parallel.For(0, cloud.Count, new ParallelOptions { MaxDegreeOfParallelism = threads }, FlyOne);
             }
             else
             {
-                for (var member = 0; member < cloud.Length; member++)
+                for (var ion = 0; ion < cloud.Count; ion++)
                 {
-                    FlyOne(member);
-                    failures[member]?.Throw();
+                    FlyOne(ion);
+                    failures[ion]?.Throw();
                 }
             }
         }
 
         Array.Find(failures, failure => failure is not null)?.Throw();
 
-        for (var member = 0; member < cloud.Length; member++)
+        for (var ion = 0; ion < cloud.Count; ion++)
         {
-            if (PathOf(flown[member]!, IonCloud.BirthTime(model.Cloud, member), species, pointsAPath, ref thinned, flightWarnings, tally) is { } path)
+            var (_, part, member, _) = cloud[ion];
+
+            if (PathOf(flown[ion]!, IonCloud.BirthTime(parts[part].Cloud, member), ions[part], pointsAPath, ref thinned, flightWarnings, tally) is { } path)
             {
-                paths.Add(path);
+                paths.Add(model.IsFlownMixture ? path with { Species = model.Species[part].Name } : path);
             }
         }
 
@@ -548,17 +581,40 @@ public static class ViewportCommand
         // trajectory mode in this gas, and what each member's collision stream said about
         // its own quality. Before, the bundle was flown in vacuum and neither applied; once
         // it flew the gas, a picture claiming to be the run's flight dropped both.
-        warnings.AddRange(DeclaredFlight.RegimeWarnings(model, gas));
+        // Of several species, each code from the first that earned it and saying which, as the run has it.
+        for (var part = 0; part < parts.Count; part++)
+        {
+            foreach (var warning in DeclaredFlight.RegimeWarnings(parts[part], gas))
+            {
+                if (!model.IsFlownMixture)
+                {
+                    warnings.Add(warning);
+                }
+                else if (warnings.TrueForAll(held => held.Code != warning.Code))
+                {
+                    warnings.Add(warning with { Message = $"species '{model.Species[part].Name}': {warning.Message}" });
+                }
+            }
+        }
+
+        if (model.IsFlownMixture && !pushed)
+        {
+            warnings.Add(new ValidityWarning(
+                "mixture.flown-apart",
+                $"the {model.Species.Count} species drawn ({string.Join(", ", model.Species.Select(member => member.Name))}) were each "
+                + "flown alone through the same field, so they do not act on one another",
+                WarningSeverity.Provenance));
+        }
 
         foreach (var (warning, count) in flightWarnings.Values.OrderBy(w => w.Warning.Code, StringComparer.Ordinal))
         {
             warnings.Add(warning with
             {
-                Message = $"on {count} of {cloud.Length} drawn paths: {warning.Message}",
+                Message = $"on {count} of {cloud.Count} drawn paths: {warning.Message}",
             });
         }
 
-        if (model.ModelsSpaceCharge && cloud.Length > 1)
+        if (model.ModelsSpaceCharge && cloud.Count > 1)
         {
             // The run flies a pushed packet together, through the packet integrator; the
             // picture flies each member alone. So here, and only here, a drawn ion does not
@@ -577,7 +633,7 @@ public static class ViewportCommand
             // GRD-12: a path drawn with fewer points than were recorded says so.
             warnings.Add(new ValidityWarning(
                 "render.path-thinned",
-                $"{thinned} of {cloud.Length} drawn paths recorded more points than a path "
+                $"{thinned} of {cloud.Count} drawn paths recorded more points than a path "
                 + $"carries ({PointsPerSample * samplesPerPath}), because every collision is "
                 + "a kink that has to be recorded, as is each end of a straight advance "
                 + "through a region with no field, and were thinned evenly to fit. Each still "
@@ -615,7 +671,7 @@ public static class ViewportCommand
         return new ViewportOutcome(
             absolute, paths, true, lowest, highest,
             surfaces, Levels(model, probe, warnings, floor, ceiling, KneeOf(surfaces), paths), floor, ceiling,
-            [], null, null, Ends(model, paths), warnings);
+            [], null, null, Ends(model, paths, parts), warnings);
     }
 
     /// <summary>The model's field and what its solves said, timed as a phase.</summary>
@@ -898,8 +954,10 @@ public static class ViewportCommand
     /// the extent, one number works for both. Measured over the trajectories where there are
     /// any and the geometry otherwise, which is the same extent the camera frames.
     /// </remarks>
-    private static FlightEnds Ends(CompiledModel model, IReadOnlyList<TrajectoryPath> paths)
+    private static FlightEnds Ends(CompiledModel model, IReadOnlyList<TrajectoryPath> paths, IReadOnlyList<CompiledModel>? parts = null)
     {
+        // Of several species the model's own source may start nothing, or not be declared at all.
+        var sources = (parts ?? [model]).Select(part => (part.SourcePosition, part.SourceDirection)).Distinct().ToList();
         var low = new[] { double.MaxValue, double.MaxValue, double.MaxValue };
         var high = new[] { double.MinValue, double.MinValue, double.MinValue };
 
@@ -919,7 +977,11 @@ public static class ViewportCommand
             Cover(point[0], point[1], point[2]);
         }
 
-        Cover(model.SourcePosition.X * 1e3, model.SourcePosition.Y * 1e3, model.SourcePosition.Z * 1e3);
+        foreach (var (at, _) in sources)
+        {
+            Cover(at.X * 1e3, at.Y * 1e3, at.Z * 1e3);
+        }
+
         Cover(model.DetectorPoint.X * 1e3, model.DetectorPoint.Y * 1e3, model.DetectorPoint.Z * 1e3);
 
         foreach (var plane in model.FurtherDetectorPlanes)
@@ -938,9 +1000,15 @@ public static class ViewportCommand
         // geometry it sits in. Floored so a degenerate extent still draws something.
         var span = Math.Max(extent / 40.0, 0.5);
 
+        var marks = sources
+            .Select(source => new SourceMark(
+                [source.SourcePosition.X * 1e3, source.SourcePosition.Y * 1e3, source.SourcePosition.Z * 1e3],
+                [source.SourceDirection.X, source.SourceDirection.Y, source.SourceDirection.Z]))
+            .ToList();
+
         return new FlightEnds(
-            [model.SourcePosition.X * 1e3, model.SourcePosition.Y * 1e3, model.SourcePosition.Z * 1e3],
-            [model.SourceDirection.X, model.SourceDirection.Y, model.SourceDirection.Z],
+            marks[0].PointMm,
+            marks[0].Direction,
             [model.DetectorPoint.X * 1e3, model.DetectorPoint.Y * 1e3, model.DetectorPoint.Z * 1e3],
             [model.DetectorNormal.X, model.DetectorNormal.Y, model.DetectorNormal.Z],
             span)
@@ -954,6 +1022,7 @@ public static class ViewportCommand
                     [plane.Normal.X, plane.Normal.Y, plane.Normal.Z],
                     plane.RadiusSi * 1e3)),
             ],
+            FurtherSources = [.. marks.Skip(1)],
         };
     }
 
@@ -2413,6 +2482,11 @@ public static class ViewportCommand
             GaveUp = gaveUp,
             MeanEnergyEv = lasted > 0.0 ? overTime / lasted : null,
             TimesUs = times,
+
+            // To nine figures, so that two species declared alike are one value whatever their charges.
+            MassToChargeDa = double.Parse(
+                (species.Mass().In("u") / Math.Abs(species.Charge().In("e"))).ToString("G9", System.Globalization.CultureInfo.InvariantCulture),
+                System.Globalization.CultureInfo.InvariantCulture),
         };
     }
 

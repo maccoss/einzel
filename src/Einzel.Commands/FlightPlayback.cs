@@ -66,6 +66,7 @@ public sealed class FlightPlayback
     private readonly ViewportOutcome _outcome;
     private readonly double _low;
     private readonly double _width;
+    private (FlightColoring By, IReadOnlyList<(double R, double G, double B)>? Of)? _colors;
 
     private FlightPlayback(ViewportOutcome outcome, IReadOnlyList<PlayedStretch> stretches)
     {
@@ -238,11 +239,16 @@ public sealed class FlightPlayback
     /// <param name="matrix">Column-major 4x4 from millimeters to clip space, as the picture is drawn with.</param>
     /// <param name="widthPx">The picture's width, in pixels.</param>
     /// <param name="heightPx">The picture's height, in pixels.</param>
-    /// <returns>One dot for each ion on the picture, colored by its energy there on the paths' own scale.</returns>
+    /// <param name="coloredBy">What the dots are colored by: what the paths are.</param>
+    /// <returns>One dot for each ion on the picture, by default colored by its energy there on the paths' own scale.</returns>
     /// <remarks>Over the picture, as the marks where flights stopped are: an ion inside a tube is what is being watched.</remarks>
-    public IReadOnlyList<PlayedDot> Dots(double us, IReadOnlyList<double> matrix, double widthPx, double heightPx)
+    public IReadOnlyList<PlayedDot> Dots(
+        double us, IReadOnlyList<double> matrix, double widthPx, double heightPx, FlightColoring coloredBy = FlightColoring.Energy)
     {
         ArgumentNullException.ThrowIfNull(matrix);
+
+        // Thirty times a second for one choice of coloring: worked out when it changes.
+        var colors = _colors is { } held && held.By == coloredBy ? held.Of : (_colors = (coloredBy, FlightColors.Of(_outcome, coloredBy))).Value.Of;
 
         var dots = new List<PlayedDot>();
         var radius = DotRadiusPxFor(widthPx, heightPx, Flown);
@@ -253,7 +259,9 @@ public sealed class FlightPlayback
 
             if (px >= -radius && py >= -radius && px <= widthPx + radius && py <= heightPx + radius)
             {
-                var (r, g, b) = ColorRamp.At(_width > 0.0 ? Math.Clamp((ion.EnergyEv - _low) / _width, 0.0, 1.0) : 0.5);
+                var (r, g, b) = colors is not null
+                    ? colors[ion.Path]
+                    : ColorRamp.At(_width > 0.0 ? Math.Clamp((ion.EnergyEv - _low) / _width, 0.0, 1.0) : 0.5);
 
                 dots.Add(new PlayedDot(px, py, r, g, b));
             }

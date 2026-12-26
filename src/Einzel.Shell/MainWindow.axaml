@@ -186,6 +186,9 @@
         -->
         <ToggleButton x:Name="ThroughMetal" Content="Show hidden ions" IsChecked="True"
                       ToolTip.Tip="Draw the part of each flight that is behind metal as a pale line over it" />
+        <ComboBox x:Name="ColorIons" MinWidth="150" IsEnabled="False"
+                  AutomationProperties.Name="What the ions are colored by"
+                  ToolTip.Tip="What the color of each flight, and of the ion played along it, stands for. The key under the picture says which color is which." />
         <ToggleButton x:Name="Transparent" Content="See through metal"
                       ToolTip.Tip="Draw the metal translucent" />
         <ToggleButton x:Name="CutOpen" Content="Cut"
@@ -358,28 +361,29 @@
       -->
       <!--
         The ions, played. The slider is the whole flight; what is under it says which instant this is and
-        how much slower than the ion, which nobody could tell from watching (RND-7).
+        how much slower than the ion, which nobody could tell from watching (RND-7). The rows wrap and the
+        slider has one to itself, since the picture is narrow between the two panes.
       -->
       <StackPanel x:Name="PlayBar" DockPanel.Dock="Bottom" Margin="10,2,10,6" Spacing="2" IsVisible="False">
-        <DockPanel>
-          <Button x:Name="PlayToggle" DockPanel.Dock="Left" Content="Pause" MinWidth="84" HorizontalContentAlignment="Center" Background="#E4E8EC" Foreground="#202830" />
-          <Button x:Name="PlayBack" DockPanel.Dock="Left" Content="Step back" Margin="6,0,0,0" Background="#E4E8EC" Foreground="#202830"
+        <Slider x:Name="PlayAt" Minimum="0" Maximum="1" VerticalAlignment="Center"
+                AutomationProperties.Name="Instant of the flight" ToolTip.Tip="Drag to any instant of the flight" />
+        <WrapPanel Orientation="Horizontal">
+          <Button x:Name="PlayToggle" Content="Pause" MinWidth="84" Margin="0,0,6,4" HorizontalContentAlignment="Center" Background="#E4E8EC" Foreground="#202830" />
+          <Button x:Name="PlayBack" Content="Step back" Margin="0,0,6,4" Background="#E4E8EC" Foreground="#202830"
                   ToolTip.Tip="Go back a little and stop there" />
-          <Button x:Name="PlayOn" DockPanel.Dock="Left" Content="Step on" Margin="6,0,0,0" Background="#E4E8EC" Foreground="#202830"
+          <Button x:Name="PlayOn" Content="Step on" Margin="0,0,6,4" Background="#E4E8EC" Foreground="#202830"
                   ToolTip.Tip="Go on a little and stop there" />
-          <Button x:Name="SaveFilm" DockPanel.Dock="Right" Content="Save film..." Margin="10,0,0,0" Background="#E4E8EC" Foreground="#202830"
-                  ToolTip.Tip="Write the ions moving, in this view and at this speed, to a GIF that slides and web pages play (einzel render film)" />
-          <ComboBox x:Name="PlaySpeed" DockPanel.Dock="Right" MinWidth="76" MinHeight="26" Padding="8,2" Margin="10,0,0,0"
+          <ComboBox x:Name="PlaySpeed" MinWidth="76" MinHeight="26" Padding="8,2" Margin="0,0,6,4"
                     Background="#E4E8EC" Foreground="#202830"
                     AutomationProperties.Name="Playing speed" ToolTip.Tip="How fast to play" />
-          <Slider x:Name="PlayAt" Minimum="0" Maximum="1" Margin="12,0,0,0" VerticalAlignment="Center"
-                  AutomationProperties.Name="Instant of the flight" ToolTip.Tip="Drag to any instant of the flight" />
-        </DockPanel>
-        <DockPanel>
-          <TextBlock x:Name="PlayClock" DockPanel.Dock="Left" FontSize="13" FontWeight="SemiBold" Foreground="#202830" MinWidth="190" />
-          <TextBlock x:Name="PlayCount" DockPanel.Dock="Left" FontSize="12" Foreground="#303840" MinWidth="130" VerticalAlignment="Center" />
+          <Button x:Name="SaveFilm" Content="Save film..." Margin="0,0,0,4" Background="#E4E8EC" Foreground="#202830"
+                  ToolTip.Tip="Write the ions moving, in this view and at this speed, to a GIF that slides and web pages play (einzel render film)" />
+        </WrapPanel>
+        <WrapPanel Orientation="Horizontal">
+          <TextBlock x:Name="PlayClock" FontSize="13" FontWeight="SemiBold" Foreground="#202830" MinWidth="190" />
+          <TextBlock x:Name="PlayCount" FontSize="12" Foreground="#303840" MinWidth="130" VerticalAlignment="Center" />
           <TextBlock x:Name="PlayRate" FontSize="12" Foreground="#303840" TextWrapping="Wrap" VerticalAlignment="Center" />
-        </DockPanel>
+        </WrapPanel>
       </StackPanel>
       <DockPanel x:Name="CutBar" DockPanel.Dock="Bottom" Margin="10,2,10,0" IsVisible="False">
         <!--
@@ -433,10 +437,10 @@
                    Foreground="#707880" VerticalAlignment="Center" />
         <!-- Only while such lines are drawn: which, a line over an electrode does not say for itself. -->
         <StackPanel x:Name="BehindMetalKey" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="5" IsVisible="False">
-          <Border Background="#808890" Width="22" Height="10" VerticalAlignment="Center">
+          <Border x:Name="BehindMetalPatch" Background="#808890" Width="22" Height="10" VerticalAlignment="Center">
             <Border x:Name="BehindMetalSwatch" Height="2" VerticalAlignment="Center" />
           </Border>
-          <TextBlock Text="behind metal" FontSize="11" Foreground="#303840" VerticalAlignment="Center" />
+          <TextBlock x:Name="BehindMetalText" Text="behind metal" FontSize="11" Foreground="#303840" VerticalAlignment="Center" />
         </StackPanel>
         <ItemsControl x:Name="StopKey">
           <ItemsControl.ItemsPanel>
@@ -449,6 +453,27 @@
               <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,14,0">
                 <TextBlock Text="+" FontSize="14" FontWeight="Bold" Foreground="{Binding Swatch}"
                            VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Text}" FontSize="11" Foreground="#303840" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
+
+      <!-- Which color is which ion, while the flights are colored by mass-to-charge (FlightColors.Key). -->
+      <DockPanel x:Name="IonKeyBar" DockPanel.Dock="Bottom" Margin="10,0,10,4" IsVisible="False">
+        <TextBlock DockPanel.Dock="Left" Width="78" Text="m/z" FontSize="11"
+                   Foreground="#707880" VerticalAlignment="Center" />
+        <ItemsControl x:Name="IonKey">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="shell:StopKeyRow">
+              <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,14,0">
+                <Border Width="22" Height="3" Background="{Binding Swatch}" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Text}" FontSize="11" Foreground="#303840" VerticalAlignment="Center" />
               </StackPanel>
             </DataTemplate>

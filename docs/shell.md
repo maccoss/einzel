@@ -959,14 +959,9 @@ depends on the flight; and on the Astral the redraw is now the one 24-oscillatio
   device this mode exists for is a funnel, which is nothing but electrodes.
 - **Equipotential surfaces** as opposed to slices. §16 offers either; the slice was chosen
   because a nest of closed surfaces hides the trajectories.
-- **Coloring a bundle by m/z or by fate.** §16 offers all three and energy is built; the
-  data for the other two is already on each path.
-- **Scrubbing**, which is the animation timeline's shell half. Per-phase playback rates and
-  frame export are built.
 - **More than one parameter in a scan**, and the other studies - tolerance sweeps, optimization
   and boundary searches - from the window. All run from the command line.
-- **Two more views**: the figure composer, and the animation timeline (per-phase rates and
-  frame export are built; scrubbing is not). The update notice is no longer among them -
+- **One more view**: the figure composer. The update notice is no longer among them -
   `Einzel.Update` exists and the window carries its bar.
 
 The pattern is worth noticing: almost every remaining row is presentation over something
@@ -1844,7 +1839,8 @@ empty journal, and its results began with three rows saying what the run had not
 **An instrument is metal round a beam**, so a solid picture of one shows no ions, and opening the
 einzel lens showed three tubes. The part of a flight that metal hides is drawn as a pale line over
 the metal, from the start (`ViewportPicture.ThroughMetal`; **Show hidden ions** turns it off, and
-a key under the picture says what the line is). One pale color and not the flight's own: the
+a key under the picture says what the line is). One pale color and not the flight's own, while the
+flights are colored by energy (by m/z or by outcome it is a paler form of their own, below): the
 energy ramp is dark, and disappears on dark metal, and a line that is not where it looks to be has
 to look different from one that is. It is a layer drawn only where one listed before it is in
 front (`PictureLayer.Behind`), and it is listed straight after the metal, so that a flight
@@ -1880,6 +1876,31 @@ in the command layer where each ion is, so both are tested without a window.
 
 **Checked in a live window** on the rectilinear trap's 2,000 ions: playing, pausing, stepping and running to the
 end. **Not done**: ions of a watched density run, which are none; a trail behind each ion.
+
+### The ions can be colored by m/z or by what became of them
+
+**Color ions by energy | by m/z | by outcome**, beside **Show hidden ions** (`FlightColors`). It colors the
+flights and the ions played along them, and the picture and film saved are colored the same
+(`--color-ions energy|mz|fate`).
+
+- **By m/z** each value in the picture has a color, and a key under it gives the value, the name the model gives
+  the ion and how many flights it has. The colors are spaced by order and not by value: isotopes a dalton
+  apart beside an ion a thousand daltons away would otherwise share one.
+- **By outcome** a flight has the color of the cross where it stopped, whose key was already there.
+- **Behind metal the line is a paler form of the flight's own color.** The one pale yellow it is by energy left
+  most of a mass filter's picture, which is metal round a beam, saying nothing of either.
+- **The red of a lost ion is darker, and the amber yellower**, on the crosses as on the lines. The red was
+  as light as the green, and the same color to a reader who does not tell red from green (3.8 apart in OKLab
+  times a hundred, simulated; 8.5 now). `FlightColoringTests` computes it.
+
+**It needed the species to be drawn.** A model with several `species` flown as trajectories was refused by the
+viewport and by a still, so there was no picture with two masses in it. Each species is now drawn as `run` flies
+it: from its own source and seed, on its own collision streams, and pushing on the others under `"spaceCharge": "direct"`. Every
+source is marked. `render section`, `render animation`, `preview` and the regime profile still take one ion.
+
+**Checked in a live window** on a segmented quadrupole with four ions, two of which are lost to the rods. The same
+look found the play bar's rate squeezed to a word a line and its speed chooser over **Save film...** at the
+window's own opening size; its rows now wrap, and the slider has one to itself.
 
 ### A warning is a sentence, and what to do
 

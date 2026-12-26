@@ -686,7 +686,7 @@ correctly empty of metal. The plane is moved with a render spec's `plane` block.
 ## `render still` - the viewport's picture, as a PNG
 
 ```bash
-einzel render still models/mirror.json --view iso --width-px 1600 --height-px 1000 [--see-through] [--through-metal] [--ions-at-us t] [--hide <electrode>]... [--cut xy|xz|yz [--offset-mm d] [--cut-tilt a,b] [--cut-keeps positive|negative] [--cut-lines positive|negative] [--cut-color potential|field]] [--no-scale] [--out f.png] [--json]
+einzel render still models/mirror.json --view iso --width-px 1600 --height-px 1000 [--see-through] [--through-metal] [--color-ions energy|mz|fate] [--ions-at-us t] [--hide <electrode>]... [--cut xy|xz|yz [--offset-mm d] [--cut-tilt a,b] [--cut-keeps positive|negative] [--cut-lines positive|negative] [--cut-color potential|field]] [--no-scale] [--out f.png] [--json]
 einzel render still models/mirror.json --camera -32,24,48,0,0,30,20 [...]
 ```
 
@@ -785,6 +785,11 @@ Stops are green where the detector counted the ion, red where it ended on someth
 does not, and amber where the flight ran out of time or steps. The camera frames the source
 and detector marks with the rest of the picture. `docs/shell.md`, "The marks were lost with
 the Windows shell".
+
+**`--color-ions`** colors the flights by energy (the default), by mass-to-charge or by how each ended,
+and `render film` takes it too. By mass-to-charge the output, `--json` (`ionColors`) and the file's own text
+say which color is which ion. A model with several `species` flown as trajectories draws them all, each as
+`einzel run` flies it (`docs/shell.md`, "The ions can be colored by m/z or by what became of them").
 
 ### A cross-section seen along z is drawn as its outlines
 
@@ -907,7 +912,7 @@ einzel render film models/trap.json --cut xy [--speed 0.5] [--fps 20] [--out tra
 ```
 
 A line says where an ion went and not when, and a bundle of lines does not show a packet. `--ions-at-us` draws
-the ions as dots where they are at that instant, colored by their energy there on the paths' scale.
+the ions as dots where they are at that instant, colored by their energy there on the paths' scale, or as their flights are with `--color-ions mz` or `fate`.
 `render film` draws one such picture after another into a GIF, whose frames are the stills at their
 instants to what 255 colors allow (`AFilmIsItsStillsOneAfterAnother`).
 

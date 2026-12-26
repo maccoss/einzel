@@ -129,6 +129,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["cut-tilt"] = ("0,30", "steep"),
         ["cut-lines"] = ("positive", "outward"),
         ["cut-color"] = ("field", "heat"),
+        ["color-ions"] = ("mz", "mass"),
         ["camera"] = ("30,20,0,0,0,40,25", "30,20,0,0,0,40"),
         ["width-px"] = ("64", "+64"),
         ["view"] = ("top", "upward"),

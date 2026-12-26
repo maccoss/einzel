@@ -883,8 +883,8 @@ Part of a continuous beam lands inside a conductor at the source and is not adde
 Several species were each flown alone through the same field.
 
 - **Severity:** Provenance
-- **Raised by:** `run` of a model with `species` and no diffusive phase
-- **When:** Always, for such a run: the species do not act on one another, and each is reported under its own name.
+- **Raised by:** `run`, the viewport, `render still` and `render film`, of a model with `species` and no diffusive phase
+- **When:** Always, for such a run or picture, unless the species push on each other: the species do not act on one another, and each is reported under its own name.
 - **What to do:** Informational. For species that push on each other set `"spaceCharge": "direct"`, or step them as densities with `"meanField"`.
 - **Source:** `Einzel.Commands/RunCommand.cs:2565`
 

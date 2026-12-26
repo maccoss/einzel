@@ -289,9 +289,23 @@ public sealed class SceneView : OpenGlControlBase
         }
     }
 
+    private volatile FlightColoring _coloredBy;
+
+    /// <summary>What the flights, and the ions played along them, are colored by.</summary>
+    public FlightColoring FlightsColoredBy
+    {
+        get => _coloredBy;
+        set
+        {
+            _coloredBy = value;
+            _metalChanged = true;
+            RequestNextFrameRendering();
+        }
+    }
+
     private IReadOnlyList<PictureLayer> Composed(ViewportOutcome scene, double opacity, IReadOnlySet<string> hidden, ViewportCut? cut)
     {
-        var picture = ViewportPicture.Compose(scene, opacity, hidden, cut, _selected, _throughMetal);
+        var picture = ViewportPicture.Compose(scene, opacity, hidden, cut, _selected, _throughMetal, _coloredBy);
 
         return _playing ? ViewportPicture.WhilePlayed(picture) : picture;
     }

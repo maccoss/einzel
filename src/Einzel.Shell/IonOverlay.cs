@@ -62,7 +62,7 @@ public sealed class IonOverlay : Control
             ScaleOverlay.DrawStops(context, ViewportPicture.StopCrosses(scene, matrix, width, height, at));
         }
 
-        var dots = flights.Dots(at, matrix, width, height);
+        var dots = flights.Dots(at, matrix, width, height, _view.FlightsColoredBy);
         var radius = FlightPlayback.DotRadiusPxFor(width, height, flights.Flown);
         var (ir, ig, ib) = ScaleIndicator.Ink;
         var edge = new SolidColorBrush(Color.FromRgb(ScaleOverlay.Byte(ir), ScaleOverlay.Byte(ig), ScaleOverlay.Byte(ib)));

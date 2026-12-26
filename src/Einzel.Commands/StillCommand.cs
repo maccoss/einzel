@@ -50,6 +50,12 @@ public sealed record StillOutcome
     /// <summary>Whether a flight hidden by metal is drawn through it, as a pale line.</summary>
     public bool FlightsThroughMetal { get; init; }
 
+    /// <summary>What the flights are colored by, <c>energy</c>, <c>mz</c> or <c>fate</c>; absent where none is drawn.</summary>
+    public string? IonsColoredBy { get; init; }
+
+    /// <summary>What each color means where the flights are colored by mass-to-charge; empty otherwise.</summary>
+    public IReadOnlyList<IonColorJson> IonColors { get; init; } = [];
+
     /// <summary>Declared electrodes drawn, those hidden left out - not surfaces, of which a board is many.</summary>
     public required int Electrodes { get; init; }
 
@@ -113,6 +119,12 @@ public sealed record StillOutcome
     public required IReadOnlyList<WarningJson> Warnings { get; init; }
 }
 
+/// <summary>One color of a picture whose flights are colored by mass-to-charge.</summary>
+/// <param name="Label">The mass-to-charge, in daltons per elementary charge, and the names of the ions that have it.</param>
+/// <param name="Color">The color, as <c>#rrggbb</c>; a line is drawn a little darker, as everything lit is.</param>
+/// <param name="Flights">How many drawn flights have it.</param>
+public sealed record IonColorJson(string Label, string Color, int Flights);
+
 /// <summary>
 /// Draws a model to a PNG exactly as the interactive viewport draws it, with no window.
 /// </summary>
@@ -174,6 +186,7 @@ public static class StillCommand
     /// names the face rather than leaving it to this camera.
     /// </param>
     /// <param name="throughMetal">Whether to draw the part of a flight that metal hides, as a pale line over the metal.</param>
+    /// <param name="coloredBy">What to color the flights by, and the ions on them.</param>
     /// <returns>What was drawn and where it went.</returns>
     /// <exception cref="ArgumentException">The model path is blank, or the view has no such name.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A size is outside 16 to 8192 pixels.</exception>
@@ -198,7 +211,8 @@ public static class StillCommand
         CutTilt cutTilt = default,
         bool throughMetal = false,
         double? ionsAtUs = null,
-        FilmRequest? film = null)
+        FilmRequest? film = null,
+        FlightColoring coloredBy = FlightColoring.Energy)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(project);
@@ -269,7 +283,7 @@ public static class StillCommand
             opened = opened with { LinesOnPositive = lines };
         }
         var layers = ViewportPicture.Compose(
-            outcome, seeThrough ? ViewportPicture.SeeThroughOpacity : 1.0, hidden, opened, throughMetal: throughMetal);
+            outcome, seeThrough ? ViewportPicture.SeeThroughOpacity : 1.0, hidden, opened, throughMetal: throughMetal, coloredBy: coloredBy);
         var played = ionsAtUs is { } instant ? Played(outcome, instant) : film is not null ? Played(outcome, null) : null;
         var instants = film is null ? [] : Film.Instants(played!, film, width, height);
 
@@ -314,7 +328,7 @@ public static class StillCommand
                 overlay: Overlay(
                     ruler,
                     ViewportPicture.StopCrosses(outcome, onFlights, width, scene, at),
-                    at is { } us ? Dots(played!, us, onFlights, width, scene) : null));
+                    at is { } us ? Dots(played!, us, onFlights, width, scene, coloredBy) : null));
 
             if (tainted)
             {
@@ -324,10 +338,24 @@ public static class StillCommand
             return strip == 0 ? rgb : [.. Strip(played!, at!.Value, rate, width, strip), .. rgb];
         }
 
+        IReadOnlyList<IonColorJson> key =
+        [
+            .. FlightColors.Key(outcome, coloredBy).Select(entry => new IonColorJson(
+                entry.Label,
+                string.Create(CultureInfo.InvariantCulture, $"#{Channel(entry.R):x2}{Channel(entry.G):x2}{Channel(entry.B):x2}"),
+                entry.Count)),
+        ];
+
         if (!dryRun)
         {
             var said = Provenance(
-                absolute, hash, view, angles, width, height, seeThrough, through, outcome, ruler, hidden, opened, camera, ionsAtUs is { } at ? played!.Clock(at) : null);
+                absolute, hash, view, angles, width, height, seeThrough, through, outcome, ruler, hidden, opened, camera, ionsAtUs is { } at ? played!.Clock(at) : null, coloredBy);
+
+            // A color with no number beside it says nothing to somebody handed the file.
+            if (outcome.Trajectories.Count > 0)
+            {
+                said.Add(("Ion colors", Coloring(coloredBy, key)));
+            }
 
             ArtifactFiles.Write(
                 outFlag,
@@ -353,6 +381,8 @@ public static class StillCommand
             CutLines = opened is null ? null : opened.LinesOnPositive ? "positive" : "negative",
             SeeThrough = seeThrough,
             FlightsThroughMetal = through,
+            IonsColoredBy = outcome.Trajectories.Count > 0 ? FlightColors.Spelling(coloredBy) : null,
+            IonColors = key,
             Electrodes = ViewportPicture.Shown(outcome, hidden).Select(c => c.Name).Distinct(StringComparer.Ordinal).Count(),
             Holdings = ViewportElectrodes.Of(outcome),
             Hidden = [.. hidden.Order(StringComparer.Ordinal)],
@@ -378,6 +408,16 @@ public static class StillCommand
             })],
         };
     }
+
+    /// <summary>What the colors of the flights mean, in words.</summary>
+    internal static string Coloring(FlightColoring by, IReadOnlyList<IonColorJson> key) => by switch
+    {
+        FlightColoring.MassToCharge => "by m/z: " + string.Join(", ", key.Select(entry => $"{entry.Label} {entry.Color}")),
+        FlightColoring.Fate => "by how each flight ended: green arrived, red lost, amber unfinished",
+        _ => "by kinetic energy",
+    };
+
+    private static int Channel(double value) => (int)Math.Clamp(Math.Round(255.0 * value), 0.0, 255.0);
 
     /// <summary>The electrodes asked to be left out, checked against the model before it is solved.</summary>
     private static IReadOnlySet<string> Hidden(string text, string absolute, IReadOnlyList<string> hide)
@@ -470,13 +510,13 @@ public static class StillCommand
     }
 
     /// <summary>The ions at an instant, as disks with a dark rim, over everything.</summary>
-    private static RasterOverlay Dots(FlightPlayback playback, double atUs, double[] matrix, int width, int height)
+    private static RasterOverlay Dots(FlightPlayback playback, double atUs, double[] matrix, int width, int height, FlightColoring coloredBy)
     {
         var (ir, ig, ib) = ScaleIndicator.Ink;
         var radius = FlightPlayback.DotRadiusPxFor(width, height, playback.Flown);
         var strokes = new List<OverlayStroke>();
 
-        foreach (var dot in playback.Dots(atUs, matrix, width, height))
+        foreach (var dot in playback.Dots(atUs, matrix, width, height, coloredBy))
         {
             // A line with no length and round ends is a disk.
             double[] at = [dot.X, dot.Y, dot.X, dot.Y];
@@ -537,7 +577,8 @@ public static class StillCommand
         IReadOnlySet<string> hidden,
         ViewportCut? cut,
         StillCamera? camera,
-        string? ionsAt)
+        string? ionsAt,
+        FlightColoring coloredBy)
     {
         var text = new List<(string, string)>
         {
@@ -557,7 +598,7 @@ public static class StillCommand
 
         if (ionsAt is not null)
         {
-            text.Add(("Ions", $"the dots are the ions at {ionsAt}, colored by their energy there; each is put on its drawn path in proportion to the time between two of its points"));
+            text.Add(("Ions", $"the dots are the ions at {ionsAt}, {(coloredBy == FlightColoring.Energy ? "colored by their energy there" : "each the color of its flight")}; each is put on its drawn path in proportion to the time between two of its points"));
         }
 
         // The camera in the words that draw it again.

@@ -20,6 +20,9 @@ namespace Einzel.Shell.Presentation;
 /// </remarks>
 public static partial class Words
 {
+    /// <summary>What the ions can be colored by, in the order of <see cref="FlightColoring"/>.</summary>
+    public static readonly IReadOnlyList<string> Colorings = ["Color ions by energy", "Color ions by m/z", "Color ions by outcome"];
+
     /// <summary>A parameter's or a figure's name, spaced into words.</summary>
     /// <param name="name">The name as the document writes it, such as <c>boreRadius</c>.</param>
     /// <returns>The same words apart: <c>bore radius</c>.</returns>

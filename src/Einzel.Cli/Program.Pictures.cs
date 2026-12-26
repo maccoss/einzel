@@ -274,7 +274,7 @@ public static partial class Program
             Console.Error.WriteLine(
                 "       [--camera az,el,x,y,z,half-width,half-height]");
             Console.Error.WriteLine(
-                $"       [--width-px N] [--height-px N] [--see-through] [--through-metal] {(film is null ? "[--ions-at-us t] " : string.Empty)}[--hide <electrode>]...");
+                $"       [--width-px N] [--height-px N] [--see-through] [--through-metal] [--color-ions energy|mz|fate] {(film is null ? "[--ions-at-us t] " : string.Empty)}[--hide <electrode>]...");
             Console.Error.WriteLine(
                 "       [--cut xy|xz|yz [--offset-mm d] [--cut-tilt a,b] [--cut-keeps positive|negative] [--cut-lines positive|negative] [--cut-color potential|field]]");
             Console.Error.WriteLine(
@@ -297,7 +297,8 @@ public static partial class Program
             || !TryNumberFlag(options, "offset-mm", "a number of millimeters", out var cutOffset)
             || !TryChoiceFlag(options, "cut-keeps", ["positive", "negative"], out var keeps, exact: true)
             || !TryChoiceFlag(options, "cut-color", ["potential", "field"], out var colored, exact: true)
-            || !TryChoiceFlag(options, "cut-lines", ["positive", "negative"], out var lines, exact: true))
+            || !TryChoiceFlag(options, "cut-lines", ["positive", "negative"], out var lines, exact: true)
+            || !TryChoiceFlag(options, "color-ions", FlightColors.Spellings, out var ions, exact: true))
         {
             return (int)ExitCode.ValidationFailure;
         }
@@ -402,7 +403,8 @@ public static partial class Program
             cutTilt: tilt,
             throughMetal: options.Has("through-metal"),
             ionsAtUs: ionsAt,
-            film: film);
+            film: film,
+            coloredBy: ions is null ? FlightColoring.Energy : (FlightColoring)FlightColors.Spellings.ToList().IndexOf(ions));
 
         if (options.Has("json"))
         {
@@ -416,6 +418,12 @@ public static partial class Program
             + (outcome.Camera is null ? $"{outcome.View} view" : "from the camera given")
             + (outcome.SeeThrough ? ", conductors translucent" : string.Empty)
             + (outcome.FlightsThroughMetal ? ", flights behind metal drawn pale" : string.Empty)
+            + (outcome.IonsColoredBy switch
+            {
+                "mz" => ", ions colored by m/z, " + string.Join(", ", outcome.IonColors.Select(entry => $"{entry.Label} {entry.Color}")),
+                "fate" => ", ions colored by how each flight ended",
+                _ => string.Empty,
+            })
             + $"; {outcome.Electrodes} electrodes, {outcome.FieldLevels} equipotential levels, "
             + $"{outcome.Trajectories} trajectories, {outcome.DensityShells} density contours"
             + (outcome.ScaleMm is { } arm

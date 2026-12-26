@@ -172,7 +172,9 @@ public static class ViewportPicture
     /// <remarks>
     /// One color and not the flight's own. The energy ramp is dark, chosen against a white
     /// ground, and disappears on dark metal; and a line that is not where it looks to be has
-    /// to look different from one that is.
+    /// to look different from one that is. Flights colored by which ion they are or how they
+    /// ended are drawn in <see cref="FlightColors.BehindMetal"/> instead: an instrument is metal
+    /// round a beam, so one color here would leave most of a picture saying nothing of either.
     /// </remarks>
     public static readonly (double R, double G, double B) ThroughMetal = (1.0, 0.95, 0.55);
 
@@ -320,6 +322,7 @@ public static class ViewportPicture
     /// a box is drawn round it, so its own colors - which stand for its potential - are not changed.
     /// </param>
     /// <param name="throughMetal">Whether to draw the part of a flight that metal hides, as a pale line over the metal.</param>
+    /// <param name="coloredBy">What the flights are colored by.</param>
     /// <returns>
     /// The field, the paths, the marks, the rims of open ends, the box round the selected electrode,
     /// the cutting plane, the conductors and the density, as layers.
@@ -349,7 +352,8 @@ public static class ViewportPicture
         IReadOnlySet<string>? hidden = null,
         ViewportCut? cut = null,
         ElectrodeHolding? selected = null,
-        bool throughMetal = false)
+        bool throughMetal = false,
+        FlightColoring coloredBy = FlightColoring.Energy)
     {
         ArgumentNullException.ThrowIfNull(outcome);
 
@@ -357,7 +361,7 @@ public static class ViewportPicture
         var knee = outcome.PotentialKneeVolts;
         var span = cut is null ? 0.0 : CutSpan(outcome, cut);
         var rims = Rims(outcome, hidden, selected);
-        IReadOnlyList<PictureLine> paths = Paths(outcome);
+        IReadOnlyList<PictureLine> paths = Paths(outcome, coloredBy);
         var ends = EndMarks(outcome);
 
         // The flights, and the source and plane marks with them, in front of the plane they run along.
@@ -390,9 +394,19 @@ public static class ViewportPicture
         // metal and by nothing else: listed after the flights, one flight passing behind another
         // would be drawn as though metal were in the way. Metal that is seen through writes no
         // depth and so hides nothing, and this layer then draws nothing.
-        var (r, g, b) = ThroughMetal;
         var behind = new PictureLayer(
-            "through", [], [.. paths.Select(l => new PictureLine(l.PointsMm, r, g, b))], 1.0, WritesDepth: false) { Behind = true };
+            "through",
+            [],
+            [
+                .. paths.Select(l =>
+                {
+                    var (r, g, b) = FlightColors.BehindMetal((l.R, l.G, l.B), coloredBy);
+
+                    return new PictureLine(l.PointsMm, r, g, b);
+                }),
+            ],
+            1.0,
+            WritesDepth: false) { Behind = true };
 
         return InDrawOrder([outlines, metal, behind, plane, field, flights, marks, box, density]);
     }
@@ -469,6 +483,7 @@ public static class ViewportPicture
     /// <summary>The scales the colors in this picture mean, each one that means something.</summary>
     /// <param name="outcome">The bundle the picture is composed from.</param>
     /// <param name="cut">The plane it is cut open on, or null.</param>
+    /// <param name="coloredBy">What the flights are colored by; only energy is a scale, and <see cref="FlightColors.Key"/> has the key to mass-to-charge.</param>
     /// <returns>
     /// Energy where there are trajectories, then the potential scales, in drawing order;
     /// empty for a picture whose layers carry no quantity, such as bare geometry at ground.
@@ -493,7 +508,8 @@ public static class ViewportPicture
     /// question about the picture and is recorded in <c>docs/shell.md</c>.
     /// </para>
     /// </remarks>
-    public static IReadOnlyList<ColorScale> Scales(ViewportOutcome? outcome, ViewportCut? cut = null)
+    public static IReadOnlyList<ColorScale> Scales(
+        ViewportOutcome? outcome, ViewportCut? cut = null, FlightColoring coloredBy = FlightColoring.Energy)
     {
         // No picture, no scales: what a window shows when it has cleared its viewport or has
         // not drawn one yet. Decided here so it is not a second rule in code-behind.
@@ -504,7 +520,7 @@ public static class ViewportPicture
 
         var scales = new List<ColorScale>(3);
 
-        if (outcome.Trajectories.Count > 0 && outcome.LowestEnergyEv is not null)
+        if (coloredBy == FlightColoring.Energy && outcome.Trajectories.Count > 0 && outcome.LowestEnergyEv is not null)
         {
             var (low, high) = EnergyEnds(outcome);
 
@@ -705,18 +721,23 @@ public static class ViewportPicture
             return new PictureLine(flat, r, g, b);
         }
 
-        // The source: a cross along the three axes, and an arrow the way the nominal ion leaves.
-        var s = (X: ends.SourceMm[0], Y: ends.SourceMm[1], Z: ends.SourceMm[2]);
-
-        lines.Add(Line((s.X - span, s.Y, s.Z), (s.X + span, s.Y, s.Z)));
-        lines.Add(Line((s.X, s.Y - span, s.Z), (s.X, s.Y + span, s.Z)));
-        lines.Add(Line((s.X, s.Y, s.Z - span), (s.X, s.Y, s.Z + span)));
-
-        var d = (X: ends.LaunchDirection[0], Y: ends.LaunchDirection[1], Z: ends.LaunchDirection[2]);
-        var length = Math.Sqrt((d.X * d.X) + (d.Y * d.Y) + (d.Z * d.Z));
-
-        if (length > 0.0)
+        // A source: a cross along the three axes, and an arrow the way the nominal ion leaves.
+        void Source(IReadOnlyList<double> pointMm, IReadOnlyList<double> direction)
         {
+            var s = (X: pointMm[0], Y: pointMm[1], Z: pointMm[2]);
+
+            lines.Add(Line((s.X - span, s.Y, s.Z), (s.X + span, s.Y, s.Z)));
+            lines.Add(Line((s.X, s.Y - span, s.Z), (s.X, s.Y + span, s.Z)));
+            lines.Add(Line((s.X, s.Y, s.Z - span), (s.X, s.Y, s.Z + span)));
+
+            var d = (X: direction[0], Y: direction[1], Z: direction[2]);
+            var length = Math.Sqrt((d.X * d.X) + (d.Y * d.Y) + (d.Z * d.Z));
+
+            if (length <= 0.0)
+            {
+                return;
+            }
+
             d = (d.X / length, d.Y / length, d.Z / length);
 
             var (au, av) = Across(d);
@@ -734,6 +755,13 @@ public static class ViewportPicture
                 (neck.X + (barb * av.X), neck.Y + (barb * av.Y), neck.Z + (barb * av.Z)),
                 tip,
                 (neck.X - (barb * av.X), neck.Y - (barb * av.Y), neck.Z - (barb * av.Z))));
+        }
+
+        Source(ends.SourceMm, ends.LaunchDirection);
+
+        foreach (var source in ends.FurtherSources)
+        {
+            Source(source.PointMm, source.Direction);
         }
 
         void Plane(IReadOnlyList<double> pointMm, IReadOnlyList<double> normal, double? radiusMm)
@@ -790,10 +818,14 @@ public static class ViewportPicture
     public static readonly (double R, double G, double B) Arrived = (0.10, 0.52, 0.22);
 
     /// <summary>The color of the mark where a flight ended on something that does not count it.</summary>
-    public static readonly (double R, double G, double B) Lost = (0.80, 0.11, 0.11);
+    /// <remarks>
+    /// Darker than the green: a red as light as it is the same color to a reader who does not tell red from
+    /// green, about one man in twelve, and whole flights are drawn in these.
+    /// </remarks>
+    public static readonly (double R, double G, double B) Lost = (0.60, 0.04, 0.07);
 
     /// <summary>The color of the mark where the integrator stopped a flight first.</summary>
-    public static readonly (double R, double G, double B) Unfinished = (0.84, 0.52, 0.02);
+    public static readonly (double R, double G, double B) Unfinished = (0.84, 0.62, 0.02);
 
     /// <summary>A stop mark's arm, in pixels, for a picture of this size.</summary>
     /// <param name="widthPx">The picture's width, in pixels.</param>
@@ -872,12 +904,7 @@ public static class ViewportPicture
                 continue;
             }
 
-            var (r, g, b) = path.End switch
-            {
-                PathEnd.Arrived => Arrived,
-                PathEnd.Lost => Lost,
-                _ => Unfinished,
-            };
+            var (r, g, b) = FlightColors.OfEnd(path.End);
 
             var (x, y, z) = (path.PointsMm[^1][0], path.PointsMm[^1][1], path.PointsMm[^1][2]);
 
@@ -943,8 +970,9 @@ public static class ViewportPicture
         return (u, v);
     }
 
-    private static List<PictureLine> Paths(ViewportOutcome outcome)
+    private static List<PictureLine> Paths(ViewportOutcome outcome, FlightColoring coloredBy = FlightColoring.Energy)
     {
+        var colors = FlightColors.Of(outcome, coloredBy);
         var (low, high) = EnergyEnds(outcome);
 
         // A degenerate range gives a half, not a division: a monoenergetic beam in a
@@ -954,8 +982,10 @@ public static class ViewportPicture
 
         var lines = new List<PictureLine>();
 
-        foreach (var path in outcome.Trajectories)
+        for (var k = 0; k < outcome.Trajectories.Count; k++)
         {
+            var path = outcome.Trajectories[k];
+
             if (path.PointsMm.Count < 2)
             {
                 continue;
@@ -963,7 +993,7 @@ public static class ViewportPicture
 
             var mean = path.MeanEnergyEv ?? (path.EnergyEv.Count > 0 ? path.EnergyEv.Average() : low);
             var fraction = width > 0.0 ? Math.Clamp((mean - low) / width, 0.0, 1.0) : 0.5;
-            var (r, g, b) = ColorRamp.At(fraction);
+            var (r, g, b) = colors is null ? ColorRamp.At(fraction) : colors[k];
 
             var flat = new double[3 * path.PointsMm.Count];
 
