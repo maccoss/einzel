@@ -102,6 +102,22 @@ public static class PreviewCommand
         }
 
         var model = validation.Model!;
+
+        // A preview is the run told to stop trying so hard, not another description of the ions. A
+        // density has no flight time, and one ion flown instead would be given one that looks like a run's.
+        if (model.Modes.Contains("diffusion"))
+        {
+            throw new Core.Errors.EinzelException(new Core.Errors.EinzelError
+            {
+                Code = Core.Errors.ErrorCodes.RegimeInvalid,
+                Path = "/transport/mode",
+                Constraint = "a preview flies one ion and reports its flight time, and this model computes a "
+                    + "density, which has none",
+                Suggestion = "look at the density with 'einzel render still', or run the model for its "
+                    + "transit times. 'einzel compare' flies ions through the same gas beside the density",
+            });
+        }
+
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
 
         var (field, fieldWarnings) = FieldAssembly.BuildReported(model);

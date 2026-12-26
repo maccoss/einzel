@@ -235,7 +235,8 @@ public static class StillCommand
         var hash = ModelHash.Of(text);
         var hidden = Hidden(text, absolute, hide ?? []);
 
-        var outcome = ViewportCommand.Execute(absolute);
+        // From the text the hash is of, so that a picture is never stamped with another model's.
+        var outcome = ViewportCommand.ExecuteText(absolute, text);
         var opened = cut is null ? null : CuttingPlane.Make(outcome, cut, cutOffsetMm, cutByStrength, cutTilt);
         var framing = camera is not null
             ? Framing.Showing(camera, outcome)

@@ -193,7 +193,7 @@ internal static class SequencedMixtureRun
             foreach (var shot in result.Snapshots)
             {
                 snapshots.Add(new DensitySnapshot(
-                    started + shot.RequestedSeconds, started + shot.AtSeconds, Sum(shot.Densities, grid)));
+                    started + shot.RequestedSeconds, started + shot.AtSeconds, DiffusionRun.Summed(shot.Densities)));
             }
 
             // An instant at the very end of the phase is served by what the phase ended with,
@@ -208,7 +208,7 @@ internal static class SequencedMixtureRun
                     snapshots.Add(new DensitySnapshot(
                         started + at,
                         started + result.ElapsedSeconds,
-                        Sum([.. result.Species.Select(member => member.Density)], grid)));
+                        DiffusionRun.Summed([.. result.Species.Select(member => member.Density)])));
                 }
             }
 
@@ -333,7 +333,7 @@ internal static class SequencedMixtureRun
             }
         }
 
-        var total = Sum(densities, grid);
+        var total = DiffusionRun.Summed(densities);
 
         var lostTotal = new Dictionary<string, double>(StringComparer.Ordinal);
 
@@ -375,24 +375,5 @@ internal static class SequencedMixtureRun
             PhasesDeclared = model.Phases.Count,
             Species = species_,
         };
-    }
-
-    /// <summary>The populations' densities added together: where any ion is, whichever it is.</summary>
-    private static DensityField Sum(IReadOnlyList<DensityField> densities, Einzel.Fields.Solved.Grid2D grid)
-    {
-        var total = densities[0].Clone();
-
-        for (var s = 1; s < densities.Count; s++)
-        {
-            for (var j = 0; j < grid.CountY; j++)
-            {
-                for (var k = 0; k < grid.CountX; k++)
-                {
-                    total[k, j] += densities[s][k, j];
-                }
-            }
-        }
-
-        return total;
     }
 }

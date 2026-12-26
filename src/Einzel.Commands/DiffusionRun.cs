@@ -104,6 +104,21 @@ public static class DiffusionRun
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(field);
 
+        // The single ion a mixture reads as is nobody's: the first population's mass, with a mobility
+        // derived from the gas because the declared ones are each species' own.
+        if (model.IsMixture)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/species",
+                Constraint = $"this steps one ion population and the model declares {model.Species.Count}, "
+                    + "so what it gave would be the density of an ion that is none of them",
+                Suggestion = "run the model with 'einzel run', which steps every population, or give "
+                    + "this a copy that declares one ion",
+            });
+        }
+
         var species = IonSpecies.FromModel(model);
 
         // No guard here for an unresolved imported field: BackgroundGas.FromModel
@@ -234,6 +249,9 @@ public static class DiffusionRun
     /// Nothing it is handed reaches the solve, so a watched run and an unwatched one are
     /// bit-identical.
     /// </param>
+    /// <param name="snapshotSeconds">
+    /// Instants, ascending, at which to keep a copy of every population's density; null for none.
+    /// </param>
     /// </remarks>
     public static MixtureOutcome ExecuteMixture(
         CompiledModel model,
@@ -242,7 +260,8 @@ public static class DiffusionRun
         BackgroundGas? resolved = null,
         Transport.Diffusion.StepScheme scheme = Transport.Diffusion.StepScheme.Explicit,
         double stepGain = 1.0,
-        IDensityProgress? progress = null)
+        IDensityProgress? progress = null,
+        IReadOnlyList<double>? snapshotSeconds = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(field);
@@ -321,7 +340,8 @@ public static class DiffusionRun
 
         var result = MixtureDiffusion.Run(
             members, field, gas, model.MaximumFlightTimeSi, edges, absorbers,
-            scheme: chosen, stepGain: gain, selfField: selfField, progress: progress);
+            scheme: chosen, stepGain: gain, selfField: selfField, progress: progress,
+            snapshotSeconds: snapshotSeconds);
 
         if (SeedOverlapWarning(seedLoss, shapePopulation) is { } overlap)
         {
@@ -364,6 +384,65 @@ public static class DiffusionRun
             WarningSeverity.Provenance));
 
         return new MixtureOutcome(result, mobilities, grid, launched, warnings);
+    }
+
+    /// <summary>Runs a density for a picture, which has room for one: a mixture's populations are added together.</summary>
+    /// <param name="model">The validated model, with no sequence.</param>
+    /// <param name="field">The applied field.</param>
+    /// <param name="snapshotSeconds">Instants, ascending, to keep the density at.</param>
+    /// <param name="progress">Told how far the solve has got, or null.</param>
+    /// <returns>The density at each instant and at the end.</returns>
+    internal static DrawnDensity ForDrawing(
+        CompiledModel model,
+        IElectrostaticField field,
+        IReadOnlyList<double>? snapshotSeconds = null,
+        IDensityProgress? progress = null)
+    {
+        if (!model.IsMixture)
+        {
+            var run = Execute(model, field, [], snapshotSeconds: snapshotSeconds, progress: progress);
+
+            return new DrawnDensity(run.Result.Snapshots, run.Result.Density, run.Result.ElapsedSeconds, run.Warnings);
+        }
+
+        var mixture = ExecuteMixture(model, field, [], progress: progress, snapshotSeconds: snapshotSeconds);
+
+        return new DrawnDensity(
+            [.. mixture.Result.Snapshots.Select(shot => new DensitySnapshot(shot.RequestedSeconds, shot.AtSeconds, Summed(shot.Densities)))],
+            Summed([.. mixture.Result.Species.Select(member => member.Density)]),
+            mixture.Result.ElapsedSeconds,
+            mixture.Warnings);
+    }
+
+    /// <summary>Says that a picture's one density is of every population together; null for a model with one.</summary>
+    internal static ValidityWarning? DrawnSummed(CompiledModel model) =>
+        !model.IsMixture
+            ? null
+            : new ValidityWarning(
+                "render.species-summed",
+                $"the density drawn is that of all {model.Species.Count} ion populations together ("
+                + string.Join(", ", model.Species.Select(member => member.Name))
+                + "): where any ion is, whichever it is. 'einzel render section' contours each apart",
+                WarningSeverity.Provenance);
+
+    /// <summary>The populations' densities added together: where any ion is, whichever it is.</summary>
+    internal static DensityField Summed(IReadOnlyList<DensityField> densities)
+    {
+        var total = densities[0].Clone();
+        var grid = total.Grid;
+
+        for (var s = 1; s < densities.Count; s++)
+        {
+            for (var j = 0; j < grid.CountY; j++)
+            {
+                for (var k = 0; k < grid.CountX; k++)
+                {
+                    total[k, j] += densities[s][k, j];
+                }
+            }
+        }
+
+        return total;
     }
 
     /// <summary>

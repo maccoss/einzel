@@ -3267,7 +3267,13 @@ on a mixture rather than throw — it runs a fifth, invented ion.
 - **`render section --at-us`.** Accepted and discarded, because the mixture stepper records no
   intermediate densities.
 
-All three are now refused or reported by name. Refusing is the right first move rather than
+All three were refused or reported by name, and **the same thing was found in three more places
+later** (2026-12-24): the window and `render still`, a film, and `einzel compare`
+each called the single-species run on a mixture and drew or compared the invented ion. The
+single-species run now refuses a mixture itself, which is where the first fix belonged: a check at
+each caller is one the next caller forgets.
+
+At the time, then, all three were refused or reported by name. Refusing is the right first move rather than
 wiring: stepping several populations through a timeline needs the sequenced path to take the
 mixture stepper, and a refusal that says what is missing is honest where a plausible
 single-population answer is not.

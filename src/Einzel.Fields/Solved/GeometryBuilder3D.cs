@@ -999,7 +999,7 @@ public static class GeometryBuilder3D
             }
         }
 
-        var (frequencies, waveforms, quadrature) = Clocks(geometry.Drives);
+        var (frequencies, waveforms, quadrature) = GeometryBuilder.Clocks(geometry.Drives);
 
         worst = worst with { Warnings = meshWarnings };
 
@@ -1165,43 +1165,6 @@ public static class GeometryBuilder3D
         return [.. solves.Select(channel => channel with { Report = channel.Report with { Warnings = warnings } })];
     }
 
-    /// <summary>
-    /// The waveform, frequency and quadrature flag of every generator, in
-    /// declaration order.
-    /// </summary>
-    /// <remarks>
-    /// A geometry with stages and no drive still switches; it just switches between
-    /// states that do not oscillate. There is then one nominal clock whose frequency
-    /// nothing uses, and one hertz keeps the step cap out of the way.
-    /// </remarks>
-    private static (List<double> Frequencies, List<Analytic.RfWaveform> Waveforms, List<bool> Quadrature)
-        Clocks(IReadOnlyList<Core.Model.CompiledDrive> drives)
-    {
-        var frequencies = new List<double>(drives.Count);
-        var waveforms = new List<Analytic.RfWaveform>(drives.Count);
-        var quadrature = new List<bool>(drives.Count);
-
-        foreach (var drive in drives)
-        {
-            frequencies.Add(drive.FrequencyHz);
-
-            waveforms.Add(drive.Waveform == Core.Model.DriveWaveform.Rectangular
-                ? new Analytic.RfWaveform.Rectangular(drive.DutyCycle)
-                : new Analytic.RfWaveform.Sinusoid());
-
-            quadrature.Add(drive.Waveform != Core.Model.DriveWaveform.Rectangular);
-        }
-
-        if (frequencies.Count == 0)
-        {
-            frequencies.Add(1.0);
-            waveforms.Add(new Analytic.RfWaveform.Sinusoid());
-            quadrature.Add(true);
-        }
-
-        return (frequencies, waveforms, quadrature);
-    }
-
     private static List<DriveChannel> Groups(Geometry3D geometry)
     {
         // Every state the electrodes pass through, a ramp's end included: a ramp from
@@ -1224,7 +1187,7 @@ public static class GeometryBuilder3D
             }
         }
 
-        var (_, _, quadrature) = Clocks(geometry.Drives);
+        var (_, _, quadrature) = GeometryBuilder.Clocks(geometry.Drives);
 
         // One state at a time, never the states flattened together: a supply's coefficients
         // are keyed by electrode name, so a flattened decomposition lets the same electrode

@@ -123,6 +123,17 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   cross-section, and wherever three printed figures fell just short of the step they named, it
   promised up to twice what asking for that size gave.
 
+- Pictures of a model with several kinds of ion and a density show those ions. The window, `render still`
+  and `render animation` had drawn one ion that was none of them, and a watched run the first alone; `render section --at-us` now draws the
+  instant asked for, and `einzel compare`, which takes one ion, says so.
+- `einzel render section` and `render animation` carry the warnings of the density run they draw, on the page
+  and in `--json`.
+- A section of a density in a field given by a formula is sized to the region the density is stepped over. It
+  had been sized from the source and the detector, and could cut the packet off.
+- `einzel preview` refuses a model that computes a density. It had flown one ion and reported its flight time.
+- No line is drawn, and no regime reported, along a path through a phase that computes a density.
+- A volume that switches voltages and has no RF is no longer reported as driven at 1 Hz.
+
 ## Performance
 
 - **Solving a volume model is 1.2 to 2.4 times as fast on a 24-core machine**, most on models with thin

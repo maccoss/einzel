@@ -75,6 +75,10 @@ public static class AnimationRenderer
     /// count for; null to build it here. Asked once, after everything that can be refused
     /// without a field has been.
     /// </param>
+    /// <param name="transportWarnings">
+    /// What the caller knows of the flight or the run being drawn, which every frame carries; see
+    /// <see cref="SectionRenderer.Render"/>.
+    /// </param>
     public static IReadOnlyList<RenderedFrame> Render(
         CompiledModel model,
         RenderSpec spec,
@@ -82,7 +86,8 @@ public static class AnimationRenderer
         IReadOnlyList<string>? provenance = null,
         IReadOnlyList<Transport.Diffusion.DensityField>? densities = null,
         Transport.Collisions.BackgroundGas? gas = null,
-        Func<SectionRenderer.FramePlan>? built = null)
+        Func<SectionRenderer.FramePlan>? built = null,
+        IReadOnlyList<ValidityWarning>? transportWarnings = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(spec);
@@ -230,7 +235,8 @@ public static class AnimationRenderer
                 // may declare several ion populations, and an animation of a mixture is a
                 // separate question from drawing one.
                 densities is null ? null : [densities[frame.Index]],
-                plan);
+                plan,
+                transportWarnings: transportWarnings);
 
             rendered.Add(new RenderedFrame(
                 frame,

@@ -280,6 +280,7 @@ public static class WarningWords
         ["render.plane-misses-conductors"] = new("The plane drawn does not cut any electrode.", "Move it to where the metal is."),
         ["render.plateau-disagrees"] = new("Inside an electrode the fields add up to something other than its voltage, because two of them overlap there."),
         ["render.sequence-truncated"] = new("Only the first part of the run is drawn.", "Press Watch run to see all of it."),
+        ["render.species-summed"] = new("All the kinds of ion are drawn together, as one density."),
         ["render.surface-flat"] = new("The voltage hardly changes over this plane, so it is drawn flat.", "Move the plane to where the field is."),
 
         // Probing.

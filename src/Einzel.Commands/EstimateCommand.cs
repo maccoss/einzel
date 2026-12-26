@@ -1114,22 +1114,6 @@ public static class EstimateCommand
             });
         }
 
-        // And a mixture with no timeline records none either: its run takes no instants to
-        // record at, so an estimate billing them would bill copies nothing makes. One walked
-        // through a timeline does record them (`SequencedMixtureRun`), and is billed for them.
-        if (snapshots > 0 && model.IsMixture && !model.NeedsSequencedTransport)
-        {
-            throw new Core.Errors.EinzelException(new Core.Errors.EinzelError
-            {
-                Code = Core.Errors.ErrorCodes.SchemaInvalid,
-                Path = Einzel.Core.Errors.FlagPath.Of("snapshots"),
-                Constraint = string.Create(
-                    Inv,
-                    $"a run of {model.Species.Count} species with no timeline records its densities at no instant, so {snapshots} recorded instant(s) cannot apply"),
-                Suggestion = "leave out --snapshots: without a sequence a mixture's densities are reported only as they end",
-            });
-        }
-
         var elements = new List<ElementEstimate>();
         var seconds = 0.0;
 

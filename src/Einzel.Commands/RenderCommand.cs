@@ -1,6 +1,7 @@
 using System.Globalization;
 using Einzel.Core.Errors;
 using Einzel.Core.Model;
+using Einzel.Core.Results;
 using Einzel.Io;
 using Einzel.Project;
 using Einzel.Render;
@@ -189,6 +190,9 @@ public static class RenderCommand
         // stamped on the page (GRD-12) and returned in --json.
         List<Transport.Diffusion.DensityField>? densities = null;
 
+        // What the run behind the density had to say, which taints the picture as it would the number (GRD-2).
+        List<ValidityWarning> runWarnings = [];
+
         // Not gated on spec.Trajectory. That toggle means "fly the ion and draw its
         // path", and a diffusive model has no path to draw by definition - so
         // conflating the two made --no-trajectory silently suppress the one output
@@ -203,7 +207,8 @@ public static class RenderCommand
         {
             try
             {
-                var (built, fieldWarnings) = (handed.Value.Field, handed.Value.Warnings);
+                // Its own warnings reach the figure with the plan, so the run is handed none to repeat.
+                var built = handed.Value.Field;
 
                 // A mixture is stepped by its own path, and asking the single-species one
                 // for it does not fail - it runs the FIRST population's mass against a
@@ -219,23 +224,33 @@ public static class RenderCommand
                 // A mixture with no timeline. One with a timeline is run through it, below.
                 if (validation.Model!.IsMixture && !validation.Model!.NeedsSequencedTransport)
                 {
-                    var mixture = DiffusionRun.ExecuteMixture(validation.Model!, built, fieldWarnings);
+                    var mixture = DiffusionRun.ExecuteMixture(
+                        validation.Model!, built, [], progress: watcher,
+                        snapshotSeconds: spec.AtSeconds > 0.0 ? [spec.AtSeconds] : null);
 
-                    densities = [.. mixture.Result.Species.Select(member => member.Density)];
+                    runWarnings.AddRange(mixture.Warnings);
+
+                    var asked = mixture.Result.Snapshots.Count > 0 ? mixture.Result.Snapshots[0] : null;
+
+                    densities = asked is not null
+                        ? [.. asked.Densities]
+                        : [.. mixture.Result.Species.Select(member => member.Density)];
 
                     provenance.Add(
                         $"{mixture.Result.Species.Count} ion populations, contoured on one ladder: "
                         + string.Join(", ", mixture.Result.Species.Select(member => member.Name)));
 
-                    // Said rather than dropped. The mixture stepper takes no snapshot list, so
-                    // there is no instant to draw at - and a figure that quietly showed the end
-                    // state for a caller who asked for 500 us is the same silent discard this
-                    // flag already had fixed once for `--vtu`.
-                    if (spec.AtSeconds > 0.0)
+                    if (asked is not null)
                     {
                         provenance.Add(
-                            $"asked for t = {spec.AtSeconds * 1e6:G6} us and drew the END of the run: "
-                            + "the mixture stepper records no intermediate densities in this build");
+                            $"density at t = {asked.AtSeconds * 1e6:G6} us, "
+                            + $"asked for {spec.AtSeconds * 1e6:G6} us");
+                    }
+                    else if (spec.AtSeconds > 0.0)
+                    {
+                        provenance.Add(
+                            $"the run ended before t = {spec.AtSeconds * 1e6:G6} us, so the densities "
+                            + "drawn are the ones it finished with");
                     }
                 }
                 else if (validation.Model!.NeedsSequencedTransport)
@@ -286,9 +301,11 @@ public static class RenderCommand
                             + "the density drawn is the one the run finished with");
                     }
 
-                    foreach (var warning in sequenced.Warnings)
+                    runWarnings.AddRange(sequenced.Warnings);
+
+                    if (shot is not null && DiffusionRun.DrawnSummed(validation.Model!) is { } together)
                     {
-                        provenance.Add($"{warning.Severity}: {warning.Code}: {warning.Message}");
+                        runWarnings.Add(together);
                     }
                 }
                 else
@@ -303,11 +320,13 @@ public static class RenderCommand
                         ? DiffusionRun.Execute(
                             validation.Model!,
                             built,
-                            fieldWarnings,
+                            [],
                             snapshotSeconds: [spec.AtSeconds],
                             progress: watcher)
                         : DiffusionRun.Execute(
-                            validation.Model!, built, fieldWarnings, progress: watcher);
+                            validation.Model!, built, [], progress: watcher);
+
+                    runWarnings.AddRange(outcome.Warnings);
 
                     if (spec.AtSeconds > 0.0 && outcome.Result.Snapshots.Count == 0)
                     {
@@ -347,7 +366,7 @@ public static class RenderCommand
         var figure = SectionRenderer.Render(
             validation.Model!, spec, provenance, densities, Plan(handed.Value),
             gas: renderGas,
-            transportWarnings: DeclaredFlight.RegimeWarnings(validation.Model!, renderGas));
+            transportWarnings: Said(DeclaredFlight.RegimeWarnings(validation.Model!, renderGas), runWarnings));
 
         if (!dryRun)
         {
@@ -495,6 +514,7 @@ public static class RenderCommand
         // already does it - so the frames' instants become the run's snapshot list and
         // one run supplies the whole animation.
         IReadOnlyList<Transport.Diffusion.DensityField>? densities = null;
+        List<ValidityWarning> runWarnings = [];
 
         if (validation.Model!.Modes.Contains("diffusion"))
         {
@@ -502,7 +522,7 @@ public static class RenderCommand
                 .Select(f => f.SimulatedSeconds)
                 .ToList();
 
-            var (built, fieldWarnings) = (handed.Value.Field, handed.Value.Warnings);
+            var built = handed.Value.Field;
 
             // Through the timeline where there is one. A film of a parking packet being
             // released is the whole reason to animate this device, and the ramp that
@@ -515,18 +535,32 @@ public static class RenderCommand
             // 128 ms ramp is most of a working day.
             var watcher = Watch(progress);
 
-            var frameDensities = validation.Model!.NeedsSequencedTransport
-                ? SequencedRun.Execute(
-                        validation.Model!,
-                        built,
-                        DeclaredFlight.GasFor(validation.Model!),
-                        watcher,
-                        snapshotSeconds: instants)
-                    .Snapshots
-                : DiffusionRun.Execute(
-                        validation.Model!, built, fieldWarnings,
-                        snapshotSeconds: instants, progress: watcher)
-                    .Result.Snapshots;
+            IReadOnlyList<Transport.Diffusion.DensitySnapshot> frameDensities;
+
+            if (validation.Model!.NeedsSequencedTransport)
+            {
+                var sequenced = SequencedRun.Execute(
+                    validation.Model!,
+                    built,
+                    DeclaredFlight.GasFor(validation.Model!),
+                    watcher,
+                    snapshotSeconds: instants);
+
+                frameDensities = sequenced.Snapshots;
+                runWarnings.AddRange(sequenced.Warnings);
+            }
+            else
+            {
+                var stepped = DiffusionRun.ForDrawing(validation.Model!, built, instants, watcher);
+
+                frameDensities = stepped.Snapshots;
+                runWarnings.AddRange(stepped.Warnings);
+            }
+
+            if (DiffusionRun.DrawnSummed(validation.Model!) is { } together)
+            {
+                runWarnings.Add(together);
+            }
 
             if (frameDensities.Count < instants.Count)
             {
@@ -557,15 +591,11 @@ public static class RenderCommand
 
         var animationGas = DeclaredFlight.GasFor(validation.Model!);
 
-        foreach (var warning in DeclaredFlight.RegimeWarnings(validation.Model!, animationGas))
-        {
-            provenance.Add($"{warning.Severity}: {warning.Code}: {warning.Message}");
-        }
-
         var frames = AnimationRenderer.Render(
             validation.Model!, spec, animation, provenance, densities,
             gas: animationGas,
-            built: () => Plan(handed.Value));
+            built: () => Plan(handed.Value),
+            transportWarnings: Said(DeclaredFlight.RegimeWarnings(validation.Model!, animationGas), runWarnings));
 
         var artifacts = new List<string>(frames.Count + 1);
 
@@ -660,6 +690,11 @@ public static class RenderCommand
             })],
         };
     }
+
+    /// <summary>What the regime and the run behind a figure say, each thing once.</summary>
+    private static IReadOnlyList<ValidityWarning> Said(
+        IReadOnlyList<ValidityWarning> regime, IReadOnlyList<ValidityWarning> run) =>
+        [.. regime.Concat(run).DistinctBy(warning => (warning.Code, warning.Message))];
 
     /// <summary>Reads a render spec from a file.</summary>
     /// <param name="specPath">Path to the spec.</param>

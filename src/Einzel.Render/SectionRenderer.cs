@@ -261,10 +261,11 @@ public static class SectionRenderer
         // and back - so an extent taken from the source and the detector alone put the
         // turning point 105 meters off a 160 mm page. It is one flight either way: this
         // is the same scout the trajectory drawing needed.
-        var mode = Transport.TransportModes.All.FirstOrDefault(
-            m => string.Equals(m.Name, model.TransportMode, StringComparison.OrdinalIgnoreCase));
+        // Asked of every mode the run uses, not of the one the model declares: a trajectory model
+        // whose sequence enters a diffusive phase computes no path through it either.
+        var density = DensityMode(model);
 
-        var drawable = mode?.ProducesTrajectories ?? true;
+        var drawable = density is null;
 
         IReadOnlyList<TrajectorySample>? flown = null;
 
@@ -493,7 +494,9 @@ public static class SectionRenderer
                 .. warnings,
                 new ValidityWarning(
                     "render.no-trajectories",
-                    $"this model declares '{model.TransportMode}' transport, which computes a "
+                    (string.Equals(density!.Name, model.TransportMode, StringComparison.OrdinalIgnoreCase)
+                        ? $"this model declares '{density.Name}' transport, which computes a "
+                        : $"a phase of this model's sequence uses '{density.Name}' transport, which computes a ")
                     + "density rather than trajectories, so none were drawn. RND-8 forbids drawing "
                     + "lines through a diffusive region: they would depict something the model "
                     + "never produced"
@@ -581,6 +584,10 @@ public static class SectionRenderer
             : new SectionPlane(Vec3.Zero, new Vec3(0.0, 1.0, 0.0), new Vec3(0.0, 0.0, 1.0));
     }
 
+    /// <summary>The mode the run steps a density in, of all it uses; null where every one flies ions.</summary>
+    private static Transport.ITransportMode? DensityMode(CompiledModel model) =>
+        Transport.TransportModes.All.FirstOrDefault(m => !m.ProducesTrajectories && model.Modes.Contains(m.Name));
+
     private static (double MinU, double MinV, double MaxU, double MaxV) Extent(
         CompiledModel model, SectionPlane plane, IReadOnlyList<TrajectorySample>? flown)
     {
@@ -645,6 +652,14 @@ public static class SectionRenderer
         {
             Include(model.SourcePosition);
             Include(model.DetectorPoint);
+
+            // A density has no flight to say how far it went. It is stepped over a declared region,
+            // the whole of which it may come to fill.
+            if (model.DensityGrid is { } region && DensityMode(model) is not null)
+            {
+                Include(new Vec3(region.MinX, region.MinY, 0.0));
+                Include(new Vec3(region.MaxX, region.MaxY, 0.0));
+            }
 
             if (flown is not null)
             {
