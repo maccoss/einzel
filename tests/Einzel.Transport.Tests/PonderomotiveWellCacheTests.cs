@@ -283,11 +283,11 @@ public sealed class PonderomotiveWellCacheTests(ITestOutputHelper output)
             + $"wall clock {referenceWatch.Elapsed.TotalMilliseconds
                 / cachedWatch.Elapsed.TotalMilliseconds:F2}x on an analytic drive");
 
-        // The reference pays two passes over the field at each of seven points per node
+        // The reference pays a cycle of the field at each of seven points per node
         // per assembly. The cache pays once; equality of the immutable RF definition
         // replaces spatial probes, which could miss a changing localized drive.
-        Assert.Equal(2 * 7 * 16 * nodes * reference.Assemblies, referenceCounter.Fields);
-        Assert.Equal(2 * 7 * 16 * nodes, cachedCounter.Fields);
+        Assert.Equal(7 * 16 * nodes * reference.Assemblies, referenceCounter.Fields);
+        Assert.Equal(7 * 16 * nodes, cachedCounter.Fields);
 
         // And neither saves a single potential evaluation, which is the half of the
         // inference that prompted this that was wrong: the direct term is the cycle mean

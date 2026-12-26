@@ -242,6 +242,9 @@ public static class TestCommand
 
         var assertions = new List<Assertion>(test.Expect.Count);
 
+        // Every expectation of a test is of the one model.
+        using var once = Fields.FieldAssembly.ShareWithin();
+
         foreach (var expectation in test.Expect)
         {
             assertions.Add(Check(model, expectation));

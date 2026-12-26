@@ -10616,3 +10616,18 @@ Two findings from Stage 1 that bear on the spec:
   to the density's own grid too, as the viewport is.
 
   `DrawnRunTests` (eleven), `StagedWithoutDrive3DTests`. The double read has no test: it needs an edit between two lines.
+
+- **The same answers for less work, in three places.** Each does what it did, in the same order of operations, so every number is the same bits.
+
+  **A list of figures solves the field once.** `einzel results`, the window's Results pane, `einzel test` and an objective extension ask several figures of one
+  model, and each figure assembled the field for itself: eight of the 24 do, whether or not they then have anything to say. `FieldAssembly.ShareWithin`
+  hands the one field to all of them. Unlike a window's redraw, which adds up held solutions and says `field.reused`, this is the same field and there is nothing
+  to say. All 24 figures, on a machine busy with other work: `stellar-ion-trap` 17.7 s to 7.2, `segmented-quadrupole` 8.1 to 4.2, `einzel-lens` 1.5 to 0.6, the
+  serialized answers identical.
+
+  **The RF well read the field twice at every sample of the cycle**, once for the mean and once for what is left after it. It keeps the first.
+
+  **A gradient in a volume worked its rows out three times**, once for each component, where two of the three share them, and every node of a stencil was checked
+  against all six faces of the grid.
+
+  `SharedFieldTests`, `WellReadsOnceTests`, `TricubicRowsTests`.

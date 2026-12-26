@@ -491,6 +491,9 @@ public static class ResultsCommand
         // made while one figure is measured ends the loop before the next is begun.
         var all = FiguresOfMerit.All;
 
+        // Eight of them build the field, and it is one field.
+        using var once = Fields.FieldAssembly.ShareWithin();
+
         for (var i = 0; i < all.Count; i++)
         {
             var figure = all[i];
