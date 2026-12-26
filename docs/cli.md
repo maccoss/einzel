@@ -211,7 +211,9 @@ something round has no end that goes with a `radius`; where the metal grows past
 
 A disk, a sphere and a cylinder have one face round them, `radius`, and a cylinder and a prism have their two
 ends. A polygon, a swept shape, a printed board, a CAD part and a box that is tilted have no face that goes by itself: their size is in
-their own settings. One that would leave nothing of the electrode, or only what a hole has taken, is not written.
+their own settings. One that would leave nothing of the electrode, or only what a hole has taken, is not written, and neither is
+one that would make a bore less than nothing: 4 mm larger at `low-y` closes a bore of 4 mm in radius, and 6 mm is refused. A ring that
+reaches the axis has no bore, so it has no `low-y`.
 
 A setting a sequence phase sets is counted as used elsewhere. Holes cut out of an electrode go with
 it. A repeated electrode is one declaration, so its copies go together, and one copy's name

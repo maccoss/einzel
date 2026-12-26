@@ -351,7 +351,7 @@ public static partial class ElectrodeCommand
                 {
                     Repeated = electrode["repeat"] is not null,
                     Radial = Rings(solve),
-                    Faces = [.. FacesOf(solve, electrode, volume)],
+                    Faces = [.. FacesOf(solve, electrode, volume, parts.Count > 0 && !parts.Any(p => p.Low[1] > AxisMm))],
                     Parts = parts,
                     Solved = model is null ? null : BoxOf(model, element),
                     MirrorXMm = 1e3 * (model?.Fields[element].Solve?.ReflectAboutX ?? model?.Fields[element].Solve3D?.ReflectAboutX),
@@ -663,7 +663,7 @@ public static partial class ElectrodeCommand
 
                 foreach (var (quantity, _, _) in written)
                 {
-                    quantity["expression"] = $"({(string)quantity["expression"]!}) + {setting}";
+                    quantity["expression"] = With((string)quantity["expression"]!, 1, setting);
                 }
 
                 _changed.Add($"new setting {setting}, added to the formulas that place {target.Name}");
@@ -979,6 +979,7 @@ public static partial class ElectrodeCommand
             var repeated = target.Electrode["repeat"] is not null;
             var notes = new List<string>();
             var errors = after.Errors;
+            var refused = false;
             var parts = after.Model is { } model && action != "remove" ? PartsOf(model, target.Element, target.Name, repeated) : [];
             var copies = Math.Max(1, action == "remove" && _before.Model is { } was
                 ? PartsOf(was, target.Element, target.Name, repeated).Count
@@ -996,9 +997,11 @@ public static partial class ElectrodeCommand
                     .DefaultIfEmpty(0.0).Max();
 
                 // A stop is put outside its field's box on purpose, to catch what gets past; it can
-                // be moved about out there.
-                if (parts.All(Outside) && !(stoodAt.Count > 0 && stoodAt.All(Outside)))
+                // be moved about out there. Where one stood is not known of a model that did not
+                // validate, and the note below says enough.
+                if (parts.All(Outside) && (action is not ("move" or "resize") || (stoodAt.Count > 0 && !stoodAt.All(Outside))))
                 {
+                    refused = true;
                     errors =
                     [
                         new EinzelError
@@ -1025,14 +1028,10 @@ public static partial class ElectrodeCommand
                 }
             }
 
-            // A sheet is a thing a model may declare, and one may be made wider. Nobody makes one by taking the last
-            // of an electrode away.
-            bool Gone((string Name, double[] Low, double[] High) p, int copy) => p.Low.Select((low, a) =>
-                p.High[a] - low <= 1e-9 && !(copy < stoodAt.Count && stoodAt[copy].High[a] - stoodAt[copy].Low[a] <= 1e-9)).Any(gone => gone);
-
-            if (action == "resize" && errors.Count == 0 && parts.Count > 0
-                && (parts.Select(Gone).Any(gone => gone) || Hollow(after.Model!, target.Element, target.Name, repeated)))
+            // The first is known of any model, and the second only of one that validates.
+            if (_emptied || (action == "resize" && errors.Count == 0 && parts.Count > 0 && Hollow(after.Model!, target.Element, target.Name, repeated)))
             {
+                refused = true;
                 errors =
                 [
                     new EinzelError
@@ -1056,13 +1055,23 @@ public static partial class ElectrodeCommand
                 notes.Add($"'{target.Name}' is one declaration repeated {copies} times, so all {copies} changed together");
             }
 
-            var applied = errors.Count == 0 || !_before.IsValid;
+            // What was wrong before the edit does not stop it, or a broken model could not be mended this way. What the
+            // edit itself may not do does, whatever was wrong before.
+            var applied = !refused && (errors.Count == 0 || !_before.IsValid);
 
             return (text, new ElectrodeEditOutcome(_path, action, target.Name, target.Element, copies, applied, _changed, notes, errors)
             {
                 Repeated = repeated,
             });
         }
+
+        /// <summary>A formula with a setting added to it, or taken from it where the way is less than zero.</summary>
+        /// <remarks>
+        /// A zero written by itself stands for a length, and inside a sum it is a plain number that no length can be added to.
+        /// </remarks>
+        private static string With(string formula, int way, string setting) => ExpressionEvaluator.IsZero(formula)
+            ? (way > 0 ? string.Empty : "-") + setting
+            : $"({formula}) {(way > 0 ? "+" : "-")} {setting}";
 
         private static JsonObject Formula(string expression) => new() { ["expression"] = expression };
 

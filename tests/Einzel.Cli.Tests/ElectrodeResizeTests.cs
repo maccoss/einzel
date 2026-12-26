@@ -85,7 +85,7 @@ public sealed class ElectrodeResizeTests(ITestOutputHelper output) : IDisposable
                     if (!outcome.Applied)
                     {
                         // Shipped electrodes touch, and some are thinner than this.
-                        Assert.Matches("occupy the same space|above|positive|before|larger|inverted|greater|less than", outcome.Errors[0].Constraint);
+                        Assert.Matches("occupy the same space|nothing would be left", outcome.Errors[0].Constraint);
                         refused++;
                         continue;
                     }
@@ -358,6 +358,134 @@ public sealed class ElectrodeResizeTests(ITestOutputHelper output) : IDisposable
             Assert.False(outcome.Applied);
             Assert.Contains("nothing would be left", outcome.Errors[0].Constraint, StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>
+    /// What was wrong with a model before does not let a resize that leaves nothing through, whether taking the electrode away
+    /// is what mends the model or something else is still wrong with it; a sheet in one may be made wider as anywhere.
+    /// </summary>
+    [Fact]
+    public void NothingLeftIsRefusedInAModelThatIsWrongAlreadyToo()
+    {
+        static string Other(double volts, double minX, double maxX) => "{ \"name\": \"other" + volts + "\", \"potential\": { \"value\": " + volts + ", \"unit\": \"V\" }, "
+            + Plate.Replace("\"value\": -2", "\"value\": " + minX, StringComparison.Ordinal).Replace("\"value\": 2, \"unit\": \"mm\" }, \"minY\"", "\"value\": " + maxX + ", \"unit\": \"mm\" }, \"minY\"", StringComparison.Ordinal) + " }";
+
+        // The other plate runs through the middle of this one, and with no thickness left they would only touch.
+        var overlapping = Write(Section(PlaceAndSize, Plate, Other(9, 1, 6)));
+        var still = Write(Section(PlaceAndSize, Plate, Other(9, 8, 12) + ", " + Other(7, 10, 14)));
+
+        foreach (var path in new[] { overlapping, still })
+        {
+            Assert.False(ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(path))).IsValid);
+
+            foreach (var grow in new[] { -4.0, -4.5 })
+            {
+                var gone = ElectrodeCommand.Resize(path, "rod", "high-x", grow).Outcome;
+                Assert.False(gone.Applied);
+                Assert.Contains("nothing would be left", Assert.Single(gone.Errors).Constraint, StringComparison.Ordinal);
+            }
+
+            // Part of the way is what mending it takes.
+            Assert.True(ElectrodeCommand.Resize(path, "rod", "high-x", -3.0).Outcome.Applied);
+        }
+
+        // One written inside out is mended a step at a time too.
+        var inverted = Write(Section(PlaceAndSize, Plate.Replace("\"value\": -2", "\"value\": 3", StringComparison.Ordinal)));
+        Assert.True(ElectrodeCommand.Resize(inverted, "rod", "high-x", 0.5).Outcome.Applied);
+
+        // Shrunk into its own bore, which takes it out of the way of the other.
+        var ring = Write(Section(PlaceAndSize, Plate + Slot("\"value\": -9, \"unit\": \"mm\"", "\"value\": 0, \"unit\": \"mm\"")
+            .Replace("\"value\": 4", "\"value\": 1", StringComparison.Ordinal).Replace("\"value\": 6", "\"value\": 10", StringComparison.Ordinal), Other(9, 1, 6)));
+        var hollow = ElectrodeCommand.Resize(ring, "rod", "high-x", -2.5).Outcome;
+        Assert.False(hollow.Applied);
+        Assert.Contains("nothing would be left", hollow.Errors[0].Constraint, StringComparison.Ordinal);
+
+        var sheet = Write(Section(PlaceAndSize, Plate.Replace("\"value\": -2", "\"value\": 2", StringComparison.Ordinal), Other(9, 8, 12) + ", " + Other(7, 10, 14)));
+        var wider = ElectrodeCommand.Resize(sheet, "rod", "high-y", 1.0).Outcome;
+        Assert.True(wider.Applied);
+        Assert.DoesNotContain(wider.Errors, e => e.Constraint.Contains("nothing would be left", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A bore can be closed and no more: past the axis there is no metal to add, and it was written as made. What reaches the
+    /// axis has no bore to resize.
+    /// </summary>
+    [Fact]
+    public void ABoreIsNotMadeSmallerThanNothing()
+    {
+        string Ring(string minY, string repeat = "") => Write(Section("\"bore\": { \"value\": 4, \"unit\": \"mm\" }", Plate.Replace("\"minY\": { \"value\": 2, \"unit\": \"mm\" }", "\"minY\": { " + minY + " }", StringComparison.Ordinal) + repeat)
+            .Replace("\"minX\": { \"value\": -20", "\"symmetry\": \"cylindrical\", \"minX\": { \"value\": -20", StringComparison.Ordinal)
+            .Replace("\"minY\": { \"value\": -20", "\"minY\": { \"value\": 0", StringComparison.Ordinal));
+
+        foreach (var written in new[] { "\"value\": 4, \"unit\": \"mm\"", "\"expression\": \"bore\"" })
+        {
+            var ring = Ring(written);
+            var refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.Resize(ring, "rod", "low-y", 6.0));
+
+            Assert.Equal("/args/--grow-mm", refused.Error.Path);
+            Assert.Contains("4 mm in radius", refused.Error.Constraint, StringComparison.Ordinal);
+            Assert.Contains("low-y", ElectrodeCommand.Find(ring, "rod", 0)!.Faces);
+            Assert.True(ElectrodeCommand.Resize(ring, "rod", "low-y", -1.0).Outcome.Applied);
+
+            var (closed, outcome) = ElectrodeCommand.Resize(ring, "rod", "low-y", 4.0);
+            Assert.True(outcome.Applied, string.Join("; ", outcome.Errors));
+            Assert.Equal(0.0, ElectrodeCommand.Find(Write(closed), "rod", 0)!.LowMm![1], 1e-9);
+        }
+
+        foreach (var written in new[] { "\"value\": 0, \"unit\": \"mm\"", "\"expression\": \"0\"", "\"value\": -1, \"unit\": \"mm\"" })
+        {
+            var solid = Ring(written);
+            Assert.Equal(["low-x", "high-x", "high-y"], ElectrodeCommand.Find(solid, "rod", 0)!.Faces);
+            var none = Assert.Throws<EinzelException>(() => ElectrodeCommand.Resize(solid, "rod", "low-y", -1.0));
+            Assert.Equal("/args/--face", none.Error.Path);
+            Assert.DoesNotContain("low-y", none.Error.Suggestion, StringComparison.Ordinal);
+            Assert.True(ElectrodeCommand.Resize(solid, "rod", "high-y", 1.0).Outcome.Applied);
+        }
+
+        // The narrowest of a set is the one that says how far.
+        var set = Ring("\"expression\": \"bore * (index + 1) / 2\"", ", \"repeat\": { \"count\": { \"value\": 2, \"unit\": \"1\" } }");
+        Assert.Contains("2 mm closes it", Assert.Throws<EinzelException>(() => ElectrodeCommand.Resize(set, "rod", "low-y", 3.0)).Error.Suggestion, StringComparison.Ordinal);
+
+        // A cross-section that is not turned into rings has metal below zero.
+        Assert.True(ElectrodeCommand.Resize(Write(Section(PlaceAndSize, Plate)), "rod", "low-y", 6.0).Outcome.Applied);
+    }
+
+    /// <summary>
+    /// A face written as a bare zero, which stands for a length only by itself, goes both ways and is found again; so does the
+    /// end of a hole, and an electrode placed by one is moved.
+    /// </summary>
+    [Fact]
+    public void AFaceWrittenAsZeroGoes()
+    {
+        var path = Model("ion-processor-3d");
+
+        foreach (var name in new[] { "hpTop", "hpBottom", "hpRight", "hpLeft" })
+        {
+            var before = ElectrodeCommand.List(path).Electrodes.Single(e => e.Name == name);
+
+            foreach (var grow in new[] { -0.3, 0.1 })
+            {
+                var (text, outcome) = ElectrodeCommand.Resize(path, name, "low-z", grow);
+                Assert.True(outcome.Applied, string.Join("; ", outcome.Errors));
+                Assert.Equal(before.LowMm![2] - grow, ElectrodeCommand.Find(Write(text), name, before.Element)!.LowMm![2], 1e-9);
+            }
+        }
+
+        var zero = Write(Section(PlaceAndSize, Plate.Replace("\"value\": -2, \"unit\": \"mm\"", "\"expression\": \"0\"", StringComparison.Ordinal).Replace("\"value\": 2, \"unit\": \"mm\" }, \"minY\"", "\"value\": 5, \"unit\": \"mm\" }, \"minY\"", StringComparison.Ordinal)
+            + Slot("\"expression\": \"0.0\"", "\"value\": 6, \"unit\": \"mm\"")));
+
+        foreach (var total in new[] { 1.0, 2.0 })
+        {
+            File.WriteAllText(zero, ElectrodeCommand.Resize(zero, "rod", "low-x", 1.0).Text);
+            var made = Compiled(File.ReadAllText(zero));
+
+            Assert.Equal((-total, -total, 4), (Mm(made.MinX), Mm(made.Holes[0].MinX), Settings(File.ReadAllText(zero)).Count));
+        }
+
+        var placed = Write(Section(PlaceAndSize, "\"shape\": \"disk\", \"centerX\": { \"expression\": \"0\" }, \"centerY\": { \"value\": 8, \"unit\": \"mm\" }, \"radius\": { \"value\": 2, \"unit\": \"mm\" }"));
+        var moved = ElectrodeCommand.Move(placed, "rod", [1.5, 0.0]);
+        Assert.True(moved.Outcome.Applied, string.Join("; ", moved.Outcome.Errors));
+        Assert.Equal(1.5, Mm(Compiled(moved.Text).CenterX));
     }
 
     /// <summary>
