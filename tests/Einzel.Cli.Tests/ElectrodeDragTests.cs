@@ -159,7 +159,7 @@ public sealed class ElectrodeDragTests
 
         (double Left, double Right, double Top, double Bottom) Box(double[] by)
         {
-            var lines = ElectrodeDrag.Outline(scene, null, center, declared, by, matrix, Wide, High);
+            var lines = ElectrodeDrag.Outline(scene, null, center, declared, new ElectrodeStep('x', by[0], by), matrix, Wide, High);
             var xs = lines.SelectMany(l => l.Where((_, i) => i % 2 == 0)).ToList();
             var ys = lines.SelectMany(l => l.Where((_, i) => i % 2 == 1)).ToList();
             return (xs.Min(), xs.Max(), ys.Min(), ys.Max());
@@ -186,7 +186,7 @@ public sealed class ElectrodeDragTests
         File.WriteAllText(room.Path, ElectrodeCommand.Move(room.Path, "center", [2, 0]).Text);
         var redrawn = ViewportCommand.Execute(room.Path);
         var there = ElectrodeDrag.Outline(
-            redrawn, null, ViewportElectrodes.Of(redrawn).Single(e => e.Name == "center"), declared, [0, 0, 0], matrix, Wide, High);
+            redrawn, null, ViewportElectrodes.Of(redrawn).Single(e => e.Name == "center"), declared, null, matrix, Wide, High);
         Assert.Equal(along.Left, there.SelectMany(l => l.Where((_, i) => i % 2 == 0)).Min(), 0.1);
     }
 

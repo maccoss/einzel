@@ -356,6 +356,12 @@ public sealed class ElectrodeCommandTests(ITestOutputHelper output) : IDisposabl
         Assert.Empty(outcome.Errors);
         Compiled(mended);
 
+        // Where it stood is not known, so out of the box is said and is no error: it was called one, and written all the same.
+        var (_, away) = ElectrodeCommand.Move(broken, "other", [30.0, 0.0]);
+        Assert.True(away.Applied);
+        Assert.Empty(away.Errors);
+        Assert.Contains(away.Notes, n => n.Contains("outside the box", StringComparison.Ordinal));
+
         // One step of the way there is allowed too, and says what is still wrong.
         var (_, still) = ElectrodeCommand.Move(broken, "other", [1.0, 0.0]);
         Assert.True(still.Applied);

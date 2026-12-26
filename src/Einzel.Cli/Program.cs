@@ -865,6 +865,7 @@ public static partial class Program
                 --set <name>=<value>    change one, in its own declared unit
           electrode list <model.json>   the electrodes, where each is and which way it can move
           electrode move <model.json> --name <name> --by-mm x,y[,z]
+          electrode resize <model.json> --name <name> --face <face> --grow-mm <d>
           electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]
           electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]
                 --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]

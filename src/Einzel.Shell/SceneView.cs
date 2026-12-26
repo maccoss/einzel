@@ -127,11 +127,12 @@ public sealed class SceneView : OpenGlControlBase
     }
 
     /// <summary>
-    /// The outline of the electrode being moved, where it is or would go, as lines in pixels for a
+    /// The outline of the electrode being moved, where it is or would go, as lines in pixels, and the
+    /// handles its faces are taken hold of by, for a
     /// matrix, a width and a height; null when none is. Asked by the overlay each time it draws, so
     /// it follows the camera.
     /// </summary>
-    public Func<double[], double, double, IReadOnlyList<IReadOnlyList<double>>>? Ghost
+    public Func<double[], double, double, (IReadOnlyList<IReadOnlyList<double>> Lines, IReadOnlyList<ElectrodeHandle> Handles)>? Ghost
     {
         get => _ghost;
         set
@@ -141,7 +142,7 @@ public sealed class SceneView : OpenGlControlBase
         }
     }
 
-    private Func<double[], double, double, IReadOnlyList<IReadOnlyList<double>>>? _ghost;
+    private Func<double[], double, double, (IReadOnlyList<IReadOnlyList<double>> Lines, IReadOnlyList<ElectrodeHandle> Handles)>? _ghost;
 
     /// <summary>The composed picture the viewport is drawing, layer by layer.</summary>
     /// <remarks>

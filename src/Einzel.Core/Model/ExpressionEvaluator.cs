@@ -53,6 +53,12 @@ public static class ExpressionEvaluator
         return value;
     }
 
+    /// <summary>Whether an expression is a zero written by itself, which stands for a quantity of any dimension.</summary>
+    /// <param name="expression">The expression text.</param>
+    /// <returns>False for a parameter or a sum that only comes to zero.</returns>
+    /// <remarks>Only by itself: in a sum it is a plain number, and a length cannot be added to one.</remarks>
+    public static bool IsZero(string? expression) => Components.IsLiteralZero(expression);
+
     /// <summary>The parameter names an expression refers to.</summary>
     /// <param name="expression">The expression text.</param>
     /// <returns>Every identifier that is not a known function name.</returns>

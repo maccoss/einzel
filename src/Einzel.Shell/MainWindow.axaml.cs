@@ -80,6 +80,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     /// <summary>What the drag in progress does.</summary>
     private ViewportDrag _drag;
+    private static readonly Cursor OverHandle = new(StandardCursorType.SizeAll);
 
     /// <summary>Where the drag in progress began.</summary>
     private Avalonia.Point _dragStart;
@@ -1426,7 +1427,10 @@ public sealed partial class MainWindow : Window, IDisposable
         var (clipX, clipY) = ViewportGestures.Clip(
             point.Position.X, point.Position.Y, _host.Bounds.Width, _host.Bounds.Height);
 
-        _drag = ViewportGestures.On(_drag, Moving, Moving && OnSelected(clipX, clipY, point.Position));
+        // Its handles before the metal, which one may stand in front of.
+        var handle = HandleAt(point.Position);
+
+        _drag = ViewportGestures.On(_drag, Moving, Moving && (handle is not null || OnSelected(clipX, clipY, point.Position)));
 
         if (_drag == ViewportDrag.Electrode && _trial.Row is { } trying)
         {
@@ -1440,7 +1444,8 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         _pivot = _drag == ViewportDrag.Turn ? view.Pick(clipX, clipY)?.PointMm : null;
-        _grabbed = _drag == ViewportDrag.Electrode ? view.Pick(clipX, clipY)?.PointMm : null;
+        _handle = _drag == ViewportDrag.Electrode ? handle : null;
+        _grabbed = _drag == ViewportDrag.Electrode && _handle is null ? view.Pick(clipX, clipY)?.PointMm : null;
 
         e.Pointer.Capture(_host);
         e.Handled = true;
@@ -1448,12 +1453,14 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void OnViewportMoved(object? sender, PointerEventArgs e)
     {
+        var at = e.GetPosition(_host);
+
         if (_dragFrom is not { } from || _view is not { } view)
         {
+            _host.Cursor = HandleAt(at) is null ? null : OverHandle;
             return;
         }
 
-        var at = e.GetPosition(_host);
         var width = Math.Max(1.0, _host.Bounds.Width);
         var height = Math.Max(1.0, _host.Bounds.Height);
 
@@ -1532,7 +1539,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _pivot = null;
 
         // Taken from the window before it was let go: the electrode stays where it was.
-        if (_grabbed is not null)
+        if (Dragged)
         {
             DropElectrode(moved: false);
         }

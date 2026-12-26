@@ -48,6 +48,9 @@ public sealed class ElectrodeEditorTests : IDisposable
 
         _editor.Select(Clicked("guard ring"));
         Assert.True(_editor.MoveBy([0.7, -0.4, 0.0]), _editor.Status);
+        Assert.True(_editor.Resize("high-y", " 0.35 "), _editor.Status);
+        Assert.Null(_editor.Made);
+        Assert.True(_editor.Make(new ElectrodeStep('x', -0.05, [0.0, 0.0, 0.0]) { Face = "low-x" }), _editor.Status);
         Assert.True(_editor.Copy("3", "", ""), _editor.Status);
         Assert.Equal(("guard ring2", 0), _editor.Made);
         Assert.True(_editor.Remove());
@@ -55,8 +58,8 @@ public sealed class ElectrodeEditorTests : IDisposable
         var made = File.ReadAllText(_path);
         var commands = _session.Actions.Select(a => a.Command).Where(c => c.StartsWith("einzel electrode", StringComparison.Ordinal)).ToList();
 
-        Assert.Equal(6, commands.Count);
-        Assert.Equal(6, _session.Journal.Entries.Count);
+        Assert.Equal(8, commands.Count);
+        Assert.Equal(8, _session.Journal.Entries.Count);
 
         File.WriteAllText(_path, before);
 
@@ -185,6 +188,40 @@ public sealed class ElectrodeEditorTests : IDisposable
 
         Assert.Equal(["name", "volts", "at0", "at1", "at2", "radius", "length", "axis"], other.Form(0, "cylinder").Select(f => f.Key));
         Assert.True(other.Add(0, "cylinder", other.Form(0, "cylinder")), other.Status);
+    }
+
+    /// <summary>A change of size that cannot stand, or is not a number, changes nothing and says why.</summary>
+    [Fact]
+    public void ASizeThatCannotBeSaysWhy()
+    {
+        var before = File.ReadAllText(_path);
+
+        Assert.False(_editor.Resize("high-x", 1.0));
+        _editor.Select(Clicked("center"));
+
+        foreach (var (typed, why) in new[] { ("", "number of millimeters"), ("wide", "number of millimeters"), ("0", "other than zero"), ("20", "occupy the same space"), ("-24", "nothing would be left") })
+        {
+            Assert.False(_editor.Resize("high-x", typed));
+            Assert.Contains(why, _editor.Status, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(before, File.ReadAllText(_path));
+        Assert.Empty(_session.Journal.Entries);
+    }
+
+    /// <summary>What a drag has done is said in the electrode's own terms: a ring has a bore and an outside.</summary>
+    [Fact]
+    public void ADragSaysWhatItHasDone()
+    {
+        _editor.Select(Clicked("center"));
+
+        string Grown(string face, double mm) => _editor.Said(new ElectrodeStep(face[^1], mm, [0.0, 0.0, 0.0]) { Face = face });
+
+        Assert.Equal("+1.5 mm outward", _editor.Said(new ElectrodeStep('y', 1.5, [0.0, 1.5, 0.0])));
+        Assert.Equal("1.5 mm larger at its outside", Grown("high-y", 1.5));
+        Assert.Equal("0.2 mm smaller at its bore", Grown("low-y", -0.2));
+        Assert.Equal("0.2 mm larger at its low x side", Grown("low-x", 0.2));
+        Assert.Equal("1 mm smaller in radius", Grown(ElectrodeCommand.Radius, -1.0));
     }
 
     /// <summary>What is said about the electrode chosen: which ways it goes, and that a set goes together.</summary>

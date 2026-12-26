@@ -1582,10 +1582,10 @@ Hide buttons, Show all, and a turn with tubes hidden. **Not done**: hiding one o
 elements' electrodes that share a name. Marking the selected electrode in the picture is done;
 see the next section.
 
-### Electrodes are moved, copied, removed and added in the picture
+### Electrodes are moved, resized, copied, removed and added in the picture
 
 **Move** on an electrode's card opens the ways to change it: drag it in the picture, or type how far
-along each axis; put a copy there; or take it out. **Add electrode** on the toolbar opens a form
+along each axis; drag one of its handles to make it larger or smaller; put a copy there; or take it out. **Add electrode** on the toolbar opens a form
 with a box for each number the shape needs, filled in with somewhere free. A click on Undo or
 Ctrl+Z takes any of it back.
 
@@ -1606,6 +1606,18 @@ picture, so a person can look round what they are moving, and nobody moves a rod
 at it. The electrode's outline is drawn over the metal in front of it, and one covering less than a
 twentieth of the picture can be taken hold of by that outline, since a ring inside a tube cannot be
 clicked at all.
+
+**A handle stands off each face, and dragging it moves that face alone** (`ElectrodeHandles`). It is off
+the metal and not the edge itself, since a plate is often a few pixels thick and there would be nowhere left to
+move it by. A ring has four: its ends, its outside and its bore, which can be closed and no further. A rod has its ends and its radius. A face seen nearly square on
+has none until the picture is turned. The handles are on the electrode and not on its mirror image, whose
+box grows with it. The steps are the round ones a move goes in, the line at the foot of the window says how
+much larger or smaller, and **Larger by this** on the card does the same by typing. What is written is
+`einzel electrode resize`'s, and the line journaled.
+
+The outline stops where the metal does in the picture, at the edge of the box the field is solved in. An
+electrode reaching past it, as the lens's middle tube does by 0.2 mm, looks as large as before until its face
+comes inside.
 
 **The picture follows the drag where the model is quick to solve.** The metal, the field lines and the
 ions' paths are drawn with the electrode where the mouse has it, and the line at the foot of the
@@ -1628,8 +1640,8 @@ one that was made, undo, an added ring, and that ring dragged by its outline ins
 The picture that follows was checked in a live window on the lens, by mouse events raised inside it: the
 camera and the file unchanged during the drag, a refused place, a drag taken back, one with a cut open,
 and the drop. How smooth it looks was not judged: that screen was drawing about four frames a second.
-**Not done**: changing a size by dragging an edge (an added electrode's
-size is in the settings list), turning an electrode, adding one with RF except by copying one that has
+The handles were checked there too, on the lens and on a rod of the segmented quadrupole: sizes made, one refused, a size typed and an undo.
+**Not done**: a handle for a polygon's corner, a swept shape, a CAD part or a tilted box, turning an electrode, adding one with RF except by copying one that has
 it, and adding a prism, a swept shape or a CAD part from the window.
 
 ### A setting is tried on the picture before it is kept

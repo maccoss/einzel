@@ -239,7 +239,7 @@ public sealed partial class MainWindow
             LayOutSlider(row, value);
         }
 
-        if (_grabbed is not null)
+        if (Dragged)
         {
             return;
         }
@@ -300,7 +300,7 @@ public sealed partial class MainWindow
     private async Task TryOnceAsync()
     {
         if (_trial.Row is not { } row || _trial.MaySolve() is not { } solve || _session is not { } session || _drawn is not { } standing
-            || _grabbed is not null || _redraw.Busy || !_current || _play.On || _gate.Busy || _tried == _trial.Value)
+            || Dragged || _redraw.Busy || !_current || _play.On || _gate.Busy || _tried == _trial.Value)
         {
             return;
         }
@@ -318,7 +318,7 @@ public sealed partial class MainWindow
 
         var cut = picture.Scene is { } open ? await CutLikeThisAsync(open).ConfigureAwait(true) : null;
 
-        if (!ReferenceEquals(row, _trial.Row) || !ReferenceEquals(standing, _drawn) || !_current || _grabbed is not null || _play.On)
+        if (!ReferenceEquals(row, _trial.Row) || !ReferenceEquals(standing, _drawn) || !_current || Dragged || _play.On)
         {
             return;
         }

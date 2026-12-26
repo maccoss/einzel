@@ -6,13 +6,15 @@ using Einzel.Shell.Presentation;
 
 namespace Einzel.Shell;
 
-/// <summary>Moving, copying, removing and adding electrodes: layout and input, and no decision.</summary>
+/// <summary>Moving, resizing, copying, removing and adding electrodes: layout and input, and no decision.</summary>
 public sealed partial class MainWindow
 {
     private ElectrodeEditor? _editor;
 
-    // Where the drag that is moving an electrode began on it, and how far it has come.
+    // Where the drag that is moving an electrode began on it, or the handle of the face it is moving, and
+    // how far it has come.
     private (double X, double Y, double Z)? _grabbed;
+    private ElectrodeHandle? _handle;
     private ElectrodeStep? _step;
     private (string? Text, object? Tip)? _saidBefore;
     private bool _fillingForm;
@@ -20,7 +22,7 @@ public sealed partial class MainWindow
     // The picture that follows the drag: whether there is one, how far the electrode is in the last that
     // was drawn or refused, what that said, and which drag it is of.
     private readonly Coalescing _follow;
-    private double[]? _followed;
+    private ElectrodeStep? _followed;
     private string? _followedSays;
     private readonly DragPicture _dragged = new();
     private int _dragCount;
@@ -32,6 +34,7 @@ public sealed partial class MainWindow
         moving.IsCheckedChanged += (_, _) => ShowMoving();
         this.FindControl<Button>("MoveBy")!.Click += (_, _) => Edited(_editor?.Move(By("X"), By("Y"), By("Z")));
         this.FindControl<Button>("CopyBy")!.Click += (_, _) => Edited(_editor?.Copy(By("X"), By("Y"), By("Z")));
+        this.FindControl<Button>("ResizeBy")!.Click += (_, _) => Edited(Resizing is { } face ? _editor?.Resize(face, this.FindControl<TextBox>("GrowBy")!.Text) : null);
         this.FindControl<Button>("RemoveElectrode")!.Click += (_, _) => Edited(_editor?.Remove());
 
         var adding = this.FindControl<ToggleButton>("AddElectrode")!;
@@ -46,6 +49,14 @@ public sealed partial class MainWindow
     }
 
     private string? By(string axis) => this.FindControl<TextBox>("By" + axis)!.Text;
+
+    private bool Dragged => _grabbed is not null || _handle is not null;
+
+    // The face chosen to be resized at by typing.
+    private string? Resizing =>
+        _editor?.Target?.Faces is { } faces && this.FindControl<ComboBox>("ResizeFace")!.SelectedIndex is >= 0 and var i && i < faces.Count
+            ? faces[i]
+            : null;
 
     /// <summary>Takes in a new session, or a selection or model that has changed.</summary>
     private void SelectForEditing()
@@ -68,7 +79,9 @@ public sealed partial class MainWindow
 
         this.FindControl<StackPanel>("ElectrodeMoving")!.IsVisible = Moving && _electrodes.Selected is not null;
         this.FindControl<TextBlock>("MoveHint")!.Text = _editor?.Target?.Axes.Length > 0
-            ? "Drag it in the picture, or type how far in millimeters:"
+            ? _editor.Target.Faces.Count > 0
+                ? "Drag it in the picture, or one of its handles to change its size. Or type how far, in millimeters:"
+                : "Drag it in the picture, or type how far in millimeters:"
             : string.Empty;
         Show("MoveAbout", about);
 
@@ -81,10 +94,27 @@ public sealed partial class MainWindow
             this.FindControl<TextBlock>("Label" + letter)!.Text = label;
         }
 
+        ShowFaces();
         ShowGhost();
         this.FindControl<Button>("RemoveElectrode")!.IsVisible = _editor?.Target is not null;
         this.FindControl<Button>("MoveBy")!.IsVisible = this.FindControl<Button>("CopyBy")!.IsVisible = _editor?.Target?.Axes.Length > 0;
         Show("MoveStatus", _editor?.Status);
+    }
+
+    /// <summary>Lists the faces of the selected electrode, keeping the one that was chosen.</summary>
+    private void ShowFaces()
+    {
+        var faces = _editor?.Target?.Faces ?? [];
+        var choice = this.FindControl<ComboBox>("ResizeFace")!;
+        var names = faces.Select(f => _editor!.FaceName(f)).ToList();
+
+        this.FindControl<StackPanel>("ElectrodeResizing")!.IsVisible = faces.Count > 0;
+
+        if (choice.ItemsSource is not IReadOnlyList<string> listed || !listed.SequenceEqual(names))
+        {
+            choice.ItemsSource = names;
+            choice.SelectedIndex = names.Count > 0 ? 0 : -1;
+        }
     }
 
     private void Show(string name, string? text)
@@ -110,6 +140,8 @@ public sealed partial class MainWindow
             {
                 this.FindControl<TextBox>("By" + axis)!.Text = string.Empty;
             }
+
+            this.FindControl<TextBox>("GrowBy")!.Text = string.Empty;
 
             _electrodes.Expect(_editor.Made);
             _current = false;
@@ -234,7 +266,17 @@ public sealed partial class MainWindow
         var (width, height) = (_host.Bounds.Width, _host.Bounds.Height);
 
         return view.Ghost is { } outline && view.CurrentMatrix(width / Math.Max(1.0, height)) is { } matrix
-            && ElectrodeDrag.Holds(outline(matrix, width, height), width, height, at.X, at.Y);
+            && ElectrodeDrag.Holds(outline(matrix, width, height).Lines, width, height, at.X, at.Y);
+    }
+
+    /// <summary>The handle of the selected electrode at a place on the picture, or null.</summary>
+    private ElectrodeHandle? HandleAt(Avalonia.Point at)
+    {
+        var (width, height) = (_host.Bounds.Width, _host.Bounds.Height);
+
+        return Moving && _view is { Ghost: { } ghost } view && view.CurrentMatrix(width / Math.Max(1.0, height)) is { } matrix
+            ? ElectrodeHandles.At(ghost(matrix, width, height).Handles, at.X, at.Y)
+            : null;
     }
 
     /// <summary>Outlines the electrode being moved, where it is or where the drag has taken it.</summary>
@@ -248,8 +290,9 @@ public sealed partial class MainWindow
         // The scene the window was last given: the view takes it up only when it next draws, and
         // until then its own is the instrument before the move.
         view.Ghost = Moving && _editor?.Target is { } target && _electrodes.Selected is { } selected && _drawn is { } scene
-            ? (matrix, width, height) => ElectrodeDrag.Outline(
-                scene, _electrodes.Hidden, selected, target, _step?.ByMm ?? [0.0, 0.0, 0.0], matrix, width, height)
+            ? (matrix, width, height) => (
+                ElectrodeDrag.Outline(scene, _electrodes.Hidden, selected, target, _step, matrix, width, height),
+                ElectrodeHandles.Of(scene, _electrodes.Hidden, selected, target, _step, matrix, width, height))
             : null;
     }
 
@@ -257,13 +300,17 @@ public sealed partial class MainWindow
     {
         var (width, height) = (_host.Bounds.Width, _host.Bounds.Height);
 
-        if (_grabbed is not { } grabbed || _editor?.Target is not { } target || _view is not { } view
+        if (!Dragged || _editor?.Target is not { } target || _view is not { } view
             || view.CurrentMatrix(width / Math.Max(1.0, height)) is not { } matrix)
         {
             return;
         }
 
-        _step = ElectrodeDrag.Along(target, grabbed, matrix, width, height, at.X - _dragStart.X, at.Y - _dragStart.Y);
+        var (across, down) = (at.X - _dragStart.X, at.Y - _dragStart.Y);
+
+        _step = _handle is { } handle ? ElectrodeHandles.Drag(handle, across, down)
+            : _grabbed is { } grabbed ? ElectrodeDrag.Along(target, grabbed, matrix, width, height, across, down)
+            : null;
         ShowGhost();
 
         SayHowFar();
@@ -280,8 +327,7 @@ public sealed partial class MainWindow
 
         _saidBefore ??= (_status.Text, ToolTip.GetTip(_status));
         _status.Text = _step is { } said
-            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{target.Name}: {said.Mm:+0.######;-0.######;0} mm {_editor.AxisLabel(said.Axis)}")
-                + (_followed is { } at && at.SequenceEqual(said.ByMm) ? _followedSays : null)
+            ? $"{target.Name}: {_editor.Said(said)}" + (said.Same(_followed) ? _followedSays : null)
             : $"{target.Name} cannot go any way this view shows. Turn the picture, or type how far.";
     }
 
@@ -292,7 +338,7 @@ public sealed partial class MainWindow
     /// </remarks>
     private async Task FollowOnceAsync()
     {
-        if (_grabbed is null || _session is not { } session || _editor?.Target is not { } target || _drawn is not { } standing
+        if (!Dragged || _session is not { } session || _editor?.Target is not { } target || _drawn is not { } standing
             || _step is not { } step || !_trial.Solved.Follows || _redraw.Busy || !_current || _play.On)
         {
             return;
@@ -304,14 +350,13 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (_followed is { } last && last.SequenceEqual(step.ByMm))
+        if (step.Same(_followed))
         {
             return;
         }
 
         var (path, drag, asked) = (session.Journal.ModelPath, _dragCount, _cut.Asked);
-        double[] by = [.. step.ByMm];
-        var moved = await Task.Run(() => MovePreview.Draw(path, target, by)).ConfigureAwait(true);
+        var moved = await Task.Run(() => MovePreview.Draw(path, target, step)).ConfigureAwait(true);
 
         var cut = moved.Scene is { } open ? await CutLikeThisAsync(open).ConfigureAwait(true) : null;
 
@@ -321,12 +366,12 @@ public sealed partial class MainWindow
         }
 
         // Dropped, or another model opened, or the instrument redrawn meanwhile: this is a picture of nothing now.
-        if (_grabbed is null || drag != _dragCount || !ReferenceEquals(session, _session) || !ReferenceEquals(standing, _drawn) || _view is null)
+        if (!Dragged || drag != _dragCount || !ReferenceEquals(session, _session) || !ReferenceEquals(standing, _drawn) || _view is null)
         {
             return;
         }
 
-        _followed = by;
+        _followed = step;
 
         if (moved.Scene is { } scene)
         {
@@ -419,6 +464,7 @@ public sealed partial class MainWindow
         var step = _step;
 
         _grabbed = null;
+        _handle = null;
         _step = null;
         _followed = null;
         _followedSays = null;
@@ -430,7 +476,7 @@ public sealed partial class MainWindow
         ShowGhost();
 
         // Where it was dropped is on the screen already, or nearly; the redraw takes its place.
-        var made = moved && step is { Mm: not 0.0 } && !_gate.Busy ? _editor?.MoveBy(step.ByMm) : null;
+        var made = moved && step is { Mm: not 0.0 } && !_gate.Busy ? _editor?.Make(step) : null;
 
         if (made != true)
         {

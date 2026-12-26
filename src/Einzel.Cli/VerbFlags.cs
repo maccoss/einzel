@@ -237,6 +237,7 @@ public sealed record VerbFlags(
             ["dry-run"], ["at-mm", "axis", "element", "length-mm", "name", "radius-mm", "shape", "size-mm", "volts"], 2, required: 2),
         ["electrode copy"] = Of(["dry-run"], ["as", "by-mm", "element", "name"], 2, required: 2),
         ["electrode move"] = Of(["dry-run"], ["by-mm", "element", "name"], 2, required: 2),
+        ["electrode resize"] = Of(["dry-run"], ["element", "face", "grow-mm", "name"], 2, required: 2),
         ["electrode remove"] = Of(["dry-run"], ["element", "name"], 2, required: 2),
         ["project"] = Of([], ["project"], 1),
         ["estimate"] = Of(["no-calibrate"], ["threshold", "snapshots", "project"], 1, required: 1),

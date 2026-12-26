@@ -13,6 +13,7 @@ public static partial class Program
     private const string ElectrodeUsage =
         "usage: einzel electrode list <model.json>\n"
         + "       einzel electrode move <model.json> --name <name> --by-mm x,y[,z]\n"
+        + "       einzel electrode resize <model.json> --name <name> --face low-x|high-x|low-y|high-y|low-z|high-z|radius --grow-mm <d>\n"
         + "       einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]\n"
         + "       einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]\n"
         + "                            --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]\n"
@@ -27,6 +28,8 @@ public static partial class Program
                 return ElectrodeList(options);
             case "move":
                 return ElectrodeMove(options);
+            case "resize":
+                return ElectrodeResize(options);
             case "copy":
                 return ElectrodeCopy(options);
             case "add":
@@ -61,7 +64,9 @@ public static partial class Program
             var place = e.LowMm is { } low && e.HighMm is { } high ? $"{Corner(low)} to {Corner(high)} mm" : "place not known: the model does not validate";
             var moves = e.Axes.Length == 0 ? "cannot be moved" : "moves along " + string.Join(", ", e.Axes.AsEnumerable());
 
-            Console.Out.WriteLine($"  {e.Name + copies,-28} {e.Shape,-11} element {e.Element}  {place}  {moves}");
+            var faces = e.Faces.Count == 0 ? string.Empty : $"  resizes at {string.Join(", ", e.Faces)}";
+
+            Console.Out.WriteLine($"  {e.Name + copies,-28} {e.Shape,-11} element {e.Element}  {place}  {moves}{faces}");
         }
 
         if (outcome.Electrodes.Count == 0)
@@ -76,6 +81,26 @@ public static partial class Program
         Named(options, "move", out var model, out var name, out var element) && TryBy(options, out var by)
             ? Finish(options, ElectrodeCommand.Move(model, name, by, element))
             : (int)ExitCode.ValidationFailure;
+
+    private static int ElectrodeResize(CommandLine options)
+    {
+        if (!Named(options, "resize", out var model, out var name, out var element)
+            || !TryChoiceFlag(options, "face", ElectrodeCommand.Faces, out var face)
+            || !TryNumberFlag(options, "grow-mm", "how much larger in millimeters, less than zero for smaller", out var grow))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        foreach (var (flag, given) in new (string, bool)[] { ("face", face is not null), ("grow-mm", grow is not null) })
+        {
+            if (!given)
+            {
+                return UsageRefusal(options, ElectrodeUsage, $"electrode resize needs --{flag}", FlagPath.Of(flag));
+            }
+        }
+
+        return Finish(options, ElectrodeCommand.Resize(model, name, face!, grow!.Value, element));
+    }
 
     private static int ElectrodeCopy(CommandLine options) =>
         Named(options, "copy", out var model, out var name, out var element) && TryBy(options, out var by)
