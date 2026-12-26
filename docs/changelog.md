@@ -10720,3 +10720,8 @@ Two findings from Stage 1 that bear on the spec:
   **None past 400 ions**, where they hide the packet's shape. At 400 the window draws them in the time it takes over 2,000 dots.
 
   `FlightTrailTests`.
+
+- **A memory test that failed now and then says what it measured.** `FollowedRoomTests` compares two builds by what the process holds, and twice in a day one of them read 3,072 bytes high, with the
+  same numbers both times. It was not the load on the machine: 2,300 runs crowded onto one core never did it. The runtime keeps a table of the casts it has looked up and doubles it when too many
+  land in one place, 3,120 bytes to 6,192, which turns on where it put its types in that process. Each build is now measured three times in one process and the lowest readings compared: the table's
+  growth is in one reading, and storage charged to the build by mistake is in all three. With the table made to grow in the middle of a reading the old test fails and the new one passes.
