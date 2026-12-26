@@ -155,7 +155,7 @@ public static class ToleranceStudy
         ArgumentNullException.ThrowIfNull(evaluate);
         ArgumentOutOfRangeException.ThrowIfNegative(draws);
 
-        var baseline = Compile(document, null, sourceDirectory);
+        var baseline = StudyModel.Compile(document, sourceDirectory);
         var surface = baseline.Parameters;
 
         for (var i = 0; i < channels.Count; i++)
@@ -304,21 +304,6 @@ public static class ToleranceStudy
         {
             return new SweepDraw(index, overrides, null, failure.Message);
         }
-    }
-
-    private static CompiledModel Compile(
-        ModelDocument document,
-        IReadOnlyDictionary<string, Quantity>? overrides,
-        string? sourceDirectory)
-    {
-        var validation = ModelValidator.Validate(document, overrides, sourceDirectory);
-
-        if (!validation.IsValid)
-        {
-            throw new Core.Errors.EinzelException(validation.Errors[0]);
-        }
-
-        return validation.Model!;
     }
 
     private static Measured? Distribution(List<SweepDraw> rows, int attempted, Dimension dimension)

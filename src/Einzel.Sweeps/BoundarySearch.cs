@@ -136,7 +136,7 @@ public static class BoundarySearch
         ArgumentNullException.ThrowIfNull(evaluate);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(resolution);
 
-        var baseline = Compile(document, sourceDirectory);
+        var baseline = StudyModel.Compile(document, sourceDirectory);
         var parameter = axis.Bind(baseline.Parameters, "/boundary");
 
         var warnings = new List<ValidityWarning>();
@@ -367,15 +367,4 @@ public static class BoundarySearch
         }
     }
 
-    private static CompiledModel Compile(ModelDocument document, string? sourceDirectory)
-    {
-        var validation = ModelValidator.Validate(document, null, sourceDirectory);
-
-        if (!validation.IsValid)
-        {
-            throw new EinzelException(validation.Errors[0]);
-        }
-
-        return validation.Model!;
-    }
 }

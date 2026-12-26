@@ -675,15 +675,9 @@ public sealed class FieldProbe
         ArgumentNullException.ThrowIfNull(modelText);
 
         var absolute = Path.GetFullPath(modelPath);
-        var validation = ModelValidator.Validate(
-            Io.ModelJson.Parse(modelText), null, Path.GetDirectoryName(absolute));
+        var model = ModelFile.Compiled(absolute, modelText);
 
-        if (!validation.IsValid)
-        {
-            throw new EinzelException(validation.Errors);
-        }
-
-        return Assemble(validation.Model!, absolute, modelText);
+        return Assemble(model, absolute, modelText);
     }
 
     /// <summary>Assembles the field of a model already validated.</summary>

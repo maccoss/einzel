@@ -337,7 +337,7 @@ public sealed record PlaneHoleDocument
 public readonly record struct CompiledTap(int Drive, double Amplitude, double Phase);
 
 /// <summary>An electrode, validated and reduced to SI.</summary>
-public sealed record CompiledElectrode
+public sealed record CompiledElectrode : IHeldElectrode
 {
     /// <summary>Whether ions pass through it: an ideal grid, which holds a potential and stops nothing.</summary>
     public bool Transparent { get; init; }

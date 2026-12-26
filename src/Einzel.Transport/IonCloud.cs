@@ -85,16 +85,16 @@ public static class IonCloud
         for (var k = 0; k < settings.Ions; k++)
         {
             var position = nominal.Position
-                + (acrossA * (settings.TransverseSpreadM * Gaussian(random)))
-                + (acrossB * (settings.TransverseSpreadM * Gaussian(random)))
-                + (along * (settings.LongitudinalSpreadM * Gaussian(random)));
+                + (acrossA * (settings.TransverseSpreadM * Core.Numerics.NormalDeviate.Next(random)))
+                + (acrossB * (settings.TransverseSpreadM * Core.Numerics.NormalDeviate.Next(random)))
+                + (along * (settings.LongitudinalSpreadM * Core.Numerics.NormalDeviate.Next(random)));
 
             // Energy scales as the square of speed, so a fractional energy offset
             // is a square root in velocity. Getting this wrong is a factor of two
             // in the linear term and four in the quadratic, and it has been got
             // wrong in this codebase before.
             var fraction = settings.EnergyFractionSpread > 0.0
-                ? settings.EnergyFractionSpread * Gaussian(random)
+                ? settings.EnergyFractionSpread * Core.Numerics.NormalDeviate.Next(random)
                 : 0.0;
 
             var scaled = speed * Math.Sqrt(Math.Max(0.0, 1.0 + fraction));
@@ -124,9 +124,9 @@ public static class IonCloud
             }
 
             var velocity = directed
-                + (along * (thermal * Gaussian(random)))
-                + (acrossA * (thermal * Gaussian(random)))
-                + (acrossB * (thermal * Gaussian(random)));
+                + (along * (thermal * Core.Numerics.NormalDeviate.Next(random)))
+                + (acrossA * (thermal * Core.Numerics.NormalDeviate.Next(random)))
+                + (acrossB * (thermal * Core.Numerics.NormalDeviate.Next(random)));
 
             states[k] = new PhaseState(position, velocity);
         }
@@ -238,19 +238,4 @@ public static class IonCloud
         return (a, Vec3.Cross(along, a));
     }
 
-    /// <summary>A standard normal deviate, by the polar Box-Muller method.</summary>
-    private static double Gaussian(Random random)
-    {
-        double u, v, s;
-
-        do
-        {
-            u = (2.0 * random.NextDouble()) - 1.0;
-            v = (2.0 * random.NextDouble()) - 1.0;
-            s = (u * u) + (v * v);
-        }
-        while (s is <= 0.0 or >= 1.0);
-
-        return u * Math.Sqrt(-2.0 * Math.Log(s) / s);
-    }
 }

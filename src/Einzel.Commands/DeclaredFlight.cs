@@ -31,6 +31,21 @@ namespace Einzel.Commands;
 /// </remarks>
 internal static class DeclaredFlight
 {
+    /// <summary>The ion as the model launches it, before a cloud spreads it.</summary>
+    /// <param name="model">The compiled model.</param>
+    /// <returns>Where it starts and how fast.</returns>
+    internal static PhaseState Launch(CompiledModel model) =>
+        new(model.SourcePosition, model.SourceDirection * model.LaunchSpeedSi());
+
+    /// <summary>The accuracy and the time limit the model declares.</summary>
+    /// <param name="model">The compiled model.</param>
+    /// <returns>The settings a flight of record is integrated with.</returns>
+    internal static IntegrationSettings Settings(CompiledModel model) => new()
+    {
+        RelativeTolerance = model.RelativeTolerance,
+        MaximumFlightTime = model.MaximumFlightTimeSi,
+    };
+
     /// <summary>The runtime gas a compiled model describes, imported fields and all.</summary>
     /// <param name="model">The compiled model.</param>
     /// <returns>The gas.</returns>

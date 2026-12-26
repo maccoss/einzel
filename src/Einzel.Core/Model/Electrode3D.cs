@@ -73,7 +73,7 @@ public enum CylinderAxis
 /// single clear error naming the permitted values, instead of a deserializer
 /// exception naming a .NET type nobody has heard of.
 /// </remarks>
-public sealed record CompiledElectrode3D
+public sealed record CompiledElectrode3D : IHeldElectrode
 {
     /// <summary>Whether ions pass through it: an ideal grid, which holds a potential and stops nothing.</summary>
     public bool Transparent { get; init; }

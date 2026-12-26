@@ -170,16 +170,7 @@ public static class SolveCommand
 
         var absolute = Path.GetFullPath(modelPath);
         var text = File.ReadAllText(absolute);
-        var document = Io.ModelJson.Parse(text);
-        var validation = ModelValidator.Validate(
-            document, null, Path.GetDirectoryName(absolute));
-
-        if (!validation.IsValid)
-        {
-            throw new Core.Errors.EinzelException(validation.Errors);
-        }
-
-        var model = validation.Model!;
+        var model = ModelFile.Compiled(absolute, text);
         var elements = new List<SolvedElement>();
         var warnings = new List<Core.Results.ValidityWarning>();
         var started = System.Diagnostics.Stopwatch.GetTimestamp();

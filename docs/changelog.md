@@ -10637,3 +10637,11 @@ Two findings from Stage 1 that bear on the spec:
   the only thing that raised `PEAK_MODEL_ASSUMED`, a warning `docs/warning-codes.md` said a run attaches; no run ever could, so its entry is gone too.
   Kept though only tests use them: `BasisFieldSet`, `AdiabaticDrift` and `SensitivityFields`, which are work with a result behind it, and the closed forms
   other tests are checked against. No output changes.
+
+- **Rules that were written out in several places are in one.** Reading and checking a model, which twelve places each spelled out (`ModelFile`); the nominal launch and
+  the settings of a flight (`DeclaredFlight`); the stages, repeats and same-geometry checks of plane and volume electrodes in the validator; the extension of a potential
+  past a conductor's surface (`ExtensionLines`), whose two copies differ in one number, now a named argument; the Gaussian deviate of the optimizer and of the cloud
+  (`NormalDeviate`); and compiling a study's variation (`StudyModel`). The reporting faults above came from copies that had drifted apart. No output changes: the outline and
+  sequence of every shipped example are the same bytes before and after.
+
+  Left side by side on purpose: the solvers in the plane and in the volume, the reference and fast forms that tests hold to each other, and the Coulomb kernels.

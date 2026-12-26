@@ -43,29 +43,7 @@ public sealed record DesignVariable(string Parameter, Quantity? Minimum = null, 
     {
         ArgumentNullException.ThrowIfNull(surface);
 
-        if (!surface.Parameters.TryGetValue(Parameter, out var parameter))
-        {
-            throw new EinzelException(new EinzelError
-            {
-                Code = ErrorCodes.SchemaInvalid,
-                Path = path,
-                Constraint = $"'{Parameter}' is not a parameter of this model",
-                Suggestion = surface.FreeParameters.Count == 0
-                    ? "the model declares no free parameters to optimize"
-                    : $"free parameters are: {string.Join(", ", surface.FreeParameters.Select(p => p.Name))}",
-            });
-        }
-
-        if (parameter.IsDerived)
-        {
-            throw new EinzelException(new EinzelError
-            {
-                Code = ErrorCodes.SchemaInvalid,
-                Path = path,
-                Constraint = $"'{Parameter}' is derived from other parameters and cannot be varied directly",
-                Suggestion = "optimize the parameters its expression depends on instead",
-            });
-        }
+        var parameter = StudyModel.Free(surface, Parameter, path, "optimize", "varied");
 
         var low = Resolve(Minimum, parameter.Minimum, parameter, path, "minimum");
         var high = Resolve(Maximum, parameter.Maximum, parameter, path, "maximum");
