@@ -10462,6 +10462,135 @@ Two findings from Stage 1 that bear on the spec:
 
   `LcqIonTrapTests` (ten); `tools/lcq-peak-widths`. `docs/device-templates.md`, "`lcq-ion-trap`".
 
+- **Space charge in the LCQ's trap and in the linear trap, side by side.** Two isotopes in one packet, scanned out of each at its own normal rate, at
+  the loads the instruments are run at. The LCQ's m/z 524.3 is unmoved at 1,000 ions, 0.047 ± 0.015 Da high at 3,000 and 0.108 ± 0.015 at 10,000. The linear trap's is unmoved at
+  10,000 and 0.057 ± 0.020 low at 100,000: per ion 19 ± 7 times less, where the 2002 paper prints 20, and in the paper's direction, which no earlier run in helium here had shown. (Withdrawn below for the linear trap: every scan had begun at one place.)
+
+  **The first answer was wrong, and a person who had run both instruments saw it.** It said the linear trap detected no more ions than the LCQ and showed no
+  shift at 200,000. The linear trap has two detectors and the LCQ one, so its share should be about double. The volume template's cell is 0.5 mm and the slit
+  0.25 mm high: two thirds of the ions died on a slit the mesh did not have. On the cross-section with eight cells to the slit it detects 56 percent against 31, and 73 in thin helium.
+  **The page for that template already said to read a scan-out on a fine mesh**, and nothing in the run did.
+
+  **`spacecharge.clumps`, a new warning.** A trajectory that stands for thousands of ions repels another by thousands squared and scatters off it as no ion would. At 200,000 ions in the LCQ
+  that hid half the shift. It was first blamed for a downward shift at 600,000 in the coarse linear trap, and a run made to test that gave none.
+
+  `SpaceChargeSofteningTests`, `PushedSpeciesTests`; the study is hand-run, in no test: `tools/trap-space-charge`.
+
+- **`spacecharge.clumps` could be missed, four ways.** A review found them. The packet's species were ranked by charge squared, so one ion of twenty charges, which scatters as itself, answered for a species standing for two hundred each.
+  The temperature was the first species' whichever was judged. A run that changes transport mode never asked. And a cloud with no temperature, in no gas, was passed over in silence, where the comparison cannot be made at all.
+  Every species is now asked at its own temperature and the worst is said, a phased run says it once, and the last case has a code of its own, `spacecharge.clumps-unjudged`.
+  The study's own runs were not affected: one charge, one temperature, no change of mode.
+
+- **Helium that is met more weakly at speed, and it was not what was wrong with the traps.** Schema 0.36 adds `gas.crossSectionSpeedExponent`. The question was whether the rigid helium here scatters ions too strongly at ejection, which would explain both
+  the linear trap's losses and the LCQ's wide peaks. It does scatter too strongly: helium flown atom by atom at a floppy 524 Da molecule takes two thirds of the forward momentum at 10 km/s that it does in a drift tube, and half the sideways kick. And it explains neither.
+  The linear trap detects 57.0 ± 1.2 percent rigid and 57.4 ± 1.5 with the stronger fall; the LCQ's widths over sixteen matched sets change by +0.002 ± 0.013 Da. The templates are unchanged.
+
+  **The pressure series had the answer in it already.** From 4.0e-3 to 2.0e-3 mbar the share does not move, so no correction worth a factor of two could have moved it. What helps is several times less helium, 70 percent below 1e-3 mbar, and half the resonance voltage, which
+  takes the peaks from 0.86 to 0.27 Da at no cost in ions.
+
+  **48 runs were thrown away.** The study's script used one name for the cross section and for a width in the cloud, so runs asked for with 150 square angstroms were flown with 6, and detected 70 to 75 percent, which is what the idea being tested predicted. The models written beside the results
+  showed it. The runs were repeated, and the cross section read back out of every model flown.
+
+  `CrossSectionSpeedTests`, `CrossSectionSpeedDocumentTests`; `tools/helium-scattering`, `tools/trap-space-charge`. `docs/pressure.md`, "A cross section that falls with speed".
+
+- **The mean free path reported for a cross section that falls with speed was up to 18 times too short.** A review found it. The regime figures took the cross section at the ion's own speed, and a run launched from rest passes 1 m/s,
+  where a power of 0.385 makes it 17.7 times the declared one: 0.78 mm was reported in the LCQ's helium where a rigid sphere has 13.8. That could raise `regime.knudsen-continuum` on a run it is not true of.
+  They now take it at the speed of the meeting, the ion's own and the gas's together, within 2 percent of the average over the gas from rest to 12 km/s. No ion flew differently: the collisions themselves always used the true speed.
+  With no exponent declared nothing changes to the last bit.
+
+- **The LCQ's endcap shape, varied: it is probably much of the excess width, and not all that is wrong.** With the endcaps cut for 6.85 mm in place of the guessed 7.07 the m/z 215 peaks go from 0.211 to 0.167 Da at 3 V and 0.284 to 0.216 at 4.5,
+  against 0.15 and 0.20 measured. At 1 V, where the LCQ has a peak, nearly every ion misses the resonance and leaves 20 Da later, and more curvature makes that worse. No single factor on the voltage mends it.
+  The template keeps 7.07: the better value is a fit to one figure.
+
+  **The first comparison flattered the new shape**, having scanned the two over different daltons. And 24 sets at 9 to 13 V were scanned from too near the resonance, which threw ions out while they cooled; at 13 V that read as a peak
+  0.004 Da wide. `scan.py` now says when ions leave before the scan begins, and prints the error when a model is refused, where it had ended in silence.
+
+  Hand-run, in no test: `tools/lcq-peak-widths`. `docs/device-templates.md`, "Would another endcap shape explain the widths?".
+
+- **The LCQ's space-charge shift goes the other way from the one published for an LCQ, and these notes had not said so.** They said the linear trap's m/z 524.3 moves in the direction
+  Schwartz, Senko and Syka (2002) print, and left out that the same figure prints that direction for the LCQ too, where the model moves to higher mass. Read again from the paper, not from notes on it.
+  A thesis on another 3-D trap has the model's sign. The paper's isotopes in place of two in equal parts, and more curved endcaps, change nothing: +0.053 ± 0.020 and +0.040 ± 0.015 Da at 5,000 ions.
+  Its Figure 8, measured for the first time, has the linear trap's peaks at 0.30, 0.43 and 0.42 Da, and the model's are 0.50, 0.55 and 0.58.
+
+  `tools/trap-space-charge/scan.py` takes `natural=1` and `endcap=`. `docs/device-templates.md`, "How many ions it holds before the mass is wrong".
+
+- **The Stellar model does not show the space-charge shift a Stellar does.** An overfilled instrument's m/z 322 peak was measured 1.27 Da higher at 11 times its target than at the target, and three times as wide. The model's
+  moves 0.00 ± 0.01 Da at 110,000 ions, and nothing upward appears at ten times that. The scan rate, the excitation, heavier ions left behind, the softening and the cloud's length were each varied, and none of them is the reason.
+  It is recorded as a miss with its cause unknown. `tools/trap-space-charge/scan.py` takes `stellar` and `length=`. `docs/device-templates.md`, "A Stellar's peaks move with load, and the model's do not".
+
+- **The linear trap's space-charge shift is withdrawn: it was where the scans began.** Every run of the study had begun its scan at one place, and the ions of both linear traps leave in bursts whose timing depends on that place, by 0.1 to 0.3 Da. Begun from eight places, with each run
+  set against the one with no push that began there, 100,000 ions move the linear trap's m/z 524.3 by +0.015 ± 0.032 Da and 525.3 by +0.004 ± 0.028, where the study had said -0.057 ± 0.020 and +0.192 ± 0.029. The LCQ's shift stays: +0.041 ± 0.018 at 3,000 and
+  +0.131 ± 0.016 at 10,000. So the two traps do not go opposite ways, "19 times" becomes at least about 12, and the LCQ is unlike the 2002 paper in direction. The Stellar's 322 peak still does not move, -0.003 ± 0.015 at 33 kDa/s and +0.028 ± 0.036 at 67.
+
+  **What found it was a check meant for something else.** The Stellar's scan was run with the RF 0.39 percent low, which should move every peak by 1.27 Da. They moved by 0.84 to 1.99.
+
+  The seed now sets where `scan.py` begins (`begin=`), `pool.py` pairs each run with its control, and the figure is redrawn. The runs with m/z 800 left in the LCQ, at 200,000 ions, with MRFA's isotopes, and the older "Two masses in the trap" were not made again and began at one place.
+
+- **The LCQ's eight starting places had been one, and its shift stands from eight real ones.** A review found it. `scan.py` lengthened the LCQ's scan for `begin=` and left its start alone, so the seeds scanned up to an eighth slower than they were read at:
+  their medians with no push lay 0.17 Da apart, and that was credited to where the scans began. Flown again, all 40 runs, they lie 0.04 apart, no further than runs from one place. 10,000 ions move m/z 524.3 by +0.131 ± 0.016 Da, up in all eight; the withdrawn
+  runs had said +0.139 ± 0.020, and +0.132 ± 0.019 read at the speed they were scanned. The linear trap's and the Stellar's starts were moved as they should have been.
+
+  **The study's scripts no longer mix runs.** The same review found that `pool.py` averaged runs from different starts or over different daltons, that `plot.py` could draw a coarse mesh or another voltage as the usual run and stopped on a Stellar's, that a run
+  the integrator gave up on counted as ions leaving the trap, and that the LCQ ignored `excite=` and wrote it down. Every setting now has a row of its own, `usual.py` says which the figure draws, a run not followed to its end is left out and said, and the LCQ flies the voltage asked.
+  None of the published runs was mixed or cut short.
+
+- **The rest of the volume solve runs on every processor, with the same bits.** The red-black sweep already did; the Galerkin sweep, the coarse operators, the cut cells and
+  the continuation into the metal did not. `linear-ion-trap-3d` goes from 10.2 to 4.3 s on 24 cores, `ion-processor-3d` from 9.0 to 4.0, and the C-trap, which gains least, from 1.4 to 1.2.
+
+  **A twenty-seven point sweep reads its own color, so it is not shared out by color.** Each plane is one thread's and each row waits for the plane before to have finished the row one further on, which
+  is every order two neighboring rows had in the plain loop. Coloring the rows would have been simpler and a different iteration.
+
+  **The first timings said more than was so.** Taken once each while other programs ran, they gave 17 to 19 s against 6.3 for the linear trap; taking turns on an idle machine it is 10.2 against 4.3.
+  A first scan of 32 points at once had its ion starting inside a plate, and exited 0. On one processor the solve is from 8 percent faster to 25 percent slower.
+
+  **A graphics card was timed on the same sweep and nothing was ported.** An RTX 4060 Ti does 257³ nodes 4 to 6 times as fast as 24 cores, to the same bits. It is one sweep and not a solve, and on
+  `linear-ion-trap-3d` the most a card could give is about 2.6x. `docs/gpu-handoff.md`, section 9.
+
+  **Forming the coarse levels takes 20 bytes a node less, and that uncovered an older hold.** The fine stencil, half of what a solve holds, stayed alive in the frame that formed the deeper levels
+  until that method was optimized, which one called once a solve need not be. The scratch had hidden it. The first level is formed in a frame of its own now: 134.0 to 128.7 bytes a node in
+  first-tier code, against 128.7 stated. A Debug run of `SolveMemoryTests` found it; CI runs Release and passed.
+
+  `ThreadedSweepTests`, `MaskAllocationTests`, `SolveMemoryTests`, `FirstTierMemoryTests`; the timings are hand-run, in no test.
+
+- **The finest level of a large volume solve runs on a graphics card, with the same bits.** `Einzel.Compute` exists, holding five ILGPU kernels. `linear-ion-trap-3d` at half its cell size, 8.5 million nodes, has its fields in 21 s against 45 on an RTX 4060 Ti
+  beside 24 cores; whole solves gain 1.1x to 3.0x. No shipped template is large enough at its own mesh to be sent: a card repays the second it takes to open from about four million nodes, and the largest has 2.2.
+
+  **The first tests passed while the card was wrong.** They returned early where there was no usable card, and a card that the engine's own check had just refused looked the same as none. A timing harness gave it away, by printing which device each solve ran on. NVIDIA's compiler had merged products and sums
+  into single roundings, changing the last bit in 23 percent of cases; the products now state their rounding. The sweep timed a day earlier had shown identical bits, on cubes with nothing cut, where the coefficients are powers of two and the products exact. A refused card fails the test now.
+
+  **Each process checks a card before using it**, on a small mesh with every kind of node in it, and a card that fails, now or later, costs time and not the answer. The search asks each device what it can do, since ILGPU's own first choice here was the integrated graphics, which has no
+  double precision, and asks how much memory is free, since the driver gave out 32 GB on a 16 GB card without complaint.
+
+  **Half of what forming the coarse operators cost was one thread assembling the fine stencil**, and most of the rest was working out the same 27 numbers again in empty space. Shared out and copied, 1.9 s becomes about 0.4 at 257³, card or no card.
+
+  **The manifest's compute path had been the constant "scalar".** It is collected from the solves now (`ComputeLedger`), and asking with no ledger open is an error, so a new place that writes a manifest cannot record the processor by omission.
+
+  `CardSolveTests`, `ComputePathTests`, `ThreadedSweepTests`; the timings are hand-run, in no test. `docs/numerics.md`, "The finest level on a graphics card, measured".
+
+  **Two faults a review found before this was merged.** A card that failed *during* a solve cost time and not the answer, as said above, but one that failed *between* two solves ended the run: taking the card and asking how much memory it has free were outside the part that falls back to the
+  processor, and a card that failed while being taken was left looking busy for the rest of the process. Both are inside it now. The tests had only ever made a card fail at work it was given, so they passed; they now fail it at each of the two questions as well, after a solve that worked.
+
+  **`einzel doctor` had taken a second**, compiling for the card and trying it before printing its first line, against PERF-8's half. It now finds and opens the card, says that it has not been tried, and tries it only for `--check-card`; it looks for the card while making the other checks, and prints
+  each as it is made. The first line comes at 50 ms, the last at 350, and `--json` at 307. Leaving out the trial alone was not enough: starting the drivers' libraries took it past the budget still. (UPD-2 has `doctor --check` for something else, asking whether there is a newer version.)
+
+- **The picture follows an electrode while it is dragged.** Only an outline moved before, and what the move did was seen after the drop.
+  Where the model draws in a second or less, the metal, the field and the ions' paths are now redrawn along the way. It is the
+  picture the drop gives, to the bit, and nothing is written until then.
+
+  **How long a picture takes was measured before choosing which models get one.** Of the twenty-five templates, sixteen draw in under a
+  second, ten of those in 150 ms or less; two take four seconds and seven more than twenty. A solve once started is not stopped, so a model is
+  judged by its slowest picture since one was last solved in full: after a voltage edit even a large one redraws at once, from fields
+  it holds, and would have been taken for quick.
+
+  **A review found five faults, all fixed.** An electrode moved and put back redraws from held fields too, and that was taken for a solve, so the
+  next drag of a large model would have begun one that cannot be stopped; what the session reused is asked now, not whether an electrode moved. The
+  crosses where ions stopped stayed where they had been in the picture before. A drag taken back after a watched run put the run's last
+  frame away. A cut asked for around a drag was made of the instrument without the drag and drawn in the one with it, or forgotten when the drag was
+  taken back. And the full warnings went from the line they were of to the next one.
+
+  `ViewportCommand.ExecuteText` draws a model from text that is not on the disk. `MovePreviewTests` (five), `DragPictureTests` (four); five deliberate breakages
+  of the first four each fail one. `docs/shell.md`, "Electrodes are moved, copied, removed and added in the picture".
+
 - **Seven faults in what a result says of itself, found by a survey of the code and then by running it.**
 
   **An ion nobody declared.** The run that steps one density reads a model with several ions as the first one's mass with a

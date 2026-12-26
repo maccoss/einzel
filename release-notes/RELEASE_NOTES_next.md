@@ -7,10 +7,19 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - A template of the Finnigan LCQ's ion trap, `lcq-ion-trap`: the published sizes, the stretched endcaps with their holes, helium, and
   a mass scan. Set the ion's mass and the voltages follow.
 
+- A run with space charge says when its trajectories stand for so many ions each that they knock each other
+  about as real ions do not, and how many trajectories would do (`spacecharge.clumps`). Where the packet
+  has no temperature to judge it by, it says that instead (`spacecharge.clumps-unjudged`).
+
+- `tools/trap-space-charge` scans the LCQ's trap and the linear trap with the ions pushing on each other, and
+  `docs/device-templates.md` has what it found: the LCQ's m/z 524.3 peak is a tenth of a dalton high at
+  10,000 ions, the linear trap's is not seen to move at 100,000, and the linear trap detects 1.8 times the share.
+
 - Electrodes can be moved, copied, removed and added in the window. Click one, press **Move**, and
   drag it or type how far; **Add electrode** is on the toolbar. A moved electrode keeps the formula
   that places it, so the model's other settings still carry it along, and a move into another
-  electrode is refused with the reason. `einzel electrode list | move | copy | add | remove` does the
+  electrode is refused with the reason. On a model that solves in a second or less, the metal, field and
+  ion paths are redrawn as you drag. `einzel electrode list | move | copy | add | remove` does the
   same on the command line.
 
 - **Play ions** in the window moves the ions along their paths, slowed down, with pause, step, a slider
@@ -79,6 +88,10 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   it. **Show hidden ions** turns it off, and `einzel render still --through-metal` draws the same.
 - With no model open, the window offers the models opened last and every shipped instrument to start
   from.
+- A gas can be made to scatter an ion more weakly the faster they meet, as a real molecule is
+  scattered: `crossSectionSpeedExponent` beside the cross section. Schema 0.36. Left out, nothing
+  changes, and the shipped traps leave it out: neither the ions they detect nor their peak widths
+  depend on it.
 
 ## Bug Fixes
 - **See through metal** in the window is as clear as in a saved picture. Grounded electrodes had all
@@ -122,5 +135,12 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - A volume that switches voltages and has no RF is no longer reported as driven at 1 Hz.
 
 ## Performance
+
+- **Solving a volume model is 1.2 to 2.4 times as fast on a 24-core machine**, most on models with thin
+  electrodes such as `linear-ion-trap-3d` (10.2 to 4.3 s). The field is the same to the last bit on
+  any number of processors. On a single processor small models are up to a quarter slower.
+- **Large volume models use a graphics card where there is one.** Any NVIDIA card with room for the mesh is found and checked when it is first needed; there is nothing to install or
+  set but its driver. `linear-ion-trap-3d` at half its cell size solves in 21 s against 45. It is used from four million nodes, more than any shipped model has at its own mesh, and the field is the
+  same to the last bit. `einzel doctor` says what was found, `einzel doctor --check-card` whether it works, a run's manifest records what was used, and setting `EINZEL_COMPUTE=cpu` turns it off.
 
 ## Breaking Changes

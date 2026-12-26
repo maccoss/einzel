@@ -48,13 +48,14 @@ public sealed class SolveMemoryEstimateTests(ITestOutputHelper output) : IDispos
     }
 
     /// <summary>
-    /// A static volume geometry on the Galerkin hierarchy: 149.5 bytes a node, with its first
+    /// A static volume geometry on the Galerkin hierarchy: 129.5 bytes a node, with its first
     /// coarse level charged at its real size.
     /// </summary>
     /// <remarks>
     /// The Astral's 17-node axis coarsens to 9, so its first level is 0.1334 of the fine grid
-    /// rather than an eighth: 151.3 bytes a node, against 150.8 measured, where the flat eighth
-    /// said 149.5. With the cut links stored densely these were 241.8, 241.3 and 240.0.
+    /// rather than an eighth: 131.3 bytes a node, where the flat eighth says 129.5. Each was 20
+    /// more while forming that level took three arrays over the fine grid, and 90.5 more again
+    /// with the cut links stored densely.
     /// </remarks>
     [Fact]
     public void AStaticVolumeSolveIsBilledTheGalerkinWorkingSet()

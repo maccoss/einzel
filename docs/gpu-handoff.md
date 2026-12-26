@@ -1,5 +1,9 @@
 # GPU work: a handoff
 
+**Built (2026-12-24)**: the finest level of a volume solve runs on a card, through `Einzel.Compute`. What it gains and how it is held to the processor's
+answer is in [Numerics](numerics.md), "The finest level on a graphics card, measured". What follows is how the decision was reached, and is still the place to start
+for another kernel or another make of card.
+
 **Read this before writing any GPU code.** It exists because the specification says a
 quadrupole stability scan is "GPU-bound; why ILGPU is in the stack", and measuring that on
 the machine this project was written on found both halves of it wrong — the scan is not
@@ -13,6 +17,8 @@ Everything below is measured on an Intel i9-9900K (8 cores, 16 threads, AVX2) wi
 GTX 1650 and an Intel UHD 630, on 2026-09-06.
 
 ---
+
+**Section 9 has a newer machine, measured 2026-12-24, and the field solve's own sweep on it.**
 
 ## 1. Run the probe first
 
@@ -119,8 +125,9 @@ also what makes any future GPU comparison honest.
 
 The Astral run is **94% solve**. Study-level parallelism tops out near 5x on eight cores
 while a pure-arithmetic control reaches 6.7x and keeps gaining from hyperthreading, which is
-what identifies bandwidth rather than machinery as the ceiling. A threaded smoother will
-disappoint for the same reason.
+what identifies bandwidth rather than machinery as the ceiling. A threaded smoother was expected to
+disappoint for the same reason; built, the whole volume solve gains 1.2x to 2.4x on 24 cores over
+one with only its red-black sweep threaded. **Section 9 has the sweep itself measured on a card.**
 
 **Bandwidth is the one resource a discrete card brings a step change in** — roughly 25x this
 CPU on a current high-end part. So if a GPU is worth building here, this is the kernel, and
@@ -407,3 +414,37 @@ Append here rather than replacing section 2, so the comparison across machines s
 | --- | --- | --- | --- | --- |
 | i9-9900K | GTX 1650 (Cuda) | 90.8 | 1:36.9 | 1.45x |
 | i9-9900K | UHD 630 (OpenCL) | 56.2 | 1:3.9 | 0.90x |
+
+### The sweep itself, on an RTX 4060 Ti
+
+The kernel section 4 says to port, timed before porting it: one red-black sweep of a cube, in double precision, on a GeForce
+RTX 4060 Ti (16 GB) through ILGPU 1.5.3, against the same sweep shared between the threads of an i9-14900K at whichever of the thread counts
+tried was fastest. The probe of section 8 was not run here, so there is no row for it above. Two runs; where they differ both are given.
+
+| nodes | stencil | processor | card | |
+| --- | --- | --- | --- | --- |
+| 65³ | seven-point, worked out | 0.395 ms | 0.024, 0.037 ms | 16x, 11x |
+| 65³ | seven-point, stored | 0.49 ms | 0.042 ms | 12x |
+| 129³ | worked out | 0.63 ms | 0.29 ms | 2.2x |
+| 129³ | stored | 4.2, 4.5 ms | 1.26 ms | 3.3x, 3.5x |
+| 257³ | worked out | 14.8, 14.2 ms | 3.2 ms | 4.6x, 4.4x |
+| 257³ | stored | 55.7, 54.0 ms | 10.0 ms | 5.6x, 5.4x |
+
+**The two answers are the same to the last bit**, everywhere. A streaming triad runs at 250 GB/s on the
+card and 55 to 59 on the processor, 4.2 to 4.5x, and the largest cube follows it. Moving a field to the card or back goes at 11 to
+13 GB/s, so a cube of 257³ costs about 11 ms each way, three of its cheaper sweeps: the levels have to live on the card.
+
+**This is a sweep, not a solve.** The mask, the coarse operators, the bottom solve, the continuation and the many small levels are not in it, and a
+twenty-seven point sweep that must keep the loop's order does not suit a card; it would need coloring, which is a different iteration.
+On `linear-ion-trap-3d` the solve proper is 2.6 of 4.3 s, so a card that made it cost nothing would give about 2.6x. **The case is for
+large meshes and is not made for the shipped ones.**
+
+Asked for its best device, ILGPU gave the integrated graphics here, which does no double precision. Ask for the CUDA device.
+
+### What of section 7 is done
+
+A card and the processor are two paths behind one dispatch, and `CardSolveTests` runs both, on the card where there is one and on ILGPU's own processor device where there is not, so CI checks the kernels with no GPU. They agree to the last bit, and
+kernels made to round once fail the comparison. The speedup is against the threaded solver with the crossing point stated.
+
+**Not done.** No AMD or Intel card has been tried: one through OpenCL that merges a product and a sum would be found by the check and refused, since there is no way here to state a rounding to it. The coarse levels, which are half of a large solve, are the
+processor's. The probe of section 8 has still not been run on the RTX 4060 Ti.

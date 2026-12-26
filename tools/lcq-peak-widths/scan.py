@@ -2,11 +2,13 @@
 
     python scan.py <einzel executable> <project folder> <m/z> <daltons either side> <ms a dalton> [parameter=value ...]
 
-Any parameter of the template can be set in its own unit. ions=64, seed=1 and exciteAmplitude, the resonance at this mass in
+Any parameter of the template can be set in its own unit. ions=64, seed=1, sigma= (the cross-section in square
+angstroms), falloff= (the power of the speed it falls with) and exciteAmplitude, the resonance at this mass in
 volts, are the script's own. The scan is centered on the formula unless massCalibration is given. For ZoomScan
 say ejectionQ=0.83 exciteFrequency=279.8. Prints where the ions left, in daltons from the m/z at which the published
 formula puts them, the width of that peak at half its height from a smoothed histogram, the width of a Gaussian
-with the same middle half, and where the ions went. The peak counts every ion that leaves, by either endcap.
+with the same middle half, and where the ions went. The peak counts every ion that leaves, by either endcap. Moving the
+scan with massCalibration can start it on the resonance, which throws ions out while they cool; it says so when any are.
 
 The comparison with Mulholland's Figure 3-2 is
 
@@ -42,11 +44,12 @@ if len(sys.argv) < 6:
 einzel, folder = str(pathlib.Path(sys.argv[1]).resolve()), pathlib.Path(sys.argv[2])
 mass, half, per_dalton = float(sys.argv[3]), float(sys.argv[4]), float(sys.argv[5]) * 1000.0
 chosen = {k: float(v) for k, v in (a.split("=") for a in sys.argv[6:])}
+sigma, falloff = chosen.get("sigma", 0), chosen.get("falloff", 0)
 ions, seed = int(chosen.pop("ions", 64)), int(chosen.pop("seed", 1))
 
 template = pathlib.Path(__file__).resolve().parents[2] / "src/Einzel.Library/Templates/lcq-ion-trap.json"
 model = json.loads(template.read_text(encoding="utf-8"))
-for name, value in {"ionMass": mass, "scanHalfWidth": half, "massCalibration": 1.0, **chosen}.items():
+for name, value in {"ionMass": mass, "scanHalfWidth": half, "massCalibration": 1.0, **{k: v for k, v in chosen.items() if k not in ("sigma", "falloff")}}.items():
     if name == "exciteAmplitude":
         name, value = "exciteAt524", value * model["parameters"]["referenceMass"]["value"] / mass
     if "value" not in model["parameters"].get(name, {}):
@@ -60,13 +63,18 @@ model["sequence"][1]["duration"]["value"] = scan
 model["transport"]["maximumFlightTime"]["value"] = COOL_US + scan
 model["source"]["cloud"].update(ions=ions, seed=seed)
 model["transport"]["gas"]["seed"] = 1000 + seed
+if sigma:
+    model["transport"]["gas"]["crossSection"] = {"value": sigma, "unit": "Å^2"}
+if falloff:
+    model["transport"]["gas"]["crossSectionSpeedExponent"] = {"value": falloff, "unit": "1"}
+    model["schemaVersion"] = "0.36"
 
 (folder / "models").mkdir(parents=True, exist_ok=True)
 path = folder / "models" / f"{model['name']}.json"
 path.write_text(json.dumps(model, indent=1), encoding="utf-8")
 run = subprocess.run([einzel, "run", str(path), "--project", str(folder), "--json", "--progress", "0"], capture_output=True, text=True)
 if not run.stdout or "ensemble" not in (result := json.loads(run.stdout)):
-    sys.exit(run.stderr)
+    sys.exit(run.stderr or run.stdout or f"einzel ended with {run.returncode} and said nothing")
 
 events = result["ensemble"]["events"]
 left = sorted((e["timeUs"] - COOL_US) / per_dalton - half for e in events if e["outcome"] != "MaximumFlightTimeReached")
@@ -74,5 +82,8 @@ went = collections.Counter(e.get("surface") or {"StopConditionMet": "out of the 
     e["outcome"], e["outcome"]) for e in events)
 if len(left) < 8:
     sys.exit(f"{model['name']}: {len(left)} of {ions} ions left, too few for a width; {dict(went)}")
+early = sum(e["timeUs"] < COOL_US for e in events if e["outcome"] != "MaximumFlightTimeReached")
+if early:
+    print(f"{early} of {ions} ions left before the scan began, so what follows is no peak: start the scan lower, with a smaller massCalibration")
 peak, width, middle = kernel_fwhm(left)
 print(f"{model['name']}: peak at {peak:+.2f} Da, {width:.2f} Da wide at half height ({middle:.2f} from the middle half), {len(left)} of {ions}; {dict(went)}")
