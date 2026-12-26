@@ -3916,6 +3916,8 @@ picture follows the drag (2026-12-24)** where the model draws in a second or les
 twenty-five templates, and is the drop's own picture to the bit (`MovePreviewTests`). **And it follows a
 setting while its value is typed, stepped or slid (2026-12-25)**, before Enter keeps it: any setting where a dragged
 electrode is followed, and a voltage on four large volumes besides, from the fields already held (`SettingTrialTests`).
+**Electrodes are resized there too (2026-12-26)**, by a handle standing off each face, with `einzel electrode resize`
+underneath (`ElectrodeResizeTests` moves every face of one of each shape of every shipped device and compares every other).
 ~~A cross-section looked at straight along z showed no metal at all~~ - found
 2026-12-11 (`render still --view side` on `rectilinear-trap`: its conductors are prisms with no
 end caps, and an uncapped wall seen end-on has no area) and fixed the next day: each prism's

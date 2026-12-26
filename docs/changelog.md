@@ -10687,3 +10687,16 @@ Two findings from Stage 1 that bear on the spec:
   lost, here and in an electrode drag; a trial wrote over the line saying why a redraw had failed; and the electrode card kept the voltage of a trial taken back.
 
   `SettingTrialTests`.
+
+- **An electrode is made larger or smaller by dragging a handle.** `einzel electrode resize --face high-x --grow-mm 1.5` moves one face and leaves the others where they are, and
+  the window has a handle for each face while **Move** is in, with the picture following as it does for a move.
+
+  **A handle stands off its face, not on the edge**: a plate a few pixels thick has nowhere to be moved by if its edges take hold of its size.
+
+  **Written by a move's rule, with one addition.** A formula stays a formula, and the setting changed is one nothing else uses. A size is as often a middle and a length as it is two
+  ends, and there no one setting moves one face; two are solved for, the length by the whole and the middle by half. Only if neither will do is the face given a setting of its own.
+
+  **Metal past the solved box is not drawn**, so the outline is held at the box's edge as the picture is. Found by a test on the lens, whose middle tube reaches 0.2 mm past it: the
+  outline shrank by more than the metal did. A size taken to nothing is refused; round steps land on it easily, and the validator lets a sheet stand.
+
+  `ElectrodeResizeTests`.

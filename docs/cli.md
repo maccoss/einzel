@@ -97,8 +97,9 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel new <model.json> --from-example <name>` | Start from a reference model, **and get its test** |
 | `einzel validate <model.json>` | Units, bounds, dimensions, regime validity. Instant |
 | `einzel outline <model.json> [--set <name>=<value>]` | The declared parameters with their units, bounds, descriptions and what each resolves to in SI; `--set` changes one, in its own declared unit. A value outside its bounds is written and exits 1, and stderr says it was written and gives the command that puts it back |
-| `einzel electrode list <model.json>` | The electrodes: shape, where each is, and which way it can move |
+| `einzel electrode list <model.json>` | The electrodes: shape, where each is, which way it can move and which faces it can be resized at |
 | `einzel electrode move <model.json> --name <name> --by-mm x,y[,z]` | Move one (see "Moving and adding electrodes") |
+| `einzel electrode resize <model.json> --name <name> --face <face> --grow-mm <d>` | Larger or smaller at one face: `low-x`, `high-x`, `low-y`, `high-y`, `low-z`, `high-z` or `radius` |
 | `einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]` | Another like it, that far away |
 | `einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v>` | A new one, with `--size-mm` or `--radius-mm` |
 | `einzel electrode remove <model.json> --name <name>` | Take one out, with the settings nothing else uses |
@@ -176,7 +177,7 @@ because a frame rate is a property of the playback device rather than of the phy
 ### Moving and adding electrodes
 
 `einzel electrode` changes the metal a model declares. The window does the same when an electrode
-is dragged, and journals these lines.
+or one of its handles is dragged, and journals these lines.
 
 ```
 einzel electrode move lens.json --name center --by-mm 1.5,0
@@ -194,6 +195,19 @@ placed by an expression over the model's settings, and a move that wrote `37.5` 
 - Otherwise the electrode is given a shift, a setting added to each expression that places it. The
   next move finds that setting by the first rule, so there is never a second.
 - A position written as a number is changed as a number, in its own unit.
+
+**`resize` moves one face and leaves the others where they are.** `--grow-mm` is how much larger, less than
+zero for smaller. In a cross-section turned into rings `high-y` is the outside of the ring and `low-y` its
+bore, so growing at `low-y` narrows the bore. It is written by the same rule as a move:
+
+- One free setting that gives the size and that nothing else uses is changed, by twice as much where it is a diameter.
+- So are two, where the size is a middle and a length, as `add` writes it: the length by the whole and
+  the middle by half.
+- Otherwise the face is given a setting of its own (`centerGrowHighX`), which the next resize finds.
+
+A disk, a sphere and a cylinder have one face round them, `radius`, and a cylinder and a prism have their two
+ends. A polygon, a swept shape, a printed board, a CAD part and a box that is tilted have no face that goes by itself: their size is in
+their own settings. One that would leave nothing of the electrode is not written.
 
 A setting a sequence phase sets is counted as used elsewhere. Holes cut out of an electrode go with
 it. A repeated electrode is one declaration, so its copies go together, and one copy's name

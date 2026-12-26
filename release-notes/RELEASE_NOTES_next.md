@@ -15,11 +15,11 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   `docs/device-templates.md` has what it found: the LCQ's m/z 524.3 peak is a tenth of a dalton high at
   10,000 ions, the linear trap's is not seen to move at 100,000, and the linear trap detects 1.8 times the share.
 
-- Electrodes can be moved, copied, removed and added in the window. Click one, press **Move**, and
-  drag it or type how far; **Add electrode** is on the toolbar. A moved electrode keeps the formula
+- Electrodes can be moved, resized, copied, removed and added in the window. Click one, press **Move**, and
+  drag it or type how far; drag one of the handles round it to make it larger or smaller; **Add electrode** is on the toolbar. A moved electrode keeps the formula
   that places it, so the model's other settings still carry it along, and a move into another
   electrode is refused with the reason. On a model that solves in a second or less, the metal, field and
-  ion paths are redrawn as you drag. `einzel electrode list | move | copy | add | remove` does the
+  ion paths are redrawn as you drag. `einzel electrode list | move | resize | copy | add | remove` does the
   same on the command line.
 
 - **Play ions** in the window moves the ions along their paths, slowed down, with pause, step, a slider
