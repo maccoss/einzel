@@ -1,4 +1,4 @@
-# Model format, schema 0.35
+# Model format, schema 0.36
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -1888,7 +1888,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.35 all load, and a test reads a document at every version the
+Schema 0.1 through 0.36 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed. That has one exception, made before
@@ -1909,7 +1909,7 @@ cloud, 0.28 `species` in a run that flies trajectories, 0.29 a `mesh` read from 
 STEP file with its `chordTolerance`, 0.30 the `importedMagnetic` field element, 0.31
 a `source` on a species, 0.32 `imageCharges` in a packet's self-field, 0.33 the
 American spelling of the keys, 0.34 several `species` with `"spaceCharge": "direct"`,
-and 0.35 a `recorded` source. All but 0.33 are
+0.35 a `recorded` source, and 0.36 a gas's `crossSectionSpeedExponent`. All but 0.33 are
 purely additive, and 0.33 still reads what came before it, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,

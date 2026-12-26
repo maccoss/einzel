@@ -7,6 +7,14 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - A template of the Finnigan LCQ's ion trap, `lcq-ion-trap`: the published sizes, the stretched endcaps with their holes, helium, and
   a mass scan. Set the ion's mass and the voltages follow.
 
+- A run with space charge says when its trajectories stand for so many ions each that they knock each other
+  about as real ions do not, and how many trajectories would do (`spacecharge.clumps`). Where the packet
+  has no temperature to judge it by, it says that instead (`spacecharge.clumps-unjudged`).
+
+- `tools/trap-space-charge` scans the LCQ's trap and the linear trap with the ions pushing on each other, and
+  `docs/device-templates.md` has what it found: the LCQ's m/z 524.3 peak is a tenth of a dalton high at
+  10,000 ions, the linear trap's is not seen to move at 100,000, and the linear trap detects 1.8 times the share.
+
 - Electrodes can be moved, copied, removed and added in the window. Click one, press **Move**, and
   drag it or type how far; **Add electrode** is on the toolbar. A moved electrode keeps the formula
   that places it, so the model's other settings still carry it along, and a move into another
@@ -79,6 +87,10 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   it. **Show hidden ions** turns it off, and `einzel render still --through-metal` draws the same.
 - With no model open, the window offers the models opened last and every shipped instrument to start
   from.
+- A gas can be made to scatter an ion more weakly the faster they meet, as a real molecule is
+  scattered: `crossSectionSpeedExponent` beside the cross section. Schema 0.36. Left out, nothing
+  changes, and the shipped traps leave it out: neither the ions they detect nor their peak widths
+  depend on it.
 
 ## Bug Fixes
 - **See through metal** in the window is as clear as in a saved picture. Grounded electrodes had all

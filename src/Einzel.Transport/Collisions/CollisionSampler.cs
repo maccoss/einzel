@@ -198,7 +198,7 @@ public sealed class CollisionSampler
             // At the ion, not at the model. Identical to the declared density
             // wherever no field is imported, and the bound below already covers the
             // densest region, so the rejection thins correctly to the local rate.
-            var trueRate = _gas.NumberDensityAt(in position) * _gas.CrossSectionSi * relative;
+            var trueRate = _gas.NumberDensityAt(in position) * _gas.CrossSectionAtSi(_ionMass, relative) * relative;
 
             if (trueRate > bound)
             {
@@ -251,9 +251,14 @@ public sealed class CollisionSampler
     /// wherever the field is denser than declared, and an exceeded bound biases the
     /// rate low. Equal to the declared density wherever no field is imported.
     /// </remarks>
-    private double Bound(double speedSi) =>
-        _gas.HighestNumberDensitySi * _gas.CrossSectionSi
-        * (speedSi + (ThermalHeadroom * _gas.ThermalSpeedSi));
+    private double Bound(double speedSi)
+    {
+        // The rate rises with the relative speed even where the cross section falls with it, the
+        // power being below one, so the fastest meeting bounds every slower one.
+        var fastest = speedSi + (ThermalHeadroom * _gas.ThermalSpeedSi);
+
+        return _gas.HighestNumberDensitySi * _gas.CrossSectionAtSi(_ionMass, fastest) * fastest;
+    }
 
     /// <summary>Draws one neutral velocity from the Maxwellian, plus the bulk flow there.</summary>
     /// <remarks>
