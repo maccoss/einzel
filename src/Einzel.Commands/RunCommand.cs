@@ -1725,7 +1725,7 @@ public static class RunCommand
             // describe, which is PRJ-3's whole subject.
             TransportMode = string.Join(
                 " -> ", outcome.Phases.Select(p => p.Mode).Distinct(StringComparer.Ordinal)),
-            ComputePath = EngineBuild.ComputePath,
+            ComputePath = ComputeLedger.Path,
             Machine = Environment.MachineName,
             CreatedUtc = timestampUtc.ToUniversalTime().ToString("O"),
         };
@@ -2040,7 +2040,7 @@ public static class RunCommand
             EngineVersion = EngineBuild.Version,
             SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
             TransportMode = model.TransportMode,
-            ComputePath = EngineBuild.ComputePath,
+            ComputePath = ComputeLedger.Path,
             Machine = Environment.MachineName,
             CreatedUtc = timestampUtc.ToUniversalTime().ToString("O"),
         };
@@ -2374,7 +2374,7 @@ public static class RunCommand
             EngineVersion = EngineBuild.Version,
             SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
             TransportMode = model.TransportMode,
-            ComputePath = EngineBuild.ComputePath,
+            ComputePath = ComputeLedger.Path,
             Machine = Environment.MachineName,
             CreatedUtc = timestampUtc.ToUniversalTime().ToString("O"),
         };
@@ -2700,6 +2700,8 @@ public static class RunCommand
         RunProgress? progress = null)
     {
         ArgumentNullException.ThrowIfNull(project);
+
+        using var computed = ComputeLedger.Open();
 
         // ONE READ FOR THE WHOLE RUN. The file was read to validate and hash it, read again to
         // compile what was run, and read a third time when the manifest was written, for its
@@ -3101,7 +3103,7 @@ public static class RunCommand
             EngineVersion = EngineBuild.Version,
             SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
             TransportMode = model.TransportMode,
-            ComputePath = EngineBuild.ComputePath,
+            ComputePath = ComputeLedger.Path,
             Machine = Environment.MachineName,
             CreatedUtc = timestampUtc.ToUniversalTime().ToString("O"),
         };

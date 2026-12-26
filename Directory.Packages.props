@@ -80,6 +80,19 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!--
+      The graphics card (spec sections 6 and 20). Referenced by Einzel.Compute and nothing else.
+      It compiles C# kernels when the program runs and calls the driver the machine already has, so nothing native
+      ships and a machine with no card loses nothing.
+
+      License verified from the package rather than assumed: LICENSE.txt in 1.5.3 is the
+      University of Illinois/NCSA license, permissive. For net7.0 and later it depends on nothing;
+      LICENSE-3RD-PARTY.txt names what it carries. LIC-1 clear.
+    -->
+    <PackageVersion Include="ILGPU" Version="1.5.3" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Test stack. MIT / Apache-2.0. -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />

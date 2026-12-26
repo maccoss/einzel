@@ -10551,3 +10551,24 @@ Two findings from Stage 1 that bear on the spec:
   first-tier code, against 128.7 stated. A Debug run of `SolveMemoryTests` found it; CI runs Release and passed.
 
   `ThreadedSweepTests`, `MaskAllocationTests`, `SolveMemoryTests`, `FirstTierMemoryTests`; the timings are hand-run, in no test.
+
+- **The finest level of a large volume solve runs on a graphics card, with the same bits.** `Einzel.Compute` exists, holding five ILGPU kernels. `linear-ion-trap-3d` at half its cell size, 8.5 million nodes, has its fields in 21 s against 45 on an RTX 4060 Ti
+  beside 24 cores; whole solves gain 1.1x to 3.0x. No shipped template is large enough at its own mesh to be sent: a card repays the second it takes to open from about four million nodes, and the largest has 2.2.
+
+  **The first tests passed while the card was wrong.** They returned early where there was no usable card, and a card that the engine's own check had just refused looked the same as none. A timing harness gave it away, by printing which device each solve ran on. NVIDIA's compiler had merged products and sums
+  into single roundings, changing the last bit in 23 percent of cases; the products now state their rounding. The sweep timed a day earlier had shown identical bits, on cubes with nothing cut, where the coefficients are powers of two and the products exact. A refused card fails the test now.
+
+  **Each process checks a card before using it**, on a small mesh with every kind of node in it, and a card that fails, now or later, costs time and not the answer. The search asks each device what it can do, since ILGPU's own first choice here was the integrated graphics, which has no
+  double precision, and asks how much memory is free, since the driver gave out 32 GB on a 16 GB card without complaint.
+
+  **Half of what forming the coarse operators cost was one thread assembling the fine stencil**, and most of the rest was working out the same 27 numbers again in empty space. Shared out and copied, 1.9 s becomes about 0.4 at 257³, card or no card.
+
+  **The manifest's compute path had been the constant "scalar".** It is collected from the solves now (`ComputeLedger`), and asking with no ledger open is an error, so a new place that writes a manifest cannot record the processor by omission.
+
+  `CardSolveTests`, `ComputePathTests`, `ThreadedSweepTests`; the timings are hand-run, in no test. `docs/numerics.md`, "The finest level on a graphics card, measured".
+
+  **Two faults a review found before this was merged.** A card that failed *during* a solve cost time and not the answer, as said above, but one that failed *between* two solves ended the run: taking the card and asking how much memory it has free were outside the part that falls back to the
+  processor, and a card that failed while being taken was left looking busy for the rest of the process. Both are inside it now. The tests had only ever made a card fail at work it was given, so they passed; they now fail it at each of the two questions as well, after a solve that worked.
+
+  **`einzel doctor` had taken a second**, compiling for the card and trying it before printing its first line, against PERF-8's half. It now finds and opens the card, says that it has not been tried, and tries it only for `--check-card`; it looks for the card while making the other checks, and prints
+  each as it is made. The first line comes at 50 ms, the last at 350, and `--json` at 307. Leaving out the trial alone was not enough: starting the drivers' libraries took it past the budget still. (UPD-2 has `doctor --check` for something else, asking whether there is a newer version.)

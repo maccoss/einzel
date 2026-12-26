@@ -393,6 +393,57 @@ public sealed class ThreadedSweepTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A coarse column copied from an earlier one that saw the same rows is the column worked out,
+    /// to the bit, on every level of a hierarchy.
+    /// </summary>
+    /// <param name="name">Which geometry: thin plates, or a curved surface with cut arms, three spacings and mirror faces.</param>
+    /// <param name="degree">How many threads, each of which keeps a column of its own.</param>
+    [Theory]
+    [InlineData("plates", 1)]
+    [InlineData("plates", 5)]
+    [InlineData("cut", 1)]
+    [InlineData("cut", 5)]
+    public void ACopiedCoarseColumnIsTheOneWorkedOut(string name, int degree)
+    {
+        var mask = CardCheck.Mesh();
+
+        if (name == "plates")
+        {
+            var geometry = SolveMemoryTests.Plates(0.0005);
+
+            mask = GeometryBuilder3D.BuildMask(geometry, GeometryBuilder3D.BuildGrid(geometry));
+        }
+
+        var fine = OperatorStencil3D.Assemble(mask, null);
+
+        List<GalerkinOperator3D> Levels(bool copyRepeats)
+        {
+            var levels = new List<GalerkinOperator3D>
+            {
+                GalerkinOperator3D.Form(fine, mask, mask.Grid.Coarsen(), copyRepeats),
+            };
+
+            while (levels[^1].Grid.CanCoarsen)
+            {
+                levels.Add(GalerkinOperator3D.Form(levels[^1], levels[^1].Grid.Coarsen(), copyRepeats));
+            }
+
+            return levels;
+        }
+
+        var worked = Forced(new SweepThreads.Forced(degree, 0), () => Levels(copyRepeats: false));
+        var copied = Forced(new SweepThreads.Forced(degree, 0), () => Levels(copyRepeats: true));
+
+        output.WriteLine($"{name}: {mask.Grid.NodeCount} nodes, {worked.Count} coarse levels");
+        Assert.True(worked.Count > 1, "a single coarse level leaves the second way of forming one unchecked");
+
+        foreach (var (one, other) in worked.Zip(copied))
+        {
+            Assert.True(MemoryMarshal.AsBytes(one.Coefficients).SequenceEqual(MemoryMarshal.AsBytes(other.Coefficients)));
+        }
+    }
+
+    /// <summary>
     /// An entry of a coarse row that would reach off the grid is zero, which is the only thing
     /// keeping the sweep's neighbors on it.
     /// </summary>

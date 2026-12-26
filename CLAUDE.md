@@ -159,7 +159,7 @@ Einzel.Extensions  manifest, schema validation, in-process + sandboxed runners
 Einzel.Render      projection, vector emit, frame sequences, VTU export
 Einzel.Project     project layout, manifests, drift detection, AGENTS.md generation
 Einzel.Commands    command objects: validate/apply/diff/undo/journal/attribution
-Einzel.Compute     scalar / SIMD / ILGPU kernel dispatch (planned in section 6; not built)
+Einzel.Compute     ILGPU kernels for the finest level of a volume solve; same bits as the scalar path
 Einzel.Io          model format, field import, mesh interchange, export
 Einzel.Cli         the primary surface
 Einzel.Mcp         live-session server

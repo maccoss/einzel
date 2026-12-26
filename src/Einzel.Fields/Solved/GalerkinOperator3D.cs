@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 using Einzel.Core.Numerics;
 
@@ -105,7 +106,12 @@ public sealed class GalerkinOperator3D
     /// prolonged into their neighbors is the same arithmetic written backwards.
     /// </remarks>
     public static GalerkinOperator3D Form(
-        OperatorStencil3D fine, DirichletMask3D fineMask, Grid3D coarse)
+        OperatorStencil3D fine, DirichletMask3D fineMask, Grid3D coarse) =>
+        Form(fine, fineMask, coarse, copyRepeats: true);
+
+    /// <summary>As the public one, with the copying of repeated columns to be turned off by a test.</summary>
+    internal static GalerkinOperator3D Form(
+        OperatorStencil3D fine, DirichletMask3D fineMask, Grid3D coarse, bool copyRepeats)
     {
         ArgumentNullException.ThrowIfNull(fine);
         ArgumentNullException.ThrowIfNull(fineMask);
@@ -117,7 +123,7 @@ public sealed class GalerkinOperator3D
         SweepThreads.OverRows(
             coarse,
             degree,
-            static () => new Window(),
+            () => new Window(copyRepeats),
             (cj, ck, window) => FormRow(built, fine, fineMask, window, cj, ck));
 
         return built;
@@ -130,12 +136,18 @@ public sealed class GalerkinOperator3D
     {
         for (var ci = 0; ci < built.Grid.CountX; ci++)
         {
+            if (window.Repeat.Written(built, fine.ArmsOfAll, OperatorStencil3D.Arms, fine.Grid, ci, cj, ck))
+            {
+                continue;
+            }
+
             window.MoveTo(ci, cj, ck);
 
             Spread(window, fine.Grid, fineMask, ci, cj, ck);
             Rows(window, fine.Grid, fineMask);
             Evaluate(window, fine);
             Gather(built, window, built.Grid, ci, cj, ck);
+            window.Repeat.Keep(built, ci, cj, ck);
         }
     }
 
@@ -160,7 +172,11 @@ public sealed class GalerkinOperator3D
     /// statement in the only vocabulary this level has.
     /// </para>
     /// </remarks>
-    public static GalerkinOperator3D Form(GalerkinOperator3D fine, Grid3D coarse)
+    public static GalerkinOperator3D Form(GalerkinOperator3D fine, Grid3D coarse) =>
+        Form(fine, coarse, copyRepeats: true);
+
+    /// <summary>As the public one, with the copying of repeated columns to be turned off by a test.</summary>
+    internal static GalerkinOperator3D Form(GalerkinOperator3D fine, Grid3D coarse, bool copyRepeats)
     {
         ArgumentNullException.ThrowIfNull(fine);
         ArgumentNullException.ThrowIfNull(coarse);
@@ -171,7 +187,7 @@ public sealed class GalerkinOperator3D
         SweepThreads.OverRows(
             coarse,
             degree,
-            static () => new Window(),
+            () => new Window(copyRepeats),
             (cj, ck, window) => FormRowOnto(built, fine, window, cj, ck));
 
         return built;
@@ -184,13 +200,162 @@ public sealed class GalerkinOperator3D
     {
         for (var ci = 0; ci < built.Grid.CountX; ci++)
         {
+            if (window.Repeat.Written(built, fine._coefficient, Entries, fine.Grid, ci, cj, ck))
+            {
+                continue;
+            }
+
             window.MoveTo(ci, cj, ck);
 
             SpreadOnto(window, fine.Grid, fine, ci, cj, ck);
             RowsOf(window, fine.Grid, fine);
             EvaluateWide(window, fine);
             Gather(built, window, built.Grid, ci, cj, ck);
+            window.Repeat.Keep(built, ci, cj, ck);
         }
+    }
+
+    /// <summary>
+    /// The last column worked out where every fine row it could see was the same row, to be
+    /// written again wherever the same rows come round.
+    /// </summary>
+    /// <remarks>
+    /// <b>A copy, not an approximation.</b> A coarse column is a function of the fine rows within
+    /// two nodes of it and of nothing else, so where those 125 rows hold the same bits the 27
+    /// entries do too. Away from metal, cut surfaces and faces that is every column of a level,
+    /// which is most of them. The rows are compared rather than the geometry asked, so there is no
+    /// rule here about what makes a region empty that could be wrong. One node more is kept clear
+    /// of the faces, since a row at a mirror face reaches back inward.
+    /// </remarks>
+    private sealed class Repeated(bool on)
+    {
+        private const int Reach = 2;
+
+        private const int Across = (2 * Reach) + 1;
+
+        private readonly double[] _column = new double[Entries];
+
+        private readonly double[] _rows = new double[Entries * Across];
+        private bool _pending;
+        private bool _held;
+
+        /// <summary>Writes the column from the one kept, where it is the same column.</summary>
+        /// <param name="built">The level being formed.</param>
+        /// <param name="rows">The fine level's coefficients, node by node.</param>
+        /// <param name="perNode">How many each node has.</param>
+        /// <param name="fine">The fine grid.</param>
+        /// <param name="ci">The coarse column, along x.</param>
+        /// <param name="cj">Along y.</param>
+        /// <param name="ck">Along z.</param>
+        /// <returns>Whether it was written.</returns>
+        public bool Written(
+            GalerkinOperator3D built, ReadOnlySpan<double> rows, int perNode, Grid3D fine, int ci, int cj, int ck)
+        {
+            _pending = false;
+
+            var (i, j, k) = (2 * ci, 2 * cj, 2 * ck);
+
+            if (!on || i <= Reach || j <= Reach || k <= Reach
+                || i >= fine.CountX - 1 - Reach || j >= fine.CountY - 1 - Reach || k >= fine.CountZ - 1 - Reach)
+            {
+                return false;
+            }
+
+            var center = rows.Slice(fine.Index(i, j, k) * perNode, perNode);
+
+            if (!_held || !Bits(center).SequenceEqual(Bits(_rows.AsSpan(0, perNode))))
+            {
+                // Not the kept rows. They are worth keeping instead if they are all alike.
+                if (center.Contains(0.0) || !AllAre(center, rows, perNode, fine, i, j, k))
+                {
+                    return false;
+                }
+
+                for (var n = 0; n < Across; n++)
+                {
+                    center.CopyTo(_rows.AsSpan(n * perNode));
+                }
+
+                _held = false;
+                _pending = true;
+
+                return false;
+            }
+
+            for (var dk = -Reach; dk <= Reach; dk++)
+            {
+                for (var dj = -Reach; dj <= Reach; dj++)
+                {
+                    var run = rows.Slice(fine.Index(i - Reach, j + dj, k + dk) * perNode, perNode * Across);
+
+                    if (!Bits(run).SequenceEqual(Bits(_rows.AsSpan(0, perNode * Across))))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            for (var entry = 0; entry < Entries; entry++)
+            {
+                built._coefficient[At(built, ci, cj, ck, entry)] = _column[entry];
+            }
+
+            return true;
+        }
+
+        /// <summary>Keeps the column just worked out, if <see cref="Written"/> found it worth it.</summary>
+        /// <param name="built">The level being formed.</param>
+        /// <param name="ci">The coarse column, along x.</param>
+        /// <param name="cj">Along y.</param>
+        /// <param name="ck">Along z.</param>
+        public void Keep(GalerkinOperator3D built, int ci, int cj, int ck)
+        {
+            if (!_pending)
+            {
+                return;
+            }
+
+            for (var entry = 0; entry < Entries; entry++)
+            {
+                _column[entry] = built._coefficient[At(built, ci, cj, ck, entry)];
+            }
+
+            _pending = false;
+            _held = true;
+        }
+
+        /// <summary>Where a column's entry is kept: in the row of the node it reaches back to.</summary>
+        private static int At(GalerkinOperator3D built, int ci, int cj, int ck, int entry)
+        {
+            var (di, dj, dk) = Offset(entry);
+
+            return (built.Grid.Index(ci - di, cj - dj, ck - dk) * Entries) + entry;
+        }
+
+        private static bool AllAre(
+            ReadOnlySpan<double> row, ReadOnlySpan<double> rows, int perNode, Grid3D fine, int i, int j, int k)
+        {
+            for (var dk = -Reach; dk <= Reach; dk++)
+            {
+                for (var dj = -Reach; dj <= Reach; dj++)
+                {
+                    for (var di = -Reach; di <= Reach; di++)
+                    {
+                        var other = rows.Slice(fine.Index(i + di, j + dj, k + dk) * perNode, perNode);
+
+                        if (!Bits(other).SequenceEqual(Bits(row)))
+                        {
+                            return false;
+                        }
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        private static ReadOnlySpan<long> Bits(ReadOnlySpan<double> values) =>
+            MemoryMarshal.Cast<double, long>(values);
     }
 
     /// <summary>One fine node a column reaches: its indices, and where the window keeps it.</summary>
@@ -212,7 +377,7 @@ public sealed class GalerkinOperator3D
     /// summed into it are summed in the order that column meets them.
     /// </para>
     /// </remarks>
-    private sealed class Window
+    private sealed class Window(bool copyRepeats)
     {
         private const int Across = 7;
 
@@ -222,6 +387,8 @@ public sealed class GalerkinOperator3D
         private int _lowJ;
         private int _lowK;
         private int _generation;
+
+        public Repeated Repeat { get; } = new(copyRepeats);
 
         private readonly int[] _stamp = new int[Across * Across * Across];
 

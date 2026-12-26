@@ -72,6 +72,9 @@ public sealed class OperatorStencil3D
     /// <returns>The diagonal, which is positive for a free node and zero for a fixed one.</returns>
     public double Diagonal(int node) => _diagonal[node];
 
+    /// <summary>The six arms of every node, in the order of <see cref="Directions"/>.</summary>
+    internal ReadOnlySpan<double> ArmsOfAll => _arm;
+
     /// <summary>The coefficient on a free neighbor's value.</summary>
     /// <param name="node">The node index.</param>
     /// <param name="arm">Which arm, indexing <see cref="Directions"/>.</param>
@@ -119,6 +122,26 @@ public sealed class OperatorStencil3D
         var aspectY = (grid.SpacingX / grid.SpacingY) * (grid.SpacingX / grid.SpacingY);
         var aspectZ = (grid.SpacingX / grid.SpacingZ) * (grid.SpacingX / grid.SpacingZ);
 
+        // Each node's row is written from the mask alone, so the rows can be taken in any order.
+        SweepThreads.OverRows(
+            grid,
+            SweepThreads.DegreeFor(grid.NodeCount),
+            (j, k) => AssembleRow(built, mask, potential, aspectY, aspectZ, j, k));
+
+        return built;
+    }
+
+    /// <summary>The rows of the nodes along x at one (j, k).</summary>
+    private static void AssembleRow(
+        OperatorStencil3D built,
+        DirichletMask3D mask,
+        ScalarField3D? potential,
+        double aspectY,
+        double aspectZ,
+        int j,
+        int k)
+    {
+        var grid = mask.Grid;
         var cuts = mask.Cuts;
         var directions = Directions;
 
@@ -127,64 +150,56 @@ public sealed class OperatorStencil3D
         Span<double> surface = stackalloc double[Arms];
         Span<int> neighbor = stackalloc int[Arms];
 
-        for (var k = 0; k < grid.CountZ; k++)
+        for (var i = 0; i < grid.CountX; i++)
         {
-            for (var j = 0; j < grid.CountY; j++)
+            var node = grid.Index(i, j, k);
+
+            if (mask.IsFixed(i, j, k))
             {
-                for (var i = 0; i < grid.CountX; i++)
+                continue;
+            }
+
+            // The three axis scalings, exactly as the smoother forms them: each
+            // axis is in cell units of its own spacing, and the pair of arms
+            // along an axis shares one factor.
+            for (var arm = 0; arm < Arms; arm++)
+            {
+                var (di, dj, dk) = directions[arm];
+
+                neighbor[arm] = Reach(
+                    mask, potential, cuts, i, j, k, di, dj, dk, arm,
+                    out fraction[arm], out surface[arm]);
+            }
+
+            var alongX = 1.0 / (fraction[1] + fraction[0]);
+            var alongY = aspectY / (fraction[3] + fraction[2]);
+            var alongZ = aspectZ / (fraction[5] + fraction[4]);
+
+            var diagonal = 0.0;
+            var known = 0.0;
+
+            for (var arm = 0; arm < Arms; arm++)
+            {
+                var along = arm < 2 ? alongX : arm < 4 ? alongY : alongZ;
+                var coefficient = along / fraction[arm];
+
+                diagonal += coefficient;
+
+                if (neighbor[arm] >= 0)
                 {
-                    var node = grid.Index(i, j, k);
-
-                    if (mask.IsFixed(i, j, k))
-                    {
-                        continue;
-                    }
-
-                    // The three axis scalings, exactly as the smoother forms them: each
-                    // axis is in cell units of its own spacing, and the pair of arms
-                    // along an axis shares one factor.
-                    for (var arm = 0; arm < Arms; arm++)
-                    {
-                        var (di, dj, dk) = directions[arm];
-
-                        neighbor[arm] = Reach(
-                            mask, potential, cuts, i, j, k, di, dj, dk, arm,
-                            out fraction[arm], out surface[arm]);
-                    }
-
-                    var alongX = 1.0 / (fraction[1] + fraction[0]);
-                    var alongY = aspectY / (fraction[3] + fraction[2]);
-                    var alongZ = aspectZ / (fraction[5] + fraction[4]);
-
-                    var diagonal = 0.0;
-                    var known = 0.0;
-
-                    for (var arm = 0; arm < Arms; arm++)
-                    {
-                        var along = arm < 2 ? alongX : arm < 4 ? alongY : alongZ;
-                        var coefficient = along / fraction[arm];
-
-                        diagonal += coefficient;
-
-                        if (neighbor[arm] >= 0)
-                        {
-                            built._arm[(node * Arms) + arm] = coefficient;
-                        }
-                        else
-                        {
-                            // A cut surface or a fixed neighbor: a known potential, so
-                            // it belongs on the right-hand side rather than in the row.
-                            known += coefficient * surface[arm];
-                        }
-                    }
-
-                    built._diagonal[node] = diagonal;
-                    built._known[node] = known;
+                    built._arm[(node * Arms) + arm] = coefficient;
+                }
+                else
+                {
+                    // A cut surface or a fixed neighbor: a known potential, so
+                    // it belongs on the right-hand side rather than in the row.
+                    known += coefficient * surface[arm];
                 }
             }
-        }
 
-        return built;
+            built._diagonal[node] = diagonal;
+            built._known[node] = known;
+        }
     }
 
     /// <summary>

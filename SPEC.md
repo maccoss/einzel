@@ -56,7 +56,7 @@ from the register means nothing.
 ### What exists
 
 ```
-Einzel.Core  Fields  Transport  Analysis  Library  Sweeps
+Einzel.Core  Compute  Fields  Transport  Analysis  Library  Sweeps
 Einzel.Io  Project  Extensions  Render  Commands  Cli
 Einzel.Mcp  Shell  Update
 ```
@@ -64,8 +64,11 @@ Einzel.Mcp  Shell  Update
 ### What does not
 
 ```
-Einzel.Compute      the SIMD and ILGPU dispatch layer (CMP-1, PERF-5)
+(no assembly)
 ```
+
+Every assembly of section 6 exists. `Einzel.Compute` arrived last (2026-12-24) and holds one thing, the finest
+level of a volume solve on a graphics card; the vectorized pair sum of CMP-1 stays beside its scalar form in `Einzel.Transport`.
 
 `Einzel.Update` (the launch-time release check, staging, and the installer's hooks) arrived
 with the installer and has met a stub feed only. No version has been published, so nothing has
@@ -94,7 +97,7 @@ followed.
 | Phase | Planned scope | Actual |
 | --- | --- | --- |
 | **1** · Spine, project, CLI | Model, units, symmetry, DC solver, superposition, tricubic, integrator, schema, errors, result objects, manifests, CLI, VTU | **Complete**, and its acceptance is met: ACC-1 on a reflectron, the memo's mirror pair tracked end to end, GRD-1 enforced with no bypass, an agent building a DC model from prose |
-| **2** · Extensions, sweeps, shell, figures | Both extension runners, examples corpus v1, sensitivity fields, tolerance MC, optimization, ILGPU, WPF shell, `Einzel.Render`, installer, update mechanism | **Split.** Sweeps, sensitivity fields, both optimizers, the sandboxed extension runner and `Einzel.Render` are done. The shell, the examples corpus, the installer and the launch-time update check followed later. The in-process runner and ILGPU are not built |
+| **2** · Extensions, sweeps, shell, figures | Both extension runners, examples corpus v1, sensitivity fields, tolerance MC, optimization, ILGPU, WPF shell, `Einzel.Render`, installer, update mechanism | **Split.** Sweeps, sensitivity fields, both optimizers, the sandboxed extension runner and `Einzel.Render` are done. The shell, the examples corpus, the installer and the launch-time update check followed later. The in-process runner is not built; ILGPU has the finest level of a volume solve and not the trajectory scan |
 | **3** · RF and pressure | Time-domain RF, statistical diffusion, collision models, gas velocity import, sequencer, space charge, Class B analysis, density export | **Scope complete.** Every named deliverable is built, gas velocity import included. What is left is on the acceptance side: the funnel benchmark needs a §23 decision and an affordable driven diffusive step. **Class B is complete** - the secular spectrum against the Mathieu characteristic exponent, and isolation efficiency against notch width on an arbitrary waveform that recovers the published digital cut-off |
 | **4** · Traps, animation, MCP | Waveform excitation, multi-notch isolation, trap sequences, device library, animation, MCP | Trap sequences and the device library are largely done ahead of schedule. Waveform excitation, animation and the live-session server are built |
 | **5** · Generalize and release | BEM, MSH interchange, CAD import, public repository | CAD import (STL and STEP) and the public repository are done. BEM and MSH are not started |
@@ -1211,7 +1214,8 @@ cut cells and the continuation, bit-identical again, a further 1.2x to 2.4x on 2
 (`docs/numerics.md`, "The rest of a volume solve, threaded, measured").
 **And the bandwidth is there on a current card**: an RTX 4060 Ti reads and writes memory over 4 times as fast as
 that machine's processor and sweeps 257³ nodes 4 to 6 times as fast, in double precision and to the same bits. That is one sweep and not a solve
-(`docs/gpu-handoff.md`, section 9). Nothing is ported.
+(`docs/gpu-handoff.md`, section 9). **Ported the same day**: with the finest level on that card a whole solve is 1.1x to 3.0x as fast
+and the field is the same to the last bit (`docs/numerics.md`, "The finest level on a graphics card, measured"). The trajectory scan is not ported.
 
 `docs/gpu-handoff.md` carries the probe that makes this measurement on any machine in about
 ten minutes, what to look for in its output, and which of the two candidate kernels to port
@@ -2640,13 +2644,13 @@ in a table.
 | `CLI-3` | Exit codes are meaningful and documented. Distinct codes for validation failure, regime violation, cost-gate refusal, convergence failure, engine-pin ... | **Met** | Distinct exit codes per failure class, including a regime violation getting its own code rather than a convergence one. A volume mesh past the node limit exits 1 as the validation failure it is, where it exited 6 as an internal error. |
 | `CLI-4` | Every mutating command supports --dry-run . | **Partial** | `--dry-run` on every mutating command but `run`, asserted to write nothing. `run` has none: it was accepted and ignored (the model ran and wrote its results) until the flag registry, which now refuses it naming `einzel preview` and `einzel estimate`. Recorded as an open item in `docs/cli.md`. |
 | `CLI-5` | Output ordering is deterministic. | **Met** | Deterministic output ordering. |
-| `CLI-6` | Startup is fast and offline. No command touches the network unless the user explicitly asks it to. Verb Purpose einzel init Create a project; --vcs git ... | **Met** | Cold start 73-147 ms against PERF-8 500 ms, with no network call in that path. |
+| `CLI-6` | Startup is fast and offline. No command touches the network unless the user explicitly asks it to. Verb Purpose einzel init Create a project; --vcs git ... | **Met** | Cold start 45-307 ms against PERF-8 500 ms, with no network call in that path. |
 
 ### Compute (§11)
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `CMP-1` | The scalar reference implementation is never deleted or allowed to rot. Collisions and space charge Model Regime Used for Mobility-based, no discrete ... | **Partly met** | The pair sum has two paths, and the scalar one is **selectable** rather than merely retained (`CoulombInteraction.Kernel`), which is what "never allowed to rot" has to mean: a reference nothing can run is a reference nobody can check. They are compared over every size that exercises a different part of the loop, with members inactive, with a pre-loaded accumulator, and against Newton's third law, agreeing to 3e-15 of the acceleration scale - and a deliberate mutation fails 10 of 16. The vectorized path runs at 434 Mpair/s against 140 scalar at 240 macroparticles. The packet inner loop now allocates **nothing** (504 bytes/step before). `Einzel.Compute` still does not exist: one kernel does not need a dispatch layer, and the GPU path PERF-5 needs is what would justify one. See Amendment 38. Diffusive coefficient/face buffers are now reused too: `CoefficientReuseTests` checks exact agreement with fresh assembly, with measured allocation reduced from 7.47 MB to 3.4 kB per 513 x 65 rebuild (Amendment 49). |
+| `CMP-1` | The scalar reference implementation is never deleted or allowed to rot. Collisions and space charge Model Regime Used for Mobility-based, no discrete ... | **Partly met** | The pair sum has two paths, and the scalar one is **selectable** rather than merely retained (`CoulombInteraction.Kernel`), which is what "never allowed to rot" has to mean: a reference nothing can run is a reference nobody can check. They are compared over every size that exercises a different part of the loop, with members inactive, with a pre-loaded accumulator, and against Newton's third law, agreeing to 3e-15 of the acceleration scale - and a deliberate mutation fails 10 of 16. The vectorized path runs at 434 Mpair/s against 140 scalar at 240 macroparticles. The packet inner loop now allocates **nothing** (504 bytes/step before). See Amendment 38. **The volume solve has two paths too (2026-12-24)**: the finest level on a graphics card (`Einzel.Compute`, ILGPU) and the processor's loops, which `EINZEL_COMPUTE=cpu` selects. `CardSolveTests` runs both, on a card or on ILGPU's processor device, and holds them to the last bit over both hierarchies, with sources, cut surfaces, mirror faces and three spacings; kernels made to round a product and a sum once fail it, and so did the first real run on an RTX 4060 Ti, whose compiler had merged them. Each process repeats the check on a small mesh before using a card. The integrator has one path. Diffusive coefficient/face buffers are now reused too: `CoefficientReuseTests` checks exact agreement with fresh assembly, with measured allocation reduced from 7.47 MB to 3.4 kB per 513 x 65 rebuild (Amendment 49). |
 
 ### Collisions (§11)
 
@@ -2748,7 +2752,7 @@ in a table.
 | `PERF-5` | Quadrupole stability scan, 500 x 10^3 < 2 h GPU-bound; why ILGPU is in the stack | **Met, on the CPU** | **2,809 s - 46.8 minutes against the two-hour budget** - for 500 amplitudes by 1,000 ions, 500,000 trajectories through one solved field, on an i9-9900K at 16-way parallelism and sharing the machine with a test suite for the first third of it. `einzel estimate` predicted 77 minutes, so the gate is conservative by 1.6x here. **This run is the expensive end of the requirement**: the amplitude range (100-600 V, q = 0.12 to 0.73) lies entirely inside the stable region, so every ion flew the full length; a scan that crosses the cut-off loses half its ions early and costs less. So the timing is a cost measurement rather than a physics one, and the margin is a floor. **The requirement's own claim that this is GPU-bound is withdrawn** - see Amendment 39, where the fair CPU baseline puts this machine's GPU at 1.4x in double precision. |
 | `PERF-6` | Tolerance sweep, 10 3 geometries × 10 3 ions < 8 h Only reachable via §10 sensitivity fields | Partial | The superposition side is measured - 500 linearized draws at 25 ms against 142 ms for one solve. The full 10^3 x 10^3 campaign has not been run. |
 | `PERF-7` | Extension round trip, sandboxed < 50 ms Sets the granularity floor for | **Unverified** | **Not separable from process start, which is not this platform's to control.** Launching the interpreter and doing nothing costs 45.0, 49.6, 53.9, 58.2, 40, 51 and 63 ms across seven runs on one machine; the budget straddles that spread, so asserting it measures CPython's start cost rather than anything here. On a shared build agent a bare launch takes **seconds**, and the old assertion passed and failed on the same commit in two runs minutes apart. What is measured and asserted instead is the platform's own share: a round trip costs **1.08x to 1.52x** a bare launch, and on one run came in *below* it - the marshaling is under the noise floor of process start. The absolute number is reported on every run. See Amendment 27. |
-| `PERF-8` | CLI cold start to first output < 500 ms No network call permitted in that path | **Met** | 73-147 ms cold start against 500 ms. |
+| `PERF-8` | CLI cold start to first output < 500 ms No network call permitted in that path | **Met** | 45-307 ms cold start against 500 ms, the longest being `doctor --json` on a machine with a graphics card, whose driver it starts. |
 | `PERF-9` | Vector figure, 10 3 decimated trajectories < 5 s Agents iterate on figures; it must not be a batch job | Unverified, and not yet measurable | **The vector renderer draws one trajectory, not a bundle**, however many ions the source declares - so a figure carrying 10^3 decimated trajectories cannot be produced and the 5 s budget has nothing to time. Same reason as PERF-10, which was already recorded this way. The viewport does draw bundles, so the capability exists one surface over. A test pins the current behavior, so whoever adds bundle rendering is told to come and measure both budgets rather than discovering the gap later. |
 | `PERF-10` | Vector figure file size, same < 5 MB Must open in a text editor and an illustration program | Partial | The quadrupole PDF is 13 KB. No test asserts the 5 MB ceiling for 10^3 trajectories, because nothing draws 10^3 trajectories yet. |
 
