@@ -99,6 +99,29 @@ public sealed class SequencedRunTests(ITestOutputHelper output)
         return (compiled, field, BackgroundGas.FromModel(compiled.Gas));
     }
 
+    /// <summary>
+    /// A run that changes mode says its trajectories clump as any other does, once, from the first
+    /// phase it is true of.
+    /// </summary>
+    [Theory]
+    [InlineData(500_000, 1)]
+    [InlineData(20, 0)]
+    public void TrajectoriesThatClumpAreSaidOfARunThatChangesMode(int population, int times)
+    {
+        var text = Model.Replace("\"ions\": 200,", $"\"ions\": 20, \"population\": {population},", StringComparison.Ordinal)
+            .Replace("\"maximumFlightTime\":", "\"spaceCharge\": \"direct\", \"maximumFlightTime\":", StringComparison.Ordinal);
+        var validation = ModelValidator.Validate(ModelJson.Parse(text));
+        Assert.True(validation.IsValid, string.Join("; ", validation.Errors.Select(e => e.Constraint)));
+
+        var model = validation.Model!;
+        var outcome = SequencedRun.Execute(model, FieldAssembly.BuildReported(model).Field, BackgroundGas.FromModel(model.Gas));
+        var said = outcome.Warnings.Where(w => w.Code == "spacecharge.clumps").ToList();
+
+        Assert.Contains(outcome.Warnings, w => w.Code == "spacecharge.sequenced-packet");
+        Assert.Equal(times, said.Count);
+        Assert.All(said, w => Assert.StartsWith("from phase 1: ", w.Message, StringComparison.Ordinal));
+    }
+
     /// <summary>Each phase runs in its own mode, and the boundaries convert.</summary>
     /// <remarks>
     /// Three phases and two mode changes, so both directions of the conversion are

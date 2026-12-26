@@ -1198,7 +1198,7 @@ members that is 5.3 + 2.9 s, so the solve is 65% — and at 1 mm it is ~97%.
 
 ## 6. A faster machine helps less than you would expect — read this
 
-**Einzel is single-threaded throughout.** No `Parallel.For`, no `Vector<T>`, no ILGPU
+**Einzel is single-threaded throughout.** (No longer: `docs/numerics.md`, "The rest of a volume solve, threaded, measured".) No `Parallel.For`, no `Vector<T>`, no ILGPU
 anywhere in `Einzel.Fields` or `Einzel.Transport`. `Einzel.Compute` does not exist. CMP-1
 and PERF-5 are both "Not built".
 

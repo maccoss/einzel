@@ -255,4 +255,64 @@ public sealed class DrawnRunTests : IDisposable
 
         Assert.Contains(RegimeCommand.Execute(path).Warnings, w => w.Code == "regime.no-trajectory");
     }
+
+    /// <summary>
+    /// With no solved field and no flight, the page is as tall as the region the density is stepped over:
+    /// the source and the detector are on one line, and a page fitted to them cuts the packet off.
+    /// </summary>
+    [Theory]
+    [InlineData("trajectory")]
+    [InlineData("diffusion")]
+    public void ASectionIsSizedToTheDensitysRegion(string mode)
+    {
+        var model = JsonNode.Parse(SequencedRenderTests.HoldThenPush)!;
+        model["transport"]!["mode"] = mode;
+        var page = Path.Combine(_root, mode + ".svg");
+
+        Assert.Equal(0, Cli("render", "section", Write("sized-" + mode, model.ToJsonString()), "--out", page).ExitCode);
+
+        var box = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(page), "viewBox=\"([^\"]*)\"").Groups[1].Value
+            .Split(' ').Select(v => double.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+
+        // The region is 40 mm by 20, and the source and detector alone 32 by nothing.
+        Assert.InRange(box[3] / box[2], 0.45, 0.85);
+    }
+
+    private sealed class Frames : ViewportCommand.IViewportProgress
+    {
+        public List<ViewportOutcome> Seen { get; } = [];
+
+        public bool Wants(int steps, double timeSeconds) => steps % 20 == 0;
+
+        public void Reached(ViewportOutcome frame) => Seen.Add(frame);
+    }
+
+    /// <summary>
+    /// A watched run draws every ion in each frame, as in the last: the slow one had been left out until the
+    /// end and then appeared from nowhere.
+    /// </summary>
+    [Fact]
+    public void AWatchedRunDrawsEveryIonInEveryFrame()
+    {
+        var frames = new Frames();
+        var final = ViewportCommand.Watch(Write("mix", Mixture()), frames);
+
+        Assert.True(frames.Seen.Count > 3, $"{frames.Seen.Count} frames");
+        Assert.All(frames.Seen, seen => Assert.Single(seen.Warnings, w => w.Code == "render.species-summed"));
+        Assert.Single(final.Warnings, w => w.Code == "render.species-summed");
+
+        // The same ions listed the other way round are the same picture at every instant.
+        var turned = JsonNode.Parse(Mixture())!;
+        var ions = turned["species"]!.AsArray();
+        var light = ions[0]!;
+        ions.RemoveAt(0);
+        ions.Add(light);
+        var again = new Frames();
+        ViewportCommand.Watch(Write("turned", turned.ToJsonString()), again);
+
+        Assert.Equal(frames.Seen.Select(seen => seen.DensityAtUs), again.Seen.Select(seen => seen.DensityAtUs));
+        Assert.Equal(frames.Seen.Select(seen => seen.PeakDensityPerCubicMeter), again.Seen.Select(seen => seen.PeakDensityPerCubicMeter));
+        Assert.All(frames.Seen.Zip(again.Seen), pair => Assert.Equal(
+            pair.First.Density.SelectMany(shell => shell.VerticesMm), pair.Second.Density.SelectMany(shell => shell.VerticesMm)));
+    }
 }

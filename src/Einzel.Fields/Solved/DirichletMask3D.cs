@@ -347,6 +347,12 @@ public sealed class CutLinks3D
         return _fraction[slot];
     }
 
+    /// <summary>The packed fractions, in node and then arm order.</summary>
+    internal ReadOnlySpan<double> Fractions => _fraction.AsSpan(0, CutCount);
+
+    /// <summary>How many arms are cut before each block of nodes, as far as the last that has one.</summary>
+    internal ReadOnlySpan<int> Before => _before;
+
     /// <summary>
     /// Where an arm sits among the packed ones: the cut arms of every earlier node, and of this
     /// node's earlier arms.
@@ -599,6 +605,32 @@ public sealed class DirichletMask3D : IReusableMask
 
         _fixed[index] = true;
         _value[index] = potential;
+    }
+
+    /// <summary>
+    /// Fixes a node without counting it, for a caller that fixes several rows at once and adds
+    /// up what it was told.
+    /// </summary>
+    /// <param name="index">The node.</param>
+    /// <param name="potential">The potential to hold, in volts.</param>
+    /// <returns>Whether the node was free before.</returns>
+    internal bool FixUncounted(int index, double potential)
+    {
+        var free = !_fixed[index];
+
+        _fixed[index] = true;
+        _value[index] = potential;
+
+        return free;
+    }
+
+    /// <summary>Counts nodes fixed by <see cref="FixUncounted"/>.</summary>
+    /// <param name="nodes">How many were free before.</param>
+    /// <param name="interior">How many of those are on no face of the grid.</param>
+    internal void CountFixed(int nodes, int interior)
+    {
+        FixedCount += nodes;
+        InteriorFixedCount += interior;
     }
 
     /// <summary>Writes every fixed value into a field.</summary>

@@ -6312,3 +6312,18 @@ in a test where it can be. **A quantity that was set is still measured**: record
 pressure or the field where it matters, and print it beside what was meant. And **an aberration
 needs something spread to show it**: a model checked only with one ion has not been checked for
 anything a peak width depends on.
+
+## A test that steps aside for a missing device steps aside for a broken one
+
+The graphics card's tests began by asking for a usable card and returned where there was none, so that a machine without one would
+pass. The engine has a check of its own that refuses a card whose bits differ. On the first real card that check refused it, rightly, and the
+tests saw no usable card and passed. What showed it was a timing run that printed the device each solve had used, and printed the processor every time.
+
+The fault it had found was a compiler's. NVIDIA's may merge a product and a sum that are not marked into one instruction that rounds once, and the last bit then
+differs in a quarter of cases. The same sweep had been timed the day before and called identical: on cubes, with nothing cut, where every coefficient is a power
+of two and there is nothing to round.
+
+The rules: **absent and refused are different answers, and a test may only step aside for the first.** **A comparison to the last bit needs inputs that
+round**: unequal spacings, cut cells, a source. And **print which path ran beside every timing of it.**
+
+A smaller one from the same day: a test run cut off by a time limit prints "Passed!" for the part it had finished. Read the count and the exit code, not the word.

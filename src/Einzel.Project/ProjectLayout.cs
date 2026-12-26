@@ -216,7 +216,4 @@ public static class EngineBuild
             ?.InformationalVersion
         ?? typeof(EngineBuild).Assembly.GetName().Version?.ToString()
         ?? "0.0.0";
-
-    /// <summary>The compute path in use. Scalar until Einzel.Compute lands.</summary>
-    public const string ComputePath = "scalar";
 }

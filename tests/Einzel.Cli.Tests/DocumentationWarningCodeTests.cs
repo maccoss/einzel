@@ -37,6 +37,12 @@ public sealed partial class DocumentationWarningCodeTests(ITestOutputHelper outp
         [".json", ".py", ".exe", ".dll", ".html", ".vti", ".vtu", ".csv", ".svg", ".pdf", ".png", ".md", ".txt", ".log"];
 
     /// <summary>
+    /// How the names of the environment variables this engine reads begin: upper case and
+    /// quoted like a code, and a setting rather than something a user is told.
+    /// </summary>
+    private const string EnvironmentVariable = "EINZEL_";
+
+    /// <summary>
     /// Files whose quoted upper-case words are another format's vocabulary and not codes of
     /// this engine: the STEP reader names the file format's record types (ADVANCED_FACE,
     /// CLOSED_SHELL), and raises no warning or error code of its own. Extend this list, with
@@ -71,7 +77,8 @@ public sealed partial class DocumentationWarningCodeTests(ITestOutputHelper outp
             {
                 var code = match.Groups[1].Value;
 
-                if (FileExtensions.Any(e => code.EndsWith(e, StringComparison.Ordinal)))
+                if (code.StartsWith(EnvironmentVariable, StringComparison.Ordinal)
+                    || FileExtensions.Any(e => code.EndsWith(e, StringComparison.Ordinal)))
                 {
                     continue;
                 }
