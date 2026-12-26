@@ -10699,4 +10699,9 @@ Two findings from Stage 1 that bear on the spec:
   **Metal past the solved box is not drawn**, so the outline is held at the box's edge as the picture is. Found by a test on the lens, whose middle tube reaches 0.2 mm past it: the
   outline shrank by more than the metal did. A size taken to nothing is refused; round steps land on it easily, and the validator lets a sheet stand.
 
+  **A review before it was merged found four faults**, all fixed. A plate made thicker had its aperture stopped up without a word, since a hole is a shape of its own, written a little longer than
+  the metal: a hole that comes out at the face now goes with it, and one that cannot is told of. A hollow electrode shrunk into its own bore was written as made, with no metal left. A sheet
+  could not be made wider, being refused for the thickness it never had. And two settings that recorded an earlier move and an earlier resize were changed as a pair to give a third
+  face its change, after which the file said the electrode had been moved back.
+
   `ElectrodeResizeTests`.

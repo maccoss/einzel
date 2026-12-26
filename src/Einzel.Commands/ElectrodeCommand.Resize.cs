@@ -94,6 +94,115 @@ public static partial class ElectrodeCommand
         return low is null ? null : high ? (top!, low, middle, 1) : (low, top, middle, -1);
     }
 
+    /// <summary>
+    /// Whether an electrode has no metal: one of its holes takes all of it. A hole is convex, so it does where it takes the
+    /// outermost points.
+    /// </summary>
+    private static bool Hollow(CompiledModel model, int element, string name, bool repeated)
+    {
+        const double Slack = 1e-12;
+
+        if (model.Fields[element].Solve3D is { } volume)
+        {
+            return volume.Electrodes.Where(e => e.Holes.Count > 0 && Names(name, repeated, e.Name)).Any(e =>
+            {
+                var (low, high) = (new[] { e.Bounds.MinX, e.Bounds.MinY, e.Bounds.MinZ }, new[] { e.Bounds.MaxX, e.Bounds.MaxY, e.Bounds.MaxZ });
+                var ends = Outermost(low, high, e.Shape == Electrode3DShape.Cylinder ? (int)e.Axis : null, e.Shape == Electrode3DShape.Sphere).ToList();
+
+                return e.Holes.Any(h => ends.All(p => h.SignedDistance(p[0], p[1], p[2]) <= Slack));
+            });
+        }
+
+        return (model.Fields[element].Solve?.Electrodes ?? []).Where(e => e.Holes.Count > 0 && Names(name, repeated, e.Name)).Any(e =>
+        {
+            if (PlaneBounds(e) is not { } bounds)
+            {
+                return false;
+            }
+
+            // A disk is a cylinder's end.
+            double[] low = [1e-3 * bounds.Low[0], 1e-3 * bounds.Low[1], 0.0], high = [1e-3 * bounds.High[0], 1e-3 * bounds.High[1], 0.0];
+            var ends = Outermost(low, high, e.Shape == ElectrodeShape.Disk ? 2 : null, sphere: false).ToList();
+
+            return e.Holes.Any(h => ends.All(p => h.SignedDistance(p[0], p[1]) <= Slack));
+        });
+    }
+
+    // Points no part of a shape is outside the hull of: the rims of a cylinder, a sphere all over, and the corners of the box
+    // round anything else, which may be farther out than it is and then only miss an electrode that is gone.
+    private static IEnumerable<double[]> Outermost(double[] low, double[] high, int? along, bool sphere)
+    {
+        const int Round = 64;
+
+        double[] middle = [.. low.Zip(high, (a, b) => 0.5 * (a + b))];
+
+        if (sphere)
+        {
+            var radius = 0.5 * (high[0] - low[0]);
+
+            for (var i = 0; i <= Round / 2; i++)
+            {
+                for (var k = 0; k < Round; k++)
+                {
+                    var (up, turn) = (Math.PI * i / (Round / 2), 2.0 * Math.PI * k / Round);
+
+                    yield return
+                    [
+                        middle[0] + (radius * Math.Sin(up) * Math.Cos(turn)),
+                        middle[1] + (radius * Math.Sin(up) * Math.Sin(turn)),
+                        middle[2] + (radius * Math.Cos(up)),
+                    ];
+                }
+            }
+        }
+        else if (along is { } axis)
+        {
+            var (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
+
+            for (var k = 0; k < 2 * Round; k++)
+            {
+                var point = (double[])middle.Clone();
+                var turn = 2.0 * Math.PI * (k / 2) / Round;
+
+                point[axis] = k % 2 == 0 ? low[axis] : high[axis];
+                point[u] += 0.5 * (high[u] - low[u]) * Math.Cos(turn);
+                point[v] += 0.5 * (high[v] - low[v]) * Math.Sin(turn);
+                yield return point;
+            }
+        }
+        else
+        {
+            for (var k = 0; k < 8; k++)
+            {
+                yield return [(k & 1) == 0 ? low[0] : high[0], (k & 2) == 0 ? low[1] : high[1], (k & 4) == 0 ? low[2] : high[2]];
+            }
+        }
+    }
+
+    /// <summary>Whether a hole that came out of an electrode's side no longer does.</summary>
+    private static bool Stopped(CompiledModel before, CompiledModel after, int element, string name, bool repeated)
+    {
+        static List<(double[] Low, double[] High, List<(double[] Low, double[] High)> Holes)> Of(CompiledModel model, int element, Func<string, bool> mine)
+        {
+            static (double[], double[]) Volume(CompiledElectrode3D e) =>
+                ([e.Bounds.MinX, e.Bounds.MinY, e.Bounds.MinZ], [e.Bounds.MaxX, e.Bounds.MaxY, e.Bounds.MaxZ]);
+            static (double[], double[]) Plane(CompiledElectrode e) => PlaneBounds(e) is { } b
+                ? ([.. b.Low.Select(v => 1e-3 * v)], [.. b.High.Select(v => 1e-3 * v)]) : ([], []);
+
+            return model.Fields[element].Solve3D is { } volume
+                ? [.. volume.Electrodes.Where(e => mine(e.Name)).Select(e => (Volume(e).Item1, Volume(e).Item2, e.Holes.Select(Volume).ToList()))]
+                : [.. (model.Fields[element].Solve?.Electrodes ?? []).Where(e => mine(e.Name)).Select(e => (Plane(e).Item1, Plane(e).Item2, e.Holes.Select(Plane).ToList()))];
+        }
+
+        bool Mine(string n) => Names(name, repeated, n);
+        static bool Out(double metal, double hole, int way) => way * (hole - metal) >= -1e-12;
+
+        return Of(before, element, Mine).Zip(Of(after, element, Mine)).Any(e =>
+            e.First.Holes.Zip(e.Second.Holes).Any(h => Enumerable.Range(0, e.First.Low.Length).Any(a =>
+                (Out(e.First.Low[a], h.First.Low[a], -1) && !Out(e.Second.Low[a], h.Second.Low[a], -1))
+                || (Out(e.First.High[a], h.First.High[a], 1) && !Out(e.Second.High[a], h.Second.High[a], 1)))));
+    }
+
     private sealed partial class Editing
     {
         // Settings, with how much each is to change by, in meters.
@@ -115,23 +224,48 @@ public static partial class ElectrodeCommand
 
             var by = at.Outward * grow;
             var said = $"{target.Name} {Said(1e3 * Math.Abs(grow))} mm {(grow > 0.0 ? "larger" : "smaller")} at {face}";
+            var through = Through(target, face, quantity, at.Outward);
 
-            if (quantity["expression"] is null)
+            // The face, and the ends of the holes that come out at it.
+            List<JsonObject> going = [quantity, .. through.Select(h => h.End)];
+            var formulas = going.Where(q => q["expression"] is not null).ToList();
+
+            foreach (var number in going.Where(q => q["expression"] is null))
             {
-                var unit = UnitRegistry.Resolve((string?)quantity["unit"] ?? string.Empty);
+                var unit = UnitRegistry.Resolve((string?)number["unit"] ?? string.Empty);
 
-                quantity["value"] = Tidy((double)quantity["value"]! + (by / unit.SiFactor));
+                number["value"] = Tidy((double)number["value"]! + (by / unit.SiFactor));
+            }
+
+            if (through.Count > 0)
+            {
+                _changed.Add($"{(through.Count == 1 ? "the hole" : $"{through.Count} holes")} coming out at {face} of {target.Name} went with it, to stay open");
+            }
+
+            if (formulas.Count == 0)
+            {
                 _changed.Add($"{said}: that face is written as a number, which was changed");
                 return;
             }
 
-            if (Sizing(target, at.Key, at.Opposite, at.Middle, by) is not { } change)
+            // A cylinder's middle along its own axis is asked for by the format and says nothing its ends
+            // do not, so it may go with them.
+            string[] goes = [.. formulas.Select(q => (string)q["expression"]!)];
+            string[] stays = [.. new[] { target.Electrode[at.Opposite ?? string.Empty] }.Concat(through.Select(h => h.Far)).Select(Formula).OfType<string>()];
+            string[] spare = [.. new[] { target.Electrode[at.Middle ?? string.Empty] }.Concat(through.Select(h => h.Middle)).Select(Formula).OfType<string>()];
+
+            if (Sizing(target, goes, stays, spare, by) is not { } change)
             {
                 var setting = Unused(Stem(target.Name) + "Grow" + (face == Radius ? "Radius" : string.Concat(face.Split('-').Select(w => char.ToUpperInvariant(w[0]) + w[1..]))));
 
                 Parameters[setting] = Setting(
                     0.0, "mm", $"How much larger '{target.Name}' has been made at {face} than the model's other settings make it.");
-                quantity["expression"] = $"({(string)quantity["expression"]!}) {(at.Outward > 0 ? "+" : "-")} {setting}";
+
+                foreach (var formula in formulas)
+                {
+                    formula["expression"] = $"({(string)formula["expression"]!}) {(at.Outward > 0 ? "+" : "-")} {setting}";
+                }
+
                 _changed.Add($"new setting {setting}, added to the formula for that face of {target.Name}");
                 change = new Change([(setting, grow)]);
             }
@@ -149,6 +283,74 @@ public static partial class ElectrodeCommand
             _changed.Add($"{said}: {string.Join(", ", each)}");
         }
 
+        private static string? Formula(JsonNode? quantity) => (string?)quantity?["expression"];
+
+        /// <summary>
+        /// The holes that come out at a face: the end of each that is past it, its other end and its middle.
+        /// </summary>
+        /// <remarks>
+        /// A hole is a shape of its own, written a little longer than the metal it goes through, and it is the metal that
+        /// is being made longer: left where it is, a plate a millimeter thicker has its aperture stopped up. Not for a
+        /// radius, whose hole is a bore that does not come out there; one that does is told of (<see cref="Stopped"/>).
+        /// </remarks>
+        private List<(JsonObject End, JsonNode? Far, JsonNode? Middle)> Through(Target target, string face, JsonObject quantity, int outward)
+        {
+            var through = new List<(JsonObject, JsonNode?, JsonNode?)>();
+
+            foreach (var hole in (target.Electrode["subtract"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                if (face == Radius || FaceOf(target.Solve, hole, target.Volume, face) is not { } at || hole[at.Key] is not JsonObject end)
+                {
+                    continue;
+                }
+
+                if (Copies(target).Any(copy => At(target, quantity, copy) is { } metal && At(target, end, copy) is { } reaches
+                    && outward * (reaches - metal) >= -1e-12))
+                {
+                    through.Add((end, hole[at.Opposite ?? string.Empty], hole[at.Middle ?? string.Empty]));
+                }
+            }
+
+            return through;
+        }
+
+        // Where a quantity is, in meters, for one copy; null where it cannot be worked out.
+        private double? At(Target target, JsonObject quantity, int copy)
+        {
+            if (Formula(quantity) is not { } expression)
+            {
+                return (double)quantity["value"]! * UnitRegistry.Resolve((string?)quantity["unit"] ?? string.Empty).SiFactor;
+            }
+
+            try
+            {
+                return _values is null ? null : ExpressionEvaluator.Evaluate(expression, Scope(target, copy), "/electrode").SiValue;
+            }
+            catch (EinzelException)
+            {
+                return null;
+            }
+        }
+
+        // The settings as one copy of an electrode sees them.
+        private Dictionary<string, Quantity> Scope(Target target, int copy)
+        {
+            var at = new Dictionary<string, Quantity>(_values!, StringComparer.Ordinal);
+
+            if (target.Electrode["repeat"] is JsonObject repeat)
+            {
+                at[(string?)repeat["index"] ?? "index"] = Quantity.From(copy, "1");
+            }
+
+            return at;
+        }
+
+        // A setting an earlier move or resize was written as. It says what was done to one thing, so it is not
+        // half of another; the face it was made for finds it by itself.
+        private static bool Made(string stem, string setting) =>
+            setting.StartsWith(stem, StringComparison.Ordinal)
+            && (setting[stem.Length..].StartsWith("Shift", StringComparison.Ordinal) || setting[stem.Length..].StartsWith("Grow", StringComparison.Ordinal));
+
         /// <summary>
         /// The one or two free settings that move this face by a distance and leave the opposite one where it
         /// is; null where there are none.
@@ -159,22 +361,16 @@ public static partial class ElectrodeCommand
         /// Only settings nothing else in the document uses, the same as for a move, and found the same way,
         /// by asking the formulas of every copy and at the distance wanted.
         /// </remarks>
-        private Change? Sizing(Target target, string key, string? opposite, string? middle, double by)
+        private Change? Sizing(Target target, string[] goes, string[] stays, string[] spare, double by)
         {
             if (_values is not { } values)
             {
                 return null;
             }
 
-            string? Formula(string? of) => of is null ? null : (string?)target.Electrode[of]?["expression"];
-
-            var face = Formula(key)!;
-            var other = Formula(opposite);
-
-            // A cylinder's middle along its own axis is asked for by the format and says nothing its ends
-            // do not, so it may go with them.
-            string[] mine = [.. new[] { face, other, Formula(middle) }.OfType<string>()];
-            var free = ExpressionEvaluator.References(face).Union(ExpressionEvaluator.References(other ?? "0"), StringComparer.Ordinal)
+            string[] mine = [.. goes, .. stays, .. spare];
+            var face = goes[0];
+            var free = goes.Concat(stays).SelectMany(ExpressionEvaluator.References).Distinct(StringComparer.Ordinal)
                 .Where(n => Parameters[n] is JsonObject declared && declared["value"] is not null
                     && values.TryGetValue(n, out var stands) && stands.Dimension == Dimension.LengthDimension
                     && !SetByAPhase(n) && Uses(n) == mine.Sum(e => Count(e, n)))
@@ -184,16 +380,19 @@ public static partial class ElectrodeCommand
             {
                 // How far the face goes for each meter of the setting: a half, where the setting is a diameter.
                 if (Moved(target, face, [(name, 1e-3)]) is { } went && went != 0.0
-                    && Works(target, face, other, [(name, by * 1e-3 / went)], by))
+                    && Works(target, goes, stays, [(name, by * 1e-3 / went)], by))
                 {
                     return new Change([(name, by * 1e-3 / went)]);
                 }
             }
 
-            if (other is null)
+            if (stays.Length == 0)
             {
                 return null;
             }
+
+            var other = stays[0];
+            free.RemoveAll(n => Made(Stem(target.Name), n));
 
             for (var i = 0; i < free.Count; i++)
             {
@@ -209,7 +408,7 @@ public static partial class ElectrodeCommand
                     var scale = by * 1e-3 / ((a * d) - (b * c));
                     (string, double)[] both = [(free[i], d * scale), (free[j], -c * scale)];
 
-                    if (Works(target, face, other, both, by))
+                    if (Works(target, goes, stays, both, by))
                     {
                         return new Change(both);
                     }
@@ -221,12 +420,12 @@ public static partial class ElectrodeCommand
 
         // Whether a change does what is wanted in every copy, there and at other distances both ways: a
         // setting that only happens to answer here is not the one that sets the size.
-        private bool Works(Target target, string face, string? other, (string Setting, double By)[] change, double by) =>
+        private bool Works(Target target, string[] goes, string[] stays, (string Setting, double By)[] change, double by) =>
             new[] { by, 1e-3, -2e-3 }.All(step =>
             {
                 (string, double)[] scaled = [.. change.Select(c => (c.Setting, c.By * step / by))];
 
-                return Follows(target, face, scaled, step) && (other is null || Follows(target, other, scaled, 0.0));
+                return goes.All(g => Follows(target, g, scaled, step)) && stays.All(o => Follows(target, o, scaled, 0.0));
             });
 
         private bool Follows(Target target, string expression, (string Setting, double By)[] change, double want)
@@ -242,12 +441,7 @@ public static partial class ElectrodeCommand
         // How far a formula goes when settings are changed, for one copy; null where it cannot be worked out.
         private double? Moved(Target target, string expression, (string Setting, double By)[] change, int copy = 0)
         {
-            var at = new Dictionary<string, Quantity>(_values!, StringComparer.Ordinal);
-
-            if (target.Electrode["repeat"] is JsonObject repeat)
-            {
-                at[(string?)repeat["index"] ?? "index"] = Quantity.From(copy, "1");
-            }
+            var at = Scope(target, copy);
 
             try
             {

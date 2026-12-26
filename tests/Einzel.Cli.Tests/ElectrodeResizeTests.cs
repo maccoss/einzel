@@ -207,6 +207,177 @@ public sealed class ElectrodeResizeTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(4.0, Settings(ElectrodeCommand.Resize(Write(phased), "rod", "high-x", 1.0).Text)["size"].Value);
     }
 
+    private const string Plate = "\"shape\": \"rectangle\", \"minX\": { \"value\": -2, \"unit\": \"mm\" }, \"maxX\": { \"value\": 2, \"unit\": \"mm\" }, "
+        + "\"minY\": { \"value\": 2, \"unit\": \"mm\" }, \"maxY\": { \"value\": 9, \"unit\": \"mm\" }";
+
+    private static string Slot(string minX, string maxX) => ", \"subtract\": [ { \"shape\": \"rectangle\", \"minX\": { " + minX + " }, \"maxX\": { " + maxX + " }, "
+        + "\"minY\": { \"value\": 4, \"unit\": \"mm\" }, \"maxY\": { \"value\": 6, \"unit\": \"mm\" } } ]";
+
+    private static CompiledElectrode Compiled(string text) =>
+        ModelValidator.Validate(ModelJson.Parse(text)).Model!.Fields[0].Solve!.Electrodes.Single(e => e.Name == "rod");
+
+    /// <summary>
+    /// A hole that comes out at the face goes with it, however each is written, and one that does not is left: a plate made
+    /// thicker had its aperture stopped up, and nothing said so.
+    /// </summary>
+    [Theory]
+    [InlineData("\"value\": -2.5, \"unit\": \"mm\"", "\"value\": 2.5, \"unit\": \"mm\"", 2.0, 4.5, 0)]
+    [InlineData("\"value\": -2.5, \"unit\": \"mm\"", "\"expression\": \"size\"", 2.0, 4.5, 1)]
+    [InlineData("\"value\": -2.5, \"unit\": \"mm\"", "\"value\": 2.5, \"unit\": \"mm\"", -1.0, 1.5, 0)]
+    [InlineData("\"value\": -2.5, \"unit\": \"mm\"", "\"value\": 1, \"unit\": \"mm\"", 2.0, 1.0, 0)]
+    public void AHoleThatComesOutGoesWithTheFace(string low, string high, double grow, double end, int settings)
+    {
+        var path = Write(Section(settings == 0 ? "\"spare\": { \"value\": 1, \"unit\": \"mm\" }" : "\"size\": { \"value\": 2.5, \"unit\": \"mm\" }", Plate + Slot(low, high)));
+        var (text, outcome) = ElectrodeCommand.Resize(path, "rod", "high-x", grow);
+        var made = Compiled(text);
+
+        Assert.True(outcome.Applied, string.Join("; ", outcome.Errors));
+        Assert.Equal((-2.0, 2.0 + grow, -2.5, end), (Mm(made.MinX), Mm(made.MaxX), Mm(made.Holes[0].MinX), Mm(made.Holes[0].MaxX)));
+        Assert.Equal(end > 1.0, outcome.Changed.Any(c => c.Contains("to stay open", StringComparison.Ordinal)));
+        Assert.DoesNotContain(outcome.Notes, n => n.Contains("no longer does", StringComparison.Ordinal));
+        Assert.Equal(2, Settings(text).Count);
+        Assert.Equal(settings == 1 ? 4.5 : 1.0, Settings(text)[settings == 1 ? "size" : "spare"].Value);
+    }
+
+    private static double Mm(double meters) => Math.Round(1e3 * meters, 9);
+
+    /// <summary>
+    /// Written by the settings the metal is, the hole goes by them and no new one is made; where there has to be a new one it is in
+    /// both formulas, and the next resize finds it.
+    /// </summary>
+    [Fact]
+    public void AHoleAndItsMetalGoByOneSetting()
+    {
+        const string Margin = ", \"margin\": { \"value\": 0.5, \"unit\": \"mm\" }";
+        var slot = Slot("\"expression\": \"place - size / 2 - margin\"", "\"expression\": \"place + size / 2 + margin\"").Replace("\"value\": 4", "\"value\": 6", StringComparison.Ordinal)
+            .Replace("\"maxY\": { \"value\": 6", "\"maxY\": { \"value\": 7", StringComparison.Ordinal);
+        var alone = ElectrodeCommand.Resize(Write(Section(PlaceAndSize + Margin, MiddleAndSize + slot)), "rod", "high-x", 1.0).Text;
+
+        Assert.Equal((2.5, 5.0, 0.5, 4), (Settings(alone)["place"].Value, Settings(alone)["size"].Value, Settings(alone)["margin"].Value, Settings(alone).Count));
+        Assert.Equal((0.0, 5.0, -0.5, 5.5), (Mm(Compiled(alone).MinX), Mm(Compiled(alone).MaxX), Mm(Compiled(alone).Holes[0].MinX), Mm(Compiled(alone).Holes[0].MaxX)));
+
+        var other = "{ \"name\": \"other\", \"potential\": { \"expression\": \"volts\" }, \"shape\": \"disk\", \"centerX\": { \"value\": 0, \"unit\": \"mm\" }, \"centerY\": { \"value\": -8, \"unit\": \"mm\" }, \"radius\": { \"expression\": \"size / 2\" } }";
+        var path = Write(Section(PlaceAndSize + Margin, MiddleAndSize + slot, other));
+
+        foreach (var total in new[] { 1.0, 2.0 })
+        {
+            File.WriteAllText(path, ElectrodeCommand.Resize(path, "rod", "high-x", 1.0).Text);
+            var made = Compiled(File.ReadAllText(path));
+
+            Assert.Equal((total, 5), (Settings(File.ReadAllText(path))["rodGrowHighX"].Value, Settings(File.ReadAllText(path)).Count));
+            Assert.Equal((4.0 + total, -0.5, 4.5 + total), (Mm(made.MaxX), Mm(made.Holes[0].MinX), Mm(made.Holes[0].MaxX)));
+        }
+    }
+
+    /// <summary>The apertures of the shipped plates that have them stay open, in a volume, where each plate is made thicker.</summary>
+    [Fact]
+    public void AShippedApertureStaysOpen()
+    {
+        var path = Model("ion-processor-3d");
+        var tried = 0;
+
+        foreach (var name in new[] { "entrance", "diaphragm" })
+        {
+            foreach (var face in new[] { "low-z", "high-z" })
+            {
+                var (text, outcome) = ElectrodeCommand.Resize(path, name, face, 0.7);
+
+                if (outcome.Applied)
+                {
+                    var plate = ModelValidator.Validate(ModelJson.Parse(text)).Model!.Fields[ElectrodeCommand.Find(path, name, 0)!.Element].Solve3D!.Electrodes.Single(e => e.Name == name);
+
+                    Assert.Equal(plate.Bounds.MinZ - 0.5e-3, plate.Holes[0].Bounds.MinZ, 1e-12);
+                    Assert.Equal(plate.Bounds.MaxZ + 0.5e-3, plate.Holes[0].Bounds.MaxZ, 1e-12);
+                    tried++;
+                }
+            }
+        }
+
+        Assert.InRange(tried, 2, 4);
+    }
+
+    /// <summary>A hole in the side of something round has no end that goes with a radius, so one stopped up is said.</summary>
+    [Fact]
+    public void AHoleStoppedUpIsSaid()
+    {
+        const string Round = "\"shape\": \"disk\", \"centerX\": { \"value\": 0, \"unit\": \"mm\" }, \"centerY\": { \"value\": 6, \"unit\": \"mm\" }, \"radius\": { \"value\": 4, \"unit\": \"mm\" }";
+        var path = Write(Section(PlaceAndSize, Round + Slot("\"value\": 1, \"unit\": \"mm\"", "\"value\": 5, \"unit\": \"mm\"")));
+
+        bool Said(double grow) => ElectrodeCommand.Resize(path, "rod", "radius", grow).Outcome.Notes.Any(n => n.Contains("no longer does", StringComparison.Ordinal));
+
+        Assert.True(Said(1.5));
+        Assert.False(Said(0.5));
+        Assert.False(Said(-1.0));
+    }
+
+    /// <summary>
+    /// What leaves no metal is refused, a hole having taken the last of it included; a wall however thin is something left, and
+    /// a sheet, which has no thickness to begin with, may be made wider.
+    /// </summary>
+    [Fact]
+    public void NothingLeftIsRefusedAndASheetIsNot()
+    {
+        const string Ring = "\"shape\": \"disk\", \"centerX\": { \"value\": 0, \"unit\": \"mm\" }, \"centerY\": { \"value\": 6, \"unit\": \"mm\" }, \"radius\": { \"value\": 5, \"unit\": \"mm\" }, "
+            + "\"subtract\": [ { \"shape\": \"disk\", \"centerX\": { \"value\": 0, \"unit\": \"mm\" }, \"centerY\": { \"value\": 6, \"unit\": \"mm\" }, \"radius\": { \"value\": 3, \"unit\": \"mm\" } } ]";
+        var ring = Write(Section(PlaceAndSize, Ring));
+
+        Assert.True(ElectrodeCommand.Resize(ring, "rod", "radius", -1.999).Outcome.Applied);
+        Empty(ElectrodeCommand.Resize(ring, "rod", "radius", -2.0).Outcome);
+        Empty(ElectrodeCommand.Resize(ring, "rod", "radius", -2.5).Outcome);
+
+        var sheet = Write(Section(PlaceAndSize, Plate.Replace("\"value\": -2", "\"value\": 2", StringComparison.Ordinal)));
+        var wider = ElectrodeCommand.Resize(sheet, "rod", "high-y", 1.0).Outcome;
+        Assert.True(wider.Applied, string.Join("; ", wider.Errors));
+        Empty(ElectrodeCommand.Resize(sheet, "rod", "high-y", -7.0).Outcome);
+
+        // And in a volume: a rod bored out from end to end.
+        var path = Model("segmented-quadrupole");
+        var rod = ElectrodeCommand.Find(path, "mainXPlus", 0)!;
+        var part = rod.Parts[0];
+        var radius = 0.5 * (part.High[0] - part.Low[0]);
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        System.Text.Json.Nodes.JsonObject At(double mm) => new() { ["value"] = mm, ["unit"] = "mm" };
+
+        tree["fields"]![rod.Element]!["solve3d"]!["electrodes"]!.AsArray().First(e => (string?)e!["name"] == "mainXPlus")!["subtract"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject
+        {
+            ["shape"] = "cylinder", ["axis"] = "z", ["radius"] = At(0.5 * radius),
+            ["centerX"] = At(0.5 * (part.High[0] + part.Low[0])), ["centerY"] = At(0.5 * (part.High[1] + part.Low[1])), ["centerZ"] = At(0.0),
+            ["lower"] = At(part.Low[2] - 0.5), ["upper"] = At(part.High[2] + 0.5),
+        });
+        var bored = Write(tree.ToJsonString());
+
+        Assert.True(ElectrodeCommand.Resize(bored, "mainXPlus", "radius", -0.49 * radius).Outcome.Applied);
+        Empty(ElectrodeCommand.Resize(bored, "mainXPlus", "radius", -0.6 * radius).Outcome);
+
+        static void Empty(ElectrodeEditOutcome outcome)
+        {
+            Assert.False(outcome.Applied);
+            Assert.Contains("nothing would be left", outcome.Errors[0].Constraint, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// A setting an earlier move or resize was written as goes on saying what that did: two of them give a face its change
+    /// between them, and one then says the electrode was moved back, which nobody did.
+    /// </summary>
+    [Fact]
+    public void WhatAnEarlierEditWroteIsLeftAsItIs()
+    {
+        var path = Model("einzel-lens");
+
+        File.WriteAllText(path, ElectrodeCommand.Move(path, "center", [1.0, 0.0]).Text);
+        File.WriteAllText(path, ElectrodeCommand.Resize(path, "center", "high-x", 0.5).Text);
+        var before = ElectrodeCommand.Find(path, "center", 0)!;
+        var (text, outcome) = ElectrodeCommand.Resize(path, "center", "low-x", 2.0);
+        var settings = Settings(text);
+        var after = ElectrodeCommand.Find(Write(text), "center", 0)!;
+
+        Assert.True(outcome.Applied, string.Join("; ", outcome.Errors));
+        Assert.Equal((1.0, 0.5, 2.0), (settings["centerShiftX"].Value, settings["centerGrowHighX"].Value, settings["centerGrowLowX"].Value));
+        Assert.Equal(before.LowMm![0] - 2.0, after.LowMm![0], 1e-9);
+        Assert.Equal(before.HighMm![0], after.HighMm![0], 1e-9);
+    }
+
     /// <summary>A box tilted about its middle has no face that goes by itself, and says so.</summary>
     [Fact]
     public void ATiltedBoxHasNoFaces()
