@@ -260,7 +260,7 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         tree.RefreshHistory();
 
         Assert.Equal(rows, tree.Parameters);
-        Assert.Contains(tree.Commands, c => c.StartsWith("einzel render section ", StringComparison.Ordinal));
+        Assert.Contains(tree.Commands, c => c.StartsWith("einzel render still ", StringComparison.Ordinal));
     }
 
     /// <summary>The journal replays: its commands, run on the original, give the session's model.</summary>

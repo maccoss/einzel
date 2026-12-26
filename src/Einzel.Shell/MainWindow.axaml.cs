@@ -122,6 +122,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     /// <summary>Whether flights behind metal are drawn through it; the toolbar's button starts pressed.</summary>
     private bool _throughMetal = true;
+    private FlightColoring _coloredBy;
 
     /// <summary>The redraw, one at a time, with every request made meanwhile folded into one more.</summary>
     /// <remarks>
@@ -259,6 +260,19 @@ public sealed partial class MainWindow : Window, IDisposable
             }
 
             ShowBehindMetalKey();
+        };
+
+        var colored = this.FindControl<ComboBox>("ColorIons")!;
+
+        colored.ItemsSource = Words.Colorings;
+        colored.SelectedIndex = (int)_coloredBy;
+        colored.SelectionChanged += (_, _) =>
+        {
+            if (colored.SelectedIndex >= 0)
+            {
+                _coloredBy = (FlightColoring)colored.SelectedIndex;
+                ShowColoring();
+            }
         };
 
         WireCut();
@@ -824,7 +838,7 @@ public sealed partial class MainWindow : Window, IDisposable
         if (_view is null)
         {
             _angles = ViewportPicture.ViewsFor(outcome).Iso;
-            _view = new SceneView { Scene = outcome, View = _angles, ConductorOpacity = _opacity, Cut = cut, FlightsThroughMetal = _throughMetal };
+            _view = new SceneView { Scene = outcome, View = _angles, ConductorOpacity = _opacity, Cut = cut, FlightsThroughMetal = _throughMetal, FlightsColoredBy = _coloredBy };
             _host.Children.Add(_view);
 
             // Over the viewport, so it is never hidden by the instrument and never takes a click.
@@ -860,7 +874,7 @@ public sealed partial class MainWindow : Window, IDisposable
     /// </remarks>
     private void ShowLegend(ViewportOutcome? outcome)
     {
-        var rows = LegendRow.RowsFor(outcome, outcome is null ? null : _cut.Cut);
+        var rows = LegendRow.RowsFor(outcome, outcome is null ? null : _cut.Cut, _coloredBy);
 
         _legend.ItemsSource = rows;
         _legend.IsVisible = rows.Count > 0;
@@ -869,7 +883,27 @@ public sealed partial class MainWindow : Window, IDisposable
 
         this.FindControl<ItemsControl>("StopKey")!.ItemsSource = stops;
         this.FindControl<DockPanel>("StopKeyBar")!.IsVisible = stops.Count > 0;
+
+        var ions = StopKeyRow.IonRowsFor(outcome, _coloredBy);
+
+        this.FindControl<ItemsControl>("IonKey")!.ItemsSource = ions;
+        this.FindControl<DockPanel>("IonKeyBar")!.IsVisible = ions.Count > 0;
+        this.FindControl<ComboBox>("ColorIons")!.IsEnabled = outcome is { Trajectories.Count: > 0 };
         ShowBehindMetalKey();
+    }
+
+    /// <summary>Colors the flights as chosen, and the ions on them, and rewrites the key to match.</summary>
+    /// <remarks>The legend is of the scene the view holds: while an electrode is dragged, that is the moved one.</remarks>
+    private void ShowColoring()
+    {
+        if (_view is not { } view)
+        {
+            return;
+        }
+
+        view.FlightsColoredBy = _coloredBy;
+        _ions?.InvalidateVisual();
+        ShowLegend(_drawn is null ? null : _watched ?? view.Scene);
     }
 
     /// <summary>Says what a pale line over an electrode is, while any can be drawn.</summary>
@@ -879,6 +913,11 @@ public sealed partial class MainWindow : Window, IDisposable
 
         this.FindControl<Border>("BehindMetalSwatch")!.Background = new SolidColorBrush(Color.FromRgb(
             (byte)Math.Round(255 * r), (byte)Math.Round(255 * g), (byte)Math.Round(255 * b)));
+
+        // Colored by anything but energy, such a line is a paler form of its flight's own color,
+        // which no one swatch shows.
+        this.FindControl<Border>("BehindMetalPatch")!.IsVisible = _coloredBy == FlightColoring.Energy;
+        this.FindControl<TextBlock>("BehindMetalText")!.Text = _coloredBy == FlightColoring.Energy ? "behind metal" : "paler behind metal";
         this.FindControl<StackPanel>("BehindMetalKey")!.IsVisible =
             _throughMetal && _opacity >= 1.0 && _drawn is { Conductors.Count: > 0, Trajectories.Count: > 0 };
     }

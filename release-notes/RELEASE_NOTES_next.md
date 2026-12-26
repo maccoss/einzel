@@ -86,6 +86,11 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 
 - A model opens with its ions on show: the part of a flight behind metal is drawn as a pale line over
   it. **Show hidden ions** turns it off, and `einzel render still --through-metal` draws the same.
+- **Color ions by m/z or by outcome.** The window's new chooser colors the paths and the played ions by energy,
+  by m/z with a key naming each ion, or by whether each arrived or was lost. `einzel render still` and `render film`
+  take `--color-ions energy|mz|fate`. A model with several kinds of ion flown as trajectories can now be opened
+  in the window and drawn; it had been refused. The marks for lost and unfinished ions changed shade so that
+  readers who do not tell red from green can tell them from arrived ones.
 - With no model open, the window offers the models opened last and every shipped instrument to start
   from.
 - A gas can be made to scatter an ion more weakly the faster they meet, as a real molecule is

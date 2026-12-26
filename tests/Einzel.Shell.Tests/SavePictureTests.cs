@@ -52,7 +52,7 @@ public sealed class SavePictureTests(ITestOutputHelper output) : IDisposable
         bar.Show(bar.Making(scene, camera.Matrix(1.5))(), bar.Asked);
 
         var picture = new PictureOnScreen(
-            camera.Still(1.5), 240, 160, new HashSet<string>(StringComparer.Ordinal) { "entrance" }, bar.Cut, SeeThrough: true, IonsAtUs: 3.3);
+            camera.Still(1.5), 240, 160, new HashSet<string>(StringComparer.Ordinal) { "entrance" }, bar.Cut, SeeThrough: true, IonsAtUs: 3.3, ColoredBy: FlightColoring.MassToCharge);
 
         var saved = Path.Combine(_root, "figures", "saved.png");
         Assert.Equal(saved, await session.SavePictureAsync(picture, saved));
@@ -68,12 +68,44 @@ public sealed class SavePictureTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("--cut-color field", line, StringComparison.Ordinal);
         Assert.Contains("--cut-tilt -12.3,25 ", line, StringComparison.Ordinal);
         Assert.Contains("--ions-at-us 3.3 ", line, StringComparison.Ordinal);
+        Assert.Contains("--color-ions mz ", line, StringComparison.Ordinal);
 
         var again = Path.Combine(_root, "figures", "again.png");
         var words = Words(line["einzel ".Length..]).Select(w => w == saved ? again : w).ToArray();
 
         Assert.Equal(0, Einzel.Cli.Program.Main(words));
         Assert.Equal(File.ReadAllBytes(saved), File.ReadAllBytes(again));
+    }
+
+    /// <summary>The line the journal keeps for a redraw can be run, for a model of several species as for one of one ion.</summary>
+    [Theory]
+    [InlineData("\"ion\": { \"massToCharge\": { \"value\": 500, \"unit\": \"Da\" }, \"chargeNumber\": 1 }", 1)]
+    [InlineData("\"species\": [ { \"name\": \"a\", \"massToCharge\": { \"value\": 200, \"unit\": \"Da\" }, \"chargeNumber\": 1 }, { \"name\": \"b\", \"massToCharge\": { \"value\": 900, \"unit\": \"Da\" }, \"chargeNumber\": 1 } ]", 2)]
+    public async Task TheJournaledRedrawRuns(string ions, int flights)
+    {
+        Assert.Equal(0, Einzel.Cli.Program.Main(["init", _root]));
+
+        var model = Path.Combine(_root, "models", "beam.json");
+
+        File.WriteAllText(model, $$"""
+            {
+              "schemaVersion": "0.36", "name": "beam", {{ions}},
+              "source": { "position": { "value": [0, 0, 0], "unit": "mm" }, "direction": { "value": [1, 0, 0] },
+                          "accelerationPotential": { "value": 10, "unit": "V" } },
+              "fields": [ { "type": "fieldFree" } ],
+              "detector": { "planePoint": { "value": [40, 0, 0], "unit": "mm" }, "normal": { "value": [-1, 0, 0] } },
+              "transport": { "mode": "trajectory", "relativeTolerance": 1e-9, "maximumFlightTime": { "value": 500, "unit": "us" } }
+            }
+            """);
+
+        var session = new ShellSession(model, new JournalAuthor("tester", AuthorKind.Human));
+
+        Assert.Equal(flights, (await session.ViewportAsync()).Trajectories.Count);
+
+        var line = session.Actions[^1].Command;
+        output.WriteLine(line);
+
+        Assert.Equal(0, Einzel.Cli.Program.Main([.. Words(line["einzel ".Length..])]));
     }
 
     /// <summary>A film saved from the window is the one its journaled line makes, no wider than it need be, and of the whole flight.</summary>
@@ -87,7 +119,7 @@ public sealed class SavePictureTests(ITestOutputHelper output) : IDisposable
 
         var session = new ShellSession(model, new JournalAuthor("tester", AuthorKind.Human));
         var camera = new ViewportCamera(await session.ViewportAsync(), ViewportPicture.Views["iso"]);
-        var picture = new PictureOnScreen(camera.Still(4.0), 4 * ShellSession.WidestFilm, ShellSession.WidestFilm, new HashSet<string>(), null, SeeThrough: false, IonsAtUs: 3.3);
+        var picture = new PictureOnScreen(camera.Still(4.0), 4 * ShellSession.WidestFilm, ShellSession.WidestFilm, new HashSet<string>(), null, SeeThrough: false, IonsAtUs: 3.3, ColoredBy: FlightColoring.Fate);
         var saved = Path.Combine(_root, "figures", "saved.gif");
 
         Assert.Equal(saved, await session.SaveFilmAsync(picture, 4.0, saved));
@@ -98,6 +130,7 @@ public sealed class SavePictureTests(ITestOutputHelper output) : IDisposable
         Assert.StartsWith("einzel render film ", line, StringComparison.Ordinal);
         Assert.Contains("--width-px 960 --height-px 240 ", line, StringComparison.Ordinal);
         Assert.Contains("--speed 4 ", line, StringComparison.Ordinal);
+        Assert.Contains("--color-ions fate ", line, StringComparison.Ordinal);
         Assert.DoesNotContain("--ions-at-us", line, StringComparison.Ordinal);
 
         var again = Path.Combine(_root, "figures", "again.gif");

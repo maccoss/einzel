@@ -34,6 +34,7 @@ public sealed record ShellAction(string Command, JournalEntry? Entry);
 /// <param name="SeeThrough">Whether the metal is drawn translucent.</param>
 /// <param name="ThroughMetal">Whether flights hidden by metal are drawn through it.</param>
 /// <param name="IonsAtUs">The instant the ions are drawn at, in microseconds, or null where only their paths are.</param>
+/// <param name="ColoredBy">What the flights are colored by.</param>
 public sealed record PictureOnScreen(
     StillCamera Camera,
     int WidthPx,
@@ -42,7 +43,8 @@ public sealed record PictureOnScreen(
     ViewportCut? Cut,
     bool SeeThrough,
     bool ThroughMetal = false,
-    double? IonsAtUs = null);
+    double? IonsAtUs = null,
+    FlightColoring ColoredBy = FlightColoring.Energy);
 
 /// <summary>
 /// What the window is looking at: one model, one journal, one set of commands.
@@ -370,11 +372,11 @@ public sealed class ShellSession
     /// <returns>The paths, or none with a reason (RND-8).</returns>
     /// <remarks>
     /// <para>
-    /// Recorded as <c>einzel render section</c> rather than invented as a verb of its own.
-    /// Amendment 25 requires every shell action to be expressible as a CLI invocation, and
-    /// the honest spelling of "look at the geometry and the paths" is the render command -
-    /// a viewport is the interactive tier of the same question, per §17's split between
-    /// screen tuning and an artifact.
+    /// Recorded as <c>einzel render still</c> rather than invented as a verb of its own.
+    /// Amendment 25 requires every shell action to be expressible as a CLI invocation, and a
+    /// still draws from this very outcome, so it draws whatever the window does. It was
+    /// <c>render section</c>, which flies one ion and refuses the several species the window
+    /// draws: the journal then held a line that could not be run.
     /// </para>
     /// <para>
     /// The window flies nothing itself: UI-1 puts physics outside the shell, so this is a
@@ -385,10 +387,12 @@ public sealed class ShellSession
     {
         Journal.Reconcile();
 
-        Record($"einzel render section {Quoted(Journal.ModelPath)}", entry: null);
+        RecordRedraw();
 
         return ViewportCommand.Execute(Journal.ModelPath);
     }
+
+    private void RecordRedraw() => Record($"einzel render still {Quoted(Journal.ModelPath)}", entry: null);
 
     /// <summary>Reads what the viewport should draw, without holding the caller's thread.</summary>
     /// <returns>The paths, or none with a reason (RND-8).</returns>
@@ -412,7 +416,7 @@ public sealed class ShellSession
     {
         Journal.Reconcile();
 
-        Record($"einzel render section {Quoted(Journal.ModelPath)}", entry: null);
+        RecordRedraw();
 
         // Captured, so the worker touches nothing the UI thread may be changing.
         var path = Journal.ModelPath;
@@ -848,6 +852,7 @@ public sealed class ShellSession
             + size
             + (picture.SeeThrough ? " --see-through" : string.Empty)
             + (picture.ThroughMetal ? " --through-metal" : string.Empty)
+            + (picture.ColoredBy == FlightColoring.Energy ? string.Empty : " --color-ions " + FlightColors.Spelling(picture.ColoredBy))
             + (picture.IonsAtUs is { } at ? string.Create(CultureInfo.InvariantCulture, $" --ions-at-us {at:R}") : string.Empty)
             + string.Concat(hidden.Select(name => " --hide " + Quoted(name)))
             + (picture.Cut is { } cut
@@ -881,7 +886,8 @@ public sealed class ShellSession
                 cutTilt: picture.Cut?.Tilt ?? default,
                 throughMetal: picture.ThroughMetal,
                 ionsAtUs: picture.IonsAtUs,
-                film: film).Artifact;
+                film: film,
+                coloredBy: picture.ColoredBy).Artifact;
         });
     }
 

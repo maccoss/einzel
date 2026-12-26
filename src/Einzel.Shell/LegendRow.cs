@@ -73,13 +73,15 @@ public sealed class LegendRow
     /// <summary>The rows the legend shows for a picture, and none for no picture.</summary>
     /// <param name="outcome">What is on screen, or null when the viewport is empty.</param>
     /// <param name="cut">The plane it is cut open on, or null.</param>
+    /// <param name="coloredBy">What the flights are colored by.</param>
     /// <returns>One row per scale <see cref="ViewportPicture.Scales"/> states.</returns>
     /// <remarks>
     /// The one path every change of picture goes through - a draw, a watched frame, a cleared
     /// viewport - so a legend cannot outlive the picture it described.
     /// </remarks>
-    public static IReadOnlyList<LegendRow> RowsFor(ViewportOutcome? outcome, ViewportCut? cut = null) =>
-        ViewportPicture.Scales(outcome, cut).Select(s => new LegendRow(s)).ToList();
+    public static IReadOnlyList<LegendRow> RowsFor(
+        ViewportOutcome? outcome, ViewportCut? cut = null, FlightColoring coloredBy = FlightColoring.Energy) =>
+        ViewportPicture.Scales(outcome, cut, coloredBy).Select(s => new LegendRow(s)).ToList();
 
     /// <summary>What the colors stand for: energy, field, electrodes or potential.</summary>
     public string Quantity { get; }
@@ -162,7 +164,14 @@ public sealed class StopKeyRow
     public static IReadOnlyList<StopKeyRow> RowsFor(ViewportOutcome? outcome) =>
         ViewportPicture.StopKey(outcome).Select(e => new StopKeyRow(e)).ToList();
 
-    /// <summary>What the color means and how many flights ended so.</summary>
+    /// <summary>The entries of the key to flights colored by mass-to-charge, and none for another coloring.</summary>
+    /// <param name="outcome">What is on screen, or null.</param>
+    /// <param name="coloredBy">What the flights are colored by.</param>
+    /// <returns>One entry per mass-to-charge in the picture, lightest first.</returns>
+    public static IReadOnlyList<StopKeyRow> IonRowsFor(ViewportOutcome? outcome, FlightColoring coloredBy) =>
+        FlightColors.Key(outcome, coloredBy).Select(e => new StopKeyRow(e)).ToList();
+
+    /// <summary>What the color means and how many flights have it.</summary>
     public string Text { get; }
 
     /// <summary>The mark's color.</summary>

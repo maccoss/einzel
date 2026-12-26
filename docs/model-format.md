@@ -2249,9 +2249,10 @@ What differs from a mixture stepped as densities:
 | `rate` | a beam of that species | refused: a beam is a density's |
 | `spaceCharge` | `meanField` | `direct`; `pic` refused: its packet has one mass |
 
-**Only `einzel run` flies each species.** `estimate` bills each, and `report`, `verify` and
-the terminal list each. Every command that flies one ion - `preview`, the pictures, the
-regime profile, a figure of merit in `test` or a study - refuses such a model at
+**`einzel run`, the window, `render still` and `render film` fly each species.** `estimate`
+bills each, and `report`, `verify` and the terminal list each. Every command that flies one
+ion - `preview`, `render section`, `render animation`, the regime profile, a figure of merit
+in `test` or a study - refuses such a model at
 `/species`, naming `einzel run`, where flying the first species would have looked like an
 answer.
 

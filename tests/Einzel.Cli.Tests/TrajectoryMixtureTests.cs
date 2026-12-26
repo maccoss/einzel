@@ -220,7 +220,6 @@ public sealed class TrajectoryMixtureTests(ITestOutputHelper output) : IDisposab
     /// </summary>
     [Theory]
     [InlineData("preview")]
-    [InlineData("render", "still")]
     [InlineData("render", "section")]
     public void ACommandThatFliesOneIonRefusesSeveral(params string[] verb)
     {
@@ -231,6 +230,23 @@ public sealed class TrajectoryMixtureTests(ITestOutputHelper output) : IDisposab
         Assert.NotEqual(6, exit);
         Assert.Contains("/species", stdout + stderr, StringComparison.Ordinal);
         Assert.Contains("einzel run", stdout + stderr, StringComparison.Ordinal);
+    }
+
+    /// <summary>So does an animation, which is asked for by its spec and not by the model.</summary>
+    [Fact]
+    public void AnAnimationOfSeveralSpeciesIsRefused()
+    {
+        var spec = Path.ChangeExtension(Write(Beam($"[ {Light}, {Heavy} ]")), "render.json");
+
+        File.WriteAllText(
+            spec,
+            """{ "renderSpecVersion": "0.1", "model": "model.json", "animation": { "framesPerSecond": 2, "phases": [ { "until": { "value": 2, "unit": "us" }, "rate": { "value": 1, "unit": "us/s" } } ] } }""");
+
+        var (exit, stdout, stderr) = Cli("render", "animation", spec, "--json");
+
+        Assert.NotEqual(0, exit);
+        Assert.NotEqual(6, exit);
+        Assert.Contains("/species", stdout + stderr, StringComparison.Ordinal);
     }
 
     /// <summary>A figure of merit is of one ion, so a study of a model with several is refused.</summary>

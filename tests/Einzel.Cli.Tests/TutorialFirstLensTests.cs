@@ -198,7 +198,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
     /// <summary>
     /// "total T s, peak P MiB". Where one thing runs at a time the peak is the model's and is
     /// compared; where several do, it is the page's own N times its own M, since N is the
-    /// machine's.
+    /// machine's. T is not compared, nor is its unit: a runner that stalled while the estimate was timed printed minutes.
     /// </summary>
     private static string? Total(string quoted, Command command, IReadOnlyList<string> lines)
     {
@@ -1026,7 +1026,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
     [GeneratedRegex(@"^decimated to (\S+) mm; trajectory \d+ points to \d+$")]
     private static partial Regex DecimationLine();
 
-    [GeneratedRegex(@"^total \d+(?:\.\d+)? m?s, peak (\d+(?:\.\d+)?) MiB$")]
+    [GeneratedRegex(@"^total \d+(?:\.\d+)? (?:s|min|h|days), peak (\d+(?:\.\d+)?) MiB$")]
     private static partial Regex TotalLine();
 
     /// <summary>

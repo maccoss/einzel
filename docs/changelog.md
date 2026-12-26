@@ -10650,3 +10650,21 @@ Two findings from Stage 1 that bear on the spec:
   what their names say: `ModelValidator.Sources`, `.Fields`, `.Sequence`, `.Electrodes`, `.Electrodes3D`, `.Detectors`, `.Transport`, and `Program.Running`, `.Solving`,
   `.Studies`, `.Projects`, `.Pictures`, `.Electrodes`, `.Flags`. `ModelValidator.cs` keeps the order of the checks and the readers of quantities, `Program.cs` the dispatch
   and the refusals. Members moved whole and unedited: every line that was there is there once. The four tests that read these files read all of them.
+
+- **The flights can be colored by m/z or by what became of each ion**, in the window (**Color ions by ...**) and by `render still` and `render film --color-ions energy|mz|fate`.
+  Section 16 asks for all three and energy alone was built; `docs/shell.md` said the data for the others was already on each path, and it was not: no path carried its mass.
+
+  **A model with several species flown as trajectories could not be drawn at all**, so no picture had two masses in it. `ViewportCommand` now flies each species as `run` does,
+  with its own source, seed and collision streams, and together where they push on each other. A species of a mixture is drawn as the model of that ion alone is, to the last bit.
+  Each is held to a detector shadow that holds its own source, as `run` holds it, so the picture does not warn of arrivals beyond the instrument that the run counts inside it.
+  **A redraw is journaled as `render still`**, which draws whatever the window does; it was `render section`, which takes one ion, so the journal kept a line that could not be run.
+
+  **By m/z the colors are spaced by order, not value**, so isotopes beside a much heavier ion do not share one, and a key names each. **Behind metal** a flight is a paler form of its own
+  color, found by looking: with the one pale yellow, the default view of a quadrupole showed almost none of the coloring.
+
+  **The red of a lost ion was the same as the green of one that arrived** to a reader who does not tell red from green, 3.8 apart where 8 is comfortable. It is darker, and the amber
+  yellower: 8.5 at the least on lines, 6.0 on the pale ones. This changes the crosses in every picture that has them.
+
+  **The play bar did not fit its window** at the size it opens: the rate was a word to a line and the speed chooser lay over **Save film...**. Its rows wrap now.
+
+  `FlightColoringTests`, `SavePictureTests`, `DetectorExtentTests`.

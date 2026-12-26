@@ -327,7 +327,7 @@ public sealed partial class MainWindow
         var height = (int)Math.Clamp(Math.Round(view.Bounds.Height * scaling), 16, 8192);
 
         // Taken now, before the dialog: what is saved is what was on the screen when it was asked for.
-        var picture = new PictureOnScreen(camera, width, height, _electrodes.Hidden, _cut.Cut, _opacity < 1.0, _throughMetal, _play.AtUs);
+        var picture = new PictureOnScreen(camera, width, height, _electrodes.Hidden, _cut.Cut, _opacity < 1.0, _throughMetal, _play.AtUs, _coloredBy);
         var watched = _watched is not null;
         var speed = _play.Speed;
 
