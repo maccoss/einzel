@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Einzel.Core.Numerics;
 
 namespace Einzel.Fields.Solved;
@@ -354,7 +355,9 @@ public sealed class ConductorExtension3D
 
     private static bool Has(ulong[] bits, int node) => (bits[node >> 6] & (1UL << (node & 63))) != 0;
 
-    private static void Set(ulong[] bits, int node) => bits[node >> 6] |= 1UL << (node & 63);
+    /// <summary>Sets a node's bit.</summary>
+    /// <remarks>Atomically, because sixty-four nodes share a word and rows are worked on at once.</remarks>
+    private static void Set(ulong[] bits, int node) => Interlocked.Or(ref bits[node >> 6], 1UL << (node & 63));
 
     private bool OnGrid(int i, int j, int k) =>
         i >= 0 && j >= 0 && k >= 0 && i < _grid.CountX && j < _grid.CountY && k < _grid.CountZ;
@@ -379,44 +382,9 @@ public sealed class ConductorExtension3D
         // A fixed node a free neighbor reaches by an uncut arm is on a surface (or the
         // domain's edge): the potential there is its own, known as it stands. The rest of the
         // fixed nodes are inside the metal.
-        for (var k = 0; k < grid.CountZ; k++)
-        {
-            for (var j = 0; j < grid.CountY; j++)
-            {
-                for (var i = 0; i < grid.CountX; i++)
-                {
-                    var node = grid.Index(i, j, k);
+        var degree = SweepThreads.DegreeFor(grid.NodeCount);
 
-                    if (!Has(_fixed, node))
-                    {
-                        continue;
-                    }
-
-                    var onSurface = false;
-
-                    for (var arm = 0; arm < 6 && !onSurface; arm++)
-                    {
-                        var pi = i - StepA[arm];
-                        var pj = j - StepB[arm];
-                        var pk = k - StepC[arm];
-
-                        if (!OnGrid(pi, pj, pk))
-                        {
-                            continue;
-                        }
-
-                        var from = grid.Index(pi, pj, pk);
-
-                        onSurface = !Has(_fixed, from) && ((cuts.CutArmsAt(from) >> arm) & 1) == 0;
-                    }
-
-                    if (!onSurface)
-                    {
-                        Set(_inside, node);
-                    }
-                }
-            }
-        }
+        SweepThreads.OverRows(grid, degree, NoSpace, (j, k, _) => InsideRow(cuts, j, k));
 
         // Only a node within two of a free node, along every axis at once, is in the stencil of
         // a cell with a free corner: deeper in a solid, nothing reads it.
@@ -434,41 +402,7 @@ public sealed class ConductorExtension3D
 
         // A node inside the metal is given a value where a line reaches it. A free node has
         // two sides where a parabola would reach it from across a conductor.
-        for (var k = 0; k < grid.CountZ; k++)
-        {
-            for (var j = 0; j < grid.CountY; j++)
-            {
-                for (var i = 0; i < grid.CountX; i++)
-                {
-                    var node = grid.Index(i, j, k);
-
-                    if (Has(_inside, node))
-                    {
-                        for (var arm = 0; arm < 6 && spread[node] != 0; arm++)
-                        {
-                            if (Source(cuts, i, j, k, arm, MaxReach, out _) != 0)
-                            {
-                                Set(_valued, node);
-                                Nodes++;
-                                break;
-                            }
-                        }
-                    }
-                    else if (!Has(_fixed, node))
-                    {
-                        for (var arm = 0; arm < 6; arm++)
-                        {
-                            if (Source(cuts, i, j, k, arm, ParabolaReach, out _) != 0)
-                            {
-                                Set(_twoSided, node);
-                                TwoSided++;
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        SweepThreads.OverRows(grid, degree, NoSpace, (j, k, _) => ReachedRow(cuts, spread, j, k));
 
         var running = 0;
 
@@ -478,6 +412,7 @@ public sealed class ConductorExtension3D
             running += System.Numerics.BitOperations.PopCount(_valued[word]);
         }
 
+        Nodes = running;
         _values = GridArrays.New<double>(Nodes);
     }
 
@@ -585,140 +520,241 @@ public sealed class ConductorExtension3D
     private void Fill(CutLinks3D cuts)
     {
         var grid = _grid;
-        var values = _potential.Values;
 
         // Which nodes with a value have been given it, while they are being given.
         var given = GridArrays.New<bool>(Nodes);
-        var block = new Block();
+
+        var degree = SweepThreads.DegreeFor(grid.NodeCount);
+
+        SweepThreads.OverRows(grid, degree, static () => new Block(), (j, k, block) => ParabolaRow(cuts, given, block, j, k));
+
+        // The lines again, as far as they go, for what no parabola reached.
+        SweepThreads.OverRows(grid, degree, NoSpace, (j, k, _) => FurtherRow(cuts, given, j, k));
+
+        TwoSided = Counted(_twoSided);
+    }
+
+    /// <summary>Along one row, the fixed nodes that are inside the metal and not on its surface.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private void InsideRow(CutLinks3D cuts, int j, int k)
+    {
+        var grid = _grid;
+
+        for (var i = 0; i < grid.CountX; i++)
+        {
+            var node = grid.Index(i, j, k);
+
+            if (!Has(_fixed, node))
+            {
+                continue;
+            }
+
+            var onSurface = false;
+
+            for (var arm = 0; arm < 6 && !onSurface; arm++)
+            {
+                var pi = i - StepA[arm];
+                var pj = j - StepB[arm];
+                var pk = k - StepC[arm];
+
+                if (!OnGrid(pi, pj, pk))
+                {
+                    continue;
+                }
+
+                var from = grid.Index(pi, pj, pk);
+
+                onSurface = !Has(_fixed, from) && ((cuts.CutArmsAt(from) >> arm) & 1) == 0;
+            }
+
+            if (!onSurface)
+            {
+                Set(_inside, node);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Along one row, the nodes inside the metal that a line reaches, and the free nodes that a
+    /// parabola would reach from across a conductor.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private void ReachedRow(CutLinks3D cuts, byte[] spread, int j, int k)
+    {
+        var grid = _grid;
+
+        for (var i = 0; i < grid.CountX; i++)
+        {
+            var node = grid.Index(i, j, k);
+
+            if (Has(_inside, node))
+            {
+                for (var arm = 0; arm < 6 && spread[node] != 0; arm++)
+                {
+                    if (Source(cuts, i, j, k, arm, MaxReach, out _) != 0)
+                    {
+                        Set(_valued, node);
+                        break;
+                    }
+                }
+            }
+            else if (!Has(_fixed, node))
+            {
+                for (var arm = 0; arm < 6; arm++)
+                {
+                    if (Source(cuts, i, j, k, arm, ParabolaReach, out _) != 0)
+                    {
+                        Set(_twoSided, node);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>Along one row, the values the parabolas give.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private void ParabolaRow(CutLinks3D cuts, bool[] given, Block block, int j, int k)
+    {
+        var grid = _grid;
+        var values = _potential.Values;
 
         Span<double> offered = stackalloc double[6];
         Span<double> weight = stackalloc double[6];
 
-        for (var k = 0; k < grid.CountZ; k++)
+        for (var i = 0; i < grid.CountX; i++)
         {
-            for (var j = 0; j < grid.CountY; j++)
+            var node = grid.Index(i, j, k);
+
+            if (!Has(_valued, node))
             {
-                for (var i = 0; i < grid.CountX; i++)
+                // A node on a surface keeps its own potential - unless what is across
+                // the metal from the surface is free space too, a cell or two away:
+                // from there the node is inside the metal, and has that side's value.
+                if (Has(_fixed, node) && !Has(_inside, node) && !Joined(cuts, block, i, j, k))
                 {
-                    var node = grid.Index(i, j, k);
-
-                    if (!Has(_valued, node))
-                    {
-                        // A node on a surface keeps its own potential - unless what is across
-                        // the metal from the surface is free space too, a cell or two away:
-                        // from there the node is inside the metal, and has that side's value.
-                        if (Has(_fixed, node) && !Has(_inside, node) && !Joined(cuts, block, i, j, k))
-                        {
-                            Set(_twoSided, node);
-                            TwoSided++;
-                        }
-
-                        continue;
-                    }
-
-                    var soonest = int.MaxValue;
-                    var lines = 0;
-
-                    for (var arm = 0; arm < 6; arm++)
-                    {
-                        var reach = Source(cuts, i, j, k, arm, ParabolaReach, out var source);
-
-                        if (reach == 0 || reach > soonest)
-                        {
-                            continue;
-                        }
-
-                        if (reach < soonest)
-                        {
-                            soonest = reach;
-                            lines = 0;
-                        }
-
-                        Line(cuts, values, source, arm, out var first, out var second, out var carriedFirst, out var carriedSecond);
-
-                        var carried = reach == 1 ? carriedFirst : carriedSecond;
-
-                        offered[lines] = reach == 1 ? first : second;
-                        weight[lines] = Weight(carried);
-                        lines++;
-                    }
-
-                    if (lines == 0)
-                    {
-                        continue;
-                    }
-
-                    var rank = Rank(node);
-
-                    // Every free node a parabola could start from, not only the soonest: a
-                    // node two in from one face and one in from the other is between two fields.
-                    if (!Joined(cuts, block, i, j, k))
-                    {
-                        Set(_twoSided, node);
-                        TwoSided++;
-
-                        _values[rank] = values[node];
-                        given[rank] = true;
-                        continue;
-                    }
-
-                    _values[rank] = Weighed(offered, weight, lines, values[node]);
-                    given[rank] = true;
+                    Set(_twoSided, node);
                 }
+
+                continue;
             }
+
+            var soonest = int.MaxValue;
+            var lines = 0;
+
+            for (var arm = 0; arm < 6; arm++)
+            {
+                var reach = Source(cuts, i, j, k, arm, ParabolaReach, out var source);
+
+                if (reach == 0 || reach > soonest)
+                {
+                    continue;
+                }
+
+                if (reach < soonest)
+                {
+                    soonest = reach;
+                    lines = 0;
+                }
+
+                Line(cuts, values, source, arm, out var first, out var second, out var carriedFirst, out var carriedSecond);
+
+                var carried = reach == 1 ? carriedFirst : carriedSecond;
+
+                offered[lines] = reach == 1 ? first : second;
+                weight[lines] = Weight(carried);
+                lines++;
+            }
+
+            if (lines == 0)
+            {
+                continue;
+            }
+
+            var rank = Rank(node);
+
+            // Every free node a parabola could start from, not only the soonest: a
+            // node two in from one face and one in from the other is between two fields.
+            if (!Joined(cuts, block, i, j, k))
+            {
+                Set(_twoSided, node);
+
+                _values[rank] = values[node];
+                given[rank] = true;
+                continue;
+            }
+
+            _values[rank] = Weighed(offered, weight, lines, values[node]);
+            given[rank] = true;
+        }
+    }
+
+    /// <summary>Along one row, the values of what no parabola reached.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private void FurtherRow(CutLinks3D cuts, bool[] given, int j, int k)
+    {
+        var grid = _grid;
+        var values = _potential.Values;
+
+        for (var i = 0; i < grid.CountX; i++)
+        {
+            var node = grid.Index(i, j, k);
+
+            if (!Has(_valued, node))
+            {
+                continue;
+            }
+
+            var rank = Rank(node);
+
+            if (given[rank])
+            {
+                continue;
+            }
+
+            var soonest = int.MaxValue;
+            var total = 0.0;
+            var lines = 0;
+
+            for (var arm = 0; arm < 6; arm++)
+            {
+                var reach = Source(cuts, i, j, k, arm, MaxReach, out var source);
+
+                if (reach == 0 || reach > soonest)
+                {
+                    continue;
+                }
+
+                if (reach < soonest)
+                {
+                    soonest = reach;
+                    total = 0.0;
+                    lines = 0;
+                }
+
+                Line(cuts, values, source, arm, out var first, out var second, out _, out _);
+
+                total += second + ((reach - ParabolaReach) * (second - first));
+                lines++;
+            }
+
+            _values[rank] = lines > 0 ? total / lines : values[node];
+        }
+    }
+
+    private static readonly Func<object?> NoSpace = static () => null;
+
+    /// <summary>How many bits are set.</summary>
+    private static int Counted(ulong[] bits)
+    {
+        var count = 0;
+
+        foreach (var word in bits)
+        {
+            count += System.Numerics.BitOperations.PopCount(word);
         }
 
-        // The lines again, as far as they go, for what no parabola reached.
-        for (var k = 0; k < grid.CountZ; k++)
-        {
-            for (var j = 0; j < grid.CountY; j++)
-            {
-                for (var i = 0; i < grid.CountX; i++)
-                {
-                    var node = grid.Index(i, j, k);
-
-                    if (!Has(_valued, node))
-                    {
-                        continue;
-                    }
-
-                    var rank = Rank(node);
-
-                    if (given[rank])
-                    {
-                        continue;
-                    }
-
-                    var soonest = int.MaxValue;
-                    var total = 0.0;
-                    var lines = 0;
-
-                    for (var arm = 0; arm < 6; arm++)
-                    {
-                        var reach = Source(cuts, i, j, k, arm, MaxReach, out var source);
-
-                        if (reach == 0 || reach > soonest)
-                        {
-                            continue;
-                        }
-
-                        if (reach < soonest)
-                        {
-                            soonest = reach;
-                            total = 0.0;
-                            lines = 0;
-                        }
-
-                        Line(cuts, values, source, arm, out var first, out var second, out _, out _);
-
-                        total += second + ((reach - ParabolaReach) * (second - first));
-                        lines++;
-                    }
-
-                    _values[rank] = lines > 0 ? total / lines : values[node];
-                }
-            }
-        }
+        return count;
     }
 
     /// <summary>

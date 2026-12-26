@@ -738,8 +738,15 @@ public static class ViewportCommand
         var levels = Levels(model, probe, warnings, low, high, KneeOf(conductors));
         var ends = Ends(model, []);
 
+        // One packet of every ion, in each frame as in the last: the finished picture is of all of them,
+        // and one that arrived only there would seem to come from nowhere.
+        if (DiffusionRun.DrawnSummed(model) is { } together)
+        {
+            warnings.Add(together);
+        }
+
         var relay = new ViewportRelay(
-            watcher, absolute, conductors, levels, low, high, ends, warnings);
+            watcher, absolute, conductors, levels, low, high, ends, [.. warnings]);
 
         IReadOnlyList<ValidityWarning> runWarnings;
         Transport.Diffusion.DensityField? last;
@@ -768,11 +775,6 @@ public static class ViewportCommand
         }
 
         warnings.AddRange(runWarnings);
-
-        if (last is not null && DiffusionRun.DrawnSummed(model) is { } together)
-        {
-            warnings.Add(together);
-        }
 
         IReadOnlyList<DensityShell> shells = [];
         double? peak = null;
@@ -852,20 +854,10 @@ public static class ViewportCommand
                     WarningSeverity.Provenance));
             }
 
-            if (report.Species.Count > 1)
-            {
-                // Drawn as one packet because the viewport draws one density. Said rather
-                // than left to be inferred from a picture that looks complete.
-                frame.Add(new ValidityWarning(
-                    "render.first-species",
-                    $"this run carries {report.Species.Count} populations and the frame draws "
-                    + $"the first, '{report.Species[0].Name}'. The others are being computed "
-                    + "and are not on this picture",
-                    WarningSeverity.Provenance));
-            }
-
             var (shells, peak, at) = Shells(
-                report.Species[0].Density,
+                report.Species.Count == 1
+                    ? report.Species[0].Density
+                    : DiffusionRun.Summed([.. report.Species.Select(member => member.Density)]),
                 _started + report.TimeSeconds,
                 _started + report.UntilSeconds,
                 true,

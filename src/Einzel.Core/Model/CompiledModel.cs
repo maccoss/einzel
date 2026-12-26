@@ -917,6 +917,9 @@ public sealed record CompiledGas
     /// <summary>Collision cross section, in square meters.</summary>
     public double CrossSectionSi { get; init; }
 
+    /// <summary>The power of the relative speed the cross section falls with; zero for a rigid sphere.</summary>
+    public double CrossSectionSpeedExponent { get; init; }
+
     /// <summary>Polarizability volume, in cubic meters.</summary>
     public double PolarizabilitySi { get; init; }
 

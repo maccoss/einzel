@@ -12,6 +12,7 @@ Engine outward. Each references only what is above it in this list.
 | `Einzel.Analysis` | Figures of merit by accuracy class |
 | `Einzel.Library` | Device templates as data, and the loader that enumerates them |
 | `Einzel.Sweeps` | Tolerance Monte Carlo, sensitivity fields, Nelder-Mead and CMA-ES |
+| `Einzel.Compute` | Work handed to a graphics card through ILGPU: which cards there are, and the finest level of a volume solve. Knows arrays and spacings, nothing of electrodes |
 | `Einzel.Io` | Model JSON, VTU export, the wire form of a result |
 | `Einzel.Project` | Project layout, run manifests, content hashing |
 | `Einzel.Extensions` | Extension manifest, schema check, and the sandboxed subprocess runner |
@@ -22,7 +23,7 @@ Engine outward. Each references only what is above it in this list.
 | `Einzel.Update` | The installed window's update check: the release feed, version policy, and the install and uninstall hooks. Referenced by the shell alone |
 | `Einzel.Shell` | The shell: §16's views on Avalonia, plain `net10.0`, reaching the engine only through `Einzel.Commands` |
 
-Not yet built: `Einzel.Compute`. The
+Not yet built: no assembly. The
 shell has a model tree edited through the journal, a viewport with orbit, pan and zoom, and
 journal, results, regime, sequence, project and extension panels, plus the tests that keep
 invariant 1 and UI-1 true; the figure composer and animation scrubbing are not built. There
