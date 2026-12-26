@@ -182,7 +182,19 @@ public sealed class FlightTrailTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void ATrailGoesBackAcrossAPhase()
     {
-        var scene = ViewportCommand.Execute(Model("--from-example", "sequenced-extraction"));
+        var drawn = ViewportCommand.Execute(Model("--from-example", "sequenced-extraction"));
+        var flown = drawn.Trajectories[0];
+
+        // Going evenly through both: the model's own ion waits in the first, and is in one place whenever it is asked for.
+        var scene = drawn with
+        {
+            Trajectories = [flown with
+            {
+                PointsMm = [[0.0, 0.0, 0.0], [100.0, 40.0, 0.0]],
+                TimesUs = [flown.TimesUs[0], flown.TimesUs[^1]],
+                EnergyEv = [1.0, 1.0],
+            }],
+        };
         var playback = FlightPlayback.Of(scene)!;
         Assert.True(playback.Stretches.Count > 1);
 
