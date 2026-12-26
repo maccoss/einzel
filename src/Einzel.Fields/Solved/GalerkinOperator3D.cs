@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 using Einzel.Core.Numerics;
 
 namespace Einzel.Fields.Solved;
@@ -73,6 +75,14 @@ public sealed class GalerkinOperator3D
     /// <returns>The coefficient, signed as the fine operator is.</returns>
     public double Coefficient(int node, int entry) => _coefficient[(node * Entries) + entry];
 
+    /// <summary>Every row's coefficients, <see cref="Entries"/> to a node in node order.</summary>
+    /// <remarks>
+    /// An entry that would reach off the grid is always zero: <see cref="Gather"/> writes an
+    /// entry only from a coarse column that exists. So a loop that skips zeros needs no test of
+    /// where a neighbor is, which is what the sweep and the residual rely on.
+    /// </remarks>
+    internal ReadOnlySpan<double> Coefficients => _coefficient;
+
     /// <summary>The diagonal of a coarse row.</summary>
     /// <param name="node">The coarse node index.</param>
     /// <returns>The center coefficient.</returns>
@@ -102,48 +112,31 @@ public sealed class GalerkinOperator3D
         ArgumentNullException.ThrowIfNull(coarse);
 
         var built = new GalerkinOperator3D(coarse);
+        var degree = SweepThreads.DegreeFor(fine.Grid.NodeCount);
 
-        var fineGrid = fine.Grid;
-
-        var column = GridArrays.New<double>(fineGrid.NodeCount);
-        var applied = GridArrays.New<double>(fineGrid.NodeCount);
-
-        // Generation stamps rather than clearing whole arrays per column: a column
-        // touches a few dozen nodes out of millions, so clearing would dominate.
-        var stamp = GridArrays.New<int>(fineGrid.NodeCount);
-        var generation = 0;
-
-        var touched = new List<int>(32);
-        var rows = new List<int>(256);
-
-        for (var ck = 0; ck < coarse.CountZ; ck++)
-        {
-            for (var cj = 0; cj < coarse.CountY; cj++)
-            {
-                for (var ci = 0; ci < coarse.CountX; ci++)
-                {
-                    generation++;
-
-                    touched.Clear();
-                    rows.Clear();
-
-                    Spread(column, touched, fineGrid, fineMask, ci, cj, ck);
-
-                    Rows(rows, stamp, generation, fineGrid, fineMask, touched);
-
-                    Evaluate(column, applied, rows, fine);
-
-                    Gather(built, applied, rows, fineGrid, coarse, ci, cj, ck);
-
-                    foreach (var node in touched)
-                    {
-                        column[node] = 0.0;
-                    }
-                }
-            }
-        }
+        SweepThreads.OverRows(
+            coarse,
+            degree,
+            static () => new Window(),
+            (cj, ck, window) => FormRow(built, fine, fineMask, window, cj, ck));
 
         return built;
+    }
+
+    /// <summary>The columns of one row of coarse nodes, from the fine operator.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void FormRow(
+        GalerkinOperator3D built, OperatorStencil3D fine, DirichletMask3D fineMask, Window window, int cj, int ck)
+    {
+        for (var ci = 0; ci < built.Grid.CountX; ci++)
+        {
+            window.MoveTo(ci, cj, ck);
+
+            Spread(window, fine.Grid, fineMask, ci, cj, ck);
+            Rows(window, fine.Grid, fineMask);
+            Evaluate(window, fine);
+            Gather(built, window, built.Grid, ci, cj, ck);
+        }
     }
 
     /// <summary>
@@ -173,52 +166,113 @@ public sealed class GalerkinOperator3D
         ArgumentNullException.ThrowIfNull(coarse);
 
         var built = new GalerkinOperator3D(coarse);
+        var degree = SweepThreads.DegreeFor(fine.Grid.NodeCount);
 
-        var fineGrid = fine.Grid;
-
-        var column = GridArrays.New<double>(fineGrid.NodeCount);
-        var applied = GridArrays.New<double>(fineGrid.NodeCount);
-
-        var stamp = GridArrays.New<int>(fineGrid.NodeCount);
-        var generation = 0;
-
-        var touched = new List<int>(32);
-        var rows = new List<int>(512);
-
-        for (var ck = 0; ck < coarse.CountZ; ck++)
-        {
-            for (var cj = 0; cj < coarse.CountY; cj++)
-            {
-                for (var ci = 0; ci < coarse.CountX; ci++)
-                {
-                    generation++;
-
-                    touched.Clear();
-                    rows.Clear();
-
-                    SpreadOnto(column, touched, fineGrid, fine, ci, cj, ck);
-
-                    RowsOf(rows, stamp, generation, fineGrid, fine, touched);
-
-                    EvaluateWide(column, applied, rows, fine);
-
-                    Gather(built, applied, rows, fineGrid, coarse, ci, cj, ck);
-
-                    foreach (var node in touched)
-                    {
-                        column[node] = 0.0;
-                    }
-                }
-            }
-        }
+        SweepThreads.OverRows(
+            coarse,
+            degree,
+            static () => new Window(),
+            (cj, ck, window) => FormRowOnto(built, fine, window, cj, ck));
 
         return built;
     }
 
+    /// <summary>The columns of one row of coarse nodes, from a Galerkin level.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void FormRowOnto(
+        GalerkinOperator3D built, GalerkinOperator3D fine, Window window, int cj, int ck)
+    {
+        for (var ci = 0; ci < built.Grid.CountX; ci++)
+        {
+            window.MoveTo(ci, cj, ck);
+
+            SpreadOnto(window, fine.Grid, fine, ci, cj, ck);
+            RowsOf(window, fine.Grid, fine);
+            EvaluateWide(window, fine);
+            Gather(built, window, built.Grid, ci, cj, ck);
+        }
+    }
+
+    /// <summary>One fine node a column reaches: its indices, and where the window keeps it.</summary>
+    private readonly record struct Reached(int I, int J, int K, int Node, int At);
+
+    /// <summary>
+    /// The fine nodes round one coarse node: all that forming its column reads or writes.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Prolonging a unit vector reaches one fine cell from the coarse node, applying an operator
+    /// one more, and what that row reads one more again: three each way, seven nodes across. So
+    /// a column needs 343 numbers and not a fine grid of them, and each thread can have its own
+    /// without holding anything the size of a mesh.
+    /// </para>
+    /// <para>
+    /// <b>The columns can be formed in any order and on any thread.</b> A coefficient is the
+    /// entry of one row for one column, so it is written by that column alone, and the terms
+    /// summed into it are summed in the order that column meets them.
+    /// </para>
+    /// </remarks>
+    private sealed class Window
+    {
+        private const int Across = 7;
+
+        private const int Reach = 3;
+
+        private int _lowI;
+        private int _lowJ;
+        private int _lowK;
+        private int _generation;
+
+        private readonly int[] _stamp = new int[Across * Across * Across];
+
+        /// <summary>The prolonged unit vector; zero wherever it does not reach.</summary>
+        public double[] Column { get; } = new double[Across * Across * Across];
+
+        /// <summary>The operator applied to it, on <see cref="Rows"/>.</summary>
+        public double[] Applied { get; } = new double[Across * Across * Across];
+
+        /// <summary>The nodes the unit vector is prolonged onto.</summary>
+        public List<Reached> Touched { get; } = new(32);
+
+        /// <summary>The rows whose value can be other than zero, in the order they were met.</summary>
+        public List<Reached> Rows { get; } = new(128);
+
+        /// <summary>Empties the window and puts it round another coarse node.</summary>
+        public void MoveTo(int ci, int cj, int ck)
+        {
+            foreach (var node in Touched)
+            {
+                Column[node.At] = 0.0;
+            }
+
+            Touched.Clear();
+            Rows.Clear();
+
+            _generation++;
+            _lowI = (2 * ci) - Reach;
+            _lowJ = (2 * cj) - Reach;
+            _lowK = (2 * ck) - Reach;
+        }
+
+        /// <summary>Where a fine node is kept.</summary>
+        public int At(int i, int j, int k) => i - _lowI + (Across * (j - _lowJ + (Across * (k - _lowK))));
+
+        /// <summary>Adds a row, once.</summary>
+        public void Mark(in Reached row)
+        {
+            if (_stamp[row.At] == _generation)
+            {
+                return;
+            }
+
+            _stamp[row.At] = _generation;
+            Rows.Add(row);
+        }
+    }
+
     /// <summary>Prolongs a unit coarse vector onto a Galerkin level.</summary>
     private static void SpreadOnto(
-        double[] column,
-        List<int> touched,
+        Window window,
         Grid3D fineGrid,
         GalerkinOperator3D fine,
         int ci,
@@ -249,8 +303,10 @@ public sealed class GalerkinOperator3D
                         continue;
                     }
 
-                    column[node] = Weight(di) * Weight(dj) * Weight(dk);
-                    touched.Add(node);
+                    var at = window.At(fi, fj, fk);
+
+                    window.Column[at] = Weight(di) * Weight(dj) * Weight(dk);
+                    window.Touched.Add(new Reached(fi, fj, fk, node, at));
                 }
             }
         }
@@ -258,18 +314,15 @@ public sealed class GalerkinOperator3D
 
     /// <summary>The rows of a Galerkin level whose value can be non-zero.</summary>
     private static void RowsOf(
-        List<int> rows,
-        int[] stamp,
-        int generation,
+        Window window,
         Grid3D grid,
-        GalerkinOperator3D fine,
-        List<int> touched)
+        GalerkinOperator3D fine)
     {
-        foreach (var seed in touched)
+        foreach (var seed in window.Touched)
         {
-            Mark(rows, stamp, generation, seed);
+            window.Mark(seed);
 
-            var (si, sj, sk) = Unpack(grid, seed);
+            var (si, sj, sk) = (seed.I, seed.J, seed.K);
 
             for (var entry = 0; entry < Entries; entry++)
             {
@@ -292,20 +345,21 @@ public sealed class GalerkinOperator3D
                     continue;
                 }
 
-                Mark(rows, stamp, generation, node);
+                window.Mark(new Reached(ni, nj, nk, node, window.At(ni, nj, nk)));
             }
         }
     }
 
     /// <summary>Applies a Galerkin level's operator to the prolonged column.</summary>
     private static void EvaluateWide(
-        double[] column, double[] applied, List<int> rows, GalerkinOperator3D fine)
+        Window window, GalerkinOperator3D fine)
     {
         var grid = fine.Grid;
 
-        foreach (var node in rows)
+        var column = window.Column;
+
+        foreach (var (i, j, k, node, at) in window.Rows)
         {
-            var (i, j, k) = Unpack(grid, node);
 
             var value = 0.0;
 
@@ -330,10 +384,10 @@ public sealed class GalerkinOperator3D
                     continue;
                 }
 
-                value += coefficient * column[grid.Index(ni, nj, nk)];
+                value += coefficient * column[window.At(ni, nj, nk)];
             }
 
-            applied[node] = value;
+            window.Applied[at] = value;
         }
     }
 
@@ -344,8 +398,7 @@ public sealed class GalerkinOperator3D
     /// interpolating a value there would invent one.
     /// </remarks>
     private static void Spread(
-        double[] column,
-        List<int> touched,
+        Window window,
         Grid3D fineGrid,
         DirichletMask3D fineMask,
         int ci,
@@ -375,8 +428,10 @@ public sealed class GalerkinOperator3D
 
                     var node = fineGrid.Index(fi, fj, fk);
 
-                    column[node] = Weight(di) * Weight(dj) * Weight(dk);
-                    touched.Add(node);
+                    var at = window.At(fi, fj, fk);
+
+                    window.Column[at] = Weight(di) * Weight(dj) * Weight(dk);
+                    window.Touched.Add(new Reached(fi, fj, fk, node, at));
                 }
             }
         }
@@ -387,20 +442,17 @@ public sealed class GalerkinOperator3D
     /// neighbors.
     /// </summary>
     private static void Rows(
-        List<int> rows,
-        int[] stamp,
-        int generation,
+        Window window,
         Grid3D grid,
-        DirichletMask3D mask,
-        List<int> touched)
+        DirichletMask3D mask)
     {
         var directions = OperatorStencil3D.Directions;
 
-        foreach (var seed in touched)
+        foreach (var seed in window.Touched)
         {
-            Mark(rows, stamp, generation, seed);
+            window.Mark(seed);
 
-            var (si, sj, sk) = Unpack(grid, seed);
+            var (si, sj, sk) = (seed.I, seed.J, seed.K);
 
             for (var arm = 0; arm < OperatorStencil3D.Arms; arm++)
             {
@@ -423,41 +475,29 @@ public sealed class GalerkinOperator3D
                     continue;
                 }
 
-                Mark(rows, stamp, generation, grid.Index(ni, nj, nk));
+                window.Mark(new Reached(ni, nj, nk, grid.Index(ni, nj, nk), window.At(ni, nj, nk)));
             }
         }
     }
 
-    private static void Mark(List<int> rows, int[] stamp, int generation, int node)
-    {
-        if (stamp[node] == generation)
-        {
-            return;
-        }
-
-        stamp[node] = generation;
-        rows.Add(node);
-    }
-
     /// <summary>Applies the fine operator to the prolonged column.</summary>
     private static void Evaluate(
-        double[] column,
-        double[] applied,
-        List<int> rows,
+        Window window,
         OperatorStencil3D fine)
     {
         var grid = fine.Grid;
         var directions = OperatorStencil3D.Directions;
 
 
-        foreach (var node in rows)
+        var column = window.Column;
+
+        foreach (var (i, j, k, node, at) in window.Rows)
         {
-            var (i, j, k) = Unpack(grid, node);
 
             // The row in the fine operator's own convention: the diagonal on this node
             // less each arm on its free neighbor. Known values contribute nothing to a
             // matrix-vector product - they are right-hand side, not matrix.
-            var value = fine.Diagonal(node) * column[node];
+            var value = fine.Diagonal(node) * column[at];
 
             for (var arm = 0; arm < OperatorStencil3D.Arms; arm++)
             {
@@ -482,10 +522,10 @@ public sealed class GalerkinOperator3D
                     nk = k - dk;
                 }
 
-                value -= coefficient * column[grid.Index(ni, nj, nk)];
+                value -= coefficient * column[window.At(ni, nj, nk)];
             }
 
-            applied[node] = value;
+            window.Applied[at] = value;
         }
     }
 
@@ -505,9 +545,7 @@ public sealed class GalerkinOperator3D
     /// </remarks>
     private static void Gather(
         GalerkinOperator3D built,
-        double[] applied,
-        List<int> rows,
-        Grid3D fineGrid,
+        Window window,
         Grid3D coarse,
         int ci,
         int cj,
@@ -517,16 +555,14 @@ public sealed class GalerkinOperator3D
         Span<int> alongJ = stackalloc int[2];
         Span<int> alongK = stackalloc int[2];
 
-        foreach (var node in rows)
+        foreach (var (fi, fj, fk, _, at) in window.Rows)
         {
-            var value = applied[node];
+            var value = window.Applied[at];
 
             if (value == 0.0)
             {
                 continue;
             }
-
-            var (fi, fj, fk) = Unpack(fineGrid, node);
 
             var countI = Covering(fi, coarse.CountX, alongI);
             var countJ = Covering(fj, coarse.CountY, alongJ);
@@ -574,8 +610,6 @@ public sealed class GalerkinOperator3D
                     }
                 }
             }
-
-            applied[node] = 0.0;
         }
     }
 
@@ -606,12 +640,4 @@ public sealed class GalerkinOperator3D
 
     /// <summary>The trilinear weight of a fine node an offset from a coarse one.</summary>
     private static double Weight(int offset) => offset == 0 ? 1.0 : 0.5;
-
-    private static (int I, int J, int K) Unpack(Grid3D grid, int node)
-    {
-        var i = node % grid.CountX;
-        var rest = node / grid.CountX;
-
-        return (i, rest % grid.CountY, rest / grid.CountY);
-    }
 }

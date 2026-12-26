@@ -1893,7 +1893,7 @@ some restriction buffers, and nothing measured it.
 
 | solve | bytes a node at peak | measured, Release, live set of the build |
 | --- | --- | --- |
-| volume, Galerkin hierarchy | 149.5 on a deep grid; 151.3 Astral at 1.12 M nodes, 150.4 at 8.68 M | 150.8 and 148.2 |
+| volume, Galerkin hierarchy | 129.5 on a deep grid; 131.3 Astral at 1.12 M nodes, 130.4 at 8.68 M | 132.2 and 128.4, on one processor (149.5 stated, and 150.8 and 148.2 measured, while forming the first coarse level took three scratch arrays over the fine grid) |
 | volume, rediscretized hierarchy | 48.8 on a deep grid; the largest instant of a cycle over the real levels, every memoized coarse mask and the bottom solve's scratch included - 46.5 with no coarse level | with each geometry's real cut arms, a sphere 45.0 against 45.0 deep, 42.50 against 42.50 with no coarse level, 44.87 against 44.71 one level deep, 43.87 against 43.87 on a thin grid two levels deep; 45.3 to 47.1 on the C-trap and segmented quadrupole against 48.8 to 48.9 billed (51.2 stated, and 47.8 to 48.7 measured, while first-tier code kept the V-cycle residual) |
 | plane | 141.33: the 135.25 below, and every deeper coarse level's mask and cut links, kept for the solve | 141.51 on four rods at 66 k and 263 k, first-tier and fully optimized alike; before the coarse masks were kept, 135.3 on the quadrupole at 1.05 M to 16.8 M nodes and 135.4 to 135.7 on four rods at 66 k and 263 k, first-tier and fully optimized alike (143.25 stated, and 143.3 to 143.9 measured, while first-tier code kept the V-cycle residual) |
 | each basis channel before the last | + 8 | 156.1 linear ion trap, two channels, against 158.4 |
@@ -2022,12 +2022,13 @@ density, next step and seed, its coefficients, its face operator and, cycle-aver
 machine is made whatever holds the peak**: it was the tail of the solved-field explanation, so a
 diffusive run through analytic fields, with no solve, was never compared at all.
 
-**The fields the old comment listed are 24 of the 149.5.** On the Galerkin hierarchy the peak
+**The fields the old comment listed are 24 of the 129.5.** On the Galerkin hierarchy the peak
 is while the first coarse level is being formed: the conductor mask (9), the cut links (5.5,
 below), the potential, right-hand side and residual (24), the fine operator as a stored
-stencil (64), the forming scratch over the fine grid (20) and the first coarse level itself
-(27). **The Astral at a 1 mm cell was billed 3.1 GiB, measured to need 15.3, and needs 9.5
-now that the cut links are sparse.** A plane solve was short for the same reason, by a factor
+stencil (64) and the first coarse level itself (27). It was 149.5 while forming that level took
+three scratch arrays over the fine grid (20); each thread now works in a window of a few
+kilobytes. **The Astral at a 1 mm cell was billed 3.1 GiB, measured to need 15.3, needed 9.5
+once the cut links were sparse, and is billed 8.3 now.** A plane solve was short for the same reason, by a factor
 of three: its mask and four cut-link arms were not in the 48 either. The one plane geometry measured well
 under its statement is the mirror pair, whose boards are edge profiles with no cut cells - 73
 bytes a node at its shipped 17 k nodes, over-billed in the safe direction.
@@ -2035,7 +2036,7 @@ bytes a node at its shipped 17 k nodes, over-billed in the safe direction.
 **Which hierarchy is asked of the solver**, by `PoissonSolver3D.UsesGalerkin` - the same
 function the solve calls, on what the geometry declares rather than on a rasterized mask. It
 cannot know whether an electrode fixes an interior node without rasterizing, so it assumes one
-does; a geometry whose every conductor is thinner than a cell can be billed the Galerkin 149.5
+does; a geometry whose every conductor is thinner than a cell can be billed the Galerkin 129.5
 where it will use 51. That is the safe direction.
 
 **The cut links are stored over the cut arms alone.** They were the largest single term when
@@ -2044,7 +2045,7 @@ allocated whatever was cut - and 3.6 percent of arms are cut on the Astral at 4 
 C-trap. A node now carries a byte naming its cut arms, every eight nodes share an `int`
 counting the cut arms before them, and the fractions and potentials are packed in node order:
 **1.5 bytes a node and 16 a cut arm**, 5.0 a node on the Astral and 2.4 to 3.2 on the other
-shipped volume templates. The Galerkin peak fell from 240 to 149.5 and the rediscretized one from
+shipped volume templates. The Galerkin peak fell from 240 to 149.5 with that (129.5 now) and the rediscretized one from
 141.7 to 51.2.
 
 *How many arms are cut is a property of the geometry, and the statement does not rasterize*, so
@@ -2196,7 +2197,7 @@ nodes. The recommendation for when that branch lands is to refuse at validation 
 the code cannot index, and leave memory to the estimate, which now states the live peak and
 compares it with what this machine offers. Keeping 64 M is defensible as a judgment - "about
 9 GiB, a workstation's worth" - but it should say that rather than quote three fields. The
-Astral at 1 mm is 68.3 M nodes, 6.7 percent over, and needs 9.5 GiB (15.3 while the cut links
+Astral at 1 mm is 68.3 M nodes, 6.7 percent over, and needs 8.3 GiB (15.3 while the cut links
 stored every arm). Not changed when this
 was measured, because the limit then lived on an unmerged branch; that branch has landed, and
 restating the limit is item 10 of SPEC.md's "What to do next".

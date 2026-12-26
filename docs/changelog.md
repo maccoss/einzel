@@ -10533,3 +10533,21 @@ Two findings from Stage 1 that bear on the spec:
   **The study's scripts no longer mix runs.** The same review found that `pool.py` averaged runs from different starts or over different daltons, that `plot.py` could draw a coarse mesh or another voltage as the usual run and stopped on a Stellar's, that a run
   the integrator gave up on counted as ions leaving the trap, and that the LCQ ignored `excite=` and wrote it down. Every setting now has a row of its own, `usual.py` says which the figure draws, a run not followed to its end is left out and said, and the LCQ flies the voltage asked.
   None of the published runs was mixed or cut short.
+
+- **The rest of the volume solve runs on every processor, with the same bits.** The red-black sweep already did; the Galerkin sweep, the coarse operators, the cut cells and
+  the continuation into the metal did not. `linear-ion-trap-3d` goes from 10.2 to 4.3 s on 24 cores, `ion-processor-3d` from 9.0 to 4.0, and the C-trap, which gains least, from 1.4 to 1.2.
+
+  **A twenty-seven point sweep reads its own color, so it is not shared out by color.** Each plane is one thread's and each row waits for the plane before to have finished the row one further on, which
+  is every order two neighboring rows had in the plain loop. Coloring the rows would have been simpler and a different iteration.
+
+  **The first timings said more than was so.** Taken once each while other programs ran, they gave 17 to 19 s against 6.3 for the linear trap; taking turns on an idle machine it is 10.2 against 4.3.
+  A first scan of 32 points at once had its ion starting inside a plate, and exited 0. On one processor the solve is from 8 percent faster to 25 percent slower.
+
+  **A graphics card was timed on the same sweep and nothing was ported.** An RTX 4060 Ti does 257³ nodes 4 to 6 times as fast as 24 cores, to the same bits. It is one sweep and not a solve, and on
+  `linear-ion-trap-3d` the most a card could give is about 2.6x. `docs/gpu-handoff.md`, section 9.
+
+  **Forming the coarse levels takes 20 bytes a node less, and that uncovered an older hold.** The fine stencil, half of what a solve holds, stayed alive in the frame that formed the deeper levels
+  until that method was optimized, which one called once a solve need not be. The scratch had hidden it. The first level is formed in a frame of its own now: 134.0 to 128.7 bytes a node in
+  first-tier code, against 128.7 stated. A Debug run of `SolveMemoryTests` found it; CI runs Release and passed.
+
+  `ThreadedSweepTests`, `MaskAllocationTests`, `SolveMemoryTests`, `FirstTierMemoryTests`; the timings are hand-run, in no test.
