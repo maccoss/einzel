@@ -447,7 +447,10 @@ public sealed class ElectrodeResizeTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("2 mm closes it", Assert.Throws<EinzelException>(() => ElectrodeCommand.Resize(set, "rod", "low-y", 3.0)).Error.Suggestion, StringComparison.Ordinal);
 
         // A cross-section that is not turned into rings has metal below zero.
-        Assert.True(ElectrodeCommand.Resize(Write(Section(PlaceAndSize, Plate)), "rod", "low-y", 6.0).Outcome.Applied);
+        var plane = Write(Section(PlaceAndSize, Plate));
+        File.WriteAllText(plane, ElectrodeCommand.Resize(plane, "rod", "low-y", 6.0).Text);
+        Assert.Contains("low-y", ElectrodeCommand.Find(plane, "rod", 0)!.Faces);
+        Assert.True(ElectrodeCommand.Resize(plane, "rod", "low-y", 1.0).Outcome.Applied);
     }
 
     /// <summary>
