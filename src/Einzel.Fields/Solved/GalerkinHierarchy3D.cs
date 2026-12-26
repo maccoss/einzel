@@ -64,35 +64,32 @@ public sealed class GalerkinHierarchy3D
     private const int CoarsestSweeps = 24;
 
     /// <summary>
-    /// Builds every coarse level from a fine operator, down to the smallest grid.
+    /// Builds every coarse level below the first, down to the smallest grid.
     /// </summary>
-    /// <param name="fine">The fine operator, with the geometry already in it.</param>
-    /// <param name="fineMask">The fine geometry, for which nodes are free.</param>
+    /// <param name="first">The first coarse level, formed from the fine operator.</param>
     /// <param name="halfH2">Half the square of the finest cell spacing.</param>
     /// <param name="floor">Stop coarsening at or below this many nodes.</param>
-    /// <returns>The hierarchy, or null where the grid cannot coarsen at all.</returns>
-    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
+    /// <returns>The hierarchy.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="first"/> is null.</exception>
     /// <remarks>
+    /// <para>
+    /// <b>It takes the first level and not the fine operator</b>, whose stored stencil is the
+    /// largest thing a solve holds. A frame that had it and went on to form the deeper levels
+    /// would keep it alive with all of them until the method is optimized
+    /// (<c>FirstTierMemoryTests</c>).
+    /// </para>
+    /// <para>
     /// <b>No geometry guard.</b> That is the whole point: the rediscretized hierarchy
     /// has to stop while a coarse cell still resolves the smallest electrode, because
     /// past that the coarse grid is solving a different problem. This one inherits the
     /// electrode through the coefficients, so it descends until the grid runs out.
+    /// </para>
     /// </remarks>
-    public static GalerkinHierarchy3D? Build(
-        OperatorStencil3D fine, DirichletMask3D fineMask, double halfH2, int floor = 64)
+    public static GalerkinHierarchy3D Build(GalerkinOperator3D first, double halfH2, int floor = 64)
     {
-        ArgumentNullException.ThrowIfNull(fine);
-        ArgumentNullException.ThrowIfNull(fineMask);
+        ArgumentNullException.ThrowIfNull(first);
 
-        if (!fine.Grid.CanCoarsen)
-        {
-            return null;
-        }
-
-        var levels = new List<GalerkinOperator3D>(8)
-        {
-            GalerkinOperator3D.Form(fine, fineMask, fine.Grid.Coarsen()),
-        };
+        var levels = new List<GalerkinOperator3D>(8) { first };
 
         while (levels[^1].Grid.CanCoarsen && levels[^1].Grid.NodeCount > floor)
         {
@@ -116,16 +113,25 @@ public sealed class GalerkinHierarchy3D
 
         var coarse = _levels[0].Grid;
 
+        return CorrectRestricted(Restrict(residual, residual.Grid, coarse, fineMask));
+    }
+
+    /// <summary>The grid of the first coarse level.</summary>
+    internal Grid3D Finest => _levels[0].Grid;
+
+    /// <summary>The correction for a residual already carried to the first coarse level.</summary>
+    /// <param name="rhs">The restricted residual, which is scaled in place.</param>
+    /// <returns>The correction on that level.</returns>
+    internal ScalarField3D CorrectRestricted(ScalarField3D rhs)
+    {
         // -(A e) = halfH2 * r, so the right-hand side carried down is halfH2 times the
         // restricted residual - with halfH2 the FINEST level's, at every level.
-        var rhs = Restrict(residual, residual.Grid, coarse, fineMask);
-
         for (var n = 0; n < rhs.Values.Length; n++)
         {
             rhs.Values[n] *= _halfH2;
         }
 
-        var correction = new ScalarField3D(coarse);
+        var correction = new ScalarField3D(rhs.Grid);
 
         Cycle(0, correction, rhs);
 
@@ -183,90 +189,109 @@ public sealed class GalerkinHierarchy3D
     /// <summary>Gauss-Seidel on a twenty-seven point row, in two passes by parity.</summary>
     /// <remarks>
     /// <para>
-    /// <b>Not a red-black sweep, though it is written like one, and not to be spread across
-    /// threads as one.</b> Two colors decouple a seven-point stencil, whose six neighbors all
-    /// have the other parity. A twenty-seven point row also reads its twelve edge neighbors -
-    /// offsets with two of the three indices changed - and those have the node's <em>own</em>
-    /// parity, so within a pass a node reads nodes the same pass writes: the ones earlier in
-    /// the loop already relaxed, the ones later not yet. The result therefore depends on the
-    /// order of the loop, and this order - z outermost, then y, then x - is part of what the
-    /// solve computes. Taking a pass's planes or rows in another order, or at once, gives
-    /// another iterate (it would still converge, to the same field at the tolerance and not to
-    /// the same bits), which <c>ThreadedSweepTests</c> shows by doing it.
+    /// <b>Not a red-black sweep, though it is written like one.</b> Two colors decouple a
+    /// seven-point stencil, whose six neighbors all have the other parity. A twenty-seven point
+    /// row also reads its twelve edge neighbors - offsets with two of the three indices changed -
+    /// and those have the node's <em>own</em> parity, so within a pass a node reads nodes the
+    /// same pass writes: the ones earlier in the loop already relaxed, the ones later not yet.
+    /// The result therefore depends on the order of the loop, and this order - z outermost, then
+    /// y, then x - is part of what the solve computes. Taking a pass's planes or rows in another
+    /// order gives another iterate (it would still converge, to the same field at the tolerance
+    /// and not to the same bits), which <c>ThreadedSweepTests</c> shows by doing it.
     /// </para>
     /// <para>
-    /// It could be threaded to the same bits only by a schedule that keeps every such pair in
-    /// order: a row at (j, k) reads this pass's values from rows (j - 1, k), (j, k - 1) and
-    /// (j +/- 1, k - 1), so rows with equal <c>j + 2k</c> are independent and the fronts of
-    /// that sum could be taken one after another. A front is a handful of short rows - four
-    /// or five on the Astral's first coarse level, which is nine nodes deep - and that is not
-    /// built. See <c>docs/numerics.md</c>, "A threaded red-black sweep, measured".
+    /// So it is shared out by a loop that keeps the order of every pair of neighboring rows
+    /// (<see cref="SweepThreads.OverRowsInOrder"/>), and gives this loop's bits. Within a row
+    /// there is nothing to keep: the two neighbors along x have the other parity.
     /// </para>
     /// </remarks>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void Smooth(GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs)
     {
         var grid = op.Grid;
+        var degree = SweepThreads.DegreeFor(grid.NodeCount);
 
         for (var color = 0; color < 2; color++)
         {
+            if (degree > 1)
+            {
+                SmoothAcrossRows(op, solution, rhs, color, degree);
+                continue;
+            }
+
             for (var k = 0; k < grid.CountZ; k++)
             {
                 for (var j = 0; j < grid.CountY; j++)
                 {
-                    for (var i = 0; i < grid.CountX; i++)
-                    {
-                        if (((i + j + k) & 1) != color)
-                        {
-                            continue;
-                        }
-
-                        var node = grid.Index(i, j, k);
-                        var diagonal = op.Diagonal(node);
-
-                        // A node with no equation: every fine node it would interpolate
-                        // onto is fixed, so there is nothing here to solve for.
-                        if (diagonal == 0.0)
-                        {
-                            continue;
-                        }
-
-                        // -(A e) = rhs, so e = -(rhs + off-diagonal terms) / diagonal.
-                        var sum = rhs[i, j, k];
-
-                        for (var entry = 0; entry < GalerkinOperator3D.Entries; entry++)
-                        {
-                            if (entry == GalerkinOperator3D.Center)
-                            {
-                                continue;
-                            }
-
-                            var coefficient = op.Coefficient(node, entry);
-
-                            if (coefficient == 0.0)
-                            {
-                                continue;
-                            }
-
-                            var (di, dj, dk) = GalerkinOperator3D.Offset(entry);
-
-                            var ni = i + di;
-                            var nj = j + dj;
-                            var nk = k + dk;
-
-                            if (ni < 0 || nj < 0 || nk < 0
-                                || ni >= grid.CountX || nj >= grid.CountY || nk >= grid.CountZ)
-                            {
-                                continue;
-                            }
-
-                            sum += coefficient * solution[ni, nj, nk];
-                        }
-
-                        solution[i, j, k] = -sum / diagonal;
-                    }
+                    SmoothRow(op, solution, rhs, color, j, k);
                 }
             }
+        }
+    }
+
+    /// <summary>One pass of the sweep, its rows shared out in order across threads.</summary>
+    /// <remarks>A method of its own because of the lambda; see <see cref="ResidualAcrossRows"/>.</remarks>
+    private static void SmoothAcrossRows(
+        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs, int color, int degree) =>
+        SweepThreads.OverRowsInOrder(op.Grid, degree, (j, k) => SmoothRow(op, solution, rhs, color, j, k));
+
+    /// <summary>One pass of the sweep along one row.</summary>
+    /// <remarks>
+    /// The terms are added in the order the coefficients are stored, which is part of the bits. A
+    /// zero coefficient is skipped before its neighbor is looked for, and that is also the test
+    /// for the edge of the grid (<see cref="GalerkinOperator3D.Coefficients"/>).
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void SmoothRow(
+        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs, int color, int j, int k)
+    {
+        var grid = op.Grid;
+        var coefficients = op.Coefficients;
+        var values = solution.Values;
+        var source = rhs.Values;
+
+        Span<int> step = stackalloc int[GalerkinOperator3D.Entries];
+        Steps(grid, step);
+
+        for (var i = (color + j + k) & 1; i < grid.CountX; i += 2)
+        {
+            var node = grid.Index(i, j, k);
+            var row = coefficients.Slice(node * GalerkinOperator3D.Entries, GalerkinOperator3D.Entries);
+            var diagonal = row[GalerkinOperator3D.Center];
+
+            // A node with no equation: every fine node it would interpolate
+            // onto is fixed, so there is nothing here to solve for.
+            if (diagonal == 0.0)
+            {
+                continue;
+            }
+
+            // -(A e) = rhs, so e = -(rhs + off-diagonal terms) / diagonal.
+            var sum = source[node];
+
+            for (var entry = 0; entry < row.Length; entry++)
+            {
+                var coefficient = row[entry];
+
+                if (coefficient == 0.0 || entry == GalerkinOperator3D.Center)
+                {
+                    continue;
+                }
+
+                sum += coefficient * values[node + step[entry]];
+            }
+
+            values[node] = -sum / diagonal;
+        }
+    }
+
+    /// <summary>How far apart in node order a node and each of its neighbors are.</summary>
+    private static void Steps(Grid3D grid, Span<int> step)
+    {
+        for (var entry = 0; entry < step.Length; entry++)
+        {
+            var (di, dj, dk) = GalerkinOperator3D.Offset(entry);
+
+            step[entry] = di + (grid.CountX * (dj + (grid.CountY * dk)));
         }
     }
 
@@ -313,45 +338,41 @@ public sealed class GalerkinHierarchy3D
         GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs, ScalarField3D into, int j, int k)
     {
         var grid = op.Grid;
+        var coefficients = op.Coefficients;
+        var values = solution.Values;
+        var source = rhs.Values;
+        var written = into.Values;
+
+        Span<int> step = stackalloc int[GalerkinOperator3D.Entries];
+        Steps(grid, step);
 
         for (var i = 0; i < grid.CountX; i++)
         {
             var node = grid.Index(i, j, k);
+            var row = coefficients.Slice(node * GalerkinOperator3D.Entries, GalerkinOperator3D.Entries);
 
-            if (op.Diagonal(node) == 0.0)
+            if (row[GalerkinOperator3D.Center] == 0.0)
             {
-                into[i, j, k] = 0.0;
+                written[node] = 0.0;
                 continue;
             }
 
             var applied = 0.0;
 
-            for (var entry = 0; entry < GalerkinOperator3D.Entries; entry++)
+            for (var entry = 0; entry < row.Length; entry++)
             {
-                var coefficient = op.Coefficient(node, entry);
+                var coefficient = row[entry];
 
                 if (coefficient == 0.0)
                 {
                     continue;
                 }
 
-                var (di, dj, dk) = GalerkinOperator3D.Offset(entry);
-
-                var ni = i + di;
-                var nj = j + dj;
-                var nk = k + dk;
-
-                if (ni < 0 || nj < 0 || nk < 0
-                    || ni >= grid.CountX || nj >= grid.CountY || nk >= grid.CountZ)
-                {
-                    continue;
-                }
-
-                applied += coefficient * solution[ni, nj, nk];
+                applied += coefficient * values[node + step[entry]];
             }
 
             // r = rhs - (-(A e)) = rhs + A e.
-            into[i, j, k] = rhs[i, j, k] + applied;
+            written[node] = source[node] + applied;
         }
     }
 

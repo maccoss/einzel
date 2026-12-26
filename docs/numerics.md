@@ -2487,8 +2487,8 @@ loops whose result cannot depend on the order they run in are shared out: one co
 seven-point sweep reads only the other color; a residual value and a transferred node are
 each written from another array alone. The residual's norm is a sum, whose rounding does
 depend on how it is divided, so it is added up afterwards on the calling thread in node
-order. A Galerkin level's twenty-seven point sweep reads its own color and stays on one
-thread.
+order. A Galerkin level's twenty-seven point sweep reads its own color, and stayed on one
+thread until the section after this one.
 
 Whole `einzel solve` commands, start-up and mask included, best of three, on an 8-core
 i9-9900K with one core busy elsewhere:
@@ -2528,3 +2528,81 @@ called once a row is run unoptimized".
 Smaller levels are not shared out: handing a loop to the pool costs tens of microseconds,
 and one sweep of a level of 4,913 nodes or fewer was faster in one run and up to three
 times slower in the next.
+
+## The rest of a volume solve, threaded, measured
+
+The section above left the Galerkin sweep, the coarse operators' construction, the finding of cut cells and
+the continuation into the metal on one thread. They are shared out now, **and the answer is
+still the one-thread answer to the last bit** (`ThreadedSweepTests`).
+
+**The Galerkin sweep cannot be shared out by color**, because a node reads its own color on
+the rows beside it. So each plane is one thread's, in order, and each of its rows waits until
+the plane before has finished the row one further on (`SweepThreads.OverRowsInOrder`). That
+is every ordering two neighboring rows have in the plain loop, so the result is the loop's.
+Coloring the rows would have waited less and given a different iteration.
+
+The field and its solve alone, without the command's start-up, on an i9-14900K (24 cores, 32
+threads) with nothing else running, old and new taking turns, best of three (best of two on
+one processor):
+
+| model | before | now | | one processor, before | now |
+| --- | --- | --- | --- | --- | --- |
+| `linear-ion-trap-3d` | 10.2 s | 4.3 s | 2.4x | 19.1 s | 17.6 s |
+| `ion-processor-3d` | 9.0 s | 4.0 s | 2.3x | not run | not run |
+| `parallel-plate-gap-3d` | 0.7 s | 0.4 s | 1.8x | 0.8 s | 1.0 s |
+| `segmented-quadrupole` | 0.7 s | 0.5 s | 1.4x | 1.6 s | 1.8 s |
+| `astral-3d` | 4.8 s | 3.6 s | 1.3x | 10.6 s | 10.8 s |
+| `c-trap` | 1.4 s | 1.2 s | 1.2x | 2.4 s | 2.5 s |
+
+"Before" is the build with the section above in it, not a one-thread solver. **The most gained is
+where the coarse levels are Galerkin's**, the first three. Held to eight threads, the first two
+gain 2.0x. **On one processor it runs from 8 percent faster to 25 percent slower**, the worst on the
+smallest model, where it is 0.2 s of times printed to 0.1.
+
+**Many solves at once lose nothing by it.** A 32-point scan of the plate gap's housing, eight times,
+old and new taking turns, took 9.9 to 15.3 s before and 10.7 to 12.0 s now, with every point's answer the same. Another
+program was using about half the machine throughout, so this shows no loss and does not measure a gain.
+
+## The finest level on a graphics card, measured
+
+`Einzel.Compute` holds the sweep, the residual and the two transfers of a volume solve's finest level as kernels, written with ILGPU.
+Where a machine has a card that does double precision, a mesh of four million nodes or more is sent to it (`CardSolve`). The coarse
+levels stay on the processor: a Galerkin sweep reads its own color and has to keep the loop's order, which a card cannot.
+
+**The field is the processor's to the last bit**, whichever hierarchy, with or without a source and with cut surfaces, mirror faces and
+three different spacings (`CardSolveTests`). That is what lets the choice be made for the caller. Three things it rests on:
+
+- **Every product that a sum follows is asked for with its rounding stated.** A plain product and sum may be merged by NVIDIA's compiler
+  into one instruction that rounds once, and were: on an RTX 4060 Ti the last bit differed in 23 percent of cases. The sweep's earlier timing did not show it, because on a mesh
+  of cubes with nothing cut the coefficients are powers of two and their products exact.
+- **The norm is summed on the processor, in node order**, from a residual brought back each cycle. A sum taken in a card's order is another number, and the norm decides when a solve stops.
+- **Each process checks the card before first using it**, by solving a small mesh with everything in it on both and comparing the bits. A card that differs, fails or runs out of memory is not used, and a solve it
+  fails in is done again on the processor from where it started.
+
+Whole solves of a charged sphere in a grounded box, to 1e-9, with ILGPU 1.5.3 on a GeForce RTX 4060 Ti (16 GB) against 24 cores of an i9-14900K. Best of four, best of two for the last row. Another program was using
+a quarter to a half of the processor throughout, which counts against the processor's column:
+
+| nodes | hierarchy | processor | card | |
+| --- | --- | --- | --- | --- |
+| 65³ | rediscretized | 184 ms | 90 ms | 2.1x |
+| 65³ | Galerkin | 104 ms | 81 ms | 1.3x |
+| 97³ | rediscretized | 838 ms | 277 ms | 3.0x |
+| 97³ | Galerkin | 297 ms | 266 ms | 1.1x |
+| 129³ | rediscretized | 1,399 ms | 667 ms | 2.1x |
+| 129³ | Galerkin | 673 ms | 492 ms | 1.4x |
+| 129 x 129 x 257 | Galerkin | 718 ms | 344 ms | 2.1x |
+| 257³ | Galerkin | 4,656 ms | 3,031 ms | 1.5x |
+
+**The threshold is where a card repays its start, not where it is faster.** Opening one, compiling for it and checking it takes about a second, once a process. At four million nodes a solve is 0.4 s shorter and a model has two or
+three. **No shipped template reaches that at its own mesh**, the largest having 2.2 million, so a card changes nothing for them until the mesh is refined. `linear-ion-trap-3d` at half its cell size, 8.5 million nodes, has its fields
+in 21 s where the processor takes 45, with the same peaks, cycles and residuals. That is one run of each.
+
+**A sweep is 4 to 6 times as fast on the card and a solve is not**, because half of a large one is the coarse levels. Those are what is left to gain.
+
+`EINZEL_COMPUTE=cpu` keeps every solve on the processor. `einzel doctor` says which cards there are and what is done with each, `einzel doctor --check-card` checks the one that would be used, `einzel solve` names the one that took part, and a run's manifest records it.
+
+### Two savings that need no card
+
+Timing the above found that a Galerkin solve spent much of itself forming coarse operators, and half of that was assembling the fine stencil on one thread. It is shared between threads now. And **a coarse column is a function of the 125 fine rows
+within two nodes of it and of nothing else**, so where those hold the same bits as an earlier column's did, its 27 entries are copied. Away from metal that is every column. The rows are compared, so there is no rule about which regions are empty that could
+be wrong; `ThreadedSweepTests.ACopiedCoarseColumnIsTheOneWorkedOut` holds every level to the bit. At 257³ the operators took 1.9 s and take about 0.4.

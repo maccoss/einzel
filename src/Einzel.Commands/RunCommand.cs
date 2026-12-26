@@ -1309,6 +1309,10 @@ public static class RunCommand
 
         return
         [
+            .. ClumpWarnings(
+                model.Cloud.Ions,
+                [(((double)(model.Cloud.Population ?? model.Cloud.Ions)) / model.Cloud.Ions, model.ChargeSi, ThermalTemperatureK(model))],
+                softening),
             new ValidityWarning(
                 "spacecharge.softening",
                 $"the mutual force is softened below {softening * 1e3:F3} mm, the mean spacing of "
@@ -1322,6 +1326,82 @@ public static class RunCommand
                     : ", inside it, so the force between neighbors is Coulombic at the scale the packet has"),
                 ratio > 1.0 ? WarningSeverity.ValidityViolation : WarningSeverity.Provenance),
         ];
+    }
+
+    /// <summary>The temperature the packet's own motion is compared with: the gas's, or as launched.</summary>
+    internal static double ThermalTemperatureK(CompiledModel model) =>
+        model.Gas.IsPresent ? model.Gas.TemperatureK : model.Cloud.TemperatureK;
+
+    /// <summary>
+    /// Whether the trajectories stand for so many ions each that two of them scatter off one
+    /// another harder than anything in the packet they stand for.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A trajectory carries the charge and the mass of the ions it stands for, W of them. It is
+    /// given one ion's thermal speed, so its kinetic energy is W times kT, and two of them the
+    /// softening length apart have W squared times the energy of two ions there: W times the
+    /// ratio the ions themselves have. Below one the push is the smooth field of the cloud;
+    /// above it a few heavy charges are knocking each other about, which spreads a trapped cloud
+    /// and moves its peaks however carefully the run is otherwise done.
+    /// </para>
+    /// <para>
+    /// The softening is the cube root of a volume over the count, so the ratio falls as the
+    /// two-thirds power of the number of trajectories.
+    /// </para>
+    /// <para>
+    /// Asked of every kind of ion in the packet, each at its own temperature, and said of the
+    /// worst: one that stands for a single ion scatters as that ion does whatever its charge, and
+    /// must not answer for one that stands for thousands. A packet launched with no thermal motion
+    /// in no gas has nothing to compare the pair's energy with, and says that instead.
+    /// </para>
+    /// </remarks>
+    /// <param name="trajectories">How many trajectories the packet has.</param>
+    /// <param name="kinds">Each kind of ion: how many a trajectory stands for, the charge of one in coulombs, and the temperature in kelvin.</param>
+    /// <param name="softening">The softening length, in meters.</param>
+    internal static IEnumerable<ValidityWarning> ClumpWarnings(
+        int trajectories, IEnumerable<(double IonsEach, double ChargeSi, double TemperatureK)> kinds, double softening)
+    {
+        var several = kinds.Where(kind => kind.IonsEach > 1.0).ToList();
+
+        if (!(softening > 0.0) || several.Count == 0)
+        {
+            yield break;
+        }
+
+        var (ratio, ionsEach, temperatureK) = several
+            .Where(kind => kind.TemperatureK > 0.0)
+            .Select(kind => (
+                Ratio: kind.IonsEach * kind.ChargeSi * kind.ChargeSi * Transport.Interaction.CoulombInteraction.CoulombConstantSi
+                    / (softening * Transport.IonCloud.BoltzmannSi * kind.TemperatureK),
+                kind.IonsEach,
+                kind.TemperatureK))
+            .DefaultIfEmpty()
+            .MaxBy(kind => kind.Ratio);
+
+        if (!(ratio > 1.0) || !double.IsFinite(ratio))
+        {
+            var cold = several.Where(kind => !(kind.TemperatureK > 0.0)).Select(kind => kind.IonsEach).DefaultIfEmpty().Max();
+
+            if (cold > 1.0)
+            {
+                yield return new ValidityWarning(
+                    "spacecharge.clumps-unjudged",
+                    string.Create(
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        $"each trajectory carries the charge of {cold:G4} ions, and whether they scatter off one another as those ions would not was not judged: that is measured against their thermal motion, and this packet was launched with none, in no gas. Give the cloud its temperature, or run it again with more trajectories and see that the answer stays"),
+                    WarningSeverity.Provenance);
+            }
+
+            yield break;
+        }
+
+        yield return new ValidityWarning(
+            "spacecharge.clumps",
+            string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"each trajectory carries the charge of {ionsEach:G4} ions, and two of them {softening * 1e3:G3} mm apart, as near as the push is not softened, have {ratio:G3} times their thermal energy at {temperatureK:F0} K between them. They knock each other about as the ions they stand for do not, which spreads a trapped cloud and moves its peaks; about {Math.Ceiling(trajectories * Math.Pow(ratio, 1.5)):G3} trajectories in place of {trajectories} would bring that to one"),
+            WarningSeverity.Qualified);
     }
 
     /// <summary>What a run of several species that push on each other says about how it was done.</summary>
@@ -1382,6 +1462,11 @@ public static class RunCommand
                     : string.Empty),
                 ratio > 1.0 ? WarningSeverity.ValidityViolation : WarningSeverity.Provenance),
         };
+
+        warnings.AddRange(ClumpWarnings(
+            trajectories,
+            parts.Select((part, i) => (model.Species[i].IonsFor(part.Cloud.Ions) / part.Cloud.Ions, part.ChargeSi, ThermalTemperatureK(part))),
+            softening));
 
         if (model.Gas.IsPresent)
         {
@@ -1640,7 +1725,7 @@ public static class RunCommand
             // describe, which is PRJ-3's whole subject.
             TransportMode = string.Join(
                 " -> ", outcome.Phases.Select(p => p.Mode).Distinct(StringComparer.Ordinal)),
-            ComputePath = EngineBuild.ComputePath,
+            ComputePath = ComputeLedger.Path,
             Machine = Environment.MachineName,
             CreatedUtc = timestampUtc.ToUniversalTime().ToString("O"),
         };
@@ -1955,7 +2040,7 @@ public static class RunCommand
             EngineVersion = EngineBuild.Version,
             SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
             TransportMode = model.TransportMode,
-            ComputePath = EngineBuild.ComputePath,
+            ComputePath = ComputeLedger.Path,
             Machine = Environment.MachineName,
             CreatedUtc = timestampUtc.ToUniversalTime().ToString("O"),
         };
@@ -2289,7 +2374,7 @@ public static class RunCommand
             EngineVersion = EngineBuild.Version,
             SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
             TransportMode = model.TransportMode,
-            ComputePath = EngineBuild.ComputePath,
+            ComputePath = ComputeLedger.Path,
             Machine = Environment.MachineName,
             CreatedUtc = timestampUtc.ToUniversalTime().ToString("O"),
         };
@@ -2615,6 +2700,8 @@ public static class RunCommand
         RunProgress? progress = null)
     {
         ArgumentNullException.ThrowIfNull(project);
+
+        using var computed = ComputeLedger.Open();
 
         // ONE READ FOR THE WHOLE RUN. The file was read to validate and hash it, read again to
         // compile what was run, and read a third time when the manifest was written, for its
@@ -3016,7 +3103,7 @@ public static class RunCommand
             EngineVersion = EngineBuild.Version,
             SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
             TransportMode = model.TransportMode,
-            ComputePath = EngineBuild.ComputePath,
+            ComputePath = ComputeLedger.Path,
             Machine = Environment.MachineName,
             CreatedUtc = timestampUtc.ToUniversalTime().ToString("O"),
         };

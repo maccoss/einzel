@@ -262,7 +262,7 @@ public sealed record VerbFlags(
         ["agents tasks"] = Of([], [], 2, required: 1),
         ["agents setup"] = Of(["dry-run"], [], 3, required: 3),
         ["agents score"] = Of([], [], 3, required: 3),
-        ["doctor"] = Of([], ["project"], 1),
+        ["doctor"] = Of(["check-card"], ["project"], 1),
         ["ext"] = Of([], ["project"], 0),
         ["ext list"] = Of([], ["project"], 1, required: 1),
         ["ext test"] = Of([], ["input", "project"], 2, required: 2),

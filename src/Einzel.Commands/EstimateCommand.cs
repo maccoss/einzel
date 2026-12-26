@@ -1300,8 +1300,9 @@ public static class EstimateCommand
                 // six arms of every node were 105 bytes before a field was allocated, and the
                 // Galerkin hierarchy then stores the fine operator and forms its first coarse
                 // level from it. Measured at 241.8 bytes a node on the Astral then, and 150.8
-                // with the cut links stored over their cut arms; the Astral at a 1 mm cell was
-                // billed 3.1 GiB and needs about 9.5.
+                // with the cut links stored over their cut arms, and 132.2 once forming that level
+                // took no scratch over the fine grid; the Astral at a 1 mm cell was billed 3.1 GiB
+                // and needs about 8.3.
                 var volumePlan = plans[index]!;
                 var volumeMemory = volumePlan.PeakBytes / Mebibyte;
 
