@@ -293,7 +293,10 @@ public sealed class ElectrodeEditor
 
     internal static bool Unreadable(Exception e) => e is EinzelException or System.IO.IOException or UnauthorizedAccessException;
 
-    internal static string Why(Exception e) => (e as EinzelException)?.Error.Constraint ?? e.Message.TrimEnd('.');
+    /// <summary>Why something could not be done, from inside whatever gathered it up on its way from work done side by side.</summary>
+    internal static string Why(Exception e) => e is AggregateException { InnerException: { } first }
+        ? Why(first)
+        : (e as EinzelException)?.Error.Constraint ?? e.Message.TrimEnd('.');
 
     private double[]? Typed(params string?[] axes)
     {

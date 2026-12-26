@@ -408,6 +408,7 @@ public sealed partial class MainWindow
             view.Show(frame);
         }
 
+        _electrodes.LookedEnough(scene);
         ShowCut();
         ShowLegend(_watched ?? scene);
         CutIfOwed();

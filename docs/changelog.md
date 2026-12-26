@@ -10656,6 +10656,8 @@ Two findings from Stage 1 that bear on the spec:
 
   **A model with several species flown as trajectories could not be drawn at all**, so no picture had two masses in it. `ViewportCommand` now flies each species as `run` does,
   with its own source, seed and collision streams, and together where they push on each other. A species of a mixture is drawn as the model of that ion alone is, to the last bit.
+  Each is held to a detector shadow that holds its own source, as `run` holds it, so the picture does not warn of arrivals beyond the instrument that the run counts inside it.
+  **A redraw is journaled as `render still`**, which draws whatever the window does; it was `render section`, which takes one ion, so the journal kept a line that could not be run.
 
   **By m/z the colors are spaced by order, not value**, so isotopes beside a much heavier ion do not share one, and a key names each. **Behind metal** a flight is a paler form of its own
   color, found by looking: with the one pale yellow, the default view of a quadrupole showed almost none of the coloring.
@@ -10665,7 +10667,7 @@ Two findings from Stage 1 that bear on the spec:
 
   **The play bar did not fit its window** at the size it opens: the rate was a word to a line and the speed chooser lay over **Save film...**. Its rows wrap now.
 
-  `FlightColoringTests`, `SavePictureTests`.
+  `FlightColoringTests`, `SavePictureTests`, `DetectorExtentTests`.
 
 - **A setting is tried on the picture before it is kept.** A value did nothing until Enter. It is now drawn as it is typed, stepped with the arrow keys or slid, by the redraw's
   own command on the document as it would be, so what is tried is what is kept to the bit. Nothing is written or journaled until it is kept, and a slide is one entry.
@@ -10678,5 +10680,10 @@ Two findings from Stage 1 that bear on the spec:
 
   **The slider's range** is as far each way as the value is from zero and stays while the value is on it. Found in the window: made afresh each time it was let go, it shrank with the value,
   and from 125 V there was no sliding back to 350.
+
+  **Found in review, before it was merged.** A redraw that solved one field and took another from those held was read as one that only added up, so keeping a voltage once stopped every voltage
+  following. One slow trial stopped every other setting and an electrode drag, after Esc too. A mesh setting could start a solve of minutes that nothing stops: `HeldSolves.Growth` weighs it
+  first, by the estimate's arithmetic. The arrow keys pulled a value typed past the slider's end back to it; a slider outlived its model; a failure that was not one of the engine's own refusals was
+  lost, here and in an electrode drag; a trial wrote over the line saying why a redraw had failed; and the electrode card kept the voltage of a trial taken back.
 
   `SettingTrialTests`.

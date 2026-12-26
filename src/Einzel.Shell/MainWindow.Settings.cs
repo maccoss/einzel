@@ -23,6 +23,7 @@ public sealed partial class MainWindow
     // The box being typed in, the slider's stretch for it, and whether the slider has hold of it.
     private TextBox? _editing;
     private SettingRange? _range;
+    private SettingRange? _rangeOfKept;
     private string? _rangeOf;
     private bool _sliding;
     private bool _placingSlider;
@@ -60,11 +61,21 @@ public sealed partial class MainWindow
         {
             _range = SettingRange.Again(row, row.Name == _rangeOf ? _range : null);
             _rangeOf = row.Name;
+            _rangeOfKept = _range;
         }
 
         this.FindControl<Grid>("SettingSlide")!.IsVisible = box is not null && _range is not null;
 
-        if (_range is not { } range || box?.DataContext is not ParameterRow { Value: { } value } of)
+        if (box?.DataContext is ParameterRow { Value: { } value } of)
+        {
+            LayOutSlider(of, value);
+        }
+    }
+
+    /// <summary>Lays the slider out over its stretch, at a value.</summary>
+    private void LayOutSlider(ParameterRow of, double value)
+    {
+        if (_range is not { } range)
         {
             return;
         }
@@ -78,6 +89,14 @@ public sealed partial class MainWindow
 
         Text("SettingLow", SettingRange.Written(range.Low));
         Text("SettingHigh", SettingRange.Written(range.High) + (of.UnitShown.Length > 0 ? " " + of.UnitShown : string.Empty));
+    }
+
+    /// <summary>Forgets the slider with the model it was of: the next may have a setting of the same name.</summary>
+    private void ForgetSlider()
+    {
+        _sliding = false;
+        (_range, _rangeOf, _rangeOfKept) = (null, null, null);
+        ShowSlider(null);
     }
 
     /// <summary>Puts the slider where a value is, which is not somebody sliding it.</summary>
@@ -151,7 +170,9 @@ public sealed partial class MainWindow
 
         var from = _trial.Row == row ? _trial.Value : row.Value!.Value;
 
-        box.Text = SettingRange.Written(range.Snap(from + (steps * range.Step)));
+        (var to, _range) = range.Stepped(row, from, steps);
+        LayOutSlider(row, to);
+        box.Text = SettingRange.Written(to);
         TryValue(box, wait: false);
 
         return true;
@@ -167,7 +188,16 @@ public sealed partial class MainWindow
 
         var another = _trial.Take(row, box.Text);
 
-        PlaceSlider(_trial.Row is null ? row.Value ?? 0.0 : _trial.Value);
+        var at = _trial.Row is null ? row.Value ?? 0.0 : _trial.Value;
+
+        if (_range is { } range && _rangeOf == row.Name && !range.Holds(at))
+        {
+            // Typed past the end of the slider, which is made again round what was typed.
+            _range = SettingRange.Round(row, at) ?? range;
+            LayOutSlider(row, at);
+        }
+
+        PlaceSlider(at);
 
         if (_trial.Row is null)
         {
@@ -202,6 +232,13 @@ public sealed partial class MainWindow
         _trial.Forget();
         (_tried, _triedSays) = (null, null);
 
+        if (_range != _rangeOfKept && _editing?.DataContext is ParameterRow { Value: { } value } row && row.Name == _rangeOf)
+        {
+            // A value typed past its end had made the slider longer.
+            _range = _rangeOfKept;
+            LayOutSlider(row, value);
+        }
+
         if (_grabbed is not null)
         {
             return;
@@ -233,15 +270,23 @@ public sealed partial class MainWindow
             return;
         }
 
-        // The redraw took the picture's place, and the line's.
+        // The redraw took the picture's place, and the line's: where it failed the line says why, and that stays.
         (_tried, _triedSays, _saidBefore) = (null, null, null);
+
+        if (!_current)
+        {
+            return;
+        }
+
         SayTrial();
         _ = _trying.RequestAsync();
     }
 
     private void SayTrial()
     {
-        if (_trial.Says(_sliding, _tried == _trial.Value ? _triedSays : _play.On ? "stop playing the ions to see it" : null) is not { } says)
+        if (_trial.Says(_sliding, _tried == _trial.Value ? _triedSays : _play.On ? "stop playing the ions to see it"
+            : !_current && !_redraw.Busy ? "no picture of it, since the model as it was last kept could not be drawn"
+            : null) is not { } says)
         {
             return;
         }
@@ -260,8 +305,8 @@ public sealed partial class MainWindow
             return;
         }
 
-        var (path, value, asked) = (session.Journal.ModelPath, _trial.Value, _cut.Asked);
-        var picture = await Task.Run(() => SettingTrial.Draw(path, session.Solves, row.Name, value, solve)).ConfigureAwait(true);
+        var (path, value, asked, most) = (session.Journal.ModelPath, _trial.Value, _cut.Asked, _trial.MostGrowth);
+        var picture = await Task.Run(() => SettingTrial.Draw(path, session.Solves, row.Name, value, solve, most)).ConfigureAwait(true);
 
         // The model was changed or another opened meanwhile, and how long this took is of neither.
         if (!ReferenceEquals(session, _session) || !ReferenceEquals(standing, _drawn) || !_current)
@@ -269,7 +314,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        _trial.Drew(row.Name, picture, solve);
+        _trial.Drew(row.Name, picture);
 
         var cut = picture.Scene is { } open ? await CutLikeThisAsync(open).ConfigureAwait(true) : null;
 
@@ -281,6 +326,7 @@ public sealed partial class MainWindow
         if (picture.Scene is { } scene)
         {
             ShowInstead(scene, cut, asked);
+            _electrodes.Look(scene);
             (_tried, _triedSays) = (value, Words.Picture(scene) + Worst(scene.Warnings));
         }
         else if (picture.Refused is { } why)

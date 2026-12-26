@@ -77,6 +77,37 @@ public sealed class SavePictureTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(File.ReadAllBytes(saved), File.ReadAllBytes(again));
     }
 
+    /// <summary>The line the journal keeps for a redraw can be run, for a model of several species as for one of one ion.</summary>
+    [Theory]
+    [InlineData("\"ion\": { \"massToCharge\": { \"value\": 500, \"unit\": \"Da\" }, \"chargeNumber\": 1 }", 1)]
+    [InlineData("\"species\": [ { \"name\": \"a\", \"massToCharge\": { \"value\": 200, \"unit\": \"Da\" }, \"chargeNumber\": 1 }, { \"name\": \"b\", \"massToCharge\": { \"value\": 900, \"unit\": \"Da\" }, \"chargeNumber\": 1 } ]", 2)]
+    public async Task TheJournaledRedrawRuns(string ions, int flights)
+    {
+        Assert.Equal(0, Einzel.Cli.Program.Main(["init", _root]));
+
+        var model = Path.Combine(_root, "models", "beam.json");
+
+        File.WriteAllText(model, $$"""
+            {
+              "schemaVersion": "0.36", "name": "beam", {{ions}},
+              "source": { "position": { "value": [0, 0, 0], "unit": "mm" }, "direction": { "value": [1, 0, 0] },
+                          "accelerationPotential": { "value": 10, "unit": "V" } },
+              "fields": [ { "type": "fieldFree" } ],
+              "detector": { "planePoint": { "value": [40, 0, 0], "unit": "mm" }, "normal": { "value": [-1, 0, 0] } },
+              "transport": { "mode": "trajectory", "relativeTolerance": 1e-9, "maximumFlightTime": { "value": 500, "unit": "us" } }
+            }
+            """);
+
+        var session = new ShellSession(model, new JournalAuthor("tester", AuthorKind.Human));
+
+        Assert.Equal(flights, (await session.ViewportAsync()).Trajectories.Count);
+
+        var line = session.Actions[^1].Command;
+        output.WriteLine(line);
+
+        Assert.Equal(0, Einzel.Cli.Program.Main([.. Words(line["einzel ".Length..])]));
+    }
+
     /// <summary>A film saved from the window is the one its journaled line makes, no wider than it need be, and of the whole flight.</summary>
     [Fact]
     public async Task TheJournaledLineMakesTheSameFilm()

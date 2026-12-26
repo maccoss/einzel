@@ -836,7 +836,7 @@ tolerance; a sum is within the sum of the coefficients' sizes times that. So:
   difference of two nearly equal solutions) is refused, and solved;
 - a held solution answers only a request at its own tolerance or looser;
 - **only the redraw uses it.** Results, the regime view, a watched run, and every command
-  line - including the `einzel render section` the session journals for the redraw - solve.
+  line - including the `einzel render still` the session journals for the redraw - solve.
   Amendment 25 is not touched: the journaled command computes the same picture, from a
   fresh solve, to the solve's tolerance.
 
@@ -1654,7 +1654,10 @@ model refuses says why, with the last picture that could be drawn left up.
   model that was not solved for on its own waits for Enter once and follows from then on.
 
 Otherwise the picture waits for Enter and the line says so: a solve once started is not stopped, and one begun by a slip of the
-keyboard would run for minutes beside the one asked for.
+keyboard would run for minutes beside the one asked for. For the same reason a value that makes the mesh much finer is weighed before
+it is solved, by the arithmetic `einzel estimate` does (`HeldSolves.Growth`), and waits where the picture would take over two seconds.
+**What one setting costs is held against that setting alone**: a fine mesh tried once and taken back leaves the voltages and a
+dragged electrode following as before.
 
 Of the twenty-five templates sixteen follow any setting on the machine this was measured on, and four large volumes,
 `linear-ion-trap-3d`, `astral-3d`, `compact-astral-3d` and `ion-processor-3d`, follow a voltage in 0.3 to 0.9 s where a
@@ -1662,11 +1665,13 @@ size takes 2 to 3 s. The other five, `lcq-ion-trap`, `pnnl-ion-funnel` and the t
 that to fly their ions and wait for Enter.
 
 **A picture only being tried uses the held fields and adds nothing to them** (`SolveReuse.Purpose`). Kept, five sizes
-tried would have pushed out the fields of the model they were tried on.
+tried would have pushed out the fields of the model they were tried on. The card of a clicked electrode says what it holds in the
+picture on the screen, tried or kept.
 
 **The slider goes as far each way as the value is from zero**, within its bounds, in steps of one, two or five of a decade
 (`SettingRange`). From bound to bound, a lens at 500 V allowed 20 kV either way would move by a hundred volts a pixel. It keeps its
-range while the value is on it. It does not take the cursor from the box, since leaving the box is what keeps a value.
+range while the value is on it, and is made again round a value typed past its end. The arrow keys go on past the end by the same step, to the
+setting's own bounds. It does not take the cursor from the box, since leaving the box is what keeps a value.
 
 Not while the ions are being played or a run is going. Typing rests for 0.3 s before it is drawn, so 350 is not drawn as 3 and 35 on the way.
 
@@ -1852,7 +1857,7 @@ instrument, which it does not do. Looked at in a live window on the einzel lens.
 ### The window in the words of somebody looking at an instrument
 
 Opened as a newcomer would open it (2026-12-22), the window worked and spoke like a command line.
-Its heading was a path, its status `einzel render section C:\...\lens.json`, its first tab an
+Its heading was a path, its status the command the journal kept (`einzel render section C:\...\lens.json` then), its first tab an
 empty journal, and its results began with three rows saying what the run had not produced.
 
 - **The heading and the status say what is in the picture** (`Words`): "einzel-lens.json, 3

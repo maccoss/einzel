@@ -38,6 +38,9 @@ public sealed class MovePreview
     /// <summary>Whether pictures are drawn during a drag.</summary>
     public bool Follows => _slowest is { } took && took <= Longest;
 
+    /// <summary>The slowest picture since one was solved in full, or null before the first.</summary>
+    public TimeSpan? Slowest => _slowest;
+
     /// <summary>Forgets what the last model's pictures took.</summary>
     public void Forget() => _slowest = null;
 
@@ -70,8 +73,9 @@ public sealed class MovePreview
                 ? new MovedPicture(ViewportCommand.ExecuteText(modelPath, text), null, clock.Elapsed)
                 : new MovedPicture(null, outcome.Errors[0].Constraint, clock.Elapsed);
         }
-        catch (Exception refused) when (ElectrodeEditor.Unreadable(refused))
+        catch (Exception refused)
         {
+            // Whatever it was: nobody waits for this picture, so what is not said here is said nowhere.
             return new MovedPicture(null, ElectrodeEditor.Why(refused), clock.Elapsed);
         }
     }

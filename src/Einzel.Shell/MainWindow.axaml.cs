@@ -638,6 +638,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _dragged.Forget();
         _watched = null;
         KeptTrial();
+        ForgetSlider();
         _trial.Reset();
         _read.Clear();
         _resultsShown = false;
@@ -739,6 +740,7 @@ public sealed partial class MainWindow : Window, IDisposable
         catch (Exception refused)
         {
             _current = false;
+            ShowUnmoved();
             _status.Text = "Could not draw this model: " + Reason(refused);
             return;
         }
@@ -750,7 +752,8 @@ public sealed partial class MainWindow : Window, IDisposable
         ViewportOutcome outcome;
 
         // Beside a picture of the drag that has just ended this one is slow for a reason of its own.
-        var (clock, alone, reused) = (System.Diagnostics.Stopwatch.StartNew(), !_follow.Busy && !_trying.Busy, session.Solves.Reused);
+        var (clock, alone, held) = (System.Diagnostics.Stopwatch.StartNew(), !_follow.Busy && !_trying.Busy, session.Solves);
+        var (solved, reused) = (held.Solved, held.Reused);
 
         try
         {
@@ -787,7 +790,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         if (alone)
         {
-            _trial.Redrew(clock.Elapsed, session.FieldTook, solved: session.Solves.Reused == reused);
+            _trial.Redrew(clock.Elapsed, session.FieldTook, solved: held.Solved != solved, reused: held.Reused != reused);
         }
 
         // The new scene's own cut, made before it is drawn, so the two arrive together.

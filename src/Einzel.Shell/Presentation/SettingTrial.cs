@@ -19,11 +19,17 @@ public readonly record struct SettingRange(double Low, double High, double Step)
     /// 350 V allowed ten thousand either way would move by sixty volts a pixel. A setting at zero has a tenth
     /// of what its bounds allow, or one of its unit where it has none.
     /// </remarks>
-    public static SettingRange? Round(ParameterRow row)
+    public static SettingRange? Round(ParameterRow row) => Round(row, row?.Value);
+
+    /// <summary>The stretch round a value a setting might have.</summary>
+    /// <param name="row">The setting.</param>
+    /// <param name="at">The value, which need not be the one it has.</param>
+    /// <returns>The stretch, or null for a calculated setting.</returns>
+    public static SettingRange? Round(ParameterRow row, double? at)
     {
         ArgumentNullException.ThrowIfNull(row);
 
-        if (!row.Editable || row.Value is not { } value || !double.IsFinite(value))
+        if (!row.Editable || at is not { } value || !double.IsFinite(value))
         {
             return null;
         }
@@ -63,8 +69,30 @@ public readonly record struct SettingRange(double Low, double High, double Step)
     /// </returns>
     public static SettingRange? Again(ParameterRow row, SettingRange? last) =>
         Round(row) is { } afresh
-            ? last is { } had && row.Value >= had.Low && row.Value <= had.High ? had : afresh
+            ? last is { } had && had.Holds(row.Value!.Value) ? had : afresh
             : null;
+
+    /// <summary>Whether a value is on the slider.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>True where it is, the ends included.</returns>
+    public bool Holds(double value) => value >= Low && value <= High;
+
+    /// <summary>A value some steps from another, for the arrow keys.</summary>
+    /// <param name="row">The setting, whose own bounds are the only ones: the slider's ends are where it was easy to draw.</param>
+    /// <param name="from">The value there is.</param>
+    /// <param name="steps">How many, and which way.</param>
+    /// <returns>The value, and the stretch it is on: this one, or this one longer.</returns>
+    public (double Value, SettingRange On) Stepped(ParameterRow row, double from, int steps)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        var to = Math.Clamp(
+            Math.Round((from + (steps * Step)) / Step) * Step,
+            row.Minimum ?? double.NegativeInfinity,
+            row.Maximum ?? double.PositiveInfinity);
+
+        return (to, this with { Low = Math.Min(Low, to), High = Math.Max(High, to) });
+    }
 
     /// <summary>The nearest value a whole number of steps from zero, within the stretch.</summary>
     /// <param name="value">A value.</param>
@@ -91,10 +119,19 @@ public readonly record struct SettingRange(double Low, double High, double Step)
 /// a voltage is redrawn, and is quick on a volume that takes minutes to solve. Otherwise the picture waits
 /// for the value to be kept, and the line says so.
 /// </para>
+/// <para>
+/// <b>What one setting costs is held against that setting alone.</b> A finer mesh tried once and taken back
+/// leaves the model as it was, so a voltage or an electrode dragged afterwards follows as before.
+/// </para>
 /// </remarks>
 public sealed class SettingTrial
 {
-    private readonly HashSet<string> _unheld = new(StringComparer.Ordinal);
+    // Settings whose picture turned out slow, or needs a field that is not held: asked once and not for every
+    // value on the way, and again after a redraw.
+    private readonly HashSet<string> _waits = new(StringComparer.Ordinal);
+
+    // What the field was of the last picture that was solved in full.
+    private TimeSpan _field;
 
     /// <summary>The setting being tried, or null.</summary>
     public ParameterRow? Row { get; private set; }
@@ -151,49 +188,60 @@ public sealed class SettingTrial
     /// <summary>Whether a picture of what is being tried may be drawn, and whether it may solve a field.</summary>
     /// <returns>True to solve, false to use held fields alone, null to wait for the value to be kept.</returns>
     public bool? MaySolve() =>
-        Row is not { } row ? null
+        Row is not { } row || _waits.Contains(row.Name) ? null
         : Solved.Follows ? true
-        : FromHeld.Follows && !_unheld.Contains(row.Name) ? false
+        : FromHeld.Follows ? false
         : null;
+
+    /// <summary>How many times the model's own solving a value may ask for and still be tried.</summary>
+    /// <remarks>
+    /// A solve once started is not stopped, so one that a finer mesh would make long is not begun. Up to twice
+    /// what a picture may take is let through, and found out to be slow by drawing it.
+    /// </remarks>
+    public double MostGrowth =>
+        _field > TimeSpan.Zero
+            ? 1.0 + Math.Max(0.0, ((2.0 * MovePreview.Longest) - (Solved.Slowest ?? TimeSpan.Zero)) / _field)
+            : double.PositiveInfinity;
 
     /// <summary>Takes in how a picture that was tried went.</summary>
     /// <param name="name">The setting.</param>
     /// <param name="picture">The picture.</param>
-    /// <param name="solved">Whether it was allowed to solve.</param>
-    public void Drew(string name, TriedPicture picture, bool solved)
+    public void Drew(string name, TriedPicture picture)
     {
         ArgumentNullException.ThrowIfNull(picture);
 
-        if (picture.NotHeld)
+        if (picture.NotHeld || (picture.Scene is not null && picture.Took > MovePreview.Longest))
         {
-            // Asked once and not for every value on the way: finding out costs the mesh.
-            _unheld.Add(name);
-        }
-        else if (picture.Scene is not null)
-        {
-            (solved ? Solved : FromHeld).Drew(picture.Took, solved: false);
+            _waits.Add(name);
         }
     }
 
     /// <summary>Takes in a redraw of the model as it stands, after which more may be held.</summary>
     /// <param name="took">How long it took.</param>
     /// <param name="field">How much of that was the field.</param>
-    /// <param name="solved">Whether it took no field from those held.</param>
-    public void Redrew(TimeSpan took, TimeSpan field, bool solved)
+    /// <param name="solved">Whether it solved any field.</param>
+    /// <param name="reused">Whether it took any from those held. A model of two solves may do one of each.</param>
+    public void Redrew(TimeSpan took, TimeSpan field, bool solved, bool reused)
     {
-        _unheld.Clear();
-        Solved.Drew(took, solved);
+        _waits.Clear();
+        Solved.Drew(took, solved: !reused);
 
-        // A redraw that solved says what the rest of a picture costs. One added up from held fields is
-        // the very thing.
-        FromHeld.Drew(!solved ? took : took > field ? took - field : TimeSpan.Zero, solved);
+        if (!reused)
+        {
+            _field = field;
+        }
+
+        // A redraw that solved says what the rest of a picture costs, whatever else of it was held. One
+        // that only added up held fields is the very thing.
+        FromHeld.Drew(reused && !solved ? took : took > field ? took - field : TimeSpan.Zero, solved: !reused);
     }
 
     /// <summary>Forgets everything, for another model.</summary>
     public void Reset()
     {
         Forget();
-        _unheld.Clear();
+        _waits.Clear();
+        _field = TimeSpan.Zero;
         Solved.Forget();
         FromHeld.Forget();
     }
@@ -224,8 +272,10 @@ public sealed class SettingTrial
     /// <param name="name">The setting.</param>
     /// <param name="value">Its value, in its own declared unit.</param>
     /// <param name="solve">Whether a field that is not held may be solved.</param>
+    /// <param name="mostGrowth">How many times the model's own solving it may ask for (<see cref="MostGrowth"/>).</param>
     /// <returns>The picture the redraw would give were the value kept, or why there is none.</returns>
-    public static TriedPicture Draw(string modelPath, HeldSolves held, string name, double value, bool solve)
+    public static TriedPicture Draw(
+        string modelPath, HeldSolves held, string name, double value, bool solve, double mostGrowth = double.PositiveInfinity)
     {
         ArgumentNullException.ThrowIfNull(held);
 
@@ -233,12 +283,24 @@ public sealed class SettingTrial
 
         try
         {
-            var scene = held.Try(modelPath, OutlineCommand.WithParameter(modelPath, name, value), solve);
+            var text = OutlineCommand.WithParameter(modelPath, name, value);
+
+            if (solve && double.IsFinite(mostGrowth) && HeldSolves.Growth(modelPath, text) is var growth && growth > mostGrowth)
+            {
+                return new TriedPicture(
+                    null,
+                    string.Create(CultureInfo.InvariantCulture, $"its field is about {growth:G2} times the solving, so the picture waits until it is kept"),
+                    NotHeld: false,
+                    clock.Elapsed);
+            }
+
+            var scene = held.Try(modelPath, text, solve);
 
             return new TriedPicture(scene, null, NotHeld: scene is null, clock.Elapsed);
         }
-        catch (Exception refused) when (ElectrodeEditor.Unreadable(refused))
+        catch (Exception refused)
         {
+            // Whatever it was: nobody waits for this picture, so what is not said here is said nowhere.
             return new TriedPicture(null, ElectrodeEditor.Why(refused), NotHeld: false, clock.Elapsed);
         }
     }

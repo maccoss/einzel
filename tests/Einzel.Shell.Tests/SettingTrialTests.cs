@@ -150,40 +150,40 @@ public sealed class SettingTrialTests : IDisposable
         var trial = new SettingTrial();
         var row = Row(300.0);
 
-        trial.Redrew(Quick, TimeSpan.Zero, solved: true);
+        trial.Redrew(Quick, TimeSpan.Zero, solved: true, reused: false);
         Assert.Null(trial.MaySolve());
 
         trial.Take(row, "350");
         Assert.True(trial.MaySolve());
 
         // A field of minutes and the rest quick.
-        trial.Redrew(Slow, Slow - Quick, solved: true);
+        trial.Redrew(Slow, Slow - Quick, solved: true, reused: false);
         Assert.False(trial.MaySolve());
         Assert.DoesNotContain("waits", trial.Says(false, null)!, StringComparison.Ordinal);
 
         // A redraw from what is held is quick, and says nothing of a solve.
-        trial.Redrew(Quick, TimeSpan.Zero, solved: false);
+        trial.Redrew(Quick, TimeSpan.Zero, solved: false, reused: true);
         Assert.False(trial.MaySolve());
 
         // This setting's fields are not held; asked once, until the model is redrawn.
-        trial.Drew("x", new TriedPicture(null, null, NotHeld: true, Quick), solved: false);
+        trial.Drew("x", new TriedPicture(null, null, NotHeld: true, Quick));
         Assert.Null(trial.MaySolve());
         Assert.Contains("waits", trial.Says(false, null)!, StringComparison.Ordinal);
-        trial.Redrew(Slow, Slow - Quick, solved: true);
+        trial.Redrew(Slow, Slow - Quick, solved: true, reused: false);
         Assert.False(trial.MaySolve());
 
         // Slow for its flights, whoever makes the field.
-        trial.Redrew(Slow, Quick, solved: true);
+        trial.Redrew(Slow, Quick, solved: true, reused: false);
         Assert.Null(trial.MaySolve());
 
-        trial.Redrew(Quick, TimeSpan.Zero, solved: true);
+        trial.Redrew(Quick, TimeSpan.Zero, solved: true, reused: false);
         Assert.True(trial.MaySolve());
         trial.Reset();
         trial.Take(row, "350");
         Assert.Null(trial.MaySolve());
     }
 
-    /// <summary>A picture from held fields that turns out slow stops the next one, and says nothing of a solve.</summary>
+    /// <summary>A picture that turns out slow stops the next one of that setting until the model is redrawn, and no other setting's.</summary>
     [Fact]
     public async Task ASlowTriedPictureStopsTheNext()
     {
@@ -191,15 +191,149 @@ public sealed class SettingTrialTests : IDisposable
         var scene = await session.ViewportAsync();
         var trial = new SettingTrial();
 
-        trial.Redrew(Slow, Slow - Quick, solved: true);
+        trial.Redrew(Slow, Slow - Quick, solved: true, reused: false);
         trial.Take(Row(300.0), "350");
-        trial.Drew("x", new TriedPicture(scene, null, NotHeld: false, Slow), solved: false);
+        trial.Drew("x", new TriedPicture(scene, null, NotHeld: false, Slow));
         Assert.Null(trial.MaySolve());
 
-        trial.Redrew(Quick, TimeSpan.Zero, solved: true);
-        trial.Drew("x", new TriedPicture(scene, null, NotHeld: false, Slow), solved: true);
+        // The same of one that solved. A quick picture says nothing.
+        trial.Redrew(Quick, TimeSpan.Zero, solved: true, reused: false);
+        trial.Drew("x", new TriedPicture(scene, null, NotHeld: false, Quick));
+        Assert.True(trial.MaySolve());
+        trial.Drew("x", new TriedPicture(scene, null, NotHeld: false, Slow));
+        Assert.Null(trial.MaySolve());
+
+        // The model is as it was: another setting, and an electrode being dragged, follow as before.
+        trial.Take(new ParameterRow(new ParameterOutline("y", 1.0, null, "mm", null, null, null, null, true)), "2");
+        Assert.True(trial.MaySolve());
+        Assert.True(trial.Solved.Follows);
+
+        trial.Take(Row(300.0), "351");
+        Assert.Null(trial.MaySolve());
+        trial.Redrew(Quick, TimeSpan.Zero, solved: true, reused: false);
+        Assert.True(trial.MaySolve());
+    }
+
+    /// <summary>
+    /// A redraw that solved one field and took another from those held says of a picture from held fields only
+    /// what it took beside the solve, or keeping a voltage once would stop every voltage following.
+    /// </summary>
+    [Fact]
+    public void ARedrawThatSolvedOnlySomeOfItsFieldsStillLetsAVoltageFollow()
+    {
+        var trial = new SettingTrial();
+
+        trial.Redrew(Slow, Slow - Quick, solved: true, reused: false);
+        trial.Take(Row(300.0), "350");
+        trial.Drew("x", new TriedPicture(null, null, NotHeld: true, Quick));
+        Assert.Null(trial.MaySolve());
+
+        trial.Redrew(Slow, Slow - Quick, solved: true, reused: true);
+        Assert.False(trial.MaySolve());
+
+        // However quick, one that found half its fields held does not say a size can follow.
+        trial.Redrew(Quick, Quick / 2, solved: true, reused: true);
         Assert.False(trial.Solved.Follows);
-        Assert.True(trial.FromHeld.Follows);
+
+        // Added up and slow all the same, which is its flights.
+        trial.Redrew(Slow, Quick, solved: false, reused: true);
+        Assert.Null(trial.MaySolve());
+    }
+
+    /// <summary>A mesh so much finer that its solve would run for minutes is not begun, and the reason is given; a voltage asks for no more than there is.</summary>
+    [Fact]
+    public void AMeshMuchFinerIsNotSolvedToTryIt()
+    {
+        var (path, session, _) = Opened("template", "einzel-lens");
+        var finer = SettingTrial.Draw(path, session.Solves, "cellsPerRadius", 96.0, solve: true, mostGrowth: 10.0);
+
+        // Four times as many cells to the radius is sixteen times the nodes.
+        Assert.Equal(16.0, HeldSolves.Growth(path, OutlineCommand.WithParameter(path, "cellsPerRadius", 96.0)), 1.0);
+        Assert.Null(finer.Scene);
+        Assert.False(finer.NotHeld);
+        Assert.Contains("times the solving", finer.Refused!, StringComparison.Ordinal);
+
+        Assert.NotNull(SettingTrial.Draw(path, session.Solves, "centerPotential", 350.0, solve: true, mostGrowth: 1.0).Scene);
+        Assert.NotNull(SettingTrial.Draw(path, session.Solves, "cellsPerRadius", 26.0, solve: true, mostGrowth: 10.0).Scene);
+
+        // Room for as much more solving as brings a picture to twice the longest one may take.
+        var trial = new SettingTrial();
+        Assert.Equal(double.PositiveInfinity, trial.MostGrowth);
+        trial.Redrew(MovePreview.Longest / 2, MovePreview.Longest / 10, solved: true, reused: false);
+        Assert.Equal(16.0, trial.MostGrowth, 9);
+
+        // Added up, a redraw does not say what a solve costs.
+        trial.Redrew(Quick, TimeSpan.Zero, solved: false, reused: true);
+        Assert.Equal(16.0, trial.MostGrowth, 9);
+    }
+
+    /// <summary>Whatever goes wrong with a picture being tried is said, since nobody is waiting for it to throw.</summary>
+    [Fact]
+    public void AnyFailureIsAReason()
+    {
+        var (path, session, _) = Opened("template", "einzel-lens");
+
+        Assert.False(string.IsNullOrWhiteSpace(SettingTrial.Draw(path, session.Solves, null!, 1.0, solve: true).Refused));
+    }
+
+    /// <summary>The arrow keys go on past the slider's end by the same step, and stop at the setting's own bounds.</summary>
+    [Fact]
+    public void TheArrowKeysAreNotHeldByTheSlidersEnds()
+    {
+        var row = Row(300.0, -1000.0, 1000.0);
+        var range = SettingRange.Round(row)!.Value;
+
+        Assert.Equal((302.0, range), range.Stepped(row, 300.0, 1));
+        Assert.Equal((902.0, range with { High = 902.0 }), range.Stepped(row, 900.0, 1));
+        Assert.Equal((-2.0, range with { Low = -2.0 }), range.Stepped(row, 0.0, -1));
+        Assert.Equal(1000.0, range.Stepped(row, 1000.0, 1).Value);
+        Assert.Equal(-1000.0, range.Stepped(row, -1000.0, -1).Value);
+
+        // Typed past the end, the slider is made again round what was typed.
+        Assert.True(range.Holds(600.0));
+        Assert.False(range.Holds(900.0));
+        Assert.Equal((0.0, 1000.0), (SettingRange.Round(row, 900.0)!.Value.Low, SettingRange.Round(row, 900.0)!.Value.High));
+    }
+
+    /// <summary>
+    /// The electrode's card says what it holds in the picture being tried, and what the model has once the trial
+    /// ends; what was hidden and what was selected are as they were.
+    /// </summary>
+    [Fact]
+    public async Task TheElectrodeCardIsOfThePictureOnTheScreen()
+    {
+        var (path, session, _) = Opened("template", "einzel-lens");
+        var standing = await session.ViewportAsync();
+        var tried = SettingTrial.Draw(path, session.Solves, "centerPotential", 350.0, solve: true).Scene!;
+        var center = ViewportElectrodes.Of(standing).First(e => !e.Lines().SequenceEqual(
+            ViewportElectrodes.Of(tried).First(t => t.Element == e.Element && t.Name == e.Name).Lines()));
+
+        var card = new ElectrodeSelection();
+        card.Show(standing);
+        card.Click(center);
+        card.Look(tried);
+
+        Assert.Contains("350", string.Join(' ', card.Selected!.Lines()), StringComparison.Ordinal);
+
+        card.LookedEnough(standing);
+        Assert.Equal(center.Lines(), card.Selected!.Lines());
+
+        // An electrode the tried model has not got is there again afterwards, hidden or selected.
+        card.Click(ViewportElectrodes.Of(standing).First(e => e.Name != center.Name));
+        card.Hide();
+        card.Click(center);
+        var hidden = card.Hidden.Single();
+
+        card.Look(tried with { Conductors = [] });
+        Assert.Equal((center.Name, hidden), (card.Selected!.Name, card.Hidden.Single()));
+        card.LookedEnough(standing);
+        Assert.Equal((center.Name, hidden), (card.Selected!.Name, card.Hidden.Single()));
+
+        // With nothing looked at, a picture put back is no reason to touch the card.
+        var told = 0;
+        card.Changed += (_, _) => told++;
+        card.LookedEnough(standing);
+        Assert.Equal(0, told);
     }
 
     /// <summary>The line names the setting, its value and unit, and how to keep it.</summary>
