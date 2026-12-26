@@ -20,23 +20,33 @@ public sealed class FollowedRoomTests(MeasuredBuilds builds, ITestOutputHelper o
     /// all the same: the storage for following them grows, outside what is charged to the build.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Measured in the child, where nothing else allocates, because what is compared is the
     /// process's own reading: in this test host other threads move it by more than the storage
     /// is worth.
+    /// </para>
+    /// <para>
+    /// <b>Three times in one process, and the lowest reading of each.</b> The runtime keeps a table of
+    /// the casts it has looked up, and doubles it when too many land in one place, which turns on
+    /// where it happened to put its types: 3,120 bytes become 6,192 on the thread that made the
+    /// cast, seldom again in so short a process, and now and then in the middle of a reading. The build then read
+    /// 3,072 bytes high, and this test failed twice in a day with the same two numbers. That only
+    /// ever adds, and to one reading; storage charged to the build is in every one of them.
+    /// </para>
     /// </remarks>
     [Fact]
     public void MoreArraysThanTheRoomMadeForThemAreMeasuredAllTheSame()
     {
-        var roomy = builds.Optimized(output, "fields", LiveSet.InitialCapacity).Peak;
-        var cramped = builds.Optimized(output, "fields", 1).Peak;
+        var roomy = builds.Optimized(output, "fields", LiveSet.InitialCapacity, times: 3).Every;
+        var cramped = builds.Optimized(output, "fields", 1, times: 3).Every;
 
-        Assert.Equal(40, cramped.Readings);
-        Assert.Equal(40, cramped.Collections);
-        Assert.Equal(roomy.Tracked, cramped.Tracked);
+        Assert.All(cramped, run => Assert.Equal((40, 40, roomy[0].Tracked), (run.Readings, run.Collections, run.Tracked)));
 
-        // Grown six times to 64, the storage holds 1,072 bytes the build did not.
-        Assert.InRange(cramped.Held, roomy.Held - 256, roomy.Held + 256);
-        Assert.InRange(cramped.Bound, roomy.Bound - 256, roomy.Bound + 256);
+        // Grown six times to 64 and none of it dropped, the storage comes to 2,304 bytes the build did not hold.
+        var (held, bound) = (roomy.Min(run => run.Held), roomy.Min(run => run.Bound));
+
+        Assert.InRange(cramped.Min(run => run.Held), held - 256, held + 256);
+        Assert.InRange(cramped.Min(run => run.Bound), bound - 256, bound + 256);
     }
 
     /// <summary>
