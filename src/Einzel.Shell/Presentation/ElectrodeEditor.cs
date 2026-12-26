@@ -291,9 +291,9 @@ public sealed class ElectrodeEditor
         }
     }
 
-    private static bool Unreadable(Exception e) => e is EinzelException or System.IO.IOException or UnauthorizedAccessException;
+    internal static bool Unreadable(Exception e) => e is EinzelException or System.IO.IOException or UnauthorizedAccessException;
 
-    private static string Why(Exception e) => (e as EinzelException)?.Error.Constraint ?? e.Message.TrimEnd('.');
+    internal static string Why(Exception e) => (e as EinzelException)?.Error.Constraint ?? e.Message.TrimEnd('.');
 
     private double[]? Typed(params string?[] axes)
     {

@@ -10572,3 +10572,21 @@ Two findings from Stage 1 that bear on the spec:
 
   **`einzel doctor` had taken a second**, compiling for the card and trying it before printing its first line, against PERF-8's half. It now finds and opens the card, says that it has not been tried, and tries it only for `--check-card`; it looks for the card while making the other checks, and prints
   each as it is made. The first line comes at 50 ms, the last at 350, and `--json` at 307. Leaving out the trial alone was not enough: starting the drivers' libraries took it past the budget still. (UPD-2 has `doctor --check` for something else, asking whether there is a newer version.)
+
+- **The picture follows an electrode while it is dragged.** Only an outline moved before, and what the move did was seen after the drop.
+  Where the model draws in a second or less, the metal, the field and the ions' paths are now redrawn along the way. It is the
+  picture the drop gives, to the bit, and nothing is written until then.
+
+  **How long a picture takes was measured before choosing which models get one.** Of the twenty-five templates, sixteen draw in under a
+  second, ten of those in 150 ms or less; two take four seconds and seven more than twenty. A solve once started is not stopped, so a model is
+  judged by its slowest picture since one was last solved in full: after a voltage edit even a large one redraws at once, from fields
+  it holds, and would have been taken for quick.
+
+  **A review found five faults, all fixed.** An electrode moved and put back redraws from held fields too, and that was taken for a solve, so the
+  next drag of a large model would have begun one that cannot be stopped; what the session reused is asked now, not whether an electrode moved. The
+  crosses where ions stopped stayed where they had been in the picture before. A drag taken back after a watched run put the run's last
+  frame away. A cut asked for around a drag was made of the instrument without the drag and drawn in the one with it, or forgotten when the drag was
+  taken back. And the full warnings went from the line they were of to the next one.
+
+  `ViewportCommand.ExecuteText` draws a model from text that is not on the disk. `MovePreviewTests` (five), `DragPictureTests` (four); five deliberate breakages
+  of the first four each fail one. `docs/shell.md`, "Electrodes are moved, copied, removed and added in the picture".

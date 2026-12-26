@@ -18,7 +18,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - Electrodes can be moved, copied, removed and added in the window. Click one, press **Move**, and
   drag it or type how far; **Add electrode** is on the toolbar. A moved electrode keeps the formula
   that places it, so the model's other settings still carry it along, and a move into another
-  electrode is refused with the reason. `einzel electrode list | move | copy | add | remove` does the
+  electrode is refused with the reason. On a model that solves in a second or less, the metal, field and
+  ion paths are redrawn as you drag. `einzel electrode list | move | copy | add | remove` does the
   same on the command line.
 
 - **Play ions** in the window moves the ions along their paths, slowed down, with pause, step, a slider

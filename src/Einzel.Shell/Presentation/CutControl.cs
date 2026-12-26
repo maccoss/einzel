@@ -56,10 +56,11 @@ public sealed class CutControl
     /// <summary>How many changes have been asked for: the question a cut being made answers.</summary>
     public int Asked { get; private set; }
 
-    private int _answered;
+    /// <summary><see cref="Asked"/> as it was when the cut now shown was made.</summary>
+    public int Answered { get; private set; }
 
     /// <summary>Whether something was asked for that no cut shown yet answers.</summary>
-    public bool Owed => _answered != Asked;
+    public bool Owed => Answered != Asked;
 
     /// <summary>What sampling the plane found, in words; null where it found nothing.</summary>
     /// <remarks>GRD-2: a plane whose readings were clamped or refused must not look clean.</remarks>
@@ -250,7 +251,7 @@ public sealed class CutControl
     public void Show(ViewportCut? cut, int asked)
     {
         Cut = On ? cut : null;
-        _answered = asked;
+        Answered = asked;
 
         // The side it opened toward, once, and only for the plane still asked for: turning it
         // round is kept apart, and a cut of the plane before this one says nothing about it.
