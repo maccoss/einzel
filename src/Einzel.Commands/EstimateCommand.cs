@@ -554,6 +554,12 @@ public static class EstimateCommand
     internal static IDisposable DeclaredPilotSolveBudgetForTest(double seconds) =>
         Override(ForcedDeclaredBudget, new Budget(seconds));
 
+    /// <summary>What a model's solves are worth beside another's, at the documented rates: arithmetic, nothing timed.</summary>
+    /// <param name="model">The validated model.</param>
+    /// <returns>Nodes times channels, a volume's weighted by what it costs beside a plane's.</returns>
+    internal static double SolveWork(CompiledModel model) =>
+        DeclaredSolveSeconds(model, SecondsPerMegaNode, VolumeSecondsPerMegaNode);
+
     /// <summary>What solving every element at the declared mesh is estimated to cost, in seconds.</summary>
     /// <param name="model">The validated model.</param>
     /// <param name="planeSecondsPerMegaNode">The plane rate measured or documented above.</param>

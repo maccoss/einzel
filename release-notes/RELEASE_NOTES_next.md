@@ -91,6 +91,9 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   take `--color-ions energy|mz|fate`. A model with several kinds of ion flown as trajectories can now be opened
   in the window and drawn; it had been refused. The marks for lost and unfinished ions changed shade so that
   readers who do not tell red from green can tell them from arrived ones.
+- **Settings are tried on the picture as you change them.** Type a value, step it with the up and down arrows, or drag the new
+  slider, and the ions' paths and the metal follow. Enter or letting go of the slider keeps it, Esc goes back, and nothing is
+  written until then. A model that takes more than a second to draw follows its voltages where it can and otherwise waits for Enter.
 - With no model open, the window offers the models opened last and every shipped instrument to start
   from.
 - A gas can be made to scatter an ion more weakly the faster they meet, as a real molecule is

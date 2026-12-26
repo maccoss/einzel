@@ -425,10 +425,16 @@ public sealed class ShellSession
         // the same geometry; only the redraw does, so results and runs always solve.
         return Task.Run(() =>
         {
-            using var held = Solves.Begin();
-            return ViewportCommand.Execute(path);
+            var (outcome, field) = Solves.Redraw(path);
+
+            FieldTook = field;
+
+            return outcome;
         });
     }
+
+    /// <summary>How much of the last redraw was its field, read once that redraw is done.</summary>
+    public TimeSpan FieldTook { get; private set; }
 
     /// <summary>Runs the model's transport, handing each frame back as it is drawn.</summary>
     /// <param name="frames">

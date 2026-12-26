@@ -1231,6 +1231,8 @@ public static class GeometryBuilder3D
             return (held!, said!, exact);
         }
 
+        SolveReuse.AboutToSolve();
+
         var solved = PoissonSolver3D.Solve(mask, tolerance, maximumCycles: 200, coarsen: coarsener());
 
         return (solved.Potential, solved.Report, reuse?.Remember(mask, tolerance, solved.Potential, solved.Report));
@@ -1317,6 +1319,12 @@ public static class GeometryBuilder3D
 
         if (held is null)
         {
+            // Only being tried: the template is made to be kept.
+            if (!SolveReuse.Keeps)
+            {
+                return Rasterized(geometry, grid, potentialOf);
+            }
+
             var places = new Dictionary<CompiledElectrode3D, int>(ReferenceEqualityComparer.Instance);
 
             for (var k = 0; k < electrodes.Count; k++)

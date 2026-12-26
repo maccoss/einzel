@@ -10668,3 +10668,22 @@ Two findings from Stage 1 that bear on the spec:
   **The play bar did not fit its window** at the size it opens: the rate was a word to a line and the speed chooser lay over **Save film...**. Its rows wrap now.
 
   `FlightColoringTests`, `SavePictureTests`, `DetectorExtentTests`.
+
+- **A setting is tried on the picture before it is kept.** A value did nothing until Enter. It is now drawn as it is typed, stepped with the arrow keys or slid, by the redraw's
+  own command on the document as it would be, so what is tried is what is kept to the bit. Nothing is written or journaled until it is kept, and a slide is one entry.
+
+  **A voltage follows on a volume too slow to follow a size**, because the fields the session holds add up to it. Whether they do is found out by trying:
+  a flow can now use `SolveReuse` without adding to it (`Look`), and without solving (`LookOnly`), where a solve about to begin stops with `NotHeldException` instead. Trying without
+  keeping matters: four geometries are held, so five sizes tried would have pushed out the model they were tried on.
+
+  Sixteen of the twenty-five templates follow any setting, and four large volumes a voltage, in 0.3 to 0.9 s where a solve takes 2 to 3.
+
+  **The slider's range** is as far each way as the value is from zero and stays while the value is on it. Found in the window: made afresh each time it was let go, it shrank with the value,
+  and from 125 V there was no sliding back to 350.
+
+  **Found in review, before it was merged.** A redraw that solved one field and took another from those held was read as one that only added up, so keeping a voltage once stopped every voltage
+  following. One slow trial stopped every other setting and an electrode drag, after Esc too. A mesh setting could start a solve of minutes that nothing stops: `HeldSolves.Growth` weighs it
+  first, by the estimate's arithmetic. The arrow keys pulled a value typed past the slider's end back to it; a slider outlived its model; a failure that was not one of the engine's own refusals was
+  lost, here and in an electrode drag; a trial wrote over the line saying why a redraw had failed; and the electrode card kept the voltage of a trial taken back.
+
+  `SettingTrialTests`.

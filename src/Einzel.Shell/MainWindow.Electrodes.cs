@@ -19,7 +19,6 @@ public sealed partial class MainWindow
 
     // The picture that follows the drag: whether there is one, how far the electrode is in the last that
     // was drawn or refused, what that said, and which drag it is of.
-    private readonly MovePreview _following = new();
     private readonly Coalescing _follow;
     private double[]? _followed;
     private string? _followedSays;
@@ -294,7 +293,7 @@ public sealed partial class MainWindow
     private async Task FollowOnceAsync()
     {
         if (_grabbed is null || _session is not { } session || _editor?.Target is not { } target || _drawn is not { } standing
-            || _step is not { } step || !_following.Follows || _redraw.Busy || !_current || _play.On)
+            || _step is not { } step || !_trial.Solved.Follows || _redraw.Busy || !_current || _play.On)
         {
             return;
         }
@@ -314,27 +313,15 @@ public sealed partial class MainWindow
         double[] by = [.. step.ByMm];
         var moved = await Task.Run(() => MovePreview.Draw(path, target, by)).ConfigureAwait(true);
 
-        ViewportCut? cut = null;
-
-        if (moved.Scene is { } open && _cut.On)
-        {
-            try
-            {
-                cut = await Task.Run(_cut.Making(open, Matrix(open))).ConfigureAwait(true);
-            }
-            catch (Exception)
-            {
-                // The plane does not meet the instrument as it would be. The redraw after the drop says so.
-            }
-        }
+        var cut = moved.Scene is { } open ? await CutLikeThisAsync(open).ConfigureAwait(true) : null;
 
         if (moved.Scene is not null)
         {
-            _following.Drew(moved.Took, solved: false);
+            _trial.Solved.Drew(moved.Took, solved: false);
         }
 
         // Dropped, or another model opened, or the instrument redrawn meanwhile: this is a picture of nothing now.
-        if (_grabbed is null || drag != _dragCount || !ReferenceEquals(session, _session) || !ReferenceEquals(standing, _drawn) || _view is not { } view)
+        if (_grabbed is null || drag != _dragCount || !ReferenceEquals(session, _session) || !ReferenceEquals(standing, _drawn) || _view is null)
         {
             return;
         }
@@ -343,11 +330,7 @@ public sealed partial class MainWindow
 
         if (moved.Scene is { } scene)
         {
-            _dragged.Show(scene, cut, asked, _cut);
-            view.ShowMoved(scene, _cut.Cut);
-            ShowCut();
-            ShowLegend(scene);
-            CutIfOwed();
+            ShowInstead(scene, cut, asked);
             _followedSays = "   ·   " + Words.Picture(scene) + Worst(scene.Warnings);
         }
         else
@@ -356,6 +339,54 @@ public sealed partial class MainWindow
         }
 
         SayHowFar();
+    }
+
+    /// <summary>The cut that is open, made in a scene that is only being tried; null where none is, or it cannot be.</summary>
+    private async Task<ViewportCut?> CutLikeThisAsync(ViewportOutcome scene)
+    {
+        if (!_cut.On)
+        {
+            return null;
+        }
+
+        try
+        {
+            return await Task.Run(_cut.Making(scene, Matrix(scene))).ConfigureAwait(true);
+        }
+        catch (Exception)
+        {
+            // The plane does not meet the instrument as it would be. The redraw after says so.
+            return null;
+        }
+    }
+
+    /// <summary>Shows the instrument as it would be in place of the instrument as it is.</summary>
+    /// <param name="scene">The instrument as it would be.</param>
+    /// <param name="cut">Its cut, or null.</param>
+    /// <param name="asked"><see cref="CutControl.Asked"/> when the picture was begun.</param>
+    private void ShowInstead(ViewportOutcome scene, ViewportCut? cut, int asked)
+    {
+        _dragged.Show(scene, cut, asked, _cut);
+        _view?.ShowMoved(scene, _cut.Cut);
+        ShowCut();
+        ShowLegend(scene);
+        CutIfOwed();
+    }
+
+    /// <summary>Gives the line at the foot of the window back what it said before a drag or a trial.</summary>
+    private void SaidBefore()
+    {
+        if (_saidBefore is not { } before)
+        {
+            return;
+        }
+
+        _status.Text = before.Text;
+
+        // With the tip it had. Whatever the last line would have brought goes with that line.
+        ToolTip.SetTip(_status, before.Tip);
+        _statusTip = null;
+        _saidBefore = null;
     }
 
     /// <summary>Puts back the picture from before the drag.</summary>
@@ -377,6 +408,7 @@ public sealed partial class MainWindow
             view.Show(frame);
         }
 
+        _electrodes.LookedEnough(scene);
         ShowCut();
         ShowLegend(_watched ?? scene);
         CutIfOwed();
@@ -393,15 +425,7 @@ public sealed partial class MainWindow
         _dragCount++;
 
         // The line below was saying how far; it goes back to what the picture ended with.
-        if (_saidBefore is { } before)
-        {
-            _status.Text = before.Text;
-
-            // With the tip it had. Whatever the drag's last line would have brought goes with that line.
-            ToolTip.SetTip(_status, before.Tip);
-            _statusTip = null;
-            _saidBefore = null;
-        }
+        SaidBefore();
 
         ShowGhost();
 

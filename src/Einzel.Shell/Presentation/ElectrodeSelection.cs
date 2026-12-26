@@ -18,6 +18,7 @@ namespace Einzel.Shell.Presentation;
 public sealed class ElectrodeSelection
 {
     private ViewportOutcome? _scene;
+    private bool _looking;
     private (string Name, int Element)? _expected;
     private HashSet<string> _hidden = new(StringComparer.Ordinal);
 
@@ -64,11 +65,41 @@ public sealed class ElectrodeSelection
         }
     }
 
+    /// <summary>Takes in a scene of the model as it would be, which is only being tried.</summary>
+    /// <param name="scene">The scene.</param>
+    /// <remarks>
+    /// The card says what the electrode holds in the picture on the screen. An electrode the tried model has
+    /// not got stays selected, and a hidden one hidden: it is there again when the trial ends.
+    /// </remarks>
+    public void Look(ViewportOutcome scene)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+
+        _scene = scene;
+        _looking = true;
+        Selected = Selected is { } was ? Same(scene, was) ?? was : null;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Goes back to the scene of the model as it is, where one being tried was looked at.</summary>
+    /// <param name="scene">That scene.</param>
+    public void LookedEnough(ViewportOutcome scene)
+    {
+        if (_looking)
+        {
+            Show(scene);
+        }
+    }
+
+    private static ElectrodeHolding? Same(ViewportOutcome scene, ElectrodeHolding was) =>
+        ViewportElectrodes.Of(scene).FirstOrDefault(e => e.Element == was.Element && e.Name == was.Name);
+
     /// <summary>Takes in a newly drawn scene of the same model.</summary>
     /// <param name="scene">The scene, or null when the window has none.</param>
     public void Show(ViewportOutcome? scene)
     {
         _scene = scene;
+        _looking = false;
 
         if (scene is null)
         {
@@ -81,9 +112,7 @@ public sealed class ElectrodeSelection
             var electrodes = ViewportElectrodes.Of(scene);
 
             // The same electrode with what it holds now, so the card follows an edit.
-            Selected = Selected is { } was
-                ? electrodes.FirstOrDefault(e => e.Element == was.Element && e.Name == was.Name)
-                : null;
+            Selected = Selected is { } was ? Same(scene, was) : null;
 
             if (_expected is { } made && electrodes.FirstOrDefault(e => e.Element == made.Element && e.Name == made.Name) is { } there)
             {
