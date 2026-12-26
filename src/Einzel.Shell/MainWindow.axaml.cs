@@ -95,13 +95,13 @@ public sealed partial class MainWindow : Window, IDisposable
     /// <summary>The scene last handed to the view.</summary>
     private ViewportOutcome? _drawn;
 
-    /// <summary>Whether the viewport shows a frame of a watched run rather than the model's own picture.</summary>
+    /// <summary>The frame of a watched run the viewport shows, or null while it shows the model's own picture.</summary>
     /// <remarks>
     /// Set by a watch and cleared by the next redraw. A saved picture is drawn from the model by
     /// <c>einzel render still</c>, which has no spelling for an instant of somebody's run, so the
     /// status says when the file is not the packet on the screen.
     /// </remarks>
-    private bool _showingWatchedFrame;
+    private ViewportOutcome? _watched;
 
     /// <summary>Set while the cut bar is being filled in, so that filling it in asks for nothing.</summary>
     private bool _fillingCut;
@@ -179,15 +179,16 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _redraw = new Coalescing(DrawOnceAsync);
         _cutting = new Coalescing(CutOnceAsync);
+        _follow = new Coalescing(FollowOnceAsync);
         _redraw.BusyChanged += (_, _) =>
         {
             UpdateControls();
 
             // Asked for while the redraw was under way, after it had taken its own question or
             // before it failed: nobody else will answer it.
-            if (!_redraw.Busy && _cut.Owed)
+            if (!_redraw.Busy)
             {
-                _ = _cutting.RequestAsync();
+                CutIfOwed();
             }
         };
 
@@ -616,6 +617,9 @@ public sealed partial class MainWindow : Window, IDisposable
 
         // Whatever the last model left showing goes with it.
         _current = false;
+        _dragged.Forget();
+        _watched = null;
+        _following.Forget();
         _read.Clear();
         _resultsShown = false;
         _regimeShown = false;
@@ -726,6 +730,9 @@ public sealed partial class MainWindow : Window, IDisposable
 
         ViewportOutcome outcome;
 
+        // Beside a picture of the drag that has just ended this one is slow for a reason of its own.
+        var (clock, alone, reused) = (System.Diagnostics.Stopwatch.StartNew(), !_follow.Busy, session.Solves.Reused);
+
         try
         {
             outcome = await drawing.ConfigureAwait(true);
@@ -740,6 +747,9 @@ public sealed partial class MainWindow : Window, IDisposable
             }
 
             _current = false;
+
+            // The picture that followed the drag is of a model nobody could draw again.
+            ShowUnmoved();
             _status.Text = (_view is null
                 ? "Could not draw this model: "
                 : "The viewport still shows the model as it last drew, because this one "
@@ -754,6 +764,11 @@ public sealed partial class MainWindow : Window, IDisposable
             // A picture of the model the window has just stopped looking at. The redraw the
             // new model asked for runs next and draws it.
             return;
+        }
+
+        if (alone)
+        {
+            _following.Drew(clock.Elapsed, solved: session.Solves.Reused == reused);
         }
 
         // The new scene's own cut, made before it is drawn, so the two arrive together.
@@ -803,7 +818,8 @@ public sealed partial class MainWindow : Window, IDisposable
         var cut = _cut.Cut;
 
         _drawn = outcome;
-        _showingWatchedFrame = false;
+        _dragged.Forget();
+        _watched = null;
 
         if (_view is null)
         {
@@ -917,7 +933,7 @@ public sealed partial class MainWindow : Window, IDisposable
             {
                 view.Show(frame);
                 ShowLegend(frame);
-                _showingWatchedFrame = true;
+                _watched = frame;
             }),
             TimeSpan.FromMilliseconds(400));
 
@@ -937,7 +953,7 @@ public sealed partial class MainWindow : Window, IDisposable
             {
                 view.Show(held);
                 ShowLegend(held);
-                _showingWatchedFrame = true;
+                _watched = held;
             }
 
             // Counted off the frame ACTUALLY SHOWN rather than off the final bundle. A run
@@ -961,7 +977,7 @@ public sealed partial class MainWindow : Window, IDisposable
             {
                 view.Show(held);
                 ShowLegend(held);
-                _showingWatchedFrame = true;
+                _watched = held;
             }
 
             _status.Text = "stopped - the packet drawn is where the run had got to, not where it ends";
@@ -1600,13 +1616,22 @@ public sealed partial class MainWindow : Window, IDisposable
         };
     }
 
+    /// <summary>Asks again for a cut that was asked for while another picture was being made.</summary>
+    private void CutIfOwed()
+    {
+        if (_cut.Owed)
+        {
+            _ = _cutting.RequestAsync();
+        }
+    }
+
     /// <summary>Makes the cut now asked for and draws it.</summary>
     /// <remarks>In the background and one at a time, so a slider being dragged is followed and never queued.</remarks>
     private async Task CutOnceAsync()
     {
         // The scene last handed to the view, which draws it at its next frame: the view's own is
-        // the one before it until then.
-        if (_view is not { } view || _drawn is not { } scene)
+        // the one before it until then. During a drag that is the drag's, not the last redraw's.
+        if (_view is not { } view || (_dragged.Scene ?? _drawn) is not { } scene)
         {
             return;
         }
@@ -1625,8 +1650,8 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         // Of a scene that is no longer the one drawn. Whatever was asked for is still owed, and
-        // the redraw that replaced it asks again as it ends.
-        if (!ReferenceEquals(view, _view) || !ReferenceEquals(_drawn, scene))
+        // what replaced it asks again: a redraw as it ends, a drag as it shows a picture or takes it back.
+        if (!ReferenceEquals(view, _view) || !ReferenceEquals(_dragged.Scene ?? _drawn, scene))
         {
             return;
         }

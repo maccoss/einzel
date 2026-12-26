@@ -452,7 +452,10 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
         var sentence = Regex.Match(page[tableEnd..], @"^.*?\.(?=\s)", RegexOptions.Singleline).Value;
         var notBuilt = Regex.Matches(sentence, @"`(Einzel\.[A-Za-z]+)`").Select(m => m.Groups[1].Value).ToList();
 
-        Assert.True(notBuilt.Count > 0, "docs/architecture.md's 'Not yet built' sentence names no assembly");
+        // Since Einzel.Compute every assembly has been there, and the page has to say that too.
+        Assert.True(
+            notBuilt.Count > 0 || sentence == "Not yet built: no assembly.",
+            "docs/architecture.md's 'Not yet built' sentence neither names an assembly nor says there is none");
 
         foreach (var name in notBuilt)
         {

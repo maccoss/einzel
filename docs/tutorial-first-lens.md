@@ -62,8 +62,8 @@ ok   examples             accelerating-gap, bounded-accelerating-gap, cyclotron,
 
 The part after the `+` is the commit the build came from; a build from a source
 archive with no git history prints the version alone. `doctor` says what this copy
-can do. Its last two lines, left out here, are about Python extensions, which this
-tutorial does not use. On a machine without Python the first of them reads
+can do. The lines left out here are about Python extensions, which this tutorial does
+not use, and graphics cards, which it does not need. On a machine without Python the first of them reads
 `WARN python interpreter   not found: extensions cannot run. Install python3, or put it on the path`
 and `doctor` exits with code 1, because a check failed. Nothing in this tutorial
 needs the interpreter, so carry on.

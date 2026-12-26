@@ -150,9 +150,15 @@ public sealed class MaskAllocationTests(ITestOutputHelper output)
 
         double PerNode()
         {
+            // On one thread, since the count is of the calling thread's own and how many rows it
+            // is handed among several is the scheduler's to say.
+            SweepThreads.ForTest.Value = new SweepThreads.Forced(1, 0);
+
             var before = GC.GetAllocatedBytesForCurrentThread();
             var built = GeometryBuilder3D.BuildMask(geometry, grid);
             var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            SweepThreads.ForTest.Value = null;
 
             Assert.True(built.Cuts?.CutCount > 0, "no arm was cut, so no entry test was run");
             Assert.True(built.InteriorFixedCount > 0, "no node is inside metal");
