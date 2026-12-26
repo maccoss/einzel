@@ -10704,6 +10704,11 @@ Two findings from Stage 1 that bear on the spec:
   could not be made wider, being refused for the thickness it never had. And two settings that recorded an earlier move and an earlier resize were changed as a pair to give a third
   face its change, after which the file said the electrode had been moved back.
 
+  **A second review found three more**, all fixed. In a model that did not validate, a resize that left nothing of the electrode was refused and written all the same, since what is wrong
+  with a model before an edit does not stop the edit; the size is now measured before the change, so it is refused in any model. A move out of the solved box there was called an error and written too, and is now a note. A
+  bore grown past the axis was written as a radius less than zero and reported as made. And a face written as a bare `0` could not be resized at all, nor an electrode placed by one moved:
+  that zero stands for a length only by itself, and in a sum it is a plain number.
+
   `ElectrodeResizeTests`.
 
 - **A played ion has a short trail behind it**, in the window, a still at an instant and a film: the piece of its own line it has just flown, narrowing away from it. In a picture that does

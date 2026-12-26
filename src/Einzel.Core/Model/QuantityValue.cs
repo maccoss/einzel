@@ -529,7 +529,7 @@ internal static class Components
         value.Dimension == expected || IsLiteralZero(expression);
 
     /// <summary>Whether an expression is written as a zero constant.</summary>
-    private static bool IsLiteralZero(string? expression) =>
+    internal static bool IsLiteralZero(string? expression) =>
         expression is not null
         && double.TryParse(
             expression.Trim(),

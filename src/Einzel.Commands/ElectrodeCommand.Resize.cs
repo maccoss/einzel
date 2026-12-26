@@ -49,9 +49,14 @@ public static partial class ElectrodeCommand
         return edit.Finish("resize", target);
     }
 
-    // The faces of a shape that can be moved by themselves.
-    private static IEnumerable<string> FacesOf(JsonObject solve, JsonObject shape, bool volume) =>
-        Faces.Where(f => FaceOf(solve, shape, volume, f) is not null);
+    // How near the axis is on it, in millimeters.
+    private const double AxisMm = 1e-9;
+
+    // The faces of a shape that can be moved by themselves. A ring that reaches the axis has no bore, and so no face there.
+    private static IEnumerable<string> FacesOf(JsonObject solve, JsonObject shape, bool volume, bool solid) =>
+        Faces.Where(f => FaceOf(solve, shape, volume, f) is not null && !(solid && Bore(solve, f)));
+
+    private static bool Bore(JsonObject solve, string face) => Rings(solve) && face == "low-y";
 
     /// <summary>
     /// The quantity that places a face, the ones the other end and the middle are placed by, and which way
@@ -208,12 +213,22 @@ public static partial class ElectrodeCommand
         // Settings, with how much each is to change by, in meters.
         private sealed record Change(IReadOnlyList<(string Setting, double By)> Settings);
 
+        // Whether a resize takes all there is of an electrode between two faces, or of its radius.
+        private bool _emptied;
+
         public void Resize(Target target, string face, double grow)
         {
+            // How large the bore of each copy is, where the electrode is a ring and its bore is known.
+            List<double> bores = Rings(target.Solve) && FaceOf(target.Solve, target.Electrode, target.Volume, "low-y") is { } inside
+                && target.Electrode[inside.Key] is JsonObject bore
+                ? [.. Copies(target).Select(copy => 1e3 * At(target, bore, copy)).OfType<double>()] : [];
+            var solid = bores.Count > 0 && bores.All(r => r <= AxisMm);
+
             if (FaceOf(target.Solve, target.Electrode, target.Volume, face) is not { } at
-                || target.Electrode[at.Key] is not JsonObject quantity)
+                || target.Electrode[at.Key] is not JsonObject quantity
+                || (solid && Bore(target.Solve, face)))
             {
-                var has = FacesOf(target.Solve, target.Electrode, target.Volume).ToList();
+                var has = FacesOf(target.Solve, target.Electrode, target.Volume, solid).ToList();
 
                 throw Refusal(
                     FlagPath.Of("face"), $"'{target.Name}' has no face '{face}' that can be moved by itself",
@@ -222,7 +237,22 @@ public static partial class ElectrodeCommand
                     : $"its shape is '{(string?)target.Electrode["shape"]}', whose size is in its own settings");
             }
 
+            // A radius is not less than nothing: past the axis there is no more metal to add, and nothing would change but the file.
+            if (Bore(target.Solve, face) && grow > 0.0 && bores.Count > 0 && bores.Min() is var least && least - (1e3 * grow) < -AxisMm)
+            {
+                throw Refusal(
+                    FlagPath.Of("grow-mm"), $"the bore of '{target.Name}' is {Said(Math.Max(0.0, least))} mm in radius, so it cannot be made {Said(1e3 * grow)} mm smaller",
+                    least > AxisMm ? $"{Said(least)} mm closes it" : "one of its copies has no bore already");
+            }
+
             var by = at.Outward * grow;
+
+            // Measured before the change, so that it is known of a model that does not validate too. A sheet is a thing a
+            // model may declare, and one may be made wider; nobody makes one by taking the last of an electrode away.
+            _emptied = grow < 0.0 && Copies(target).Any(copy =>
+                (at.Opposite is null ? 0.0 : target.Electrode[at.Opposite] is JsonObject other ? At(target, other, copy) : null) is { } far
+                && At(target, quantity, copy) is { } near && (at.Outward * (near - far)) + grow <= 1e-12);
+
             var said = $"{target.Name} {Said(1e3 * Math.Abs(grow))} mm {(grow > 0.0 ? "larger" : "smaller")} at {face}";
             var through = Through(target, face, quantity, at.Outward);
 
@@ -263,7 +293,7 @@ public static partial class ElectrodeCommand
 
                 foreach (var formula in formulas)
                 {
-                    formula["expression"] = $"({(string)formula["expression"]!}) {(at.Outward > 0 ? "+" : "-")} {setting}";
+                    formula["expression"] = With((string)formula["expression"]!, at.Outward, setting);
                 }
 
                 _changed.Add($"new setting {setting}, added to the formula for that face of {target.Name}");
