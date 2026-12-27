@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using Einzel.Commands;
+
 using Xunit.Abstractions;
 
 namespace Einzel.Cli.Tests;
@@ -417,85 +419,144 @@ public sealed class ReportTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
-    /// A study's answer is a stored answer, and is not reported as a run that stored none.
+    /// Every kind of study a project holds is drawn, with what it found in words and its caveats.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// <b><c>results/</c> holds two kinds of answer, and the first version of this command
-    /// knew one.</b> A run writes <c>X.result.json</c> beside <c>X.manifest.json</c>; a
-    /// study writes <c>X.json</c> beside it, with its own record shape - a distribution, a
-    /// table of points, an optimum, a bracket. Looking only for the first reported every
-    /// study in a project as a run that had stored nothing, with the warning to match: the
-    /// same "wired into N-1 of N paths" mistake this command was written to expose, made
-    /// in the command itself, and loudest on the projects with the most work in them.
-    /// </para>
-    /// <para>
-    /// <b>Named rather than drawn, and the two are different states.</b> A study's answer
-    /// that this page does not render is not broken and is not missing - reading four more
-    /// record types to draw a distribution or a bisection bracket is a real extension of
-    /// this report. So the page says the answer is there and it does not draw it yet, which
-    /// is what makes the gap a stated one rather than a wrong report.
-    /// </para>
+    /// The studies are run rather than written by hand, so the documents are the ones the verbs store.
     /// </remarks>
-    [Fact]
-    public void AStudysAnswerIsNotAMissingOne()
+    [Theory]
+    [InlineData("scan", ".scan.json", "scan", """ "scan": { "parameter": "capPotential", "from": 3.6, "to": 4.4, "unit": "kV", "points": 5 } """)]
+    [InlineData("boundary", ".boundary.json", "search for an edge", """ "boundary": { "parameter": "capPotential", "from": 3.2, "to": 4.8, "unit": "kV", "threshold": 10.2, "inside": "above" } """)]
+    [InlineData("optimize", ".optimize.json", "search for the best", """ "variables": [ { "parameter": "capPotential", "minimum": 3.6, "maximum": 4.4, "unit": "kV" } ], "target": 10.2 """)]
+    [InlineData("sweep", ".sweep.json", "tolerance check", """ "draws": 8, "channels": [ { "parameter": "capPotential", "halfWidth": 0.01, "unit": "kV" } ] """)]
+    public void AStudyIsDrawn(string verb, string ending, string kind, string block)
     {
-        var model = Model("drift");
+        Model("drift");
 
-        Assert.Equal(0, Run("run", model).ExitCode);
+        var study = Path.Combine(_root, "studies", "one.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(study)!);
+        File.WriteAllText(study, $$"""{ "schemaVersion": "0.1", "name": "one", "model": "../models/reflectron.json", "figureOfMerit": "flightTime", {{block}} }""");
 
-        // A study manifest and its answer, in exactly the shape `einzel sweep` writes them:
-        // `tol.sweep.manifest.json` beside `tol.sweep.json`. Written directly rather than by
-        // running a sweep, because the scaffolded drift model declares no parameters to
-        // perturb - and what is under test is how the report reads the *pair of names*, not
-        // how a sweep produces them. The manifest is a real one, copied off the run above,
-        // so nothing about it is a fixture's approximation of the format.
-        var results = Path.Combine(_root, "results");
-        var manifest = File.ReadAllText(Path.Combine(results, "drift.manifest.json"));
-
-        File.WriteAllText(Path.Combine(results, "tol.sweep.manifest.json"), manifest);
-        File.WriteAllText(
-            Path.Combine(results, "tol.sweep.json"),
-            """{ "draws": 8, "seed": 7 }""");
+        var ran = Run(verb, study);
+        Assert.True(ran.ExitCode == 0, ran.Stdout + ran.Stderr);
 
         var (exit, stdout, stderr) = Run("report", _root, "--json");
-
         Assert.True(exit == 0, stdout + stderr);
 
         var report = JsonDocument.Parse(stdout).RootElement;
+        var one = Assert.Single(report.GetProperty("runs").EnumerateArray());
+        var found = one.GetProperty("study");
 
-        var study_ = report.GetProperty("runs").EnumerateArray()
-            .Single(r => r.GetProperty("manifest").GetString()!.Contains(
-                "tol.sweep", StringComparison.Ordinal));
-
-        // Not counted as a run that stored nothing, which is the defect. The real run
-        // beside it stored one, so this is zero because both are accounted for rather
-        // than because nothing ran.
-        Assert.Equal(2, report.GetProperty("runs").GetArrayLength());
+        Assert.Equal(1, report.GetProperty("studies").GetInt32());
         Assert.Equal(0, report.GetProperty("withoutResult").GetInt32());
-        Assert.Equal(1, report.GetProperty("notRendered").GetInt32());
-        Assert.False(study_.TryGetProperty("unreadable", out _));
+        Assert.Equal(kind, found.GetProperty("kind").GetString());
+        Assert.EndsWith(ending, found.GetProperty("document").GetString(), StringComparison.Ordinal);
+        Assert.Equal(found.GetProperty("document").GetString(), one.GetProperty("result").GetString());
+        Assert.False(one.TryGetProperty("unreadable", out _));
 
-        var reason = study_.GetProperty("notRendered").GetString()!;
+        var says = found.GetProperty("says").EnumerateArray().Select(s => s.GetString()!).ToList();
+        output.WriteLine(string.Join(Environment.NewLine, says));
 
-        output.WriteLine(reason);
+        // The window and `einzel render plot` say the same of it: one reading, not a second.
+        var stored = Path.Combine(_root, found.GetProperty("document").GetString()!);
+        Assert.Equal(PlotCommand.Read(stored).Notes, says);
 
-        Assert.Contains("study", reason, StringComparison.Ordinal);
-
-        var codes = report.GetProperty("warnings").EnumerateArray()
-            .Select(w => w.GetProperty("code").GetString())
-            .ToArray();
-
-        Assert.Contains("report.study-not-rendered", codes);
-        Assert.DoesNotContain("report.manifest-without-result", codes);
-
-        // And the page says which of the two it is, in its own words.
         Assert.Equal(0, Run("report", _root).ExitCode);
-
         var page = File.ReadAllText(Path.Combine(_root, "report.html"));
 
-        Assert.Contains("a study&#39;s answer", page, StringComparison.Ordinal);
+        const string opens = "src=\"data:image/svg+xml;base64,";
+        var at = page.IndexOf(opens, StringComparison.Ordinal) + opens.Length;
+        Assert.True(at > opens.Length, "the page holds no graph");
+        var drawn = System.Xml.Linq.XDocument.Parse(
+            System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(page[at..page.IndexOf('"', at)])));
+
+        Assert.Contains("flightTime", drawn.Root!.Value, StringComparison.Ordinal);
+        Assert.Contains(drawn.Descendants(), e => e.Name.LocalName is "path" or "polyline");
+        Assert.DoesNotContain(says[0], drawn.Root.Value, StringComparison.Ordinal);
+        Assert.All(says, said => Assert.Contains(System.Net.WebUtility.HtmlEncode(said), page, StringComparison.Ordinal));
+        Assert.All(
+            one.GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("code").GetString()!),
+            code => Assert.Contains(code, page, StringComparison.Ordinal));
+        Assert.Contains($">{kind}</span>", page, StringComparison.Ordinal);
         Assert.DoesNotContain("its answer is nowhere", page, StringComparison.Ordinal);
+    }
+
+    /// <summary>A study of a model edited since is marked as one, and its graph is still there.</summary>
+    [Fact]
+    public void AStudyOfAnEditedModelIsSuperseded()
+    {
+        Model("drift");
+        var model = Path.Combine(_root, "models", "reflectron.json");
+
+        Assert.Equal(0, Run("scan", model, "--parameter", "capPotential", "--from", "3.6", "--to", "4.4", "--figure", "flightTime", "--points", "3").ExitCode);
+
+        var text = File.ReadAllText(model);
+        var edited = text.Replace("\"value\": 50,", "\"value\": 51,", StringComparison.Ordinal);
+        Assert.NotEqual(text, edited);
+        File.WriteAllText(model, edited);
+
+        var written = Run("report", _root);
+        var page = File.ReadAllText(Path.Combine(_root, "report.html"));
+
+        Assert.Contains("STALE", written.Stderr, StringComparison.Ordinal);
+        Assert.Contains(">scan, superseded</span>", page, StringComparison.Ordinal);
+        Assert.Contains("data:image/svg+xml", page, StringComparison.Ordinal);
+        Assert.Contains("Why this is no longer the answer", page, StringComparison.Ordinal);
+
+        // Said once, by the check every entry goes through, and not again as the graph's own caveat.
+        var codes = JsonDocument.Parse(Run("report", _root, "--json").Stdout).RootElement
+            .GetProperty("runs")[0].GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("code").GetString());
+        Assert.DoesNotContain(PlotCommand.ModelChangedCode, codes);
+    }
+
+    /// <summary>
+    /// A study that gave nothing says so, and one that cannot be read is a fault: two different things.
+    /// </summary>
+    [Fact]
+    public void AStudyWithNothingToDrawIsNotAnUnreadableOne()
+    {
+        var model = Model("drift");
+        Assert.Equal(0, Run("run", model).ExitCode);
+
+        var results = Path.Combine(_root, "results");
+        var manifest = File.ReadAllText(Path.Combine(results, "drift.manifest.json"));
+
+        File.WriteAllText(Path.Combine(results, "old.sweep.manifest.json"), manifest);
+        File.WriteAllText(
+            Path.Combine(results, "old.sweep.json"),
+            """
+            { "studyPath": "s", "modelPath": "m", "figureOfMerit": { "name": "flightTime", "unit": "us", "description": "d", "largerIsBetter": false },
+              "nominal": 1.0, "succeeded": 0, "draws": 4, "sensitivity": [], "artifacts": [] }
+            """);
+
+        File.WriteAllText(Path.Combine(results, "bad.sweep.manifest.json"), manifest);
+        File.WriteAllText(Path.Combine(results, "bad.sweep.json"), """{ "draws": 8, "seed": 7 }""");
+
+        File.WriteAllText(Path.Combine(results, "odd.kind.manifest.json"), manifest);
+        File.WriteAllText(Path.Combine(results, "odd.kind.json"), "{}");
+
+        var report = JsonDocument.Parse(Run("report", _root, "--json").Stdout).RootElement;
+
+        JsonElement Of(string name) => report.GetProperty("runs").EnumerateArray()
+            .Single(r => r.GetProperty("manifest").GetString()!.Contains(name, StringComparison.Ordinal));
+
+        var nothing = Of("old.sweep");
+        Assert.Contains("nothing to draw", nothing.GetProperty("study").GetProperty("says")[0].GetString(), StringComparison.Ordinal);
+        Assert.False(nothing.TryGetProperty("unreadable", out _));
+
+        foreach (var name in new[] { "bad.sweep", "odd.kind" })
+        {
+            var broken = Of(name);
+            output.WriteLine(broken.GetProperty("unreadable").GetString()!);
+            Assert.False(broken.TryGetProperty("study", out _));
+        }
+
+        Assert.Equal(1, report.GetProperty("studies").GetInt32());
+        Assert.Equal(2, report.GetProperty("unreadable").GetInt32());
+        Assert.Equal(0, report.GetProperty("withoutResult").GetInt32());
+
+        Assert.Equal(0, Run("report", _root).ExitCode);
+        Assert.Contains("nothing to draw", File.ReadAllText(Path.Combine(_root, "report.html")), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -517,7 +578,7 @@ public sealed class ReportTests(ITestOutputHelper output) : IDisposable
     /// </para>
     /// <para>
     /// <b>It does not catch the original slip, and saying so is the point.</b> Restoring the
-    /// two-clause predicate fails <see cref="AStudysAnswerIsNotAMissingOne"/> and passes this,
+    /// two-clause predicate fails <see cref="AStudyIsDrawn"/> and passes this,
     /// because in a fixture that has a genuine manifest-without-result *as well* as a study's
     /// answer both spellings return one. What this holds is the shape of the next slip - a
     /// fourth state, or a count and a warning parting company somewhere else - and a test
@@ -537,7 +598,10 @@ public sealed class ReportTests(ITestOutputHelper output) : IDisposable
         // One of every state in one project: a good run, a study's answer, a manifest with
         // nothing beside it, and a result this build cannot read.
         File.WriteAllText(Path.Combine(results, "tol.sweep.manifest.json"), manifest);
-        File.WriteAllText(Path.Combine(results, "tol.sweep.json"), """{ "draws": 8 }""");
+        File.WriteAllText(Path.Combine(results, "tol.sweep.json"), """
+            { "studyPath": "s", "modelPath": "m", "figureOfMerit": { "name": "flightTime", "unit": "us", "description": "d", "largerIsBetter": false },
+              "nominal": 1.0, "succeeded": 0, "draws": 8, "sensitivity": [], "artifacts": [] }
+            """);
 
         File.WriteAllText(Path.Combine(results, "gone.manifest.json"), manifest);
 
@@ -555,7 +619,6 @@ public sealed class ReportTests(ITestOutputHelper output) : IDisposable
         var pairs = new (string Count, string Code)[]
         {
             ("withoutResult", "report.manifest-without-result"),
-            ("notRendered", "report.study-not-rendered"),
             ("unreadable", "report.result-unreadable"),
         };
 
@@ -572,7 +635,7 @@ public sealed class ReportTests(ITestOutputHelper output) : IDisposable
         // against a non-zero count rather than against two zeros agreeing.
         Assert.Equal(4, report.GetProperty("runs").GetArrayLength());
         Assert.Equal(1, report.GetProperty("withoutResult").GetInt32());
-        Assert.Equal(1, report.GetProperty("notRendered").GetInt32());
+        Assert.Equal(1, report.GetProperty("studies").GetInt32());
         Assert.Equal(1, report.GetProperty("unreadable").GetInt32());
     }
 

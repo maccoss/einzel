@@ -513,7 +513,7 @@ public static partial class Program
         foreach (var run in outcome.Runs)
         {
             var mark = run.Unreadable is not null ? "BROKEN"
-                : run.NotRendered is not null ? "study"
+                : run.Study is not null && run.Current ? "study"
                 : run.Result is null ? "NOANSWER"
                 : run.Current ? "ok" : "STALE";
 
@@ -522,7 +522,7 @@ public static partial class Program
             var stream = mark is "ok" or "study" ? Console.Out : Console.Error;
 
             stream.WriteLine(
-                $"{mark,-9}{run.Manifest,-46}{run.Numbers.Count,3} number(s), "
+                $"{mark,-9}{run.Manifest,-46}{(run.Study is { } study ? "  " + study.Kind : $"{run.Numbers.Count,3} number(s)")}, "
                 + $"{run.Warnings.Count} warning(s)"
                 // Only where there is a timeline, since a beamline has none and a count of
                 // zero phases on every ordinary run is the kind of line a reader learns to
@@ -542,9 +542,6 @@ public static partial class Program
                     : "")
                 + (outcome.Unreadable > 0
                     ? $"; {outcome.Unreadable} stored one this build cannot read"
-                    : "")
-                + (outcome.NotRendered > 0
-                    ? $"; {outcome.NotRendered} study answer(s) this page does not draw"
                     : "")
                 + (outcome.Interrupted > 0
                     ? $"; {outcome.Interrupted} did not finish, or has not yet"

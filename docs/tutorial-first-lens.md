@@ -716,12 +716,11 @@ interval, the warnings, and the files written.
 ```
 $ einzel report
 ok       results\lens-focus.manifest.json                2 number(s), 0 warning(s)
-study    results\einzel-lens-best-centerPotential-axisCrossing.optimize.manifest.json  0 number(s), 0 warning(s)
-study    results\focus-vs-voltage.scan.manifest.json     0 number(s), 0 warning(s)
+study    results\einzel-lens-best-centerPotential-axisCrossing.optimize.manifest.json  search for the best, 1 warning(s)
+study    results\focus-vs-voltage.scan.manifest.json     scan, 3 warning(s)
 ok       results\einzel-lens.manifest.json               2 number(s), 0 warning(s)
 
-4 of 4 run(s) still stand; 2 study answer(s) this page does not draw
-  [Advisory] report.study-not-rendered: 2 stored answer(s) here belong to studies rather than runs - a sweep, scan, optimization or boundary search - and this report does not draw that kind yet. They are complete, and readable through the study verbs' own `--json`
+4 of 4 run(s) still stand
 ...\lens-tutorial\report.html
 ```
 
@@ -730,9 +729,7 @@ observed convergence order to integrator noise, and where the fit lands low the 
 carries a `CONVERGENCE_ORDER_BELOW_NOMINAL` warning (the scan in step 10 shows one).
 On the Linux build machine the `lens-focus` row reads `1 warning(s)`.
 
-Open `report.html` in a browser. The advisory is about this build, not your model:
-the report does not yet draw studies, so the scan and the search appear as stubs, and the scan's
-numbers stay in `results/focus-vs-voltage.scan.json` (or `einzel scan --json`).
+Open `report.html` in a browser. The scan and the search are there as graphs, with what each found under it.
 `einzel project` gives a one-screen summary of which models have current results.
 
 ## Where to go next

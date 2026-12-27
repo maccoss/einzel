@@ -32,6 +32,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   `einzel electrode set` does the same, and `einzel electrode list` says what each one holds.
 - **Operate an instrument in steps from the Sequence tab.** Add a phase, say how long it lasts and which voltages it holds or ramps, and the picture follows.
   `einzel phase list`, `add`, `set` and `remove` do the same.
+- A project's report (Report..., `einzel report`) draws the scans, searches and tolerance checks in it, where it had listed them.
 - **Point at the picture to read it.** The foot of the window has the position in millimeters with the potential and field strength there, or the
   electrode and what it holds. On a cut it reads the cut, and otherwise the plane the equipotentials are drawn on.
 - `einzel new --from-model` copies a model, `einzel export --out` says where a mesh or a summed field goes, and `einzel render section --plane
