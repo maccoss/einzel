@@ -31,7 +31,12 @@ public sealed class ModelTextViewModel
     /// <summary>The model as it was when the text was last the model's, to know whether either has moved.</summary>
     private string _from;
 
+    /// <summary>What was warned of last, and nothing once there has been typing since.</summary>
     private string? _warnedOfLeaving;
+
+    /// <summary>Whether <see cref="Status"/> is an answer to something asked, which a check that ends later does not take away.</summary>
+    private bool _answered;
+
     private (string Text, string Model)? _warnedOfReplacing;
 
     /// <summary>Starts from a session's model.</summary>
@@ -80,6 +85,7 @@ public sealed class ModelTextViewModel
         }
 
         Text = typed;
+        _warnedOfLeaving = null;
         Says();
 
         return true;
@@ -117,7 +123,10 @@ public sealed class ModelTextViewModel
                 place));
         }
 
-        Says(check);
+        if (!_answered)
+        {
+            Says(check);
+        }
 
         return true;
     }
@@ -126,6 +135,9 @@ public sealed class ModelTextViewModel
     /// <param name="at">The character the cursor is before.</param>
     public void Look(int at)
     {
+        // Whoever moves about in the text has gone back to it, and is told again when they next leave.
+        _warnedOfLeaving = null;
+
         var help = ModelText.HelpAt(Text, at);
 
         if (help.Path == Help?.Path)
@@ -179,6 +191,13 @@ public sealed class ModelTextViewModel
             return false;
         }
 
+        if (string.IsNullOrWhiteSpace(Text))
+        {
+            Refuse("Not kept: there is nothing here to make a model of. Put back brings the model's text back.");
+
+            return false;
+        }
+
         var now = _session.Journal.Content;
 
         if (now != _from && _warnedOfReplacing != (Text, now))
@@ -195,7 +214,7 @@ public sealed class ModelTextViewModel
         }
         catch (EinzelException refused)
         {
-            Refuse("Not kept: " + refused.Error.Constraint);
+            Refuse("Not kept: " + refused.Error.Constraint.TrimEnd('.') + ".");
 
             return false;
         }
@@ -230,24 +249,30 @@ public sealed class ModelTextViewModel
     }
 
     /// <summary>Whether the window may leave this model. Asked once with typing not kept, it says so; asked again, it may.</summary>
-    /// <param name="leaving">What would be done, as in "opening another model".</param>
+    /// <param name="leaving">What would be done, as in "opening another model". Being warned of one is not being warned of another.</param>
     public bool MayLeave(string leaving)
     {
-        if (!Edited || _warnedOfLeaving == Text)
+        if (!Edited || _warnedOfLeaving == leaving)
         {
             return true;
         }
 
-        _warnedOfLeaving = Text;
+        _warnedOfLeaving = leaving;
         Refuse($"The text has changes that are not kept. Keep them or put them back first; {leaving} once more drops them.");
 
         return false;
     }
 
-    private void Refuse(string why) => (Status, Wrong) = (why, true);
+    /// <summary>Why a restart into a new version has to wait, or null where nothing here would be lost by one.</summary>
+    public string? HoldsRestart => Edited
+        ? "the model's text has changes that are not kept. Keep them or put them back in the Text tab, then restart"
+        : null;
+
+    private void Refuse(string why) => (Status, Wrong, _answered) = (why, true, true);
 
     private void Says(TextCheck? check = null)
     {
+        _answered = false;
         (Status, Wrong) = (Edited, check) switch
         {
             (false, null or { Valid: true }) => ("The model as it is. Type to change it; nothing is written until you keep it.", false),

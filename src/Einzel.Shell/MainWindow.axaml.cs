@@ -208,7 +208,7 @@ public sealed partial class MainWindow : Window, IDisposable
         var updates = this.FindControl<UpdateNoticeBar>("UpdateNotice")!;
         _gate.Changed += (_, _) => updates.Refresh();
         _redraw.BusyChanged += (_, _) => updates.Refresh();
-        updates.Attach(Einzel.Update.UpdateCheck.ForThisCopy(), () => _gate.Busy || _redraw.Busy);
+        updates.Attach(Einzel.Update.UpdateCheck.ForThisCopy(), () => _gate.Busy || _redraw.Busy, () => _text?.HoldsRestart);
 
         Wire();
         Open(modelPath);
