@@ -61,6 +61,11 @@ public sealed partial class MainWindow
         _surfaceFrames = new Coalescing(DrawSurfaceFrameAsync);
 
         view.SelectionChanged += (_, _) => LookAtSurface();
+        this.FindControl<CheckBox>("SurfaceIons")!.IsCheckedChanged += (sender, _) =>
+        {
+            _surface.Ions = ((CheckBox)sender!).IsChecked == true;
+            RedrawSurface();
+        };
         this.FindControl<Button>("SurfaceDraw")!.Click += (_, _) => _ = DrawSurfaceAsync(asked: null);
         this.FindControl<Button>("SurfaceSave")!.Click += (_, _) => _ = DrawSurfaceAsync(_surfaceOf?.Request);
 
@@ -143,12 +148,12 @@ public sealed partial class MainWindow
             return;
         }
 
-        var camera = _surface.Camera;
+        var (camera, ions) = (_surface.Camera, _surface.Ions);
         var (width, height) = SurfaceSize(turning: _surfaceDrag is not null);
 
         try
         {
-            var rgb = await Task.Run(() => held.Draw(camera, width, height)).ConfigureAwait(true);
+            var rgb = await Task.Run(() => held.Draw(camera, width, height, ions: ions)).ConfigureAwait(true);
 
             // Another surface was drawn, or another model opened, while this one was.
             if (ReferenceEquals(held, _surfaceHeld))
@@ -210,9 +215,11 @@ public sealed partial class MainWindow
             return;
         }
 
-        var saved = _surface.IsSaved;
+        // Taken while the ions were off, so none were flown.
+        var unflown = _surface.Ions && _surfaceHeld is { Ions: null };
 
-        Text("SurfaceStatus", SurfaceViewModel.Said(of.Drawn) + " · " + (saved ? of.Drawn.Artifact : _surface.TurnedSaid) + (_surfaceDated ? Dated : string.Empty));
+        Text("SurfaceStatus", SurfaceViewModel.Said(of.Drawn) + " · "
+            + (_surface.IsSaved ? of.Drawn.Artifact : _surface.TurnedSaid + (unflown ? ", with its ions, which are not flown yet" : string.Empty)) + (_surfaceDated ? Dated : string.Empty));
         OfferSurfaceSave();
     }
 
@@ -251,7 +258,7 @@ public sealed partial class MainWindow
 
         var (width, height) = SurfaceSize(turning: false);
         var edits = _surface.Edits;
-        var camera = _surface.Camera;
+        var (camera, ions) = (_surface.Camera, _surface.Ions);
 
         _surfaceDrawing = true;
         this.FindControl<Button>("SurfaceDraw")!.IsEnabled = false;
@@ -260,7 +267,7 @@ public sealed partial class MainWindow
 
         try
         {
-            var (drawn, picture) = await session.SurfaceAsync(asked, _surface.View, width, height, _surface.Turned, _surfaceHeld).ConfigureAwait(true);
+            var (drawn, picture) = await session.SurfaceAsync(asked, _surface.View, width, height, _surface.Turned, _surfaceHeld, ions).ConfigureAwait(true);
 
             // Another model was opened while this one was drawn: its tab is not this picture's.
             if (!ReferenceEquals(session, _session))
@@ -270,7 +277,7 @@ public sealed partial class MainWindow
 
             _surfaceHeld = picture;
             _surfaceOf = (asked, drawn);
-            _surface.NoteSaved(camera);
+            _surface.NoteSaved(camera, ions);
 
             // An edit made while it was drawn dates it at once.
             _surfaceDated = _surface.EditedSince(edits);

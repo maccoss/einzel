@@ -448,7 +448,7 @@ public static partial class Program
     private const string SurfaceUsage =
         """
         usage: einzel render surface <model.json> [--plane xy|xz|yz] [--offset-mm d]
-               [--box-mm a0,b0,a1,b1] [--samples N|NxM] [--mesh-lines N]
+               [--box-mm a0,b0,a1,b1] [--samples N|NxM] [--mesh-lines N] [--ions]
                [--height potential|energy] [--relief F] [--height-mm-per-v X | --height-mm-per-ev X]
                [--at-us t] [--cycle-mean] [--view iso|side|front|top | --camera az,el]
                [--width-px N] [--height-px N] [--out <file.png>] [--csv <file>] [--no-scale] [--dry-run] [--json]
@@ -467,6 +467,7 @@ public static partial class Program
                          refused for a field with no drive, which has no cycle to average
           --camera       the angles to look from, in degrees: a turn about the vertical and a tilt
                          (-90 is straight down); iso is -35,-32
+          --ions         fly the model's ions and draw them running over the surface
           --no-scale     leave the vertical scale off the picture (it is also left off, and
                          reported absent, in --view top and where a small picture has no room)
           --csv          also write the sampled values, one row per node
@@ -611,7 +612,8 @@ public static partial class Program
             options.Has("dry-run"),
             scale: !options.Has("no-scale"),
             csvPath: options.PathValue(PathOption.Csv),
-            camera: camera);
+            camera: camera,
+            ions: options.Has("ions"));
 
         if (options.Has("json"))
         {
@@ -634,6 +636,13 @@ public static partial class Program
         Console.Out.WriteLine(string.Create(
             invariant,
             $"height {outcome.HeightMmPerUnit:G4} mm per {outcome.Unit} ({outcome.UnitsPerMm:G4} {outcome.Unit} per drawn mm); values {outcome.Lowest:G6} to {outcome.Highest:G6} {outcome.Unit}{when}"));
+
+        if (outcome.IonsDrawn is { } ions)
+        {
+            Console.Out.WriteLine(string.Create(
+                invariant,
+                $"{(ions == outcome.IonsFlown ? $"{ions}" : $"{ions} of {outcome.IonsFlown}")} ion{(outcome.IonsFlown == 1 ? string.Empty : "s")} drawn over it{(outcome.IonsOffPlaneMm is > 0.0 and { } off ? $", up to {off:G4} mm from the plane" : string.Empty)}"));
+        }
 
         if (!outcome.ScaleDrawn && !options.Has("no-scale"))
         {

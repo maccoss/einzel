@@ -44,6 +44,9 @@ public sealed class SurfaceViewModel
     /// <summary>The view, one of <see cref="Views"/>.</summary>
     public string View { get; set; } = "iso";
 
+    /// <summary>Whether the model's ions are drawn running over the surface.</summary>
+    public bool Ions { get; set; } = true;
+
     /// <summary>Where the surface is looked at from, once it has been turned by hand; null for <see cref="View"/>.</summary>
     public SurfaceCamera? Turned { get; private set; }
 
@@ -69,10 +72,10 @@ public sealed class SurfaceViewModel
         Turned = null;
     }
 
-    private SurfaceCamera? _saved;
+    private (SurfaceCamera Camera, bool Ions)? _saved;
 
-    /// <summary>Whether the file last written is of the surface as it is looked at now.</summary>
-    public bool IsSaved => _saved == Camera;
+    /// <summary>Whether the file last written is of the surface as it is looked at now, with its ions or without them.</summary>
+    public bool IsSaved => _saved == (Camera, Ions);
 
     /// <summary>Whether the view shown can be saved: there is a surface, of the model as it is, that its file is not of.</summary>
     /// <param name="held">Whether a surface is on the tab.</param>
@@ -82,7 +85,8 @@ public sealed class SurfaceViewModel
 
     /// <summary>Notes where the picture last written was drawn from.</summary>
     /// <param name="camera">Its angles.</param>
-    public void NoteSaved(SurfaceCamera camera) => _saved = camera;
+    /// <param name="ions">Whether the ions are on it.</param>
+    public void NoteSaved(SurfaceCamera camera, bool ions) => _saved = (camera, ions);
 
     /// <summary>What the tab says of a surface looked at from somewhere its file is not.</summary>
     public string TurnedSaid => Turned is { } turned
@@ -138,8 +142,9 @@ public sealed class SurfaceViewModel
     /// <param name="width">The picture's width, in pixels.</param>
     /// <param name="height">Its height.</param>
     /// <param name="camera">The angles, where the surface was turned by hand; null for <paramref name="view"/>.</param>
+    /// <param name="ions">Whether the ions are drawn on it.</param>
     /// <returns>The line, every number written so that it reads back to the same double.</returns>
-    public static string Command(string modelPath, SurfaceRequest request, string view, int width, int height, SurfaceCamera? camera = null)
+    public static string Command(string modelPath, SurfaceRequest request, string view, int width, int height, SurfaceCamera? camera = null, bool ions = false)
     {
         ArgumentNullException.ThrowIfNull(modelPath);
         ArgumentNullException.ThrowIfNull(request);
@@ -149,6 +154,7 @@ public sealed class SurfaceViewModel
             + (request.OffsetMm is { } offset ? string.Create(CultureInfo.InvariantCulture, $" --offset-mm {offset:R}") : string.Empty)
             + " --height " + (request.Height == SurfaceHeight.Energy ? "energy" : "potential")
             + (request.CycleMean ? " --cycle-mean" : string.Empty)
+            + (ions ? " --ions" : string.Empty)
             + string.Create(CultureInfo.InvariantCulture, $" {(camera is { } from ? "--camera " + from.Spelling : "--view " + view)} --width-px {width} --height-px {height}");
     }
 
@@ -162,7 +168,10 @@ public sealed class SurfaceViewModel
         var line = string.Create(
             CultureInfo.InvariantCulture,
             $"{drawn.Plane} plane at {drawn.NormalAxisOf()} = {drawn.OffsetMm:G6} mm; height is {drawn.Height} in {drawn.Unit}, from {drawn.Lowest:G4} to {drawn.Highest:G4}")
-            + (drawn.CycleMean ? ", averaged over a drive cycle" : drawn.InstantUs is { } at ? string.Create(CultureInfo.InvariantCulture, $", at t = {at:G6} us") : string.Empty);
+            + (drawn.CycleMean ? ", averaged over a drive cycle" : drawn.InstantUs is { } at ? string.Create(CultureInfo.InvariantCulture, $", at t = {at:G6} us") : string.Empty)
+            + (drawn.IonsDrawn is { } ions
+                ? string.Create(CultureInfo.InvariantCulture, $"; {(ions == drawn.IonsFlown ? $"{ions}" : $"{ions} of {drawn.IonsFlown}")} ion{(drawn.IonsFlown == 1 ? string.Empty : "s")} over it")
+                : string.Empty);
 
         if (drawn.Tainted)
         {

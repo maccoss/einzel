@@ -91,7 +91,11 @@ public sealed record RasterLayer(
     bool WritesDepth,
     double DepthBias = 0.0,
     string? Name = null,
-    bool Behind = false);
+    bool Behind = false)
+{
+    /// <summary>The width of the layer's lines, in output pixels; null for the picture's own.</summary>
+    public double? LineWidthPx { get; init; }
+}
 
 /// <summary>A flat polyline drawn over the picture, in output pixels.</summary>
 /// <param name="PointsPx">Consecutive x, y pairs, in pixels from the top left.</param>
@@ -323,7 +327,7 @@ public static class Rasterizer
             foreach (var line in layer.Lines)
             {
                 on.Behind = layer.Behind;
-                on.Polyline(line, layer.Alpha, layer.WritesDepth, lighting.Line, lineWidth * supersample, layer.DepthBias);
+                on.Polyline(line, layer.Alpha, layer.WritesDepth, lighting.Line, (layer.LineWidthPx ?? lineWidth) * supersample, layer.DepthBias);
             }
 
             foreach (var mesh in layer.Meshes)

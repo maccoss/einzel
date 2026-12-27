@@ -151,6 +151,46 @@ public sealed class SurfaceTabTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(second.ModelHash, again.ModelHash);
     }
 
+    /// <summary>
+    /// The ions are drawn unless they are turned off, the file is not of a picture that differs in them, and
+    /// the journaled line draws them too.
+    /// </summary>
+    [Fact]
+    public async Task TheIonsAreOnThePictureAndInTheLine()
+    {
+        Assert.Equal(0, Einzel.Cli.Program.Main(["init", _root]));
+
+        var model = Path.Combine(_root, "models", "lens.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", model, "--from-template", "einzel-lens"]));
+
+        var session = new ShellSession(model, new JournalAuthor("tester", AuthorKind.Human));
+        var tab = new SurfaceViewModel();
+        var (request, _) = tab.Request();
+
+        Assert.True(tab.Ions);
+
+        var (drawn, held) = await session.SurfaceAsync(request!, tab.View, 300, 186, ions: tab.Ions);
+        var line = session.Actions[^1].Command;
+        var first = File.ReadAllBytes(drawn.Artifact);
+
+        Assert.Contains(" --ions ", line, StringComparison.Ordinal);
+        Assert.Contains("1 ion over it", SurfaceViewModel.Said(drawn), StringComparison.Ordinal);
+
+        File.Delete(drawn.Artifact);
+        Assert.Equal(0, Einzel.Cli.Program.Main(["render", "surface", model, "--ions", "--width-px", "300", "--height-px", "186"]));
+        Assert.Equal(first, File.ReadAllBytes(drawn.Artifact));
+
+        tab.NoteSaved(tab.Camera, tab.Ions);
+        tab.Ions = false;
+        Assert.True(tab.CanSave(held: true, dated: false));
+
+        var (without, again) = await session.SurfaceAsync(request!, tab.View, 300, 186, held: held, ions: tab.Ions);
+
+        Assert.Same(held, again);
+        Assert.NotEqual(first, File.ReadAllBytes(without.Artifact));
+        Assert.DoesNotContain("--ions", session.Actions[^1].Command, StringComparison.Ordinal);
+    }
+
     /// <summary>A picture that cannot be written is refused before the plane is asked for, let alone solved.</summary>
     [Fact]
     public async Task ADestinationThatCannotBeWrittenIsRefusedFirst()
@@ -176,7 +216,7 @@ public sealed class SurfaceTabTests(ITestOutputHelper output) : IDisposable
     {
         var tab = new SurfaceViewModel();
 
-        tab.NoteSaved(tab.Camera);
+        tab.NoteSaved(tab.Camera, tab.Ions);
         Assert.False(tab.CanSave(held: true, dated: false));
 
         tab.Drag(20, 0);
@@ -184,7 +224,7 @@ public sealed class SurfaceTabTests(ITestOutputHelper output) : IDisposable
         Assert.False(tab.CanSave(held: true, dated: true));
         Assert.False(tab.CanSave(held: false, dated: false));
 
-        tab.NoteSaved(tab.Camera);
+        tab.NoteSaved(tab.Camera, tab.Ions);
         Assert.False(tab.CanSave(held: true, dated: false));
     }
 
@@ -205,7 +245,7 @@ public sealed class SurfaceTabTests(ITestOutputHelper output) : IDisposable
         var (request, _) = tab.Request();
         var (_, held) = await session.SurfaceAsync(request!, tab.View, 300, 186);
 
-        tab.NoteSaved(tab.Camera);
+        tab.NoteSaved(tab.Camera, tab.Ions);
         tab.Drag(33, -17);
 
         Assert.False(tab.IsSaved);
@@ -233,7 +273,7 @@ public sealed class SurfaceTabTests(ITestOutputHelper output) : IDisposable
     {
         var tab = new SurfaceViewModel { View = "side" };
 
-        tab.NoteSaved(tab.Camera);
+        tab.NoteSaved(tab.Camera, tab.Ions);
         Assert.True(tab.IsSaved);
         Assert.Null(tab.Turned);
 

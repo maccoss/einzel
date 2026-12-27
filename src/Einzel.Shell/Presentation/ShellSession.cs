@@ -907,6 +907,7 @@ public sealed class ShellSession
     /// The surface already taken, or null. Drawn again where the model, every file it reads and the
     /// request are the ones it was taken from; otherwise the field is solved afresh.
     /// </param>
+    /// <param name="ions">Whether to fly the model's ions and draw them running over it.</param>
     /// <returns>
     /// What was drawn, its PNG where the command writes one by default, the project's figures; and the
     /// surface itself, to be drawn from other angles.
@@ -919,18 +920,18 @@ public sealed class ShellSession
     /// background.
     /// </remarks>
     public Task<(SurfaceOutcome Drawn, SurfacePicture Picture)> SurfaceAsync(
-        SurfaceRequest request, string view, int width, int height, SurfaceCamera? camera = null, SurfacePicture? held = null)
+        SurfaceRequest request, string view, int width, int height, SurfaceCamera? camera = null, SurfacePicture? held = null, bool ions = false)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         Journal.Reconcile();
 
-        Record(SurfaceViewModel.Command(Quoted(Journal.ModelPath), request, view, width, height, camera), entry: null);
+        Record(SurfaceViewModel.Command(Quoted(Journal.ModelPath), request, view, width, height, camera, ions), entry: null);
 
         var path = Journal.ModelPath;
 
         return Task.Run(() => SurfaceCommand.Take(
-            path, PlotCommand.ProjectOf(path), request, view, width, height, camera: camera, picture: held));
+            path, PlotCommand.ProjectOf(path), request, view, width, height, camera: camera, picture: held, ions: ions));
     }
 
     /// <summary>What the status line says once a picture is saved.</summary>

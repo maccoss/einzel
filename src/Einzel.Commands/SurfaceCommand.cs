@@ -306,6 +306,21 @@ public sealed record SurfaceOutcome
     /// <summary>The angles it was drawn from as <c>--camera</c> takes them; absent for a named view.</summary>
     public string? Camera { get; init; }
 
+    /// <summary>How many ions were flown to be drawn on the surface; absent where they were not asked for.</summary>
+    public int? IonsFlown { get; init; }
+
+    /// <summary>How many of the model's ions are drawn running over the surface; absent where they were not asked for.</summary>
+    public int? IonsDrawn { get; init; }
+
+    /// <summary>The farthest an ion is from the plane while drawn over it, in millimeters; absent where none is drawn.</summary>
+    public double? IonsOffPlaneMm { get; init; }
+
+    /// <summary>
+    /// The greatest difference found, in <see cref="Unit"/>, between the height an ion is drawn at and what
+    /// the field is where it was, at the instant drawn; absent where that was read nowhere.
+    /// </summary>
+    public double? IonsHeightGap { get; init; }
+
     /// <summary>The plane, as two axis letters.</summary>
     public required string Plane { get; init; }
 
@@ -1457,6 +1472,7 @@ public static class SurfaceCommand
     /// The surface already sampled, for a caller that has one, or null. Used where it is of the
     /// model's text and of <paramref name="request"/>, and otherwise sampled again.
     /// </param>
+    /// <param name="ions">Whether to fly the model's ions and draw them running over the surface.</param>
     /// <returns>What was drawn and where it went.</returns>
     /// <exception cref="EinzelException">The model does not validate, or the request is malformed.</exception>
     /// <exception cref="ArgumentException">The view has no such name.</exception>
@@ -1475,8 +1491,9 @@ public static class SurfaceCommand
         string? modelText = null,
         int? maxParallelism = null,
         SurfaceCamera? camera = null,
-        SurfacePicture? picture = null) =>
-        Take(modelPath, project, request, view, width, height, outputPath, dryRun, scale, csvPath, modelText, maxParallelism, camera, picture).Drawn;
+        SurfacePicture? picture = null,
+        bool ions = false) =>
+        Take(modelPath, project, request, view, width, height, outputPath, dryRun, scale, csvPath, modelText, maxParallelism, camera, picture, ions).Drawn;
 
     /// <summary>Does what <see cref="Execute"/> does, and hands back the surface it drew.</summary>
     /// <returns>
@@ -1502,7 +1519,8 @@ public static class SurfaceCommand
         string? modelText = null,
         int? maxParallelism = null,
         SurfaceCamera? camera = null,
-        SurfacePicture? picture = null)
+        SurfacePicture? picture = null,
+        bool ions = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(project);
@@ -1541,13 +1559,14 @@ public static class SurfaceCommand
         // picture already taken is drawn only where it is of this text and this request.
         var text = modelText ?? File.ReadAllText(absolute);
 
-        if (picture is not null && !picture.IsOf(text, request))
+        if (picture is not null && ((ions && picture.Ions is null) || !picture.IsOf(text, request)))
         {
             picture = null;
         }
 
-        var taken = picture ?? SurfacePicture.Of(absolute, request, text, maxParallelism);
-        var (surface, warnings) = (taken.Surface, taken.Warnings);
+        var taken = picture ?? SurfacePicture.Of(absolute, request, text, maxParallelism, ions);
+        var (surface, warnings) = (taken.Surface, taken.WarningsWith(ions));
+        var over = ions ? taken.Ions : null;
         var hash = taken.ModelHash;
         var (mmPerUnit, low, high) = (taken.MmPerUnit, taken.Low, taken.High);
         var laid = taken.Arrange(angles, width, height, scale);
@@ -1555,7 +1574,7 @@ public static class SurfaceCommand
 
         // Under --dry-run nothing is written, so nothing is drawn: every number in the outcome is
         // settled above, and the raster is what costs.
-        var rgb = dryRun ? null : taken.Draw(laid);
+        var rgb = dryRun ? null : taken.Draw(laid, ions);
 
         var warningJson = warnings.Select(w => new WarningJson
         {
@@ -1602,7 +1621,11 @@ public static class SurfaceCommand
             CycleMean = cycleMean,
             CycleMeanWindowUs = taken.CycleMeanWindowUs,
             Plateaus = surface.Plateaus,
-            Tainted = taken.Tainted,
+            Tainted = SurfacePicture.IsTainted(warnings),
+            IonsFlown = over?.Flown,
+            IonsDrawn = over?.Drawn,
+            IonsOffPlaneMm = over?.OffPlaneMm,
+            IonsHeightGap = over?.HeightGap,
             ScaleDrawn = laid.Overlay is not null,
             ScaleKind = laid.ScaleKind,
             Csv = csv,
@@ -2606,7 +2629,7 @@ public static class SurfaceCommand
             ("Source", $"{model} {outcome.ModelHash}"),
             ("Description", string.Create(
                 invariant,
-                $"einzel render surface: the {outcome.Height} on the {outcome.Plane} plane at {outcome.OffsetMm:G6} mm, {outcome.AcrossAxis} from {outcome.AcrossMm[0]:G6} to {outcome.AcrossMm[1]:G6} mm across and {outcome.DeepAxis} from {outcome.DeepMm[0]:G6} to {outcome.DeepMm[1]:G6} mm deep, {outcome.Samples[0]} by {outcome.Samples[1]} samples, drawn as height {(outcome.Camera is { } from ? $"from --camera {from} (azimuth and elevation in degrees)" : $"in the {outcome.View} view")}; {when}; conductors are flat plateaus at their own potential")),
+                $"einzel render surface: the {outcome.Height} on the {outcome.Plane} plane at {outcome.OffsetMm:G6} mm, {outcome.AcrossAxis} from {outcome.AcrossMm[0]:G6} to {outcome.AcrossMm[1]:G6} mm across and {outcome.DeepAxis} from {outcome.DeepMm[0]:G6} to {outcome.DeepMm[1]:G6} mm deep, {outcome.Samples[0]} by {outcome.Samples[1]} samples, drawn as height {(outcome.Camera is { } from ? $"from --camera {from} (azimuth and elevation in degrees)" : $"in the {outcome.View} view")}; {when}; conductors are flat plateaus at their own potential{(outcome.IonsDrawn is { } ions ? $"; {ions} of the model's ions drawn on the surface under them" : string.Empty)}")),
             ("Scale", string.Create(
                 invariant,
                 $"height {outcome.HeightMmPerUnit:G6} mm per {outcome.Unit} ({outcome.UnitsPerMm:G6} {outcome.Unit} per drawn mm), ground at the plane; drawn values from {outcome.Lowest:G6} to {outcome.Highest:G6} {outcome.Unit}")),

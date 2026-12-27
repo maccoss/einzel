@@ -51,8 +51,10 @@ public sealed class SurfacePicture
         IReadOnlyList<int> meshLines,
         double mmPerUnit,
         double low,
-        double high)
+        double high,
+        SurfaceIons? ions)
     {
+        Ions = ions;
         _modelPath = modelPath;
         _inputs = inputs;
         _request = request;
@@ -76,8 +78,26 @@ public sealed class SurfacePicture
     /// <summary>The content hash of the model it is of (PRJ-3).</summary>
     public string ModelHash { get; }
 
-    /// <summary>Whether a validity violation marks every picture of it with a hatched band.</summary>
-    public bool Tainted => Warnings.Any(w => w.Severity == WarningSeverity.ValidityViolation);
+    /// <summary>Whether a validity violation marks every picture of it with a hatched band, whether its ions are drawn or not.</summary>
+    public bool Tainted => IsTainted(Warnings);
+
+    /// <summary>The model's ions laid on it; null where they were not asked for.</summary>
+    public SurfaceIons? Ions { get; }
+
+    /// <summary>What qualifies a picture of it, with its ions or without them.</summary>
+    internal IReadOnlyList<ValidityWarning> WarningsWith(bool ions)
+    {
+        if (!ions || Ions is not { } over)
+        {
+            return Warnings;
+        }
+
+        // What the field and the flights both say is said once.
+        return [.. Warnings, .. over.Warnings.Where(w => !Warnings.Contains(w))];
+    }
+
+    internal static bool IsTainted(IReadOnlyList<ValidityWarning> warnings) =>
+        warnings.Any(w => w.Severity == WarningSeverity.ValidityViolation);
 
     internal PotentialSurface Surface { get; }
 
@@ -108,9 +128,10 @@ public sealed class SurfacePicture
     /// <param name="request">Where, when and how.</param>
     /// <param name="modelText">The model document, for a caller that has read it; null to read <paramref name="modelPath"/>.</param>
     /// <param name="maxParallelism">Rows sampled at once; null for one per processor.</param>
+    /// <param name="ions">Whether to fly the model's ions, so that they can be drawn on it.</param>
     /// <returns>The surface, to be drawn.</returns>
     /// <exception cref="EinzelException">The model does not validate, or the request is malformed.</exception>
-    public static SurfacePicture Of(string modelPath, SurfaceRequest request, string? modelText = null, int? maxParallelism = null)
+    public static SurfacePicture Of(string modelPath, SurfaceRequest request, string? modelText = null, int? maxParallelism = null, bool ions = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(request);
@@ -147,7 +168,8 @@ public sealed class SurfacePicture
 
         var layers = SurfaceCommand.Compose(surface, mmPerUnit, request.MeshLines, out var meshDrawn);
 
-        return new SurfacePicture(absolute, inputs, request, surface, probe, warnings, layers, meshDrawn, mmPerUnit, low, high);
+        return new SurfacePicture(absolute, inputs, request, surface, probe, warnings, layers, meshDrawn, mmPerUnit, low, high,
+            ions ? SurfaceIons.Over(probe, surface, request, mmPerUnit) : null);
     }
 
     /// <summary>Whether this is the surface a model and a request ask for.</summary>
@@ -193,16 +215,17 @@ public sealed class SurfacePicture
     /// <param name="width">Width in pixels, 16 to 8192.</param>
     /// <param name="height">Height in pixels, 16 to 8192.</param>
     /// <param name="scale">Whether to draw the scale.</param>
+    /// <param name="ions">Whether to draw its ions, where it was taken with them.</param>
     /// <returns>Rows top to bottom, three bytes a pixel: what <c>einzel render surface</c> writes from there.</returns>
     /// <exception cref="ArgumentOutOfRangeException">A size is outside 16 to 8192 pixels.</exception>
-    public byte[] Draw(SurfaceCamera camera, int width, int height, bool scale = true)
+    public byte[] Draw(SurfaceCamera camera, int width, int height, bool scale = true, bool ions = false)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 16);
         ArgumentOutOfRangeException.ThrowIfLessThan(height, 16);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(width, 8192);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(height, 8192);
 
-        return Draw(Arrange((camera.Azimuth, camera.Elevation), width, height, scale));
+        return Draw(Arrange((camera.Azimuth, camera.Elevation), width, height, scale), ions);
     }
 
     /// <summary>Fits the frame and the scale to a view.</summary>
@@ -296,14 +319,22 @@ public sealed class SurfacePicture
     }
 
     /// <summary>Rasterizes a layout, marked where the surface is tainted.</summary>
-    internal byte[] Draw(SurfaceLayout laid)
+    internal byte[] Draw(SurfaceLayout laid, bool ions)
     {
         // Now that the frame is settled: the mesh's bias is a number of pixels, and what a pixel
         // is worth in depth is the projection's to say.
         var bias = SurfaceCommand.MeshDepthBias(laid.Matrix, laid.Width);
 
+        IEnumerable<PictureLayer> layers = _layers.Select(layer => layer.Name == "mesh" ? layer with { DepthBias = bias } : layer);
+
+        if (ions && Ions is { } over)
+        {
+            // Nearer than the mesh lines, which it crosses.
+            layers = layers.Append(over.Layer with { DepthBias = 2.0 * bias });
+        }
+
         var rgb = Rasterizer.Draw(
-            [.. _layers.Select(layer => StillCommand.Raster(layer.Name == "mesh" ? layer with { DepthBias = bias } : layer))],
+            [.. layers.Select(StillCommand.Raster)],
             laid.Matrix,
             new RasterLighting(laid.FromAbove ? static (_, _, _) => 1.0 : SurfaceCommand.Brightness, 1.0),
             ColorRamp.Ground,
@@ -312,7 +343,7 @@ public sealed class SurfacePicture
             lineWidth: 1.2,
             overlay: laid.Overlay);
 
-        if (Tainted)
+        if (IsTainted(WarningsWith(ions)))
         {
             Rasterizer.Hatch(rgb, laid.Width, laid.Height);
         }
