@@ -10737,3 +10737,8 @@ Two findings from Stage 1 that bear on the spec:
   **Two quick strokes from one spot were a double click** (`DoubleClicks`): the toolkit counts presses and not what the mouse did between them. In the viewport the second stroke enlarged the picture 2.5 times.
 
   **No test drew a surface nobody should trust**: leaving the hatched band off one failed nothing. One does now.
+
+- **The ions run over the potential surface**: `einzel render surface --ions`, and an **ions** box on the window's Surface tab. A flight is laid on the triangles the surface is drawn from, at the point of the plane
+  the ion is over. Its height is therefore the surface's and not the ion's, so the ions' own potential is read from the field where they went, and `ionsHeightGap` and `render.ions-off-plane` say how far apart the two are.
+  Distance from the plane is reported and does not decide the warning: an ion 200 mm along a quadrupole's axis meets the potential of the plane it left. An ion over one instant of a driven field is said to be
+  (`render.ions-over-one-instant`). Of more than 100 ions, 100 are drawn. Without `--ions` no ion is flown and the file is byte for byte what it was. `SurfaceIonsTests`.

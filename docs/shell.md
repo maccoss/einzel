@@ -1881,6 +1881,12 @@ again for it, unless the model, a file it reads or what was asked for has change
 (`SurfacePicture.IsOf`). The field itself is not kept: a volume's is hundreds of megabytes. In a live
 window on the einzel lens a drag of 60 steps over 1.9 seconds drew 60 frames.
 
+**The ions run over it** (`--ions` on the command line), unless **ions** is unticked. They are
+flown once, when the surface is drawn, so turning the picture and ticking the box fly nothing again:
+100 ions over a trap's surface still turned at 58 frames in 1.9 seconds. The line under the picture is about the
+picture shown (`SurfacePicture.Shown`), so what qualifies the ions goes when they do. A surface drawn with the box
+unticked holds no flights; ticking it then says they are not flown yet, and Draw or Save view flies them.
+
 ### The window in the words of somebody looking at an instrument
 
 Opened as a newcomer would open it (2026-12-22), the window worked and spoke like a command line.

@@ -63,6 +63,9 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - A **Surface** tab in the window draws the potential on a plane as height above it, the picture
   `einzel render surface` makes, with the plane, offset, height and view chosen in the tab. Drag the
   picture to turn it, and **Save view** writes it as it is turned; on the command line that is `--camera az,el`.
+- The ions run over the potential surface: `einzel render surface --ions`, and an **ions** box on the
+  Surface tab. The picture says so when they fly far enough from its plane, or through a field that changes, that the
+  surface under them is not the one they met.
 - Clicking an electrode marks it in the picture: the others fade and a box goes round it. Under the
   picture, a key says what the colors of the crosses where flights stopped mean, with how many of
   each.

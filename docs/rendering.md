@@ -939,7 +939,7 @@ instants to what 255 colors allow (`AFilmIsItsStillsOneAfterAnother`).
 ```bash
 einzel render surface models/trap.json [--plane xy|xz|yz] [--offset-mm d] [--box-mm a0,b0,a1,b1]
        [--height potential|energy] [--at-us t | --cycle-mean] [--relief F | --height-mm-per-v X]
-       [--samples N] [--mesh-lines N] [--view iso|side|front|top | --camera az,el] [--csv f.csv]
+       [--samples N] [--mesh-lines N] [--ions] [--view iso|side|front|top | --camera az,el] [--csv f.csv]
        [--out f.png] [--json]
 ```
 
@@ -1265,6 +1265,28 @@ and the window already uploads those, so it is a matter of the shell taking per-
 the depth bias and adding a mode; nothing in `src/Einzel.Shell` was touched. Arbitrary planes
 (only the three coordinate planes, at an offset; a cut of the viewport's picture may be tilted). Free
 camera angles (only the named views).
+
+### The ions, running over it
+
+`--ions` flies the model's ions and draws each as a line on the surface: at every point of its flight, the
+place on the surface above the point of the plane it is over. An ion climbing the einzel lens's hill and coming down the
+other side is the picture SIMION users know.
+
+- **The line lies on the surface that is drawn**, not at the potential the ion had. It is laid on the same
+  triangles the surface is made of, so it neither floats over a coarse mesh nor sinks into it.
+- **So its height is the surface's, not the ion's**, and the two differ for an ion that flies beside the plane.
+  How far it flies from the plane is `ionsOffPlaneMm`. The ions' own potential is read from the field where they were, and
+  the most it differs from the height drawn is `ionsHeightGap`; past a twentieth of the drawn range
+  `render.ions-off-plane` says so. Distance alone would not do: an ion that crosses 200 mm of a quadrupole along its
+  axis leaves the xy plane far behind and meets the same potential all the way.
+- **In a driven field the hills move while the ion flies**, and the surface is one instant or the mean.
+  `render.ions-over-one-instant` says so on every such picture.
+- **A line over a conductor's plateau is pale.** The ion passes in front of the metal or behind it, or it ended there.
+- **At most 100 are drawn**, taken evenly by index so that every species of a mixture is among them. Two
+  thousand flights of one beam are a black wedge.
+- A model that computes a density has no flights, and none are drawn (`render.no-trajectories`).
+
+`SurfaceIonsTests`.
 
 ## `render plot` - a graph of what was stored
 

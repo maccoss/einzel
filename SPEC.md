@@ -3894,7 +3894,7 @@ chooser and `--color-ions`, for a model whose several species fly as trajectorie
 view in the window~~ - **done, 2026-12-20**: a **Surface** tab draws it by `render surface` and
 shows the file that command writes, so the journaled line draws it again byte for byte
 (`SurfaceTabTests`). Since 2026-12-26 it turns with the mouse: the plane is sampled once and `SurfacePicture` draws it from
-any angle, which `render surface --camera az,el` spells (`SurfacePictureTests`). The ions are not drawn on it. ~~Picking an electrode
+any angle, which `render surface --camera az,el` spells (`SurfacePictureTests`). The model's ions run over it, 2026-12-26 (`render surface --ions`), with how far they fly from the plane and how much that matters read from the field and said (`SurfaceIonsTests`). ~~Picking an electrode
 for its name and potential~~ - **done, 2026-12-19**: a click gives the name and everything it
 holds (every supply, every phase of a sequence), electrodes can be hidden singly or by the
 stack, and `render still --hide` and its `holdings` are the same two on the command line
