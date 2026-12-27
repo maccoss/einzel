@@ -55,6 +55,10 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["ion add"] = ["{root}/models/lens.json", "--dry-run", "--mz", "600"],
         ["ion rename"] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2", "--name", "heavy"],
         ["ion remove"] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2"],
+        ["parameter add"] = ["{root}/models/lens.json", "--dry-run", "--name", "spare", "--unit", "mm", "--value", "2"],
+        ["parameter tie"] = ["{root}/models/lens.json", "--dry-run", "--name", "gap", "--formula", "boreRadius"],
+        ["parameter free"] = ["{root}/models/tied.json", "--dry-run", "--name", "gap"],
+        ["parameter remove"] = ["{root}/models/tied.json", "--dry-run", "--name", "spare"],
         ["gas flow"] = ["{root}/models/gassy.json", "--dry-run", "--file", "{root}/models/gas.vti"],
         ["gas pressure"] = ["{root}/models/gassy.json", "--dry-run", "--file", "{root}/models/gas.vti", "--unit", "mbar"],
         ["phase list"] = ["{root}/models/front.json"],
@@ -192,6 +196,10 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["ion"] = ("1", null),
         ["file"] = ("{root}/models/gas.vti", null),
         ["unit"] = ("Pa", null),
+        ["value"] = ("2", "2mm"),
+        // A formula that does not read is refused where it is in the model, as one written there by hand is.
+        ["formula"] = ("boreRadius", null),
+        ["about"] = ("a spare length", null),
         ["array"] = ("U", null),
         ["mz"] = ("600", "600Da"),
         ["charge"] = ("2", "2+"),
@@ -252,6 +260,14 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("ion rename", "ion")] = ["{root}/models/mixture.json", "--dry-run", "--name", "heavy"],
         [("ion rename", "name")] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2"],
         [("ion remove", "ion")] = ["{root}/models/mixture.json", "--dry-run"],
+        [("parameter add", "name")] = ["{root}/models/lens.json", "--dry-run", "--unit", "mm", "--value", "2"],
+        [("parameter add", "unit")] = ["{root}/models/lens.json", "--dry-run", "--name", "spare", "--value", "2"],
+        [("parameter add", "value")] = ["{root}/models/lens.json", "--dry-run", "--name", "spare", "--unit", "mm"],
+        [("parameter add", "formula")] = ["{root}/models/lens.json", "--dry-run", "--name", "spare", "--unit", "mm"],
+        [("parameter tie", "name")] = ["{root}/models/lens.json", "--dry-run", "--formula", "boreRadius"],
+        [("parameter tie", "formula")] = ["{root}/models/lens.json", "--dry-run", "--name", "gap"],
+        [("parameter free", "name")] = ["{root}/models/tied.json", "--dry-run"],
+        [("parameter remove", "name")] = ["{root}/models/tied.json", "--dry-run"],
         [("phase add", "duration-us")] = ["{root}/models/front.json", "--dry-run"],
         [("phase set", "phase")] = ["{root}/models/front.json", "--dry-run", "--duration-us", "5"],
         [("phase set", "duration-us")] = ["{root}/models/front.json", "--dry-run", "--phase", "trap"],
@@ -295,6 +311,11 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("electrode add", "name")] = ("made", null),
         [("electrode copy", "by-mm")] = ("0,0.1", "1"),
         [("electrode set", "name")] = ("rodXPlus", null),
+        [("parameter add", "name")] = ("spare", null),
+        [("parameter add", "unit")] = ("mm", "furlong"),
+        [("parameter tie", "name")] = ("gap", null),
+        [("parameter free", "name")] = ("gap", null),
+        [("parameter remove", "name")] = ("spare", null),
     };
 
     private sealed record Case(string Verb, string Kind, string[] Args, string? RefusedAt);
@@ -509,6 +530,10 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "front.json"), "--from-template", "tims-front-end"]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "mixture.json"), "--from-template", "einzel-lens"]));
         Assert.Equal(0, Program.Main(["ion", "add", Path.Combine(_root, "models", "mixture.json"), "--mz", "600"]));
+        var tied = Path.Combine(_root, "models", "tied.json");
+        Assert.Equal(0, Program.Main(["new", tied, "--from-template", "einzel-lens"]));
+        Assert.Equal(0, Program.Main(["parameter", "add", tied, "--name", "spare", "--unit", "mm", "--value", "2"]));
+        Assert.Equal(0, Program.Main(["parameter", "tie", tied, "--name", "gap", "--formula", "boreRadius"]));
 
         // One whose gas has a flow and a pressure from a file already, to take out and to put in again.
         var gassy = Path.Combine(_root, "models", "gassy.json");

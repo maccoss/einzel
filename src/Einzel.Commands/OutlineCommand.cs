@@ -24,6 +24,7 @@ namespace Einzel.Commands;
 /// </param>
 /// <param name="Provenance">Where the number came from.</param>
 /// <param name="Source">The citation or the fitted condition, or null.</param>
+/// <param name="Used">Whether anything in the model is worked out from it or sets it. One that nothing uses may be removed.</param>
 public sealed record ParameterOutline(
     string Name,
     double? Value,
@@ -35,7 +36,8 @@ public sealed record ParameterOutline(
     string? Description,
     bool Editable,
     ParameterProvenance Provenance = ParameterProvenance.Chosen,
-    string? Source = null);
+    string? Source = null,
+    bool Used = true);
 
 /// <summary>A model's declared surface, as something can show it.</summary>
 /// <param name="ModelPath">The model, as an absolute path.</param>
@@ -131,6 +133,8 @@ public static class OutlineCommand
         var surface = document.Parameters
             ?? new Dictionary<string, ParameterDocument>(StringComparer.Ordinal);
 
+        var used = ParameterCommand.InUse(document);
+
         foreach (var (name, declared) in surface)
         {
             parameters.Add(new ParameterOutline(
@@ -150,7 +154,8 @@ public static class OutlineCommand
                 // next resolve.
                 Editable: declared.Expression is null,
                 declared.Provenance ?? ParameterProvenance.Chosen,
-                declared.Source));
+                declared.Source,
+                used.Contains(name)));
         }
 
         return new OutlineOutcome(
@@ -231,8 +236,8 @@ public static class OutlineCommand
                 Path = $"/parameters/{parameter}",
                 Constraint = $"'{parameter}' is derived from '{existing.Expression}', so its "
                     + "value is that expression's",
-                Suggestion = "set one of the parameters the expression is over, or replace "
-                    + "the expression with a value. Editing a derived parameter would edit "
+                Suggestion = "set one of the parameters the expression is over, or have it hold a "
+                    + "number again with 'einzel parameter free'. Editing a derived parameter would edit "
                     + "a consequence, and the two would disagree at the next resolve",
             });
         }

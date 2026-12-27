@@ -123,8 +123,23 @@ public sealed class ParameterRow(ParameterOutline outline)
     /// <summary>The name in words.</summary>
     public string Label { get; private init; } = Words.Of(outline.Name);
 
-    /// <summary>The line under the row: a calculated value's expression, or a free parameter's bounds.</summary>
-    public string Detail => Editable ? (Declared ? Bounds : string.Empty)
+    /// <summary>Whether it is one of the model's own settings that is worked out from others, whose formula may be typed over.</summary>
+    public bool Tied => !Editable && Declared;
+
+    /// <summary>What its box holds: the value, or the formula as somebody would type it.</summary>
+    public string InBox => Tied ? "= " + Shown : Shown;
+
+    /// <summary>Whether nothing in the model uses it, so that it may be taken out.</summary>
+    public bool Removable { get; } = !outline.Used;
+
+    /// <summary>What the button that takes it out does, for a reader that cannot see where it is.</summary>
+    public string Removes => $"Remove {Label}";
+
+    /// <summary>What the box a formula is in holds, for the same reason.</summary>
+    public string Works => $"formula of {Name}";
+
+    /// <summary>The line under the row: its bounds, or what a setting that is not the model's own is calculated from.</summary>
+    public string Detail => Editable || Tied ? (Declared ? Bounds : string.Empty)
         : "= " + Shown + (Declared ? string.Empty : ", under " + Instrument);
 
     /// <summary>What somebody pointing at the row, or typing in it, is told: the name as the document has it, and what it means.</summary>
@@ -383,9 +398,14 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
 
         var typed = text?.Trim() ?? string.Empty;
 
-        if (string.Equals(typed, row.Shown, StringComparison.Ordinal))
+        if (string.Equals(typed, row.InBox, StringComparison.Ordinal))
         {
             return ParameterEdit.Unchanged;
+        }
+
+        if (row.Declared && (typed.StartsWith('=') || row.Tied))
+        {
+            return Work(row, typed) ? ParameterEdit.Applied : ParameterEdit.Refused;
         }
 
         if (!row.Editable)
@@ -402,6 +422,13 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
             return Set($"left {row.Label} out", [(row.Name, ModelSettings.None)]) ? ParameterEdit.Applied : ParameterEdit.Refused;
         }
 
+        if (typed.StartsWith('='))
+        {
+            Status = $"Only the settings under {ParameterRow.Instrument} are worked out by a formula; {row.Label} takes a number";
+
+            return ParameterEdit.Refused;
+        }
+
         if (!double.TryParse(typed, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
         {
             Status = $"'{typed}' is not a number. {row.Name} is in "
@@ -413,6 +440,134 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
 
         return Set(row.Name, value) ? ParameterEdit.Applied : ParameterEdit.Refused;
     }
+
+    /// <summary>What may be typed in a row's box besides a number, said while it is being typed in.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>A phrase with an example of the model's own, or empty.</returns>
+    public string Hint(ParameterRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        return row.Tied ? "Type a number over the formula to set it by hand."
+            : row is { Declared: true, Typed: true } && Parameters.FirstOrDefault(p => p.Declared && p.Editable && p.Unit == row.Unit && p.Name != row.Name) is { } other
+                ? $"Or a formula: = {other.Name} * 2"
+            : string.Empty;
+    }
+
+    /// <summary>The units a setting may be added in: the model's own first, then the common ones.</summary>
+    public IReadOnlyList<string> Units =>
+        [.. Parameters.Where(p => p.Declared && p.Unit.Length > 0).Select(p => p.Unit).Concat(["mm", "V", "us", "MHz", "eV", "K", "mbar", "deg", "1"]).Distinct(StringComparer.Ordinal)];
+
+    /// <summary>Adds a setting to the model.</summary>
+    /// <param name="words">What it is, in a word or a few.</param>
+    /// <param name="typed">Its value, or an equals sign and a formula.</param>
+    /// <param name="unit">Its unit.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Add(string? words, string? typed, string? unit)
+    {
+        var name = ParameterCommand.NameFrom(words ?? string.Empty);
+        var (text, of) = (typed?.Trim() ?? string.Empty, unit ?? "1");
+
+        if (name.Length == 0)
+        {
+            Status = "A setting needs a name, such as tube gap";
+            return false;
+        }
+
+        if (text.StartsWith('='))
+        {
+            return Do(
+                path => ParameterCommand.Add(path, name, of, value: null, formula: text),
+                path => $"einzel parameter add {path} --name {name} --unit \"{of}\" --formula {Formula(text)}",
+                $"Added. {Words.Of(name)} is worked out from the others.");
+        }
+
+        return Number(text, name, of) is { } value && Do(
+            path => ParameterCommand.Add(path, name, of, value),
+            path => string.Create(CultureInfo.InvariantCulture, $"einzel parameter add {path} --name {name} --unit \"{of}\" --value {value:R}"),
+            $"Added. Nothing uses {name} until a formula does: type one in another setting's box, such as = {name} * 2");
+    }
+
+    /// <summary>Takes out a setting nothing uses.</summary>
+    /// <param name="row">The setting.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Remove(ParameterRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        return Do(
+            path => ParameterCommand.Remove(path, row.Name),
+            path => $"einzel parameter remove {path} --name {row.Name}",
+            $"Removed {row.Label}.");
+    }
+
+    // A formula typed in a box, or a number typed over one.
+    private bool Work(ParameterRow row, string typed)
+    {
+        if (typed.StartsWith('='))
+        {
+            if (!Do(
+                path => ParameterCommand.Tie(path, row.Name, typed),
+                path => $"einzel parameter tie {path} --name {row.Name} --formula {Formula(typed)}",
+                $"{row.Label} is now worked out from the others. Type a number over its formula to set it by hand again."))
+            {
+                return false;
+            }
+
+            // Or the row just typed in would be gone from the list.
+            ShowCalculated = true;
+
+            return true;
+        }
+
+        return Number(typed, row.Name, row.Unit) is { } value && Do(
+            path => ParameterCommand.Free(path, row.Name, value),
+            path => string.Create(CultureInfo.InvariantCulture, $"einzel parameter free {path} --name {row.Name} --value {value:R}"),
+            $"{row.Label} is set by hand, and no longer worked out.");
+    }
+
+    private static string Formula(string typed) => $"\"{typed.TrimStart('=').Trim()}\"";
+
+    private double? Number(string typed, string name, string unit)
+    {
+        if (double.TryParse(typed, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+        {
+            return value;
+        }
+
+        Status = $"'{typed}' is not a number. {name} is in {(unit.Length > 0 && unit != "1" ? unit : "no unit")}, so write the magnitude alone, "
+            + "with a point for the decimal, or start with = for a formula";
+
+        return null;
+    }
+
+    private bool Do(Func<string, (string Text, ParameterEditOutcome Outcome)> change, Func<string, string> command, string done)
+    {
+        try
+        {
+            var (text, outcome) = change(_session.Journal.ModelPath);
+
+            if (!outcome.Applied)
+            {
+                Status = Because(outcome.Errors[0]);
+                return false;
+            }
+
+            _session.Edit(outcome.Changed[^1], text, command(ShellSession.Quoted(_session.Journal.ModelPath)));
+        }
+        catch (EinzelException refusal)
+        {
+            Status = Because(refusal.Error);
+            return false;
+        }
+
+        Refresh();
+        Status = Valid ? done : Status;
+
+        return true;
+    }
+
+    private static string Because(EinzelError error) => $"Not done: {error.Constraint}" + (error.Suggestion is { } how ? $" - {how}" : string.Empty);
 
     /// <summary>Commits a word chosen from a row's list.</summary>
     /// <param name="row">The row.</param>

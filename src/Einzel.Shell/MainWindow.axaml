@@ -290,7 +290,7 @@
           <DockPanel Margin="8,0">
             <CheckBox x:Name="ShowCalculated" DockPanel.Dock="Right" Content="show calculated" FontSize="11"
                       MinHeight="24" Padding="4,0,0,0" Foreground="#9A9A9A"
-                      ToolTip.Tip="Also list the values worked out from the settings, which cannot be typed into" />
+                      ToolTip.Tip="Also list the settings worked out from others, with their formulas" />
             <TextBlock x:Name="ParameterCount" FontSize="11" Foreground="#9A9A9A" VerticalAlignment="Center" />
           </DockPanel>
           <!--
@@ -314,6 +314,22 @@
               </Style>
             </ListBox.Styles>
           </ListBox>
+          <!-- A setting of one's own, which formulas in the others may use. -->
+          <StackPanel x:Name="NewSettingPart" Margin="8,2" Spacing="3">
+            <ToggleButton x:Name="NewSettingOpen" Content="+ add a setting" FontSize="11" MinHeight="24" Padding="8,2"
+                          ToolTip.Tip="A length or a voltage of your own, to use in the formulas of others" />
+            <StackPanel x:Name="NewSetting" Spacing="3" IsVisible="False">
+              <TextBox x:Name="NewSettingName" Watermark="name, such as tube gap" AutomationProperties.Name="Name of the new setting"
+                       FontSize="12" MinHeight="24" Padding="6,2" />
+              <Grid ColumnDefinitions="*,80,Auto">
+                <TextBox x:Name="NewSettingValue" Watermark="value or = formula" AutomationProperties.Name="Value of the new setting"
+                         FontSize="12" MinHeight="24" Padding="6,2" />
+                <ComboBox x:Name="NewSettingUnit" Grid.Column="1" AutomationProperties.Name="Unit of the new setting" Margin="4,0"
+                          ToolTip.Tip="Its unit; 1 is a plain number" FontSize="12" MinHeight="24" Padding="6,2" HorizontalAlignment="Stretch" />
+                <Button x:Name="NewSettingAdd" Grid.Column="2" Content="Add setting" FontSize="11" MinHeight="24" Padding="8,2" />
+              </Grid>
+            </StackPanel>
+          </StackPanel>
           <!-- The kinds of ion there are, over the settings of each. One alone has no name and stays. -->
           <StackPanel x:Name="IonKindsPart" Margin="8,2" Spacing="3" IsVisible="False">
             <ItemsControl x:Name="IonKinds">
@@ -446,9 +462,17 @@
                     <TextBlock Grid.Column="2" Text="{Binding UnitShown}" FontSize="12"
                                Foreground="#8A8A8A" Margin="8,0,0,0" VerticalAlignment="Center" />
                   </Grid>
-                  <TextBlock Text="{Binding Detail}" FontSize="10" Foreground="#7E8A96"
-                             TextWrapping="Wrap"
-                             IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <!-- Its formula has a box, and the value it comes to has none: a number typed over the formula unties it. -->
+                  <TextBox Text="{Binding InBox, Mode=OneWay}" IsVisible="{Binding Tied}"
+                           AutomationProperties.Name="{Binding Works}"
+                           FontSize="11" MinHeight="22" Padding="6,1" FontFamily="Consolas,Menlo,monospace" TextWrapping="Wrap" />
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Remove" IsVisible="{Binding Removable}" AutomationProperties.Name="{Binding Removes}"
+                            ToolTip.Tip="Nothing in the model uses this setting" FontSize="10" MinHeight="18" Padding="6,0" />
+                    <TextBlock Text="{Binding Detail}" FontSize="10" Foreground="#7E8A96"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </DockPanel>
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

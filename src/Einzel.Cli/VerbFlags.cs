@@ -215,7 +215,7 @@ public sealed record VerbFlags(
 
     /// <summary>The verbs that have sub-verbs.</summary>
     public static readonly IReadOnlySet<string> Families =
-        new HashSet<string>(StringComparer.Ordinal) { "render", "ext", "agents", "electrode", "phase", "ion", "gas" };
+        new HashSet<string>(StringComparer.Ordinal) { "render", "ext", "agents", "electrode", "phase", "ion", "gas", "parameter" };
 
     /// <summary>
     /// Every verb's flags, keyed by the verb - or, where it has sub-verbs that read different
@@ -247,6 +247,10 @@ public sealed record VerbFlags(
         ["ion add"] = Of(["dry-run"], ["charge", "mz", "name"], 2, required: 2),
         ["ion rename"] = Of(["dry-run"], ["ion", "name"], 2, required: 2),
         ["ion remove"] = Of(["dry-run"], ["ion"], 2, required: 2),
+        ["parameter add"] = Of(["dry-run"], ["about", "formula", "name", "unit", "value"], 2, required: 2),
+        ["parameter tie"] = Of(["dry-run"], ["formula", "name"], 2, required: 2),
+        ["parameter free"] = Of(["dry-run"], ["name", "value"], 2, required: 2),
+        ["parameter remove"] = Of(["dry-run"], ["name"], 2, required: 2),
         ["gas flow"] = Of(["copy", "dry-run", "remove"], ["array", "file"], 2, required: 2),
         ["gas pressure"] = Of(["copy", "dry-run", "remove"], ["array", "file", "unit"], 2, required: 2),
         ["phase list"] = Of([], [], 2, required: 2),

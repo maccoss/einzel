@@ -198,6 +198,7 @@ public static partial class Program
             "electrode" => Electrode(args, options),
             "phase" => Phase(args, options),
             "ion" => Ion(args, options),
+            "parameter" => Parameter(args, options),
             "gas" => GasField(args, options),
             "project" => Project(options),
             "estimate" => Estimate(options),
@@ -908,6 +909,10 @@ public static partial class Program
           ion add <model.json> --mz <Da> [--charge <n>] [--name <name>]
           ion rename <model.json> --ion <ion> --name <name>
           ion remove <model.json> --ion <ion>
+          parameter add <model.json> --name <name> --unit <unit> --value <v> | --formula <formula>
+          parameter tie <model.json> --name <name> --formula <formula>
+          parameter free <model.json> --name <name> [--value <v>]
+          parameter remove <model.json> --name <name>
           gas flow <model.json> --file <flow.vti> [--array <name>] [--copy]
           gas pressure <model.json> --file <pressure.vti> --unit <unit> [--array <name>] [--copy]
           phase list <model.json>       the phases the instrument is operated through
