@@ -181,6 +181,58 @@ public sealed class FieldSettingsTests(ITestOutputHelper output) : IDisposable
         Assert.True(Core.Model.ModelValidator.Validate(varying).IsValid);
     }
 
+    /// <summary>A flow read from a file is the one used, so none is offered to type beside it.</summary>
+    [Fact]
+    public void AFlowReadFromAFileLeavesNoneToType()
+    {
+        var path = Example("drift-tube-diffusion");
+        var document = JsonNode.Parse(File.ReadAllText(path))!;
+        document["transport"]!["gas"]!["velocityField"] = new JsonObject { ["path"] = "jet.vti" };
+
+        Assert.Contains("transport/gas/driftVelocity/x", Settings(path).Keys);
+        Assert.DoesNotContain(ModelSettings.Of(ModelJson.Parse(document.ToJsonString()), null), s => s.Path.Contains("driftVelocity", StringComparison.Ordinal));
+    }
+
+    /// <summary>A number put beside formulas gets a setting of its own, named after what it is of.</summary>
+    [Fact]
+    public void ANumberPutBesideFormulasIsNamedAfterItsField()
+    {
+        var path = Example("drift-tube-diffusion");
+        var given = ModelJson.Parse(File.ReadAllText(path));
+        var tied = ModelJson.Write(given with
+        {
+            Parameters = new Dictionary<string, Core.Model.ParameterDocument>(given.Parameters ?? new Dictionary<string, Core.Model.ParameterDocument>())
+            {
+                ["push"] = new() { Value = 2000, Unit = "V/m" },
+            },
+            Fields = [given.Fields![0] with { Field = new([], "V/m") { Expression = ["push", "0", "0"] } }],
+        });
+
+        var edited = ModelJson.Parse(ModelSettings.With(tied, "fields/0/field/y", "50"));
+
+        Assert.Equal(["push", "fieldY", "0"], edited.Fields![0].Field!.Expression!);
+        Assert.Equal(50.0, edited.Parameters!["fieldY"].Value);
+    }
+
+    /// <summary>
+    /// The lower edge of a half-plane is its axis, which is not somewhere to move it from, and that of a cross-section is a wall like
+    /// the others. A field says which it is where there are several.
+    /// </summary>
+    [Fact]
+    public void ARadiusStartsAtTheAxisAndACrossSectionAnywhere()
+    {
+        var round = Settings(Example("einzel-lens"));
+        Assert.Contains("fields/0/solve/maxY", round.Keys);
+        Assert.DoesNotContain("fields/0/solve/minY", round.Keys);
+        Assert.DoesNotContain(round.Values, s => s.Label.Contains(" of field", StringComparison.Ordinal));
+
+        Assert.Contains("fields/0/solve/minY", Settings(New("template", "quadrupole")).Keys);
+
+        var two = Settings(Example("wien-filter")).Values.Where(s => s.Group == ModelSettings.Field).ToList();
+        Assert.Contains(two, s => s.Label.EndsWith(" of field 1", StringComparison.Ordinal));
+        Assert.Contains(two, s => s.Label.EndsWith(" of field 2", StringComparison.Ordinal));
+    }
+
     /// <summary>
     /// The way into a mirror may be a formula, as every other placement may. It alone was read without the parameters, so a model
     /// that wrote one was told its normal had not three components.
