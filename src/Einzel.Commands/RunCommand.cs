@@ -31,6 +31,10 @@ public sealed record ValidateOutcome
     /// <summary>Every error found, in document order.</summary>
     public required IReadOnlyList<EinzelError> Errors { get; init; }
 
+    /// <summary>The line of the file each of <see cref="Errors"/> is on, in their order; null where the file has no such place.</summary>
+    /// <remarks>A field that is missing is on the line of the block it is missing from.</remarks>
+    public IReadOnlyList<int?> Lines { get; init; } = [];
+
     /// <summary>The exit code this outcome maps to (CLI-3).</summary>
     [JsonIgnore]
     public ExitCode ExitCode => Valid
@@ -2663,6 +2667,7 @@ public static class RunCommand
                 ModelPath = full,
                 ModelHash = hash,
                 Errors = [failure.Error],
+                Lines = ModelText.Lines(text, [failure.Error], failure),
             };
         }
 
@@ -2676,6 +2681,7 @@ public static class RunCommand
             ModelHash = hash,
             SchemaVersion = document.SchemaVersion,
             Errors = validation.Errors,
+            Lines = ModelText.Lines(text, validation.Errors),
         };
     }
 

@@ -785,14 +785,43 @@ public static partial class Program
             return (int)ExitCode.Success;
         }
 
+        if (options.Value("field") is { } field)
+        {
+            if (ModelText.Help(field) is not { } help)
+            {
+                throw new EinzelException(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = "/args/--field",
+                    Constraint = $"the model format has nothing at '{field}'",
+                    Suggestion = "name a place as an error does, with a number for a place in a list: source/cloud or fields/0/solve. 'einzel schema --field /' lists where to begin",
+                });
+            }
+
+            if (options.Has("json"))
+            {
+                return Emit(help);
+            }
+
+            Console.Out.WriteLine($"{help.Path}  {help.Type}");
+            Console.Out.WriteLine(help.Description);
+
+            foreach (var held in help.Fields)
+            {
+                Console.Out.WriteLine($"  {held.Name,-24} {held.Type,-24} {held.Description}");
+            }
+
+            return (int)ExitCode.Success;
+        }
+
         Console.Out.Write(CatalogCommand.Schema());
         return (int)ExitCode.Success;
     }
 
-    private static void WriteError(EinzelError error)
+    private static void WriteError(EinzelError error, int? line = null)
     {
         Console.Error.WriteLine($"  {error.Code}");
-        Console.Error.WriteLine($"    at         {error.Path}");
+        Console.Error.WriteLine($"    at         {error.Path}{(line is { } on ? string.Create(CultureInfo.InvariantCulture, $", line {on}") : string.Empty)}");
         Console.Error.WriteLine($"    constraint {error.Constraint}");
 
         if (error.Observed is not null)
@@ -852,7 +881,9 @@ public static partial class Program
         starting out:
           doctor [dir] [--check-card]   check the installation, and a project if given
                                         (--check-card also tries the graphics card; about a second)
-          schema [--study | --units]    the model format, or the study format, as JSON Schema; or the unit symbols
+          schema [--study | --units | --field <path>]
+                                        the model format, or the study format, as JSON Schema; the unit
+                                        symbols; or what one place in a model may hold
           templates [name]              list device templates, or print one
           examples [name]               list example models, or print one
 
@@ -861,7 +892,7 @@ public static partial class Program
           new <model.json>              create a model from a template or an example
                 --from-template <name> | --from-example <name>
           validate <model.json>         check units, bounds, and regime validity
-          outline <model.json>          the declared parameters, with units and bounds
+          outline <model.json>          its parameters, ions, gas and flight, with units
                 --set <name>=<value>    change one, in its own declared unit
           electrode list <model.json>   the electrodes, where each is and which way it can move
           electrode move <model.json> --name <name> --by-mm x,y[,z]

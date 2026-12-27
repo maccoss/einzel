@@ -265,6 +265,27 @@
                       ToolTip.Tip="Also list the values worked out from the settings, which cannot be typed into" />
             <TextBlock x:Name="ParameterCount" FontSize="11" Foreground="#9A9A9A" VerticalAlignment="Center" />
           </DockPanel>
+          <!--
+            What the author declared to be changed, and then what every model gives: its ions, its gas, its flight.
+            One group at a time, since a trap has forty of the first and a person after the m/z wants none of them.
+          -->
+          <ListBox x:Name="SettingGroups" Background="Transparent" Margin="4,0" Padding="0"
+                   AutomationProperties.Name="Which settings are listed">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem">
+                <Setter Property="Padding" Value="10,4" />
+                <Setter Property="Margin" Value="2,0" />
+                <Setter Property="MinHeight" Value="24" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="CornerRadius" Value="4" />
+              </Style>
+            </ListBox.Styles>
+          </ListBox>
         </StackPanel>
         <Border DockPanel.Dock="Top" Background="#242424" Padding="8,3,8,5">
           <Grid ColumnDefinitions="*,100,60">
@@ -325,12 +346,19 @@
                       without this a person tabbing through the tree hears a list of numbers.
                     -->
                     <TextBox Grid.Column="1" Text="{Binding Shown, Mode=OneWay}"
-                             IsVisible="{Binding Editable}"
+                             IsVisible="{Binding Typed}"
+                             Watermark="{Binding Blank}"
                              AutomationProperties.Name="{Binding Name}"
                              AutomationProperties.HelpText="{Binding Help}"
                              FontSize="12" MinHeight="24" Padding="6,2"
                              HorizontalContentAlignment="Right" VerticalContentAlignment="Center"
                              FontFamily="Consolas,Menlo,monospace" />
+                    <!-- One of a few words is chosen and not typed, so it cannot be misspelled. -->
+                    <ComboBox Grid.Column="1" Grid.ColumnSpan="2" IsVisible="{Binding Chosen}"
+                              ItemsSource="{Binding ChoicesShown}"
+                              SelectedIndex="{Binding ChoiceIndex, Mode=OneWay}"
+                              AutomationProperties.Name="{Binding Label}"
+                              FontSize="12" MinHeight="24" Padding="6,2" HorizontalAlignment="Stretch" />
                     <!-- A calculated value is its expression's, so there is no box to type in. -->
                     <TextBlock Grid.Column="1" Text="{Binding Calculated}" IsVisible="{Binding !Editable}"
                                FontSize="12" Foreground="#9FB0C0" Margin="0,3,7,3"
@@ -1140,6 +1168,59 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </ScrollViewer>
+          </DockPanel>
+        </TabItem>
+
+        <!--
+          The model's document. The settings on the left reach what most people change; this
+          reaches the rest, without a second program or a page of the format open beside it.
+        -->
+        <TabItem x:Name="TextTab" Header="Text">
+          <DockPanel Margin="8,6">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+              <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
+                <Button x:Name="TextKeep" Content="Keep" FontSize="12"
+                        ToolTip.Tip="Make this text the model and draw it again (Ctrl+S). Undo takes it back." />
+                <Button x:Name="TextPutBack" Content="Put back" FontSize="12"
+                        ToolTip.Tip="Drop what was typed and show the model as it is" />
+              </StackPanel>
+              <TextBox x:Name="TextFind" Watermark="find in the text, Enter for the next" FontSize="12"
+                       Margin="8,0,0,0" VerticalAlignment="Center" />
+            </DockPanel>
+
+            <SelectableTextBlock DockPanel.Dock="Top" x:Name="TextStatus" FontSize="12"
+                                 Foreground="#B8B8B8" TextWrapping="Wrap" Margin="0,0,0,4" />
+
+            <ScrollViewer DockPanel.Dock="Top" MaxHeight="120" Margin="0,0,0,6">
+              <ItemsControl x:Name="TextProblems">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="presentation:TextNote">
+                    <DockPanel Margin="0,1,0,3">
+                      <Button DockPanel.Dock="Left" Content="{Binding Where}" FontSize="11" Padding="6,1"
+                              MinHeight="0" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Top"
+                              IsVisible="{Binding Where, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                              ToolTip.Tip="Go to it" />
+                      <SelectableTextBlock Text="{Binding Says}" FontSize="12" Foreground="#F0B0A0" TextWrapping="Wrap" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+
+            <!-- What the format says of the place the cursor is in. -->
+            <Border DockPanel.Dock="Bottom" Background="#202020" Padding="8,6" Margin="0,6,0,0" Height="150">
+              <ScrollViewer>
+                <StackPanel>
+                  <SelectableTextBlock x:Name="TextWhere" FontSize="12" FontWeight="SemiBold" Foreground="#E0E0E0" TextWrapping="Wrap" />
+                  <SelectableTextBlock x:Name="TextMeans" FontSize="12" Foreground="#C8C8C8" TextWrapping="Wrap" Margin="0,2,0,4" />
+                  <ItemsControl x:Name="TextFields" ItemTemplate="{StaticResource Note}" />
+                </StackPanel>
+              </ScrollViewer>
+            </Border>
+
+            <TextBox x:Name="ModelText" AcceptsReturn="True" AcceptsTab="False" TextWrapping="NoWrap"
+                     FontFamily="Consolas,Menlo,monospace" FontSize="12" VerticalContentAlignment="Top"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" />
           </DockPanel>
         </TabItem>
 

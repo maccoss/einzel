@@ -42,6 +42,9 @@ public readonly record struct SettingRange(double Low, double High, double Step)
             reach = reach > 0.0 ? reach : 1.0;
         }
 
+        // From one ion, one more is as far as twice as many goes.
+        reach = row.Whole ? Math.Max(reach, 10.0) : reach;
+
         // Already past a bound, the value is still on its own slider.
         var low = Math.Min(value, Math.Max(value - reach, row.Minimum ?? double.NegativeInfinity));
         var high = Math.Max(value, Math.Min(value + reach, row.Maximum ?? double.PositiveInfinity));
@@ -52,7 +55,7 @@ public readonly record struct SettingRange(double Low, double High, double Step)
         var decade = Math.Pow(10.0, Math.Floor(Math.Log10(rough)));
         var step = (rough / decade) switch { < 1.5 => 1.0, < 3.5 => 2.0, < 7.5 => 5.0, _ => 10.0 } * decade;
 
-        if (row.UnitShown.Length == 0 && value == Math.Round(value) && reach >= 2.0)
+        if (row.Whole || (row.UnitShown.Length == 0 && value == Math.Round(value) && reach >= 2.0))
         {
             step = Math.Max(1.0, step);
         }
@@ -283,7 +286,7 @@ public sealed class SettingTrial
 
         try
         {
-            var text = OutlineCommand.WithParameter(modelPath, name, value);
+            var text = OutlineCommand.With(modelPath, name, value.ToString("R", CultureInfo.InvariantCulture));
 
             if (solve && double.IsFinite(mostGrowth) && HeldSolves.Growth(modelPath, text) is var growth && growth > mostGrowth)
             {

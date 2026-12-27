@@ -340,7 +340,7 @@ public sealed class ShellSession
             case var sets:
                 var assignments = string.Join(
                     " --set ",
-                    sets.Select(s => Quoted(string.Create(CultureInfo.InvariantCulture, $"{s.Name}={s.Value:R}"))));
+                    sets.Select(s => Quoted($"{s.Name}={s.Value}")));
 
                 return $"einzel outline {path} --set {assignments}";
         }

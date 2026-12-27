@@ -7,7 +7,7 @@ using Einzel.Core.Errors;
 
 namespace Einzel.Shell.Presentation;
 
-/// <summary>One parameter, as a row in the model tree.</summary>
+/// <summary>One parameter, or one of the model's other settings, as a row in the model tree.</summary>
 /// <remarks>
 /// <para>
 /// A view of what <see cref="OutlineCommand"/> reported, and nothing more. This holds no
@@ -23,6 +23,58 @@ namespace Einzel.Shell.Presentation;
 /// </remarks>
 public sealed class ParameterRow(ParameterOutline outline)
 {
+    /// <summary>The group a declared parameter is in, which is what the author of the model made to be changed.</summary>
+    public const string Instrument = "Instrument";
+
+    /// <summary>The row of a value the model gives outside its parameters.</summary>
+    /// <param name="setting">What the outline says of it.</param>
+    /// <returns>The row.</returns>
+    public static ParameterRow For(SettingOutline setting)
+    {
+        ArgumentNullException.ThrowIfNull(setting);
+
+        return new ParameterRow(new ParameterOutline(
+            setting.Path, setting.Value, setting.Expression, setting.Unit, setting.ResolvedSi,
+            setting.Minimum, null, setting.Description, setting.Editable))
+        {
+            Label = setting.Label,
+            Group = setting.Group,
+            Whole = setting.Whole,
+            Choices = setting.Choices ?? [],
+            Choice = setting.Choice,
+        };
+    }
+
+    /// <summary>What it is listed with.</summary>
+    public string Group { get; private init; } = Instrument;
+
+    /// <summary>Whether it is one the author made to be changed, rather than a value the model just gives.</summary>
+    public bool Declared => Group == Instrument;
+
+    /// <summary>Whether it counts something.</summary>
+    public bool Whole { get; private init; }
+
+    /// <summary>The words it may hold, as the document writes them; none for a number.</summary>
+    public IReadOnlyList<string> Choices { get; private init; } = [];
+
+    /// <summary>The word it holds.</summary>
+    public string? Choice { get; private init; }
+
+    /// <summary>The words as they are shown.</summary>
+    public IReadOnlyList<string> ChoicesShown => [.. Choices.Select(c => Words.Choice(Name, c))];
+
+    /// <summary>Which of them it holds.</summary>
+    public int ChoiceIndex => Choices.ToList().IndexOf(Choice ?? string.Empty);
+
+    /// <summary>What an empty box means, shown in it.</summary>
+    public string Blank => Words.Blank(Name);
+
+    /// <summary>Whether it is chosen from a list.</summary>
+    public bool Chosen => Choices.Count > 0;
+
+    /// <summary>Whether it is a number typed in a box.</summary>
+    public bool Typed => Editable && !Chosen;
+
     /// <summary>What the parameter is called.</summary>
     public string Name { get; } = outline.Name;
 
@@ -69,10 +121,11 @@ public sealed class ParameterRow(ParameterOutline outline)
     public string UnitShown => Unit == "1" ? string.Empty : Unit;
 
     /// <summary>The name in words.</summary>
-    public string Label { get; } = Words.Of(outline.Name);
+    public string Label { get; private init; } = Words.Of(outline.Name);
 
-    /// <summary>The line under the row: a calculated parameter's expression, or a free one's bounds.</summary>
-    public string Detail => Editable ? Bounds : "= " + Shown;
+    /// <summary>The line under the row: a calculated value's expression, or a free parameter's bounds.</summary>
+    public string Detail => Editable ? (Declared ? Bounds : string.Empty)
+        : "= " + Shown + (Declared ? string.Empty : ", under " + Instrument);
 
     /// <summary>What somebody pointing at the row, or typing in it, is told: the name as the document has it, and what it means.</summary>
     public string About => Name + (Description.Length > 0 ? " - " + Description : string.Empty);
@@ -169,6 +222,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
     private string _status = string.Empty;
     private string _search = string.Empty;
     private bool _showCalculated;
+    private string _group = ParameterRow.Instrument;
     private bool _valid;
 
     /// <summary>Opens the tree over a session.</summary>
@@ -181,6 +235,12 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         _session = session;
 
         Refresh();
+
+        // A model whose author declared nothing to change opens on what it does give, not on an empty list.
+        if (Parameters.FirstOrDefault() is { Declared: false } first)
+        {
+            Group = first.Group;
+        }
     }
 
     /// <inheritdoc/>
@@ -219,15 +279,30 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>The groups there are, in the order they are offered: what the author made to be changed first.</summary>
+    public IReadOnlyList<string> Groups => [.. Parameters.Select(p => p.Group).Prepend(ParameterRow.Instrument).Distinct()];
+
+    /// <summary>Which group is listed. A search looks through them all.</summary>
+    public string Group
+    {
+        get => _group;
+        set
+        {
+            _group = value ?? ParameterRow.Instrument;
+            List();
+        }
+    }
+
     /// <summary>How many of the parameters are listed, and which are not.</summary>
     public string ListedText
     {
         get
         {
-            var calculated = Parameters.Count(p => !p.Editable);
+            var group = Parameters.Where(p => p.Group == _group).ToList();
+            var calculated = group.Count(p => !p.Editable);
 
             return string.IsNullOrWhiteSpace(_search)
-                ? $"{Parameters.Count - calculated} settings"
+                ? $"{group.Count - calculated} settings"
                     + (calculated > 0 ? $", {calculated} calculated from them" : string.Empty)
                 : Listed.Count == 0
                     ? $"nothing matches '{_search.Trim()}'"
@@ -318,6 +393,12 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
             return ParameterEdit.Refused;
         }
 
+        // An emptied box takes the value out of the model, for those a model may do without.
+        if (typed.Length == 0 && !row.Declared)
+        {
+            return Set($"left {row.Label} out", [(row.Name, ModelSettings.None)]) ? ParameterEdit.Applied : ParameterEdit.Refused;
+        }
+
         if (!double.TryParse(typed, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
         {
             Status = $"'{typed}' is not a number. {row.Name} is in "
@@ -328,6 +409,54 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         }
 
         return Set(row.Name, value) ? ParameterEdit.Applied : ParameterEdit.Refused;
+    }
+
+    /// <summary>Commits a word chosen from a row's list.</summary>
+    /// <param name="row">The row.</param>
+    /// <param name="index">Which of its <see cref="ParameterRow.Choices"/>.</param>
+    /// <returns>What became of it.</returns>
+    /// <remarks>
+    /// What the choice needs is set with it, as one edit that one undo takes back: a gas chosen with no pressure is a
+    /// model that does not validate, and the window would answer a choice from its own list with an error.
+    /// </remarks>
+    public ParameterEdit Choose(ParameterRow row, int index)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        if (index < 0 || index >= row.Choices.Count || row.Choices[index] == row.Choice)
+        {
+            return ParameterEdit.Unchanged;
+        }
+
+        IReadOnlyList<(string Path, string Value)> with;
+
+        try
+        {
+            with = ModelSettings.ToGoWith(File.ReadAllText(_session.Journal.ModelPath), row.Name, row.Choices[index]);
+        }
+        catch (EinzelException refusal)
+        {
+            Status = refusal.Error.Constraint;
+
+            return ParameterEdit.Refused;
+        }
+
+        if (!Set($"set {row.Label} to {row.ChoicesShown[index]}", [(row.Name, row.Choices[index]), .. with]))
+        {
+            return ParameterEdit.Refused;
+        }
+
+        if (with.Count > 0 && Valid)
+        {
+            var also = with
+                .Select(w => Parameters.FirstOrDefault(p => p.Name == w.Path))
+                .OfType<ParameterRow>()
+                .Select(p => $"{p.Label} {p.Shown} {p.UnitShown}".TrimEnd());
+
+            Status = $"To go with it, this also set {string.Join(", ", also)}. Change them to suit.";
+        }
+
+        return ParameterEdit.Applied;
     }
 
     /// <summary>Sets one parameter and re-reads everything.</summary>
@@ -348,13 +477,25 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
     /// </remarks>
     public bool Set(string name, double value)
     {
+        var called = ModelSettings.Is(name) ? Parameters.FirstOrDefault(p => p.Name == name)?.Label ?? name : name;
+
+        return Set(
+            string.Create(CultureInfo.InvariantCulture, $"set {called} to {value:G6}"),
+            [(name, value.ToString("R", CultureInfo.InvariantCulture))]);
+    }
+
+    private bool Set(string described, IReadOnlyList<(string Name, string Value)> values)
+    {
         try
         {
-            var edited = OutlineCommand.WithParameter(_session.Journal.ModelPath, name, value);
+            string? edited = null;
 
-            _session.Edit(
-                string.Create(CultureInfo.InvariantCulture, $"set {name} to {value:G6}"),
-                edited);
+            foreach (var (name, value) in values)
+            {
+                edited = OutlineCommand.With(_session.Journal.ModelPath, name, value, edited);
+            }
+
+            _session.Edit(described, edited!);
         }
         catch (EinzelException refusal)
         {
@@ -409,6 +550,11 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
             Parameters.Add(new ParameterRow(parameter));
         }
 
+        foreach (var setting in outline.Settings)
+        {
+            Parameters.Add(ParameterRow.For(setting));
+        }
+
         List();
 
         RefreshHistory();
@@ -455,7 +601,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         // By name first: a description says what a setting is measured against, so the word for
         // one setting is in the descriptions of others.
         foreach (var row in Parameters
-            .Where(p => searching ? p.Matches(_search) : p.Editable || _showCalculated)
+            .Where(p => searching ? p.Matches(_search) : p.Group == _group && (p.Editable || _showCalculated || !p.Declared))
             .OrderBy(p => searching && !p.IsNamed(_search)))
         {
             Listed.Add(row);

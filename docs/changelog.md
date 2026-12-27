@@ -10764,3 +10764,37 @@ Two findings from Stage 1 that bear on the spec:
   rank and one depth, and rounding chose. Each color has a rank of its own now, the rarest on top, and `render.ion-colors-overlap` names the colors it hides. The model the colors were first looked at with starts each species in a
   place of its own, so it could not show this. In the window, a coloring chosen while the next surface was being solved repainted the picture and left the old key over it, for good if that draw was refused; the key now
   changes with the picture. And of more than 100 kinds of ion the hundred were shared by species alone, so 60 lost, one of each of 60 species, were in neither the picture nor its key. At least one ion of each way of ending is drawn.
+
+- **The ion, the gas and the flight can be set in the window**, which is the first thing a walk through it as somebody with nothing else came to. The pane listed the parameters a model declares, and twenty of the
+  twenty-five templates write the m/z where it is used. `ModelSettings` lists what every model gives - ions, gas, flight - and sets one by where it is in the document: `einzel outline --set ion/massToCharge=800`.
+  A table and not a walk of the document, since which numbers a person experiments with is not in the format.
+
+  **An undo had no spelling where a set had made a block.** `source/cloud/ions=25` in a model with no cloud makes one, and back is the cloud gone, not `ions=1`. `source/cloud=none` says that. Found by a test that sets everything every template lists,
+  asks for the command that makes that edit and the one that takes it back, and compares the documents.
+
+  **Git Bash rewrites an argument that starts with a slash**, so `--set /ion/massToCharge=800` reached the program as `C:/Program Files/Git/ion/massToCharge=800`. The names are printed without it and read either way.
+
+  `ModelSettingsTests`; twelve faults put back, all caught.
+
+- **The model's text is edited in the window**, on a Text tab: a problem has its line, the place under the cursor is explained from the format, and keeping it is one edit to undo. An error names its place by JSON Pointer, which a
+  program follows exactly and a person in three hundred lines does not; `ModelText` turns one into the other, both ways, and `einzel validate` prints the line. Every path in every shipped model is looked for and
+  has to come back as itself, with a letter of two bytes ahead of it and either line end.
+
+  **The reader does not give up a name until its colon is there**, which is when somebody asks what the name is for, so it is read from where the reader stopped. And where it stops at a name it cannot take is some way into the
+  value: "go to it" selected one blank, seen by pressing it in a live window. The path is used wherever the text is JSON at all, and the reader's count only where it is not.
+
+  **A misspelled name was answered with a .NET type** ("could not be mapped to any .NET member contained in type 'Einzel.Core.Model.IonDocument'"), in the window and the command line both. It says there is no 'massToChange' in /ion and
+  asks whether 'massToCharge' was meant, from the type itself.
+
+  `ModelTextTests`, `ModelTextViewModelTests`; nine faults put back, all caught.
+
+  **A review of the settings and the text before they were merged found nine faults**, all fixed, and looking at the fixes in a live window found a tenth. **A `null` where the format has an entry** (`"fields": [null]`) was read, and everything after
+  assumed an entry: the text was written and the window then stopped. `ModelJson` refuses one where it is, for every caller and every list the format has or gets, by looking at what it read and not at a list of names. **A write that failed** left the
+  program, and an undo that failed to write counted the edit as taken back while the file still had it; `SessionJournal` refuses in words and changes nothing. A model with no `source/position`, or fewer than three numbers in it, stopped
+  `--set source/position/z`. Space charge offered `direct` and `pic` for a density, which cannot use them, and not `meanField`, which it can. A comma left over was answered with how to write a quantity.
+
+  **What typing not yet kept needs is more than a question on the way out.** A restart into a new version ended the process without one; `UpdateWorkflow.Holds` asks. Being warned about closing counted as being warned about opening another model. The
+  box's own Ctrl+Z could bring the last model's text into this one. A value half typed in the settings, with Ctrl+S pressed, stayed on the picture with no box to finish it in. And the tenth: a check of the text that ended after
+  the warning wrote over it, so whoever closed the window within a moment of typing was refused and not told why.
+
+  Fifteen faults put back. Two were not caught: one showed that two lines did nothing, and they are gone, and the other has a test now.

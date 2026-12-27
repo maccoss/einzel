@@ -1648,6 +1648,41 @@ The handles were checked there too, on the lens and on a rod of the segmented qu
 **Not done**: a handle for a polygon's corner, a swept shape, a CAD part or a tilted box, turning an electrode, adding one with RF except by copying one that has
 it, and adding a prism, a swept shape or a CAD part from the window.
 
+### The ions, the gas and the flight are settings too
+
+**Above the list of settings are four groups: Instrument, Ions, Gas and Flight.** Instrument is what the author of the model declared to be
+changed, and was all there was. In twenty of the twenty-five shipped instruments that does not include the ion's m/z, so what another
+ion does could not be asked without a text editor. The others are what every model gives (`ModelSettings`): m/z, charge, energy, where the
+ions start, how many and how spread; the gas, its pressure and molecule; how long a flight is followed, whether the ions push on each
+other, and where the detector is. They are tried on the picture, kept, undone and searched for like any other setting, and journaled as `einzel outline --set`.
+
+- **A value that is one of a few words is chosen from a list.** A gas chosen for a model with none comes with nitrogen's mass and cross section and a
+  pressure that kind of collision is for, in the same edit, and the line under the list says so. Alone it would be a model that
+  does not validate. The same goes for ions that push on each other, which have to be several and take up some room. The
+  command line sets only what it is told.
+- **A value worked out from the instrument's settings** is listed with its formula and "under Instrument", where it is changed.
+- **An emptied box** takes a value out of the model where it may do without: a detector with no radius has no edge.
+- A model that declares no parameters opens on Ions, not on an empty list.
+
+**Checked in a live window** on the einzel lens: an m/z tried and kept, 25 ions with a width, a gas chosen and undone, space charge turned on.
+**Not done**: scanning one of these over a range, the several kinds of ion of one model being added or removed, and an imported flow or pressure field.
+
+### The model's text can be edited in the window
+
+**The Text tab is the model's document**, for what the settings do not reach: a polygon's corners, a phase of a sequence, a third species.
+Type in it, and **Keep** (Ctrl+S) makes it the model, redraws it and is one thing to undo; **Put back** drops what was typed. Nothing is written before
+that. Undo and every change made elsewhere in the window are followed in the text (`ModelTextViewModel`).
+
+- **What is wrong is listed with its line** as you rest from typing, and a press on the line goes there. Text that is a model and does not validate can be
+  kept, as a value typed in the settings can. Text that is not a model cannot, since no other part of the window would have anything to show.
+- **The place the cursor is in is explained** under the text: what it is, and what may be written there, from the format itself. `einzel schema --field source/cloud` prints the same.
+- **Typing is not lost by accident.** Closing the window or opening another model with something not kept says so, and does it when asked again. Text begun before a change was
+  made elsewhere says that keeping it replaces the change, and does it when asked again.
+- An edit that `einzel outline --set` can make is journaled as that. Any other is journaled as an edit no command reproduces, as it always was for a change to the file.
+
+**Checked in a live window**: a name misspelled, its line gone to, a refusal, the window's close stopped once, a number typed, kept with Ctrl+S and undone.
+**Not done**: colors for the text, names completed as they are typed, and the picture following the text before it is kept.
+
 ### A setting is tried on the picture before it is kept
 
 **Click a setting's value and change it, and the picture changes with it.** Type a number, step it with

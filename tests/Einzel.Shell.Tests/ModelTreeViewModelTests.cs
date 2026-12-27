@@ -211,7 +211,7 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         output.WriteLine(tree.Status);
 
         Assert.False(tree.Valid);
-        Assert.Equal(4, tree.Parameters.Count);
+        Assert.Equal(4, tree.Parameters.Count(p => p.Declared));
         Assert.Equal("500", Row(tree, "turningDepth").Shown);
         Assert.Contains("turningDepth", tree.Status, StringComparison.Ordinal);
         Assert.True(tree.CanUndo);
@@ -386,21 +386,21 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.StartsWith("#", tree.Commands[^1], StringComparison.Ordinal);
     }
 
-    /// <summary>Undoing an agent's change that nulled a definition is recorded, not thrown.</summary>
+    /// <summary>An agent's change that nulls a definition is turned down, since the tree could not be built from it.</summary>
     [Fact]
-    public void AnUndoOfANulledDefinitionIsRecorded()
+    public void ANulledDefinitionIsRefusedAndTheTreeStands()
     {
         var (session, tree) = Open();
         var agent = new JournalAuthor("agent", AuthorKind.Agent);
         var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(session.Journal.ModelPath))!;
         document["parameters"]!["turningDepth"] = null;
 
-        session.Journal.Apply(agent, "null a definition", document.ToJsonString());
+        var refused = Assert.Throws<Einzel.Core.Errors.EinzelException>(
+            () => session.Journal.Apply(agent, "null a definition", document.ToJsonString()));
 
-        Assert.True(tree.Undo());
-
-        output.WriteLine(tree.Commands[^1]);
-        Assert.StartsWith("#", tree.Commands[^1], StringComparison.Ordinal);
+        Assert.Equal("/parameters/turningDepth", refused.Error.Path);
+        tree.Refresh();
+        Assert.Contains(tree.Parameters, p => p.Name == "turningDepth");
     }
 
     // A free, unused parameter added to the reflectron, under the name given.
@@ -420,10 +420,10 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
 
         Assert.All(tree.Listed, row => Assert.True(row.Editable));
         Assert.Contains(tree.Parameters, row => !row.Editable);
-        Assert.Equal(tree.Parameters.Count(p => p.Editable), tree.Listed.Count);
+        Assert.Equal(tree.Parameters.Count(p => p.Declared && p.Editable), tree.Listed.Count);
 
         tree.ShowCalculated = true;
-        Assert.Equal(tree.Parameters, tree.Listed);
+        Assert.Equal(tree.Parameters.Where(p => p.Declared), tree.Listed);
 
         tree.ShowCalculated = false;
         tree.Search = "gradient";
@@ -499,5 +499,113 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         }
 
         return words;
+    }
+
+    /// <summary>The ion of a model that declares no parameter for it is changed in the window, and journaled as a command.</summary>
+    [Fact]
+    public void TheIonIsChangedLikeAnyOtherSetting()
+    {
+        var (session, tree) = Open();
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "ion/massToCharge"), "800"));
+
+        Assert.Equal(800.0, Row(tree, "ion/massToCharge").Value);
+        Assert.Contains("einzel outline", session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.Contains("ion/massToCharge=800", session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.Contains("m/z", tree.Journal[^1], StringComparison.Ordinal);
+    }
+
+    /// <summary>One group is listed at a time, a search looks through them all, and the count is of what is listed.</summary>
+    [Fact]
+    public void SettingsAreListedAGroupAtATime()
+    {
+        var (_, tree) = Open();
+
+        Assert.Equal(["Instrument", "Ions", "Gas", "Flight"], tree.Groups);
+        Assert.Equal("Instrument", tree.Group);
+        Assert.All(tree.Listed, row => Assert.True(row.Declared));
+
+        tree.Group = "Ions";
+
+        Assert.Equal("m/z", tree.Listed[0].Label);
+        Assert.All(tree.Listed, row => Assert.Equal("Ions", row.Group));
+
+        // What a formula gives is there too, saying where to change it: an ion with no energy listed looks like one that has none.
+        var energy = tree.Listed.Single(row => row.Name == "source/accelerationPotential");
+        Assert.False(energy.Editable);
+        Assert.EndsWith(", under Instrument", energy.Detail, StringComparison.Ordinal);
+
+        tree.Search = "gas";
+
+        Assert.Contains(tree.Listed, row => row.Group == "Gas");
+    }
+
+    /// <summary>A model with no parameters opens on what it does give.</summary>
+    [Fact]
+    public void AModelWithNoParametersOpensOnItsIons()
+    {
+        var path = Path.Combine(_root, "lens.json");
+
+        Directory.CreateDirectory(_root);
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", path, "--from-example", "einzel-lens"]));
+
+        var tree = new ModelTreeViewModel(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+
+        Assert.Equal("Ions", tree.Group);
+        Assert.NotEmpty(tree.Listed);
+    }
+
+    /// <summary>A gas chosen comes with what it needs, says so, and goes with one undo.</summary>
+    [Fact]
+    public void AGasIsChosenWholeAndTakenBackWhole()
+    {
+        var (session, tree) = Open();
+        var before = File.ReadAllText(session.Journal.ModelPath);
+        var gas = Row(tree, "transport/gas/model");
+
+        Assert.True(gas.Chosen);
+        Assert.False(gas.Typed);
+        Assert.Equal(ParameterEdit.Unchanged, tree.Choose(gas, gas.ChoiceIndex));
+        Assert.Equal(ParameterEdit.Unchanged, tree.Choose(gas, -1));
+
+        Assert.Equal(ParameterEdit.Applied, tree.Choose(gas, gas.Choices.ToList().IndexOf("hardSphere")));
+
+        Assert.True(tree.Valid);
+        Assert.Contains("gas pressure 1E-06 mbar", tree.Status, StringComparison.Ordinal);
+        Assert.Contains("transport/gas/model=hardSphere", session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.Contains("transport/gas/crossSection=250", session.Actions[^1].Command, StringComparison.Ordinal);
+
+        Assert.True(tree.Undo());
+        Assert.Equal(before, File.ReadAllText(session.Journal.ModelPath));
+        Assert.DoesNotContain("# entry", session.Actions[^1].Command, StringComparison.Ordinal);
+    }
+
+    /// <summary>An emptied box leaves a value out where a model may, and is refused where it may not.</summary>
+    [Fact]
+    public void AnEmptiedBoxLeavesTheValueOut()
+    {
+        var (_, tree) = Open();
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "source/cloud/population"), "5000"));
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "source/cloud/population"), " "));
+        Assert.Null(Row(tree, "source/cloud/population").Value);
+        Assert.Equal("as flown", Row(tree, "source/cloud/population").Blank);
+
+        Assert.Equal(ParameterEdit.Refused, tree.Commit(Row(tree, "ion/massToCharge"), string.Empty));
+        Assert.Contains("cannot do without", tree.Status, StringComparison.Ordinal);
+
+        // A parameter is never left out: its box emptied is a slip.
+        Assert.Equal(ParameterEdit.Refused, tree.Commit(Row(tree, "turningDepth"), string.Empty));
+    }
+
+    /// <summary>The slider of a count goes by whole ones, and from one ion reaches further than two.</summary>
+    [Fact]
+    public void ACountIsSteppedByWholeOnes()
+    {
+        var (_, tree) = Open();
+        var range = SettingRange.Round(Row(tree, "source/cloud/ions"))!.Value;
+
+        Assert.Equal(1.0, range.Step);
+        Assert.Equal((1.0, 11.0), (range.Low, range.High));
     }
 }

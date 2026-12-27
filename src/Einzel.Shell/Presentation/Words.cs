@@ -50,6 +50,32 @@ public static partial class Words
         return words.Length > 0 ? words : name;
     }
 
+    /// <summary>A word of the format's, as the window offers it.</summary>
+    /// <param name="setting">Which setting it is of, as the outline names it.</param>
+    /// <param name="word">The word as the document writes it.</param>
+    /// <returns>What it means, or the word itself where nothing better is known.</returns>
+    public static string Choice(string setting, string word) => (setting, word) switch
+    {
+        ("transport/gas/model", "none") => "none (vacuum)",
+        ("transport/gas/model", "hardSphere") => "thin, hard spheres",
+        ("transport/gas/model", "langevin") => "denser, Langevin",
+        ("transport/spaceCharge", "none") => "no",
+        ("transport/spaceCharge", "direct") => "yes, every pair",
+        ("transport/spaceCharge", "pic") => "yes, on a grid",
+        ("transport/spaceCharge", "meanField") => "yes",
+        _ => word,
+    };
+
+    /// <summary>What a setting left out of the model means.</summary>
+    /// <param name="setting">Which setting, as the outline names it.</param>
+    /// <returns>A word or two, to stand in its empty box.</returns>
+    public static string Blank(string setting) => setting switch
+    {
+        "source/cloud/population" => "as flown",
+        "detector/radius" => "no edge",
+        _ => "not given",
+    };
+
     /// <summary>The window's heading: which model, and what it has in it.</summary>
     /// <param name="outcome">The scene drawn.</param>
     /// <returns>One line.</returns>

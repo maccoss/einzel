@@ -155,6 +155,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["figure"] = ("flightTime", null),
         ["of"] = ("landing", "spectrum"),
         ["bins"] = ("10", "many"),
+        ["field"] = ("source/cloud", "source/cloudy"),
         ["name"] = ("center", null),
         ["as"] = ("made", null),
         ["by-mm"] = ("0.1,0", "1"),

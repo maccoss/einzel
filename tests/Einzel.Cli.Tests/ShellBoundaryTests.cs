@@ -385,18 +385,19 @@ public sealed class ShellBoundaryTests(ITestOutputHelper output)
             return beside;
         }
 
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
-            directory is not null;
-            directory = directory.Parent)
-        {
-            var candidate = Path.Combine(
-                directory.FullName, "src", project, "bin");
+        // The build made with this one, bin/Release/net10.0 for bin/Release/net10.0. Another configuration's may be days
+        // old, and what it refers to then is nothing about the source as it is.
+        var framework = new DirectoryInfo(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
 
-            if (Directory.Exists(candidate))
+        for (var directory = framework.Parent; directory is not null; directory = directory.Parent)
+        {
+            var bin = Path.Combine(directory.FullName, "src", project, "bin");
+
+            if (Directory.Exists(bin))
             {
-                return Directory
-                    .EnumerateFiles(candidate, assembly + ".dll", SearchOption.AllDirectories)
-                    .FirstOrDefault();
+                var built = Path.Combine(bin, framework.Parent!.Name, framework.Name, assembly + ".dll");
+
+                return File.Exists(built) ? built : null;
             }
         }
 

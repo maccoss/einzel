@@ -14,6 +14,9 @@ public enum Shortcut
 
     /// <summary>Find a setting.</summary>
     Find,
+
+    /// <summary>Keep the text being edited.</summary>
+    Keep,
 }
 
 /// <summary>Which keys the window answers to.</summary>
@@ -40,6 +43,7 @@ public static class Shortcuts
                 'Z' => Shortcut.Undo,
                 'O' => Shortcut.Open,
                 'F' => Shortcut.Find,
+                'S' => Shortcut.Keep,
                 _ => Shortcut.None,
             };
 }
