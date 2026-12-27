@@ -108,6 +108,12 @@ public sealed class ScanMapTests : IDisposable
         Assert.Equal([100.0, 1000.0, 10000.0], map.Against!.Values.Select(v => Math.Round(v, 6)));
         Assert.Equal((12, "V", "logarithmic"), (map.Points.Count, map.Against.Unit, map.Against.Spacing));
 
+        // In the study's own unit, down each row as in the list of values.
+        Write("""  "parameter": "source/accelerationPotential", "from": 1, "to": 4, "unit": "kV", "points": 2 """);
+        Assert.Equal([1.0, 1.0, 1.0, 1.0, 4.0, 4.0, 4.0, 4.0], StudyCommand.Scan(Study, Layout).Points.Select(p => Math.Round(p.Against!.Value, 9)));
+        Assert.Equal(8, EstimateCommand.ForStudy(Study, calibrate: false).Study!.Evaluations);
+        Write("""  "parameter": "source/accelerationPotential", "from": 100, "to": 10000, "unit": "V", "points": 3, "spacing": "logarithmic" """);
+
         // Counted before it is run: every pair, and at each corner of the two ranges.
         var estimate = EstimateCommand.ForStudy(Study, calibrate: false);
         Assert.Contains("a scan of 4 by 3 points", CommandJson.Write(estimate).Replace("\\u0027", "'", StringComparison.Ordinal), StringComparison.Ordinal);
@@ -172,8 +178,21 @@ public sealed class ScanMapTests : IDisposable
         var unread = drawn.At(3.0, 40.0);
         Assert.Null(drawn.Nearest(unread.X, unread.Y));
 
+        // As far beyond the last value as half way to the one before it, by ratio up the axis spaced so.
+        var (_, top) = drawn.At(1.0, 1600.0 / Math.Sqrt(800.0));
+        Assert.Equal(top, cells.Min(c => c.Points.Min(p => p.Y)), 1e-6);
+        var (outer, _) = drawn.At(3.5, 10.0);
+        Assert.Equal(outer, cells.Max(c => c.Points.Max(p => p.X)), 1e-6);
+
+        // The largest is the darkest where it is, at the end of the first row and not of the first column.
+        var darkest = cells.MinBy(c => Light(c.Fill!))!;
+        var most = drawn.At(3.0, 10.0);
+        Assert.InRange(most.X, darkest.Points.Min(p => p.X), darkest.Points.Max(p => p.X));
+        Assert.InRange(most.Y, darkest.Points.Min(p => p.Y), darkest.Points.Max(p => p.Y));
+
         // A cross for the pair that gave nothing and one in the legend, two strokes each.
         Assert.Equal(4, drawn.Shapes.Count(s => s.Layer == "gaps"));
+        Assert.Equal(2, drawn.Shapes.Count(s => s.Layer == "gaps" && Math.Abs(s.Points.Average(p => p.X) - gap.X) < 1e-6 && Math.Abs(s.Points.Average(p => p.Y) - gap.Y) < 1e-6));
 
         // The key says what the color is of, beside the map and inside the drawing.
         Assert.Contains(drawn.Labels, l => l.Text == "flightTime (us)" && l.Anchor == PlotAnchor.End);
@@ -183,6 +202,34 @@ public sealed class ScanMapTests : IDisposable
 
         var table = PlotCommand.Table(plot);
         Assert.Contains("x,y,value\n1,10,5\n2,10,7\n3,10,9\n1,20,6\n2,20,\n", table, StringComparison.Ordinal);
+    }
+
+    /// <summary>Each pair that gave nothing says why for itself, where two in one column have different reasons.</summary>
+    [Fact]
+    public void EachGapSaysItsOwnReason()
+    {
+        var scan = Made() with { Points = [At(1, 10, 5.0), At(2, 10, null) with { Failure = "hit the lens" }, At(1, 20, 6.0), At(2, 20, null)] };
+        var drawn = PlotDrawing.For(PlotCommand.OfScan("made.scan.json", scan), 500, 300, 10);
+        var (low, high) = (drawn.At(2.0, 10.0), drawn.At(2.0, 20.0));
+
+        Assert.EndsWith("hit the lens", drawn.Nearest(low.X, low.Y)!.Text, StringComparison.Ordinal);
+        Assert.EndsWith("lost on rod", drawn.Nearest(high.X, high.Y)!.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>A study changed by hand to vary something else is not written over by asking for the one it was.</summary>
+    [Fact]
+    public void AStudyOfAnotherPairIsLeftAlone()
+    {
+        var model = FreeFlight();
+        StudyCommand.Scan(model, Flight, Layout);
+
+        var written = File.ReadAllText(Study);
+        var changed = written.Replace("\"parameter\": \"source/accelerationPotential\"", "\"parameter\": \"source/position/y\"", StringComparison.Ordinal);
+        Assert.NotEqual(written, changed);
+        File.WriteAllText(Study, changed);
+
+        Assert.Equal(ErrorCodes.IoRefused, Assert.Throws<EinzelException>(() => StudyCommand.Scan(model, Flight, Layout)).Error.Code);
+        Assert.Equal(changed, File.ReadAllText(Study));
     }
 
     /// <summary>A map with nothing in it, and one whose every value is the same, are still drawn.</summary>
