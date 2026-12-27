@@ -1701,6 +1701,16 @@ its m/z is changed below. Where there are several each has its name in a box, wh
 model has one ion again, with no name. Each is `einzel ion` (`docs/cli.md`), journaled as that line and undone like any other; one that would leave the model
 invalid is not made and says why (`IonKindsViewModel`, `IonKindsTests`).
 
+**A setting is worked out from others by typing a formula in its box.** `= bore radius / 2` in the box of the gap has it follow the bore from then on. An equals
+sign is what a spreadsheet takes, and the names are the ones in the list, in words or as the model spells them; while a box is being typed in, the line under the list
+gives an example with a setting of the same unit. The row then has a wide box with its formula, beside what it comes to: another formula replaces it, and a number typed over it
+sets it by hand again. The calculated values a model came with have the same box, since they are settings with formulas and nothing else. **+ add a setting** makes one of
+your own from a name in words, a value and a unit, for the formulas of others to use, and one that nothing uses has a **Remove**. Each is
+`einzel parameter` (`docs/cli.md`), journaled as that line. One that does not work out is not made and says why (`ModelTreeViewModel`).
+
+Tying a setting turns **show calculated** on, or the row just typed in would vanish from the list. The settings under Ions, Gas and Flight take numbers only: they are
+the model's fields and not its parameters, and what one is worked out from is still changed under Instrument or in the Text tab.
+
 **What a flow calculation gave is a button too.** In Gas, over the settings, the flow and the pressure each have **From a file...**, which takes VTK
 ImageData. It is read before the model changes, and the line under it says what it holds: which array, from how much to how much, over which place,
 so a box in millimeters taken for meters is seen. **What the file does not say is asked, and nothing is chosen beforehand**: which array where

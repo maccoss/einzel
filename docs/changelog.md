@@ -10921,3 +10921,14 @@ Two findings from Stage 1 that bear on the spec:
 
   A map drawn part way through has two kinds of empty cell, and only one of them is an answer: a pair that gave nothing is crossed out and says why, and one not come to yet is left blank and says nothing. In the window's
   usual 280 pixels the map was 84 high under its own notes, seen only by looking at it; it is given 420.
+
+- **A setting is tied to others by typing a formula in its box.** `einzel parameter add|tie|free|remove`, and the window's side of it. A parameter held a number or a formula from schema 0.2 on, and which of the two
+  could be changed only in the file.
+
+  **`einzel outline --set` still refuses a calculated parameter**, which the window did too: a number typed over a formula by mistake would untie it without a word. In the window the formula is now what is in the
+  box, so typing over it is not a mistake somebody makes unseen, and the status says it is no longer worked out.
+
+  The grammar has no unit literals, so "half the bore and 3 mm more" cannot be written in one formula. The refusal said "add quantities of the same dimension", which is true and no help to somebody who meant millimeters; it says
+  to add a setting that holds the 3 mm. The engine's refusal of an unknown name listed the parameters it had resolved by then, some of them, as "declared parameters are"; the command lists them all.
+
+  The list says "bore radius" and a formula says `boreRadius`. A formula typed in the window takes either.

@@ -381,6 +381,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _parameters.AddHandler(SelectingItemsControl.SelectionChangedEvent, OnWordChosen, RoutingStrategies.Bubble);
         WireSettings();
         WireIonKinds();
+        WireNewSetting();
         WireGasFiles();
 
         var groups = this.FindControl<ListBox>("SettingGroups")!;
@@ -410,6 +411,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 this.FindControl<TextBlock>("ParameterCount")!.Text = tree.ListedText;
                 ShowIonKinds();
                 ShowGasFiles();
+                ShowNewSetting();
             }
         }
 
@@ -1979,7 +1981,7 @@ public sealed partial class MainWindow : Window, IDisposable
         if (e.Source is TextBox { DataContext: ParameterRow row } box)
         {
             ShowSlider(box);
-            this.FindControl<TextBlock>("SettingHelpText")!.Text = row.About;
+            this.FindControl<TextBlock>("SettingHelpText")!.Text = row.About + (_tree?.Hint(row) is { Length: > 0 } hint ? "\n" + hint : string.Empty);
             this.FindControl<Border>("SettingHelp")!.IsVisible = true;
         }
         else if (e.Source is ComboBox { DataContext: ParameterRow chosen })
@@ -2034,7 +2036,8 @@ public sealed partial class MainWindow : Window, IDisposable
 
         if (e.Key == Key.Enter)
         {
-            Commit(box);
+            // A formula with a slip in it stays to be put right, until the box is left.
+            Commit(box, stay: box.Text?.TrimStart().StartsWith('=') == true);
 
             // An edit taken rebuilds the rows, and the box typed in goes with its row. Focus is
             // let go of rather than left with a box that is no longer there, so the next key -
@@ -2049,7 +2052,7 @@ public sealed partial class MainWindow : Window, IDisposable
         else if (e.Key == Key.Escape && box.DataContext is ParameterRow row)
         {
             // Back to what the model holds, which is what Escape means in every other box.
-            box.Text = row.Shown;
+            box.Text = row.InBox;
             LeaveTrial();
             e.Handled = true;
         }
@@ -2058,7 +2061,7 @@ public sealed partial class MainWindow : Window, IDisposable
             e.Handled = StepValue(box, e.Key == Key.Up ? 1 : -1);
         }
         else if (e.Key == Key.Z && (e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
-            && _undo.IsEnabled && box.DataContext is ParameterRow same && box.Text == same.Shown)
+            && _undo.IsEnabled && box.DataContext is ParameterRow same && box.Text == same.InBox)
         {
             // Nothing typed to take back, so it is the model's: the cursor stays in the box after a slide,
             // and the slide is what there is to undo.
@@ -2098,7 +2101,9 @@ public sealed partial class MainWindow : Window, IDisposable
     /// with nothing saying which is real, is what a model tree exists to prevent.
     /// </para>
     /// </remarks>
-    private void Commit(TextBox box)
+    /// <param name="box">The box.</param>
+    /// <param name="stay">Whether what was typed stays in the box where it is refused.</param>
+    private void Commit(TextBox box, bool stay = false)
     {
         if (_tree is null
             || _gate.Busy
@@ -2108,7 +2113,7 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
-        Committed(_tree.Commit(row, box.Text), () => box.Text = row.Shown);
+        Committed(_tree.Commit(row, box.Text), () => box.Text = stay ? box.Text : row.InBox);
     }
 
     /// <summary>What the window does once the tree has taken a value, or turned it down.</summary>
@@ -2157,6 +2162,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _validation.Text = _tree.Status;
         this.FindControl<TextBlock>("ParameterCount")!.Text = _tree.ListedText;
+        this.FindControl<CheckBox>("ShowCalculated")!.IsChecked = _tree.ShowCalculated;
 
         (_validationBar.Background, _validation.Foreground) = (refused, _tree.Valid) switch
         {
@@ -2168,6 +2174,7 @@ public sealed partial class MainWindow : Window, IDisposable
         FollowText();
         ShowIonKinds();
         ShowGasFiles();
+        ShowNewSetting();
         UpdateControls();
     }
 

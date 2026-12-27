@@ -3970,6 +3970,8 @@ reads the file before the model changes. The unit of a pressure is asked and nev
 **Which transport mode a model uses is chosen in the window, 2026-12-27** (`ModelSettingsTests`), with the gas, the region and the steps a density needs.
 **A scan of two parameters is a map, 2026-12-27** (`ScanMapTests`, `ParameterScanTests`, `ScanPanelTests`): `against` in a study's `scan`, `einzel scan --also`, and a second
 row in the Scan tab. A flight time read at nine pairs of mass and voltage goes as the root of their ratio to 1e-6 us at each.
+**A setting is added, worked out from others, set by hand again and removed in the window, 2026-12-27** (`ParameterCommandTests`, `ModelTreeViewModelTests`), with `einzel parameter`
+underneath. Every calculated value of every shipped device is freed and tied again: freed, no parameter moves by 1e-10 of itself; tied, the document is the one it was.
 
 **R5. Interactive speed.** Every edit re-validates, re-solves, re-extracts and re-flies, where
 basis superposition makes a voltage change a re-weighting. When this was written the smoother and the

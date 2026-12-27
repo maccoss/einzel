@@ -166,22 +166,129 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         }
     }
 
-    /// <summary>A derived parameter is refused, naming what it is derived from.</summary>
+    /// <summary>
+    /// A number typed over a formula has the setting hold it, a formula typed in a box ties that one, and each is a line
+    /// somebody could run that one undo takes back.
+    /// </summary>
     [Fact]
-    public void ADerivedParameterIsRefusedByName()
+    public void AFormulaIsTypedInABoxAndANumberOverIt()
+    {
+        var (session, tree) = Open();
+        var before = File.ReadAllText(session.Journal.ModelPath);
+
+        Assert.True(Row(tree, "gradient").Tied);
+        Assert.Equal("= capPotential / turningDepth", Row(tree, "gradient").InBox);
+        Assert.Equal(ParameterEdit.Unchanged, tree.Commit(Row(tree, "gradient"), "= capPotential / turningDepth"));
+        Assert.Empty(session.Journal.Entries);
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "gradient"), "75000"));
+        Assert.True(Row(tree, "gradient") is { Editable: true, Tied: false, Value: 75000 });
+        Assert.Contains("einzel parameter free ", tree.Commands[^1], StringComparison.Ordinal);
+        Assert.EndsWith("--name gradient --value 75000", tree.Commands[^1], StringComparison.Ordinal);
+
+        Assert.False(tree.ShowCalculated);
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "gradient"), "=capPotential / turningDepth"));
+        Assert.True(Row(tree, "gradient").Tied);
+        Assert.EndsWith("--name gradient --formula \"capPotential / turningDepth\"", tree.Commands[^1], StringComparison.Ordinal);
+
+        // Or the row just typed in would have gone from the list.
+        Assert.True(tree.ShowCalculated);
+        Assert.Contains(tree.Listed, r => r.Name == "gradient");
+
+        tree.Undo();
+        tree.Undo();
+        Assert.Equal(before, File.ReadAllText(session.Journal.ModelPath));
+    }
+
+    /// <summary>What cannot be worked out is refused with the reason, and the model stays as it was.</summary>
+    [Theory]
+    [InlineData("gradient", "= capPotental / turningDepth", "capPotental")]
+    [InlineData("gradient", "= capPotential", "dimension")]
+    [InlineData("gradient", "= ", "a formula is needed")]
+    [InlineData("gradient", "4,5", "not a number")]
+    [InlineData("gradient", "", "not a number")]
+    [InlineData("turningDepth", "= gradient * 2", "")]
+    [InlineData("ion/massToCharge", "= turningDepth", "takes a number")]
+    public void AFormulaThatDoesNotWorkOutIsRefused(string name, string typed, string why)
+    {
+        var (session, tree) = Open();
+        var before = File.ReadAllText(session.Journal.ModelPath);
+
+        Assert.Equal(ParameterEdit.Refused, tree.Commit(Row(tree, name), typed));
+
+        output.WriteLine(tree.Status);
+        Assert.Contains(why, tree.Status, StringComparison.Ordinal);
+        Assert.Empty(session.Journal.Entries);
+        Assert.Equal(before, File.ReadAllText(session.Journal.ModelPath));
+    }
+
+    /// <summary>A setting of one's own is added in words, may be used by the others, and taken out while nothing does.</summary>
+    [Fact]
+    public void ASettingIsAddedUsedAndTakenOut()
     {
         var (session, tree) = Open();
 
-        var gradient = Row(tree, "gradient");
-
-        Assert.False(gradient.Editable);
-        Assert.Equal(ParameterEdit.Refused, tree.Commit(gradient, "5"));
-
-        output.WriteLine(tree.Status);
-
-        Assert.Contains("calculated", tree.Status, StringComparison.Ordinal);
-        Assert.Contains("capPotential / turningDepth", tree.Status, StringComparison.Ordinal);
+        Assert.False(tree.Add(" ", "3", "mm"));
+        Assert.Contains("needs a name", tree.Status, StringComparison.Ordinal);
+        Assert.False(tree.Add("mirror gap", "three", "mm"));
+        Assert.False(tree.Add("2 gaps", "3", "mm"));
         Assert.Empty(session.Journal.Entries);
+
+        Assert.True(tree.Add("mirror gap", "3.5", "mm"));
+        Assert.EndsWith("--name mirrorGap --unit \"mm\" --value 3.5", tree.Commands[^1], StringComparison.Ordinal);
+        Assert.True(Row(tree, "mirrorGap") is { Removable: true, Value: 3.5, Unit: "mm" });
+
+        // The gradient is worked out for the reader, and nothing in this model is worked out from it.
+        Assert.All(tree.Parameters.Where(p => p.Name is not ("mirrorGap" or "gradient")), p => Assert.False(p.Removable));
+        Assert.False(tree.Add("mirror gap", "4", "mm"));
+        Assert.Contains("already", tree.Status, StringComparison.Ordinal);
+
+        Assert.True(tree.Add("twice", "= mirrorGap * 2", "mm"));
+        Assert.EndsWith("--name twice --unit \"mm\" --formula \"mirrorGap * 2\"", tree.Commands[^1], StringComparison.Ordinal);
+        Assert.False(Row(tree, "mirrorGap").Removable);
+        Assert.False(tree.Remove(Row(tree, "mirrorGap")));
+        Assert.Contains("twice is worked out from it", tree.Status, StringComparison.Ordinal);
+
+        Assert.True(tree.Remove(Row(tree, "twice")));
+        Assert.EndsWith("--name twice", tree.Commands[^1], StringComparison.Ordinal);
+        Assert.True(tree.Remove(Row(tree, "mirrorGap")));
+        Assert.DoesNotContain(tree.Parameters, p => p.Name is "mirrorGap" or "twice");
+    }
+
+    /// <summary>A formula takes a setting's name as the list has it, the longer of two that begin alike first.</summary>
+    [Fact]
+    public void AFormulaMayUseTheWordsOfTheList()
+    {
+        var (_, tree) = Open();
+
+        Assert.Equal("turning depth", Row(tree, "turningDepth").Label);
+        Assert.True(tree.Add("turning depth margin", "2", "mm"));
+        Assert.True(tree.Add("whole", "= Turning depth * 2 + turning depth margin", "mm"));
+        Assert.Equal("= turningDepth * 2 + turningDepthMargin", Row(tree, "whole").InBox);
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "whole"), "= turning depth"));
+        Assert.EndsWith("--formula \"turningDepth\"", tree.Commands[^1], StringComparison.Ordinal);
+    }
+
+    /// <summary>What a box takes besides a number is said with a setting of the model's own, in the same unit.</summary>
+    [Fact]
+    public void TheHintNamesASettingThatWouldFit()
+    {
+        var (_, tree) = Open();
+
+        foreach (var row in tree.Parameters.Where(p => p is { Declared: true, Editable: true }))
+        {
+            if (tree.Hint(row) is { Length: > 0 } hint)
+            {
+                var other = Row(tree, hint.Split('=')[1].Split('*')[0].Trim());
+                Assert.Equal(row.Unit, other.Unit);
+                Assert.NotEqual(row.Name, other.Name);
+            }
+        }
+
+        Assert.Contains("over the formula", tree.Hint(Row(tree, "gradient")), StringComparison.Ordinal);
+        Assert.Empty(tree.Hint(Row(tree, "ion/massToCharge")));
+        Assert.Equal(tree.Units.Distinct(), tree.Units);
+        Assert.Contains("1", tree.Units);
     }
 
     /// <summary>

@@ -31,6 +31,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         ["electrode remove"] = ("ElectrodeRemove", []), ["electrode resize"] = ("ElectrodeResize", []),
         ["electrode set"] = ("ElectrodeSet", []),
         ["ion add"] = ("IonAdd", []), ["ion rename"] = ("IonRename", []), ["ion remove"] = ("IonRemove", []),
+        ["parameter add"] = ("ParameterAdd", []), ["parameter tie"] = ("ParameterTie", []), ["parameter free"] = ("ParameterFree", []), ["parameter remove"] = ("ParameterRemove", []),
         ["gas flow"] = ("GasFlow", []), ["gas pressure"] = ("GasPressure", []),
         ["phase list"] = ("PhaseList", []), ["phase add"] = ("PhaseAdd", []),
         ["phase set"] = ("PhaseSet", []), ["phase remove"] = ("PhaseRemove", []),
