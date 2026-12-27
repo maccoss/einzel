@@ -137,6 +137,9 @@ public sealed class DescribedStudiesTests : IDisposable
 
         Assert.Equal(("change in flightTime", "ps", 0.0), (plot.X.Label, plot.X.Unit, plot.Upright!.Value));
 
+        // The axis is made to include the instrument built exactly, which is no change at all.
+        Assert.Equal([0.0], plot.X.Reaches);
+
         // A ten thousandth of the depth is a twenty thousandth of the time and a little over: half a nanosecond.
         Assert.InRange(plot.Series[0].X[^1], 300.0, 600.0);
         Assert.InRange(plot.Series[0].X[0], -600.0, -300.0);
