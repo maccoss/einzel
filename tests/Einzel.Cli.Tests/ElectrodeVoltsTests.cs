@@ -135,6 +135,12 @@ public sealed class ElectrodeVoltsTests(ITestOutputHelper output) : IDisposable
         (text, _) = ElectrodeCommand.SetVolts(Write(made), "center", 100.0);
         Assert.Equal(-200.0, Setting(text, "centerPotential"));
 
+        // One the model gives in kilovolts is written in kilovolts.
+        var kilo = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(lens))!;
+        kilo["parameters"]!["centerPotential"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "value": 0.5, "unit": "kV", "description": "the middle" }""");
+        (text, _) = ElectrodeCommand.SetVolts(Write(kilo.ToJsonString()), "center", 700.0);
+        Assert.Equal(0.7, Setting(text, "centerPotential"));
+
         var stopped = File.ReadAllText(lens)
             .Replace("\"expression\": \"centerPotential\"", "\"expression\": \"min(centerPotential, 1.2 * centerPotential - centerPotential / 10)\"", StringComparison.Ordinal);
         (text, _) = ElectrodeCommand.SetVolts(Write(stopped), "center", -110.0);
@@ -168,6 +174,44 @@ public sealed class ElectrodeVoltsTests(ITestOutputHelper output) : IDisposable
         (text, outcome) = ElectrodeCommand.SetVolts(Write(document.ToJsonString()), "ring", null, -7.0, "confine");
         Assert.True(outcome.Applied, string.Join(" ", outcome.Errors));
         Assert.Equal("0 60 at 0.25; 1 -7 at 0", Held(text, _root)["0 ring-3"].Taps);
+    }
+
+    /// <summary>
+    /// A setting that gives each copy of a repeated electrode another potential is not the way to give them all one, though
+    /// they all hold the same as it stands.
+    /// </summary>
+    [Fact]
+    public void ASettingThatMovesTheCopiesApartIsNotUsed()
+    {
+        var guide = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Model("traveling-wave-guide")))!;
+        var ring = guide["fields"]![0]!["solve"]!["electrodes"]![0]!;
+        var index = (string)ring["repeat"]!["index"]!;
+
+        guide["parameters"]!["slope"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "value": 0, "unit": "V", "description": "volts a ring" }""");
+        ring["potential"] = System.Text.Json.Nodes.JsonNode.Parse($$"""{ "expression": "slope * ({{index}} + 1)" }""");
+
+        var (text, outcome) = ElectrodeCommand.SetVolts(Write(guide.ToJsonString()), "ring", 5.0);
+        Assert.True(outcome.Applied, string.Join(" ", outcome.Errors));
+        Assert.Equal(0.0, Setting(text, "slope"));
+        Assert.All(Held(text, _root).Where(h => h.Key.StartsWith("0 ring-", StringComparison.Ordinal)), h => Assert.Equal(5.0, h.Value.Volts, 9));
+    }
+
+    /// <summary>An electrode on one generator twice, at two phases, has no one amplitude to show or to set.</summary>
+    [Fact]
+    public void TwoPhasesOfOneGeneratorAreNotOneAmplitude()
+    {
+        var guide = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Model("traveling-wave-guide")))!;
+        var taps = guide["fields"]![0]!["solve"]!["electrodes"]![0]!["taps"]!.AsArray();
+        var again = taps[0]!.DeepClone();
+        again["phase"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "value": 0.25, "unit": "1" }""");
+        taps.Add(again);
+
+        var path = Write(guide.ToJsonString());
+        var supplies = ElectrodeCommand.List(path).Electrodes[0].Supplies;
+
+        Assert.Null(supplies.Single(s => s.Drive == "wave").Volts);
+        Assert.NotNull(supplies.Single(s => s.Drive == "confine").Volts);
+        Assert.Throws<EinzelException>(() => ElectrodeCommand.SetVolts(path, "ring", null, 5.0, "wave"));
     }
 
     /// <summary>What has no one answer is refused, and says what to do.</summary>
