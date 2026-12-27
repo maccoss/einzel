@@ -142,6 +142,7 @@ public static class WarningWords
         ["results.no-cloud"] = new("The source launches one ion, so there is no peak and no transmission.", "Give the source a cloud of ions."),
         ["results.no-envelope"] = new("Some numbers are left out because they do not apply to this model or its ions."),
         ["spectrum.peak-at-band-edge"] = new("The strongest frequency is at the edge of the range searched, so the true one may be outside it.", "Search a wider range."),
+        ["spectrum.record-cut"] = new("The frequency is of the first part of the flight only, because the record of where the ion was filled up.", "Shorten the flight, or read the frequency as that of its beginning."),
         ["spectrum.short-record"] = new("The ion was followed too briefly to pin down its frequency.", "Hold it for longer."),
 
         // The gas.
@@ -179,6 +180,7 @@ public static class WarningWords
             "Set \"what is followed\" to diffusion, or lower the pressure."),
 
         // A density.
+        ["density.not-compared"] = new("There is no telling how far off the figures read from the density are, so they are left out.", "Use at least eight intervals along each axis of the density grid."),
         ["diffusion.implicit-not-paying"] = new("The faster way of stepping the density turned out slower for this model.", "Set \"density steps\" back to explicit."),
         ["diffusion.implicit-step"] = new("The density was stepped in long steps, which trades a little accuracy for speed."),
         ["diffusion.implicit-unconverged"] = new("Some of the density's long steps were not worked out fully, so ions may be gained or lost.", "Use a smaller gain for the density step."),

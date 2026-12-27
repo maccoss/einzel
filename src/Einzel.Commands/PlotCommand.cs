@@ -608,11 +608,17 @@ public static class PlotCommand
         }
     }
 
+    /// <summary>Why a stored study has nothing to draw, without the path to it, which a page sent elsewhere has no use for.</summary>
+    internal static string WhyNothing(EinzelError error, string storedPath) =>
+        error.Constraint.Replace(AtPath(Path.GetFullPath(storedPath)), string.Empty, StringComparison.Ordinal);
+
+    private static string AtPath(string path) => $"there is nothing to plot at {path}: ";
+
     private static EinzelException Nothing(string path, string why, string suggestion) => new(new EinzelError
     {
         Code = ErrorCodes.IoRefused,
         Path = "/plot",
-        Constraint = $"there is nothing to plot at {path}: {why}",
+        Constraint = AtPath(path) + why,
         Suggestion = suggestion,
     });
 

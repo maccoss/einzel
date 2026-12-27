@@ -710,7 +710,9 @@ The plot of the stored run scrolls with the figures. It was held above them with
 
 **A density's figures are read off the run, and nothing is flown to get them.** The pane used to list focusing coefficients and a turn-around time for a
 drift tube, from an ion flown through a field the run had never flown one in, and to leave out when its ions arrived. The second, coarser run costs about an
-eighth of the first or less, is announced, and is heard by **Stop**.
+eighth of the first or less, is announced, and hears **Stop** as it steps. A radial spread is of the ions still inside, so it is left out once they have all
+left. A grid with four intervals along an axis cannot be made coarser there: its figures are left out and `density.not-compared` says so, where they used to come
+back as exact. What was found of a figure that is left out, such as a peak that came after the ramp, is said among the notes.
 
 **A model of several kinds of ion has each ion's figures under its own name**, "heavy, m/z 2000", and none of the model's: a flight time is of an ion. Flown apart, they are the figures of
 that ion's own model. Where the ions push on each other they are of the packet the run flew, read off that flight and not flown again. Densities are read off the one run they share, with one coarser run for all of them.
@@ -718,7 +720,8 @@ that ion's own model. Where the ions push on each other they are of the packet t
 
 A figure that is not of this model is left out, and `results.no-envelope` names it. A crossing is left out where the ion met the gas, which takes it off
 the plane it was launched in, and is quoted as in a vacuum where it met nothing. A frequency is left out where the
-strongest line is at the end of the band, which is what a drift from one end to the other looks like.
+strongest line is at the end of the band, which is what a drift from one end to the other looks like, and where the ion did not go to and fro at least
+twice along that axis: one crossing a gap, or going half way round a magnet, has a strongest line and no frequency. Nor has one that moved by the last digit of its position.
 
 ## The regime inspector
 

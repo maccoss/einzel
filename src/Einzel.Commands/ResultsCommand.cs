@@ -553,11 +553,18 @@ public static class ResultsCommand
 
         // A run that stepped a density is what its figures are read off, so they are read off
         // this one, and nothing is flown through a gas the run did not fly an ion in.
+        IReadOnlyList<ValidityWarning> unplaced = [];
+
         if (FiguresOfMerit.StepsADensity(model))
         {
             if (FiguresOfMerit.StepsOnlyADensity(model) && run.Densities is { } densities)
             {
-                foreach (var (i, found) in FiguresOfMerit.MeasureDensity(model, densities, telling?.Announce).Index())
+                (var ofEach, unplaced) = FiguresOfMerit.MeasureDensity(model, densities, telling);
+
+                // The second run reports only as often as it is asked to, so a stop can arrive after its last report.
+                HeardStop(stored, stopping);
+
+                foreach (var (i, found) in ofEach.Index())
                 {
                     foreach (var (name, measured) in found)
                     {
@@ -600,10 +607,17 @@ public static class ResultsCommand
         }
 
         // The cloud says of itself what the one ion a flight time is of does not: how a push between ions was worked out, what the
-        // integrator gave up on. Several kinds of ion have theirs among the run's own.
+        // integrator gave up on. Where there are several kinds of ion each has a cloud of its own, and the run carries
+        // none of what those say, so it is gathered here under the name of the ion it is of.
+        var ofTheClouds = run.Ensemble?.Transmission.Warnings
+            ?? run.Flown?.SelectMany(ion => (ion.Ensemble?.Transmission.Warnings ?? [])
+                    .Where(w => run.FlightTime.Warnings.All(said => said.Code != w.Code || !said.Message.EndsWith(w.Message, StringComparison.Ordinal)))
+                    .Select(w => w with { Message = $"species '{ion.Name}': {w.Message}" }))
+            ?? [];
+
         return (
             figures,
-            [.. run.FlightTime.Warnings.Concat(run.Ensemble?.Transmission.Warnings ?? []).DistinctBy(w => (w.Code, w.Message)).Select(Warning)],
+            [.. run.FlightTime.Warnings.Concat(ofTheClouds).DistinctBy(w => (w.Code, w.Message)).Select(Warning), .. unplaced],
             [.. (run.Flown?.Select(ion => ion.Recorded) ?? [run.Recorded]).Select(at => at ?? [])]);
     }
 

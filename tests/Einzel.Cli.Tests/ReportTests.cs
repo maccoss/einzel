@@ -526,7 +526,8 @@ public sealed class ReportTests(ITestOutputHelper output) : IDisposable
             Path.Combine(results, "old.sweep.json"),
             """
             { "studyPath": "s", "modelPath": "m", "figureOfMerit": { "name": "flightTime", "unit": "us", "description": "d", "largerIsBetter": false },
-              "nominal": 1.0, "succeeded": 0, "draws": 4, "sensitivity": [], "artifacts": [] }
+              "nominal": 1.0, "succeeded": 0, "draws": 4, "sensitivity": [], "artifacts": [],
+              "warnings": [ { "code": "DRAWS_FAILED", "message": "none of them gave a value", "severity": 2 } ] }
             """);
 
         File.WriteAllText(Path.Combine(results, "bad.sweep.manifest.json"), manifest);
@@ -544,6 +545,11 @@ public sealed class ReportTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("nothing to draw", nothing.GetProperty("study").GetProperty("says")[0].GetString(), StringComparison.Ordinal);
         Assert.False(nothing.TryGetProperty("unreadable", out _));
 
+
+        // What it warned of is said, and where this machine keeps it is not.
+        Assert.Contains("DRAWS_FAILED", nothing.GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("code").GetString()));
+        Assert.Equal("nothing to draw: it does not say what each draw gave", nothing.GetProperty("study").GetProperty("says")[0].GetString());
+
         foreach (var name in new[] { "bad.sweep", "odd.kind" })
         {
             var broken = Of(name);
@@ -556,7 +562,12 @@ public sealed class ReportTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(0, report.GetProperty("withoutResult").GetInt32());
 
         Assert.Equal(0, Run("report", _root).ExitCode);
-        Assert.Contains("nothing to draw", File.ReadAllText(Path.Combine(_root, "report.html")), StringComparison.Ordinal);
+        var page = File.ReadAllText(Path.Combine(_root, "report.html"));
+        Assert.Contains("nothing to draw", page, StringComparison.Ordinal);
+        Assert.Contains("DRAWS_FAILED", page, StringComparison.Ordinal);
+
+        // Its heading names the project's folder; what went wrong with a file names the file.
+        Assert.DoesNotContain(Path.GetFullPath(results), page, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -546,8 +546,10 @@ public static class ReportCommand
                 when (exception is EinzelException or System.Text.Json.JsonException or NotSupportedException
                     or IOException or UnauthorizedAccessException)
             {
+                // By its place in the project, which is all of the path a page sent elsewhere has a use for.
                 unreadable = $"'{document}' is there and does not read back as what a study found: "
-                    + ((exception as EinzelException)?.Error.Constraint ?? exception.Message);
+                    + ((exception as EinzelException)?.Error.Constraint ?? exception.Message)
+                        .Replace(Path.GetFullPath(Path.Combine(layout.Root, document)), Path.GetFileName(document), StringComparison.Ordinal);
             }
         }
 
@@ -620,9 +622,27 @@ public static class ReportCommand
         catch (EinzelException nothing) when (nothing.Error.Code == ErrorCodes.IoRefused)
         {
             // It reads, and nothing in it can be drawn: no point gave a value, or it is from before each was kept.
-            return (new ReportedStudy(kind, document, [$"nothing to draw: {nothing.Error.Constraint}"]), []);
+            // What it warned of is what a reader needs most then, and is not the graph's to lose (GRD-2).
+            return (
+                new ReportedStudy(kind, document, [$"nothing to draw: {PlotCommand.WhyNothing(nothing.Error, path)}"]),
+                [.. Restored(WarnedOf(kind, File.ReadAllText(path)))]);
         }
     }
+
+    /// <summary>What a study's own document warns of, whether or not anything in it can be drawn.</summary>
+    private static IEnumerable<Io.WarningJson> WarnedOf(string kind, string text) => kind switch
+    {
+        "scan" => PlotCommand.Said(CommandJson.Read<ScanOutcome>(text)?.Warnings ?? []),
+        "search for the best" => CommandJson.Read<OptimizeOutcome>(text) is { } best
+            ? PlotCommand.Said(best.Warnings).Concat(best.Best.Count == 0 ? [] : best.Objective.Warnings)
+            : [],
+        "search for an edge" => CommandJson.Read<BoundaryOutcome>(text) is { } edge
+            ? PlotCommand.Said(edge.Warnings).Concat(edge.Boundary?.Warnings ?? [])
+            : [],
+        _ => CommandJson.Read<SweepOutcome>(text) is { } sweep
+            ? PlotCommand.Said(sweep.Warnings).Concat(sweep.Distribution?.Warnings ?? [])
+            : [],
+    };
 
     /// <summary>Runs that left a checkpoint and no manifest, because they were killed.</summary>
     /// <param name="layout">The project.</param>
