@@ -98,6 +98,68 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
+    /// A second setting makes a scan a map: it fills in pair by pair, every pair is a line, the line journaled makes the
+    /// same one, and it is shown again from what was stored.
+    /// </summary>
+    [Fact]
+    public async Task ASecondSettingMakesAMap()
+    {
+        var session = Open("--from-template", "einzel-lens");
+        var scan = Focus(session);
+
+        Assert.True(scan.CanAddAlso);
+        Assert.True(scan.AddAlso());
+        Assert.False(scan.CanAddAlso);
+
+        var second = scan.Also[0];
+        second.Parameter = second.Offered.Single(p => p.Name == "launchRadius");
+        (second.From, second.To) = ("1", "x");
+        Assert.Null(scan.Request());
+        Assert.Contains("is two numbers of mm", scan.Status, StringComparison.Ordinal);
+
+        second.To = "2";
+        scan.Points = "317";
+        Assert.Null(scan.Request());
+        Assert.Contains("ask for 316 or fewer", scan.Status, StringComparison.Ordinal);
+
+        scan.Points = "3";
+        var seen = new List<(int Read, string Status)>();
+        scan.Changed += (_, _) => seen.Add((scan.Rows.Count, scan.Status));
+        Assert.True(await scan.DoAsync(OneAtATime()), scan.Status);
+        output.WriteLine(scan.Status);
+
+        Assert.Contains(seen, s => s.Status.Contains(" of 9 points", StringComparison.Ordinal));
+        Assert.StartsWith("9 of 9 pairs gave a value", scan.Status, StringComparison.Ordinal);
+        Assert.Equal([1.0, 1.5, 2.0], scan.Plot!.Map!.Y);
+        Assert.Equal(9, scan.Rows.Count);
+        Assert.Empty(scan.Best);
+
+        // The lens's own ray at 500 V crosses where the tutorial's does.
+        Assert.Equal(129.115873, scan.Plot.Map.Values[1]!.Value, 2e-5);
+
+        var line = session.Actions[^1].Command;
+        Assert.Contains(" --also launchRadius=1:2", line, StringComparison.Ordinal);
+        var stored = Assert.Single(session.StoredScans());
+        var before = File.ReadAllText(stored);
+        Assert.Equal(0, Einzel.Cli.Program.Main([.. System.Text.RegularExpressions.Regex.Matches(line["einzel ".Length..], "'[^']*'|\\S+").Select(m => m.Value.Trim('\''))]));
+        Assert.Equal(before, File.ReadAllText(stored));
+
+        // Two more settings are a search's, and a scan says so.
+        scan.Kind = StudyKind.Best;
+        Assert.True(scan.AddAlso());
+        scan.Kind = StudyKind.Scan;
+        Assert.Null(scan.Request());
+        Assert.Contains("two settings at most", scan.Status, StringComparison.Ordinal);
+
+        scan.Also.Clear();
+        Assert.Null(scan.Request()!.Also);
+        var again = new ScanViewModel(session);
+        again.Refresh();
+        again.Show(again.Stored[0]);
+        Assert.Equal(9, again.Rows.Count);
+    }
+
+    /// <summary>
     /// A search fills in the curve, marks the best on it and offers it to the model; the line journaled makes the same
     /// search, and what it stored is shown again with its best value.
     /// </summary>

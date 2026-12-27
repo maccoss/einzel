@@ -122,6 +122,25 @@ public sealed class ColorRampTests(ITestOutputHelper output)
         Assert.Equal(ColorRamp.At(1.0), ColorRamp.At(5.0));
     }
 
+    /// <summary>A map's ramp darkens all the way, and its palest step is seen on white paper.</summary>
+    [Fact]
+    public void AMapsRampDarkensThroughout()
+    {
+        static double Light(double at)
+        {
+            var (r, g, b) = ColorRamp.Depth(at);
+
+            return (0.2126 * r) + (0.7152 * g) + (0.0722 * b);
+        }
+
+        var light = Enumerable.Range(0, 65).Select(i => Light(i / 64.0)).ToList();
+
+        Assert.Equal(light.OrderDescending(), light);
+        Assert.Equal(65, light.Distinct().Count());
+        Assert.True(light[0] < 0.9, $"the least of a map is drawn at {light[0]:F3} on paper of 1");
+        Assert.Equal(light[^1], Light(5.0));
+    }
+
     /// <summary>A bundle of one energy is drawn in a color, not divided by nothing (§16).</summary>
     /// <remarks>
     /// <para>

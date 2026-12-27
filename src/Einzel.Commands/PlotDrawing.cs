@@ -73,6 +73,7 @@ public sealed class PlotDrawing
 
     private readonly PlotOutcome _plot;
     private readonly double _gapY;
+    private readonly (IReadOnlyList<double> X, IReadOnlyList<double> Y) _edges;
     private readonly Scale _x;
     private readonly Scale _y;
     private readonly List<PlotShape> _shapes = [];
@@ -112,31 +113,53 @@ public sealed class PlotDrawing
 
         top = Legend(top, size) + (0.25 * size);
 
+        _edges = plot.Map is { } cells ? (Edges(cells.X, plot.X.Logarithmic), Edges(cells.Y, plot.Y.Logarithmic)) : ([], []);
+
         var (xLow, xHigh) = Range(
-            plot.Series.SelectMany(s => s.X).Concat(plot.Gaps.Select(g => g.X)).Concat(plot.X.Reaches)
+            plot.Series.SelectMany(s => s.X).Concat(plot.Gaps.Select(g => g.X)).Concat(plot.X.Reaches).Concat(_edges.X)
                 .Concat(plot.Upright is { } mark ? [mark.Value] : []),
             plot.X.Logarithmic,
-            plot.Series.Any(s => s.Mark == PlotMark.Bars) ? 0.0 : 0.03);
+            plot.Map is not null || plot.Series.Any(s => s.Mark == PlotMark.Bars) ? 0.0 : 0.03);
 
         // A count or a rate is read by its height, so it stands on zero; a figure of merit is
         // read by how it moves.
-        var fromZero = plot.Series.Any(s => s.Mark == PlotMark.Bars) || plot.Y.Unit.StartsWith("per ", StringComparison.Ordinal);
+        var fromZero = plot.Map is null
+            && (plot.Series.Any(s => s.Mark == PlotMark.Bars) || plot.Y.Unit.StartsWith("per ", StringComparison.Ordinal));
 
-        var values = plot.Series.SelectMany(s => s.Y).OfType<double>()
+        var values = plot.Series.SelectMany(s => s.Y).OfType<double>().Concat(_edges.Y)
             .Concat(plot.Reference is { } across ? [across.Value] : [])
             .Concat(fromZero ? [0.0] : Array.Empty<double>());
 
-        var (yLow, yHigh) = Range(values, plot.Y.Logarithmic, 0.06);
+        var (yLow, yHigh) = Range(values, plot.Y.Logarithmic, plot.Map is null ? 0.06 : 0.0);
         yLow = fromZero ? 0.0 : yLow;
 
         var yTicks = Ticks(yLow, yHigh, plot.Y.Logarithmic, 5);
         var yText = yTicks.Select(t => Tick(t, yTicks, plot.Y.Logarithmic)).ToList();
 
+        // A map's color is measured beside it, by a key as an axis measures a height.
+        var depths = plot.Map?.Values.OfType<double>().ToList() ?? [];
+        var (least, most) = Range(depths, logarithmic: false, 0.0);
+        var keyTicks = depths.Count > 0 ? Ticks(least, most, logarithmic: false, 4) : [];
+        var keyText = keyTicks.Select(t => Tick(t, keyTicks, logarithmic: false)).ToList();
+        var key = depths.Count > 0 ? (2.6 * size) + keyText.Select(t => TextWidth(t, size)).DefaultIfEmpty(0.0).Max() : 0.0;
+
+        if (depths.Count > 0)
+        {
+            var named = plot.Map!.Value.Text;
+
+            Say(named, width - margin, top + size, size, Ink, PlotAnchor.End);
+
+            if (TextWidth(named, size) + TextWidth(plot.Y.Text, size) + (3.0 * margin) > width)
+            {
+                top += 1.3 * size;
+            }
+        }
+
         Say(plot.Y.Text, margin, top + size, size, Ink);
         top += 1.8 * size;
 
         Left = margin + yText.Select(t => TextWidth(t, size)).DefaultIfEmpty(0.0).Max() + (0.5 * size);
-        Right = Math.Max(Left + size, width - (1.6 * size));
+        Right = Math.Max(Left + size, width - (1.6 * size) - key);
         Top = top;
         Bottom = Math.Max(Top + size, height - (2.0 * line) - (0.5 * size));
 
@@ -162,6 +185,16 @@ public sealed class PlotDrawing
 
         Say(plot.X.Text, (Left + Right) / 2.0, Bottom + (2.7 * size), size, Ink, PlotAnchor.Middle);
 
+        if (plot.Map is { } map)
+        {
+            Paint(map, least, most, size);
+        }
+
+        if (depths.Count > 0)
+        {
+            Key(least, most, [.. keyTicks.Zip(keyText)], size);
+        }
+
         if (plot.Reference is { } reference)
         {
             var at = _y.At(reference.Value);
@@ -181,7 +214,15 @@ public sealed class PlotDrawing
 
         foreach (var gap in plot.Gaps)
         {
-            Cross(_x.At(gap.X), _gapY, size);
+            if (gap.Y is { } up)
+            {
+                var (wide, high) = CellAt(gap.X, up);
+                Cross(_x.At(gap.X), _y.At(up), Math.Min(size, Math.Min(wide, high)));
+            }
+            else
+            {
+                Cross(_x.At(gap.X), _gapY, size);
+            }
         }
 
         _shapes.Add(new PlotShape([(Left, Top), (Left, Bottom), (Right, Bottom)], Ink, 0.1 * size));
@@ -257,6 +298,11 @@ public sealed class PlotDrawing
             return null;
         }
 
+        if (_plot.Map is { } map)
+        {
+            return Cell(map, x, y);
+        }
+
         // Which is nearest first, and what it says once: this is asked at every move of the
         // pointer, and a landing pattern may have a hundred thousand places on it.
         var least = double.PositiveInfinity;
@@ -328,6 +374,125 @@ public sealed class PlotDrawing
         }
 
         return bestAt < 0 ? null : Said(bestSeries, bestAt);
+    }
+
+    /// <summary>What a map holds in the cell under the pointer.</summary>
+    private PlotReading? Cell(PlotMap map, double x, double y)
+    {
+        var (i, j) = (Between(_edges.X, _x, x), Between(_edges.Y, _y, y));
+
+        if (i < 0 || j < 0)
+        {
+            return null;
+        }
+
+        var place = $"{Number(map.X[i])}{Unit(_plot.X)}, {Number(map.Y[j])}{Unit(_plot.Y)}";
+
+        var said = map.Values[(j * map.X.Count) + i] is { } value
+            ? Number(value) + Unit(map.Value)
+            : _plot.Gaps.FirstOrDefault(g => g.X == map.X[i] && g.Y == map.Y[j])?.Why;
+
+        // One a scan has not come to yet has nothing to say.
+        return said is null ? null : new PlotReading(_x.At(map.X[i]), _y.At(map.Y[j]), $"{place}: {said}");
+    }
+
+    private static int Between(IReadOnlyList<double> edges, Scale scale, double at)
+    {
+        for (var i = 0; i + 1 < edges.Count; i++)
+        {
+            var (a, b) = (scale.At(edges[i]), scale.At(edges[i + 1]));
+
+            if (at >= Math.Min(a, b) && at <= Math.Max(a, b))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Where the cells round a row of places meet: half way between, and as far beyond each end.</summary>
+    private static List<double> Edges(IReadOnlyList<double> places, bool logarithmic)
+    {
+        // Half way by ratio on an axis spaced by ratio, of negative values as of positive ones.
+        double Half(double a, double b) => logarithmic ? Math.Sign(a) * Math.Sqrt(a * b) : 0.5 * (a + b);
+        double Beyond(double end, double inner) => logarithmic ? end * end / inner : (2.0 * end) - inner;
+
+        if (places.Count < 2)
+        {
+            return [.. places];
+        }
+
+        return
+        [
+            Beyond(places[0], Half(places[0], places[1])),
+            .. places.Zip(places.Skip(1), Half),
+            Beyond(places[^1], Half(places[^1], places[^2])),
+        ];
+    }
+
+    private (double Wide, double High) CellAt(double x, double y)
+    {
+        static double Size(IReadOnlyList<double> edges, Scale scale, double at)
+        {
+            var i = Between(edges, scale, scale.At(at));
+
+            return i < 0 ? 0.0 : Math.Abs(scale.At(edges[i + 1]) - scale.At(edges[i]));
+        }
+
+        return (Size(_edges.X, _x, x), Size(_edges.Y, _y, y));
+    }
+
+    private void Paint(PlotMap map, double least, double most, double size)
+    {
+        for (var k = 0; k < map.Values.Count; k++)
+        {
+            if (map.Values[k] is not { } value)
+            {
+                continue;
+            }
+
+            var (i, j) = (k % map.X.Count, k / map.X.Count);
+            var (left, right) = (_x.At(_edges.X[i]), _x.At(_edges.X[i + 1]));
+            var (low, high) = (_y.At(_edges.Y[j]), _y.At(_edges.Y[j + 1]));
+            var color = Hex((value - least) / (most - least));
+
+            // Stroked in its own color, or the paper shows between one cell and the next.
+            _shapes.Add(new PlotShape([(left, low), (right, low), (right, high), (left, high)], color, 0.05 * size, color, Closed: true, Layer: "data"));
+        }
+    }
+
+    private void Key(double least, double most, IReadOnlyList<(double At, string Text)> ticks, double size)
+    {
+        const int steps = 48;
+
+        var left = Right + (1.0 * size);
+        var right = left + (0.9 * size);
+        var scale = new Scale(least, most, Bottom, Top, Logarithmic: false);
+
+        for (var i = 0; i < steps; i++)
+        {
+            var (low, high) = (Bottom + ((Top - Bottom) * i / steps), Bottom + ((Top - Bottom) * (i + 1) / steps));
+            var color = Hex((i + 0.5) / steps);
+
+            _shapes.Add(new PlotShape([(left, low), (right, low), (right, high), (left, high)], color, 0.05 * size, color, Closed: true, Layer: "key"));
+        }
+
+        foreach (var (at, text) in ticks)
+        {
+            var y = scale.At(at);
+            _shapes.Add(new PlotShape([(right, y), (right + (0.3 * size), y)], Ink, 0.08 * size, Layer: "key"));
+            Say(text, right + (0.5 * size), y + (0.35 * size), size, Ink);
+        }
+    }
+
+    private static string Hex(double fraction)
+    {
+        var (r, g, b) = ColorRamp.Depth(fraction);
+
+        static int Of(double part) => (int)Math.Round(255.0 * part);
+
+        return string.Create(CultureInfo.InvariantCulture, $"#{Of(r):X2}{Of(g):X2}{Of(b):X2}");
     }
 
     private PlotReading Said(int s, int i)

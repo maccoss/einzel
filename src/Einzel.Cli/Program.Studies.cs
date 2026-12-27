@@ -127,8 +127,9 @@ public static partial class Program
         {
             Console.Error.WriteLine("usage: einzel scan <study.json> [--project <dir>] [--dry-run] [--json]");
             Console.Error.WriteLine("       einzel scan <model.json> --parameter <name> --from <x> --to <y> --figure <name>");
-            Console.Error.WriteLine("              [--points N] [--log] [--ions N] [--project <dir>] [--dry-run] [--json]");
+            Console.Error.WriteLine("              [--also <name>=<from>:<to>] [--points N] [--log] [--ions N] [--project <dir>] [--dry-run] [--json]");
             Console.Error.WriteLine("  --from, --to  in the parameter's own declared unit, as 'einzel outline' lists it");
+            Console.Error.WriteLine("  --also        a second parameter: the figure at every pair of the two, --points of each, as a map");
             Console.Error.WriteLine("run 'einzel schema --study' for the shape of a study file");
             return (int)ExitCode.ValidationFailure;
         }
@@ -160,7 +161,7 @@ public static partial class Program
         {
             Console.Out.WriteLine(string.Create(
                 invariant,
-                $"would scan {outcome.Parameter} over {outcome.FigureOfMerit.Name} in "
+                $"would scan {outcome.Parameter}{(outcome.Against is { } and ? " and " + and.Parameter : string.Empty)} over {outcome.FigureOfMerit.Name} in "
                 + $"{outcome.ModelPath}"));
 
             if (request is not null)
@@ -173,7 +174,7 @@ public static partial class Program
 
         Console.Out.WriteLine(string.Create(
             invariant,
-            $"{outcome.Parameter} / {outcome.Unit}      {outcome.FigureOfMerit.Name} / "
+            $"{outcome.Parameter} / {outcome.Unit}      {(outcome.Against is { } second ? $"{second.Parameter} / {second.Unit}      " : string.Empty)}{outcome.FigureOfMerit.Name} / "
             + $"{outcome.FigureOfMerit.Unit}"));
 
         foreach (var point in outcome.Points)
@@ -184,7 +185,9 @@ public static partial class Program
                 ? string.Create(invariant, $"{value,18:G8}")
                 : $"{"-",18}  {Short(point.Failure)}";
 
-            Console.Out.WriteLine(string.Create(invariant, $"{point.Value,14:G8}  {figure}"));
+            var other = point.Against is { } at ? string.Create(invariant, $"{at,14:G8}  ") : string.Empty;
+
+            Console.Out.WriteLine(string.Create(invariant, $"{point.Value,14:G8}  {other}{figure}"));
         }
 
         Console.Out.WriteLine();
@@ -193,7 +196,7 @@ public static partial class Program
         {
             Console.Out.WriteLine(string.Create(
                 invariant,
-                $"nominal {nominal:G8} {outcome.FigureOfMerit.Unit} at the model's own value"));
+                $"nominal {nominal:G8} {outcome.FigureOfMerit.Unit} at the model's own value{(outcome.Against is null ? string.Empty : "s")}"));
         }
 
         if (outcome.Steepest is { } steepest)
@@ -300,6 +303,7 @@ public static partial class Program
 
         if (!TryNumberFlag(options, "from", "a number in the parameter's own unit", out var from)
             || !TryNumberFlag(options, "to", "a number in the parameter's own unit", out var to)
+            || !TryAlso(options, out var also)
             || !TryWholeFlag(options, "points", 11, 2, StudyCommand.MostScanPoints, out var points, "a whole number of points")
             || !TryWholeFlag(options, "ions", 0, 1, 10_000_000, out var ions, "a whole number of ions"))
         {
@@ -319,7 +323,7 @@ public static partial class Program
         ];
 
         // None of it: the file is a study, which says all this for itself.
-        if (!needed.Any(n => n.Given) && !options.Has("points") && !options.Has("ions") && !options.Has("log"))
+        if (!needed.Any(n => n.Given) && !options.Has("points") && !options.Has("ions") && !options.Has("log") && also.Count == 0)
         {
             return true;
         }
@@ -332,8 +336,13 @@ public static partial class Program
             }
         }
 
+        if (also.Count > 1)
+        {
+            return Refuse(options, "also", $"a scan varies two parameters at most, and --also was given {also.Count} times; 'einzel optimize' searches over more.");
+        }
+
         request = new ScanRequest(
-            parameter!, from!.Value, to!.Value, figure!, points, options.Has("log"), ions > 0 ? ions : null);
+            parameter!, from!.Value, to!.Value, figure!, points, options.Has("log"), ions > 0 ? ions : null) { Also = also.Count > 0 ? also[0] : null };
 
         return true;
     }
