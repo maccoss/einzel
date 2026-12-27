@@ -115,6 +115,47 @@ public sealed class SourceCommandTests : IDisposable
         Assert.Equal(3e-3, Compiled(second).SourcePosition.X, 1e-8);
     }
 
+    /// <summary>
+    /// A packet a hair off its heading is not turned for it, one left in place is not turned at all, and another recording chosen for a model that
+    /// starts from one already goes where that one was put.
+    /// </summary>
+    [Fact]
+    public void ATurnIsMadeOnlyWhereItIsNeeded()
+    {
+        var second = Second();
+        Edit(second, root =>
+        {
+            root["source"]!["direction"]!["value"] = new JsonArray(1.0, 1.0, 0.0);
+            root["detector"]!["planePoint"]!["value"] = new JsonArray(100.0, 100.0, 0.0);
+            root["detector"]!["normal"]!["value"] = new JsonArray(-1.0, -1.0, 0.0);
+        });
+        var file = Path.Combine(_root, "results", "hair.crossings.csv");
+
+        // Halfway between two quarter turns, and nearer the one that turns it by a hundredth of a percent.
+        File.WriteAllText(file, Header + "gate,0,1,1,2,10,0,0,20000,-2,0\n");
+        Assert.Null(ModelJson.Parse(SourceCommand.From(second, file).Text).Source!.Recorded!.Rotate);
+
+        Edit(second, root =>
+        {
+            root["source"]!["position"]!["value"] = new JsonArray(1.0, 2.0, 3.0);
+            root["source"]!["direction"]!["value"] = new JsonArray(0.0, 1.0, 0.0);
+        });
+        File.WriteAllText(second, SourceCommand.From(second, file).Text);
+        var placed = ModelJson.Parse(File.ReadAllText(second)).Source!.Recorded!;
+        Assert.NotNull(placed.Rotate);
+        Assert.Equal([1.0, 2.0, 3.0], placed.Position!.Value);
+
+        // Where the second recording's ions head along x, and the model's were turned to head along y.
+        var other = ModelJson.Parse(SourceCommand.From(second, Recording).Text).Source!.Recorded!;
+        Assert.Equal([1.0, 2.0, 3.0], other.Position!.Value);
+        Assert.Equal("../results/first.crossings.csv", other.File);
+        Assert.Equal(("z", 0.5), (other.Rotate!.Single().About, other.Rotate!.Single().HalfTurns!.Value));
+
+        var left = ModelJson.Parse(SourceCommand.From(second, Recording, inPlace: true).Text).Source!.Recorded!;
+        Assert.Null(left.Rotate);
+        Assert.Equal(left.Pivot!.Value, left.Position!.Value);
+    }
+
     /// <summary>What a project has recorded is listed, each way apart and an ion that came through again counted once; a model's own is not.</summary>
     [Fact]
     public void WhatThereIsIsListed()
@@ -190,6 +231,16 @@ public sealed class SourceCommandTests : IDisposable
         Assert.Equal(0.0, (recorded.SourcePosition - described.SourcePosition).Length, 1e-8);
         Assert.Equal(recorded.Cloud.TransverseSpreadM, described.Cloud.TransverseSpreadM, 1e-8);
         Assert.Equal(recorded.AccelerationPotentialSi, described.AccelerationPotentialSi, recorded.AccelerationPotentialSi * 1e-5);
+
+        // Of ions scattered along the way they go and in how fast, those widths too.
+        var stretch = Path.Combine(_root, "results", "long.crossings.csv");
+        File.WriteAllText(stretch, Header + "gate,0,1,1,2,-40,0,0,20000,0,0\ngate,1,1,1,2,-38,0,0,20400,0,0\n");
+        File.WriteAllText(second, SourceCommand.From(second, stretch).Text);
+        var stretched = Compiled(second).Cloud;
+        Assert.True(stretched.LongitudinalSpreadM > 5e-4 && stretched.EnergyFractionSpread > 0.01);
+        File.WriteAllText(second, SourceCommand.Reset(second).Text);
+        Assert.Equal(stretched.LongitudinalSpreadM, Compiled(second).Cloud.LongitudinalSpreadM, 1e-8);
+        Assert.Equal(stretched.EnergyFractionSpread, Compiled(second).Cloud.EnergyFractionSpread, 1e-5);
 
         File.WriteAllText(second, SourceCommand.From(second, Recording).Text);
         File.Delete(Recording);

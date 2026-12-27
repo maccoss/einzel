@@ -737,8 +737,12 @@ internal sealed class GridSizeScan
             case ImplicitArrayCreationExpressionSyntax implicitArray:
                 return implicitArray.Initializer.Expressions.Select(item => Length(item, depth + 1)).Aggregate(new Shown(Extent.Small, "empty"), (a, b) => a.Or(b));
 
+            // Written out with what is in it, with or without brackets after the type.
+            case BaseObjectCreationExpressionSyntax { ArgumentList: null or { Arguments.Count: 0 }, Initializer: { } held } when held.IsKind(SyntaxKind.CollectionInitializerExpression):
+                return held.Expressions.Select(item => Length(item, depth + 1)).Aggregate(new Shown(Extent.Small, "empty"), (a, b) => a.Or(b));
+
             // Made empty, or with room: what it holds is what is put into it, asked at the symbol.
-            case ArrayCreationExpressionSyntax or ObjectCreationExpressionSyntax { ArgumentList.Arguments.Count: 0 } or ImplicitObjectCreationExpressionSyntax { ArgumentList.Arguments.Count: 0 }:
+            case ArrayCreationExpressionSyntax or BaseObjectCreationExpressionSyntax { ArgumentList: null or { Arguments.Count: 0 } }:
                 return new(Extent.Small, "empty");
             case ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax:
                 var arguments = ((BaseObjectCreationExpressionSyntax)collection).ArgumentList!.Arguments;
