@@ -766,7 +766,8 @@ public sealed class ShellSession
         Record(
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"einzel sweep {Quoted(Journal.ModelPath)}{string.Concat(request.Tolerances.Select(t => string.Create(CultureInfo.InvariantCulture, $" --tolerance {t.Parameter}={t.HalfWidth:R}")))} --figure {request.FigureOfMerit} --draws {request.Draws} --seed {request.Seed}")
+                $"einzel sweep {Quoted(Journal.ModelPath)} --figure {request.FigureOfMerit} --draws {request.Draws} --seed {request.Seed}")
+                + string.Concat(request.Tolerances.Select(t => string.Create(CultureInfo.InvariantCulture, $" --tolerance {t.Parameter}={t.HalfWidth:R}")))
                 + (request.Normal ? " --normal" : string.Empty)
                 + (request.Ions is { } ions ? string.Create(CultureInfo.InvariantCulture, $" --ions {ions}") : string.Empty),
             entry: null);
