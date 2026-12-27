@@ -108,9 +108,12 @@ public sealed record CheckRow(string State, string Severity, string Name, string
             ? [failure]
             : test.Assertions.Select(a =>
                 (a.Observed is { } observed
-                    ? string.Create(CultureInfo.InvariantCulture, $"{a.FigureOfMerit} {observed:G8} {a.Unit}, expected {a.Expected:G8}, off by {Percent(a.RelativeError ?? 0.0)} of {Percent(a.Tolerance)} allowed")
-                    : $"{a.FigureOfMerit}: nothing arrived, so there is no value to compare")
-                + string.Concat(a.Warnings.Select(w => ". " + (WarningWords.Of(w.Code)?.Text ?? w.Message))));
+                    ? string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{Words.Of(a.FigureOfMerit)} {Words.WithUnit(observed.ToString("G8", CultureInfo.InvariantCulture), a.Unit)}: {a.Expected:G8} expected, within {Part(a.Tolerance)}")
+                        + (a.Passed || a.RelativeError is not { } off ? string.Empty : $"; it is off by {Part(off)}")
+                    : $"{Words.Of(a.FigureOfMerit)}: nothing arrived, so there is no value to compare")
+                + string.Concat(a.Warnings.Select(w => ". " + WarningWords.Of(w).Text)));
 
         return new CheckRow(test.Passed ? "passed" : "failed", test.Passed ? "good" : "bad", test.Name, string.Join('\n', lines));
     }
@@ -130,12 +133,13 @@ public sealed record CheckRow(string State, string Severity, string Name, string
     }
 
     // A part in a million is read as easily as a percent, and 0.0001 percent is not.
-    private static string Percent(double part) => Math.Abs(part) switch
+    private static string Part(double part)
     {
-        >= 1e-4 => string.Create(CultureInfo.InvariantCulture, $"{part * 100.0:G3} percent"),
-        0.0 => "nothing",
-        _ => string.Create(CultureInfo.InvariantCulture, $"{part * 1e6:G3} parts per million"),
-    };
+        var (amount, what) = Math.Abs(part) >= 1e-4 ? (Math.Abs(part) * 100.0, "percent") : (Math.Abs(part) * 1e6, "parts per million");
+        var text = amount.ToString("G3", CultureInfo.InvariantCulture);
+
+        return text + " " + (text == "1" ? what.Replace("parts", "part", StringComparison.Ordinal) : what);
+    }
 }
 
 /// <summary>

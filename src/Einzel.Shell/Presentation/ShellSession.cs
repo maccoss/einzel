@@ -1050,7 +1050,11 @@ public sealed class ShellSession
 
         var path = Journal.ModelPath;
 
-        Record($"einzel export {Quoted(path)} {(field ? "--composite" : "--mesh")} --out {Quoted(destination)}", entry: null);
+        Record(
+            field
+                ? $"einzel export {Quoted(path)} --composite --out {Quoted(destination)}"
+                : $"einzel export {Quoted(path)} --mesh --out {Quoted(destination)}",
+            entry: null);
 
         return Task.Run(() => field
             ? ExportCommand.Composite(path, PlotCommand.ProjectOf(path), outputPath: destination)

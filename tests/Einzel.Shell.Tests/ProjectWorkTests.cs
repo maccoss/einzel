@@ -168,7 +168,8 @@ public sealed class ProjectWorkTests : IDisposable
         Assert.True(await view.TestAsync(heard.Add, CancellationToken.None));
         Assert.Equal("2 of 2 tests passed", view.Status);
         Assert.All(view.Checks, r => Assert.True(r.Good));
-        Assert.Contains(view.Checks, r => r.Detail.Contains("expected", StringComparison.Ordinal) && r.Detail.Contains("allowed", StringComparison.Ordinal));
+        Assert.Contains(view.Checks, r => r.Detail.Contains("flight time 10.180506 us: 10.180506 expected, within 1 part per million", StringComparison.Ordinal));
+        Assert.All(view.Checks, r => Assert.DoesNotContain("off by", r.Detail, StringComparison.Ordinal));
         Assert.StartsWith("test 1 of 2: ", heard[0], StringComparison.Ordinal);
 
         // The reflectron is moved off what its test expects.
@@ -177,6 +178,7 @@ public sealed class ProjectWorkTests : IDisposable
         Assert.False(await view.TestAsync(null, CancellationToken.None));
         Assert.Equal("1 of 2 tests passed", view.Status);
         Assert.True(view.Checks[0].Bad);
+        Assert.Matches("within 1 part per million; it is off by [0-9.]+ percent", view.Checks[0].Detail);
         Assert.True(view.Checks[1].Good);
 
         using var stop = new CancellationTokenSource();
