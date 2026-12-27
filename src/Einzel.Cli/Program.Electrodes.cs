@@ -14,7 +14,7 @@ public static partial class Program
         "usage: einzel electrode list <model.json>\n"
         + "       einzel electrode move <model.json> --name <name> --by-mm x,y[,z]\n"
         + "       einzel electrode resize <model.json> --name <name> --face low-x|high-x|low-y|high-y|low-z|high-z|radius --grow-mm <d>\n"
-        + "       einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator>]]\n"
+        + "       einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator> | --rf-mhz <f>]]\n"
         + "       einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]\n"
         + "       einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]\n"
         + "                            --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]\n"
@@ -113,7 +113,8 @@ public static partial class Program
     {
         if (!Named(options, "set", out var model, out var name, out var element)
             || !TryNumberFlag(options, "volts", "a potential in volts", out var volts)
-            || !TryNumberFlag(options, "rf-volts", "an amplitude in volts, less than zero for the opposite phase", out var amplitude))
+            || !TryNumberFlag(options, "rf-volts", "an amplitude in volts, less than zero for the opposite phase", out var amplitude)
+            || !TryNumberFlag(options, "rf-mhz", "a frequency in megahertz", out var frequency))
         {
             return (int)ExitCode.ValidationFailure;
         }
@@ -123,7 +124,7 @@ public static partial class Program
             return UsageRefusal(options, ElectrodeUsage, "electrode set needs --volts or --rf-volts", FlagPath.Of("volts"));
         }
 
-        return Finish(options, ElectrodeCommand.SetVolts(model, name, volts, amplitude, options.Value("drive"), element));
+        return Finish(options, ElectrodeCommand.SetVolts(model, name, volts, amplitude, options.Value("drive"), element, frequency));
     }
 
     private static int ElectrodeCopy(CommandLine options) =>

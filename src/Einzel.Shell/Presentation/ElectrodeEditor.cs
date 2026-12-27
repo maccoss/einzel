@@ -188,7 +188,7 @@ public sealed partial class ElectrodeEditor
 
     /// <summary>
     /// What the selected electrode holds that can be set by itself: its constant potential, and an amplitude for each
-    /// generator of its field.
+    /// generator of its field, or for one to be made where the field has none.
     /// </summary>
     /// <remarks>
     /// The key is the generator's name, and null for the constant potential. One whose copies hold different values has no
@@ -199,7 +199,14 @@ public sealed partial class ElectrodeEditor
         .. t.Volts is { } dc ? new (string?, string, string)[] { (null, "Potential, V", Shown(dc)) } : [],
         .. t.Supplies.Where(s => s.Volts is not null)
             .Select(s => ((string?)s.Drive, s.Drive.Length == 0 ? "RF amplitude, V" : $"Amplitude of '{s.Drive}', V", Shown(s.Volts!.Value))),
+        .. NoRf ? new (string?, string, string)[] { (string.Empty, "RF amplitude, V", "0") } : [],
     ];
+
+    /// <summary>The frequency a field's first generator is made with, in megahertz: a middling one, and a setting from then on.</summary>
+    public const double FirstMegahertz = 1.0;
+
+    // Whether the selected electrode could have RF and its field has no generator. A printed board holds a different potential at each place.
+    private bool NoRf => Target is { Supplies.Count: 0, Shape: not "edgeProfile" } t && (t.Volts is not null || t.Copies > 1);
 
     /// <summary>Why there is no box for something the selected electrode holds, or null where there is one for everything.</summary>
     public string? HoldsAbout => Target is { Copies: > 1 } t && (t.Volts is null || t.Supplies.Any(s => s.Volts is null))
@@ -229,6 +236,13 @@ public sealed partial class ElectrodeEditor
         {
             Status = string.Empty;
             return false;
+        }
+
+        if (drive is not null && NoRf)
+        {
+            return Do(
+                () => ElectrodeCommand.SetVolts(_session.Journal.ModelPath, t.Name, null, volts, null, t.Element, FirstMegahertz),
+                path => $"einzel electrode set {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --rf-volts {Written(volts)} --rf-mhz {Written(FirstMegahertz)}");
         }
 
         return Do(

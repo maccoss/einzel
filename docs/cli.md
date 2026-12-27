@@ -133,7 +133,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel electrode list <model.json>` | The electrodes: shape, where each is, which way it can move and which faces it can be resized at |
 | `einzel electrode move <model.json> --name <name> --by-mm x,y[,z]` | Move one (see "Moving and adding electrodes") |
 | `einzel electrode resize <model.json> --name <name> --face <face> --grow-mm <d>` | Larger or smaller at one face: `low-x`, `high-x`, `low-y`, `high-y`, `low-z`, `high-z` or `radius` |
-| `einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator>]]` | What one holds: a constant potential, and an amplitude from a generator |
+| `einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator> \| --rf-mhz <f>]]` | What one holds: a constant potential, and an amplitude from a generator |
 | `einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]` | Another like it, that far away |
 | `einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v>` | A new one, with `--size-mm` or `--radius-mm` |
 | `einzel electrode remove <model.json> --name <name>` | Take one out, with the settings nothing else uses |
@@ -285,7 +285,8 @@ it. A repeated electrode is one declaration, so its copies go together, and one 
 field's generator, less than zero for the opposite phase; a field with several generators needs `--drive <name>`. A setting that only this
 electrode's potential uses is changed. Otherwise the electrode is given an offset (`rodYPlusAmplitudeOffset`) added to its
 formula, so one rod can be trimmed and still follow what sets the pair, and a note names the settings that change them all together. One
-that is not connected to a generator is connected. A repeated electrode whose copies hold different potentials, and a
+that is not connected to a generator is connected. A field with no generator is given one by `--rf-mhz`, a sinusoid whose frequency is a new setting
+(`rfFrequency`), which the next electrode shares. A repeated electrode whose copies hold different potentials, and a
 printed board, have no one value and are refused with the settings to change.
 
 **What is added is made of settings**: its middle, its size and its potential each become a

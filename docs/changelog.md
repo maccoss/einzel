@@ -10855,3 +10855,10 @@ Two findings from Stage 1 that bear on the spec:
 - **A project's report draws its studies.** A scan, a search, an edge and a tolerance check each had a line saying that the answer was there and the page did not draw it, which for somebody working in the
   window was most of what they had done. They are the graphs the Scan tab and `einzel render plot` make, with the same sentences. `report.study-not-rendered` is gone, and a study that cannot be read is
   now told from one that has nothing to draw: both had been `IO_REFUSED`.
+
+- **RF can be given to an instrument that had none.** `electrode set --rf-volts` refused a field with no generator and sent the reader to the model's text, so no lens or cross-section started from a DC
+  template could be driven from the window. `--rf-mhz` makes the generator and the frequency a setting, and the card's amplitude box, there now for every electrode that can hold one value, makes it at 1 MHz.
+  Tried on every electrode of every shipped device without a generator: that electrode is driven, and what every other holds is unchanged. The field is checked by its linearity. Only the lens's center tube
+  holds anything, so half a cycle has to swing a point by twice its share of the amplitude, and it does to 1e-6.
+
+  One refusal there is right and was not expected: a dynode of `linear-ion-trap-3d` is several overlapping pieces, and driving one of them alone puts two potentials in one place.

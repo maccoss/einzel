@@ -24,6 +24,7 @@ public static partial class ElectrodeCommand
     /// <param name="rfVolts">The amplitude it is to have from a generator, or null to leave that.</param>
     /// <param name="drive">Which generator, or null where its field has one.</param>
     /// <param name="element">The field element, or null where the name is in one only.</param>
+    /// <param name="rfMegahertz">The frequency of the generator to make, for a field that has none; null to use the one it has.</param>
     /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
     /// <remarks>
     /// Written by the rule a move is. The setting changed is one that only this electrode's potential uses;
@@ -32,13 +33,18 @@ public static partial class ElectrodeCommand
     /// </remarks>
     /// <exception cref="EinzelException">There is no such electrode or generator, or it has no one potential.</exception>
     public static (string Text, ElectrodeEditOutcome Outcome) SetVolts(
-        string modelPath, string name, double? volts, double? rfVolts = null, string? drive = null, int? element = null)
+        string modelPath, string name, double? volts, double? rfVolts = null, string? drive = null, int? element = null,
+        double? rfMegahertz = null)
     {
         var edit = new Editing(modelPath);
         var target = edit.Find(name, element);
 
         Require(volts is not null || rfVolts is not null, FlagPath.Of("volts"), "there is nothing to set", "give a potential in volts, an amplitude, or both");
         Require(drive is null || rfVolts is not null, FlagPath.Of("rf-volts"), "a generator was named and no amplitude given", "give --rf-volts with --drive");
+        Require(rfMegahertz is null || rfVolts is not null, FlagPath.Of("rf-volts"), "a frequency was given and no amplitude", "give --rf-volts with --rf-mhz");
+        Require(
+            rfMegahertz is null || (double.IsFinite(rfMegahertz.Value) && rfMegahertz.Value > 0.0), FlagPath.Of("rf-mhz"), "a frequency is more than zero",
+            "give it in megahertz: 0.5 is 500 kHz");
 
         if (volts is { } dc)
         {
@@ -49,6 +55,12 @@ public static partial class ElectrodeCommand
         if (rfVolts is { } amplitude)
         {
             Require(double.IsFinite(amplitude), FlagPath.Of("rf-volts"), "an amplitude is a finite number", "give it in volts, less than zero for the opposite phase");
+
+            if (rfMegahertz is { } frequency)
+            {
+                edit.Generate(target, frequency, amplitude);
+            }
+
             edit.Drive(target, drive, amplitude);
         }
 
@@ -98,6 +110,27 @@ public static partial class ElectrodeCommand
             SetTo(target, target.Electrode, "potential", volts, "Potential", "holds", "potential", "volts");
         }
 
+        /// <summary>Gives a field its first generator, a sinusoid whose frequency is a setting.</summary>
+        public void Generate(Target target, double megahertz, double volts)
+        {
+            Require(
+                DrivesOf(target.Solve).Length == 0, FlagPath.Of("rf-mhz"), $"the field '{target.Name}' is in has a generator already",
+                "leave --rf-mhz out, and change that one's frequency in the model's settings");
+            Require(
+                volts != 0.0, FlagPath.Of("rf-volts"), "a generator that gives nothing is no use to an electrode", "give an amplitude in volts");
+            Require(
+                (string?)target.Electrode["shape"] != "edgeProfile", FlagPath.Of("name"),
+                $"'{target.Name}' is a printed board, which holds a different potential at each place along it", "give the RF to an electrode that holds one");
+
+            var frequency = Unused("rfFrequency");
+
+            Parameters[frequency] = Setting(megahertz, "MHz", "The frequency of the RF.");
+            target.Solve.Remove("drives");
+            target.Solve["drive"] = new JsonObject { ["frequency"] = Formula(frequency), ["waveform"] = "sinusoid" };
+            _changed.Add($"new generator at {Said(megahertz)} MHz: new setting {frequency}");
+            _notes.Add($"the field had no RF, and has a generator at {Said(megahertz)} MHz now; {frequency} changes that");
+        }
+
         /// <summary>Sets the amplitude an electrode has from one generator, connecting it where it is not connected.</summary>
         public void Drive(Target target, string? drive, double volts)
         {
@@ -105,7 +138,7 @@ public static partial class ElectrodeCommand
 
             Require(
                 drives.Length > 0, FlagPath.Of("rf-volts"), $"the field '{target.Name}' is in has no generator",
-                "declare a 'drive' with its frequency in the model's text first");
+                "give the frequency of one to make with --rf-mhz");
             Require(
                 drive is not null || drives.Length == 1, FlagPath.Of("drive"), $"the field '{target.Name}' is in has {drives.Length} generators",
                 $"say which with --drive: {string.Join(", ", drives)}");
