@@ -710,8 +710,11 @@ The plot of the stored run scrolls with the figures. It was held above them with
 
 **A density's figures are read off the run, and nothing is flown to get them.** The pane used to list focusing coefficients and a turn-around time for a
 drift tube, from an ion flown through a field the run had never flown one in, and to leave out when its ions arrived. The second, coarser run costs about an
-eighth of the first or less, is announced, and is heard by **Stop**. A density of several kinds of ion has no figure here, there being one for each kind; they are in the run's
-own report.
+eighth of the first or less, is announced, and is heard by **Stop**.
+
+**A model of several kinds of ion has each ion's figures under its own name**, "heavy, m/z 2000", and none of the model's: a flight time is of an ion. Flown apart, they are the figures of
+that ion's own model. Where the ions push on each other they are of the packet the run flew, read off that flight and not flown again. Densities are read off the one run they share, with one coarser run for all of them.
+**Preview** gives each its flight time. **Make it a test** is not offered on them, because a project's test names a figure and a model, and here there are several of each figure.
 
 A figure that is not of this model is left out, and `results.no-envelope` names it. A crossing is left out where the ion met the gas, which takes it off
 the plane it was launched in, and is quoted as in a vacuum where it met nothing. A frequency is left out where the

@@ -529,9 +529,10 @@ public static partial class Program
 
         var invariant = CultureInfo.InvariantCulture;
 
-        Console.Out.WriteLine(string.Create(
-            invariant,
-            $"flight time   {outcome.FlightTime.Value:F4} {outcome.FlightTime.Unit} (preview)"));
+        foreach (var (name, time) in outcome.Flown?.Select(ion => ($" of {ion.Name}", ion.FlightTime)) ?? [(string.Empty, outcome.FlightTime)])
+        {
+            Console.Out.WriteLine(string.Create(invariant, $"flight time   {time.Value:F4} {time.Unit}{name} (preview)"));
+        }
 
         Console.Out.WriteLine(string.Create(
             invariant,

@@ -25,7 +25,8 @@ public sealed record PlainWarning(string Says, string? Do = null)
 /// </para>
 /// <para>
 /// Beside the commands and not in the window, because <c>einzel report</c> writes a page for a
-/// person too. A test holds the table to every warning code there is, in both directions.
+/// person too. A test holds the table to every warning code there is, in both directions, and what
+/// is in quotation marks to the settings the window lists: a key of the file is no help there.
 /// </para>
 /// </remarks>
 public static class WarningWords
@@ -159,26 +160,26 @@ public static class WarningWords
         // Which description of the ions suits the pressure.
         ["regime.collisions-outrun-rf"] = new(
             "The ions hit gas more than once in every cycle of the RF, so following them one by one is not a good description here.",
-            "Follow the ions as a density (transport mode \"diffusion\"), or lower the pressure."),
+            "Set \"what is followed\" to diffusion, or lower the pressure."),
         ["regime.comparison-incomplete"] = new("Fewer than half the ions arrived in time, so the two ways of calculating cannot be compared.", "Allow a longer flight, or raise the field."),
         ["regime.comparison-mismatched-mechanism"] = new("The two calculations use different models of an ion hitting gas, so they would differ even if both were right.", "Use the hard-sphere gas model for both, or give the mobility yourself."),
         ["regime.comparison-outside-band"] = new("At this pressure only one of the two ways of calculating is right, so a difference between them says which is wrong and not how good either is."),
         ["regime.comparison-unmatched-boundaries"] = new("One calculation has walls and the other does not, so they are of different instruments.", "Add the electrodes or walls to the model."),
-        ["regime.diffusion-below-validity"] = new("The gas is too thin to follow the ions as a density.", "Follow them one by one (transport mode \"trajectory\")."),
+        ["regime.diffusion-below-validity"] = new("The gas is too thin to follow the ions as a density.", "Set \"what is followed\" to trajectory."),
         ["regime.knudsen-continuum"] = new("The gas is dense enough that how it flows matters.", "Read its flow and pressure from a file, or check that a still, even gas is what you mean."),
         ["regime.model-above-validity"] = new("The gas is thinner than this collision model is meant for.", "Use the hard-sphere model."),
         ["regime.model-below-validity"] = new("The gas is denser than this collision model is meant for.", "Use the Langevin model."),
         ["regime.no-gas"] = new("There is no gas in this model, so there is nothing to check."),
         ["regime.no-path"] = new("No ion flew, so there is no path to report the gas along."),
         ["regime.no-trajectory"] = new("This model follows a density, so there is no single path to report the gas along."),
-        ["regime.overlap-band"] = new("At this pressure the ions can be followed one by one or as a density, and the two should agree.", "Compare them with 'einzel compare'."),
+        ["regime.overlap-band"] = new("At this pressure the ions can be followed one by one or as a density, and the two should agree.", "Compare them, on the Regime tab."),
         ["regime.path-thinned"] = new("Not every collision is listed along this path."),
         ["regime.trajectory-above-validity"] = new(
             "The gas is too dense to follow the ions one by one.",
-            "Follow them as a density (transport mode \"diffusion\"), or lower the pressure."),
+            "Set \"what is followed\" to diffusion, or lower the pressure."),
 
         // A density.
-        ["diffusion.implicit-not-paying"] = new("The faster way of stepping the density turned out slower for this model.", "Switch the density step back to \"explicit\"."),
+        ["diffusion.implicit-not-paying"] = new("The faster way of stepping the density turned out slower for this model.", "Set \"density steps\" back to explicit."),
         ["diffusion.implicit-step"] = new("The density was stepped in long steps, which trades a little accuracy for speed."),
         ["diffusion.implicit-unconverged"] = new("Some of the density's long steps were not worked out fully, so ions may be gained or lost.", "Use a smaller gain for the density step."),
         ["diffusion.packet-resolution"] = new("How many mesh cells wide the starting packet is."),
@@ -193,21 +194,21 @@ public static class WarningWords
         // Ions fed in, and several kinds of ion.
         ["beam.continuous"] = new("Ions kept being added during the run, so the counts include them and there is no transit time."),
         ["beam.source-in-conductor"] = new("Part of the beam starts inside an electrode and is not added.", "Move the source, or make the beam narrower."),
-        ["mixture.flown-apart"] = new("Each kind of ion was flown on its own, so they do not push on each other.", "To include that, set \"spaceCharge\" to \"direct\"."),
+        ["mixture.flown-apart"] = new("Each kind of ion was flown on its own, so they do not push on each other.", "To include that, set \"ions push on each other\" to direct."),
         ["mixture.flown-together"] = new("All the kinds of ion were flown together and push on each other."),
         ["mixture.populations"] = new("Several kinds of ion were followed at once."),
         ["mixture.seed-overlaps-metal"] = new("Some of every kind of ion started inside an electrode and was lost at once.", "Move the source away from the metal, or make it smaller."),
 
         // The ions' own charge.
         ["spacecharge.approaching"] = new("The packet is nearly dense enough for the ions' own charge to matter."),
-        ["spacecharge.charge-outside-grid"] = new("Some ions were outside the box the packet's own charge is worked out in, so their push is only roughly right.", "Make the box larger, or set \"spaceCharge\" to \"direct\"."),
+        ["spacecharge.charge-outside-grid"] = new("Some ions were outside the box the packet's own charge is worked out in, so their push is only roughly right.", "Make the box larger, or set \"ions push on each other\" to direct."),
         ["spacecharge.clumps"] = new("Each ion flown stands for so many that they knock each other about, as the real ones would not. A trapped cloud spreads and its peaks move.", "Fly more ions, or put fewer in the packet."),
         ["spacecharge.clumps-unjudged"] = new("Each ion flown stands for several, and whether they knock each other about as the real ones would not could not be judged, because the packet starts with no thermal motion.", "Give the cloud its temperature, or fly more ions and see that the answer stays."),
         ["spacecharge.grid-resolution"] = new("How the mesh for the packet's own charge compares with the distance between ions."),
-        ["spacecharge.grid-thin"] = new("The packet is thinner than one cell of the mesh its own charge is worked out on, so its push is too weak.", "Use more nodes, or set \"spaceCharge\" to \"direct\"."),
+        ["spacecharge.grid-thin"] = new("The packet is thinner than one cell of the mesh its own charge is worked out on, so its push is too weak.", "Use more nodes, or set \"ions push on each other\" to direct."),
         ["spacecharge.ignored"] = new(
             "There are enough ions in this packet for their own charge to matter, and it is left out.",
-            "Set \"spaceCharge\" to \"direct\", or use fewer ions."),
+            "Set \"ions push on each other\" to direct, or use fewer ions."),
         ["spacecharge.image-charges"] = new("The charge the packet draws onto the electrodes is included, and this is how large it was."),
         ["spacecharge.macroparticle-collisions"] = new("Each ion flown stands for many, and they all hit the gas together."),
         ["spacecharge.mean-field"] = new("The ions' own charge is included, as an average over the cloud."),

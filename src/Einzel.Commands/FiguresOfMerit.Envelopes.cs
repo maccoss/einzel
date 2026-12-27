@@ -24,6 +24,11 @@ public static partial class FiguresOfMerit
         public CompiledModel? RecordedModel;
         public TrajectoryRecorder? Record;
         public IReadOnlyList<ValidityWarning> RecordWarnings = [];
+
+        // One ion's part of a packet of several, which flying that ion's model would not give.
+        public CompiledModel? PartOf;
+        public CloudFlight? Part;
+        public IReadOnlyList<ValidityWarning> PartWarnings = [];
     }
 
     private static readonly AsyncLocal<SharedFlights?> Flights = new();
@@ -46,6 +51,22 @@ public static partial class FiguresOfMerit
         return new StopSharing(before);
     }
 
+    /// <summary>Has every figure of one ion of a packet read the flight the packet made.</summary>
+    /// <param name="model">The ion's model, from <see cref="InPacket"/>, which each figure is then asked of.</param>
+    /// <param name="flight">What the ion's cloud did among the others.</param>
+    /// <remarks>
+    /// Held apart from the cloud flown for a figure: a turn-around time flies a cloud of its own, and the ion's
+    /// cloud flown again after it would be flown alone, with nothing to say so.
+    /// </remarks>
+    internal static void ShareTheirPart(CompiledModel model, CloudFlight flight)
+    {
+        var shared = Flights.Value ?? throw new InvalidOperationException("nothing is shared here");
+        var earned = new List<ValidityWarning>();
+
+        _ = Setup(model, report: earned.Add);
+        (shared.PartOf, shared.Part, shared.PartWarnings) = (model, flight, [.. earned, .. flight.DetectorWarnings, .. flight.Warnings]);
+    }
+
     private sealed class StopSharing(SharedFlights? before) : IDisposable
     {
         /// <inheritdoc/>
@@ -58,6 +79,13 @@ public static partial class FiguresOfMerit
         if (Flights.Value is not { } shared || report is null)
         {
             return FlyCloud(model, report, record: null);
+        }
+
+        if (ReferenceEquals(shared.PartOf, model) && shared.Part is { } part)
+        {
+            Forward(shared.PartWarnings, report);
+
+            return part;
         }
 
         if (!ReferenceEquals(shared.Model, model) || shared.Cloud is null)
@@ -315,9 +343,9 @@ public static partial class FiguresOfMerit
     /// on a grid half as fine.
     /// </summary>
     /// <param name="model">The model, whose run steps a density throughout.</param>
-    /// <param name="run">What the run gave.</param>
+    /// <param name="runs">What the run gave, for each kind of ion in the order declared.</param>
     /// <param name="announce">Told before the second run is made, or null.</param>
-    /// <returns>The figures the run has, by name; empty for a mixture, whose figures are one per ion.</returns>
+    /// <returns>The figures each kind has, by name.</returns>
     /// <remarks>
     /// <para>
     /// The step a density takes follows its cells, so running again on half as many each way
@@ -329,18 +357,13 @@ public static partial class FiguresOfMerit
     /// is reported is what a project test measures.
     /// </para>
     /// </remarks>
-    internal static IReadOnlyDictionary<string, Measured> MeasureDensity(
-        CompiledModel model, DiffusiveArrivals run, Action<string>? announce = null)
+    internal static IReadOnlyList<IReadOnlyDictionary<string, Measured>> MeasureDensity(
+        CompiledModel model, IReadOnlyList<DiffusiveArrivals> runs, Action<string>? announce = null)
     {
-        var figures = new Dictionary<string, Measured>(StringComparer.Ordinal);
+        List<Dictionary<string, Measured>> figures = [.. runs.Select(_ => new Dictionary<string, Measured>(StringComparer.Ordinal))];
 
-        if (model.IsMixture)
-        {
-            return figures;
-        }
-
-        var found = OfADensity
-            .Select(name => (Name: name, Read: ReadOff(name, model, run)))
+        var found = Enumerable.Range(0, runs.Count)
+            .SelectMany(ion => OfADensity.Select(name => (Ion: ion, Name: name, Read: ReadOff(name, OfOneIon(model, ion), runs[ion]))))
             .Where(figure => figure.Read.Value is not null)
             .ToList();
 
@@ -351,11 +374,11 @@ public static partial class FiguresOfMerit
 
         announce?.Invoke("  stepping the density again on half as many cells each way, to see how far the figures move");
 
-        var (coarse, coarseRun) = OnHalfTheGrid(model);
+        var (coarse, coarseRuns) = OnHalfTheGrid(model);
 
-        foreach (var (name, (value, earned)) in found)
+        foreach (var (ion, name, (value, earned)) in found)
         {
-            if (value is not { } si || coarseRun is null || ReadOff(name, coarse, coarseRun).Value is not { } other)
+            if (value is not { } si || coarseRuns is null || ReadOff(name, OfOneIon(coarse, ion), coarseRuns[ion]).Value is not { } other)
             {
                 continue;
             }
@@ -363,7 +386,7 @@ public static partial class FiguresOfMerit
             var quantity = Quantity.Si(si, Describe(name).Dimension);
             var moved = Math.Max(Math.Abs(other - si), si == 0.0 ? 0.0 : Math.BitIncrement(Math.Abs(si)) - Math.Abs(si));
 
-            figures[name] = new Measured(
+            figures[ion][name] = new Measured(
                 quantity,
                 UncertaintyInterval.Between(
                     // None of them can be below nothing, nor a fraction above all of it.
@@ -376,6 +399,20 @@ public static partial class FiguresOfMerit
         }
 
         return figures;
+    }
+
+    // The model a figure of one kind of ion is asked of. A beam is said on the ion where there are several, and a
+    // figure looks for it on the cloud.
+    private static CompiledModel OfOneIon(CompiledModel model, int ion)
+    {
+        if (!model.IsMixture)
+        {
+            return model;
+        }
+
+        var one = model.ForSpecies(ion);
+
+        return one with { Cloud = one.Cloud with { RateIonsPerSecond = model.Species[ion].RateIonsPerSecond } };
     }
 
     /// <summary>One figure read off a run that has been made, and what reading it earned.</summary>
@@ -410,7 +447,7 @@ public static partial class FiguresOfMerit
         }
     }
 
-    private static (CompiledModel Model, DiffusiveArrivals? Run) OnHalfTheGrid(CompiledModel model)
+    private static (CompiledModel Model, IReadOnlyList<DiffusiveArrivals>? Runs) OnHalfTheGrid(CompiledModel model)
     {
         var grid = DiffusionRun.GridFor(model);
         var coarse = model with
@@ -426,7 +463,7 @@ public static partial class FiguresOfMerit
 
         try
         {
-            return (coarse, DiffusiveRun(coarse, Unheard));
+            return (coarse, DiffusiveRuns(coarse, Unheard));
         }
         catch (Exception refusal) when (refusal is EinzelException or ArgumentException or InvalidOperationException)
         {

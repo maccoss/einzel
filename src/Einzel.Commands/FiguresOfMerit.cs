@@ -2005,6 +2005,13 @@ public static partial class FiguresOfMerit
             });
         }
 
+        return DiffusiveRuns(model, report)[0];
+    }
+
+    /// <summary>The same for a model of any number of kinds of ion: what each did, in the order declared.</summary>
+    private static IReadOnlyList<DiffusiveArrivals> DiffusiveRuns(
+        CompiledModel model, Action<Core.Results.ValidityWarning>? report)
+    {
         var (field, fieldWarnings) = Fields.FieldAssembly.BuildReported(model);
 
         if (RefuseDefectiveField.Value)
@@ -2022,6 +2029,15 @@ public static partial class FiguresOfMerit
             return Of(sequenced);
         }
 
+        if (model.IsMixture)
+        {
+            var mixture = DiffusionRun.ExecuteMixture(model, field, fieldWarnings);
+
+            Forward(mixture.Warnings, report);
+
+            return Of(mixture);
+        }
+
         var plain = DiffusionRun.Execute(model, field, fieldWarnings);
 
         Forward(plain.Warnings, report);
@@ -2030,15 +2046,34 @@ public static partial class FiguresOfMerit
     }
 
     /// <summary>What a run of one density hands the figures.</summary>
-    internal static DiffusiveArrivals Of(DiffusiveOutcome run) => new(
-        run.Result.Arrivals, run.Result.Collected, run.Launched, run.Result.Density);
+    internal static IReadOnlyList<DiffusiveArrivals> Of(DiffusiveOutcome run) =>
+        [new(run.Result.Arrivals, run.Result.Collected, run.Launched, run.Result.Density)];
+
+    /// <summary>What a run of several hands them, of each.</summary>
+    internal static IReadOnlyList<DiffusiveArrivals> Of(MixtureOutcome run) =>
+    [
+        .. run.Result.Species.Select((ion, i) => new DiffusiveArrivals(
+            ion.Arrivals, ion.Collected, run.Launched[i] + ion.Injected, ion.Density)),
+    ];
 
     /// <summary>What a sequenced run hands them, whose launched ions are those it can account for at its end.</summary>
-    internal static DiffusiveArrivals Of(SequencedOutcome run) => new(
-        run.Arrivals,
-        run.Arrivals.Sum(a => a.Ions),
-        run.Arrived + run.Losses.Sum(loss => loss.Ions) + run.Phases[^1].Population,
-        null);
+    internal static IReadOnlyList<DiffusiveArrivals> Of(SequencedOutcome run) => run.Species.Count > 0
+        ?
+        [
+            .. run.Species.Select(ion => new DiffusiveArrivals(
+                ion.Arrivals,
+                ion.Arrivals.Sum(a => a.Ions),
+                ion.Arrived + ion.Losses.Sum(loss => loss.Ions) + ion.FinalDensity.Population(),
+                null)),
+        ]
+        :
+        [
+            new(
+                run.Arrivals,
+                run.Arrivals.Sum(a => a.Ions),
+                run.Arrived + run.Losses.Sum(loss => loss.Ions) + run.Phases[^1].Population,
+                null),
+        ];
 
     /// <summary>
     /// The mobility resolving power of an elution scan: how far apart two mobilities must

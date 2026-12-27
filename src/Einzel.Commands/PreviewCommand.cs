@@ -42,7 +42,20 @@ public sealed record PreviewOutcome
 
     /// <summary>Wall-clock milliseconds.</summary>
     public required double ElapsedMs { get; init; }
+
+    /// <summary>
+    /// Each kind of ion's flight, in the order the model declares them; absent where it flies one. The flight time above is
+    /// then not a number, as a run's is, and the steps are all of theirs.
+    /// </summary>
+    public IReadOnlyList<PreviewedIon>? Flown { get; init; }
 }
+
+/// <summary>One kind of ion's preview.</summary>
+/// <param name="Name">What the model calls it.</param>
+/// <param name="FlightTime">Its flight time, marked as a preview's.</param>
+/// <param name="Outcome">Why its integration stopped.</param>
+/// <param name="Completed">Whether the engine computed what it was asked to.</param>
+public sealed record PreviewedIon(string Name, MeasuredJson FlightTime, string Outcome, bool Completed);
 
 /// <summary>
 /// A fast, deliberately inexact look at a model.
@@ -108,6 +121,40 @@ public static class PreviewCommand
             });
         }
 
+        if (!model.IsMixture)
+        {
+            return OfOneIon(absolute, model);
+        }
+
+        // One field for all of them.
+        using var once = FieldAssembly.ShareWithin();
+        List<PreviewOutcome> each = [.. Enumerable.Range(0, model.Species.Count).Select(i => OfOneIon(absolute, model.ForSpecies(i)))];
+        var none = Quantity.Si(double.NaN, Dimension.TimeDimension);
+
+        return new PreviewOutcome
+        {
+            ModelPath = absolute,
+            FlightTime = MeasuredJson.From(
+                new Measured(
+                    none,
+                    UncertaintyInterval.Symmetric(none, Quantity.Si(0.0, Dimension.TimeDimension), 1.0),
+                    new Evidence.Convergence("several species, each flown alone", double.NaN, 0.0, double.NaN),
+
+                    // Each once, from the first ion it is said of: every ion's own are on its flight time.
+                    [.. each.SelectMany(one => one.FlightTime.Warnings).DistinctBy(w => w.Code).Select(ResultsCommand.Warning)]),
+                "us"),
+            Outcome = "SpeciesFlown",
+            Completed = each.All(one => one.Completed),
+            RelativeTolerance = each[0].RelativeTolerance,
+            RequestedTolerance = model.RelativeTolerance,
+            AcceptedSteps = each.Sum(one => one.AcceptedSteps),
+            ElapsedMs = each.Sum(one => one.ElapsedMs),
+            Flown = [.. each.Select((one, i) => new PreviewedIon(model.Species[i].Name, one.FlightTime, one.Outcome, one.Completed))],
+        };
+    }
+
+    private static PreviewOutcome OfOneIon(string absolute, CompiledModel model)
+    {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
 
         var (field, fieldWarnings) = FieldAssembly.BuildReported(model);

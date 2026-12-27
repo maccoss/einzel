@@ -396,7 +396,6 @@ public sealed class SpeciesSourceTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>A command that flies one ion still refuses such a model by name.</summary>
     [Theory]
-    [InlineData("preview")]
     [InlineData("render", "section")]
     public void ACommandThatFliesOneIonStillRefuses(params string[] verb)
     {
