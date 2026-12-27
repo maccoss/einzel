@@ -592,7 +592,7 @@ public static partial class ModelValidator
         DirectionValue? value,
         string path,
         List<EinzelError> errors,
-        IReadOnlyDictionary<string, Quantity>? parameters = null)
+        IReadOnlyDictionary<string, Quantity> parameters)
     {
         if (value is null)
         {
@@ -602,9 +602,7 @@ public static partial class ModelValidator
 
         try
         {
-            return parameters is null
-                ? value.ToUnitVector(path)
-                : value.ToUnitVector(path, parameters);
+            return value.ToUnitVector(path, parameters);
         }
         catch (EinzelException failure)
         {

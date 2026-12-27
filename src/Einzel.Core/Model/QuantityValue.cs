@@ -367,7 +367,7 @@ public sealed record DirectionValue(IReadOnlyList<double> Value)
     /// <param name="other">The value to compare against.</param>
     /// <returns><see langword="true"/> when the components match.</returns>
     public bool Equals(DirectionValue? other) =>
-        other is not null && Components.SequenceEqual(Value, other.Value);
+        other is not null && Components.SequenceEqual(Value, other.Value) && Components.SequenceEqual(Expression, other.Expression);
 
     /// <inheritdoc/>
     public override int GetHashCode() => Components.HashOf(Value, unit: null);

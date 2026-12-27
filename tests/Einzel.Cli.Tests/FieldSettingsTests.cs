@@ -181,12 +181,34 @@ public sealed class FieldSettingsTests(ITestOutputHelper output) : IDisposable
         Assert.True(Core.Model.ModelValidator.Validate(varying).IsValid);
     }
 
+    /// <summary>
+    /// The way into a mirror may be a formula, as every other placement may. It alone was read without the parameters, so a model
+    /// that wrote one was told its normal had not three components.
+    /// </summary>
+    [Fact]
+    public void TheWayIntoAMirrorMayBeAFormula()
+    {
+        var given = ModelJson.Parse(File.ReadAllText(Example("single-stage-reflectron")));
+        var tied = given with
+        {
+            Parameters = new Dictionary<string, Core.Model.ParameterDocument>(given.Parameters!) { ["lean"] = new() { Value = 0.5, Unit = "1" } },
+            Fields = [given.Fields![0] with { InwardNormal = new([]) { Expression = ["1", "lean", "0"] } }],
+        };
+
+        var read = Core.Model.ModelValidator.Validate(tied);
+        Assert.True(read.IsValid, string.Join("; ", read.Errors.Select(e => e.Constraint)));
+        Assert.Equal(0.5, read.Model!.Fields[0].InwardNormal.Y / read.Model.Fields[0].InwardNormal.X, 1e-12);
+
+        // Two formulas are two directions.
+        Assert.NotEqual(tied.Fields[0].InwardNormal, new([]) { Expression = ["1", "0", "lean"] });
+    }
+
     /// <summary>Two generators are told apart by the names the model gives them, and a square wave has a share of the cycle to set.</summary>
     [Fact]
     public void EachGeneratorHasItsOwnRows()
     {
         var path = Example("linear-ion-trap-held");
-        var rows = Settings(path).Values.Where(s => s.Label.StartsWith("RF waveform", StringComparison.Ordinal)).ToList();
+        var rows = Settings(path).Values.Where(s => s.Label.StartsWith("waveform of", StringComparison.Ordinal)).ToList();
         Assert.Equal(2, rows.Count);
         Assert.Equal(2, rows.Select(r => r.Label).Distinct().Count());
         Assert.DoesNotContain(Settings(path).Keys, k => k.EndsWith("dutyCycle", StringComparison.Ordinal));
@@ -195,7 +217,7 @@ public sealed class FieldSettingsTests(ITestOutputHelper output) : IDisposable
         var share = Settings(path, square)[rows[0].Path.Replace("waveform", "dutyCycle", StringComparison.Ordinal)];
         Assert.Equal(0.5, share.Value);
 
-        Assert.Equal("RF frequency of generator 2", ModelSettings.LabelOf("fields/0/solve/drives/1/frequency"));
+        Assert.Equal("frequency of generator 2", ModelSettings.LabelOf("fields/0/solve/drives/1/frequency"));
         Assert.Equal("field x of field 3", ModelSettings.LabelOf("fields/2/field/x"));
         Assert.Equal("fields/0/nothing", ModelSettings.LabelOf("fields/0/nothing"));
         Assert.Throws<EinzelException>(() => ModelSettings.With(square, "fields/7/field/x", "1"));

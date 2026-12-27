@@ -3974,6 +3974,8 @@ row in the Scan tab. A flight time read at nine pairs of mass and voltage goes a
 underneath. Every calculated value of every shipped device is freed and tied again: freed, no parameter moves by 1e-10 of itself; tied, the document is the one it was.
 **A figure is made a test of the project in the window, 2026-12-27** (`ExpectCommandTests`, `PanelTests`), with `einzel expect` underneath. What Results shows is what the test
 measures, for every figure of four example models. PRJ-7's assertions could be run in the window and written only by hand.
+**What a model gives about its field can be set, scanned and undone in the window, 2026-12-27** (`FieldSettingsTests`): 375 numbers in the fields of the shipped models each have
+a row. A mesh cell size is among them, so that an answer can be shown not to be the mesh's without opening the file.
 
 **R5. Interactive speed.** Every edit re-validates, re-solves, re-extracts and re-flies, where
 basis superposition makes a voltage change a re-weighting. When this was written the smoother and the

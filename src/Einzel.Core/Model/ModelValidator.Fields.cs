@@ -1226,7 +1226,7 @@ public static partial class ModelValidator
             case "halfSpaceUniform":
             {
                 var point = TryVector(field.PlanePoint, $"{path}/planePoint", Dimension.LengthDimension, p, errors);
-                var normal = TryDirection(field.InwardNormal, $"{path}/inwardNormal", errors);
+                var normal = TryDirection(field.InwardNormal, $"{path}/inwardNormal", errors, p);
                 var cap = TryQuantity(field.CapPotential, $"{path}/capPotential", Dimension.ElectricPotential, p, errors);
                 var depth = TryQuantity(field.TurningDepth, $"{path}/turningDepth", Dimension.LengthDimension, p, errors);
 

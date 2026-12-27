@@ -207,10 +207,10 @@ public static partial class ModelSettings
 
         IEnumerable<Definition> Drive(string drive, DriveDocument given, string called)
         {
-            yield return Amount(drive + "/frequency", "RF frequency" + called, "MHz", 0,
+            yield return Amount(drive + "/frequency", (called.Length > 0 ? "frequency" : "RF frequency") + called, "MHz", 0,
                 "How many times a second the generator goes round.");
 
-            yield return new($"{at}/{drive}/waveform", Field, "RF waveform" + called + of, Kind.Word, "1", null,
+            yield return new($"{at}/{drive}/waveform", Field, (called.Length > 0 ? "waveform" : "RF waveform") + called + of, Kind.Word, "1", null,
                 "sinusoid is what a coil gives; rectangular switches between two voltages, and holds ions over a different range.")
                 { Choices = ["sinusoid", "rectangular"], Word = "sinusoid", Optional = false };
 

@@ -63,7 +63,7 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
         {
             // Half as much again, and a step where it is nothing. A heading is turned round, since one along an axis is
             // the same heading however long it is written.
-            var turns = setting.Path.Contains("/direction/", StringComparison.Ordinal) || setting.Path.Contains("/normal/", StringComparison.Ordinal);
+            var turns = setting.Path.Contains("/direction/", StringComparison.Ordinal) || setting.Path.Contains("ormal/", StringComparison.Ordinal);
             var value = setting.Value!.Value is 0.0 ? 0.25 : (turns ? -1.0 : 1.5) * setting.Value.Value;
             var edited = ModelJson.Parse(ModelSettings.With(text, setting.Path, value.ToString("R", CultureInfo.InvariantCulture)));
 
@@ -78,6 +78,12 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    private static readonly JsonSerializerOptions Whole = new()
+    {
+        IncludeFields = true,
+        NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals,
+    };
+
     private static string Of(ModelDocument document, IReadOnlyDictionary<string, Quantity>? overrides)
     {
         var read = ModelValidator.Validate(document, overrides, null);
@@ -85,7 +91,7 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
         // A model the edit makes impossible is refused both ways, in the same words.
         return read.Model is not { } m
             ? string.Join("; ", read.Errors.Select(e => e.Path + " " + e.Constraint))
-            : string.Create(CultureInfo.InvariantCulture, $"{m.MassSi:R} {m.ChargeSi:R} {m.SourcePosition} {m.SourceDirection} {m.AccelerationPotentialSi:R} {m.DetectorPoint} {m.DetectorNormal} {m.DetectorRadiusSi:R} {m.MaximumFlightTimeSi:R} {m.Gas} {m.Mobility} {m.DensityGrid} {m.Cloud} {string.Join(", ", m.Species)} {m.Fields.Count}");
+            : string.Create(CultureInfo.InvariantCulture, $"{m.MassSi:R} {m.ChargeSi:R} {m.SourcePosition} {m.SourceDirection} {m.AccelerationPotentialSi:R} {m.DetectorPoint} {m.DetectorNormal} {m.DetectorRadiusSi:R} {m.MaximumFlightTimeSi:R} {m.Gas} {m.Mobility} {m.DensityGrid} {m.Cloud} {string.Join(", ", m.Species)} {string.Join(", ", m.Fields.Select(f => JsonSerializer.Serialize<object>(f, Whole)))}");
     }
 
     /// <summary>
