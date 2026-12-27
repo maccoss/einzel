@@ -230,6 +230,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - Typing in the window is not lost when a list or a picture is brought up to date.
 - Undoing a tie, a new parameter or a removal is journaled as the `einzel parameter` command that does it.
 - `einzel test` goes on after a test that asks for something that cannot be answered, and says which failed and why.
+- An extension that had answered is no longer refused for having returned nothing, which could happen when two copies of
+  Einzel started one at the same moment, or when the computer was busy.
 
 ## Performance
 

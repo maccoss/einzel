@@ -11062,3 +11062,13 @@ Two findings from Stage 1 that bear on the spec:
   Reading a secular frequency along an axis took nine seconds on 3 ms in a trap. The trial frequencies are independent and are shared among the processors; the answer is the same to the bit.
 
   **Not done**: a study does not report `extension.attributed` or `extension.isolation-incomplete`, which a trial does. **Stop** cannot interrupt the reading of a gas file.
+
+- **An extension that had answered could be refused for having returned nothing, two ways.** GitHub's Linux machine refused one with "did not return a JSON document" in a test that has nothing to do with the branch it ran on. The runner had two faults that end in that sentence, and which of them it was is not known.
+
+  **The script an extension is started by had one name for every process**, in the system's temporary folder, and each process wrote it again the first time it ran an extension. Writing it empties it first. A child that read it at that moment ran an empty file, which exits 0 and says nothing: tried, and it does. It is written to a folder of the process's own now, removed when the process ends.
+
+  **What the child wrote was read by a task from the thread pool**, waited for two seconds after the child was gone. Asked from a thread that is not the pool's, as the command line asks, with the pool's threads all at work, the task had not begun by then. It has a thread of its own.
+
+  **Three versions of the test for the second passed with the fault put back**, each for a reason about the pool and not about the runner. A wait on an event is one the pool makes up for with another thread; a task started from a pool thread is kept in that thread's own queue and run as soon as it waits; and blockers started from a pool thread sit in that queue too, and leave the shared one empty. They sleep, go to the shared queue, and the question is asked from outside.
+
+  **Not explained: a file being replaced was missing from a listing of its folder**, 22 times in 300 replacements, in one of the 70 GitHub Windows runs looked at. 15,000 replacements here, two thirds of them with every processor busy, missed it in no listing, and nor did the 1,800 that got through while another reader kept opening the file. The test now asks the file itself when a listing lacks it, and says which of the two it was. That is weaker by the instant between the two questions; with the file deleted before each replacement it still failed five times out of five.
