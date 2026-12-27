@@ -269,22 +269,23 @@ public sealed class TimeShiftedFieldTests(ITestOutputHelper output)
 
         const int legs = 1000;
         var total = 0.0;
-        var before = GC.GetAllocatedBytesForCurrentThread();
 
-        for (var k = 0; k < legs; k++)
+        // The cheapest of five: the runtime charges what it does once, such as compiling a method again, to
+        // whichever run it falls in, and what a leg costs is what every run pays.
+        double Cheapest(Func<int, double> leg) => Enumerable.Range(0, 5).Min(_ =>
         {
-            total += new TimeShiftedField(sequenced, (k + 1) * 1e-9).OffsetSeconds;
-        }
+            var before = GC.GetAllocatedBytesForCurrentThread();
 
-        var made = (GC.GetAllocatedBytesForCurrentThread() - before) / (double)legs;
-        before = GC.GetAllocatedBytesForCurrentThread();
+            for (var k = 0; k < legs; k++)
+            {
+                total += leg(k);
+            }
 
-        for (var k = 0; k < legs; k++)
-        {
-            total += new TimeShiftedField(oscillating, (k + 1) * 1e-9).NextSwitchAfter(0.0);
-        }
+            return (GC.GetAllocatedBytesForCurrentThread() - before) / (double)legs;
+        });
 
-        var asked = (GC.GetAllocatedBytesForCurrentThread() - before) / (double)legs;
+        var made = Cheapest(k => new TimeShiftedField(sequenced, (k + 1) * 1e-9).OffsetSeconds);
+        var asked = Cheapest(k => new TimeShiftedField(oscillating, (k + 1) * 1e-9).NextSwitchAfter(0.0));
 
         output.WriteLine($"{made:F0} bytes a leg made, {asked:F0} bytes a switchless leg asked ({total:G3})");
 

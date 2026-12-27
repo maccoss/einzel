@@ -121,7 +121,7 @@ public sealed class DescribedStudiesTests : IDisposable
         Assert.Equal((PlotMark.Bars, 30.0), (plot.Series[0].Mark, plot.Series[0].Y.Sum()));
         Assert.Equal(plot.Series[0].Y.Count + 1, plot.Series[0].X.Count);
         Assert.InRange(plot.Upright!.Value, plot.Series[0].X[0], plot.Series[0].X[^1]);
-        Assert.Contains("turningDepth alone changes it by -", plot.Notes[1], StringComparison.Ordinal);
+        Assert.Contains("turning depth alone changes it by -", plot.Notes[1], StringComparison.Ordinal);
         Assert.Equal(PlotCommand.Spread, plot.Of);
     }
 
@@ -135,7 +135,7 @@ public sealed class DescribedStudiesTests : IDisposable
 
         var plot = PlotCommand.OfSpread("a sweep", sweep);
 
-        Assert.Equal(("change in flightTime", "ps", 0.0), (plot.X.Label, plot.X.Unit, plot.Upright!.Value));
+        Assert.Equal(("change in flight time", "ps", 0.0), (plot.X.Label, plot.X.Unit, plot.Upright!.Value));
 
         // The axis is made to include the instrument built exactly, which is no change at all.
         Assert.Equal([0.0], plot.X.Reaches);

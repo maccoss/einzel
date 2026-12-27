@@ -187,7 +187,7 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("centerPotential", scan.Best[0].Parameter);
         Assert.Equal(500.0, scan.Best[0].Value, 0.2);
         Assert.Equal(scan.Best[0].Value.ToString("G6", System.Globalization.CultureInfo.InvariantCulture) + " V", scan.Best[0].Text);
-        Assert.StartsWith("best: centerPotential 5", scan.Status.Replace("499", "5", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.StartsWith("best: center potential 5", scan.Status.Replace("499", "5", StringComparison.Ordinal), StringComparison.Ordinal);
         Assert.Equal(129.115873, scan.Plot!.Reference!.Value);
         Assert.Equal(scan.Plot.Series[0].X.Order(), scan.Plot.Series[0].X);
 
@@ -242,7 +242,7 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         scan.Refresh();
         scan.Show(Assert.Single(scan.Stored));
 
-        Assert.StartsWith("best: centerPotential 0.", scan.Status, StringComparison.Ordinal);
+        Assert.StartsWith("best: center potential 0.", scan.Status, StringComparison.Ordinal);
         Assert.Equal(500.0, scan.Best[0].Value, 1.0);
         Assert.EndsWith(" V", scan.Best[0].Text, StringComparison.Ordinal);
 
@@ -252,7 +252,7 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         scan.Show(Assert.Single(scan.Stored));
         output.WriteLine(scan.Status);
 
-        Assert.StartsWith("no best centerPotential: transmission is 1 at every value tried", scan.Status, StringComparison.Ordinal);
+        Assert.StartsWith("no best center potential: transmission is 1 at every value tried", scan.Status, StringComparison.Ordinal);
         Assert.Contains(WarningWords.Of("optimizer.no-difference")!.Text, scan.Status, StringComparison.Ordinal);
         Assert.Empty(scan.Best);
     }
@@ -565,7 +565,7 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         output.WriteLine(scan.Status);
 
         Assert.Equal(["centerPotential", "gap"], scan.Best.Select(b => b.Parameter));
-        Assert.StartsWith("best: centerPotential ", scan.Status, StringComparison.Ordinal);
+        Assert.StartsWith("best: center potential ", scan.Status, StringComparison.Ordinal);
         Assert.Equal(scan.Plot!.Series[0].X.Count, scan.Rows.Count);
 
         // The line only ever goes toward what was asked for.
@@ -608,7 +608,7 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         output.WriteLine(scan.Status);
 
         Assert.Contains(seen, s => s.Contains("tries at most, about", StringComparison.Ordinal));
-        Assert.StartsWith("edge: centerPotential 45", scan.Status, StringComparison.Ordinal);
+        Assert.StartsWith("edge: center potential 45", scan.Status, StringComparison.Ordinal);
         Assert.Equal(150.0, scan.Plot!.Reference!.Value);
         Assert.InRange(scan.Plot.Upright!.Value, 455.0, 460.0);
         Assert.Empty(scan.Best);
@@ -682,10 +682,10 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
 
         // Four more than were asked for: each tolerance alone, at both of its ends.
         Assert.Contains(seen, s => s.Contains("of 24 instruments", StringComparison.Ordinal));
-        Assert.StartsWith("built exactly, axisCrossing is 129.116 mm", scan.Status, StringComparison.Ordinal);
+        Assert.StartsWith("built exactly, axis crossing is 129.116 mm", scan.Status, StringComparison.Ordinal);
         Assert.Equal(20.0, scan.Plot!.Series[0].Y.Sum());
         Assert.Equal(2, scan.Rows.Count);
-        Assert.StartsWith("centerPotential alone", scan.Rows[0], StringComparison.Ordinal);
+        Assert.StartsWith("center potential alone", scan.Rows[0], StringComparison.Ordinal);
 
         var line = session.Actions[^1].Command;
         Assert.Contains(" --tolerance centerPotential=5", line, StringComparison.Ordinal);

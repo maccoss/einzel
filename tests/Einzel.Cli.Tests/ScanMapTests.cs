@@ -151,6 +151,7 @@ public sealed class ScanMapTests : IDisposable
         var plot = PlotCommand.OfScan("made.scan.json", scan);
         Assert.Empty(plot.Series);
         Assert.Equal([5.0, 7.0, 9.0, 6.0, null, 5.5, 8.0, 6.5, null], plot.Map!.Values);
+        Assert.StartsWith("flight time against ", plot.Title, StringComparison.Ordinal);
         Assert.Equal((2.0, 20.0, "lost on rod"), (plot.Gaps[0].X, plot.Gaps[0].Y, plot.Gaps[0].Why));
         Assert.Contains("least 5 us at width 1 mm, depth 10 V", plot.Notes);
         Assert.Contains("most 9 us at width 3 mm, depth 10 V", plot.Notes);
@@ -195,7 +196,7 @@ public sealed class ScanMapTests : IDisposable
         Assert.Equal(2, drawn.Shapes.Count(s => s.Layer == "gaps" && Math.Abs(s.Points.Average(p => p.X) - gap.X) < 1e-6 && Math.Abs(s.Points.Average(p => p.Y) - gap.Y) < 1e-6));
 
         // The key says what the color is of, beside the map and inside the drawing.
-        Assert.Contains(drawn.Labels, l => l.Text == "flightTime (us)" && l.Anchor == PlotAnchor.End);
+        Assert.Contains(drawn.Labels, l => l.Text == "flight time (us)" && l.Anchor == PlotAnchor.End);
         var key = drawn.Shapes.Where(s => s.Layer == "key").SelectMany(s => s.Points).ToList();
         Assert.True(key.Min(p => p.X) > drawn.Right && key.Max(p => p.X) < drawn.Width);
         Assert.All(cells, c => Assert.All(c.Points, p => Assert.InRange(p.X, drawn.Left - 1e-6, drawn.Right + 1e-6)));

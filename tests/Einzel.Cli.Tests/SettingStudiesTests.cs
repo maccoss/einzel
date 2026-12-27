@@ -125,7 +125,7 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(4, EstimateCommand.ForStudy(study, calibrate: false).Study!.Evaluations);
 
         var plot = PlotCommand.Read(stored);
-        Assert.Equal(("m/z", "Da", "flightTime against m/z"), (plot.X.Label, plot.X.Unit, plot.Title));
+        Assert.Equal(("m/z", "Da", "flight time against m/z"), (plot.X.Label, plot.X.Unit, plot.Title));
 
         // With the slash an error's path starts with, it is the same setting and the same study.
         Assert.Equal(0, Program.Main([.. line.Select(a => a == "ion/massToCharge" ? "/ion/massToCharge" : a)]));
@@ -229,6 +229,12 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("m/z of ion 2", ModelSettings.LabelOf("species/1/massToCharge"));
         Assert.Equal("gas pressure", ModelSettings.LabelOf("transport/gas/pressure"));
         Assert.Equal("collision cross section", ModelSettings.LabelOf("transport/gas/crossSection"));
+        Assert.Equal("random draw", ModelSettings.LabelOf("source/cloud/seed"));
+        Assert.Equal("random collisions", ModelSettings.LabelOf("transport/gas/seed"));
+        Assert.Equal("mobility holds up to", ModelSettings.LabelOf("transport/mobility/validToTownsend"));
+        Assert.Equal("clock starts at", ModelSettings.LabelOf("source/recorded/timeZero"));
+        Assert.Equal("start y", ModelSettings.LabelOf("source/recorded/position/y"));
+        Assert.Equal("turn of the ions", ModelSettings.LabelOf("source/recorded/rotate/1/halfTurns"));
         Assert.Equal("boreRadius", ModelSettings.LabelOf("boreRadius"));
         Assert.Equal("ext/other", ModelSettings.LabelOf("ext/other"));
 
