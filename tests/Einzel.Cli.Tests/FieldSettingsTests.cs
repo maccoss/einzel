@@ -41,6 +41,32 @@ public sealed class FieldSettingsTests(ITestOutputHelper output) : IDisposable
         OutlineCommand.Execute(path, text).Settings.ToDictionary(s => s.Path, StringComparer.Ordinal);
 
     /// <summary>
+    /// A setting that a warning says to change is named as the window lists it, with a value it can be given. The
+    /// advice named keys of the file, which somebody at the window has nowhere to look up.
+    /// </summary>
+    [Fact]
+    public void AdviceNamesSettingsAsTheyAreListed()
+    {
+        var settings = Settings(Example("drift-tube-diffusion")).Values.Concat(Settings(Example("single-stage-reflectron")).Values).ToList();
+        var advised = 0;
+
+        foreach (var code in WarningWords.Codes)
+        {
+            var words = WarningWords.Of(code)!.Text;
+            Assert.DoesNotContain("einzel ", words, StringComparison.Ordinal);
+
+            foreach (System.Text.RegularExpressions.Match named in System.Text.RegularExpressions.Regex.Matches(words, "\"([^\"]+)\"(?: back)?(?: to ([a-zA-Z]+))?"))
+            {
+                advised++;
+                var value = named.Groups[2].Value;
+                Assert.True(settings.Exists(s => s.Label == named.Groups[1].Value && s.Choices?.Contains(value) == true), $"{code}: {named.Value}");
+            }
+        }
+
+        Assert.True(advised >= 8, $"{advised}");
+    }
+
+    /// <summary>
     /// Whatever number any shipped model writes in its field has a row, but for those that are not one number
     /// a person tries others of. This is what found the group missing.
     /// </summary>
