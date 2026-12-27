@@ -955,9 +955,22 @@ public static partial class ModelSettings
             Put(root, d.Path[..^2], place = new JsonObject { ["value"] = new JsonArray(0.0, 0.0, 0.0), ["unit"] = now.Unit });
         }
 
+        // Fewer than three do not validate, and one more being set is how they come to be three.
+        var given = place["expression"] as JsonArray ?? place["value"] as JsonArray;
+
+        if (given is null)
+        {
+            place["value"] = given = [];
+        }
+
+        while (given.Count <= axis)
+        {
+            given.Add(place["expression"] is JsonArray ? "0" : (JsonNode)0.0);
+        }
+
         if (place["expression"] is not JsonArray formulas)
         {
-            place["value"]!.AsArray()[axis] = number;
+            given[axis] = number;
             return;
         }
 
