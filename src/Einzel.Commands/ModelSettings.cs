@@ -1,0 +1,645 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+
+using Einzel.Core.Errors;
+using Einzel.Core.Model;
+using Einzel.Core.Units;
+using Einzel.Io;
+
+namespace Einzel.Commands;
+
+/// <summary>One value a model gives outside its parameters: its ion, its gas, its detector, its flight.</summary>
+/// <param name="Path">
+/// What <c>einzel outline --set</c> knows it by: where it is in the document, with the axis for a component of a
+/// place (<c>source/position/x</c>).
+/// </param>
+/// <param name="Group">What it belongs with: ions, gas or flight.</param>
+/// <param name="Label">What it is, in words.</param>
+/// <param name="Value">Its magnitude in <paramref name="Unit"/>, or null for a word or for nothing.</param>
+/// <param name="Choice">The word it holds, where it is one of <paramref name="Choices"/>.</param>
+/// <param name="Choices">The words it may hold, or null for a number.</param>
+/// <param name="Expression">What works it out, where the model gives a formula.</param>
+/// <param name="Unit">The unit the value is in.</param>
+/// <param name="ResolvedSi">What a formula comes to, in SI.</param>
+/// <param name="Minimum">The least it may be, in its unit.</param>
+/// <param name="Whole">Whether it is a whole number.</param>
+/// <param name="Declared">Whether the document gives it. Where it does not, the value is the one a run takes.</param>
+/// <param name="Editable">Whether it may be set here. A formula's value is the formula's.</param>
+/// <param name="Description">What it means.</param>
+public sealed record SettingOutline(
+    string Path,
+    string Group,
+    string Label,
+    double? Value,
+    string? Choice,
+    IReadOnlyList<string>? Choices,
+    string? Expression,
+    string Unit,
+    double? ResolvedSi,
+    double? Minimum,
+    bool Whole,
+    bool Declared,
+    bool Editable,
+    string Description);
+
+/// <summary>The values a model gives outside its parameter surface, listed and set by name.</summary>
+/// <remarks>
+/// <para>
+/// <b>Which ion flies was not a setting of twenty of the twenty-five shipped instruments.</b> A template declares
+/// parameters for what a design turns on - radii, voltages - and writes the ion, the gas and the longest flight
+/// where they are used. <c>einzel outline</c> lists parameters, and the window lists what the outline does, so
+/// somebody with only the window could not ask what m/z 800 does without opening the file in an editor.
+/// </para>
+/// <para>
+/// A table and not a walk of the document, because which of its numbers a person experiments with, and what each is
+/// called, is not in the format. What is not listed is edited in the file, as before.
+/// </para>
+/// <para>
+/// <b>A setting is written without the slash an error's path starts with</b>, and is read with or without it. Git Bash
+/// takes an argument that starts with one for a file and hands the program <c>C:/Program Files/Git/ion/massToCharge</c>.
+/// </para>
+/// </remarks>
+public static class ModelSettings
+{
+    /// <summary>What a setting is given to take it out of the model again.</summary>
+    public const string None = "none";
+
+    private const string Ions = "Ions";
+    private const string Gas = "Gas";
+    private const string Flight = "Flight";
+
+    private const string GasModel = "/transport/gas/model";
+    private const string SpaceCharge = "/transport/spaceCharge";
+    private const string CloudIons = "/source/cloud/ions";
+
+    private static readonly string[] Axes = ["x", "y", "z"];
+
+    // The blocks a model may leave out whole, which --set <block>=none puts back.
+    private static readonly string[] Blocks = ["/source/cloud", "/transport/gas"];
+
+    private enum Kind
+    {
+        // {"value": 500, "unit": "Da"}, or a formula.
+        Quantity,
+
+        // A bare number, and a bare whole number.
+        Number,
+        Whole,
+
+        // One of a few words.
+        Word,
+
+        // One component of a place: {"value": [x, y, z], "unit": "mm"}, or three formulas.
+        Component,
+    }
+
+    private sealed record Definition(
+        string Path, string Group, string Label, Kind Kind, string Unit, double? Default, string Description)
+    {
+        public double? Minimum { get; init; }
+
+        public IReadOnlyList<string>? Choices { get; init; }
+
+        /// <summary>Whether taking it out leaves a model that means something.</summary>
+        public bool Optional { get; init; } = true;
+    }
+
+    /// <summary>Lists what a model gives outside its parameters.</summary>
+    /// <param name="document">The model.</param>
+    /// <param name="resolved">Its parameters' values, or null where it does not validate.</param>
+    /// <returns>The settings that mean something for this model, in the order a person asks about them.</returns>
+    public static IReadOnlyList<SettingOutline> Of(ModelDocument document, IReadOnlyDictionary<string, Quantity>? resolved)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        var root = Node(document);
+
+        return [.. Definitions(document).Select(d => Read(root, d, resolved))];
+    }
+
+    /// <summary>Whether a name is one of these and not a parameter's, which has no slash in it.</summary>
+    /// <param name="name">What <c>--set</c> was given.</param>
+    public static bool Is(string name) => name?.Contains('/', StringComparison.Ordinal) == true;
+
+    /// <summary>A setting's name as it is listed: without the slash its place in the document starts with.</summary>
+    /// <param name="path">The name, with the slash or without.</param>
+    public static string Named(string path) => path?.TrimStart('/') ?? string.Empty;
+
+    private static string Pointer(string name) => "/" + Named(name);
+
+    /// <summary>The model with one of these changed.</summary>
+    /// <param name="text">The document.</param>
+    /// <param name="path">Which setting, as <see cref="SettingOutline.Path"/> gives it, or a block that may be left out.</param>
+    /// <param name="value">
+    /// Its new value, a magnitude in the unit listed for it or one of its words; <see cref="None"/> to take it out of
+    /// the model.
+    /// </param>
+    /// <returns>The edited document.</returns>
+    /// <exception cref="EinzelException">There is no such setting, a formula gives it, or it cannot hold that.</exception>
+    public static string With(string text, string path, string value)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(value);
+
+        path = Pointer(path);
+
+        var document = ModelJson.Parse(text);
+        var root = Node(document);
+        var given = value.Trim();
+
+        if (given == None && Blocks.Contains(path, StringComparer.Ordinal))
+        {
+            Remove(root, path);
+            return Text(root);
+        }
+
+        var definition = Definitions(document).FirstOrDefault(d => d.Path == path) ?? throw Refused(
+            path,
+            "the model has no setting of this name",
+            "it has " + string.Join(", ", Definitions(document).Select(d => Named(d.Path))));
+
+        var now = Read(root, definition, resolved: null);
+
+        if (!now.Editable)
+        {
+            throw Refused(
+                path,
+                $"the model works this out as '{now.Expression}', so its value is the formula's",
+                "set one of the parameters in it: "
+                    + string.Join(", ", ExpressionEvaluator.References(now.Expression!)));
+        }
+
+        if (definition.Kind == Kind.Word)
+        {
+            if (!definition.Choices!.Contains(given, StringComparer.Ordinal))
+            {
+                throw Refused(path, $"'{given}' is not one of the values it takes", "it is one of " + string.Join(", ", definition.Choices!));
+            }
+
+            // No gas is what a model with no gas block has already, and it needs no block to say so.
+            if (given != None || Find(root, path) is not null)
+            {
+                Put(root, path, given);
+            }
+
+            return Text(root);
+        }
+
+        if (given == None)
+        {
+            if (!definition.Optional)
+            {
+                throw Refused(path, "a model cannot do without this", $"give it a value{In(now.Unit)}");
+            }
+
+            Remove(root, path);
+            return Text(root);
+        }
+
+        if (!double.TryParse(given, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number))
+        {
+            throw Refused(
+                path,
+                $"'{given}' is not a number",
+                $"write the magnitude alone{In(now.Unit)}" + (definition.Optional ? ", or 'none' to leave it out" : string.Empty));
+        }
+
+        switch (definition.Kind)
+        {
+            case Kind.Whole:
+                if (number != Math.Round(number) || Math.Abs(number) > int.MaxValue)
+                {
+                    throw Refused(path, $"'{given}' is not a whole number", "it counts something, so it has no fraction");
+                }
+
+                Put(root, path, (int)number);
+                break;
+
+            case Kind.Number:
+                Put(root, path, number);
+                break;
+
+            case Kind.Quantity:
+                Put(root, path, new JsonObject { ["value"] = number, ["unit"] = now.Unit });
+                break;
+
+            default:
+                PutComponent(root, definition, now, number);
+                break;
+        }
+
+        return Text(root);
+    }
+
+    /// <summary>What else has to be set for a choice to mean something, where the model does not say.</summary>
+    /// <param name="text">The document the choice is made in.</param>
+    /// <param name="path">The setting chosen.</param>
+    /// <param name="value">The word chosen for it.</param>
+    /// <returns>Each further setting with a value to start from, none where the model already has them.</returns>
+    /// <remarks>
+    /// A gas needs a pressure and a molecule, and ions that push on each other need to be several and to take up
+    /// some room. On the command line a model given only the choice is refused with what is missing. A window has to
+    /// have somewhere to start, so it sets these with it, in the same journaled line, where they are seen and changed.
+    /// They are nitrogen's, at a pressure the model of collisions chosen is for.
+    /// </remarks>
+    public static IReadOnlyList<(string Path, string Value)> ToGoWith(string text, string path, string value)
+    {
+        var needed = new List<(string Path, string Value)>();
+        var document = ModelJson.Parse(text);
+
+        path = Pointer(path);
+
+        if (path == GasModel && value is "hardSphere" or "langevin")
+        {
+            var gas = document.Transport?.Gas;
+
+            Need(gas?.Pressure is null, "/transport/gas/pressure", value == "langevin" ? "0.001" : "1E-06");
+            Need(gas?.Mass is null, "/transport/gas/mass", "28.0134");
+
+            if (value == "hardSphere")
+            {
+                Need(gas?.CrossSection is null, "/transport/gas/crossSection", "250");
+            }
+            else
+            {
+                Need(gas?.Polarizability is null, "/transport/gas/polarizability", "1.74");
+            }
+        }
+
+        if (path == SpaceCharge && value != None && document.Species is null)
+        {
+            var cloud = document.Source?.Cloud;
+
+            Need((cloud?.Ions ?? 1) < 2, CloudIons, "100");
+
+            if (Nothing(cloud?.TransverseSpread) && Nothing(cloud?.LongitudinalSpread))
+            {
+                needed.Add(("source/cloud/transverseSpread", "0.5"));
+                needed.Add(("source/cloud/longitudinalSpread", "0.5"));
+            }
+        }
+
+        return needed;
+
+        void Need(bool missing, string what, string start)
+        {
+            if (missing)
+            {
+                needed.Add((Named(what), start));
+            }
+        }
+
+        static bool Nothing(QuantityValue? q) => q is null || (q.Expression is null && q.Value == 0.0);
+    }
+
+    /// <summary>The settings that take one document to another, as far as there are any.</summary>
+    /// <param name="before">The document as it was.</param>
+    /// <param name="after">The document as it became.</param>
+    /// <returns>Each that differs, with what sets it, in an order that can be applied. Whether nothing else differs is the caller's to ask.</returns>
+    internal static IReadOnlyList<(string Name, string Value)> Between(string before, string after)
+    {
+        var (was, now) = (ModelJson.Parse(before), ModelJson.Parse(after));
+        var (from, to) = (Node(was), Node(now));
+
+        var sets = Blocks
+            .Where(b => Find(from, b) is not null && Find(to, b) is null)
+            .Select(b => (Name: b, Value: None))
+            .ToList();
+
+        // Listed for the document as it becomes: a gas chosen has a pressure, and one taken out has none.
+        foreach (var definition in Definitions(now))
+        {
+            // Taken out whole, and setting anything in it would put it back.
+            if (sets.Any(s => s.Value == None && definition.Path.StartsWith(s.Name + "/", StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
+            var then = Read(to, definition, resolved: null);
+            var had = Read(from, definition, resolved: null);
+
+            // A component that was a bare zero in a formula is set by giving it a parameter of its own.
+            var value = then.Expression is { } formula && now.Parameters?.GetValueOrDefault(formula)?.Value is { } own
+                && had.Editable && definition.Kind == Kind.Component
+                    ? own
+                    : then.Value;
+
+            if (had.Declared && !then.Declared && definition.Optional && had.Editable)
+            {
+                sets.Add((definition.Path, None));
+            }
+            else if (then.Choice is { } word ? word != had.Choice : value is not null && value != had.Value && had.Editable)
+            {
+                sets.Add((definition.Path, then.Choice ?? value!.Value.ToString("R", CultureInfo.InvariantCulture)));
+            }
+        }
+
+        return [.. sets.Select(s => (Named(s.Name), s.Value))];
+    }
+
+    private static IEnumerable<Definition> Definitions(ModelDocument document)
+    {
+        if (document.Species is { Count: > 0 } species)
+        {
+            for (var i = 0; i < species.Count; i++)
+            {
+                var at = string.Create(CultureInfo.InvariantCulture, $"/species/{i}");
+                var name = string.IsNullOrWhiteSpace(species[i]?.Name)
+                    ? string.Create(CultureInfo.InvariantCulture, $"ion {i + 1}")
+                    : species[i].Name!;
+
+                foreach (var one in Ion(at, " of " + name))
+                {
+                    yield return one;
+                }
+
+                yield return new($"{at}/population", Ions, "number of " + name, Kind.Number, "1", null,
+                    "How many ions of this kind are in the packet, for how hard they push on each other.") { Minimum = 0 };
+            }
+        }
+        else
+        {
+            foreach (var one in Ion("/ion", string.Empty))
+            {
+                yield return one;
+            }
+        }
+
+        // Ions read from a file have the places and speeds they were recorded with.
+        if (document.Source is { Recorded: null })
+        {
+            yield return new("/source/accelerationPotential", Ions, "accelerating voltage", Kind.Quantity, "V", 0,
+                "The voltage the ions were accelerated through before they start: 1000 V gives a singly charged ion 1000 eV. "
+                + "Zero starts them at rest.") { Optional = false };
+
+            foreach (var axis in Axes)
+            {
+                yield return new($"/source/position/{axis}", Ions, "start " + axis, Kind.Component, "mm", null,
+                    $"Where the ions start, along {axis}.") { Optional = false };
+            }
+
+            yield return new(CloudIons, Ions, "ions flown", Kind.Whole, "1", 1,
+                "How many ions are flown. More give a smoother peak and a surer transmission, and take longer.")
+                { Minimum = 1, Optional = false };
+            yield return new("/source/cloud/population", Ions, "ions in the packet", Kind.Whole, "1", null,
+                "How many ions the packet really holds, for how hard they push on each other. Left out, it is the number flown.")
+                { Minimum = 1 };
+            yield return new("/source/cloud/temperature", Ions, "ion temperature", Kind.Quantity, "K", 0,
+                "The temperature of the ions as they start, which gives each a random speed in every direction.") { Minimum = 0 };
+            yield return new("/source/cloud/transverseSpread", Ions, "beam width", Kind.Quantity, "mm", 0,
+                "How widely the starting places are scattered across the beam (one standard deviation).") { Minimum = 0 };
+            yield return new("/source/cloud/longitudinalSpread", Ions, "packet length", Kind.Quantity, "mm", 0,
+                "How widely the starting places are scattered along the beam (one standard deviation).") { Minimum = 0 };
+            yield return new("/source/cloud/divergence", Ions, "beam angle", Kind.Quantity, "deg", 0,
+                "The half-angle of the cone the ions' directions fill.") { Minimum = 0 };
+            yield return new("/source/cloud/energyFractionSpread", Ions, "energy spread", Kind.Number, "1", 0,
+                "How widely the ions' energies are scattered, as a fraction of the energy: 0.01 is one percent (one standard deviation).")
+                { Minimum = 0, Optional = false };
+        }
+
+        yield return new(GasModel, Gas, "gas", Kind.Word, "1", null,
+            "How ions meet the gas: none is vacuum; hardSphere is for thin gas, below about 1e-5 mbar, where a collision is rare; "
+            + "langevin is for about 1e-5 to 1e-2 mbar, where an ion draws the molecule to it.")
+            { Choices = [None, "hardSphere", "langevin"] };
+
+        if (document.Transport?.Gas is { Model: not None } gas)
+        {
+            yield return new("/transport/gas/pressure", Gas, "gas pressure", Kind.Quantity, "mbar", null,
+                "The pressure of the gas.") { Minimum = 0, Optional = false };
+            yield return new("/transport/gas/temperature", Gas, "gas temperature", Kind.Quantity, "K", 300,
+                "The temperature of the gas.") { Minimum = 0 };
+            yield return new("/transport/gas/mass", Gas, "gas molecule mass", Kind.Quantity, "Da", null,
+                "The mass of one molecule of the gas: nitrogen 28.0134, helium 4.0026, argon 39.948.") { Minimum = 0, Optional = false };
+
+            if (gas.Model == "hardSphere" || gas.CrossSection is not null)
+            {
+                yield return new("/transport/gas/crossSection", Gas, "collision cross section", Kind.Quantity, "Å^2", null,
+                    "How large a target the ion is to the gas. A measured collision cross section is entered as it is.") { Minimum = 0 };
+            }
+
+            if (gas.Model == "langevin" || gas.Polarizability is not null)
+            {
+                yield return new("/transport/gas/polarizability", Gas, "gas polarizability", Kind.Quantity, "Å^3", null,
+                    "How easily an ion draws a molecule of the gas to it: nitrogen 1.74, helium 0.205, argon 1.64.") { Minimum = 0 };
+            }
+        }
+
+        if (document.Detector is { PlanePoint: not null })
+        {
+            foreach (var axis in Axes)
+            {
+                yield return new($"/detector/planePoint/{axis}", Flight, "detector " + axis, Kind.Component, "mm", null,
+                    $"A point on the detector's plane, along {axis}.") { Optional = false };
+            }
+
+            yield return new("/detector/radius", Flight, "detector radius", Kind.Quantity, "mm", null,
+                "How far from its middle the detector reaches. Left out, it has no edge.") { Minimum = 0 };
+        }
+
+        if (document.Transport is null)
+        {
+            yield break;
+        }
+
+        yield return new("/transport/maximumFlightTime", Flight, "longest flight", Kind.Quantity, "us", null,
+            "How long an ion is followed. One still flying then is counted as not having arrived.") { Minimum = 0, Optional = false };
+        yield return new(SpaceCharge, Flight, "ions push on each other", Kind.Word, "1", null,
+            "none flies each ion as though alone; direct adds up every pair, and takes four times as long for twice the ions; "
+            + "pic is the quicker way for a thousand ions or more.") { Choices = [None, "direct", "pic"] };
+        yield return new("/transport/relativeTolerance", Flight, "accuracy of the flight", Kind.Number, "1", null,
+            "The error allowed in each step of a flight, as a fraction. Smaller is more exact and slower.") { Minimum = 0, Optional = false };
+    }
+
+    private static IEnumerable<Definition> Ion(string at, string of)
+    {
+        yield return new(at + "/massToCharge", Ions, "m/z" + of, Kind.Quantity, "Da", null,
+            "The mass of the ion over its number of charges.") { Minimum = 0, Optional = false };
+        yield return new(at + "/chargeNumber", Ions, "charge" + of, Kind.Whole, "1", 1,
+            "How many charges the ion carries, less than zero for a negative ion.") { Optional = false };
+    }
+
+    private static SettingOutline Read(JsonObject root, Definition d, IReadOnlyDictionary<string, Quantity>? resolved)
+    {
+        var axis = d.Kind == Kind.Component ? Array.IndexOf(Axes, d.Path[^1..]) : -1;
+        var node = Find(root, axis < 0 ? d.Path : d.Path[..^2]);
+        var unit = (string?)(node as JsonObject)?["unit"] is { Length: > 0 } written ? written : d.Unit;
+
+        double? value = null;
+        string? formula = null, word = null;
+
+        switch (node)
+        {
+            case JsonObject quantity when quantity["expression"] is JsonArray formulas:
+                formula = axis >= 0 && axis < formulas.Count ? (string?)formulas[axis] : null;
+                break;
+
+            case JsonObject quantity when quantity["expression"] is { } one:
+                formula = (string?)one;
+                break;
+
+            case JsonObject quantity when axis >= 0:
+                value = quantity["value"] is JsonArray places && axis < places.Count ? (double?)places[axis] : null;
+                break;
+
+            case JsonObject quantity:
+                value = (double?)quantity["value"];
+                break;
+
+            case JsonValue bare when d.Kind == Kind.Word:
+                word = (string?)bare;
+                break;
+
+            case JsonValue bare:
+                value = bare.GetValue<double>();
+                break;
+        }
+
+        // "0" stands for nothing along an axis, whatever the unit, so it is a place somebody can move from.
+        if (d.Kind == Kind.Component && ExpressionEvaluator.IsZero(formula))
+        {
+            (value, formula) = (0.0, null);
+        }
+
+        double? si = null;
+
+        if (formula is not null && resolved is not null)
+        {
+            try
+            {
+                si = ExpressionEvaluator.Evaluate(formula, resolved, d.Path).SiValue;
+            }
+            catch (EinzelException)
+            {
+                // The model does not validate, and says so of this formula itself.
+            }
+        }
+
+        return new SettingOutline(
+            Named(d.Path),
+            d.Group,
+            d.Label,
+            formula is null && d.Kind != Kind.Word ? value ?? d.Default : null,
+            d.Kind == Kind.Word ? word ?? None : null,
+            d.Choices,
+            formula,
+            unit,
+            si,
+            d.Minimum,
+            d.Kind == Kind.Whole,
+            node is not null,
+            formula is null,
+            d.Description);
+    }
+
+    /// <summary>Moves a place along one axis, keeping the formulas of the others.</summary>
+    /// <remarks>
+    /// Three numbers have one unit and one of them is replaced. Three formulas have none, and a bare number in one
+    /// is not a length, so the component is given a parameter of its own - which is what a person would write, and is
+    /// listed with the others from then on.
+    /// </remarks>
+    private static void PutComponent(JsonObject root, Definition d, SettingOutline now, double number)
+    {
+        var axis = Array.IndexOf(Axes, d.Path[^1..]);
+        var place = (JsonObject)Find(root, d.Path[..^2])!;
+
+        if (place["expression"] is not JsonArray formulas)
+        {
+            place["value"]!.AsArray()[axis] = number;
+            return;
+        }
+
+        if (number == 0.0)
+        {
+            formulas[axis] = "0";
+            return;
+        }
+
+        if (root["parameters"] is not JsonObject parameters)
+        {
+            root["parameters"] = parameters = [];
+        }
+
+        var stem = (d.Path.StartsWith("/detector", StringComparison.Ordinal) ? "detector" : "source") + d.Path[^1..].ToUpperInvariant();
+        var name = stem;
+
+        for (var n = 2; parameters.ContainsKey(name); n++)
+        {
+            name = stem + n.ToString(CultureInfo.InvariantCulture);
+        }
+
+        parameters[name] = new JsonObject
+        {
+            ["value"] = number,
+            ["unit"] = now.Unit,
+            ["description"] = d.Description,
+        };
+        formulas[axis] = name;
+    }
+
+    private static JsonObject Node(ModelDocument document) => JsonNode.Parse(ModelJson.Write(document))!.AsObject();
+
+    // Read and written once more, so an edit here is laid out as one made to a parameter is.
+    private static string Text(JsonObject root) => ModelJson.Write(ModelJson.Parse(root.ToJsonString()));
+
+    private static JsonNode? Find(JsonNode root, string path)
+    {
+        JsonNode? at = root;
+
+        foreach (var step in path.Split('/')[1..])
+        {
+            at = at switch
+            {
+                JsonObject members => members[step],
+                JsonArray items when int.TryParse(step, NumberStyles.None, CultureInfo.InvariantCulture, out var i) && i < items.Count => items[i],
+                _ => null,
+            };
+        }
+
+        return at;
+    }
+
+    private static void Put(JsonObject root, string path, JsonNode? value)
+    {
+        var steps = path.Split('/')[1..];
+        JsonNode at = root;
+
+        foreach (var step in steps[..^1])
+        {
+            if (at is JsonArray items)
+            {
+                at = items[int.Parse(step, CultureInfo.InvariantCulture)]!;
+                continue;
+            }
+
+            if (at[step] is null)
+            {
+                at[step] = new JsonObject();
+            }
+
+            at = at[step]!;
+        }
+
+        at[steps[^1]] = value;
+    }
+
+    private static void Remove(JsonObject root, string path)
+    {
+        var cut = path.LastIndexOf('/');
+
+        if ((cut == 0 ? root : Find(root, path[..cut])) is JsonObject holder)
+        {
+            holder.Remove(path[(cut + 1)..]);
+        }
+    }
+
+    private static string In(string unit) => unit == "1" ? string.Empty : $", in {unit}";
+
+    private static EinzelException Refused(string path, string constraint, string suggestion) => new(new EinzelError
+    {
+        Code = ErrorCodes.SchemaInvalid,
+        Path = path,
+        Constraint = constraint,
+        Suggestion = suggestion,
+    });
+}

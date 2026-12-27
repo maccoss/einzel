@@ -31,7 +31,7 @@ public static partial class Program
         if (options.Positional.Count == 0)
         {
             Console.Error.WriteLine(
-                "usage: einzel outline <model.json> [--set <parameter>=<value>]... [--json] [--dry-run]");
+                "usage: einzel outline <model.json> [--set <parameter or setting>=<value>]... [--json] [--dry-run]");
 
             return (int)ExitCode.ValidationFailure;
         }
@@ -60,7 +60,8 @@ public static partial class Program
         if (assignments.Count > 0)
         {
             var edited = File.ReadAllText(Path.GetFullPath(model));
-            var applied = new List<(string Name, double Value)>(assignments.Count);
+            var original = edited;
+            var applied = new List<(string Name, string Value)>(assignments.Count);
 
             foreach (var assignment in assignments)
             {
@@ -74,18 +75,26 @@ public static partial class Program
 
                 var name = assignment[..split];
 
-                if (!TryNumber(assignment[(split + 1)..], out var value))
-                {
-                    Refuse(
-                        options,
-                        "set",
-                        $"'{assignment[(split + 1)..]}' is not a number. The value is in the "
-                        + "parameter's own declared unit, so write the magnitude alone");
+                var value = assignment[(split + 1)..];
 
-                    return (int)ExitCode.ValidationFailure;
+                // A parameter is a number, and the model's other settings know what each takes.
+                if (!ModelSettings.Is(name))
+                {
+                    if (!TryNumber(value, out var number))
+                    {
+                        Refuse(
+                            options,
+                            "set",
+                            $"'{value}' is not a number. The value is in the "
+                            + "parameter's own declared unit, so write the magnitude alone");
+
+                        return (int)ExitCode.ValidationFailure;
+                    }
+
+                    value = number.ToString("R", CultureInfo.InvariantCulture);
                 }
 
-                edited = OutlineCommand.WithParameter(model, name, value, edited);
+                edited = OutlineCommand.With(model, name, value, edited);
                 applied.Add((name, value));
             }
 
@@ -99,7 +108,7 @@ public static partial class Program
                 foreach (var (name, value) in applied)
                 {
                     Console.Error.WriteLine(
-                        string.Create(CultureInfo.InvariantCulture, $"would set {name} to {value:G6}"));
+                        $"would set {name} to {Shown(value)}");
                 }
 
                 Console.Error.WriteLine($"would write {model} - nothing was written");
@@ -117,6 +126,14 @@ public static partial class Program
                     }
                 }
 
+                // A setting may have brought a block with it that the model did not have, and going back takes that
+                // out. Where nothing spells the way back there is no line, rather than one that goes somewhere else.
+                if (applied.Any(a => ModelSettings.Is(a.Name)))
+                {
+                    putBack = [.. (OutlineCommand.SetsBetween(edited, original) ?? [])
+                        .Select(s => "--set " + ShellWord($"{s.Name}={s.Value}"))];
+                }
+
                 File.WriteAllText(Path.GetFullPath(model), edited);
 
                 // A mutating command whose output is indistinguishable from a read-only
@@ -125,7 +142,7 @@ public static partial class Program
                 foreach (var (name, value) in applied)
                 {
                     Console.Error.WriteLine(
-                        string.Create(CultureInfo.InvariantCulture, $"set {name} to {value:G6}"));
+                        $"set {name} to {Shown(value)}");
                 }
 
                 Console.Error.WriteLine($"wrote {model}");
@@ -177,6 +194,28 @@ public static partial class Program
                 + $"{(parameter.Editable ? string.Empty : "  (derived)")}"));
         }
 
+        // What the model gives outside its parameters, and is set by the path in front of it.
+        foreach (var group in outline.Settings.GroupBy(s => s.Group))
+        {
+            Console.Out.WriteLine();
+            Console.Out.WriteLine(group.Key.ToLowerInvariant());
+
+            foreach (var setting in group)
+            {
+                var shown = setting.Expression
+                    ?? setting.Choice
+                    ?? setting.Value?.ToString("G6", invariant)
+                    ?? "-";
+
+                Console.Out.WriteLine(
+                    $"  {setting.Path,-34} {shown,-18} {(setting.Unit == "1" ? string.Empty : setting.Unit),-8}"
+                    + (setting.Choices is { } words ? "  " + string.Join(" | ", words)
+                        : !setting.Editable ? "  (derived)"
+                        : !setting.Declared ? "  (not declared)"
+                        : string.Empty));
+            }
+        }
+
         if (outline.Valid)
         {
             return (int)ExitCode.Success;
@@ -191,6 +230,12 @@ public static partial class Program
 
         return (int)ExitCode.ValidationFailure;
     }
+
+    /// <summary>A value just set, as a person reads it: a number to six figures, a word as it is.</summary>
+    private static string Shown(string value) =>
+        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+            ? number.ToString("G6", CultureInfo.InvariantCulture)
+            : value;
 
     private static int Validate(CommandLine options)
     {

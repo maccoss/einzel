@@ -361,13 +361,27 @@ public sealed partial class MainWindow : Window, IDisposable
         _parameters.AddHandler(InputElement.KeyDownEvent, OnValueKey, RoutingStrategies.Tunnel);
         _parameters.AddHandler(InputElement.LostFocusEvent, OnValueLeft, RoutingStrategies.Bubble);
         _parameters.AddHandler(InputElement.GotFocusEvent, OnValueEntered, RoutingStrategies.Bubble);
+        _parameters.AddHandler(SelectingItemsControl.SelectionChangedEvent, OnWordChosen, RoutingStrategies.Bubble);
         WireSettings();
 
+        var groups = this.FindControl<ListBox>("SettingGroups")!;
         var search = this.FindControl<TextBox>("ParameterSearch")!;
         var calculated = this.FindControl<CheckBox>("ShowCalculated")!;
 
         search.TextChanged += (_, _) => Listing(tree => tree.Search = search.Text ?? string.Empty);
         calculated.IsCheckedChanged += (_, _) => Listing(tree => tree.ShowCalculated = calculated.IsChecked == true);
+        groups.SelectionChanged += (_, _) =>
+        {
+            if (groups.SelectedItem is string group)
+            {
+                // A search looks through every group, so choosing one ends it.
+                search.Text = string.Empty;
+                Listing(tree => tree.Group = group);
+
+                // The other groups always say what a value is calculated from.
+                calculated.IsVisible = group == ParameterRow.Instrument;
+            }
+        };
 
         void Listing(Action<ModelTreeViewModel> change)
         {
@@ -664,6 +678,12 @@ public sealed partial class MainWindow : Window, IDisposable
         _tree.ShowCalculated = this.FindControl<CheckBox>("ShowCalculated")!.IsChecked == true;
         this.FindControl<TextBox>("ParameterSearch")!.Text = string.Empty;
         _parameters.ItemsSource = _tree.Listed;
+
+        var groups = this.FindControl<ListBox>("SettingGroups")!;
+        var opensOn = _tree.Group;
+
+        groups.ItemsSource = _tree.Groups;
+        groups.SelectedItem = opensOn;
         this.FindControl<ItemsControl>("JournalList")!.ItemsSource = _tree.Journal;
         this.FindControl<ItemsControl>("CommandList")!.ItemsSource = _tree.Commands;
 
@@ -1872,6 +1892,41 @@ public sealed partial class MainWindow : Window, IDisposable
             this.FindControl<TextBlock>("SettingHelpText")!.Text = row.About;
             this.FindControl<Border>("SettingHelp")!.IsVisible = true;
         }
+        else if (e.Source is ComboBox { DataContext: ParameterRow chosen })
+        {
+            ShowSlider(null);
+            this.FindControl<TextBlock>("SettingHelpText")!.Text = chosen.About;
+            this.FindControl<Border>("SettingHelp")!.IsVisible = true;
+        }
+    }
+
+    /// <summary>A word chosen from a row's list, once the list has closed.</summary>
+    /// <remarks>
+    /// Later rather than at once: the edit makes the rows again, and the list chosen from is in one of them. A row being
+    /// filled in reports a choice too, which by then is the one the row holds.
+    /// </remarks>
+    private void OnWordChosen(object? sender, SelectionChangedEventArgs e)
+    {
+        if (e.Source is not ComboBox { DataContext: ParameterRow row } list)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_tree is null || !_tree.Parameters.Contains(row) || !ReferenceEquals(list.DataContext, row))
+            {
+                return;
+            }
+
+            if (_gate.Busy)
+            {
+                list.SelectedIndex = row.ChoiceIndex;
+                return;
+            }
+
+            Committed(_tree.Choose(row, list.SelectedIndex), () => list.SelectedIndex = row.ChoiceIndex);
+        });
     }
 
     private void Items(string name, System.Collections.IEnumerable items) =>
@@ -1963,14 +2018,22 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
-        switch (_tree.Commit(row, box.Text))
+        Committed(_tree.Commit(row, box.Text), () => box.Text = row.Shown);
+    }
+
+    /// <summary>What the window does once the tree has taken a value, or turned it down.</summary>
+    /// <param name="became">Which.</param>
+    /// <param name="putBack">Shows what the model holds again, where it was turned down.</param>
+    private void Committed(ParameterEdit became, Action putBack)
+    {
+        switch (became)
         {
             case ParameterEdit.Unchanged:
                 LeaveTrial();
                 return;
 
             case ParameterEdit.Refused:
-                box.Text = row.Shown;
+                putBack();
                 LeaveTrial();
                 ShowTree(refused: true);
                 return;

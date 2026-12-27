@@ -265,6 +265,27 @@
                       ToolTip.Tip="Also list the values worked out from the settings, which cannot be typed into" />
             <TextBlock x:Name="ParameterCount" FontSize="11" Foreground="#9A9A9A" VerticalAlignment="Center" />
           </DockPanel>
+          <!--
+            What the author declared to be changed, and then what every model gives: its ions, its gas, its flight.
+            One group at a time, since a trap has forty of the first and a person after the m/z wants none of them.
+          -->
+          <ListBox x:Name="SettingGroups" Background="Transparent" Margin="4,0" Padding="0"
+                   AutomationProperties.Name="Which settings are listed">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem">
+                <Setter Property="Padding" Value="10,4" />
+                <Setter Property="Margin" Value="2,0" />
+                <Setter Property="MinHeight" Value="24" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="CornerRadius" Value="4" />
+              </Style>
+            </ListBox.Styles>
+          </ListBox>
         </StackPanel>
         <Border DockPanel.Dock="Top" Background="#242424" Padding="8,3,8,5">
           <Grid ColumnDefinitions="*,100,60">
@@ -325,12 +346,19 @@
                       without this a person tabbing through the tree hears a list of numbers.
                     -->
                     <TextBox Grid.Column="1" Text="{Binding Shown, Mode=OneWay}"
-                             IsVisible="{Binding Editable}"
+                             IsVisible="{Binding Typed}"
+                             Watermark="{Binding Blank}"
                              AutomationProperties.Name="{Binding Name}"
                              AutomationProperties.HelpText="{Binding Help}"
                              FontSize="12" MinHeight="24" Padding="6,2"
                              HorizontalContentAlignment="Right" VerticalContentAlignment="Center"
                              FontFamily="Consolas,Menlo,monospace" />
+                    <!-- One of a few words is chosen and not typed, so it cannot be misspelled. -->
+                    <ComboBox Grid.Column="1" Grid.ColumnSpan="2" IsVisible="{Binding Chosen}"
+                              ItemsSource="{Binding ChoicesShown}"
+                              SelectedIndex="{Binding ChoiceIndex, Mode=OneWay}"
+                              AutomationProperties.Name="{Binding Label}"
+                              FontSize="12" MinHeight="24" Padding="6,2" HorizontalAlignment="Stretch" />
                     <!-- A calculated value is its expression's, so there is no box to type in. -->
                     <TextBlock Grid.Column="1" Text="{Binding Calculated}" IsVisible="{Binding !Editable}"
                                FontSize="12" Foreground="#9FB0C0" Margin="0,3,7,3"

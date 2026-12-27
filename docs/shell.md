@@ -1648,6 +1648,25 @@ The handles were checked there too, on the lens and on a rod of the segmented qu
 **Not done**: a handle for a polygon's corner, a swept shape, a CAD part or a tilted box, turning an electrode, adding one with RF except by copying one that has
 it, and adding a prism, a swept shape or a CAD part from the window.
 
+### The ions, the gas and the flight are settings too
+
+**Above the list of settings are four groups: Instrument, Ions, Gas and Flight.** Instrument is what the author of the model declared to be
+changed, and was all there was. In twenty of the twenty-five shipped instruments that does not include the ion's m/z, so what another
+ion does could not be asked without a text editor. The others are what every model gives (`ModelSettings`): m/z, charge, energy, where the
+ions start, how many and how spread; the gas, its pressure and molecule; how long a flight is followed, whether the ions push on each
+other, and where the detector is. They are tried on the picture, kept, undone and searched for like any other setting, and journaled as `einzel outline --set`.
+
+- **A value that is one of a few words is chosen from a list.** A gas chosen for a model with none comes with nitrogen's mass and cross section and a
+  pressure that kind of collision is for, in the same edit, and the line under the list says so. Alone it would be a model that
+  does not validate. The same goes for ions that push on each other, which have to be several and take up some room. The
+  command line sets only what it is told.
+- **A value worked out from the instrument's settings** is listed with its formula and "under Instrument", where it is changed.
+- **An emptied box** takes a value out of the model where it may do without: a detector with no radius has no edge.
+- A model that declares no parameters opens on Ions, not on an empty list.
+
+**Checked in a live window** on the einzel lens: an m/z tried and kept, 25 ions with a width, a gas chosen and undone, space charge turned on.
+**Not done**: scanning one of these over a range, the several kinds of ion of one model being added or removed, and an imported flow or pressure field.
+
 ### A setting is tried on the picture before it is kept
 
 **Click a setting's value and change it, and the picture changes with it.** Type a number, step it with

@@ -861,7 +861,7 @@ public static partial class Program
           new <model.json>              create a model from a template or an example
                 --from-template <name> | --from-example <name>
           validate <model.json>         check units, bounds, and regime validity
-          outline <model.json>          the declared parameters, with units and bounds
+          outline <model.json>          its parameters, ions, gas and flight, with units
                 --set <name>=<value>    change one, in its own declared unit
           electrode list <model.json>   the electrodes, where each is and which way it can move
           electrode move <model.json> --name <name> --by-mm x,y[,z]

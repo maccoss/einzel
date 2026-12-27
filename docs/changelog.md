@@ -10764,3 +10764,14 @@ Two findings from Stage 1 that bear on the spec:
   rank and one depth, and rounding chose. Each color has a rank of its own now, the rarest on top, and `render.ion-colors-overlap` names the colors it hides. The model the colors were first looked at with starts each species in a
   place of its own, so it could not show this. In the window, a coloring chosen while the next surface was being solved repainted the picture and left the old key over it, for good if that draw was refused; the key now
   changes with the picture. And of more than 100 kinds of ion the hundred were shared by species alone, so 60 lost, one of each of 60 species, were in neither the picture nor its key. At least one ion of each way of ending is drawn.
+
+- **The ion, the gas and the flight can be set in the window**, which is the first thing a walk through it as somebody with nothing else came to. The pane listed the parameters a model declares, and twenty of the
+  twenty-five templates write the m/z where it is used. `ModelSettings` lists what every model gives - ions, gas, flight - and sets one by where it is in the document: `einzel outline --set ion/massToCharge=800`.
+  A table and not a walk of the document, since which numbers a person experiments with is not in the format.
+
+  **An undo had no spelling where a set had made a block.** `source/cloud/ions=25` in a model with no cloud makes one, and back is the cloud gone, not `ions=1`. `source/cloud=none` says that. Found by a test that sets everything every template lists,
+  asks for the command that makes that edit and the one that takes it back, and compares the documents.
+
+  **Git Bash rewrites an argument that starts with a slash**, so `--set /ion/massToCharge=800` reached the program as `C:/Program Files/Git/ion/massToCharge=800`. The names are printed without it and read either way.
+
+  `ModelSettingsTests`; twelve faults put back, all caught.

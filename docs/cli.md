@@ -49,6 +49,31 @@ is that expression's — setting it would set a consequence, and the two would
 disagree at the next resolve. Turn one of the parameters the expression is over, and
 everything downstream moves with it.
 
+**Below the parameters are the values the model gives where it uses them**: its ions, its gas and its flight. Most instruments
+declare parameters for their radii and voltages and write the ion's m/z in the ion, so no parameter changes it. Each is set by where
+it is in the document:
+
+```
+ions
+  ion/massToCharge                   500                Da
+  source/position/y                  1                  mm
+  source/cloud/ions                  1                            (not declared)
+
+gas
+  transport/gas/model                none                         none | hardSphere | langevin
+```
+
+```bash
+einzel outline models/lens.json --set ion/massToCharge=800 --set source/cloud/ions=100
+einzel outline models/lens.json --set transport/gas/model=none      # vacuum
+einzel outline models/lens.json --set source/cloud=none             # one ion again, with no spread
+```
+
+The value is in the unit listed, `none` takes a value out where a model may do without it, and `(not declared)` marks one the model
+leaves out, with what a run takes for it. A value worked out by a formula is refused, naming the parameters in it. A slash in front, as
+an error's path has, is accepted; it is not printed because Git Bash turns an argument that starts with one into a Windows path. What is
+not listed is edited in the file.
+
 **A model that does not validate still has an outline**, with the errors alongside.
 That is what live validation needs: a person editing a parameter into an invalid
 state must still see the tree rather than have it vanish until they undo what they
@@ -96,7 +121,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel new <model.json> --from-template <name>` | Start from a shipped device |
 | `einzel new <model.json> --from-example <name>` | Start from a reference model, **and get its test** |
 | `einzel validate <model.json>` | Units, bounds, dimensions, regime validity. Instant |
-| `einzel outline <model.json> [--set <name>=<value>]` | The declared parameters with their units, bounds, descriptions and what each resolves to in SI; `--set` changes one, in its own declared unit. A value outside its bounds is written and exits 1, and stderr says it was written and gives the command that puts it back |
+| `einzel outline <model.json> [--set <name>=<value>]` | The declared parameters with their units, bounds, descriptions and what each resolves to in SI, and the model's ions, gas and flight; `--set` changes one, in the unit listed. A value outside its bounds is written and exits 1, and stderr says it was written and gives the command that puts it back |
 | `einzel electrode list <model.json>` | The electrodes: shape, where each is, which way it can move and which faces it can be resized at |
 | `einzel electrode move <model.json> --name <name> --by-mm x,y[,z]` | Move one (see "Moving and adding electrodes") |
 | `einzel electrode resize <model.json> --name <name> --face <face> --grow-mm <d>` | Larger or smaller at one face: `low-x`, `high-x`, `low-y`, `high-y`, `low-z`, `high-z` or `radius` |

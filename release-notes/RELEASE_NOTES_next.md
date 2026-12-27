@@ -4,6 +4,11 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 
 ## New Features
 
+- **The ion, the gas and the flight can be changed in the window.** Above the settings are four groups, Instrument, Ions, Gas and
+  Flight: the m/z and charge, how many ions and how spread, the gas and its pressure, whether the ions push on each other. Before,
+  only what a model's author had declared as a setting could be changed, and in most shipped instruments that leaves out the
+  m/z. On the command line: `einzel outline model.json --set ion/massToCharge=800`.
+
 - A template of the Finnigan LCQ's ion trap, `lcq-ion-trap`: the published sizes, the stretched endcaps with their holes, helium, and
   a mass scan. Set the ion's mass and the voltages follow.
 

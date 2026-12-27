@@ -45,6 +45,9 @@ public sealed record ParameterOutline(
 /// <param name="Parameters">Every declared parameter, in document order.</param>
 /// <param name="Valid">Whether the document validates as it stands.</param>
 /// <param name="Errors">What is wrong with it, if anything.</param>
+/// <param name="Settings">
+/// What it gives outside its parameters that a person experiments with: the ion, the gas, the detector, the flight.
+/// </param>
 public sealed record OutlineOutcome(
     string ModelPath,
     string? Name,
@@ -52,7 +55,8 @@ public sealed record OutlineOutcome(
     string? Description,
     IReadOnlyList<ParameterOutline> Parameters,
     bool Valid,
-    IReadOnlyList<Core.Errors.EinzelError> Errors);
+    IReadOnlyList<Core.Errors.EinzelError> Errors,
+    IReadOnlyList<SettingOutline> Settings);
 
 /// <summary>
 /// A model's parameter surface, for anything that needs to show it.
@@ -156,7 +160,8 @@ public static class OutlineCommand
             document.Description,
             parameters,
             validation.IsValid,
-            validation.Errors);
+            validation.Errors,
+            ModelSettings.Of(document, resolved));
     }
 
     /// <summary>Sets one free parameter, and reports what the document then is.</summary>
@@ -257,13 +262,43 @@ public static class OutlineCommand
         return ModelJson.Write(edited);
     }
 
-    /// <summary>The free parameters that take one document to another, if nothing else differs.</summary>
+    /// <summary>The model with one parameter or one of its <see cref="ModelSettings"/> changed.</summary>
+    /// <param name="modelPath">The model, for its path and for resolving what it references.</param>
+    /// <param name="name">A declared parameter, or a setting's path, which has a slash in it.</param>
+    /// <param name="value">Its new value as typed: a magnitude in its own unit, or a setting's word.</param>
+    /// <param name="from">The document text to edit, or null to read the file.</param>
+    /// <returns>The edited document.</returns>
+    /// <exception cref="Core.Errors.EinzelException">There is no such thing to set, or it cannot hold that.</exception>
+    public static string With(string modelPath, string name, string value, string? from = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(value);
+
+        if (ModelSettings.Is(name))
+        {
+            return ModelSettings.With(from ?? File.ReadAllText(Path.GetFullPath(modelPath)), name, value);
+        }
+
+        return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+            ? WithParameter(modelPath, name, number, from)
+            : throw new Core.Errors.EinzelException(new Core.Errors.EinzelError
+            {
+                Code = Core.Errors.ErrorCodes.SchemaInvalid,
+                Path = $"/parameters/{name}",
+                Constraint = $"'{value}' is not a number",
+                Suggestion = "the value is in the parameter's own declared unit, so write the magnitude alone",
+            });
+    }
+
+    /// <summary>The free parameters and settings that take one document to another, if nothing else differs.</summary>
     /// <param name="before">The document as it was.</param>
     /// <param name="after">The document as it became.</param>
     /// <returns>
-    /// Each free parameter whose value changed, in document order, with its new value in its own
-    /// declared unit - empty when the two are the same model - or null when they differ in
-    /// anything else, which no <c>--set</c> can reproduce.
+    /// What to give <c>--set</c>: each free parameter whose value changed, in document order, with its
+    /// new value in its own declared unit, and then each of the model's <see cref="ModelSettings"/>
+    /// that did - empty when the two are the same model - or null when they differ in anything
+    /// else, which no <c>--set</c> can reproduce.
     /// </returns>
     /// <remarks>
     /// <para>
@@ -278,7 +313,7 @@ public static class OutlineCommand
     /// that differ only in layout are the same model.
     /// </para>
     /// </remarks>
-    public static IReadOnlyList<(string Name, double Value)>? SetsBetween(string before, string after)
+    public static IReadOnlyList<(string Name, string Value)>? SetsBetween(string before, string after)
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
@@ -331,9 +366,29 @@ public static class OutlineCommand
                 StringComparer.Ordinal),
         };
 
-        return string.Equals(ModelJson.Write(applied), ModelJson.Write(now), StringComparison.Ordinal)
-            ? sets
-            : null;
+        var written = sets.Select(s => (s.Name, Value: s.Value.ToString("R", CultureInfo.InvariantCulture))).ToList();
+        var (reached, wanted) = (ModelJson.Write(applied), ModelJson.Write(now));
+
+        if (string.Equals(reached, wanted, StringComparison.Ordinal))
+        {
+            return written;
+        }
+
+        // Parameters alone do not get there, so what is left is the ion's, the gas's or the flight's, or has no spelling.
+        try
+        {
+            foreach (var (name, value) in ModelSettings.Between(reached, wanted))
+            {
+                reached = ModelSettings.With(reached, name, value);
+                written.Add((name, value));
+            }
+        }
+        catch (Core.Errors.EinzelException)
+        {
+            return null;
+        }
+
+        return string.Equals(reached, wanted, StringComparison.Ordinal) ? written : null;
     }
 
     /// <summary>The SI unit a declared unit reduces to.</summary>
