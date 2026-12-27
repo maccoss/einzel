@@ -80,7 +80,7 @@ public static class ModelSettings
     private static readonly string[] Axes = ["x", "y", "z"];
 
     // The blocks a model may leave out whole, which --set <block>=none puts back.
-    private static readonly string[] Blocks = ["/source/cloud", "/transport/gas"];
+    private static readonly string[] Blocks = ["/source/cloud", "/transport/gas", "/transport/mobility"];
 
     private enum Kind
     {
@@ -354,13 +354,10 @@ public static class ModelSettings
                     ? string.Create(CultureInfo.InvariantCulture, $"ion {i + 1}")
                     : species[i].Name!;
 
-                foreach (var one in Ion(at, " of " + name))
+                foreach (var one in Species(at, name, species[i]?.Mobility is not null))
                 {
                     yield return one;
                 }
-
-                yield return new($"{at}/population", Ions, "number of " + name, Kind.Number, "1", null,
-                    "How many ions of this kind are in the packet, for how hard they push on each other.") { Minimum = 0 };
             }
         }
         else
@@ -382,6 +379,16 @@ public static class ModelSettings
             {
                 yield return new($"/source/position/{axis}", Ions, "start " + axis, Kind.Component, "mm", null,
                     $"Where the ions start, along {axis}.") { Optional = false };
+            }
+
+            if (document.Source.Direction is not null)
+            {
+                foreach (var axis in Axes)
+                {
+                    yield return new($"/source/direction/{axis}", Ions, "heading " + axis, Kind.Component, "1", null,
+                        $"How much of the way the ions set off is along {axis}. Only the three together count: 1, 0, 0 is along x, "
+                        + "and 1, 1, 0 is halfway between x and y.") { Optional = false };
+                }
             }
 
             yield return new(CloudIons, Ions, "ions flown", Kind.Whole, "1", 1,
@@ -430,12 +437,28 @@ public static class ModelSettings
             }
         }
 
+        // What a density is moved by. Left out, it is worked out from the gas's cross section.
+        if (document.Species is null && (document.Transport?.Mobility is not null || document.Transport?.Mode == "diffusion"))
+        {
+            yield return Mobility("/transport", string.Empty);
+        }
+
         if (document.Detector is { PlanePoint: not null })
         {
             foreach (var axis in Axes)
             {
                 yield return new($"/detector/planePoint/{axis}", Flight, "detector " + axis, Kind.Component, "mm", null,
                     $"A point on the detector's plane, along {axis}.") { Optional = false };
+            }
+
+            if (document.Detector.Normal is not null)
+            {
+                foreach (var axis in Axes)
+                {
+                    yield return new($"/detector/normal/{axis}", Flight, "detector faces " + axis, Kind.Component, "1", null,
+                        $"How much of the way the detector faces is along {axis}. It faces the ions, so one at the far end of x faces -1, 0, 0.")
+                        { Optional = false };
+                }
             }
 
             yield return new("/detector/radius", Flight, "detector radius", Kind.Quantity, "mm", null,
@@ -463,6 +486,27 @@ public static class ModelSettings
         yield return new(at + "/chargeNumber", Ions, "charge" + of, Kind.Whole, "1", 1,
             "How many charges the ion carries, less than zero for a negative ion.") { Optional = false };
     }
+
+    private static IEnumerable<Definition> Species(string at, string name, bool mobility)
+    {
+        foreach (var one in Ion(at, " of " + name))
+        {
+            yield return one;
+        }
+
+        if (mobility)
+        {
+            yield return Mobility(at, " of " + name);
+        }
+
+        yield return new($"{at}/population", Ions, "number of " + name, Kind.Number, "1", null,
+            "How many ions of this kind are in the packet, for how hard they push on each other.") { Minimum = 0 };
+    }
+
+    private static Definition Mobility(string at, string of) =>
+        new(at + "/mobility/zeroField", Gas, "mobility" + of, Kind.Quantity, "m^2/(V s)", null,
+            "How fast the ion drifts through the gas for each volt per meter, in a weak field and at the pressure given. It is not the "
+            + "reduced mobility of a table, which is for a gas at one atmosphere and 0 C.") { Minimum = 0, Optional = false };
 
     private static SettingOutline Read(JsonObject root, Definition d, IReadOnlyDictionary<string, Quantity>? resolved)
     {
@@ -558,8 +602,8 @@ public static class ModelSettings
 
         var steps = Named(name).Split('/');
 
-        return steps is ["species", var which, _] && int.TryParse(which, NumberStyles.None, CultureInfo.InvariantCulture, out var i)
-            ? Ion("/species/" + which, string.Create(CultureInfo.InvariantCulture, $" of ion {i + 1}"))
+        return steps is ["species", var which, ..] && int.TryParse(which, NumberStyles.None, CultureInfo.InvariantCulture, out var i)
+            ? Species("/species/" + which, string.Create(CultureInfo.InvariantCulture, $"ion {i + 1}"), mobility: true)
                 .FirstOrDefault(d => d.Path == Pointer(name))?.Label ?? name
             : Labels.Value.GetValueOrDefault(Pointer(name), name);
     }
@@ -567,8 +611,9 @@ public static class ModelSettings
     // Of a model with every block there is.
     private static readonly Lazy<Dictionary<string, string>> Labels = new(() => Definitions(ModelJson.Parse(
         """
-        {"source": {}, "detector": {"planePoint": {"value": [0, 0, 0], "unit": "mm"}},
-         "transport": {"gas": {"model": "langevin", "crossSection": {"value": 1, "unit": "Å^2"}}}}
+        {"source": {"direction": {"value": [1, 0, 0]}},
+         "detector": {"planePoint": {"value": [0, 0, 0], "unit": "mm"}, "normal": {"value": [1, 0, 0]}},
+         "transport": {"mode": "diffusion", "gas": {"model": "langevin", "crossSection": {"value": 1, "unit": "Å^2"}}}}
         """)).ToDictionary(d => d.Path, d => d.Label, StringComparer.Ordinal));
 
     /// <summary>The model with these of its settings as parameters, which is what a study varies.</summary>
@@ -644,7 +689,8 @@ public static class ModelSettings
             return;
         }
 
-        var unit = (string?)place["unit"] ?? "mm";
+        // A direction has no unit, and a length always says its own.
+        var unit = (string?)place["unit"] ?? "1";
         var formulas = new JsonArray();
 
         for (var axis = 0; axis < Axes.Length; axis++)
@@ -703,7 +749,13 @@ public static class ModelSettings
             root["parameters"] = parameters = [];
         }
 
-        var stem = (d.Path.StartsWith("/detector", StringComparison.Ordinal) ? "detector" : "source") + d.Path[^1..].ToUpperInvariant();
+        var stem = d.Path[..^2] switch
+        {
+            "/detector/planePoint" => "detector",
+            "/detector/normal" => "detectorFaces",
+            "/source/direction" => "heading",
+            _ => "source",
+        } + d.Path[^1..].ToUpperInvariant();
         var name = stem;
 
         for (var n = 2; parameters.ContainsKey(name); n++)

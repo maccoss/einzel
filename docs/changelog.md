@@ -10880,3 +10880,7 @@ Two findings from Stage 1 that bear on the spec:
   templates are now a grounded box with one electrode and an ion, and the box, the mesh and the electrode are parameters. They are data and needed nothing below the library.
   **The first tolerance written for them, 1e-9, put the energy drift at 9.5e-6 against ACC-4's 1e-6**, a validity violation, and it was looked for with a filter that matched only the word Qualified. The test asks for no
   warning of any severity but provenance.
+
+- **An empty box with the ions flying along x was a box for instruments that fly along x.** The heading, the way the detector faces and the mobility of a density were among what only the file could change
+  (`ModelSettings`). They are dimensionless or in m^2/(V s), and the code that turns three numbers into three formulas for a scan had taken any place with no unit for millimeters: a heading varied that way would have been
+  refused as a length.

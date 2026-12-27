@@ -69,6 +69,10 @@ einzel outline models/lens.json --set transport/gas/model=none      # vacuum
 einzel outline models/lens.json --set source/cloud=none             # one ion again, with no spread
 ```
 
+`source/direction/x`, `y` and `z` are which way the ions set off and `detector/normal/x`, `y` and `z` which way the detector faces, which is
+toward the ions. Only the three together count, so `1, 1, 0` is halfway between x and y. `transport/mobility/zeroField` is listed for a
+model that follows a density; `transport/mobility=none` has it worked out from the gas's cross section.
+
 The value is in the unit listed, `none` takes a value out where a model may do without it, and `(not declared)` marks one the model
 leaves out, with what a run takes for it. A value worked out by a formula is refused, naming the parameters in it. A slash in front, as
 an error's path has, is accepted; it is not printed because Git Bash turns an argument that starts with one into a Windows path. What is

@@ -1674,8 +1674,8 @@ compares the two files. Checked in a live window on `tims-front-end` and the ein
 **Above the list of settings are four groups: Instrument, Ions, Gas and Flight.** Instrument is what the author of the model declared to be
 changed, and was all there was. In twenty of the twenty-five shipped instruments that does not include the ion's m/z, so what another
 ion does could not be asked without a text editor. The others are what every model gives (`ModelSettings`): m/z, charge, energy, where the
-ions start, how many and how spread; the gas, its pressure and molecule; how long a flight is followed, whether the ions push on each
-other, and where the detector is. They are tried on the picture, kept, undone and searched for like any other setting, and journaled as `einzel outline --set`.
+ions start and which way they head, how many and how spread; the gas, its pressure and molecule, and the mobility where a density is
+followed; how long a flight is followed, whether the ions push on each other, and where the detector is and which way it faces. They are tried on the picture, kept, undone and searched for like any other setting, and journaled as `einzel outline --set`.
 
 - **A value that is one of a few words is chosen from a list.** A gas chosen for a model with none comes with nitrogen's mass and cross section and a
   pressure that kind of collision is for, in the same edit, and the line under the list says so. Alone it would be a model that
