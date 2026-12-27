@@ -330,4 +330,50 @@ public sealed class ParameterScanTests(ITestOutputHelper output)
             Enumerable.Range(0, axis.Points),
             parallel.Points.Select(p => p.Index));
     }
+
+    private static double? AlphaAndDecades(CompiledModel model) =>
+        model.Parameters["alpha"].In("mm") + (1e3 * model.Parameters["decades"].In("1"));
+
+    /// <summary>
+    /// Two parameters are read at every pair, the first running through its points at each of the second's, and in that
+    /// order however many run at once.
+    /// </summary>
+    [Fact]
+    public void TwoParametersAreReadAtEveryPair()
+    {
+        var against = new ScanAxis("decades", Quantity.From(1.0, "1"), Quantity.From(100.0, "1"), 3, ScanSpacing.Logarithmic);
+
+        var map = ParameterScan.Run(Model(), Axis(2), AlphaAndDecades, maxParallelism: 1, against: against);
+
+        Assert.Equal(
+            [(0.06, 1.0, 1060.0), (0.14, 1.0, 1140.0), (0.06, 10.0, 10060.0), (0.14, 10.0, 10140.0), (0.06, 100.0, 100060.0), (0.14, 100.0, 100140.0)],
+            map.Points.Select(p => (Math.Round(p.ValueSi, 9), Math.Round(p.AgainstSi!.Value, 9), Math.Round(p.FigureOfMerit!.Value, 6))));
+        Assert.Equal(Enumerable.Range(0, 6), map.Points.Select(p => p.Index));
+        Assert.Equal(1100.0, map.Nominal!.Value, 1e-9);
+
+        // The end of one row and the start of the next are not next to each other.
+        Assert.Null(map.SteepestInterval);
+        Assert.Equal(map.Points, ParameterScan.Run(Model(), Axis(2), AlphaAndDecades, maxParallelism: 8, against: against).Points);
+    }
+
+    /// <summary>The second range is held to what the first is: a free parameter, its bounds, and not the first over again.</summary>
+    [Fact]
+    public void TheSecondParameterIsHeldToTheSameRules()
+    {
+        static EinzelError Refused(ScanAxis against) =>
+            Assert.Throws<EinzelException>(() => ParameterScan.Run(Model(), Axis(2), Alpha, against: against)).Error;
+
+        static ScanAxis Over(string name, double from, double to, string unit, int points = 2) =>
+            new(name, Quantity.From(from, unit), Quantity.From(to, unit), points);
+
+        Assert.Equal("/scan/against/parameter", Refused(Over("alpha", 60.0, 70.0, "mm")).Path);
+        Assert.Equal("/scan/against/points", Refused(Over("decades", 1.0, 2.0, "1", 500_001)).Path);
+        Assert.StartsWith("/scan/against", Refused(Over("derived", 1.0, 2.0, "mm")).Path, StringComparison.Ordinal);
+        Assert.StartsWith("/scan/against", Refused(Over("decades", 1.0, 1.0, "1")).Path, StringComparison.Ordinal);
+
+        // Past a bound is said once, before the rows it costs, for whichever of the two it is.
+        var past = ParameterScan.Run(Model(), Axis(2), Alpha, against: Over("decades", 1.0, 2e4, "1"));
+        Assert.Contains(past.Warnings, w => w.Message.Contains("decades", StringComparison.Ordinal));
+        Assert.Equal(2, past.Succeeded);
+    }
 }

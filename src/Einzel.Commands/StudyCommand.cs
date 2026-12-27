@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Einzel.Core.Errors;
 using Einzel.Core.Model;
 using Einzel.Fields;
@@ -90,7 +91,23 @@ public sealed record SweepOutcome
 /// result, and "the ion was lost on rodYPlus" and "the geometry does not validate"
 /// are different findings that would look identical as a blank.
 /// </param>
-public sealed record ScanRow(double Value, double? FigureOfMerit, string? Failure);
+public sealed record ScanRow(double Value, double? FigureOfMerit, string? Failure)
+{
+    /// <summary>The second parameter's value there, in its own unit, or null in a scan of one.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? Against { get; init; }
+}
+
+/// <summary>The second parameter of a scan of two, and where its map has values.</summary>
+/// <param name="Parameter">Which parameter.</param>
+/// <param name="Unit">The unit its values are in.</param>
+/// <param name="From">Where its range starts.</param>
+/// <param name="To">Where it ends.</param>
+/// <param name="Spacing">How its points were spaced.</param>
+/// <param name="Values">Every value of it.</param>
+/// <param name="Across">Every value of the first parameter, each computed with each of <paramref name="Values"/>.</param>
+public sealed record ScanAgainst(
+    string Parameter, string Unit, double From, double To, string Spacing, IReadOnlyList<double> Values, IReadOnlyList<double> Across);
 
 /// <summary>A scan asked for in a sentence: what to vary, over what, and what to read.</summary>
 /// <param name="Parameter">A parameter the model declares and does not derive.</param>
@@ -107,7 +124,11 @@ public sealed record ScanRequest(
     string FigureOfMerit,
     int Points = 11,
     bool Logarithmic = false,
-    int? Ions = null);
+    int? Ions = null)
+{
+    /// <summary>A second parameter to vary with the first, at as many points, or null. The figure is read at every pair.</summary>
+    public SearchedParameter? Also { get; init; }
+}
 
 /// <summary>A parameter that can be scanned, with a range to start from.</summary>
 /// <param name="Name">Its name.</param>
@@ -157,6 +178,10 @@ public sealed record ScanOutcome
 
     /// <summary>How the points were spaced.</summary>
     public required string Spacing { get; init; }
+
+    /// <summary>The second parameter, or null in a scan of one.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ScanAgainst? Against { get; init; }
 
     /// <summary>The figure at the model's own parameter value, or null.</summary>
     public double? Nominal { get; init; }
@@ -853,15 +878,47 @@ public static partial class StudyCommand
             },
         };
 
-        // Refused here, before a file is written, by the checks the scan itself makes.
-        StudyBinding.Axis(study).Bind(bounds, "/scan");
+        var points = request.Points;
+        var called = parameter.Name;
 
-        var path = Path.Combine(project.Studies, FileName(model, parameter.Name, figure.Name));
+        if (request.Also is { } also)
+        {
+            var second = Described(modelPath, also.Parameter, request.FigureOfMerit, "/scan/against/parameter").Parameter;
+
+            study = study with
+            {
+                Name = $"{figure.Name} against {parameter.Name} and {second.Name}",
+                Scan = study.Scan with
+                {
+                    Against = new ScanAgainstDocument
+                    {
+                        Parameter = second.Name, From = also.From, To = also.To, Unit = UnitOf(second), Points = request.Points,
+                    },
+                },
+            };
+
+            called += "-by-" + second.Name;
+
+            if ((long)points * points > MostScanPoints)
+            {
+                throw Unfit(
+                    "/scan/points",
+                    string.Create(CultureInfo.InvariantCulture, $"{points} points of each is {(long)points * points} runs, and a scan described here has {MostScanPoints} at most"),
+                    "ask for fewer, or write a study file, where each has its own");
+            }
+
+            points *= points;
+        }
+
+        // Refused here, before a file is written, by the checks the scan itself makes.
+        ParameterScan.Bind(bounds, StudyBinding.Axis(study), StudyBinding.Against(study));
+
+        var path = Path.Combine(project.Studies, FileName(model, called, figure.Name));
 
         study = study with
         {
             Model = Path.GetRelativePath(project.Studies, model).Replace('\\', '/'),
-            MaxParallelism = AtOnce(model, request.Points),
+            MaxParallelism = AtOnce(model, points),
         };
 
         // Before a dry run answers, so that it gives the verdict the run would.
@@ -1146,7 +1203,7 @@ public static partial class StudyCommand
             ObjectiveTolerance = s.ObjectiveTolerance is 1e-4 or 1e-5 ? 0.0 : s.ObjectiveTolerance,
         };
 
-        if (there is null || ButTheRange(there) != ButTheRange(study) || KindOf(there) != KindOf(study) || there.Variables?.Count != study.Variables?.Count)
+        if (there is null || there.Scan?.Against?.Parameter != study.Scan?.Against?.Parameter || ButTheRange(there) != ButTheRange(study) || KindOf(there) != KindOf(study) || there.Variables?.Count != study.Variables?.Count)
         {
             throw new EinzelException(new EinzelError
             {
@@ -1249,6 +1306,17 @@ public static partial class StudyCommand
                     unit = study.Scan.Unit,
                     points = study.Scan.Points,
                     spacing = study.Scan.Spacing,
+                    against = study.Scan.Against is { } against
+                        ? new
+                        {
+                            parameter = against.Parameter,
+                            from = against.From,
+                            to = against.To,
+                            unit = against.Unit,
+                            points = against.Points,
+                            spacing = against.Spacing,
+                        }
+                        : null,
                 },
             },
             CommandJson.Options);
@@ -1256,8 +1324,15 @@ public static partial class StudyCommand
         return text + "\n";
     }
 
+    private static IReadOnlyList<double> Values(ScanAxis axis, string unit)
+    {
+        var scale = 1.0 / Core.Units.Quantity.From(1.0, unit).SiValue;
+
+        return [.. Enumerable.Range(0, Math.Max(axis.Points, 0)).Select(i => axis.At(i).SiValue * scale)];
+    }
+
     private static ScanOutcome Planned(
-        string studyPath, string modelPath, FigureOfMeritInfo figure, ScanAxis axis, ScanDocument scan) => new()
+        string studyPath, string modelPath, FigureOfMeritInfo figure, ScanAxis axis, ScanDocument scan, ScanAxis? against) => new()
         {
             StudyPath = studyPath,
             ModelPath = modelPath,
@@ -1267,6 +1342,9 @@ public static partial class StudyCommand
             From = scan.From,
             To = scan.To,
             Spacing = axis.Spacing.ToString().ToLowerInvariant(),
+            Against = against is null ? null : new ScanAgainst(
+                against.Parameter, scan.Against!.Unit!, scan.Against.From, scan.Against.To, against.Spacing.ToString().ToLowerInvariant(),
+                Values(against, scan.Against.Unit!), Values(axis, scan.Unit!)),
             Succeeded = 0,
             Points = [],
             Artifacts = [],
@@ -1320,11 +1398,19 @@ public static partial class StudyCommand
 
         var figure = Figure(Required(study.FigureOfMerit));
         var axis = StudyBinding.Axis(study);
+        var against = StudyBinding.Against(study);
         var modelText = File.ReadAllText(modelPath);
         var document = StudyBinding.Of(study, ModelJson.Parse(modelText));
 
+        if (against is not null)
+        {
+            // Before a dry run lists every value of both.
+            ParameterScan.Pair(axis, against);
+        }
+
         var unit = study.Scan!.Unit!;
-        var planned = Planned(absolute, modelPath, figure, axis, study.Scan);
+        var all = axis.Points * (against?.Points ?? 1);
+        var planned = Planned(absolute, modelPath, figure, axis, study.Scan, against);
 
         if (dryRun)
         {
@@ -1342,7 +1428,9 @@ public static partial class StudyCommand
         var figureScale = 1.0 / Core.Units.Quantity.From(1.0, figure.Unit).SiValue;
         var axisScale = 1.0 / Core.Units.Quantity.From(1.0, unit).SiValue;
 
-        ScanRow Row(ScanPoint p) => new(p.ValueSi * axisScale, p.FigureOfMerit * figureScale, p.Failure);
+        var againstScale = against is null ? 0.0 : 1.0 / Core.Units.Quantity.From(1.0, study.Scan.Against!.Unit!).SiValue;
+
+        ScanRow Row(ScanPoint p) => new(p.ValueSi * axisScale, p.FigureOfMerit * figureScale, p.Failure) { Against = p.AgainstSi * againstScale };
 
         // The points so far, kept in the order of the scan whatever order they finish in.
         var finished = new SortedDictionary<int, ScanRow>();
@@ -1360,7 +1448,7 @@ public static partial class StudyCommand
                     // The first and the last always, and between them no oftener than anybody can
                     // see: each report carries every point so far, so one a point is the square
                     // of them, and a scan of thousands spent its time reporting.
-                    if (finished.Count > 1 && finished.Count < axis.Points && said.ElapsedMilliseconds < 50)
+                    if (finished.Count > 1 && finished.Count < all && said.ElapsedMilliseconds < 50)
                     {
                         return;
                     }
@@ -1368,13 +1456,14 @@ public static partial class StudyCommand
                     said.Restart();
                     progress(new ScanProgress(
                         finished.Count,
-                        axis.Points,
+                        all,
                         planned with
                         {
                             Points = [.. finished.Values],
                             Succeeded = finished.Values.Count(r => r.FigureOfMerit is not null),
                         }));
                 },
+            against,
             stopping);
 
         var span = Math.Abs(axis.To.SiValue - axis.From.SiValue);

@@ -135,19 +135,38 @@ public static class ColorRamp
     /// <param name="fraction">Where on the scale, from zero to one.</param>
     /// <returns>Red, green and blue, each from zero to one.</returns>
     /// <remarks>Clamped, and NaN is the weak end, as <see cref="At"/> does it.</remarks>
-    public static (double R, double G, double B) Strength(double fraction)
-    {
-        if (double.IsNaN(fraction))
-        {
-            fraction = 0.0;
-        }
+    public static (double R, double G, double B) Strength(double fraction) => Along(Strong, fraction);
 
-        var scaled = Math.Clamp(fraction, 0.0, 1.0) * (Strong.Length - 1);
-        var lower = Math.Min((int)scaled, Strong.Length - 2);
+    /// <summary>One blue at eight depths, evenly spaced from zero to one, for the cells of a map.</summary>
+    /// <remarks>
+    /// Not the field-strength scale, whose dark end is the brown a place with no value is crossed out in.
+    /// </remarks>
+    private static readonly (double R, double G, double B)[] Deepening =
+    [
+        (0.800, 0.890, 0.992),
+        (0.616, 0.784, 0.969),
+        (0.416, 0.671, 0.945),
+        (0.200, 0.549, 0.929),
+        (0.137, 0.439, 0.804),
+        (0.106, 0.392, 0.745),
+        (0.059, 0.290, 0.588),
+        (0.055, 0.239, 0.494),
+    ];
+
+    /// <summary>The scale a map's cells are filled by: pale blue for the least, dark blue for the most.</summary>
+    /// <param name="fraction">Where on the scale, from zero to one.</param>
+    /// <returns>Red, green and blue, each from zero to one.</returns>
+    /// <remarks>Clamped, and NaN is the least, as <see cref="At"/> does it.</remarks>
+    public static (double R, double G, double B) Depth(double fraction) => Along(Deepening, fraction);
+
+    private static (double R, double G, double B) Along((double R, double G, double B)[] anchors, double fraction)
+    {
+        var scaled = double.IsNaN(fraction) ? 0.0 : Math.Clamp(fraction, 0.0, 1.0) * (anchors.Length - 1);
+        var lower = Math.Min((int)scaled, anchors.Length - 2);
         var t = scaled - lower;
 
-        var a = Strong[lower];
-        var b = Strong[lower + 1];
+        var a = anchors[lower];
+        var b = anchors[lower + 1];
 
         return (a.R + ((b.R - a.R) * t), a.G + ((b.G - a.G) * t), a.B + ((b.B - a.B) * t));
     }

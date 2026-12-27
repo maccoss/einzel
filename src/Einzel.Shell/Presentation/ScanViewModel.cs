@@ -70,8 +70,11 @@ public sealed class ScanViewModel
     /// <summary>What it is asked to do.</summary>
     public StudyKind Kind { get; set; }
 
-    /// <summary>The settings a search for the best varies besides the first.</summary>
+    /// <summary>The settings varied besides the first: any number by a search, and one by a scan, which is then a map.</summary>
     public ObservableCollection<AlsoVaried> Also { get; } = [];
+
+    /// <summary>Whether another setting can be varied along with those there are.</summary>
+    public bool CanAddAlso => Kind == StudyKind.Best || (Kind == StudyKind.Scan && Also.Count == 0);
 
     /// <summary>Every parameter, with the most it may be off by; one left empty is held exactly.</summary>
     public ObservableCollection<ToleranceRow> Tolerances { get; } = [];
@@ -334,7 +337,26 @@ public sealed class ScanViewModel
             return null;
         }
 
-        return new ScanRequest(Parameter!.Name, range.From, range.To, Figure!.Name, points, Logarithmic);
+        if (Others() is not { } also)
+        {
+            return null;
+        }
+
+        if (also.Count > 1)
+        {
+            Say("a scan varies two settings at most: take one of the rows away, or find the best values over all of them");
+            return null;
+        }
+
+        if (also.Count > 0 && (long)points * points > StudyCommand.MostScanPoints)
+        {
+            Say(string.Create(
+                CultureInfo.InvariantCulture,
+                $"{points} points of each is {(long)points * points} runs, and a scan has {StudyCommand.MostScanPoints} at most: ask for {(int)Math.Sqrt(StudyCommand.MostScanPoints)} or fewer"));
+            return null;
+        }
+
+        return new ScanRequest(Parameter!.Name, range.From, range.To, Figure!.Name, points, Logarithmic) { Also = also.FirstOrDefault() };
     }
 
     /// <summary>The search the boxes describe, or null where they do not describe one.</summary>
@@ -347,25 +369,9 @@ public sealed class ScanViewModel
             return null;
         }
 
-        var also = new List<SearchedParameter>();
-
-        foreach (var row in Also)
+        if (Others() is not { } also)
         {
-            var name = Words.Of(row.Parameter!.Name);
-
-            if (row.Parameter.Name == Parameter!.Name || also.Any(a => a.Parameter == row.Parameter.Name))
-            {
-                Say($"{name} is to be varied twice: choose another in one of the rows, or take the row away");
-                return null;
-            }
-
-            if (Number(row.From) is not { } low || Number(row.To) is not { } high)
-            {
-                Say($"the range of {name} is two numbers{(row.Unit.Length > 0 ? " of " + row.Unit : string.Empty)}, written with a point, and '{row.From}' to '{row.To}' is not");
-                return null;
-            }
-
-            also.Add(new SearchedParameter(row.Parameter.Name, low, high));
+            return null;
         }
 
         double? target = null;
@@ -392,6 +398,33 @@ public sealed class ScanViewModel
             Also = also,
             Tries = OptimizeRequest.UsualTriesFor(1 + also.Count),
         };
+    }
+
+    // The rows of what else is varied, or null where one does not read, which has been said.
+    private List<SearchedParameter>? Others()
+    {
+        var also = new List<SearchedParameter>();
+
+        foreach (var row in Also)
+        {
+            var name = Words.Of(row.Parameter!.Name);
+
+            if (row.Parameter.Name == Parameter!.Name || also.Any(a => a.Parameter == row.Parameter.Name))
+            {
+                Say($"{name} is to be varied twice: choose another in one of the rows, or take the row away");
+                return null;
+            }
+
+            if (Number(row.From) is not { } low || Number(row.To) is not { } high)
+            {
+                Say($"the range of {name} is two numbers{(row.Unit.Length > 0 ? " of " + row.Unit : string.Empty)}, written with a point, and '{row.From}' to '{row.To}' is not");
+                return null;
+            }
+
+            also.Add(new SearchedParameter(row.Parameter.Name, low, high));
+        }
+
+        return also;
     }
 
     /// <summary>The search for an edge the boxes describe, or null where they do not describe one.</summary>
@@ -723,13 +756,38 @@ public sealed class ScanViewModel
     {
         Plot = plot;
 
-        Rows = plot.Series[0].Mark == PlotMark.Bars ? [.. plot.Notes.Skip(1)] : Lines(plot);
+        Rows = plot.Map is { } map ? Cells(plot, map) : plot.Series[0].Mark == PlotMark.Bars ? [.. plot.Notes.Skip(1)] : Lines(plot);
 
         // What qualifies the answer, in words, once there is one. Those are sentences, and the note is not.
         var said = plot.Notes[0] + (plot.ModelChanged ? " - the model has been edited since" : string.Empty);
         var qualified = plot.QualifiedBy();
 
         Say(status ?? (qualified.Count == 0 ? said : $"{said}. {string.Join(' ', qualified)}"));
+    }
+
+    // Each pair as a line, a row of the map at a time, and one with no value with why.
+    private static List<string> Cells(PlotOutcome plot, PlotMap map)
+    {
+        var why = plot.Gaps.Where(g => g.Y is not null).DistinctBy(g => (g.X, g.Y)).ToDictionary(g => (g.X, g.Y!.Value), g => g.Why);
+        var lines = new List<string>();
+
+        for (var k = 0; k < map.Values.Count; k++)
+        {
+            var (x, y) = (map.X[k % map.X.Count], map.Y[k / map.X.Count]);
+            var place = string.Create(CultureInfo.InvariantCulture, $"{x,12:G6}  {y,12:G6}  ");
+
+            // One a scan has not come to yet is not a pair with nothing to say.
+            if (map.Values[k] is { } value)
+            {
+                lines.Add(place + string.Create(CultureInfo.InvariantCulture, $"{value,14:G7}"));
+            }
+            else if (why.TryGetValue((x, y), out var reason))
+            {
+                lines.Add(place + reason);
+            }
+        }
+
+        return lines;
     }
 
     // Each point as a line, in the order of the axis, and one with no value with why.

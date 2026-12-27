@@ -802,6 +802,7 @@ public sealed class ShellSession
             string.Create(
                 CultureInfo.InvariantCulture,
                 $"einzel scan {Quoted(Journal.ModelPath)} --parameter {Quoted(request.Parameter)} --from {request.From:R} --to {request.To:R} --points {request.Points} --figure {request.FigureOfMerit}")
+                + (request.Also is { } also ? string.Create(CultureInfo.InvariantCulture, $" --also {also.Parameter}={also.From:R}:{also.To:R}") : string.Empty)
                 + (request.Logarithmic ? " --log" : string.Empty)
                 + (request.Ions is { } ions ? string.Create(CultureInfo.InvariantCulture, $" --ions {ions}") : string.Empty),
             entry: null);

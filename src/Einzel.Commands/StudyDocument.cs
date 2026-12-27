@@ -192,6 +192,31 @@ public sealed record ScanDocument
 
     /// <summary><c>linear</c> or <c>logarithmic</c>.</summary>
     public string Spacing { get; init; } = "linear";
+
+    /// <summary>A second parameter, varied with the first: the figure is computed for every pair, and drawn as a map.</summary>
+    public ScanAgainstDocument? Against { get; init; }
+}
+
+/// <summary>The second parameter of a scan of two, as it appears in a file.</summary>
+public sealed record ScanAgainstDocument
+{
+    /// <summary>The declared parameter varied with the scan's own.</summary>
+    public string? Parameter { get; init; }
+
+    /// <summary>Where its range starts.</summary>
+    public double From { get; init; }
+
+    /// <summary>Where it ends. Included.</summary>
+    public double To { get; init; }
+
+    /// <summary>Unit of both ends; must match the parameter's dimension.</summary>
+    public string? Unit { get; init; }
+
+    /// <summary>How many points, counting both ends. The scan computes this many times its own.</summary>
+    public int Points { get; init; } = 11;
+
+    /// <summary><c>linear</c> or <c>logarithmic</c>.</summary>
+    public string Spacing { get; init; } = "linear";
 }
 
 /// <summary>One boundary a Class B search locates, as it appears in a file.</summary>
@@ -247,7 +272,7 @@ public static class StudyBinding
     /// <returns>The same instrument, and the same document where the study varies parameters alone.</returns>
     /// <exception cref="EinzelException">The study names a setting the model does not have, or one that is not a value along a range.</exception>
     internal static ModelDocument Of(StudyDocument study, ModelDocument document) => ModelSettings.Varying(document,
-        [study.Scan?.Parameter, study.Boundary?.Parameter, .. (study.Channels ?? []).Select(c => c?.Parameter), .. (study.Variables ?? []).Select(v => v?.Parameter)]);
+        [study.Scan?.Parameter, study.Scan?.Against?.Parameter, study.Boundary?.Parameter, .. (study.Channels ?? []).Select(c => c?.Parameter), .. (study.Variables ?? []).Select(v => v?.Parameter)]);
 
     /// <summary>The perturbation channels a tolerance sweep runs.</summary>
     /// <param name="study">The study.</param>
@@ -331,14 +356,46 @@ public static class StudyBinding
             Spacing(scan.Spacing));
     }
 
-    private static ScanSpacing Spacing(string declared) => declared.ToLowerInvariant() switch
+    /// <summary>The second axis of a scan of two parameters.</summary>
+    /// <param name="study">The study.</param>
+    /// <returns>The axis, or null where the scan is of one.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="study"/> is null.</exception>
+    /// <exception cref="EinzelException">The block is incomplete.</exception>
+    public static ScanAxis? Against(StudyDocument study)
+    {
+        ArgumentNullException.ThrowIfNull(study);
+
+        if (study.Scan?.Against is not { } against)
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(against.Parameter))
+        {
+            throw Missing("scan/against/parameter", "a scan against a second parameter names it");
+        }
+
+        if (string.IsNullOrWhiteSpace(against.Unit))
+        {
+            throw Missing("scan/against/unit", "the second range needs a unit as the first does; use '1' for a dimensionless parameter");
+        }
+
+        return new ScanAxis(
+            against.Parameter,
+            Quantity.From(against.From, against.Unit),
+            Quantity.From(against.To, against.Unit),
+            against.Points,
+            Spacing(against.Spacing, "/scan/against/spacing"));
+    }
+
+    private static ScanSpacing Spacing(string declared, string path = "/scan/spacing") => declared.ToLowerInvariant() switch
     {
         "linear" => ScanSpacing.Linear,
         "logarithmic" or "log" => ScanSpacing.Logarithmic,
         _ => throw new EinzelException(new EinzelError
         {
             Code = ErrorCodes.SchemaInvalid,
-            Path = "/scan/spacing",
+            Path = path,
             Constraint = $"'{declared}' is not a spacing",
             Suggestion = "one of: linear, logarithmic",
         }),

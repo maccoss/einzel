@@ -988,8 +988,7 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Button x:Name="ScanAddAlso" Content="+ vary another with it" FontSize="12" Padding="8,3" Margin="54,2,0,2"
-                        ToolTip.Tip="Search several settings together: the best of one often depends on another" />
+                <Button x:Name="ScanAddAlso" Content="+ vary another with it" FontSize="12" Padding="8,3" Margin="54,2,0,2" />
               </StackPanel>
 
               <Grid x:Name="ScanPointsRow" ColumnDefinitions="54,*">
@@ -998,7 +997,7 @@
                   <TextBox x:Name="ScanPoints" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
                          VerticalAlignment="Center" VerticalContentAlignment="Center"
                          AutomationProperties.Name="Number of points" />
-                  <TextBlock Text="points" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                  <TextBlock x:Name="ScanPointsOf" Text="points" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
                   <CheckBox x:Name="ScanLog" Content="spaced by ratio" FontSize="12" Margin="8,0,0,0"
                             ToolTip.Tip="For a range that spans powers of ten" />
                 </StackPanel>

@@ -41,7 +41,11 @@ public sealed partial class MainWindow
         this.FindControl<Button>("RunPlotSave")!.Click += (_, _) => _ = SaveAsync(_runPlot?.Plot, "ResultsStatus");
         this.FindControl<Button>("ScanSave")!.Click += (_, _) => _ = SaveAsync(_scan?.Plot, "ScanStatus");
         this.FindControl<Button>("ScanRun")!.Click += (_, _) => _ = ScanAsync();
-        this.FindControl<Button>("ScanAddAlso")!.Click += (_, _) => _scan?.AddAlso();
+        this.FindControl<Button>("ScanAddAlso")!.Click += (_, _) =>
+        {
+            _scan?.AddAlso();
+            ShowAlso();
+        };
         this.FindControl<Button>("ScanUse")!.Click += (_, _) => UseBest();
 
         Combo("ScanKind").ItemsSource = ScanViewModel.Kinds;
@@ -170,7 +174,8 @@ public sealed partial class MainWindow
         void Only(string row, bool there) => this.FindControl<Control>(row)!.IsVisible = there;
 
         Only("ScanVaryRow", kind != StudyKind.Tolerances);
-        Only("ScanAlsoRow", kind == StudyKind.Best);
+        Only("ScanAlsoRow", kind is StudyKind.Best or StudyKind.Scan);
+        ShowAlso();
         Only("ScanPointsRow", kind == StudyKind.Scan);
         Only("ScanTolerancesRow", kind == StudyKind.Tolerances);
         Only("ScanGoalRow", kind == StudyKind.Best);
@@ -185,11 +190,25 @@ public sealed partial class MainWindow
         });
     }
 
+    /// <summary>What there is to say of a second setting: whether one can be added, and what it does.</summary>
+    private void ShowAlso()
+    {
+        var add = this.FindControl<Button>("ScanAddAlso")!;
+        add.IsVisible = _scan?.CanAddAlso == true;
+
+        ToolTip.SetTip(add, _scan?.Kind == StudyKind.Scan
+            ? "Read the figure at every pair of two settings, and draw it as a map"
+            : "Search several settings together: the best of one often depends on another");
+
+        this.FindControl<TextBlock>("ScanPointsOf")!.Text = _scan is { Kind: StudyKind.Scan, Also.Count: > 0 } ? "points of each" : "points";
+    }
+
     private void OnAlsoRemoved(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is AlsoVaried row)
         {
             _scan?.Also.Remove(row);
+            ShowAlso();
         }
     }
 

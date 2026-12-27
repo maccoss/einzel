@@ -205,7 +205,11 @@ public sealed record ScanAxis(
 /// existing, so a driver that stopped at the first failure would stop exactly where
 /// the interesting thing is.
 /// </remarks>
-public sealed record ScanPoint(int Index, double ValueSi, double? FigureOfMerit, string? Failure);
+public sealed record ScanPoint(int Index, double ValueSi, double? FigureOfMerit, string? Failure)
+{
+    /// <summary>The second parameter's value there, in SI, or null in a scan of one.</summary>
+    public double? AgainstSi { get; init; }
+}
 
 /// <summary>What a scan found.</summary>
 /// <param name="Points">One row per point, in scan order.</param>
@@ -243,6 +247,12 @@ public sealed record ScanResult(
         get
         {
             (double Low, double High, double Change)? steepest = null;
+
+            // Neighbors in the list are not neighbors on a map, where a row ends and the next begins.
+            if (Points.Any(p => p.AgainstSi is not null))
+            {
+                return null;
+            }
 
             for (var i = 0; i + 1 < Points.Count; i++)
             {
@@ -292,6 +302,66 @@ public static class ParameterScan
     public static int InFlight(int points, int? maxParallelism) =>
         Parallelism.InFlight(points, maxParallelism);
 
+    /// <summary>Checks that a scan names free parameters and covers a real range of each.</summary>
+    /// <param name="surface">The model's parameter surface.</param>
+    /// <param name="axis">The parameter, the range, and the points.</param>
+    /// <param name="against">The second, or null.</param>
+    /// <returns>Each axis with the parameter it names.</returns>
+    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
+    /// <exception cref="EinzelException">One of them does not fit the model, or they do not fit each other.</exception>
+    public static IReadOnlyList<(ScanAxis Axis, ResolvedParameter Parameter)> Bind(ParameterSurface surface, ScanAxis axis, ScanAxis? against)
+    {
+        ArgumentNullException.ThrowIfNull(axis);
+
+        var first = (axis, axis.Bind(surface, "/scan"));
+
+        if (against is null)
+        {
+            return [first];
+        }
+
+        Pair(axis, against);
+
+        return [first, (against, against.Bind(surface, "/scan/against"))];
+    }
+
+    /// <summary>Checks that two axes can be varied together: two parameters, and not too many pairs.</summary>
+    /// <param name="axis">The first.</param>
+    /// <param name="against">The second.</param>
+    /// <exception cref="ArgumentNullException">An axis is null.</exception>
+    /// <exception cref="EinzelException">They cannot.</exception>
+    public static void Pair(ScanAxis axis, ScanAxis against)
+    {
+        ArgumentNullException.ThrowIfNull(axis);
+        ArgumentNullException.ThrowIfNull(against);
+
+        if (against.Parameter == axis.Parameter)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/scan/against/parameter",
+                Constraint = $"'{axis.Parameter}' cannot be varied against itself",
+                Suggestion = "name another parameter, or leave 'against' out for a scan of one",
+            });
+        }
+
+        if ((long)axis.Points * against.Points > MostPoints)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.ValueOutOfBounds,
+                Path = "/scan/against/points",
+                Constraint = string.Create(CultureInfo.InvariantCulture, $"every pair of points is computed, and a scan has {MostPoints} at most"),
+                Observed = new ObservedValue((double)axis.Points * against.Points, "points"),
+                Suggestion = "ask for fewer along each",
+            });
+        }
+    }
+
+    /// <summary>The most pairs a scan of two parameters may have.</summary>
+    public const int MostPoints = 1_000_000;
+
     /// <summary>Runs a scan.</summary>
     /// <param name="document">The model to vary.</param>
     /// <param name="axis">The parameter, the range, and the points.</param>
@@ -326,6 +396,10 @@ public static class ParameterScan
     /// Watched for a request to give up, before the model's own value is computed and before
     /// each point. A point under way is finished; none is started after.
     /// </param>
+    /// <param name="against">
+    /// A second parameter and its points, or null. Every pair of the two is evaluated: the first runs
+    /// through its points at the second's first, then again at its next.
+    /// </param>
     /// <exception cref="OperationCanceledException"><paramref name="stopping"/> was canceled.</exception>
     public static ScanResult Run(
         ModelDocument document,
@@ -334,6 +408,7 @@ public static class ParameterScan
         string? sourceDirectory = null,
         int? maxParallelism = null,
         Action<ScanPoint>? reached = null,
+        ScanAxis? against = null,
         CancellationToken stopping = default)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -341,7 +416,7 @@ public static class ParameterScan
         ArgumentNullException.ThrowIfNull(evaluate);
 
         var baseline = StudyModel.Compile(document, sourceDirectory);
-        var parameter = axis.Bind(baseline.Parameters, "/scan");
+        var bound = Bind(baseline.Parameters, axis, against);
 
         var warnings = new List<ValidityWarning>();
 
@@ -350,7 +425,7 @@ public static class ParameterScan
         // ask for - finding out where a design stops working is the point - but a
         // reader who sees half the rows empty and no explanation will read it as the
         // solver failing rather than as the model refusing.
-        foreach (var (end, name) in new[] { (axis.From, "from"), (axis.To, "to") })
+        foreach (var (varied, parameter, end, name) in bound.SelectMany(b => new[] { (b.Axis, b.Parameter, b.Axis.From, "from"), (b.Axis, b.Parameter, b.Axis.To, "to") }))
         {
             if (parameter.IsWithinBounds(end))
             {
@@ -366,7 +441,7 @@ public static class ParameterScan
                 "scan.outside-declared-bounds",
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"the scan's '{name}' end puts {axis.Parameter} at {end.SiValue:G6} SI, outside the ")
+                    $"the scan's '{name}' end puts {varied.Parameter} at {end.SiValue:G6} SI, outside the ")
                 + $"[{low}, {high}] the model declares. Points "
                 + "beyond the bound are refused by validation and appear as rows with no figure, "
                 + "which is the model saying the geometry is not buildable rather than the solver "
@@ -413,26 +488,35 @@ public static class ParameterScan
         // NO FIGURE HERE, ON PURPOSE. This said 1.6 GiB for a 34 M-node volume, which was
         // 34 M nodes at the estimate's old 48 bytes a node - a number restated from a
         // constant, which stayed when the constant was found five times low.
-        var rows = new ScanPoint[axis.Points];
+        var rows = new ScanPoint[axis.Points * (against?.Points ?? 1)];
 
         var parallelism = Parallelism.Degree(maxParallelism);
         var telling = new Lock();
 
         Parallel.For(
             0,
-            axis.Points,
+            rows.Length,
             new ParallelOptions { MaxDegreeOfParallelism = parallelism, CancellationToken = stopping },
             index =>
             {
-                var value = axis.At(index);
+                var value = axis.At(index % axis.Points);
+                var second = against?.At(index / axis.Points);
 
                 var overrides = new Dictionary<string, Quantity>(StringComparer.Ordinal)
                 {
                     [axis.Parameter] = value,
                 };
 
+                if (second is { } other)
+                {
+                    overrides[against!.Parameter] = other;
+                }
+
                 rows[index] = Evaluate(
-                    document, overrides, evaluate, index, value.SiValue, sourceDirectory);
+                    document, overrides, evaluate, index, value.SiValue, sourceDirectory) with
+                {
+                    AgainstSi = second?.SiValue,
+                };
 
                 if (reached is not null)
                 {

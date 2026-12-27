@@ -261,7 +261,7 @@ public sealed record VerbFlags(
         ["sweep"] = Of(["dry-run", "normal"], ["draws", "figure", "ions", "project", "seed", "tolerance"], 1, required: 1) with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "tolerance" } },
         ["optimize"] = Of(["dry-run"], ["also", "figure", "from", "ions", "look", "parameter", "project", "sense", "target", "to", "tries"], 1, required: 1) with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "also" } },
         [LegacySpelling.OptimizeVerb] = Of(["dry-run"], ["also", "figure", "from", "ions", "look", "parameter", "project", "sense", "target", "to", "tries"], 1, required: 1) with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "also" } },
-        ["scan"] = Of(["dry-run", "log"], ["figure", "from", "ions", "parameter", "points", "project", "to"], 1, required: 1),
+        ["scan"] = Of(["dry-run", "log"], ["also", "figure", "from", "ions", "parameter", "points", "project", "to"], 1, required: 1) with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "also" } },
         ["boundary"] = Of(["dry-run"], ["figure", "from", "inside", "ions", "parameter", "project", "threshold", "to"], 1, required: 1),
         ["preview"] = Of([], [], 1, required: 1),
         ["test"] = Of([], ["project"], 1),

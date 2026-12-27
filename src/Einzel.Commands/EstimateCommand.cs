@@ -1655,7 +1655,18 @@ public static class EstimateCommand
 
         if (study.Scan is { Parameter: { } scanned, Unit: { } scanUnit })
         {
-            return [At(scanned, study.Scan.From, scanUnit), At(scanned, study.Scan.To, scanUnit)];
+            // A scan of two is at its costliest at a corner, and there are four.
+            return study.Scan.Against is { Parameter: { } second, Unit: { } secondUnit } against
+                ?
+                [
+                    .. from a in new[] { study.Scan.From, study.Scan.To }
+                       from b in new[] { against.From, against.To }
+                       select new Dictionary<string, Core.Units.Quantity>(At(second, b, secondUnit), StringComparer.Ordinal)
+                       {
+                           [scanned] = Core.Units.Quantity.From(a, scanUnit),
+                       },
+                ]
+                : [At(scanned, study.Scan.From, scanUnit), At(scanned, study.Scan.To, scanUnit)];
         }
 
         if (study.Boundary is { Parameter: { } bounded, Unit: { } boundUnit })
@@ -2116,7 +2127,7 @@ public static class EstimateCommand
             : string.Create(Inv, $"one per processor on this machine, {setting}, since the study sets no maxParallelism");
 
         var count = kind == "scan"
-            ? Sweeps.ParameterScan.InFlight(study.Scan!.Points, study.MaxParallelism)
+            ? Sweeps.ParameterScan.InFlight(Pairs(study.Scan!), study.MaxParallelism)
             : kind == "optimization" ? Sweeps.Parallelism.InFlight(study.Look, study.MaxParallelism)
             : Sweeps.ToleranceStudy.InFlight(
                 study.Draws, study.Channels?.Count ?? 0, study.OneAtATime, study.MaxParallelism);
@@ -2202,6 +2213,10 @@ public static class EstimateCommand
             + $"A lower maxParallelism in the study file lowers it and changes no result.");
     }
 
+    /// <summary>The points of a scan, of one parameter or of every pair of two.</summary>
+    private static int Pairs(ScanDocument scan) =>
+        (int)Math.Clamp((long)Math.Max(scan.Points, 1) * Math.Max(scan.Against?.Points ?? 1, 1), 1L, int.MaxValue);
+
     /// <summary>How many evaluations a study's declared driver will make.</summary>
     /// <remarks>
     /// Read from the file rather than from the driver, deliberately: the point of an
@@ -2213,8 +2228,10 @@ public static class EstimateCommand
     {
         if (study.Scan is { } scan)
         {
-            return ("scan", Math.Max(scan.Points, 1), false,
-                $"a scan of {scan.Points} points over '{scan.Parameter}'.");
+            return ("scan", Pairs(scan), false,
+                scan.Against is { } against
+                    ? $"a scan of {scan.Points} by {against.Points} points over '{scan.Parameter}' and '{against.Parameter}'."
+                    : $"a scan of {scan.Points} points over '{scan.Parameter}'.");
         }
 
         if (study.Boundary is { } boundary)

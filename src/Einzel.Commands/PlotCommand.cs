@@ -52,7 +52,19 @@ public sealed record PlotReference(string Name, double Value);
 /// <summary>A place along a scan that gave no value, and why.</summary>
 /// <param name="X">Where.</param>
 /// <param name="Why">What the model or the run said.</param>
-public sealed record PlotGap(double X, string Why);
+public sealed record PlotGap(double X, string Why)
+{
+    /// <summary>Where on the vertical axis, on a map; null on a curve, which has one axis of places.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? Y { get; init; }
+}
+
+/// <summary>A figure over two parameters, drawn as cells colored by their value.</summary>
+/// <param name="Value">What the color measures.</param>
+/// <param name="X">The places along the horizontal axis, in order.</param>
+/// <param name="Y">The places up the vertical axis, in order.</param>
+/// <param name="Values">The value at each pair, a row of <paramref name="X"/> at a time; null where there is none.</param>
+public sealed record PlotMap(PlotAxis Value, IReadOnlyList<double> X, IReadOnlyList<double> Y, IReadOnlyList<double?> Values);
 
 /// <summary>What a search found best for one parameter.</summary>
 /// <param name="Parameter">The parameter.</param>
@@ -78,8 +90,12 @@ public sealed record PlotOutcome
     /// <summary>The vertical axis.</summary>
     public required PlotAxis Y { get; init; }
 
-    /// <summary>What is drawn.</summary>
+    /// <summary>What is drawn; empty where it is a <see cref="Map"/>.</summary>
     public required IReadOnlyList<PlotSeries> Series { get; init; }
+
+    /// <summary>The figure over two parameters, or null where the plot is of curves, bars or marks.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public PlotMap? Map { get; init; }
 
     /// <summary>A value drawn across the plot, or null.</summary>
     public PlotReference? Reference { get; init; }
@@ -466,6 +482,19 @@ public static class PlotCommand
             text.Append(Csv.Comment(said));
         }
 
+        if (plot.Map is { } map)
+        {
+            text.Append(Csv.Comment("value: " + map.Value.Text)).Append("x,y,value\n");
+
+            for (var i = 0; i < map.Values.Count; i++)
+            {
+                text.Append(Round(map.X[i % map.X.Count])).Append(',').Append(Round(map.Y[i / map.X.Count])).Append(',')
+                    .Append(map.Values[i] is { } value ? Round(value) : string.Empty).Append('\n');
+            }
+
+            return text.ToString();
+        }
+
         text.Append(bars ? "series,from,to,y\n" : "series,x,y\n");
 
         foreach (var series in plot.Series)
@@ -684,6 +713,11 @@ public static class PlotCommand
 
         var found = scan.Points.Count(p => p.FigureOfMerit is not null);
 
+        if (scan.Against is { } against)
+        {
+            return OfMap(path, scan, against, found);
+        }
+
         return new PlotOutcome
         {
             Of = Scan,
@@ -714,6 +748,66 @@ public static class PlotCommand
             Warnings = [.. Said(scan.Warnings)],
             SourcePath = path,
         };
+    }
+
+    // A scan of two parameters: a cell for each pair, and the places that gave nothing crossed out.
+    private static PlotOutcome OfMap(string path, ScanOutcome scan, ScanAgainst against, int found)
+    {
+        var (across, up) = (Places(against.Across), Places(against.Values));
+        var values = new double?[against.Across.Count * against.Values.Count];
+
+        foreach (var point in scan.Points)
+        {
+            if (across.TryGetValue(point.Value, out var i) && point.Against is { } other && up.TryGetValue(other, out var j))
+            {
+                values[(j * against.Across.Count) + i] = point.FigureOfMerit;
+            }
+        }
+
+        var (first, second, figure) = (ModelSettings.LabelOf(scan.Parameter), ModelSettings.LabelOf(against.Parameter), scan.FigureOfMerit);
+
+        string At(ScanRow p) => string.Create(
+            CultureInfo.InvariantCulture, $"{p.FigureOfMerit:G6}{Of(figure.Unit)} at {first} {p.Value:G6}{Of(scan.Unit)}, {second} {p.Against:G6}{Of(against.Unit)}");
+
+        List<ScanRow> read = [.. scan.Points.Where(p => p.FigureOfMerit is not null).OrderBy(p => p.FigureOfMerit)];
+
+        return new PlotOutcome
+        {
+            Of = Scan,
+            Available = [Scan],
+            Title = $"{figure.Name} against {first} and {second}",
+            X = new PlotAxis(first, scan.Unit, scan.Spacing.StartsWith("log", StringComparison.OrdinalIgnoreCase)),
+            Y = new PlotAxis(second, against.Unit, against.Spacing.StartsWith("log", StringComparison.OrdinalIgnoreCase)),
+            Series = [],
+            Map = new PlotMap(new PlotAxis(figure.Name, figure.Unit), against.Across, against.Values, values),
+            Gaps =
+            [
+                .. scan.Points.Where(p => p.FigureOfMerit is null)
+                    .Select(p => new PlotGap(p.Value, p.Failure ?? "it ran, and this figure does not exist for it") { Y = p.Against }),
+            ],
+            Notes =
+            [
+                string.Create(CultureInfo.InvariantCulture, $"{found} of {scan.Points.Count} pairs gave a value"),
+                .. read.Count > 1 && read[0].FigureOfMerit < read[^1].FigureOfMerit ? new[] { "least " + At(read[0]), "most " + At(read[^1]) } : [],
+                .. scan.Nominal is { } nominal && double.IsFinite(nominal)
+                    ? new[] { string.Create(CultureInfo.InvariantCulture, $"with the model's own values it is {nominal:G6}{Of(figure.Unit)}") } : [],
+                "a scan computes no uncertainty for its points",
+            ],
+            Warnings = [.. Said(scan.Warnings)],
+            SourcePath = path,
+        };
+    }
+
+    private static Dictionary<double, int> Places(IReadOnlyList<double> along)
+    {
+        var places = new Dictionary<double, int>();
+
+        for (var i = 0; i < along.Count; i++)
+        {
+            places[along[i]] = i;
+        }
+
+        return places;
     }
 
     // A search tried its places in the order it came to them, and along the parameter they are the
