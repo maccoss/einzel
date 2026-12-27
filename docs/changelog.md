@@ -10834,3 +10834,13 @@ Two findings from Stage 1 that bear on the spec:
 - **What an electrode holds is set on its card**, and by `einzel electrode set --volts --rf-volts`. An electrode could be added, moved and resized in the picture, and its voltage then changed only by finding the setting, where there was
   one: an electrode whose potential is a number in the model had none, and no electrode could be given RF at all. The rule is a move's: a setting only it uses is changed, and otherwise it gets an offset of its own, since setting `rfAmplitude` for one
   rod of a quadrupole would change all four without saying so. `ElectrodeVoltsTests` sets every potential and amplitude of every shipped device and checks that nothing else changed.
+
+- **A study varies the ion, the gas and the flight, and not only a declared parameter.** Asking what m/z 800 does took one edit since the settings outside the parameters were
+  listed; asking what *every* mass does still needed a parameter in the model's text, in twenty of the twenty-five templates. `--parameter ion/massToCharge` does it, and the Scan tab lists m/z.
+
+  **The setting becomes a parameter as the study is read**, called by its place, and the value in the document becomes a reference to it. So the four drivers, their bounds, overrides,
+  estimates and manifests are the ones there were, and none of them knows there is a second way to change a model. The one thing below the command layer is that an expression that is exactly the name of
+  a parameter with a slash in it is that parameter, where it would have read as one divided by another.
+
+  `SettingStudiesTests` varies every such setting of every template and compares the instrument with the same edit made to the file, alone and with all the others made parameters beside it. A flight
+  time over the mass is its square root to 1e-8, which is arithmetic.

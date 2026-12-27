@@ -1,4 +1,7 @@
+using System.Globalization;
+
 using Einzel.Commands;
+using Einzel.Io;
 using Einzel.Shell.Presentation;
 
 using Xunit.Abstractions;
@@ -52,6 +55,46 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         (scan.From, scan.To, scan.Points) = (from, to, points);
 
         return scan;
+    }
+
+    /// <summary>
+    /// The mass, the gas and the start can be varied beside the parameters, called what the settings call them, and the
+    /// best value found goes into the model where that setting is.
+    /// </summary>
+    [Fact]
+    public async Task TheIonIsVariedFromThePanel()
+    {
+        var session = Open("--from-example", "free-flight");
+        var scan = new ScanViewModel(session);
+        scan.Refresh();
+
+        var mass = scan.Parameters.Single(p => p.Name == "ion/massToCharge");
+        Assert.Equal("m/z", Words.Of(mass.Name));
+
+        // After what the author of the model declared, so what is offered first is as it was.
+        Assert.DoesNotContain('/', scan.Parameters.TakeWhile(p => p != mass).FirstOrDefault()?.Name ?? string.Empty);
+
+        scan.Choose(mass);
+        Assert.Equal((0.5 * mass.Value, 1.5 * mass.Value), (double.Parse(scan.From, CultureInfo.InvariantCulture), double.Parse(scan.To, CultureInfo.InvariantCulture)));
+
+        scan.Figure = scan.Figures.Single(f => f.Name == "flightTime");
+        scan.Points = "3";
+        Assert.True(await scan.DoAsync(OneAtATime()), scan.Status);
+
+        Assert.Equal(("m/z", mass.Unit), (scan.Plot!.X.Label, scan.Plot.X.Unit));
+        Assert.Equal(3, scan.Rows.Count);
+        Assert.Contains("--parameter ion/massToCharge", session.Actions[^1].Command, StringComparison.Ordinal);
+
+        // The heaviest is the slowest, and its time is asked for back.
+        scan.Kind = StudyKind.Best;
+        scan.Goal = SearchGoal.Nearest;
+        scan.Target = scan.Plot.Series[0].Y[2]!.Value.ToString("R", CultureInfo.InvariantCulture);
+        Assert.True(await scan.DoAsync(OneAtATime()), scan.Status);
+        Assert.StartsWith("best: m/z ", scan.Status, StringComparison.Ordinal);
+
+        var tree = new ModelTreeViewModel(session);
+        Assert.True(tree.Use(scan.Best), tree.Status);
+        Assert.Equal(1.5 * mass.Value, ModelJson.Parse(File.ReadAllText(session.Journal.ModelPath)).Ion!.MassToCharge!.Value, 1.0);
     }
 
     /// <summary>

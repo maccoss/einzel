@@ -164,6 +164,24 @@ first, and may be given again. The best value of one setting often depends on an
 tries there are (on a mirror and a lens, two settings settled in about 80 and three in about 115). Two settings
 make no one curve, so the plot is what each try gave and the best so far, which goes level once more tries are worth nothing.
 
+### The ion, the gas and the flight can be varied too
+
+Wherever a study takes a parameter, in a file or on the command line, it takes the name of a setting the model gives outside its
+parameters, as `einzel outline` lists it:
+
+```powershell
+einzel scan models/lens.json --parameter ion/massToCharge --from 200 --to 1200 --figure axisCrossing
+einzel sweep models/lens.json --tolerance source/position/y=0.1 --tolerance centerPotential=5 --figure axisCrossing
+```
+
+- **Which can be varied**: a value with a unit, and a place along one axis. A count (ions flown, charges on an ion), a pure number and a
+  choice of words cannot, and neither can a value worked out by a formula, which is refused with the parameters to vary in its place.
+- **One the model leaves out** is varied from what a run takes for it, where the block it belongs in is there: a beam's width where there is a
+  cloud. Where there is no cloud there is nothing for it to be the width of.
+- **The model's file is not touched.** Each such setting is made a parameter of the model as the study reads it, so bounds, units and results are
+  a parameter's. `SettingStudiesTests` varies every one of every shipped device and compares the instrument with the same edit made to the file.
+- A plot calls it by its label, `m/z`, and a result by its name, `ion/massToCharge`.
+
 ### Tolerances, from one line
 
 ```powershell

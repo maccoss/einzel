@@ -39,6 +39,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   which tolerance matters most. A search for the best can vary several settings together, and **Use** puts them all in the model.
   On one command line: `einzel sweep model.json --tolerance bore=0.05 --figure flightTime`, `einzel boundary model.json ...
   --threshold 20` and `einzel optimize ... --also gap=4:8`. `einzel render plot` draws each of them.
+- **Scan over m/z, the gas pressure or where the ions start**, and not only what the model's author made a setting. They are in the Scan tab's list,
+  and `einzel scan model.json --parameter ion/massToCharge` takes them by the names `einzel outline` lists.
 
 - Electrodes can be moved, resized, copied, removed and added in the window. Click one, press **Move**, and
   drag it or type how far; drag one of the handles round it to make it larger or smaller; **Add electrode** is on the toolbar. A moved electrode keeps the formula

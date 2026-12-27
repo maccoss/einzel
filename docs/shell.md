@@ -2077,6 +2077,9 @@ Each is a study and a result in the project, is journaled as the command that ma
 edit of the model. **+ vary another with it** adds a setting to a search, and **Use** puts all the best values in the
 model as one edit, so one **Undo** takes them all back.
 
+**The ion, the gas and the flight are in the list with the instrument's settings**, after them: m/z, where the ions start, the gas pressure, the longest
+flight. A mass scan of a lens is the first thing somebody asks of one, and the shipped lens declares no parameter for the mass.
+
 **Which side of an edge counts is not asked.** It matters only where the figure stops existing, which is always outside:
 the side a figure is good on is the other one, so it is above for a transmission and below for a spread.
 

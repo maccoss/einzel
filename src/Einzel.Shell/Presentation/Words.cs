@@ -41,6 +41,11 @@ public static partial class Words
     {
         ArgumentNullException.ThrowIfNull(name);
 
+        if (ModelSettings.Is(name))
+        {
+            return ModelSettings.LabelOf(name);
+        }
+
         var words = string.Join(' ', Word().Matches(name).Select(m =>
             m.Value.Length > 1 && char.IsAscii(m.Value[0]) && m.Value.Skip(1).Any(char.IsLower)
                 ? m.Value.ToLowerInvariant()
