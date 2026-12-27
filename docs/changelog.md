@@ -10811,3 +10811,11 @@ Two findings from Stage 1 that bear on the spec:
 
   **Redo is an entry, not a pointer moving back.** The journal is linear, and an undo is itself an entry, so what is put back is an ordinary edit
   that either party can undo. It goes stale the moment anybody else changes the model, including another program.
+
+  **The window had reached past the command layer, and only the whole suite saw it.** Drawing a section built the renderer's own `RenderSpec` in the shell,
+  and reading its warnings used a type of `Einzel.Io`. Both compile, because a reference comes along with the one that is declared. `RenderCommand.SectionTo`
+  takes a file name instead. The test that caught it could also read a Debug shell left over from another day while the tests ran in Release.
+
+- **The window says what the pointer is on.** `x 12.50, y 3.00, z 0.00 mm: -25 V, 2 V/mm`, or an electrode's name and what it holds. The one decision in it is
+  which point a place on a screen means, since it is a line: the metal, the cut, or the plane the equipotentials are on, and nothing at all where that plane
+  is seen edge on. An electrode of minus nothing volts read `-0 V DC`, on its card as well, and reads `0 V DC` now.

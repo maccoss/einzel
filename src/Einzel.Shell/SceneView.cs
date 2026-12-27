@@ -463,6 +463,15 @@ public sealed class SceneView : OpenGlControlBase
             ? ViewportElectrodes.Under(scene, _drawnHidden, _picture, camera, Bounds.Width / Bounds.Height, clipX, clipY, _drawnCut)
             : null;
 
+    /// <summary>What is at a place on the viewport: where it is, and the potential or the electrode there.</summary>
+    /// <param name="clipX">Across, in clip coordinates.</param>
+    /// <param name="clipY">Up, in clip coordinates.</param>
+    /// <returns>The reading, or null where the place is not a point of the instrument.</returns>
+    public ViewportReading? ReadingAt(double clipX, double clipY) =>
+        Scene is { } scene && _camera is { } camera && Bounds is { Width: > 0.0, Height: > 0.0 }
+            ? ViewportReading.At(scene, _drawnHidden, _picture, camera, Bounds.Width / Bounds.Height, clipX, clipY, _drawnCut)
+            : null;
+
     /// <summary>Brings a point of the viewport to its middle and zooms.</summary>
     /// <param name="clipX">The point across, in clip coordinates.</param>
     /// <param name="clipY">The point up.</param>

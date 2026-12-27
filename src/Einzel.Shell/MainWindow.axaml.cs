@@ -357,6 +357,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _host.Background = Brushes.White;
         _host.PointerPressed += OnViewportPressed;
         _host.PointerMoved += OnViewportMoved;
+        _host.PointerExited += (_, _) => ReadAt(null);
         _host.PointerReleased += OnViewportReleased;
         _host.PointerCaptureLost += (_, _) => EndDrag();
         _host.PointerWheelChanged += OnViewportWheel;
@@ -946,6 +947,9 @@ public sealed partial class MainWindow : Window, IDisposable
         this.FindControl<DockPanel>("IonKeyBar")!.IsVisible = ions.Count > 0;
         this.FindControl<ComboBox>("ColorIons")!.IsEnabled = outcome is { Trajectories.Count: > 0 };
         ShowBehindMetalKey();
+
+        // The picture under a pointer that has not moved is another one now.
+        ReadAt(_pointer);
     }
 
     /// <summary>Colors the flights as chosen, and the ions on them, and rewrites the key to match.</summary>
@@ -1522,6 +1526,7 @@ public sealed partial class MainWindow : Window, IDisposable
         if (_dragFrom is not { } from || _view is not { } view)
         {
             _host.Cursor = HandleAt(at) is null ? null : OverHandle;
+            ReadAt(at);
             return;
         }
 

@@ -94,7 +94,7 @@ public sealed record ElectrodeHolding(
     }
 
     private static string Volts(double value) =>
-        string.Create(CultureInfo.InvariantCulture, $"{value:G6} V");
+        string.Create(CultureInfo.InvariantCulture, $"{value + 0.0:G6} V");
 
     private static string Hertz(double value) => value switch
     {
