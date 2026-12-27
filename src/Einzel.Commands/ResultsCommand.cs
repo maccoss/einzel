@@ -603,7 +603,7 @@ public static class ResultsCommand
         // integrator gave up on. Several kinds of ion have theirs among the run's own.
         return (
             figures,
-            [.. run.FlightTime.Warnings.Concat(run.Ensemble?.Transmission.Warnings ?? []).DistinctBy(w => w.Code).Select(Warning)],
+            [.. run.FlightTime.Warnings.Concat(run.Ensemble?.Transmission.Warnings ?? []).DistinctBy(w => (w.Code, w.Message)).Select(Warning)],
             [.. (run.Flown?.Select(ion => ion.Recorded) ?? [run.Recorded]).Select(at => at ?? [])]);
     }
 
