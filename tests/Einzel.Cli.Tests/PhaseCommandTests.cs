@@ -139,6 +139,24 @@ public sealed class PhaseCommandTests : IDisposable
         Assert.Equal(CommandJson.Write(before[2]), CommandJson.Write(after[2]));
     }
 
+    /// <summary>A name comes before a place, so a phase called by a number is the one meant; and a time keeps the unit it was written in.</summary>
+    [Fact]
+    public void APhaseCalledByANumberIsFoundByItsName()
+    {
+        var model = Model("tims-front-end");
+        Assert.Equal(0, Program.Main(["phase", "set", model, "--phase", "ramp", "--rename", "1"]));
+
+        var root = JsonNode.Parse(File.ReadAllText(model))!;
+        root["sequence"]![2]!["duration"] = new JsonObject { ["value"] = 8, ["unit"] = "ms" };
+        File.WriteAllText(model, root.ToJsonString());
+
+        Assert.Equal(0, Program.Main(["phase", "set", model, "--phase", "1", "--duration-us", "2500"]));
+
+        var after = JsonNode.Parse(File.ReadAllText(model))!["sequence"]!;
+        Assert.Equal((2.5, "ms"), ((double)after[2]!["duration"]!["value"]!, (string?)after[2]!["duration"]!["unit"]));
+        Assert.Equal([10000.0, 300.0, 2500.0], PhaseCommand.List(model).Phases.Select(p => p.DurationUs!.Value));
+    }
+
     /// <summary>The last phase to go takes the sequence with it, and the instrument holds one state again.</summary>
     [Fact]
     public void AModelWithNoPhasesLeftHasNoSequence()

@@ -242,7 +242,7 @@ public sealed record VerbFlags(
         ["electrode copy"] = Of(["dry-run"], ["as", "by-mm", "element", "name"], 2, required: 2),
         ["electrode move"] = Of(["dry-run"], ["by-mm", "element", "name"], 2, required: 2),
         ["electrode resize"] = Of(["dry-run"], ["element", "face", "grow-mm", "name"], 2, required: 2),
-        ["electrode set"] = Of(["dry-run"], ["drive", "element", "name", "rf-volts", "volts"], 2, required: 2),
+        ["electrode set"] = Of(["dry-run"], ["drive", "element", "name", "rf-mhz", "rf-volts", "volts"], 2, required: 2),
         ["electrode remove"] = Of(["dry-run"], ["element", "name"], 2, required: 2),
         ["phase list"] = Of([], [], 2, required: 2),
         ["phase add"] = Of(["dry-run"], ["after", "before", "duration-us", "hold", "mode", "name", "ramp"], 2, required: 2) with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "hold", "ramp" } },

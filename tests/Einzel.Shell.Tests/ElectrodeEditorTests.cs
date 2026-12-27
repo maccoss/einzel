@@ -83,7 +83,7 @@ public sealed class ElectrodeEditorTests : IDisposable
     public void WhatAnElectrodeHoldsIsSetByItself()
     {
         _editor.Select(Clicked("center"));
-        Assert.Equal([((string?)null, "Potential, V", "500")], _editor.Holds);
+        Assert.Equal([((string?)null, "Potential, V", "500"), ("", "RF amplitude, V", "0")], _editor.Holds);
         Assert.False(_editor.SetVolts(null, "high"));
         Assert.Contains("'high' is not one", _editor.Status, StringComparison.Ordinal);
         Assert.False(_editor.SetVolts(null, "500.0"));
@@ -127,6 +127,41 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.True(editor.Refused);
         editor.Select(Clicked("rodYPlusLeft"));
         Assert.True(editor.Refused);
+
+        // RF for an electrode of a field that has none makes the generator, and the line journaled does the same.
+        var lens = Path.Combine(_root, "plain.json");
+        ProjectCommands.New(lens, "template", "einzel-lens");
+        before = File.ReadAllText(lens);
+        session = new ShellSession(lens, new JournalAuthor("tester", AuthorKind.Human));
+        editor = new ElectrodeEditor(session);
+        editor.Select(Clicked("center"));
+        Assert.False(editor.SetVolts("", "0"));
+        Assert.True(editor.SetVolts("", "150"), editor.Status);
+        Assert.Contains("generator at 1 MHz", editor.Status, StringComparison.Ordinal);
+        Assert.Contains("rf frequency", editor.Status, StringComparison.OrdinalIgnoreCase);
+        editor.Select(Clicked("center"));
+        Assert.Equal([((string?)null, "Potential, V", "500"), ("", "RF amplitude, V", "150")], editor.Holds);
+
+        // The next is on the same one.
+        editor.Select(Clicked("entrance"));
+        Assert.True(editor.SetVolts("", "-150"), editor.Status);
+        made = File.ReadAllText(lens);
+        File.WriteAllText(lens, before);
+
+        foreach (var one in session.Actions.Select(a => a.Command).Where(c => c.StartsWith("einzel electrode set", StringComparison.Ordinal)))
+        {
+            Assert.Equal(0, Einzel.Cli.Program.Main([.. one.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1).Select(w => w.Trim('"'))]));
+        }
+
+        Assert.Equal(made, File.ReadAllText(lens));
+
+        // A printed board has no box for it.
+        var pair = Path.Combine(_root, "pair.json");
+        ProjectCommands.New(pair, "template", "planar-mirror-pair");
+        var boards = new ElectrodeEditor(new ShellSession(pair, new JournalAuthor("tester", AuthorKind.Human)));
+        boards.Select(Clicked(ElectrodeCommand.List(pair).Electrodes.First(e => e.Shape == "edgeProfile").Name));
+        Assert.NotNull(boards.Target);
+        Assert.Empty(boards.Holds);
 
         // A stack whose rings differ has nothing that is one number.
         var stack = Path.Combine(_root, "funnel.json");

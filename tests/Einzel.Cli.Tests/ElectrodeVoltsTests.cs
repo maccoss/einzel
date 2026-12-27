@@ -214,6 +214,92 @@ public sealed class ElectrodeVoltsTests(ITestOutputHelper output) : IDisposable
         Assert.Throws<EinzelException>(() => ElectrodeCommand.SetVolts(path, "ring", null, 5.0, "wave"));
     }
 
+    /// <summary>
+    /// In every shipped device whose field has no generator, any electrode but a printed board can be given RF: the field gets a
+    /// sinusoid at the frequency asked for, that electrode its amplitude, and nothing else changes.
+    /// </summary>
+    [Fact]
+    public void AFieldWithNoGeneratorIsGivenOne()
+    {
+        var made = 0;
+
+        foreach (var name in DeviceTemplates.Names())
+        {
+            var path = Model(name);
+            var before = Held(File.ReadAllText(path), _root);
+
+            foreach (var e in ElectrodeCommand.List(path).Electrodes.Where(e => e.Supplies.Count == 0))
+            {
+                if (e.Shape == "edgeProfile")
+                {
+                    var board = Assert.Throws<EinzelException>(() => ElectrodeCommand.SetVolts(path, e.Name, null, 50.0, null, e.Element, 0.75)).Error;
+                    Assert.Contains("printed board", board.Constraint, StringComparison.Ordinal);
+                    continue;
+                }
+
+                var (text, outcome) = ElectrodeCommand.SetVolts(path, e.Name, null, -50.0, null, e.Element, 0.75);
+
+                // One of several pieces that overlap to make one conductor cannot be driven by itself.
+                if (!outcome.Applied)
+                {
+                    Assert.Contains("occupy the same space", outcome.Errors[0].Constraint, StringComparison.Ordinal);
+                    continue;
+                }
+
+                bool Mine(string key) => key == $"{e.Element} {e.Name}" || (e.Repeated && key.StartsWith($"{e.Element} {e.Name}-", StringComparison.Ordinal));
+                var after = Held(text, _root);
+                Assert.All(before.Keys.Where(k => !Mine(k)), k => Assert.Equal(before[k], after[k]));
+                Assert.All(before.Keys.Where(Mine), k => Assert.Equal((before[k].Volts, "0 -50 at 0"), after[k]));
+
+                var model = ModelValidator.Validate(ModelJson.Parse(text), null, _root).Model!;
+                var fields = model.Fields.Select(f => f.Solve?.Drives ?? f.Solve3D?.Drives ?? []).ToList();
+                var drive = Assert.Single(fields[e.Element]);
+                Assert.Equal((750e3, DriveWaveform.Sinusoid), (drive.FrequencyHz, drive.Waveform));
+
+                // Its frequency is a setting, and the next electrode shares it.
+                var file = Write(text);
+                var setting = outcome.Changed.Single(c => c.StartsWith("new generator", StringComparison.Ordinal)).Split(' ')[^1];
+                Assert.Equal(0.75, Setting(text, setting));
+                Assert.Contains("generator already", Assert.Throws<EinzelException>(
+                    () => ElectrodeCommand.SetVolts(file, e.Name, null, 5.0, null, e.Element, 1.0)).Error.Constraint, StringComparison.Ordinal);
+                Assert.True(ElectrodeCommand.SetVolts(file, e.Name, null, 5.0, null, e.Element).Outcome.Applied);
+                made++;
+            }
+        }
+
+        output.WriteLine($"{made} electrodes");
+        Assert.True(made > 10);
+    }
+
+    /// <summary>
+    /// The RF is in the field: only the center tube of the lens holds anything, so its share of the potential at a point is
+    /// known from the constant field, and half a cycle swings the point by twice that share of the amplitude.
+    /// </summary>
+    [Fact]
+    public void AGeneratorMadeIsRead()
+    {
+        var lens = Model("einzel-lens");
+        var (text, outcome) = ElectrodeCommand.SetVolts(lens, "center", null, 200.0, null, null, 1.0);
+
+        Assert.Contains(outcome.Changed, c => c.Contains("new generator at 1 MHz", StringComparison.Ordinal));
+        Assert.Contains(outcome.Notes, n => n.Contains("rfFrequency", StringComparison.Ordinal));
+
+        var driven = Write(text);
+
+        double At(string file, double? us)
+        {
+            var probe = ProbeCommand.Execute(file, new ProbeRequest(new Einzel.Core.Geometry.Vec3(48.0, 1.0, 0.0), Samples: 1, AtUs: us));
+            Assert.Equal(us is not null, probe.TimeVarying);
+            return probe.Samples[0].PotentialV!.Value;
+        }
+
+        var constant = At(lens, null);
+        var swing = At(driven, 0.0) - At(driven, 0.5);
+        output.WriteLine($"{constant} V constant, {swing} V over half a cycle");
+        Assert.True(constant > 100.0);
+        Assert.Equal(2.0 * 200.0 * constant / 500.0, swing, 1e-6 * swing);
+    }
+
     /// <summary>What has no one answer is refused, and says what to do.</summary>
     [Fact]
     public void WhatHasNoOneAnswerIsRefused()
@@ -225,7 +311,13 @@ public sealed class ElectrodeVoltsTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("dcGradient", funnel.Suggestion, StringComparison.Ordinal);
 
         var lens = Model("einzel-lens");
-        Assert.Contains("no generator", Refused(() => ElectrodeCommand.SetVolts(lens, "center", null, 5.0)).Constraint, StringComparison.Ordinal);
+        var none = Refused(() => ElectrodeCommand.SetVolts(lens, "center", null, 5.0));
+        Assert.Contains("no generator", none.Constraint, StringComparison.Ordinal);
+        Assert.Contains("--rf-mhz", none.Suggestion, StringComparison.Ordinal);
+        Assert.Contains("more than zero", Refused(() => ElectrodeCommand.SetVolts(lens, "center", null, 5.0, null, null, 0.0)).Constraint, StringComparison.Ordinal);
+        Assert.Contains("more than zero", Refused(() => ElectrodeCommand.SetVolts(lens, "center", null, 5.0, null, null, double.NaN)).Constraint, StringComparison.Ordinal);
+        Assert.Contains("no amplitude", Refused(() => ElectrodeCommand.SetVolts(lens, "center", 5.0, null, null, null, 1.0)).Constraint, StringComparison.Ordinal);
+        Assert.Contains("gives nothing", Refused(() => ElectrodeCommand.SetVolts(lens, "center", null, 0.0, null, null, 1.0)).Constraint, StringComparison.Ordinal);
         Assert.Contains("nothing to set", Refused(() => ElectrodeCommand.SetVolts(lens, "center", null)).Constraint, StringComparison.Ordinal);
         Assert.Contains("no amplitude", Refused(() => ElectrodeCommand.SetVolts(lens, "center", 5.0, null, "rf")).Constraint, StringComparison.Ordinal);
 
