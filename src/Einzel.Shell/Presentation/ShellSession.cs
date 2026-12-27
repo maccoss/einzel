@@ -886,6 +886,27 @@ public sealed class ShellSession
         return written;
     }
 
+    /// <summary>Writes the graph of the field along a line to a file, as <c>einzel probe --out</c> does.</summary>
+    /// <param name="request">The line.</param>
+    /// <param name="of">One of <see cref="ProbeLine.Kinds"/>.</param>
+    /// <param name="destination">Where, ending in <c>.svg</c> or <c>.pdf</c>.</param>
+    /// <returns>Where it was written.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    /// <remarks>Drawn from the model on disk by the line the journal keeps, in the background, as a saved picture is.</remarks>
+    public Task<string> SaveLineAsync(ProbeRequest request, string of, string destination)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        Journal.Reconcile();
+
+        var path = Journal.ModelPath;
+
+        Record(LineViewModel.Command(Quoted(path), request, of, Quoted(destination)), entry: null);
+
+        return Task.Run(() => PlotCommand.Save(
+            ProbeLine.Graph(ProbeCommand.Execute(path, request), of), PlotCommand.ProjectOf(path), destination).Artifacts[0]);
+    }
+
     /// <summary>Writes the picture on the screen to a PNG, as <c>einzel render still</c> does.</summary>
     /// <param name="picture">What is on the screen: the camera, the size, and what is hidden, cut and seen through.</param>
     /// <param name="destination">Where, ending in <c>.png</c>.</param>

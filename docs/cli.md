@@ -140,7 +140,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel project [dir]` | What the project holds (models, studies, figures, tests, extensions) and the state of each model (see below) |
 | `einzel estimate <model.json\|study.json>` | What a run or a whole study will cost, before starting it (GRD-8) |
 | `einzel solve <model.json>` | Solve the fields only, and report how they went |
-| `einzel probe <model.json> --at-mm x,y,z` | The potential and electric field at a point, or along a line (`--line-mm ... --to-mm ... --samples N`), of the composite field a run flies through |
+| `einzel probe <model.json> --at-mm x,y,z` | The potential and electric field at a point, or along a line (`--line-mm ... --to-mm ... --samples N`), of the composite field a run flies through. `--out line.svg` draws the line, `--of field` its strength and not its potential |
 | `einzel run <model.json>` | Run; writes a manifest and a result. Reports the ensemble too when the model declares a source cloud, and says where it has got to every 30 s (`--progress`) |
 | `einzel sweep <study.json>` | Tolerance Monte Carlo, and which parameter binds first |
 | `einzel sweep <model.json> --tolerance <name>=<x> --figure <figure>` | The same with no study file to write first. `--tolerance` once for each parameter that is not held exactly, with the most it is off by in its own unit; `--draws` (200) instruments, `--seed` (1), and `--normal` where a tolerance is one standard deviation and not a limit |
@@ -1023,6 +1023,7 @@ unchanged: the mirror pair would not have.
 ```
 einzel probe <model.json> --at-mm x,y,z [--at-us <t>] [--json]
 einzel probe <model.json> --line-mm x,y,z --to-mm x,y,z [--samples N] [--at-us <t>] [--csv <file>]
+                          [--out <file.svg|file.pdf>] [--of potential|field]
 ```
 
 Axial potential profiles are what ion-optics designers live on, and until this verb there was no way to
@@ -1037,6 +1038,10 @@ tilts and the axisymmetric mapping are all honored and the assembly's warnings (
   points asked for**.
 - **Every number carries its unit in its name**: `potentialV`, `fieldVPerM`, `positionMm`. `--csv` writes
   the same table with the unit in each column.
+- **`--out` draws the line**, as SVG, or as PDF where the name ends in `.pdf`: the potential, or with `--of field` the strength of the
+  field. A line along an axis is drawn against that coordinate, and any other against the distance from its start. **Inside metal and outside
+  what was solved nothing is drawn**, and the graph says so: the number in the table there is the interpolant carried on, which drawn
+  is a smooth curve through an electrode.
 - **A magnet is reported, not left out.** A `uniformMagnetic` element adds no potential and no electric
   field, so a probe that printed only those would read 0 V and 0 V/m inside a 0.5 T sector with status `ok`.
   Where the model declares a magnet every row also carries `fluxDensityT` (B in tesla, zero outside a
@@ -1340,7 +1345,7 @@ command line and a sample.
 | `project` | - | `--project` | 1 |
 | `estimate` | `--no-calibrate` | `--threshold` | 1 |
 | `solve` | - | - | 1 |
-| `probe` | `--dry-run` | `--at-mm`, `--line-mm`, `--to-mm`, `--samples`, `--at-us`, `--csv` | 1 |
+| `probe` | `--dry-run` | `--at-mm`, `--line-mm`, `--to-mm`, `--samples`, `--at-us`, `--csv`, `--of`, `--out` | 1 |
 | `run` | `--vtu` | `--progress` (value optional), `--project` | 1 |
 | `sweep` | `--dry-run`, `--normal` | `--draws`, `--figure`, `--ions`, `--project`, `--seed`, `--tolerance` (repeatable) | 1 |
 | `optimize` | `--dry-run` | `--also` (repeatable), `--figure`, `--from`, `--ions`, `--look`, `--parameter`, `--project`, `--sense`, `--target`, `--to`, `--tries` | 1 |

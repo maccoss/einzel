@@ -1195,7 +1195,7 @@ public static class CuttingPlane
     /// of the longest, since a flight along a line has no width of its own.
     /// </para>
     /// </remarks>
-    private static (double[] Min, double[] Max) Extent(FieldProbe probe, ViewportOutcome scene)
+    internal static (double[] Min, double[] Max) Extent(FieldProbe probe, ViewportOutcome scene)
     {
         double[] min = [double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity];
         double[] max = [double.NegativeInfinity, double.NegativeInfinity, double.NegativeInfinity];

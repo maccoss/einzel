@@ -41,6 +41,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   --threshold 20` and `einzel optimize ... --also gap=4:8`. `einzel render plot` draws each of them.
 - **Scan over m/z, the gas pressure or where the ions start**, and not only what the model's author made a setting. They are in the Scan tab's list,
   and `einzel scan model.json --parameter ion/massToCharge` takes them by the names `einzel outline` lists.
+- **A Line tab draws the potential or the field strength along a line**, starting with the one your ions set off along. It follows the picture as you drag an electrode or slide a
+  setting. `einzel probe model.json --line-mm 0,0,0 --to-mm 100,0,0 --out axis.svg` draws the same graph.
 
 - Electrodes can be moved, resized, copied, removed and added in the window. Click one, press **Move**, and
   drag it or type how far; drag one of the handles round it to make it larger or smaller; **Add electrode** is on the toolbar. A moved electrode keeps the formula

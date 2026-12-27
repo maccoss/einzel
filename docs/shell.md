@@ -2059,6 +2059,20 @@ with coordinates worked out by hand.
   neighbor more finely than the picture shows.
 - `ViewportReading`, in the command layer, decides all of it; the window has one text to put it in.
 
+### The Line tab: the field along a line
+
+What the potential does down the axis is the first graph anybody draws of a lens or a funnel, and it needed `einzel probe` and a
+spreadsheet. The tab draws it before anything is typed: a line through the place the ions start, the way they set off or along x, y or z, as long as
+the instrument is that way. Typing in an end makes it the typed line. **Show** chooses the potential or the strength of the field, and a field that
+changes with time has a box for when.
+
+**It reads the field the picture was drawn from** (`ProbeLine.Along`), so nothing is solved for it and it follows an electrode being dragged and a
+setting being slid. It is read only while the tab is open. **Save figure...** writes what `einzel probe --out` writes, from the model on disk, and
+the journal keeps that line.
+
+**Checked in a live window** on the lens and the quadrupole, whose field strength runs straight from nothing at the axis to 250 V/mm at the rods, 2V/r0.
+`LineTabTests` and `ProbeLineTests` hold the rest.
+
 ### Four studies on the Scan tab
 
 The box at the top says what to do, and only that study's boxes are under it. One button, **Start**, runs it.

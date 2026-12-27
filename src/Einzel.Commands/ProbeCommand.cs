@@ -110,6 +110,9 @@ public sealed record ProbeOutcome
     /// <summary>The model, as an absolute path.</summary>
     public required string ModelPath { get; init; }
 
+    /// <summary>The hash of the model as it was read, as a run's manifest has it.</summary>
+    public string? ModelHash { get; init; }
+
     /// <summary>Whether the field varies with time (driven or sequenced).</summary>
     public required bool TimeVarying { get; init; }
 
@@ -1488,7 +1491,13 @@ public static class ProbeCommand
 
         Check(request);
 
-        var probe = FieldProbe.Open(modelPath);
+        return Read(FieldProbe.Open(modelPath), request);
+    }
+
+    /// <summary>Probes a field already assembled.</summary>
+    internal static ProbeOutcome Read(FieldProbe probe, ProbeRequest request)
+    {
+        Check(request);
         FieldInstants.CheckResolution(request.AtUs * 1e-6, probe.Field, FlagPath.Of("at-us"));
         var at = (request.AtUs ?? 0.0) * 1e-6;
         var samples = new List<ProbeSample>();
@@ -1519,6 +1528,7 @@ public static class ProbeCommand
         return new ProbeOutcome
         {
             ModelPath = probe.ModelPath,
+            ModelHash = probe.ModelHash,
             TimeVarying = probe.TimeVarying,
             InstantUs = probe.TimeVarying ? request.AtUs ?? 0.0 : null,
             Elements = probe.Elements,
@@ -1575,6 +1585,9 @@ public static class ProbeCommand
 
         return text.ToString();
     }
+
+    /// <summary>Whether a warning says no more than that some of the points gave no value worth having.</summary>
+    internal static bool IsOfPointsWithNoValue(string code) => code is "probe.inside-conductor" or "probe.outside-domain" or "probe.refused";
 
     private static IEnumerable<ValidityWarning> SampleWarnings(List<ProbeSample> samples)
     {

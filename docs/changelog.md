@@ -10833,3 +10833,6 @@ Two findings from Stage 1 that bear on the spec:
 
   `SettingStudiesTests` varies every such setting of every template and compares the instrument with the same edit made to the file, alone and with all the others made parameters beside it. A flight
   time over the mass is its square root to 1e-8, which is arithmetic.
+
+- **The field along a line is a graph**, in the window's Line tab and from `einzel probe --out`. It reads the field the picture was drawn from, so it costs nothing and follows a drag. A line is offered
+  before one is typed. Inside metal it is a gap: the interpolant there runs smoothly on through the electrode, and drawn it looks like an answer.

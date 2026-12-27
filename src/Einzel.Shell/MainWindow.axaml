@@ -1109,6 +1109,58 @@
         </TabItem>
 
         <!--
+          What the field does along a line, read from the field the picture was drawn from, so it follows
+          an electrode being dragged and a setting being slid.
+        -->
+        <TabItem x:Name="LineTab" Header="Line">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="8,6">
+            <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,0,0,6">
+              <TextBlock Grid.Row="0" Text="Show" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                <ComboBox x:Name="LineOfBox" MinWidth="110" MinHeight="28" FontSize="12" Padding="8,2"
+                          AutomationProperties.Name="What to draw along the line" />
+                <ComboBox x:Name="LineWay" MinWidth="130" MinHeight="28" FontSize="12" Padding="8,2"
+                          AutomationProperties.Name="Which line"
+                          ToolTip.Tip="A line through the place the ions start, as long as the instrument is that way; or type its ends" />
+              </StackPanel>
+
+              <TextBlock Grid.Row="1" Text="From" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                <TextBox x:Name="LineFrom" Width="170" MinHeight="26" Padding="6,2" FontSize="12"
+                         VerticalContentAlignment="Center" Watermark="x, y, z"
+                         AutomationProperties.Name="Where the line starts: x, y and z in millimeters" />
+                <TextBlock Text="mm" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              </StackPanel>
+
+              <TextBlock Grid.Row="2" Text="To" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                <TextBox x:Name="LineTo" Width="170" MinHeight="26" Padding="6,2" FontSize="12"
+                         VerticalContentAlignment="Center" Watermark="x, y, z"
+                         AutomationProperties.Name="Where the line ends: x, y and z in millimeters" />
+                <TextBlock Text="mm" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              </StackPanel>
+
+              <TextBlock Grid.Row="3" x:Name="LineAtLabel" Text="At" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="3" Grid.Column="1" x:Name="LineAtRow" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                <TextBox x:Name="LineAt" Width="80" MinHeight="26" Padding="6,2" FontSize="12"
+                         VerticalContentAlignment="Center" Watermark="0"
+                         AutomationProperties.Name="When, in microseconds, for a field that changes with time" />
+                <TextBlock Text="us" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              </StackPanel>
+            </Grid>
+
+            <Button x:Name="LineSave" Content="Save figure..." Margin="0,0,0,6" FontSize="12" IsEnabled="False"
+                    ToolTip.Tip="einzel probe - as SVG or PDF" />
+
+            <SelectableTextBlock x:Name="LineStatus" FontSize="11" Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
+
+            <shell:PlotView x:Name="LinePlot" Height="300" IsVisible="False" />
+          </StackPanel>
+          </ScrollViewer>
+        </TabItem>
+
+        <!--
           The regime inspector. The excursions are the point rather than the table: a run
           already reports these numbers, and does it at the worst place anywhere in the gas,
           which is right for a warning and tells nobody what to change.
