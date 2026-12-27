@@ -692,13 +692,30 @@ value and never behind a disclosure control — the rule in that section most ea
 by somebody who has not read §4, because a value is small and an envelope is bulky and
 hiding the bulk is the natural thing to do. Every part is a line.
 
-**And building it found a real hole: 1 of 14 figures carries a GRD-1 envelope.** GRD-1 says
-the API offers no way to obtain a scalar alone, and `FiguresOfMerit.Evaluator` is a
-deliberate, argued exception for ranking — but the consequence nobody had written down is
-that most figures exist *only* in the excepted form. There is no way to ask this build for a
-turn-around time with an uncertainty on it. The view reports them absent with the reason
-rather than printing bare numbers in the one view whose whole purpose is showing the
-envelope; `results.no-envelope` names all thirteen.
+**Building it found that 1 of 14 figures carried an uncertainty at all**: the rest existed only as the bare number an
+optimizer ranks by. Every figure but the energy drift, which is a check on the integrator, now has one wherever the model gives it a value.
+
+| What ran | What is shown | What the interval is |
+| --- | --- | --- |
+| A cloud of ions | Peak width, resolving power, turn-around, emittance, the energy of those still inside | How far the figure moves when the ions are resampled |
+| The same | Transmission, and the share still inside | The counting error, never less than one ion |
+| One ion | Flight time, and where it crosses the axis | Ten times the care, and a mesh twice as coarse |
+| One ion in a trap | Secular frequencies, or the oscillation in a static field | One over the time recorded |
+| A density | Transit time, transmission, radial spread, mobility resolving power | How far they move on a grid half as fine |
+
+Each interval says which of these it is, in a phrase beside it (`FigureEnvelope.Basis`): "from 21 ions", or "how far it moves on a density grid half as fine". It
+said "ensemble" and "convergence", which are the evidence's names in the format. A preview's says that nothing has been compared.
+
+The plot of the stored run scrolls with the figures. It was held above them with the notes held below, and at the window's opening size that left the figures of a drift tube two rows.
+
+**A density's figures are read off the run, and nothing is flown to get them.** The pane used to list focusing coefficients and a turn-around time for a
+drift tube, from an ion flown through a field the run had never flown one in, and to leave out when its ions arrived. The second, coarser run costs about an
+eighth of the first or less, is announced, and is heard by **Stop**. A density of several kinds of ion has no figure here, there being one for each kind; they are in the run's
+own report.
+
+A figure that is not of this model is left out, and `results.no-envelope` names it. A crossing is left out where the ion met the gas, which takes it off
+the plane it was launched in, and is quoted as in a vacuum where it met nothing. A frequency is left out where the
+strongest line is at the end of the band, which is what a drift from one end to the other looks like.
 
 ## The regime inspector
 
@@ -2144,7 +2161,7 @@ test of it, which **Run tests** on the Project tab runs with the others. From th
 - Left as it stands, the value kept is the one measured, to every digit, and not the six on show.
 - A value of 0 is held to the difference itself and not to a percentage, there being nothing to take one of.
 - A test written by hand is run on the Project tab and is not shown here, and nothing here writes over it.
-- **A figure this view does not report has no button**, such as where the beam crosses the axis. `einzel expect` takes any of them.
+- A figure this view leaves out has no button. `einzel expect` takes any that the model gives a value.
 
 Whether what is shown is as tested is asked of `ExpectCommand`, which asks as `einzel test` does. The first version said "tested: should be 9 us" in green beside a figure of 8.39.
 

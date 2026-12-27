@@ -250,6 +250,22 @@ public sealed class MobilityResolvingPowerTests(ITestOutputHelper output) : IDis
         Assert.Equal(observed.Value, figure!.Value, 1e-9);
         Assert.Contains(warnings, w => w.Code == "mobility.resolving-power-definition");
         Assert.DoesNotContain(warnings, w => w.Code == "mobility.peak-outside-ramp");
+
+        // And a reader of the run is given it, off the run that was made, with how far it moves on
+        // a grid half as fine and with the definition beside it.
+        var shown = ResultsCommand.Execute(model).Classes.SelectMany(c => c.Figures)
+            .Where(f => f.Measured is not null)
+            .ToDictionary(f => f.Name, f => f.Measured!);
+
+        foreach (var (name, found) in shown)
+        {
+            output.WriteLine($"{name} {found.Value:G6} [{found.Lower:G6}, {found.Upper:G6}]");
+        }
+
+        Assert.Equal(["mobilityResolvingPower", "transitTime", "transmission"], shown.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(figure.Value, shown["mobilityResolvingPower"].Value, 9);
+        Assert.Contains(shown["mobilityResolvingPower"].Warnings, w => w.Code == "mobility.resolving-power-definition");
+        Assert.InRange(shown["transmission"].Value, 0.0, 1.0);
     }
 
     /// <summary>

@@ -500,8 +500,8 @@ Some figures are not reported by `results`.
 
 - **Severity:** Provenance
 - **Raised by:** `results`
-- **When:** The build computes them only as bare numbers for ranking.
-- **What to do:** Use `einzel sweep` or `einzel optimize`.
+- **When:** This run did not produce them with an uncertainty: a trap's figures of a beam, a cloud's of a single ion, any figure of flown ions where the run stepped a density. The energy drift is always among them.
+- **What to do:** Nothing, unless one you expected is named. Then check that the source has a cloud and that `transport.mode` is the one you meant.
 - **Source:** `Einzel.Commands/ResultsCommand.cs:196`
 
 ### spacecharge.charge-outside-grid

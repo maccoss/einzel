@@ -445,17 +445,7 @@ public static class MeshUncertainty
             // measured to move nothing, and declining on it would take the estimate from the
             // model it was built for. Every mesh finding the companion's build reports goes,
             // not only this code - a reader decides what it is worth, and cannot if it is gone.
-            companionWarnings =
-            [
-                .. warnings
-                    .Where(w => w.Severity != WarningSeverity.Advisory
-                        && w.Code.StartsWith("mesh.", StringComparison.Ordinal))
-                    .Select(w => w with
-                    {
-                        Message = "in the companion solve at twice the cell size that estimates the "
-                            + "mesh's share of this interval, not in the declared one: " + w.Message,
-                    }),
-            ];
+            companionWarnings = OfTheCompanion(warnings);
 
             companion = TrajectoryIntegrator.Integrate(launch, species, field, finestSettings, detector);
         }
@@ -574,6 +564,43 @@ public static class MeshUncertainty
                 + "the one declared mesh, and the companion solve that puts the mesh into the "
                 + "single-ion flight time's interval is not flown for this figure. Do not read the "
                 + "interval as the uncertainty of the number - refine the cell size and compare",
+                WarningSeverity.Qualified)
+            : null;
+    }
+
+    /// <summary>What the coarser solve found of its own mesh, labeled as its and not the declared one's.</summary>
+    /// <param name="warnings">What building the coarser field reported.</param>
+    /// <returns>The mesh findings among them.</returns>
+    internal static IReadOnlyList<ValidityWarning> OfTheCompanion(IEnumerable<ValidityWarning> warnings) =>
+    [
+        .. warnings
+            .Where(w => w.Severity != WarningSeverity.Advisory
+                && w.Code.StartsWith("mesh.", StringComparison.Ordinal))
+            .Select(w => w with
+            {
+                Message = "in the companion solve at twice the cell size that estimates the "
+                    + "mesh's share of this interval, not in the declared one: " + w.Message,
+            }),
+    ];
+
+    /// <summary>
+    /// The note a figure of a density carries where its field was solved: its interval is over
+    /// the density's own grid.
+    /// </summary>
+    /// <param name="model">The validated model.</param>
+    /// <returns>The note, or null for a model with no solved element.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
+    public static ValidityWarning? DensityNote(CompiledModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+
+        return HasSolvedElement(model)
+            ? new ValidityWarning(
+                NotInIntervalCode,
+                "the interval on this figure is how far it moves on a density grid half as fine, and "
+                + $"leaves out the mesh the field was solved on ({Cells(model)}), which both runs "
+                + "shared. Refine the cell size and compare before reading the interval as the "
+                + "uncertainty of the number",
                 WarningSeverity.Qualified)
             : null;
     }

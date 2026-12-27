@@ -42,10 +42,9 @@ public sealed class FigureRow : INotifyPropertyChanged
 
         Uncertainty = string.Create(
             CultureInfo.InvariantCulture,
-            $"[{Number(measured.Lower)}, {Number(measured.Upper)}] "
-            + $"at {measured.ConfidenceLevel:P0}");
+            $"{Number(measured.Lower)} to {Number(measured.Upper)}, at {measured.ConfidenceLevel:P0}");
 
-        Evidence = measured.Evidence;
+        Evidence = measured.Basis;
         var notes = WarningNote.Of(measured.Warnings).ToList();
 
         // What qualifies the number, beside it; what is only for the record is in the tip and in the list.

@@ -680,6 +680,12 @@ public sealed record RunOutcome
     public EnsembleOutcome? Ensemble { get; init; }
 
     /// <summary>
+    /// The arrivals and the final density of a run that stepped one, for the figures read off
+    /// them; null for any other run. Not in the document, which carries what they come to.
+    /// </summary>
+    internal FiguresOfMerit.DiffusiveArrivals? Density { get; init; }
+
+    /// <summary>
     /// What was recorded at each plane the model declares under <c>record</c>, in the order
     /// it declares them; absent where it declares none. Every crossing is a row of
     /// <c>results/&lt;model&gt;.crossings.csv</c>.
@@ -1949,6 +1955,7 @@ public static class RunCommand
             AnalyticDriftDistanceM = 0.0,
             Artifacts = artifacts,
             HasFlightTime = false, // a sequence ends on its own clock rather than on an arrival
+            Density = FiguresOfMerit.Of(outcome),
 
             Sequence = new SequenceJson(
                 [.. outcome.Phases.Select(Phase)],
@@ -2477,6 +2484,7 @@ public static class RunCommand
 
             Artifacts = [Path.GetRelativePath(project.Root, manifestPath)],
             HasFlightTime = false, // a density has no arrival time; the transit distribution is under `diffusion`
+            Density = FiguresOfMerit.Of(outcome),
         };
 
         var artifacts = new List<string> { Path.GetRelativePath(project.Root, manifestPath) };

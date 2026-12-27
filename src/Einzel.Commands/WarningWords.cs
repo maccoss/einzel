@@ -139,7 +139,7 @@ public static class WarningWords
         ["mobility.resolving-power-definition"] = new("Resolving power here is the voltage at the peak divided by the peak's width in volts, as if the peak were bell-shaped. Check that a published value is defined the same way."),
         ["PEAK_UNRESOLVED"] = new("All the ions arrived at the same instant, so the peak has no width.", "If they should not have, give the source a temperature, a size or a spread of energy."),
         ["results.no-cloud"] = new("The source launches one ion, so there is no peak and no transmission.", "Give the source a cloud of ions."),
-        ["results.no-envelope"] = new("Some numbers are left out because this view cannot give them an uncertainty."),
+        ["results.no-envelope"] = new("Some numbers are left out because they do not apply to this model or its ions."),
         ["spectrum.peak-at-band-edge"] = new("The strongest frequency is at the edge of the range searched, so the true one may be outside it.", "Search a wider range."),
         ["spectrum.short-record"] = new("The ion was followed too briefly to pin down its frequency.", "Hold it for longer."),
 

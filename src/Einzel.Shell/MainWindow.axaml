@@ -882,68 +882,71 @@
             <SelectableTextBlock DockPanel.Dock="Top" x:Name="ResultsStatus" FontSize="11"
                                  Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
 
-            <!--
-              The stored run's distribution, above its figures. The plot is the command layer's
-              drawing, so it is what "Save figure" writes and what einzel render plot writes.
-            -->
-            <DockPanel x:Name="RunPlotArea" DockPanel.Dock="Top" Margin="0,0,0,8" IsVisible="False">
-              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
-                <TextBlock Text="The stored run:" FontSize="11" Foreground="#9A9A9A" VerticalAlignment="Center" />
-                <ComboBox x:Name="RunPlotKind" MinWidth="110" MinHeight="26" FontSize="12" Padding="8,2"
-                          AutomationProperties.Name="Which plot of the stored run" />
-                <Button x:Name="RunPlotSave" Content="Save figure..." FontSize="12"
-                        ToolTip.Tip="einzel render plot - as SVG or PDF" />
-              </StackPanel>
-              <shell:PlotView x:Name="RunPlot" Height="250" />
-            </DockPanel>
-
             <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="140" Margin="0,6,0,0">
               <ItemsControl x:Name="ResultsWarnings" ItemTemplate="{StaticResource Warning}" />
             </ScrollViewer>
 
-            <ScrollViewer>
-              <ItemsControl x:Name="ResultsList">
-                <ItemsControl.DataTemplates>
-                  <DataTemplate x:DataType="presentation:FigureClassHeader">
-                    <Border Background="#2A2F36" Padding="6,3" Margin="0,8,0,2">
-                      <TextBlock FontSize="11" FontWeight="Bold" TextWrapping="Wrap" Foreground="#E0E0E0">
-                        <Run Text="{Binding Heading}" />
-                        <Run Text=" - " /><Run Text="{Binding What}" Foreground="#9A9A9A" FontWeight="Normal" />
-                      </TextBlock>
-                    </Border>
-                  </DataTemplate>
-                  <DataTemplate x:DataType="presentation:AbsentFigures">
-                    <StackPanel Margin="6,2,2,6">
-                      <TextBlock Text="{Binding Why}" FontSize="11" Foreground="#C8C8C8" TextWrapping="Wrap" />
-                      <TextBlock Text="{Binding Which}" FontSize="11" Foreground="#9A9A9A" TextWrapping="Wrap" />
-                    </StackPanel>
-                  </DataTemplate>
-                  <DataTemplate x:DataType="presentation:FigureRow">
-                    <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="6,2,2,6">
-                      <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding Label}" FontSize="11"
-                                 FontWeight="Bold" Foreground="#E0E0E0" TextWrapping="Wrap"
-                                 ToolTip.Tip="{Binding About}" />
-                      <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Value}"
-                                           FontSize="11" Foreground="#C8D8E8"
-                                           FontFamily="Consolas,Menlo,monospace" />
-                      <!-- The interval. Never hidden. -->
-                      <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Uncertainty}"
-                                 FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap" />
-                      <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Evidence}"
-                                 FontSize="10" Foreground="#7E8A96" TextWrapping="Wrap"
-                                 IsVisible="{Binding Evidence, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                      <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Warnings}" ToolTip.Tip="{Binding WarnedInFull}"
-                                 FontSize="10" Foreground="#E08A70" TextWrapping="Wrap"
-                                 IsVisible="{Binding Warnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                      <!-- What the project's tests hold it to, and the way to say so. -->
-                      <StackPanel Grid.Row="4" Grid.Column="1" Spacing="3">
-                        <TextBlock Text="{Binding Tested}" FontSize="10" Foreground="#8FB98F" TextWrapping="Wrap"
-                                   IsVisible="{Binding Holds}" />
-                        <TextBlock Text="{Binding Tested}" FontSize="10" Foreground="#E08A70" TextWrapping="Wrap"
-                                   IsVisible="{Binding Misses}" />
-                        <ToggleButton Content="{Binding Asks}" IsChecked="{Binding Expecting}" AutomationProperties.Name="{Binding AsksOf}"
+            <ScrollViewer x:Name="ResultsScroll">
+              <StackPanel>
+              <!--
+                The stored run's distribution, above its figures and scrolled with them: held still, it left them a strip two rows high. The plot is the command layer's
+                drawing, so it is what "Save figure" writes and what einzel render plot writes.
+              -->
+              <DockPanel x:Name="RunPlotArea" Margin="0,0,0,8" IsVisible="False">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
+                  <TextBlock Text="The stored run:" FontSize="11" Foreground="#9A9A9A" VerticalAlignment="Center" />
+                  <ComboBox x:Name="RunPlotKind" MinWidth="110" MinHeight="26" FontSize="12" Padding="8,2"
+                            AutomationProperties.Name="Which plot of the stored run" />
+                  <Button x:Name="RunPlotSave" Content="Save figure..." FontSize="12"
+                          ToolTip.Tip="einzel render plot - as SVG or PDF" />
+                </StackPanel>
+                <shell:PlotView x:Name="RunPlot" Height="250" />
+              </DockPanel>
+
+                <ItemsControl x:Name="ResultsList">
+                  <ItemsControl.DataTemplates>
+                    <DataTemplate x:DataType="presentation:FigureClassHeader">
+                      <Border Background="#2A2F36" Padding="6,3" Margin="0,8,0,2">
+                        <TextBlock FontSize="11" FontWeight="Bold" TextWrapping="Wrap" Foreground="#E0E0E0">
+                          <Run Text="{Binding Heading}" />
+                          <Run Text=" - " /><Run Text="{Binding What}" Foreground="#9A9A9A" FontWeight="Normal" />
+                        </TextBlock>
+                      </Border>
+                    </DataTemplate>
+                    <DataTemplate x:DataType="presentation:AbsentFigures">
+                      <StackPanel Margin="6,2,2,6">
+                        <TextBlock Text="{Binding Why}" FontSize="11" Foreground="#C8C8C8" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Which}" FontSize="11" Foreground="#9A9A9A" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </DataTemplate>
+                    <DataTemplate x:DataType="presentation:FigureRow">
+                      <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" Margin="6,2,2,6">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding Label}" FontSize="11"
+                                   FontWeight="Bold" Foreground="#E0E0E0" TextWrapping="Wrap"
+                                   ToolTip.Tip="{Binding About}" />
+                        <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Value}"
+                                             FontSize="11" Foreground="#C8D8E8"
+                                             FontFamily="Consolas,Menlo,monospace" />
+                        <!-- The interval. Never hidden. -->
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Uncertainty}"
+                                   FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Evidence}"
+                                   FontSize="10" Foreground="#7E8A96" TextWrapping="Wrap"
+                                   IsVisible="{Binding Evidence, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Warnings}" ToolTip.Tip="{Binding WarnedInFull}"
+                                   FontSize="10" Foreground="#E08A70" TextWrapping="Wrap"
+                                   IsVisible="{Binding Warnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <!-- What the project's tests hold it to, and the way to say so. -->
+                        <StackPanel Grid.Row="4" Grid.Column="1">
+                          <TextBlock Text="{Binding Tested}" FontSize="10" Foreground="#8FB98F" TextWrapping="Wrap"
+                                     IsVisible="{Binding Holds}" />
+                          <TextBlock Text="{Binding Tested}" FontSize="10" Foreground="#E08A70" TextWrapping="Wrap"
+                                     IsVisible="{Binding Misses}" />
+                        </StackPanel>
+                        <ToggleButton Grid.Row="1" Grid.RowSpan="4" Grid.Column="0" Content="{Binding Asks}" IsChecked="{Binding Expecting}"
+                                      AutomationProperties.Name="{Binding AsksOf}" VerticalAlignment="Top" Margin="0,2,0,0"
                                       ToolTip.Tip="Say what this should be, and the project's tests check it" FontSize="10" MinHeight="18" Padding="6,0" />
-                        <WrapPanel IsVisible="{Binding Expecting}">
+                        <WrapPanel Grid.Row="5" Grid.ColumnSpan="2" Margin="0,4,0,0" IsVisible="{Binding Expecting}">
                           <TextBlock Text="should be" FontSize="11" Foreground="#C8C8C8" VerticalAlignment="Center" Margin="0,0,4,0" />
                           <TextBox Text="{Binding ExpectedValue}" AutomationProperties.Name="What it should be" FontSize="11" MinHeight="22" MinWidth="0" Width="74" Padding="6,1" />
                           <TextBlock Text="{Binding UnitShown}" FontSize="11" Foreground="#9A9A9A" VerticalAlignment="Center" Margin="4,0" />
@@ -954,11 +957,11 @@
                           <Button Content="Keep test" Tag="keep" FontSize="11" MinHeight="22" Padding="8,1" Margin="0,0,4,0" />
                           <Button Content="Remove test" Tag="remove" IsVisible="{Binding HasTest}" FontSize="11" MinHeight="22" Padding="8,1" />
                         </WrapPanel>
-                      </StackPanel>
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.DataTemplates>
-              </ItemsControl>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.DataTemplates>
+                </ItemsControl>
+              </StackPanel>
             </ScrollViewer>
           </DockPanel>
         </TabItem>

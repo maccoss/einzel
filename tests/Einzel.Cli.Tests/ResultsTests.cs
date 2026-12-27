@@ -234,21 +234,19 @@ public sealed class ResultsTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
-    /// A figure this build has no envelope for is absent and says so (GRD-1, GRD-2).
+    /// A figure the run did not produce with an envelope is absent and says so (GRD-1, GRD-2).
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>The gap this view exists to expose.</b> GRD-1 says the API offers no way to
-    /// obtain a scalar alone, and <c>FiguresOfMerit.Evaluator</c> is a deliberate, argued
-    /// exception for ranking. The consequence is that most figures exist <em>only</em> in
-    /// the excepted form: there is no way to ask this build for a turn-around time with an
-    /// uncertainty on it.
+    /// GRD-1 says the API offers no way to obtain a scalar alone, and
+    /// <c>FiguresOfMerit.Evaluator</c> is a deliberate, argued exception for ranking. What a
+    /// model does not give - a trap's figures of a mirror, a cloud's of one ion - it gives
+    /// without an uncertainty or not at all.
     /// </para>
     /// <para>
     /// Reporting them as bare numbers would put unqualified values in the one view whose
-    /// whole purpose is showing the envelope. So they are absent, and the reason — which
-    /// is a property of the platform, not of the model — is on the outcome where a reader
-    /// will meet it.
+    /// whole purpose is showing the envelope. So they are absent, and the reason is on the
+    /// outcome where a reader will meet it.
     /// </para>
     /// </remarks>
     [Fact]

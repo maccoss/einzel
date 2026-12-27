@@ -37,7 +37,10 @@ public sealed class SharedFieldTests
         return string.Join('\n', said);
     }
 
-    /// <summary>Shared, the figures build one field; apart, several; and they say the same to the last digit.</summary>
+    /// <summary>
+    /// Shared, the figures build one field of the mesh declared, and one more on a mesh twice as
+    /// coarse for how far the focus moves; apart, several; and they say the same to the last digit.
+    /// </summary>
     [Fact]
     public void EveryFigureOfAModelIsMeasuredInOneField()
     {
@@ -60,8 +63,8 @@ public sealed class SharedFieldTests
             shared = builds.Builds;
         }
 
-        Assert.True(alone > 1, $"{alone} fields were built apart, so there is nothing to share");
-        Assert.Equal(1, shared);
+        Assert.True(alone > 2, $"{alone} fields were built apart, so there is nothing to share");
+        Assert.Equal(2, shared);
         Assert.Equal(apart, together);
     }
 
