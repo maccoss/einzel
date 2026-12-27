@@ -722,16 +722,16 @@ public static class PlotCommand
         {
             Of = Scan,
             Available = [Scan],
-            Title = $"{scan.FigureOfMerit.Name} against {ModelSettings.LabelOf(scan.Parameter)}",
-            X = new PlotAxis(ModelSettings.LabelOf(scan.Parameter), scan.Unit, scan.Spacing.StartsWith("log", StringComparison.OrdinalIgnoreCase))
+            Title = $"{NameWords.Of(scan.FigureOfMerit.Name)} against {NameWords.Of(scan.Parameter)}",
+            X = new PlotAxis(NameWords.Of(scan.Parameter), scan.Unit, scan.Spacing.StartsWith("log", StringComparison.OrdinalIgnoreCase))
             {
                 Reaches = [.. new[] { scan.From, scan.To }.OfType<double>()],
             },
-            Y = new PlotAxis(scan.FigureOfMerit.Name, scan.FigureOfMerit.Unit),
+            Y = new PlotAxis(NameWords.Of(scan.FigureOfMerit.Name), scan.FigureOfMerit.Unit),
             Series =
             [
                 new PlotSeries(
-                    scan.FigureOfMerit.Name,
+                    NameWords.Of(scan.FigureOfMerit.Name),
                     PlotMark.Line,
                     [.. scan.Points.Select(p => p.Value)],
                     [.. scan.Points.Select(p => p.FigureOfMerit)]),
@@ -764,7 +764,7 @@ public static class PlotCommand
             }
         }
 
-        var (first, second, figure) = (ModelSettings.LabelOf(scan.Parameter), ModelSettings.LabelOf(against.Parameter), scan.FigureOfMerit);
+        var (first, second, figure) = (NameWords.Of(scan.Parameter), NameWords.Of(against.Parameter), scan.FigureOfMerit);
 
         string At(ScanRow p) => string.Create(
             CultureInfo.InvariantCulture, $"{p.FigureOfMerit:G6}{Of(figure.Unit)} at {first} {p.Value:G6}{Of(scan.Unit)}, {second} {p.Against:G6}{Of(against.Unit)}");
@@ -775,11 +775,11 @@ public static class PlotCommand
         {
             Of = Scan,
             Available = [Scan],
-            Title = $"{figure.Name} against {first} and {second}",
+            Title = $"{NameWords.Of(figure.Name)} against {first} and {second}",
             X = new PlotAxis(first, scan.Unit, scan.Spacing.StartsWith("log", StringComparison.OrdinalIgnoreCase)),
             Y = new PlotAxis(second, against.Unit, against.Spacing.StartsWith("log", StringComparison.OrdinalIgnoreCase)),
             Series = [],
-            Map = new PlotMap(new PlotAxis(figure.Name, figure.Unit), against.Across, against.Values, values),
+            Map = new PlotMap(new PlotAxis(NameWords.Of(figure.Name), figure.Unit), against.Across, against.Values, values),
             Gaps =
             [
                 .. scan.Points.Where(p => p.FigureOfMerit is null)
@@ -882,15 +882,15 @@ public static class PlotCommand
         }
 
         var found = search.Tried.Count(t => t.FigureOfMerit is not null);
-        var names = string.Join(" and ", search.Ranges.Keys.Select(ModelSettings.LabelOf));
+        var names = string.Join(" and ", search.Ranges.Keys.Select(NameWords.Of));
 
         return new PlotOutcome
         {
             Of = Scan,
             Available = [Scan],
-            Title = $"{search.FigureOfMerit.Name}, trying {names} together",
+            Title = $"{NameWords.Of(search.FigureOfMerit.Name)}, trying {names} together",
             X = new PlotAxis("try", "1"),
-            Y = new PlotAxis(search.FigureOfMerit.Name, search.FigureOfMerit.Unit),
+            Y = new PlotAxis(NameWords.Of(search.FigureOfMerit.Name), search.FigureOfMerit.Unit),
             Series =
             [
                 new PlotSeries("each try", PlotMark.Points, tries, [.. search.Tried.Select(t => t.FigureOfMerit)]),
@@ -964,7 +964,7 @@ public static class PlotCommand
 
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"edge: {ModelSettings.LabelOf(edge.Parameter)} {at.Value:G6}{Of(edge.Unit)}, between {at.Uncertainty.Lower:G6} and {at.Uncertainty.Upper:G6}, where {edge.FigureOfMerit.Name} crosses {edge.Threshold:G6}{Of(edge.FigureOfMerit.Unit)}");
+            $"edge: {NameWords.Of(edge.Parameter)} {at.Value:G6}{Of(edge.Unit)}, between {at.Uncertainty.Lower:G6} and {at.Uncertainty.Upper:G6}, where {NameWords.Of(edge.FigureOfMerit.Name)} crosses {edge.Threshold:G6}{Of(edge.FigureOfMerit.Unit)}");
     }
 
     // The next smaller units, for a spread too small to be read in the figure's own.
@@ -1023,8 +1023,8 @@ public static class PlotCommand
         {
             Of = Spread,
             Available = [Spread],
-            Title = $"{sweep.FigureOfMerit.Name} over {sweep.Drawn.Count} instruments built to tolerance",
-            X = new PlotAxis(from == 0.0 ? sweep.FigureOfMerit.Name : "change in " + sweep.FigureOfMerit.Name, unit)
+            Title = $"{NameWords.Of(sweep.FigureOfMerit.Name)} over {sweep.Drawn.Count} instruments built to tolerance",
+            X = new PlotAxis(from == 0.0 ? NameWords.Of(sweep.FigureOfMerit.Name) : "change in " + NameWords.Of(sweep.FigureOfMerit.Name), unit)
             {
                 Reaches = stands is { } reached ? [(reached - from) * per] : [],
             },
@@ -1058,8 +1058,8 @@ public static class PlotCommand
         var spread = sweep.Distribution is { } d
             ? string.Create(
                 CultureInfo.InvariantCulture,
-                $"built exactly, {sweep.FigureOfMerit.Name} is {sweep.Nominal:G6}{unit}; about 19 in 20 built to tolerance come within {By(d.Uncertainty.Lower - sweep.Nominal)} and {By(d.Uncertainty.Upper - sweep.Nominal)}{unit} of that")
-            : string.Create(CultureInfo.InvariantCulture, $"built exactly, {sweep.FigureOfMerit.Name} is {sweep.Nominal:G6}{unit}");
+                $"built exactly, {NameWords.Of(sweep.FigureOfMerit.Name)} is {sweep.Nominal:G6}{unit}; about 19 in 20 built to tolerance come within {By(d.Uncertainty.Lower - sweep.Nominal)} and {By(d.Uncertainty.Upper - sweep.Nominal)}{unit} of that")
+            : string.Create(CultureInfo.InvariantCulture, $"built exactly, {NameWords.Of(sweep.FigureOfMerit.Name)} is {sweep.Nominal:G6}{unit}");
 
         return lost == 0 ? spread : string.Create(CultureInfo.InvariantCulture, $"{lost} of {sweep.Draws} gave no value; of the rest, {spread}");
     }
@@ -1074,8 +1074,8 @@ public static class PlotCommand
         var unit = Of(sweep.FigureOfMerit.Unit);
 
         return [.. sweep.Sensitivity.Select(c => c is { Low: { } low, High: { } high }
-            ? string.Create(CultureInfo.InvariantCulture, $"{ModelSettings.LabelOf(c.Parameter)} alone changes it by {By(low - sweep.Nominal)}{unit} at its least and {By(high - sweep.Nominal)}{unit} at its most")
-            : $"{ModelSettings.LabelOf(c.Parameter)} alone leaves nothing to read at one end of its tolerance")];
+            ? string.Create(CultureInfo.InvariantCulture, $"{NameWords.Of(c.Parameter)} alone changes it by {By(low - sweep.Nominal)}{unit} at its least and {By(high - sweep.Nominal)}{unit} at its most")
+            : $"{NameWords.Of(c.Parameter)} alone leaves nothing to read at one end of its tolerance")];
     }
 
     // A change, with its sign: what is left of figures that all start with the same digits.
@@ -1102,21 +1102,21 @@ public static class PlotCommand
 
         static string Unit(string unit) => unit == "1" ? string.Empty : " " + unit;
 
-        var name = string.Join(", ", search.Best.Keys.Select(ModelSettings.LabelOf));
+        var name = string.Join(", ", search.Best.Keys.Select(NameWords.Of));
 
         if (!FoundOne(search))
         {
             return string.Create(
-                CultureInfo.InvariantCulture, $"no best {name}: {search.FigureOfMerit.Name} is {search.Objective.Value:G6}{Unit(search.Objective.Unit)} at every value tried");
+                CultureInfo.InvariantCulture, $"no best {name}: {NameWords.Of(search.FigureOfMerit.Name)} is {search.Objective.Value:G6}{Unit(search.Objective.Unit)} at every value tried");
         }
 
         static string Said(KeyValuePair<string, MeasuredJson> best) => string.Create(
             CultureInfo.InvariantCulture,
-            $"{ModelSettings.LabelOf(best.Key)} {best.Value.Value:G6} +/- {0.5 * (best.Value.Uncertainty.Upper - best.Value.Uncertainty.Lower):G2}{Unit(best.Value.Unit)}");
+            $"{NameWords.Of(best.Key)} {best.Value.Value:G6} +/- {0.5 * (best.Value.Uncertainty.Upper - best.Value.Uncertainty.Lower):G2}{Unit(best.Value.Unit)}");
 
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"best: {string.Join(", ", search.Best.Select(Said))}, where {search.FigureOfMerit.Name} is {search.Objective.Value:G6}{Unit(search.Objective.Unit)}");
+            $"best: {string.Join(", ", search.Best.Select(Said))}, where {NameWords.Of(search.FigureOfMerit.Name)} is {search.Objective.Value:G6}{Unit(search.Objective.Unit)}");
     }
 
     /// <summary>The counted ions of one group: a detector surface, or a species.</summary>

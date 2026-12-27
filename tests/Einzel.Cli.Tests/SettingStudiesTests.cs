@@ -125,7 +125,7 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(4, EstimateCommand.ForStudy(study, calibrate: false).Study!.Evaluations);
 
         var plot = PlotCommand.Read(stored);
-        Assert.Equal(("m/z", "Da", "flightTime against m/z"), (plot.X.Label, plot.X.Unit, plot.Title));
+        Assert.Equal(("m/z", "Da", "flight time against m/z"), (plot.X.Label, plot.X.Unit, plot.Title));
 
         // With the slash an error's path starts with, it is the same setting and the same study.
         Assert.Equal(0, Program.Main([.. line.Select(a => a == "ion/massToCharge" ? "/ion/massToCharge" : a)]));

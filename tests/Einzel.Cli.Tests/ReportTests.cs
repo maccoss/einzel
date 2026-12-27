@@ -470,7 +470,7 @@ public sealed class ReportTests(ITestOutputHelper output) : IDisposable
         var drawn = System.Xml.Linq.XDocument.Parse(
             System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(page[at..page.IndexOf('"', at)])));
 
-        Assert.Contains("flightTime", drawn.Root!.Value, StringComparison.Ordinal);
+        Assert.Contains("flight time", drawn.Root!.Value, StringComparison.Ordinal);
         Assert.Contains(drawn.Descendants(), e => e.Name.LocalName is "path" or "polyline");
         Assert.DoesNotContain(says[0], drawn.Root.Value, StringComparison.Ordinal);
         Assert.All(says, said => Assert.Contains(System.Net.WebUtility.HtmlEncode(said), page, StringComparison.Ordinal));

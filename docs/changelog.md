@@ -11009,3 +11009,6 @@ Two findings from Stage 1 that bear on the spec:
 - **The two random seeds, a window of starts, an energy offset and a mobility's change with field are settings.** They were keys of the file with no row in the window. A seed is the one a person needs without
   knowing it: whether a transmission of 0.82 is the instrument's or the draw's is asked by drawing again. Each is listed only where it does something, so one ion in vacuum has no seed to puzzle over, and a
   mobility worked out from the gas has no coefficient.
+
+- **A figure calls a setting what the box beside it does.** The Scan tab offered "center potential" and drew "axisCrossing against centerPotential" under it, and said "best: centerPotential". Splitting a name into
+  words was the window's, so a figure and a report could not use it. It is `NameWords` in `Einzel.Commands` now, one function for the window, `einzel render plot` and the report. Names in study files, results and command lines are unchanged.

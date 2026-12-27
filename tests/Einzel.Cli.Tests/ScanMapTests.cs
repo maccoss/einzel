@@ -195,7 +195,7 @@ public sealed class ScanMapTests : IDisposable
         Assert.Equal(2, drawn.Shapes.Count(s => s.Layer == "gaps" && Math.Abs(s.Points.Average(p => p.X) - gap.X) < 1e-6 && Math.Abs(s.Points.Average(p => p.Y) - gap.Y) < 1e-6));
 
         // The key says what the color is of, beside the map and inside the drawing.
-        Assert.Contains(drawn.Labels, l => l.Text == "flightTime (us)" && l.Anchor == PlotAnchor.End);
+        Assert.Contains(drawn.Labels, l => l.Text == "flight time (us)" && l.Anchor == PlotAnchor.End);
         var key = drawn.Shapes.Where(s => s.Layer == "key").SelectMany(s => s.Points).ToList();
         Assert.True(key.Min(p => p.X) > drawn.Right && key.Max(p => p.X) < drawn.Width);
         Assert.All(cells, c => Assert.All(c.Points, p => Assert.InRange(p.X, drawn.Left - 1e-6, drawn.Right + 1e-6)));

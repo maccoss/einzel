@@ -37,23 +37,7 @@ public static partial class Words
     /// format takes any letter there is, and so does this: a capital from outside the Latin
     /// alphabet, as in <c>Δt</c>, is a symbol and is kept.
     /// </remarks>
-    public static string Of(string name)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-
-        if (ModelSettings.Is(name))
-        {
-            return ModelSettings.LabelOf(name);
-        }
-
-        var words = string.Join(' ', Word().Matches(name).Select(m =>
-            m.Value.Length > 1 && char.IsAscii(m.Value[0]) && m.Value.Skip(1).Any(char.IsLower)
-                ? m.Value.ToLowerInvariant()
-                : m.Value));
-
-        // A name with no letter or digit in it is still the name.
-        return words.Length > 0 ? words : name;
-    }
+    public static string Of(string name) => NameWords.Of(name);
 
     /// <summary>A word of the format's, as the window offers it.</summary>
     /// <param name="setting">Which setting it is of, as the outline names it.</param>
@@ -163,8 +147,4 @@ public static partial class Words
     private static string Count(int n, string what) =>
         string.Create(CultureInfo.InvariantCulture, $"{n} {what}{(n == 1 ? string.Empty : "s")}");
 
-    // A run of capitals before a capitalized word (DCVolts is DC, Volts), a capital with the
-    // digits or lower-case letters after it, or a run of anything that is not a capital or a gap.
-    [GeneratedRegex(@"\p{Lu}+(?=\p{Lu}\p{Ll})|\p{Lu}[\p{Ll}\p{Nd}]*|[^\p{Lu}_\s]+")]
-    private static partial Regex Word();
 }
