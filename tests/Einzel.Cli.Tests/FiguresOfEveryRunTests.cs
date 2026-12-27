@@ -225,6 +225,31 @@ public sealed class FiguresOfEveryRunTests(ITestOutputHelper output) : IDisposab
         Assert.DoesNotContain("meanKineticEnergy", shown.Keys);
     }
 
+    /// <summary>Each interval says where it comes from, in words that are of that figure.</summary>
+    [Fact]
+    public void AnIntervalSaysWhereItComesFrom()
+    {
+        var lens = Shown(Example("einzel-lens"), out _);
+        const string Meshed = "how far it moves when flown more carefully and on a mesh twice as coarse";
+        Assert.Equal((Meshed, Meshed), (lens["axisCrossing"].Basis, lens["flightTime"].Basis));
+        Assert.Equal("from 21 ions", lens["focusingC1"].Basis);
+
+        // A mesh is not spoken of where there is none.
+        var mirror = Example("single-stage-reflectron");
+        Assert.Equal("how far it moves when flown more carefully", Shown(mirror, out _)["flightTime"].Basis);
+        Assert.Equal(
+            "nothing has been compared to find how far off it is",
+            ResultsCommand.Execute(mirror, preview: true).Classes.SelectMany(c => c.Figures).Single(f => f.Name == "flightTime").Measured!.Basis);
+
+        var trap = Shown(Example("paul-trap-held"), out _);
+        Assert.Equal("from 1 ion", trap["confined"].Basis);
+        Assert.Equal("as closely as the time the ion was followed allows", trap["secularFrequencyX"].Basis);
+
+        Assert.All(
+            Shown(Example("drift-tube-diffusion"), out _).Values,
+            figure => Assert.Equal("how far it moves on a density grid half as fine", figure.Basis));
+    }
+
     /// <summary>An ion that never left the axis has no motion across it to have a frequency, which is no fault.</summary>
     [Fact]
     public void AnIonThatNeverMovedAcrossHasNoFrequencyThere()

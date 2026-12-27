@@ -703,6 +703,11 @@ optimizer ranks by. Every figure but the energy drift, which is a check on the i
 | One ion in a trap | Secular frequencies, or the oscillation in a static field | One over the time recorded |
 | A density | Transit time, transmission, radial spread, mobility resolving power | How far they move on a grid half as fine |
 
+Each interval says which of these it is, in a phrase beside it (`FigureEnvelope.Basis`): "from 21 ions", or "how far it moves on a density grid half as fine". It
+said "ensemble" and "convergence", which are the evidence's names in the format. A preview's says that nothing has been compared.
+
+The plot of the stored run scrolls with the figures. It was held above them with the notes held below, and at the window's opening size that left the figures of a drift tube two rows.
+
 **A density's figures are read off the run, and nothing is flown to get them.** The pane used to list focusing coefficients and a turn-around time for a
 drift tube, from an ion flown through a field the run had never flown one in, and to leave out when its ions arrived. The second, coarser run costs about an
 eighth of the first or less, is announced, and is heard by **Stop**. A density of several kinds of ion has no figure here, there being one for each kind; they are in the run's

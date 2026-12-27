@@ -30,7 +30,11 @@ public sealed record FigureEnvelope(
     double Upper,
     double ConfidenceLevel,
     string Evidence,
-    IReadOnlyList<ValidityWarning> Warnings);
+    IReadOnlyList<ValidityWarning> Warnings)
+{
+    /// <summary>Where the interval comes from, in a phrase a reader can use: what was flown, or what was compared.</summary>
+    public string Basis { get; init; } = string.Empty;
+}
 
 /// <summary>One figure a run produced, or the reason it did not.</summary>
 /// <param name="Name">Its name in the figure-of-merit registry.</param>
@@ -330,18 +334,21 @@ public static class ResultsCommand
         new(figure.Name,
             Named(figure.Class),
             figure.Description,
-            figures.TryGetValue(figure.Name, out var measured) ? Envelope(measured) : null,
+            figures.TryGetValue(figure.Name, out var measured) ? Envelope(figure.Name, measured) : null,
             figures.ContainsKey(figure.Name) ? null : "this run did not produce it");
 
     /// <summary>The wire envelope, in the shape this command's callers see.</summary>
-    private static FigureEnvelope Envelope(MeasuredJson measured) =>
+    private static FigureEnvelope Envelope(string figure, MeasuredJson measured) =>
         new(measured.Value,
             measured.Unit,
             measured.Uncertainty.Lower,
             measured.Uncertainty.Upper,
             measured.Uncertainty.ConfidenceLevel,
             measured.Evidence.Kind,
-            [.. measured.Warnings.Select(Warning)]);
+            [.. measured.Warnings.Select(Warning)])
+        {
+            Basis = FiguresOfMerit.Behind(figure, measured.Evidence),
+        };
 
     /// <summary>Ends the request if it has been asked to stop.</summary>
     /// <param name="runStored">Whether the run has stored its manifest and result by now.</param>

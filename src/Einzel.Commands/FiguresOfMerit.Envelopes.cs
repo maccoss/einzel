@@ -153,6 +153,34 @@ public static partial class FiguresOfMerit
     /// <summary>What stands behind an interval found by asking again more finely, in words.</summary>
     private const string ToleranceMeasure = "the same ion at a tenth of the tolerance";
 
+    /// <summary>The same for a density.</summary>
+    private const string DensityMeasure = "the density's grid, against one half as fine - an estimate, not a bound";
+
+    /// <summary>Where a figure's interval comes from, as a reader of the figure would say it.</summary>
+    /// <param name="figure">Which figure.</param>
+    /// <param name="evidence">What stands behind it.</param>
+    /// <returns>A phrase, to stand beside the interval.</returns>
+    internal static string Behind(string figure, Io.EvidenceJson evidence)
+    {
+        ArgumentNullException.ThrowIfNull(evidence);
+
+        return evidence switch
+        {
+            // A frequency's interval is one over the record it was read from, however many points that has.
+            { Kind: "ensemble" } when figure.Contains("Frequency", StringComparison.Ordinal) =>
+                "as closely as the time the ion was followed allows",
+            { Kind: "ensemble", EnsembleSize: { } ions } =>
+                string.Create(CultureInfo.InvariantCulture, $"from {ions:N0} ion{(ions == 1 ? string.Empty : "s")}"),
+
+            { Kind: "convergence", Measure: DensityMeasure } => "how far it moves on a density grid half as fine",
+            { Kind: "convergence", MeshResidual: not null } =>
+                "how far it moves when flown more carefully and on a mesh twice as coarse",
+            { Kind: "convergence", Residual: not null } => "how far it moves when flown more carefully",
+
+            _ => "nothing has been compared to find how far off it is",
+        };
+    }
+
     /// <summary>
     /// Where the ray crosses the axis, with how far that moves when the flight is made ten times
     /// more careful and when the field is solved on a mesh twice as coarse.
@@ -343,7 +371,7 @@ public static partial class FiguresOfMerit
                     Quantity.Si(name == "transmission" ? Math.Min(1.0, si + moved) : si + moved, quantity.Dimension),
                     MeshUncertainty.EstimateConfidence),
                 new Evidence.Convergence(
-                    "the density's grid, against one half as fine - an estimate, not a bound", double.NaN, 1.0, moved),
+                    DensityMeasure, double.NaN, 1.0, moved),
                 [.. earned, .. MeshUncertainty.DensityNote(model) is { } left ? new[] { left } : []]);
         }
 

@@ -198,6 +198,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - Results shows what each kind of model is run for: where a lens focuses, whether a trap holds and how fast its ions oscillate, a packet's
   emittance, and a density's transit time, transmission and spread, each with an uncertainty. For a density it had listed focusing figures of an ion the
   run never flew. A test or a study that asks such a model for a figure of flown ions is now refused, and its transmission is what the detector collected.
+- Beside each figure, Results says in words where its uncertainty comes from, and the plot of a run scrolls with its figures and no longer
+  leaves them two rows.
 - No line is drawn, and no regime reported, along a path through a phase that computes a density.
 - A volume that switches voltages and has no RF is no longer reported as driven at 1 Hz.
 

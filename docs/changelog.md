@@ -10949,3 +10949,6 @@ Two findings from Stage 1 that bear on the spec:
   It has no frequency there, and says that.
 
   One flight of the cloud serves every figure of a list. Four figures of a thermal packet had been four flights of the same ions from the same seed.
+
+  **The pane had no room for them.** With a plot above and the notes below, a drift tube's three figures were in a strip 150 pixels high, which was seen by looking and by no test. The plot scrolls with them. "Convergence"
+  and "ensemble" beside an interval are the format's words and told a reader nothing; it says what was flown or what was compared.
