@@ -11024,3 +11024,41 @@ Two findings from Stage 1 that bear on the spec:
 - **A figure calls a setting what the box beside it does.** The Scan tab offered "center potential" and drew "axisCrossing against centerPotential" under it, and said "best: centerPotential". Splitting a name into
   words was the window's, so a figure and a report could not use it. It is `NameWords` in `Einzel.Commands` now, one function for the window, `einzel render plot` and the report. Names in study files, results and command lines are unchanged; the series in the CSV
   of a figure's points is named as the figure names it.
+
+- **A review of everything the window gained found about a hundred faults, and most were sentences and not numbers.** Twenty-six branches were read together, from studies in the window to the last settings. What was
+  wrong is grouped here by what kind of wrong it was, because the kinds repeat.
+
+  **A figure that was of something else.** `einzel render section` of a round model asked each electrode for its distance at `|y|` and not at `sqrt(y^2 + z^2)`. The two are one thing on the plane through the axis,
+  which is the plane every test drew. A cut along the wall of a tube drew its bore open, one across the axis drew two lines, and the plane a quarter turn round drew no metal and said none was there. **Sections of
+  round models on any other plane should be drawn again.** In the same family: a secular frequency was reported for an ion that crossed a gap once, since a fit always has a strongest line. It takes two swings to have one. The
+  radial spread of a density was read after every ion had left. A density whose grid has four intervals along an axis cannot be made coarser there, so it was compared with itself and came back exact: its figures
+  are left out now and `density.not-compared` says why.
+
+  **What a computation knew of itself, dropped at a seam, five more times.** A study of an extension threw away what the engine's own figures had earned on the way to it. A mixture's cloud warnings, a report's warnings where a study had
+  nothing to draw, a trial's stderr and the warnings of a test made from Results went the same way. A preview that ended at its time limit gave the limit as a flight time. And a species' space charge was judged by the ions
+  flown and not by the population declared for it, so `spacecharge.ignored` was silent where it mattered most.
+
+  **An edit that was accepted and did nothing.** A phase could be given a setting it cannot change, or a value for a parameter that is worked out by a formula: the run used neither and nobody was told. Both are refused, the second in
+  the validator, so a document written by hand is refused too. A setting that a phase holds cannot be made a formula, which had switched the phase off. One setting written `/ion/x` and `ion/x` was two parameters
+  to a scan of two, and the second went over the first: a whole map of the wrong thing.
+
+  **A file that stopped the window.** An imported flow with NaN in it, which is what a flow calculation writes inside a wall, was flown through, and no step across a NaN is ever accepted. It is refused, naming the place. The reader matched one
+  pattern over the whole file and gave up at ten seconds, which a few hundred megabytes takes. It looks for the brackets now. The window reads such a file off its own thread, and the copy it makes beside the model is there with the
+  edit or not at all.
+
+  **A recording's turn was a choice made from noise.** The quarter turn that best lines a packet's heading up with the model's was taken however little it gained, so choosing twice could turn a packet round its own axis. It has to gain a tenth in
+  cosine now. The middle of the ions was taken over those whose first crossing it was and not over all the ions a source takes. A recording left from before the model's planes were removed was still offered.
+  Space charge is not offered for recorded ions, as the validator refuses it.
+
+  **Boxes that ate what was typed.** A list of phases or ions rebuilt itself when a box lost focus, and the click that took the focus landed on a button that was no longer there. Pictures arriving wiped the ends of a line being
+  typed. "Stopping" stayed on show after the thing had stopped. A path with `&` or a bracket in it went into the journal unquoted, so the line did not run.
+
+  **An undo is a command.** Undoing a tie, a new parameter or a removal was journaled as something no command does. `ParameterCommand.Between` finds the one edit that takes the first document to the second, carries it out and compares, so the journal of a session
+  with undos in it can be run to the same model.
+
+  **Three behaviors changed.** `--out` of `render section`, `render plot` and `probe` takes its format from the name and refuses any but `.svg` and `.pdf`: `--out a.png` had written SVG text. `einzel test` fails a test that asks what cannot be answered and runs the
+  rest, where it had stopped at the first. `ext register` replaces neither file where one is there, and takes `--from-model`, since what it scaffolds asks for the resolving power and a density has none.
+
+  Reading a secular frequency along an axis took nine seconds on 3 ms in a trap. The trial frequencies are independent and are shared among the processors; the answer is the same to the bit.
+
+  **Not done**: a study does not report `extension.attributed` or `extension.isolation-incomplete`, which a trial does. **Stop** cannot interrupt the reading of a gas file.
