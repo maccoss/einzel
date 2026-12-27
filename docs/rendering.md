@@ -699,7 +699,7 @@ different things (AGT-2's missing half).
 **A camera as well as a named view.** `--camera` takes where the camera looks from, in degrees
 of azimuth and elevation, the point at the middle of the picture, and the half-width and
 half-height of the region shown, in millimeters (`StillCamera`). It is what the window's
-**Save picture...** writes for the view on the screen, turned and zoomed by hand, and the
+**Save...**, **Picture** writes for the view on the screen, turned and zoomed by hand, and the
 journal keeps the line: a view a person turned to by hand had no command spelling before, which
 is the gap Amendment 25 names. The region, not a zoom and a pan, because a zoom and a pan are
 laid over a frame fitted to one scene and mean another picture after an edit, where a region in

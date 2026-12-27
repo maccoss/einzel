@@ -10,6 +10,9 @@ public enum ModelSource
 
     /// <summary>An example: a reference model that brings its own test.</summary>
     Example,
+
+    /// <summary>A model of somebody's own, copied.</summary>
+    Model,
 }
 
 /// <summary>What a new model can be made from, as the window lists it.</summary>
@@ -40,7 +43,7 @@ public sealed class ModelCatalog
     /// <param name="source">Templates or examples.</param>
     /// <returns>Its entries.</returns>
     public IReadOnlyList<CatalogEntry> Of(ModelSource source) =>
-        source == ModelSource.Template ? Templates : Examples;
+        source switch { ModelSource.Template => Templates, ModelSource.Example => Examples, _ => [] };
 
     /// <summary>The file name a save dialog should offer for a new model.</summary>
     /// <param name="name">The template or example.</param>

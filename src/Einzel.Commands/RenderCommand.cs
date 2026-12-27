@@ -82,6 +82,70 @@ public sealed record RenderOutcome
 /// </remarks>
 public static class RenderCommand
 {
+    /// <summary>The planes a section can be asked for by name.</summary>
+    public static IReadOnlyList<string> Planes { get; } = ["xy", "xz", "yz"];
+
+    /// <summary>A plane by its name, laid on the page the long way across.</summary>
+    /// <remarks>
+    /// The long way because a page is wider than it is tall and an instrument is longer than it is wide,
+    /// along whichever axis its author ran it.
+    /// </remarks>
+    private static PlaneSpec Named(CompiledModel model, string plane, double offsetMm)
+    {
+        var axis = plane switch
+        {
+            "yz" => 0,
+            "xz" => 1,
+            "xy" => 2,
+            _ => throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/plane",
+                Constraint = $"a section is cut on one of {string.Join(", ", Planes)}, not '{plane}'",
+                Suggestion = "name one of them, or give a render spec a plane of its own for any other",
+            }),
+        };
+
+        if (axis != 2 && model.Fields.Any(f => f.Solve is { Symmetry: SolveSymmetry.Translational }) && model.Fields.All(f => f.Solve3D is null))
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/plane",
+                Constraint = $"this model is a cross-section in xy, the same at every z, so there is nothing to see on {plane}",
+                Suggestion = "draw it on xy",
+            });
+        }
+
+        var size = new double[3];
+
+        foreach (var field in model.Fields)
+        {
+            if (field.Solve is { } flat)
+            {
+                var round = flat.Symmetry == SolveSymmetry.Cylindrical;
+
+                size[0] = Math.Max(size[0], flat.MaxX - flat.MinX);
+                size[1] = Math.Max(size[1], round ? 2.0 * flat.MaxY : flat.MaxY - flat.MinY);
+                size[2] = Math.Max(size[2], round ? 2.0 * flat.MaxY : 0.0);
+            }
+
+            if (field.Solve3D is { } volume)
+            {
+                size[0] = Math.Max(size[0], volume.MaxX - volume.MinX);
+                size[1] = Math.Max(size[1], volume.MaxY - volume.MinY);
+                size[2] = Math.Max(size[2], volume.MaxZ - volume.MinZ);
+            }
+        }
+
+        var others = Enumerable.Range(0, 3).Where(a => a != axis).ToArray();
+        var across = size[others[1]] > size[others[0]] ? others[1] : others[0];
+
+        double[] Unit(int along) => [along == 0 ? 1.0 : 0.0, along == 1 ? 1.0 : 0.0, along == 2 ? 1.0 : 0.0];
+
+        return new PlaneSpec(Unit(axis), offsetMm, Unit(across));
+    }
+
     /// <summary>Renders a section of a model.</summary>
     /// <param name="modelPath">Path to the model file.</param>
     /// <param name="project">The project the output belongs to.</param>
@@ -100,6 +164,11 @@ public static class RenderCommand
     /// The render spec the command was handed, where it was handed one rather than the model: a
     /// file the command reads, which the figure may not be written over.
     /// </param>
+    /// <param name="plane">
+    /// One of <see cref="Planes"/> to cut on in place of the spec's plane, its longer side across the page; null
+    /// for the spec's, or the model's own where that has none.
+    /// </param>
+    /// <param name="offsetMm">Where along its normal that plane is, in millimeters.</param>
     /// <exception cref="EinzelException">The model does not validate, or the destination is refused.</exception>
     public static RenderOutcome Section(
         string modelPath,
@@ -108,7 +177,9 @@ public static class RenderCommand
         string? outputPath = null,
         bool dryRun = false,
         RunProgress? progress = null,
-        string? specPath = null)
+        string? specPath = null,
+        string? plane = null,
+        double offsetMm = 0.0)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(project);
@@ -152,6 +223,11 @@ public static class RenderCommand
 
         var text = File.ReadAllText(absolute);
         var model = ModelFile.Compiled(absolute, text);
+
+        if (plane is not null)
+        {
+            spec = spec with { Plane = Named(model, plane, offsetMm) };
+        }
 
         var hash = ModelHash.Of(text);
 

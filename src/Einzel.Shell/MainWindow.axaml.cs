@@ -236,7 +236,7 @@ public sealed partial class MainWindow : Window, IDisposable
         var pictureOnly = this.FindControl<ToggleButton>("PictureOnly")!;
         pictureOnly.IsCheckedChanged += (_, _) => GiveThePictureTheWindow(pictureOnly.IsChecked == true);
 
-        this.FindControl<Button>("SavePicture")!.Click += (_, _) => _ = SavePictureAsync();
+        this.FindControl<MenuItem>("SavePicture")!.Click += (_, _) => _ = SavePictureAsync();
 
         var transparent = this.FindControl<ToggleButton>("Transparent")!;
 
@@ -311,10 +311,15 @@ public sealed partial class MainWindow : Window, IDisposable
                     case HeavyRun.Scan:
                         Text("ScanStatus", stopping);
                         break;
+
+                    case HeavyRun.Project:
+                        Text("ProjectStatus", stopping);
+                        break;
                 }
             }
         };
         _undo.Click += (_, _) => Undo();
+        this.FindControl<Button>("RedoButton")!.Click += (_, _) => Redo();
 
         _openModel.Click += (_, _) => _ = OpenFromPickerAsync();
         Catalog("NewFromTemplate", ModelSource.Template);
@@ -331,6 +336,7 @@ public sealed partial class MainWindow : Window, IDisposable
         WireSurface();
         WireText();
         WireStart();
+        WireProject();
 
         // A list's choice changing bubbles up as the same event, so only the tabs' own counts.
         this.FindControl<TabControl>("Panels")!.SelectionChanged += (_, e) =>
@@ -411,6 +417,11 @@ public sealed partial class MainWindow : Window, IDisposable
             {
                 case Shortcut.Undo when _undo.IsEnabled:
                     Undo();
+                    e.Handled = true;
+                    break;
+
+                case Shortcut.Redo when this.FindControl<Button>("RedoButton")!.IsEnabled:
+                    Redo();
                     e.Handled = true;
                     break;
 
@@ -721,6 +732,8 @@ public sealed partial class MainWindow : Window, IDisposable
         Items("ProjectModels", _project.Models);
         Items("ProjectContents", _project.Contents);
         Items("ProjectWarnings", _project.Warnings);
+        Items("ProjectChecks", _project.Checks);
+        this.FindControl<ScrollViewer>("ProjectChecksPart")!.IsVisible = false;
         Items("ExtensionGrid", _extensions.Extensions);
         Items("ExtensionUnenforced", _extensions.Unenforced);
 
@@ -1116,18 +1129,30 @@ public sealed partial class MainWindow : Window, IDisposable
         this.FindControl<StackPanel>("ElectrodeMoving")!.IsEnabled = this.FindControl<Border>("AddCard")!.IsEnabled = idle;
         this.FindControl<ToggleButton>("AddElectrode")!.IsEnabled = idle && _session is not null;
         _undo.IsEnabled = idle && _tree?.CanUndo == true;
+        this.FindControl<Button>("RedoButton")!.IsEnabled = idle && _tree?.CanRedo == true;
+        this.FindControl<Button>("SaveMenu")!.IsEnabled = _session is not null;
+        this.FindControl<MenuItem>("SaveCopy")!.IsEnabled = this.FindControl<MenuItem>("SaveSection")!.IsEnabled =
+            this.FindControl<MenuItem>("ExportField")!.IsEnabled = this.FindControl<MenuItem>("ExportMesh")!.IsEnabled =
+            this.FindControl<Button>("ProjectTest")!.IsEnabled = this.FindControl<Button>("ProjectVerify")!.IsEnabled =
+            this.FindControl<Button>("ProjectReport")!.IsEnabled = this.FindControl<ItemsControl>("ProjectModels")!.IsEnabled =
+            _session is not null && idle;
         ShowTextState();
     }
 
     /// <summary>Reverses the most recent edit that still stands.</summary>
-    private void Undo()
+    private void Undo() => Walk(tree => tree.Undo());
+
+    /// <summary>Puts back the edit undone last.</summary>
+    private void Redo() => Walk(tree => tree.Redo());
+
+    private void Walk(Func<ModelTreeViewModel, bool> step)
     {
         if (_tree is null || _gate.Busy)
         {
             return;
         }
 
-        var undone = _tree.Undo();
+        var undone = step(_tree);
 
         if (undone)
         {

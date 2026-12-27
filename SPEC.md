@@ -3945,6 +3945,9 @@ from scripts. A one-parameter scan can be described in the window or on one comm
 **All four studies are in the window and on one command line, 2026-12-27** (`DescribedStudiesTests`, `ScanPanelTests`,
 `PlotTests`): a search over several settings, a search for an edge and a tolerance sweep joined them, each drawn. A
 boundary search's threshold is read in the figure's own unit; it had been compared in SI.
+**A project, a copy, a section, an export, the tests, the check of stored results and the report are in the window, 2026-12-27**
+(`ProjectWorkTests`, `SaveElsewhereTests`), each journaled as a command line that makes the same file; `--from-model`, `--out` and
+`--plane` were added so that each has one. Redo is an entry in the journal (`SessionJournalTests`).
 **Still open**: a scan of two parameters; `einzel report` still shows a study as a stub;
 and scanning a value the model does not declare as a parameter, such as the m/z.
 

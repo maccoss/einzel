@@ -890,7 +890,7 @@ public static partial class Program
         working:
           init [dir] [--vcs git]        create a project directory
           new <model.json>              create a model from a template or an example
-                --from-template <name> | --from-example <name>
+                --from-template <name> | --from-example <name> | --from-model <model.json>
           validate <model.json>         check units, bounds, and regime validity
           outline <model.json>          its parameters, ions, gas and flight, with units
                 --set <name>=<value>    change one, in its own declared unit

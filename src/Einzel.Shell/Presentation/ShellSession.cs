@@ -182,6 +182,7 @@ public sealed class ShellSession
         {
             ModelSource.Template => ("template", "--from-template"),
             ModelSource.Example => ("example", "--from-example"),
+            ModelSource.Model => ("model", "--from-model"),
             _ => throw new ArgumentOutOfRangeException(nameof(source), source, "not a model source"),
         };
 
@@ -208,11 +209,46 @@ public sealed class ShellSession
         {
             if (!modelExisted)
             {
-                RemoveCreated([absolute, .. assets, .. outcome?.TestPath is { } test ? [test] : Array.Empty<string>()]);
+                RemoveCreated([absolute, .. assets, .. outcome?.Companions ?? [], .. outcome?.TestPath is { } test ? [test] : Array.Empty<string>()]);
             }
 
             throw;
         }
+    }
+
+    /// <summary>Makes a project in an empty folder, and opens the model it starts with.</summary>
+    /// <param name="folder">The folder, which is there and has nothing in it.</param>
+    /// <param name="person">Who is at the keyboard.</param>
+    /// <returns>A session on the model <c>einzel init</c> writes.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="person"/> is null.</exception>
+    /// <exception cref="EinzelException">There is something in the folder already.</exception>
+    /// <remarks>
+    /// <b>An empty one, where the command takes any.</b> A folder is picked by pointing, and one place too
+    /// high in the dialog is somebody's Documents, which would then have a <c>models</c> and a <c>results</c>
+    /// among everything else in it.
+    /// </remarks>
+    public static ShellSession NewProject(string folder, JournalAuthor person)
+    {
+        ArgumentNullException.ThrowIfNull(person);
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+
+        var root = System.IO.Path.GetFullPath(folder);
+
+        if (System.IO.Directory.Exists(root) && System.IO.Directory.EnumerateFileSystemEntries(root).Any())
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.IoRefused,
+                Path = "/folder",
+                Constraint = $"a new project needs an empty folder, and there is something in {root} already",
+                Suggestion = "make a new folder in the dialog and choose that. To work on a project that is there, open one of its models",
+            });
+        }
+
+        var made = InitCommand.Execute(root, withGit: false);
+        var model = made.Created.First(c => c.EndsWith("reflectron.json", StringComparison.Ordinal));
+
+        return new ShellSession(System.IO.Path.Combine(made.Root, model), person, $"einzel init {Quoted(made.Root)}");
     }
 
     /// <summary>Deletes files this session's creation wrote, best effort.</summary>
@@ -301,6 +337,15 @@ public sealed class ShellSession
     public ShellAction Undo()
     {
         var entry = Journal.Undo(Person);
+
+        return Record(Reproducing(entry), entry);
+    }
+
+    /// <summary>Puts back the edit undone last, while nothing has been changed since.</summary>
+    /// <returns>The action, with the journal entry it produced.</returns>
+    public ShellAction Redo()
+    {
+        var entry = Journal.Redo(Person);
 
         return Record(Reproducing(entry), entry);
     }
@@ -949,6 +994,109 @@ public sealed class ShellSession
                 ionsAtUs: picture.IonsAtUs,
                 film: film,
                 coloredBy: picture.ColoredBy).Artifact;
+        });
+    }
+
+    /// <summary>Draws a section of the instrument as line work, as <c>einzel render section</c> does.</summary>
+    /// <param name="cut">The plane the picture is cut on, or null for the model's own.</param>
+    /// <param name="destination">Where, ending in <c>.svg</c> or <c>.pdf</c>.</param>
+    /// <returns>What was drawn, with whatever qualifies it.</returns>
+    /// <exception cref="ArgumentException"><paramref name="destination"/> is null or blank.</exception>
+    /// <exception cref="EinzelException">The plane is tilted, or the command refuses it.</exception>
+    public Task<RenderOutcome> SaveSectionAsync(ViewportCut? cut, string destination)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(destination);
+
+        if (cut is { Tilt.None: false })
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.IoRefused,
+                Path = "/plane",
+                Constraint = "a drawing is made on a plane square to the axes, and the cut in the picture is tilted",
+                Suggestion = "set the cut's tilt to zero, or save the picture instead",
+            });
+        }
+
+        Journal.Reconcile();
+
+        var pdf = destination.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+        var path = Journal.ModelPath;
+
+        Record($"einzel render section {Quoted(path)}"
+            + (cut is null ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" --plane {cut.Plane} --offset-mm {cut.OffsetMm:R}"))
+            + (pdf ? " --format pdf" : string.Empty)
+            + " --out " + Quoted(destination),
+            entry: null);
+
+        return Task.Run(() => RenderCommand.Section(
+            path,
+            PlotCommand.ProjectOf(path),
+            new Einzel.Render.RenderSpec { Model = path, Format = pdf ? Einzel.Render.FigureFormat.Pdf : Einzel.Render.FigureFormat.Svg },
+            destination,
+            plane: cut?.Plane,
+            offsetMm: cut?.OffsetMm ?? 0.0));
+    }
+
+    /// <summary>Writes the instrument for another program to read, as <c>einzel export</c> does.</summary>
+    /// <param name="field">Whether it is the field on a grid, for ParaView; otherwise the electrodes' surfaces.</param>
+    /// <param name="destination">Where, ending in <c>.vti</c> for the field and <c>.obj</c> for the surfaces.</param>
+    /// <returns>What was written.</returns>
+    public Task<ExportOutcome> ExportAsync(bool field, string destination)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(destination);
+
+        Journal.Reconcile();
+
+        var path = Journal.ModelPath;
+
+        Record($"einzel export {Quoted(path)} {(field ? "--composite" : "--mesh")} --out {Quoted(destination)}", entry: null);
+
+        return Task.Run(() => field
+            ? ExportCommand.Composite(path, PlotCommand.ProjectOf(path), outputPath: destination)
+            : ExportCommand.Mesh(path, PlotCommand.ProjectOf(path), outputPath: destination));
+    }
+
+    /// <summary>Runs the project's tests, as <c>einzel test</c> does.</summary>
+    /// <param name="reached">Told which test it is on, how many are done and of how many, from the run's thread.</param>
+    /// <param name="stopping">Heard between tests.</param>
+    /// <returns>Every test and what came of it.</returns>
+    public Task<TestOutcome> TestAsync(Action<string, int, int>? reached, CancellationToken stopping)
+    {
+        var root = PlotCommand.ProjectOf(Journal.ModelPath).Root;
+
+        Record($"einzel test {Quoted(root)}", entry: null);
+
+        return Task.Run(() => TestCommand.Execute(root, reached, stopping), stopping);
+    }
+
+    /// <summary>Asks whether each stored result is still the answer, as <c>einzel verify</c> does.</summary>
+    /// <returns>Every stored result and what has moved under it.</returns>
+    public Task<VerifyOutcome> VerifyAsync()
+    {
+        var root = PlotCommand.ProjectOf(Journal.ModelPath).Root;
+
+        Record($"einzel verify {Quoted(root)}", entry: null);
+
+        return Task.Run(() => VerifyCommand.Execute(root));
+    }
+
+    /// <summary>Writes the page that says what has been run, as <c>einzel report</c> does.</summary>
+    /// <returns>Where it is.</returns>
+    public Task<string> ReportAsync()
+    {
+        var root = PlotCommand.ProjectOf(Journal.ModelPath).Root;
+
+        Record($"einzel report {Quoted(root)}", entry: null);
+
+        return Task.Run(() =>
+        {
+            var report = ReportCommand.Execute(root);
+            var path = ReportCommand.UsualPath(report);
+
+            ArtifactFiles.WriteText(null, path, ReportCommand.Page(report));
+
+            return path;
         });
     }
 

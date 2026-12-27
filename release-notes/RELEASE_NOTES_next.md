@@ -24,6 +24,12 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   the cursor is explained, and Keep (Ctrl+S) makes it the model and redraws it. `einzel validate` gives line numbers too, a misspelled
   name is answered with the one it was probably meant for, and `einzel schema --field source/cloud` says what may be written in one place.
 
+- **Projects, copies, drawings, exports and reports from the window.** New... makes a project in an empty folder. Save... writes the
+  picture, a section as SVG or PDF, the field for ParaView, the electrodes as OBJ, or a copy of the model with the files it reads. The Project tab
+  opens the project's other models, runs its tests, checks its stored results and writes its report.
+- **Redo**, beside Undo and on Ctrl+Y.
+- `einzel new --from-model` copies a model, `einzel export --out` says where a mesh or a summed field goes, and `einzel render section --plane
+  xy|xz|yz --offset-mm` says where to cut.
 - **The window's Scan tab does all four studies**: scan a range, find the best values, find where a figure crosses a value, and check
   building tolerances. Type how far each part may be off and it builds 200 instruments, shows how the figure spreads and says
   which tolerance matters most. A search for the best can vary several settings together, and **Use** puts them all in the model.

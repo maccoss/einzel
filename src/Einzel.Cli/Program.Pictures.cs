@@ -70,8 +70,10 @@ public static partial class Program
             Console.Error.WriteLine(
                 "       [--format svg|pdf] [--equipotentials N] [--width-mm W] [--no-trajectory]");
             Console.Error.WriteLine(
-                "       [--caption <text>] [--at-us <t>] [--project <dir>] [--dry-run] [--json]");
+                "       [--plane xy|xz|yz [--offset-mm <d>]] [--caption <text>] [--project <dir>] [--dry-run] [--json]");
             Console.Error.WriteLine("draws a plane through the instrument as line work");
+            Console.Error.WriteLine(
+                "  --plane  where to cut, moved along its normal by --offset-mm; the model's own plane when not said");
             Console.Error.WriteLine(
                 "  --at-us  the instant to draw a driven field, or a diffusive density, at");
             Console.Error.WriteLine(
@@ -84,9 +86,18 @@ public static partial class Program
         // to the handler for defects in the engine, exit 6.
         if (!TryNumberFlag(options, "at-us", "a time in microseconds", out var sectionAt)
             || !TryNumberFlag(options, "width-mm", "a width in millimeters", out var sectionWidth)
+            || !TryChoiceFlag(options, "plane", [.. RenderCommand.Planes], out var plane, exact: true)
+            || !TryNumberFlag(options, "offset-mm", "a number of millimeters", out var planeOffset)
             || !TryWholeFlag(options, "equipotentials", 0, 0, 1000, out var sectionLevels, "a whole number of contour levels")
             || !TryChoiceFlag(options, "format", FormatNames, out var sectionFormat))
         {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        if (plane is null && planeOffset is not null)
+        {
+            Refuse(options, "offset-mm", "--offset-mm says where along its normal the plane is, and there is no plane: give --plane xy, xz or yz with it");
+
             return (int)ExitCode.ValidationFailure;
         }
 
@@ -125,7 +136,7 @@ public static partial class Program
 
         var outcome = RenderCommand.Section(
             modelPath, new ProjectLayout(root), spec, options.PathValue(PathOption.Out), options.Has("dry-run"),
-            sectionProgress, isSpec ? given : null);
+            sectionProgress, isSpec ? given : null, plane, planeOffset ?? 0.0);
 
         if (options.Has("json"))
         {

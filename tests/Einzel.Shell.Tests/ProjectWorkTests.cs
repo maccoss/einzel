@@ -1,0 +1,235 @@
+using System.IO;
+
+using Einzel.Commands;
+using Einzel.Core.Errors;
+using Einzel.Shell.Presentation;
+
+namespace Einzel.Shell.Tests;
+
+/// <summary>What the Save and New menus and the project's buttons do, without the window.</summary>
+public sealed class ProjectWorkTests : IDisposable
+{
+    private static readonly JournalAuthor Person = new("test", AuthorKind.Human);
+
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "einzel-project-work", Guid.NewGuid().ToString("N"));
+
+    public ProjectWorkTests() => Directory.CreateDirectory(_root);
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    private string In(params string[] parts) => Path.Combine([_root, .. parts]);
+
+    private ShellSession Project() => ShellSession.NewProject(In("project"), Person);
+
+    /// <summary>What a journaled line does when somebody runs it.</summary>
+    private static int Replay(string line)
+    {
+        Assert.StartsWith("einzel ", line, StringComparison.Ordinal);
+
+        var words = System.Text.RegularExpressions.Regex.Matches(line["einzel ".Length..], "\"([^\"]*)\"|(\\S+)")
+            .Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).ToArray();
+
+        return Einzel.Cli.Program.Main(words);
+    }
+
+    /// <summary>A project is made in an empty folder, opens on its first model, and is the line it is journaled as.</summary>
+    [Fact]
+    public void AProjectIsMadeInAnEmptyFolder()
+    {
+        var session = Project();
+
+        Assert.EndsWith("reflectron.json", session.Journal.ModelPath, StringComparison.Ordinal);
+        Assert.True(File.Exists(session.Journal.ModelPath));
+        Assert.StartsWith("einzel init ", session.Actions[0].Command, StringComparison.Ordinal);
+
+        Directory.CreateDirectory(In("documents"));
+        File.WriteAllText(In("documents", "letter.txt"), "mine");
+        var refused = Assert.Throws<EinzelException>(() => ShellSession.NewProject(In("documents"), Person));
+        Assert.Contains("empty folder", refused.Error.Constraint, StringComparison.Ordinal);
+        Assert.Single(Directory.GetFileSystemEntries(In("documents")));
+    }
+
+    /// <summary>A copy is opened, and the model it was made from is left as it is.</summary>
+    [Fact]
+    public void ACopyIsMadeAndOpened()
+    {
+        var from = Project().Journal.ModelPath;
+        var copy = ShellSession.New(In("a copy.json"), ModelSource.Model, from, Person);
+        var tree = new ModelTreeViewModel(copy);
+
+        Assert.Contains("--from-model", copy.Actions[0].Command, StringComparison.Ordinal);
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(tree.Parameters.Single(p => p.Name == "turningDepth"), "40"));
+        Assert.NotEqual(File.ReadAllText(from), File.ReadAllText(copy.Journal.ModelPath));
+
+        File.Delete(copy.Journal.ModelPath);
+        Assert.Equal(0, Replay(copy.Actions[0].Command));
+        Assert.Equal(File.ReadAllText(from), File.ReadAllText(copy.Journal.ModelPath));
+    }
+
+    /// <summary>A copy that will not open leaves nothing behind, neither itself nor what was copied with it.</summary>
+    [Fact]
+    public void ACopyThatDoesNotOpenIsNotLeft()
+    {
+        var from = In("from", "tube.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", from, "--from-example", "drift-tube-gas-flow"]));
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(from))!;
+        document["transport"]!["gas"]!["velocityField"] = new System.Text.Json.Nodes.JsonObject { ["path"] = "flow.vti" };
+        File.WriteAllText(from, document.ToJsonString());
+        File.WriteAllText(In("from", "flow.vti"), "the gas");
+
+        Assert.Throws<InvalidOperationException>(() => ShellSession.New<ShellSession>(
+            In("to", "tube.json"), ModelSource.Model, from, Person, _ => throw new InvalidOperationException("no")));
+
+        Assert.False(File.Exists(In("to", "tube.json")));
+        Assert.False(File.Exists(In("to", "flow.vti")));
+        Assert.True(File.Exists(In("from", "flow.vti")));
+    }
+
+    /// <summary>An edit is put back as the command that makes it.</summary>
+    [Fact]
+    public void AnEditIsPutBackAsACommand()
+    {
+        var session = Project();
+        var tree = new ModelTreeViewModel(session);
+
+        ParameterRow Depth() => tree.Parameters.Single(p => p.Name == "turningDepth");
+
+        var before = Depth().Shown;
+        Assert.False(tree.CanRedo);
+        Assert.False(tree.Redo());
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Depth(), "40"));
+        Assert.True(tree.Undo());
+        Assert.Equal(before, Depth().Shown);
+        Assert.True(tree.CanRedo);
+        Assert.True(tree.Redo());
+        Assert.Equal("40", Depth().Shown);
+        Assert.False(tree.CanRedo);
+        Assert.Contains("--set turningDepth=40", session.Actions[^1].Command, StringComparison.Ordinal);
+    }
+
+    /// <summary>Drawings and exports land where asked, and their lines make them again.</summary>
+    [Fact]
+    public async Task WhatIsSavedIsTheCommandsOwnFile()
+    {
+        var model = In("lens.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", model, "--from-template", "einzel-lens"]));
+        var session = new ShellSession(model, Person);
+
+        foreach (var (path, save) in new (string, Func<string, Task>)[]
+        {
+            (In("a section.svg"), p => session.SaveSectionAsync(null, p)),
+            (In("section.pdf"), p => session.SaveSectionAsync(null, p)),
+            (In("lens.obj"), p => session.ExportAsync(field: false, p)),
+            (In("lens.vti"), p => session.ExportAsync(field: true, p)),
+        })
+        {
+            await save(path);
+            var written = await File.ReadAllBytesAsync(path);
+            File.Delete(path);
+
+            Assert.Equal(0, Replay(session.Actions[^1].Command));
+            Assert.Equal(written, await File.ReadAllBytesAsync(path));
+        }
+
+        Assert.Equal("%PDF"u8.ToArray(), (await File.ReadAllBytesAsync(In("section.pdf")))[..4]);
+    }
+
+    /// <summary>The plane the picture is cut on is the plane drawn, and a tilted one is refused.</summary>
+    [Fact]
+    public async Task ADrawingIsCutWhereThePictureIs()
+    {
+        var model = In("lens.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", model, "--from-template", "einzel-lens"]));
+        var session = new ShellSession(model, Person);
+
+        ViewportCut Cut(CutTilt tilt) => new()
+        {
+            Plane = "xz", OffsetMm = 1.5, Tilt = tilt, LowestOffsetMm = -5.0, HighestOffsetMm = 5.0, Surface = null!,
+        };
+
+        await session.SaveSectionAsync(Cut(default), In("cut.svg"));
+        Assert.Contains("--plane xz --offset-mm 1.5", session.Actions[^1].Command, StringComparison.Ordinal);
+
+        var before = session.Actions.Count;
+        var refused = await Assert.ThrowsAsync<EinzelException>(() => session.SaveSectionAsync(Cut(new CutTilt(10.0, 0.0)), In("tilted.svg")));
+        Assert.Contains("tilted", refused.Error.Constraint, StringComparison.Ordinal);
+        Assert.Equal(before, session.Actions.Count);
+    }
+
+    /// <summary>The tests are run and each is a row, with what is wrong first.</summary>
+    [Fact]
+    public async Task TheTestsAreRows()
+    {
+        var session = Project();
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", In("project", "models", "free.json"), "--from-example", "free-flight"]));
+        var view = new ProjectViewModel(session);
+        var heard = new List<string>();
+
+        Assert.True(await view.TestAsync(heard.Add, CancellationToken.None));
+        Assert.Equal("2 of 2 tests passed", view.Status);
+        Assert.All(view.Checks, r => Assert.True(r.Good));
+        Assert.Contains(view.Checks, r => r.Detail.Contains("expected", StringComparison.Ordinal) && r.Detail.Contains("allowed", StringComparison.Ordinal));
+        Assert.StartsWith("test 1 of 2: ", heard[0], StringComparison.Ordinal);
+
+        // The reflectron is moved off what its test expects.
+        var tree = new ModelTreeViewModel(session);
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(tree.Parameters.Single(p => p.Name == "turningDepth"), "40"));
+        Assert.False(await view.TestAsync(null, CancellationToken.None));
+        Assert.Equal("1 of 2 tests passed", view.Status);
+        Assert.True(view.Checks[0].Bad);
+        Assert.True(view.Checks[1].Good);
+
+        using var stop = new CancellationTokenSource();
+        Assert.False(await view.TestAsync(_ => stop.Cancel(), stop.Token));
+        Assert.Equal("the tests were stopped", view.Status);
+        Assert.Equal(2, view.Checks.Count);
+
+        foreach (var file in Directory.GetFiles(In("project", "tests")))
+        {
+            File.Delete(file);
+        }
+
+        Assert.False(await view.TestAsync(null, CancellationToken.None));
+        Assert.Contains("no tests", view.Status, StringComparison.Ordinal);
+        Assert.Empty(view.Checks);
+    }
+
+    /// <summary>A stored result says whether it still stands, and a page is written of what was run.</summary>
+    [Fact]
+    public async Task StoredResultsAreCheckedAndReported()
+    {
+        var session = Project();
+        var view = new ProjectViewModel(session);
+
+        Assert.True(await view.VerifyAsync());
+        Assert.Contains("no results", view.Status, StringComparison.Ordinal);
+
+        Assert.Equal(0, Einzel.Cli.Program.Main(["run", session.Journal.ModelPath]));
+        Assert.True(await view.VerifyAsync());
+        Assert.True(Assert.Single(view.Checks).Good);
+
+        var tree = new ModelTreeViewModel(session);
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(tree.Parameters.Single(p => p.Name == "turningDepth"), "40"));
+        Assert.False(await view.VerifyAsync());
+        Assert.True(Assert.Single(view.Checks).Warn);
+
+        var page = await session.ReportAsync();
+        Assert.Equal(In("project", "report.html"), page);
+        Assert.Contains("<html", await File.ReadAllTextAsync(page), StringComparison.Ordinal);
+        Assert.StartsWith("einzel report ", session.Actions[^1].Command, StringComparison.Ordinal);
+    }
+
+    /// <summary>Another model in the project can be opened, and the open one has no button to.</summary>
+    [Fact]
+    public void AnotherModelCanBeOpenedFromItsRow()
+    {
+        var session = Project();
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", In("project", "models", "free.json"), "--from-example", "free-flight"]));
+        var view = new ProjectViewModel(session);
+        Assert.True(view.Refresh());
+
+        var other = Assert.Single(view.Models, r => r.CanOpen);
+        Assert.Equal(In("project", "models", "free.json"), other.FullPath);
+        Assert.Single(view.Models, r => r.Open);
+    }
+}

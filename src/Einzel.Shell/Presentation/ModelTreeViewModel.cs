@@ -351,6 +351,9 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
     /// </remarks>
     public bool CanUndo => _session.Journal.CanUndo;
 
+    /// <summary>Whether there is an edit that was undone and can be put back.</summary>
+    public bool CanRedo => _session.Journal.CanRedo;
+
     /// <summary>Takes a value as a person typed it, and applies it if it says something.</summary>
     /// <param name="row">The row it was typed into.</param>
     /// <param name="text">What is in the box.</param>
@@ -527,11 +530,17 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
 
     /// <summary>Reverses the most recent edit that still stands.</summary>
     /// <returns>Whether there was one to reverse.</returns>
-    public bool Undo()
+    public bool Undo() => Walked(_session.Undo);
+
+    /// <summary>Puts back the edit undone last.</summary>
+    /// <returns>Whether there was one to put back.</returns>
+    public bool Redo() => Walked(_session.Redo);
+
+    private bool Walked(Func<ShellAction> step)
     {
         try
         {
-            _session.Undo();
+            step();
         }
         catch (EinzelException nothing)
         {
@@ -603,6 +612,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         }
 
         Changed(nameof(CanUndo));
+        Changed(nameof(CanRedo));
     }
 
     private void List()

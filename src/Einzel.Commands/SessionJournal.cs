@@ -103,7 +103,8 @@ public sealed record JournalEntry(
 /// so an agent's undo can reverse a human's edit. That is the point rather than a hazard
 /// — two private stacks over one document would let each party reverse changes the other
 /// had already built on, and the document would end up in a state neither of them
-/// authored. Linear: there is no branch to redo into, because an undo is itself an entry.
+/// authored. Linear: there is no branch to redo into, because an undo is itself an entry. A
+/// <see cref="Redo"/> is an entry as well, an ordinary edit that puts back what was undone.
 /// </para>
 /// <para>
 /// <b>Undo appends rather than pops.</b> A popping stack loses the fact that somebody
@@ -123,6 +124,9 @@ public sealed class SessionJournal
 {
     private readonly List<JournalEntry> _entries = [];
     private readonly HashSet<int> _reversed = [];
+
+    /// <summary>What has been undone and not put back, the latest on top.</summary>
+    private readonly Stack<JournalEntry> _undone = [];
 
     /// <summary>Opens a journal over a model document.</summary>
     /// <param name="modelPath">The model being edited.</param>
@@ -168,6 +172,9 @@ public sealed class SessionJournal
 
     /// <summary>Whether there is an edit left to reverse.</summary>
     public bool CanUndo => Live() is not null;
+
+    /// <summary>Whether what was undone last can be put back: nothing has been edited since.</summary>
+    public bool CanRedo => _undone.Count > 0;
 
     /// <summary>Applies an edit, records it, and writes the file.</summary>
     /// <param name="author">Who is making the change.</param>
@@ -217,7 +224,11 @@ public sealed class SessionJournal
 
         Check(content);
 
-        return Record(author, description, undoes: null, content);
+        var entry = Record(author, description, undoes: null, content);
+
+        _undone.Clear();
+
+        return entry;
     }
 
     /// <summary>Reverses the most recent edit that still stands.</summary>
@@ -255,14 +266,55 @@ public sealed class SessionJournal
             });
         }
 
-        _reversed.Add(target.Sequence);
-
-        return Record(
+        var entry = Record(
             author,
             $"reverse \"{target.Description}\" by {target.Author}",
             target.Sequence,
             target.Before);
+
+        _reversed.Add(target.Sequence);
+        _undone.Push(target);
+
+        return entry;
     }
+
+    /// <summary>Puts back the edit reversed last.</summary>
+    /// <param name="author">Who is putting it back.</param>
+    /// <returns>The entry recording it, which is an edit like any other and can be reversed again.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="author"/> is null.</exception>
+    /// <exception cref="EinzelException">Nothing has been reversed, or the document has been changed since.</exception>
+    /// <remarks>
+    /// Only while the document is as the undo left it. After another edit, what an edit undone would
+    /// put back is a whole document without that edit in it.
+    /// </remarks>
+    public JournalEntry Redo(JournalAuthor author)
+    {
+        ArgumentNullException.ThrowIfNull(author);
+
+        // A change made outside is a change since, and empties the list.
+        Reconcile();
+
+        if (!_undone.TryPeek(out var target))
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/journal",
+                Constraint = "there is nothing to put back: no edit has been undone, or the model has been changed since",
+                Suggestion = "undo an edit first, and redo it before making another",
+            });
+        }
+
+        // Put back twice, a description would say so twice.
+        var description = target.Description.StartsWith(PutBack, StringComparison.Ordinal) ? target.Description : PutBack + target.Description;
+        var entry = Record(author, description, undoes: null, target.After);
+
+        _undone.Pop();
+
+        return entry;
+    }
+
+    private const string PutBack = "put back: ";
 
     /// <summary>
     /// Takes up whatever changed on disk outside the session, and records it.
@@ -335,6 +387,7 @@ public sealed class SessionJournal
 
         Content = onDisk;
         _entries.Add(entry);
+        _undone.Clear();
 
         return entry;
     }

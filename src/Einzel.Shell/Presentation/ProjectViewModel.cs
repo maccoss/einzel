@@ -14,11 +14,13 @@ public sealed class ProjectRow
     /// <param name="model">The model.</param>
     /// <param name="open">Whether it is the one the window has open.</param>
     /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
-    public ProjectRow(ProjectModel model, bool open)
+    /// <param name="fullPath">The model's file.</param>
+    public ProjectRow(ProjectModel model, bool open, string fullPath = "")
     {
         ArgumentNullException.ThrowIfNull(model);
 
         Path = model.Path;
+        FullPath = fullPath;
         Open = open;
 
         // Four states, kept apart because each calls for something different: invalid is a
@@ -42,6 +44,12 @@ public sealed class ProjectRow
 
     /// <summary>Where it is, relative to the project root.</summary>
     public string Path { get; }
+
+    /// <summary>The model's file.</summary>
+    public string FullPath { get; }
+
+    /// <summary>Whether there is another model here to open.</summary>
+    public bool CanOpen => !Open && FullPath.Length > 0;
 
     /// <summary>Whether its state is a thing to fix.</summary>
     /// <remarks>
@@ -71,6 +79,63 @@ public sealed class ProjectRow
 
     /// <summary>The transport mode, where it is not the default.</summary>
     public string Mode { get; }
+}
+
+/// <summary>What came of one test, or of asking about one stored result.</summary>
+/// <param name="State">passed, failed, current or stale.</param>
+/// <param name="Severity">bad, warn or good.</param>
+/// <param name="Name">The test, or the result.</param>
+/// <param name="Detail">Each figure it compared, or what has moved under it.</param>
+public sealed record CheckRow(string State, string Severity, string Name, string Detail)
+{
+    /// <summary>Whether it is a thing to fix.</summary>
+    public bool Bad => Severity == "bad";
+
+    /// <summary>Whether it is a thing to run again.</summary>
+    public bool Warn => Severity == "warn";
+
+    /// <summary>Whether it needs nothing.</summary>
+    public bool Good => Severity == "good";
+
+    /// <summary>A test and what came of it.</summary>
+    /// <param name="test">The test.</param>
+    /// <returns>Its row.</returns>
+    public static CheckRow Of(TestResult test)
+    {
+        ArgumentNullException.ThrowIfNull(test);
+
+        var lines = test.Failure is { } failure
+            ? [failure]
+            : test.Assertions.Select(a =>
+                (a.Observed is { } observed
+                    ? string.Create(CultureInfo.InvariantCulture, $"{a.FigureOfMerit} {observed:G8} {a.Unit}, expected {a.Expected:G8}, off by {Percent(a.RelativeError ?? 0.0)} of {Percent(a.Tolerance)} allowed")
+                    : $"{a.FigureOfMerit}: nothing arrived, so there is no value to compare")
+                + string.Concat(a.Warnings.Select(w => ". " + (WarningWords.Of(w.Code)?.Text ?? w.Message))));
+
+        return new CheckRow(test.Passed ? "passed" : "failed", test.Passed ? "good" : "bad", test.Name, string.Join('\n', lines));
+    }
+
+    /// <summary>A stored result and whether it is still the answer.</summary>
+    /// <param name="result">The result.</param>
+    /// <returns>Its row.</returns>
+    public static CheckRow Of(VerifiedResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        return new CheckRow(
+            result.Current ? "current" : "stale",
+            result.Current ? "good" : "warn",
+            result.Manifest,
+            string.Join('\n', result.Drift.Concat(result.Notes).DefaultIfEmpty("the stored result still stands")));
+    }
+
+    // A part in a million is read as easily as a percent, and 0.0001 percent is not.
+    private static string Percent(double part) => Math.Abs(part) switch
+    {
+        >= 1e-4 => string.Create(CultureInfo.InvariantCulture, $"{part * 100.0:G3} percent"),
+        0.0 => "nothing",
+        _ => string.Create(CultureInfo.InvariantCulture, $"{part * 1e6:G3} parts per million"),
+    };
 }
 
 /// <summary>
@@ -120,6 +185,65 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
     /// <summary>What the reader needs alongside it (GRD-2).</summary>
     public ObservableCollection<WarningNote> Warnings { get; } = [];
 
+    /// <summary>What came of the tests, or of the stored results, whichever was asked last.</summary>
+    public ObservableCollection<CheckRow> Checks { get; } = [];
+
+    /// <summary>Runs the project's tests.</summary>
+    /// <param name="doing">Told what it is doing, from the run's thread.</param>
+    /// <param name="stopping">Heard between tests.</param>
+    /// <returns>Whether every test passed.</returns>
+    /// <remarks>What was shown stays until there is something to put in its place, and a run stopped has nothing.</remarks>
+    public async Task<bool> TestAsync(Action<string>? doing, CancellationToken stopping)
+    {
+        try
+        {
+            var outcome = await _session.TestAsync(
+                (name, done, of) => doing?.Invoke(string.Create(CultureInfo.InvariantCulture, $"test {done + 1} of {of}: {name}")),
+                stopping).ConfigureAwait(true);
+
+            Show(outcome.Tests.Select(CheckRow.Of));
+
+            // None is not a pass: the command exits as a failure for it.
+            Status = outcome.Tests.Count == 0
+                ? "this project has no tests. A model made from an example under New... brings one with it"
+                : string.Create(CultureInfo.InvariantCulture, $"{outcome.Passed} of {outcome.Tests.Count} tests passed");
+
+            return outcome.AllPassed;
+        }
+        catch (OperationCanceledException)
+        {
+            Status = "the tests were stopped";
+
+            return false;
+        }
+    }
+
+    /// <summary>Asks whether each stored result is still the answer.</summary>
+    /// <returns>Whether every one is.</returns>
+    public async Task<bool> VerifyAsync()
+    {
+        var outcome = await _session.VerifyAsync().ConfigureAwait(true);
+
+        Show(outcome.Results.Select(CheckRow.Of));
+
+        Status = outcome.Results.Count == 0
+            ? "nothing has been run in this project yet, so there are no results to check"
+            : string.Create(CultureInfo.InvariantCulture, $"{outcome.Current} of {outcome.Results.Count} stored results still stand");
+
+        return outcome.AllCurrent;
+    }
+
+    private void Show(IEnumerable<CheckRow> rows)
+    {
+        Checks.Clear();
+
+        // What needs something done about it first.
+        foreach (var row in rows.OrderBy(r => r.Good))
+        {
+            Checks.Add(row);
+        }
+    }
+
     /// <summary>What the view is showing.</summary>
     public string Status
     {
@@ -161,12 +285,10 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
 
         foreach (var model in outcome.Models)
         {
+            var file = System.IO.Path.GetFullPath(System.IO.Path.Combine(outcome.Root, model.Path));
+
             Models.Add(new ProjectRow(
-                model,
-                string.Equals(
-                    System.IO.Path.GetFullPath(System.IO.Path.Combine(outcome.Root, model.Path)),
-                    System.IO.Path.GetFullPath(open),
-                    StringComparison.OrdinalIgnoreCase)));
+                model, string.Equals(file, System.IO.Path.GetFullPath(open), StringComparison.OrdinalIgnoreCase), file));
         }
 
         Contents.Clear();

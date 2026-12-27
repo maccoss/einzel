@@ -143,12 +143,17 @@
             <MenuFlyout Placement="BottomEdgeAlignedLeft">
               <MenuItem x:Name="NewFromTemplate" Header="From template" />
               <MenuItem x:Name="NewFromExample" Header="From example" />
+              <Separator />
+              <MenuItem x:Name="NewProject" Header="Project in an empty folder..."
+                        ToolTip.Tip="Make a project: folders for models, studies, results and tests, with a first model in it (einzel init)" />
             </MenuFlyout>
           </Button.Flyout>
         </Button>
         <!-- Here and not on the journal's tab, where nobody looking for it would go first. -->
         <Button x:Name="UndoButton" Content="Undo" IsEnabled="False"
                 ToolTip.Tip="Take back the last change to the model (Ctrl+Z)" />
+        <Button x:Name="RedoButton" Content="Redo" IsEnabled="False"
+                ToolTip.Tip="Put back the change undone last (Ctrl+Y)" />
         <ToggleButton x:Name="AddElectrode" Content="Add electrode" IsEnabled="False"
                       ToolTip.Tip="Put a new electrode in the model. To move, copy or remove one, click it in the picture." />
         <Border Width="1" Background="#3A3A3A" />
@@ -177,8 +182,25 @@
           The picture as it is on the screen, written to a PNG by `einzel render still` with the
           camera spelled out - so the view turned and zoomed by hand is a command line too.
         -->
-        <Button x:Name="SavePicture" Content="Save picture..."
-                ToolTip.Tip="Write the picture as it is on the screen to a PNG (einzel render still --camera). The journal records the command that draws it again." />
+        <Button x:Name="SaveMenu" Content="Save..."
+                ToolTip.Tip="Save the picture, a drawing, a copy of the model, or the instrument for another program. Changes to the model itself are kept as you make them.">
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+              <MenuItem x:Name="SavePicture" Header="Picture, as it is on the screen (PNG)..."
+                        ToolTip.Tip="einzel render still --camera. The journal records the command that draws it again." />
+              <MenuItem x:Name="SaveSection" Header="Drawing of a section, for a paper (SVG or PDF)..."
+                        ToolTip.Tip="Electrodes, equipotentials and ion paths as lines, on the plane Cut is on where the picture is cut open (einzel render section)" />
+              <Separator />
+              <MenuItem x:Name="SaveCopy" Header="A copy of the model..."
+                        ToolTip.Tip="Write this model and every file it reads somewhere else, and go on working on the copy (einzel new --from-model)" />
+              <Separator />
+              <MenuItem x:Name="ExportField" Header="The field, for ParaView (VTK)..."
+                        ToolTip.Tip="Potential and field on a grid, everything added together (einzel export --composite)" />
+              <MenuItem x:Name="ExportMesh" Header="The electrodes, for a 3D program (OBJ)..."
+                        ToolTip.Tip="The surface of each electrode, named (einzel export --mesh)" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
         <Border Width="1" Background="#3A3A3A" />
         <!--
           On from the start: an instrument is metal round a beam, so a solid picture of one shows
@@ -551,7 +573,11 @@
           <ScrollViewer>
             <StackPanel Margin="32,26" Spacing="10" MaxWidth="760">
               <TextBlock Text="Open a model, or start from an instrument" FontSize="21" FontWeight="SemiBold" Foreground="#202830" />
-              <Button x:Name="StartOpen" Content="Open a model..." Margin="0,2,0,6" />
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,6">
+                <Button x:Name="StartOpen" Content="Open a model..." />
+                <Button x:Name="StartProject" Content="Make a project..."
+                        ToolTip.Tip="A project keeps models, studies, results and tests together in a folder. Choose an empty one." />
+              </StackPanel>
 
               <StackPanel x:Name="StartRecentPart" Spacing="6">
                 <TextBlock Text="Opened lately" FontSize="14" FontWeight="SemiBold" Foreground="#303840" />
@@ -1214,10 +1240,16 @@
         -->
         <TabItem Header="Project">
           <DockPanel Margin="8,6">
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-              <Button x:Name="ProjectRead" Content="Read" FontSize="12"
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+              <Button x:Name="ProjectRead" Content="Read" FontSize="12" Margin="0,0,6,4"
                       ToolTip.Tip="Re-read the project and the state of each model" />
-            </StackPanel>
+              <Button x:Name="ProjectTest" Content="Run tests" FontSize="12" Margin="0,0,6,4"
+                      ToolTip.Tip="Run every test in the project's tests folder: a model and the figures it must give (einzel test)" />
+              <Button x:Name="ProjectVerify" Content="Check results" FontSize="12" Margin="0,0,6,4"
+                      ToolTip.Tip="Ask of each stored result whether anything it was made from has changed since (einzel verify)" />
+              <Button x:Name="ProjectReport" Content="Report" FontSize="12" Margin="0,0,6,4"
+                      ToolTip.Tip="Write a page of everything that has been run, and open it (einzel report)" />
+            </WrapPanel>
 
             <SelectableTextBlock DockPanel.Dock="Top" x:Name="ProjectStatus" FontSize="11"
                                  Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
@@ -1229,6 +1261,25 @@
             <ItemsControl DockPanel.Dock="Bottom" x:Name="ProjectContents" Margin="0,6,0,0"
                           ItemTemplate="{StaticResource Note}" />
 
+            <!-- What came of the tests or the check, over the models while it is wanted. -->
+            <ScrollViewer DockPanel.Dock="Top" x:Name="ProjectChecksPart" MaxHeight="260" Margin="0,0,0,8" IsVisible="False">
+              <ItemsControl x:Name="ProjectChecks">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="presentation:CheckRow">
+                    <Grid ColumnDefinitions="64,*" Margin="0,3,14,3">
+                      <TextBlock Grid.Column="0" Text="{Binding State}" FontSize="10" FontWeight="Bold"
+                                 Classes="state" Classes.bad="{Binding Bad}"
+                                 Classes.warn="{Binding Warn}" Classes.good="{Binding Good}" />
+                      <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding Name}" FontSize="11" TextWrapping="Wrap" Foreground="#E0E0E0" />
+                        <SelectableTextBlock Text="{Binding Detail}" FontSize="10" Foreground="#B8B8B8" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+
             <ScrollViewer>
               <ItemsControl x:Name="ProjectModels">
                 <ItemsControl.ItemTemplate>
@@ -1239,10 +1290,12 @@
                     look broken.
                   -->
                   <DataTemplate x:DataType="presentation:ProjectRow">
-                    <Grid ColumnDefinitions="64,*" Margin="0,3,0,3">
+                    <Grid ColumnDefinitions="64,*,Auto" Margin="0,3,14,3">
                       <TextBlock Grid.Column="0" Text="{Binding State}" FontSize="10" FontWeight="Bold"
                                  Classes="state" Classes.bad="{Binding Bad}"
                                  Classes.warn="{Binding Warn}" Classes.good="{Binding Good}" />
+                      <Button Grid.Column="2" Content="Open" FontSize="10" Padding="8,3" VerticalAlignment="Top"
+                              IsVisible="{Binding CanOpen}" ToolTip.Tip="{Binding FullPath}" />
                       <StackPanel Grid.Column="1">
                         <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="#E0E0E0">
                           <Run Text="{Binding Path}" /><Run Text=" " />

@@ -58,7 +58,7 @@ public static partial class Program
         if (options.Positional.Count == 0)
         {
             Console.Error.WriteLine(
-                "usage: einzel new <model.json> --from-template <name> | --from-example <name> [--dry-run]");
+                "usage: einzel new <model.json> --from-template <name> | --from-example <name> | --from-model <model.json> [--dry-run]");
             return (int)ExitCode.ValidationFailure;
         }
 
@@ -66,15 +66,17 @@ public static partial class Program
             ? ("template", template)
             : options.Value("from-example") is { } example
                 ? ("example", example)
-                : (null, null);
+                : options.PathValue(PathOption.FromModel) is { } model
+                    ? ("model", model)
+                    : (null, null);
 
         if (kind is null || name is null)
         {
             return UsageRefusal(
                 options,
-                "give one of --from-template <name> or --from-example <name>\n"
+                "give one of --from-template <name>, --from-example <name> or --from-model <model.json>\n"
                 + "run 'einzel templates' or 'einzel examples' to see what there is\n",
-                "new needs one of --from-template <name> or --from-example <name>");
+                "new needs one of --from-template <name>, --from-example <name> or --from-model <model.json>");
         }
 
         // Located at the flag that named it, as every other flag error is (FlagPath).
@@ -88,6 +90,11 @@ public static partial class Program
         Console.Out.WriteLine(outcome.Written
             ? $"wrote {outcome.Path} from {outcome.Source}"
             : $"would write {outcome.Path} from {outcome.Source}");
+
+        foreach (var companion in outcome.Companions)
+        {
+            Console.Out.WriteLine(outcome.Written ? $"wrote {companion}, which the model reads" : $"would write {companion}, which the model reads");
+        }
 
         // An example brings its own assertion, so say where it landed - otherwise
         // the file appears in tests/ with nothing having mentioned it.
@@ -487,14 +494,8 @@ public static partial class Program
             return Emit(outcome);
         }
 
-        // The page goes at the project root rather than into results/, and that is not
-        // cosmetic: results/ is what `verify` walks and what this reads, so a report
-        // written there would become an input to the next one.
-        var target = options.PathValue(PathOption.Out)
-            ?? Path.Combine(outcome.Root, "report.html");
-
-        var page = ReportPage.Write(outcome, Path.GetFileName(outcome.Root.TrimEnd(
-            Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
+        var target = options.PathValue(PathOption.Out) ?? ReportCommand.UsualPath(outcome);
+        var page = ReportCommand.Page(outcome);
 
         if (options.Has("dry-run"))
         {
@@ -564,13 +565,15 @@ public static partial class Program
     {
         if (options.Positional.Count == 0)
         {
-            Console.Error.WriteLine("usage: einzel export <model.json> [--mesh | --composite] [--project <dir>] [--dry-run] [--json]");
+            Console.Error.WriteLine("usage: einzel export <model.json> [--mesh | --composite [--out <file>]] [--project <dir>] [--dry-run] [--json]");
             Console.Error.WriteLine("writes the solved potential field as VTK ImageData for ParaView");
             Console.Error.WriteLine("  --mesh  write the conductor surfaces as Wavefront OBJ instead,");
             Console.Error.WriteLine("          one named object per electrode, for any 3D renderer");
             Console.Error.WriteLine("  --composite  sample the field a run flies through (all elements summed) on a");
             Console.Error.WriteLine("          regular grid and write potential and E together, at one instant:");
             Console.Error.WriteLine("          [--box-mm x0,y0,z0,x1,y1,z1] [--step-mm s] [--at-us t]");
+            Console.Error.WriteLine("  --out   where to write either of those, in place of .einzel/. The solved field");
+            Console.Error.WriteLine("          is a file for each part of it, and has no one name to give");
             return (int)ExitCode.ValidationFailure;
         }
 
@@ -583,6 +586,13 @@ public static partial class Program
         // is a choice of what to export rather than of how - which is why it is a flag on
         // 'export' and not a verb of its own.
         ExportOutcome outcome;
+        var to = options.PathValue(PathOption.Out);
+
+        if (to is not null && !options.Has("composite") && !options.Has("mesh"))
+        {
+            Refuse(options, "out", "--out names one file, and the solved field is written as one for each part of it. Give --composite or --mesh with it");
+            return (int)ExitCode.ValidationFailure;
+        }
 
         if (options.Has("composite"))
         {
@@ -607,12 +617,12 @@ public static partial class Program
                 return (int)ExitCode.ValidationFailure;
             }
 
-            outcome = ExportCommand.Composite(modelPath, layout, boxMin, boxMax, step, instant, dryRun);
+            outcome = ExportCommand.Composite(modelPath, layout, boxMin, boxMax, step, instant, dryRun, to);
         }
         else
         {
             outcome = options.Has("mesh")
-                ? ExportCommand.Mesh(modelPath, layout, dryRun)
+                ? ExportCommand.Mesh(modelPath, layout, dryRun, to)
                 : ExportCommand.Vtu(modelPath, layout, dryRun);
         }
 
