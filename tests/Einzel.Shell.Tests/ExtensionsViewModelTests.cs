@@ -216,7 +216,7 @@ public sealed class ExtensionsViewModelTests(ITestOutputHelper output) : IDispos
 
         Assert.True(view.Make(" sharpness "), view.Status);
         Assert.Contains("Scan offers it as ext:sharpness", view.Status, StringComparison.Ordinal);
-        Assert.Contains($"einzel ext register sharpness --project {_root}", session.Actions.Select(a => a.Command));
+        Assert.Contains($"einzel ext register sharpness --from-model {session.Journal.ModelPath} --project {_root}", session.Actions.Select(a => a.Command));
 
         Assert.False(view.Make("sharpness"));
         Assert.Contains("already exists", view.Status, StringComparison.Ordinal);
@@ -254,5 +254,47 @@ public sealed class ExtensionsViewModelTests(ITestOutputHelper output) : IDispos
         await File.WriteAllTextAsync(Path.Combine(_root, "extensions", "shape", "extension.json"), "{");
         scan.Refresh();
         Assert.Contains(scan.Figures, f => f.Name == "flightTime");
+    }
+
+    /// <summary>One is made for the model that is open, and for no model in particular where that one has a mistake in it.</summary>
+    [Fact]
+    public async Task OneIsMadeForTheModelThatIsOpen()
+    {
+        Project();
+        var tube = Path.Combine(_root, "models", "tube.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", tube, "--from-example", "drift-tube-diffusion"]));
+
+        var view = new ExtensionsViewModel(new ShellSession(tube, new JournalAuthor("test", AuthorKind.Human)));
+        Assert.True(view.Make("arriving"), view.Status);
+        Einzel.Cli.Tests.ExtensionRoom.Give(_root, "arriving");
+        Assert.True(await view.TryAsync(Assert.Single(view.Extensions)), view.Tried);
+        Assert.Contains("It was given transmission", view.Tried, StringComparison.Ordinal);
+
+        var wrong = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(tube))!;
+        wrong["source"] = null;
+        await File.WriteAllTextAsync(tube, wrong.ToJsonString());
+        var session = new ShellSession(tube, new JournalAuthor("test", AuthorKind.Human));
+        var mended = new ExtensionsViewModel(session);
+        Assert.True(mended.Make("later"), mended.Status);
+        Assert.Contains($"einzel ext register later --project {_root}", session.Actions.Select(a => a.Command));
+    }
+
+    /// <summary>One that was made where the list cannot be read says both, and a manifest that is held open is said and not thrown.</summary>
+    [Fact]
+    public void WhatKeepsTheListFromBeingReadIsSaid()
+    {
+        var session = Session();
+        var view = new ExtensionsViewModel(session);
+        var broken = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, "extensions", "broken")).FullName, "extension.json");
+        File.WriteAllText(broken, "{");
+
+        Assert.True(view.Make("sharpness"));
+        output.WriteLine(view.Status);
+        Assert.StartsWith("made sharpness, and the extensions cannot be listed: ", view.Status, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(_root, "extensions", "sharpness", "extension.json")));
+
+        using var held = new FileStream(broken, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        Assert.False(view.Refresh());
+        Assert.NotEmpty(view.Status);
     }
 }

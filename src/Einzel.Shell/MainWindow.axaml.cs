@@ -1175,6 +1175,7 @@ public sealed partial class MainWindow : Window, IDisposable
         this.FindControl<MenuItem>("SaveCopy")!.IsEnabled = this.FindControl<MenuItem>("SaveSection")!.IsEnabled =
             this.FindControl<MenuItem>("ExportField")!.IsEnabled = this.FindControl<MenuItem>("ExportMesh")!.IsEnabled =
             this.FindControl<Button>("ProjectTest")!.IsEnabled = this.FindControl<Button>("ProjectVerify")!.IsEnabled =
+            this.FindControl<Button>("ProjectDoctor")!.IsEnabled = this.FindControl<ItemsControl>("ExtensionGrid")!.IsEnabled =
             this.FindControl<Button>("ProjectReport")!.IsEnabled = this.FindControl<ItemsControl>("ProjectModels")!.IsEnabled =
             _session is not null && idle;
         ShowTextState();
@@ -1509,8 +1510,13 @@ public sealed partial class MainWindow : Window, IDisposable
             Text("RegimeStatus", _regime.Status + Dated);
         }
 
-        // What a run costs is of the model it was worked out for, and is quick to ask again.
+        // What a run costs is of the model it was worked out for, and is quick to ask again, as an extension is to try.
         Text("ResultsCostSays", string.Empty);
+
+        if (_gate.Running != HeavyRun.Project)
+        {
+            SayTried(string.Empty);
+        }
 
         if (_compare.Rows.Count > 0 && _gate.Running != HeavyRun.Compare)
         {

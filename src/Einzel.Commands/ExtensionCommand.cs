@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Einzel.Core.Errors;
+using Einzel.Core.Results;
 using Einzel.Extensions;
 using Einzel.Project;
 
@@ -137,7 +138,7 @@ public static class ExtensionCommand
     /// <exception cref="ArgumentException"><paramref name="name"/> is null or blank.</exception>
     /// <exception cref="EinzelException">It is not installed, or the call failed.</exception>
     public static ExtensionTestOutcome Test(ProjectLayout project, string name, JsonNode? input) =>
-        Test(project, name, _ => input);
+        Test(project, name, (_, _) => input);
 
     /// <summary>Runs one extension on what a study would hand it for a model: its settings, and the figures the extension asks for.</summary>
     /// <param name="project">The project.</param>
@@ -149,11 +150,11 @@ public static class ExtensionCommand
     /// <returns>What it returned.</returns>
     /// <exception cref="EinzelException">There is no such extension, the model does not validate, or the extension failed.</exception>
     public static ExtensionTestOutcome TestOnModel(ProjectLayout project, string name, string? modelPath) =>
-        Test(project, name, manifest =>
+        Test(project, name, (manifest, report) =>
         {
             if (modelPath is not null)
             {
-                return ExtensionObjective.Payload(ModelFile.Compiled(Path.GetFullPath(modelPath)), manifest);
+                return ExtensionObjective.Payload(ModelFile.Compiled(Path.GetFullPath(modelPath)), manifest, report: report);
             }
 
             return new JsonObject
@@ -166,7 +167,7 @@ public static class ExtensionCommand
 
     /// <summary>What a trial of an extension came to, in words.</summary>
     /// <param name="outcome">The trial.</param>
-    /// <returns>A sentence for what it answered, one for what it was given, and one for each warning.</returns>
+    /// <returns>A sentence for what it answered, one for what it was given, one for what it wrote as it ran, and one for each warning.</returns>
     public static IReadOnlyList<string> Say(ExtensionTestOutcome outcome)
     {
         ArgumentNullException.ThrowIfNull(outcome);
@@ -182,6 +183,7 @@ public static class ExtensionCommand
             .. given is { Count: > 0 }
                 ? new[] { "It was given " + string.Join(", ", given.Select(f => f.Value is null ? $"no {f.Key}" : string.Create(culture, $"{f.Key} {f.Value.GetValue<double>():G6}"))) + ", in SI units." }
                 : [],
+            .. outcome.Diagnostics is { } wrote ? new[] { "It wrote: " + wrote.Trim() } : [],
             .. outcome.Warnings.Select(w => WarningWords.Of(w.Code, w.Severity == nameof(Core.Results.WarningSeverity.ValidityViolation))?.Text ?? w.Message),
         ];
     }
@@ -195,7 +197,7 @@ public static class ExtensionCommand
                 ? number
                 : null;
 
-    private static ExtensionTestOutcome Test(ProjectLayout project, string name, Func<ExtensionManifest, JsonNode?> hand)
+    private static ExtensionTestOutcome Test(ProjectLayout project, string name, Func<ExtensionManifest, Action<ValidityWarning>, JsonNode?> hand)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -221,7 +223,15 @@ public static class ExtensionCommand
                     + "instead, so extensions need python3 on the path",
             });
 
-        var input = hand(installed.Manifest);
+        var earned = new List<ValidityWarning>();
+        var input = hand(installed.Manifest, warning =>
+        {
+            // One figure's flights earn the same thing over and over, and it is said once.
+            if (earned.All(w => w.Code != warning.Code))
+            {
+                earned.Add(warning);
+            }
+        });
 
         // The declared input schema is checked before the call rather than after, so
         // a payload that was never going to work fails here with a path into the
@@ -239,16 +249,7 @@ public static class ExtensionCommand
             Output = result.Output,
             ElapsedMs = result.ElapsedMs,
             Diagnostics = string.IsNullOrWhiteSpace(result.Diagnostics) ? null : result.Diagnostics,
-            Warnings =
-            [
-                .. result.Warnings.Select(w => new Io.WarningJson
-                {
-                    Code = w.Code,
-                    Message = w.Message,
-                    Severity = w.Severity.ToString(),
-                    Suppressible = w.IsSuppressible,
-                }),
-            ],
+            Warnings = [.. PlotCommand.Said([.. earned, .. result.Warnings])],
         };
     }
 
@@ -257,10 +258,14 @@ public static class ExtensionCommand
     /// <param name="name">What to call it.</param>
     /// <param name="kind">What it extends.</param>
     /// <param name="dryRun">Report what would be written without writing it.</param>
+    /// <param name="modelPath">
+    /// The model it is to be tried on, whose run decides which figure it starts from: one that steps a density has no resolving power
+    /// for the usual one to be of. Null for the usual one.
+    /// </param>
     /// <returns>The files created, relative to the project root.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="project"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="name"/> is null or blank.</exception>
-    /// <exception cref="EinzelException">Something is already installed under that name.</exception>
+    /// <exception cref="EinzelException">Either file is there already, or the model does not validate.</exception>
     /// <remarks>
     /// The scaffold is a working extension rather than a stub, for the same reason
     /// <c>einzel init</c> writes a model that runs: an agent with a template that
@@ -268,7 +273,7 @@ public static class ExtensionCommand
     /// template that does not has to fix somebody else's code before it can start.
     /// </remarks>
     public static IReadOnlyList<string> Register(
-        ProjectLayout project, string name, ExtensionKind kind = ExtensionKind.Objective, bool dryRun = false)
+        ProjectLayout project, string name, ExtensionKind kind = ExtensionKind.Objective, bool dryRun = false, string? modelPath = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -289,13 +294,14 @@ public static class ExtensionCommand
         var manifestPath = Path.Combine(folder, ExtensionCatalog.ManifestName);
         var entryPath = Path.Combine(folder, "extension.py");
 
-        if (File.Exists(manifestPath))
+        // The Python file alone is somebody's work too, with a manifest lost or not yet written.
+        if (new[] { manifestPath, entryPath }.FirstOrDefault(File.Exists) is { } taken)
         {
             throw new EinzelException(new EinzelError
             {
                 Code = ErrorCodes.IoRefused,
                 Path = "/",
-                Constraint = $"{Path.GetRelativePath(project.Root, manifestPath)} already exists",
+                Constraint = $"{Path.GetRelativePath(project.Root, taken)} already exists",
                 Suggestion = "pick another name, or edit the extension that is there",
             });
         }
@@ -306,17 +312,19 @@ public static class ExtensionCommand
             Path.GetRelativePath(project.Root, entryPath),
         };
 
+        var density = modelPath is not null && FiguresOfMerit.StepsOnlyADensity(ModelFile.Compiled(Path.GetFullPath(modelPath)));
+
         if (dryRun)
         {
             return created;
         }
 
-        ArtifactFiles.Writing("/", Path.GetRelativePath(project.Root, folder), () => WriteScaffold(folder, manifestPath, entryPath, name, kind));
+        ArtifactFiles.Writing("/", Path.GetRelativePath(project.Root, folder), () => WriteScaffold(folder, manifestPath, entryPath, name, kind, density));
 
         return created;
     }
 
-    private static void WriteScaffold(string folder, string manifestPath, string entryPath, string name, ExtensionKind kind)
+    private static void WriteScaffold(string folder, string manifestPath, string entryPath, string name, ExtensionKind kind, bool density)
     {
         Directory.CreateDirectory(folder);
 
@@ -335,7 +343,7 @@ public static class ExtensionCommand
             Trust = ExtensionTrust.Sandboxed,
             Entry = "extension.py",
             Function = "run",
-            Figures = ["resolvingPower", "flightTime"],
+            Figures = density ? ["transmission"] : ["resolvingPower", "flightTime"],
             EngineMinimum = EngineBuild.Version.Split('+')[0],
             OutputSchema = JsonNode.Parse("""
             {
@@ -350,7 +358,9 @@ public static class ExtensionCommand
             manifestPath,
             System.Text.Json.JsonSerializer.Serialize(manifest, ExtensionCatalog.Options) + "\n");
 
-        File.WriteAllText(entryPath, """
+        var (figure, variable, called) = density ? ("transmission", "transmission", "transmission") : ("resolvingPower", "resolving_power", "resolving power");
+
+        File.WriteAllText(entryPath, $$"""
         \"\"\"An objective extension.
 
         Called once per design, never per integration step (EXT-4). The payload
@@ -365,15 +375,15 @@ public static class ExtensionCommand
         def run(payload):
             figures = payload["figures"]
 
-            resolving_power = figures.get("resolvingPower")
+            {{variable}} = figures.get("{{figure}}")
 
-            # A design that loses its beam has no resolving power to report. Return
+            # A design that loses its beam has no {{called}} to report. Return
             # a large finite number rather than infinity: a simplex reflecting onto
             # infinity learns nothing about which way to go.
-            if resolving_power is None or resolving_power <= 0.0:
+            if {{variable}} is None or {{variable}} <= 0.0:
                 return {"value": 1e9, "reason": "no ions arrived"}
 
-            return {"value": -resolving_power}
+            return {"value": -{{variable}}}
         """.Replace("\\\"\\\"\\\"", "\"\"\"", StringComparison.Ordinal));
     }
 }

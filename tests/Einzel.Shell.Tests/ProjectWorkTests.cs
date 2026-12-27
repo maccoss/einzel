@@ -183,7 +183,7 @@ public sealed class ProjectWorkTests : IDisposable
 
         using var stop = new CancellationTokenSource();
         Assert.False(await view.TestAsync(_ => stop.Cancel(), stop.Token));
-        Assert.Equal("the tests were stopped", view.Status);
+        Assert.Equal(("the tests were stopped", true), (view.Status, view.Stopped));
         Assert.Equal(2, view.Checks.Count);
 
         foreach (var file in Directory.GetFiles(In("project", "tests")))
@@ -193,6 +193,7 @@ public sealed class ProjectWorkTests : IDisposable
 
         Assert.False(await view.TestAsync(null, CancellationToken.None));
         Assert.Contains("no tests", view.Status, StringComparison.Ordinal);
+        Assert.False(view.Stopped);
         Assert.Empty(view.Checks);
     }
 

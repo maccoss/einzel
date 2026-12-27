@@ -337,7 +337,9 @@ einzel gas flow funnel.json --remove
 - **`--array` is needed only where more than one could be meant.** A velocity has three numbers at each place and a pressure one, and with several of
   the right kind the refusal lists them.
 - **`--unit` is always needed for a pressure**: `Pa`, `mbar` or `Torr`. A flow is in meters per second.
-- **`--copy` puts a file that is outside the project beside the model**, and does not replace another file of that name. Without it the model names the
+- **A flow from a file takes the place of one velocity everywhere** (`driftVelocity`). The model keeps both, a run uses the file, and the command says so.
+- **A flow with a place where the calculation had no answer (NaN) is refused.** Export the field with those places set to zero.
+- **`--copy` puts a file that is outside the project beside the model**, or writes neither, and does not replace another file of that name. Without it the model names the
   file where it is, which the command says. A file on another drive has to be copied.
 - `--remove` leaves the file.
 
@@ -1535,7 +1537,7 @@ command line and a sample.
 | `doctor` | `--check-card` | `--project` | 1 |
 | `ext`, `ext list` | - | `--project` | 0, 1 |
 | `ext test` | - | `--from-model`, `--input`, `--project` | 2 |
-| `ext register` | `--dry-run` | `--kind`, `--project` | 2 |
+| `ext register` | `--dry-run` | `--from-model`, `--kind`, `--project` | 2 |
 | `render section` | `--dry-run`, `--no-trajectory` | `--at-us`, `--caption`, `--equipotentials`, `--format`, `--offset-mm`, `--out`, `--plane`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 | `render still` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--color-ions`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--height-px`, `--hide` (repeatable), `--ions-at-us`, `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
 | `render film` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--color-ions`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--fps`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--speed`, `--view`, `--width-px` | 2 |

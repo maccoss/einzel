@@ -69,14 +69,11 @@ public static class ImageDataText
 
         return !text.Contains("type=\"ImageData\"", StringComparison.Ordinal)
             ? []
-            : [.. Regex.Matches(text, "<DataArray([^>]*)>", RegexOptions.None, TimeSpan.FromSeconds(10))
-                .Select(m => (Name: Of(m, "Name"), Components: Of(m, "NumberOfComponents")))
+            : [.. Opening(text, "DataArray")
+                .Select(e => (Name: Find(e.Attributes, "Name") ?? string.Empty, Components: Find(e.Attributes, "NumberOfComponents")))
                 .Where(a => a.Name.Length > 0)
                 .Select(a => (a.Name, int.TryParse(a.Components, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 1))
                 .Distinct()];
-
-        static string Of(Match element, string attribute) =>
-            Regex.Match(element.Groups[1].Value, $"\\b{attribute}=\"([^\"]*)\"", RegexOptions.None, TimeSpan.FromSeconds(10)).Groups[1].Value;
     }
 
     /// <summary>Reads one named array from an ImageData document.</summary>
@@ -86,8 +83,8 @@ public static class ImageDataText
     /// <returns>The array and the grid it lives on.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
     /// <exception cref="EinzelException">
-    /// The document is not ImageData, the array is missing, or the payload is not
-    /// ASCII.
+    /// The document is not ImageData, the array is missing, the payload is not
+    /// ASCII, or what is there does not read as one.
     /// </exception>
     public static ImageDataArray Read(string text, string? array = null, string path = "/")
     {
@@ -103,29 +100,25 @@ public static class ImageDataText
                 + "is not read here");
         }
 
-        var image = Match(text, "<ImageData([^>]*)>", path, "an <ImageData> element");
+        if (Opening(text, "ImageData").Select(e => e.Attributes).FirstOrDefault() is not { } image)
+        {
+            throw Refuse(path, "the document has no <ImageData> element", "check that the file is complete");
+        }
 
-        var extent = Integers(Attribute(image, "WholeExtent", path), path, "WholeExtent", 6);
+        var extent = Doubles(Attribute(image, "WholeExtent", path), path, "WholeExtent", 6);
         var origin = Doubles(Attribute(image, "Origin", path), path, "Origin", 3);
         var spacing = Doubles(Attribute(image, "Spacing", path), path, "Spacing", 3);
 
-        var countX = extent[1] - extent[0] + 1;
-        var countY = extent[3] - extent[2] + 1;
-        var countZ = extent[5] - extent[4] + 1;
+        var countX = Nodes(extent, 0, path);
+        var countY = Nodes(extent, 1, path);
+        var countZ = Nodes(extent, 2, path);
 
-        var pattern = array is null
-            ? "<DataArray([^>]*)>(.*?)</DataArray>"
-            : $"<DataArray([^>]*Name=\"{Regex.Escape(array)}\"[^>]*)>(.*?)</DataArray>";
+        var arrays = Opening(text, "DataArray").ToList();
+        var found = arrays.FindIndex(e => array is null || Find(e.Attributes, "Name") == array);
 
-        var found = Regex.Match(text, pattern, RegexOptions.Singleline, TimeSpan.FromSeconds(10));
-
-        if (!found.Success)
+        if (found < 0)
         {
-            var names = string.Join(
-                ", ",
-                Regex.Matches(text, "Name=\"([^\"]+)\"", RegexOptions.None, TimeSpan.FromSeconds(10))
-                    .Select(m => m.Groups[1].Value)
-                    .Distinct(StringComparer.Ordinal));
+            var names = string.Join(", ", arrays.Select(e => Find(e.Attributes, "Name")).OfType<string>().Distinct(StringComparer.Ordinal));
 
             throw Refuse(
                 path,
@@ -135,7 +128,9 @@ public static class ImageDataText
                     : "the file appears to contain no data arrays at all");
         }
 
-        var attributes = found.Groups[1].Value;
+        var (attributes, begins) = arrays[found];
+
+        // Asked before the numbers are looked for: an appended payload is not in the element at all.
         var format = Attribute(attributes, "format", path);
 
         if (!string.Equals(format, "ascii", StringComparison.OrdinalIgnoreCase))
@@ -149,38 +144,55 @@ public static class ImageDataText
                 + "reader whose whole job is to get numbers into an array");
         }
 
-        var components = attributes.Contains("NumberOfComponents", StringComparison.Ordinal)
-            ? int.Parse(Attribute(attributes, "NumberOfComponents", path), CultureInfo.InvariantCulture)
-            : 1;
+        var name = Find(attributes, "Name") ?? "unnamed";
+        var components = 1;
 
-        var name = attributes.Contains("Name=", StringComparison.Ordinal)
-            ? Attribute(attributes, "Name", path)
-            : "unnamed";
-
-        var numbers = found.Groups[2].Value
-            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-        var expected = (long)countX * countY * countZ * components;
-
-        if (numbers.Length != expected)
+        if (Find(attributes, "NumberOfComponents") is { } declared
+            && (!int.TryParse(declared, NumberStyles.Integer, CultureInfo.InvariantCulture, out components) || components < 1))
         {
             throw Refuse(
                 path,
-                $"array '{name}' holds {numbers.Length} numbers, and the extent "
+                $"array '{name}' has '{declared}' components",
+                "NumberOfComponents is how many numbers there are at a place: 1 for a pressure, 3 for a velocity");
+        }
+
+        var ends = attributes.EndsWith('/') ? begins : text.IndexOf("</DataArray>", begins, StringComparison.Ordinal);
+
+        if (ends < 0)
+        {
+            throw Refuse(path, $"array '{name}' does not end", "check that the file is complete: a truncated one is the usual cause");
+        }
+
+        var numbers = OwnText(text[begins..ends]);
+        var held = 0;
+
+        for (var at = 0; Next(numbers, ref at, out _);)
+        {
+            held++;
+        }
+
+        // Three axes of an int each can need more numbers than a long counts.
+        var expected = (Int128)countX * countY * countZ * components;
+
+        if (held != expected)
+        {
+            throw Refuse(
+                path,
+                $"array '{name}' holds {held} numbers, and the extent "
                 + $"{countX}x{countY}x{countZ} with {components} component(s) needs {expected}",
                 "the extent and the payload disagree, so one of them is wrong. A truncated file "
                 + "is the usual cause");
         }
 
-        var values = GridArrays.New<double>(numbers.Length);
+        var values = GridArrays.New<double>(held);
 
-        for (var i = 0; i < numbers.Length; i++)
+        for (int i = 0, at = 0; Next(numbers, ref at, out var number); i++)
         {
-            if (!double.TryParse(numbers[i], NumberStyles.Float, CultureInfo.InvariantCulture, out values[i]))
+            if (!double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out values[i]))
             {
                 throw Refuse(
                     path,
-                    $"'{numbers[i]}' in array '{name}' is not a number",
+                    $"'{number}' in array '{name}' is not a number",
                     "the payload must be whitespace-separated decimal numbers");
             }
         }
@@ -196,27 +208,100 @@ public static class ImageDataText
             values);
     }
 
-    private static string Match(string text, string pattern, string path, string what)
+    // Found by looking for the brackets and not by one pattern over the whole text, which for a file of a few hundred
+    // megabytes takes longer than a pattern is given.
+    private static IEnumerable<(string Attributes, int Begins)> Opening(string text, string element)
     {
-        var found = Regex.Match(text, pattern, RegexOptions.Singleline, TimeSpan.FromSeconds(10));
+        var tag = "<" + element;
 
-        return found.Success
-            ? found.Groups[1].Value
-            : throw Refuse(path, $"the document has no {what}", "check that the file is complete");
+        for (var at = text.IndexOf(tag, StringComparison.Ordinal); at >= 0; at = text.IndexOf(tag, at + tag.Length, StringComparison.Ordinal))
+        {
+            var after = at + tag.Length;
+            var close = text.IndexOf('>', after);
+
+            if (close < 0)
+            {
+                yield break;
+            }
+
+            if (close == after || char.IsWhiteSpace(text[after]) || text[after] == '/')
+            {
+                yield return (text[after..close].TrimEnd(), close + 1);
+            }
+        }
     }
 
-    private static string Attribute(string attributes, string name, string path)
+    // What an element holds itself. VTK writes what it knows of an array, such as its range, as elements inside it, with
+    // numbers of their own.
+    private static string OwnText(string inside)
     {
-        var found = Regex.Match(
-            attributes, $"{Regex.Escape(name)}=\"([^\"]*)\"", RegexOptions.None, TimeSpan.FromSeconds(10));
+        if (!inside.Contains('<', StringComparison.Ordinal))
+        {
+            return inside;
+        }
 
-        return found.Success
-            ? found.Groups[1].Value
-            : throw Refuse(
-                path,
-                $"a required attribute '{name}' is missing",
-                "the element must carry it; a hand-edited file is the usual cause");
+        var own = new System.Text.StringBuilder(inside.Length);
+        var depth = 0;
+        var at = 0;
+
+        while (at < inside.Length)
+        {
+            var open = inside.IndexOf('<', at);
+
+            if (depth == 0)
+            {
+                own.Append(inside, at, (open < 0 ? inside.Length : open) - at).Append(' ');
+            }
+
+            if (open < 0)
+            {
+                break;
+            }
+
+            var comment = string.CompareOrdinal(inside, open, "<!--", 0, 4) == 0;
+            var close = comment ? inside.IndexOf("-->", open, StringComparison.Ordinal) : inside.IndexOf('>', open);
+
+            if (close < 0)
+            {
+                break;
+            }
+
+            depth += comment || inside[close - 1] == '/' ? 0 : inside[open + 1] == '/' ? -1 : 1;
+            at = close + (comment ? 3 : 1);
+        }
+
+        return own.ToString();
     }
+
+    private static bool Next(string text, ref int at, out ReadOnlySpan<char> word)
+    {
+        while (at < text.Length && char.IsWhiteSpace(text[at]))
+        {
+            at++;
+        }
+
+        var from = at;
+
+        while (at < text.Length && !char.IsWhiteSpace(text[at]))
+        {
+            at++;
+        }
+
+        word = text.AsSpan(from, at - from);
+
+        return at > from;
+    }
+
+    private static string? Find(string attributes, string name) =>
+        Regex.Match(attributes, $"\\b{name}=\"([^\"]*)\"", RegexOptions.None, TimeSpan.FromSeconds(10)) is { Success: true } found
+            ? found.Groups[1].Value
+            : null;
+
+    private static string Attribute(string attributes, string name, string path) =>
+        Find(attributes, name) ?? throw Refuse(
+            path,
+            $"a required attribute '{name}' is missing",
+            "the element must carry it; a hand-edited file is the usual cause");
 
     private static double[] Doubles(string text, string path, string what, int count)
     {
@@ -228,11 +313,23 @@ public static class ImageDataText
                 path, $"{what} has {parts.Length} values and needs {count}", $"supply {count}");
         }
 
-        return [.. parts.Select(p => double.Parse(p, CultureInfo.InvariantCulture))];
+        return [.. parts.Select(p => double.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value)
+            ? value
+            : throw Refuse(path, $"{what} has '{p}', which is not a number", $"{what} is {count} decimal numbers"))];
     }
 
-    private static int[] Integers(string text, string path, string what, int count) =>
-        [.. Doubles(text, path, what, count).Select(v => (int)Math.Round(v))];
+    private static int Nodes(double[] extent, int axis, string path)
+    {
+        var (first, last) = (Math.Round(extent[2 * axis]), Math.Round(extent[(2 * axis) + 1]));
+        var nodes = last - first + 1.0;
+
+        return nodes is >= 1.0 and <= int.MaxValue
+            ? (int)nodes
+            : throw Refuse(
+                path,
+                string.Create(CultureInfo.InvariantCulture, $"WholeExtent goes from {first:G} to {last:G} along {"xyz"[axis]}, which is no nodes that can be read"),
+                "an axis goes from its first node to its last, which is the same one where the file is flat");
+    }
 
     private static EinzelException Refuse(string path, string constraint, string suggestion) =>
         new(new EinzelError

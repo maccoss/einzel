@@ -203,6 +203,9 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
     /// <summary>What came of the tests, or of the stored results, whichever was asked last.</summary>
     public ObservableCollection<CheckRow> Checks { get; } = [];
 
+    /// <summary>Whether what was asked last ended by being stopped.</summary>
+    public bool Stopped { get; private set; }
+
     /// <summary>Runs the project's tests.</summary>
     /// <param name="doing">Told what it is doing, from the run's thread.</param>
     /// <param name="stopping">Heard between tests.</param>
@@ -210,6 +213,8 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
     /// <remarks>What was shown stays until there is something to put in its place, and a run stopped has nothing.</remarks>
     public async Task<bool> TestAsync(Action<string>? doing, CancellationToken stopping)
     {
+        Stopped = false;
+
         try
         {
             var outcome = await _session.TestAsync(
@@ -227,7 +232,7 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
         }
         catch (OperationCanceledException)
         {
-            Status = "the tests were stopped";
+            (Status, Stopped) = ("the tests were stopped", true);
 
             return false;
         }
@@ -237,6 +242,8 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
     /// <returns>Whether every one is.</returns>
     public async Task<bool> VerifyAsync()
     {
+        Stopped = false;
+
         var outcome = await _session.VerifyAsync().ConfigureAwait(true);
 
         Show(outcome.Results.Select(CheckRow.Of));
@@ -252,6 +259,8 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
     /// <returns>Whether it has everything.</returns>
     public async Task<bool> DoctorAsync()
     {
+        Stopped = false;
+
         var outcome = await _session.DoctorAsync().ConfigureAwait(true);
 
         // What New... lists already is not listed here again.

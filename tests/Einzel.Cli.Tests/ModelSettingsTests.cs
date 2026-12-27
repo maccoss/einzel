@@ -202,8 +202,8 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         var path = New("--from-template", "empty-flat-box");
         var y = at.ToString("R", CultureInfo.InvariantCulture);
         var text = Sets(
-            File.ReadAllText(path),
-            ("detector/normal/y", faces), ("detector/normal/x", "0"), ("detector/planePoint/x", "50"), ("detector/planePoint/y", y));
+            ParameterCommand.Free(path, "detectorX", 50).Text,
+            ("detector/normal/y", faces), ("detector/normal/x", "0"), ("detector/planePoint/y", y));
 
         Assert.DoesNotContain(OutlineCommand.Execute(path, text).Settings, s => s.Path.StartsWith("transport/densityGrid", StringComparison.Ordinal));
 
@@ -541,4 +541,23 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
     }
 
     private static IEnumerable<string> DeviceTemplates() => Einzel.Library.DeviceTemplates.Names();
+
+    /// <summary>The detector of an empty box goes with its far end, where it was left behind in a longer one.</summary>
+    [Theory]
+    [InlineData("empty-round-box")]
+    [InlineData("empty-flat-box")]
+    [InlineData("empty-3d-box")]
+    public void TheDetectorOfAnEmptyBoxFollowsItsLength(string template)
+    {
+        var path = New("--from-template", template);
+
+        foreach (var (length, at) in new[] { (100.0, 95.0), (200.0, 190.0) })
+        {
+            var root = JsonNode.Parse(File.ReadAllText(path))!;
+            root["parameters"]!["boxLength"]!["value"] = length;
+            File.WriteAllText(path, root.ToJsonString());
+
+            Assert.Equal(at, ModelFile.Compiled(path).DetectorPoint.X * 1000.0, 1e-9);
+        }
+    }
 }
