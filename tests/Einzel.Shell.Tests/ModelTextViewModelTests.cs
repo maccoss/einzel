@@ -214,11 +214,10 @@ public sealed class ModelTextViewModelTests : IDisposable
 
         text.Type(typed);
 
-        // Readable by others and writable by none, which holds on either system.
-        using (new FileStream(session.Journal.ModelPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-        {
-            Assert.False(text.Keep());
-        }
+        // Marked read-only, which is refused on either system. A file held open is one only Windows refuses to write.
+        File.SetAttributes(session.Journal.ModelPath, FileAttributes.ReadOnly);
+        Assert.False(text.Keep());
+        File.SetAttributes(session.Journal.ModelPath, FileAttributes.Normal);
 
         Assert.StartsWith("Not kept: the model could not be written", text.Status, StringComparison.Ordinal);
         Assert.Equal(typed, text.Text);
@@ -226,10 +225,9 @@ public sealed class ModelTextViewModelTests : IDisposable
         Assert.True(text.Keep());
 
         // An undo that could not be written has undone nothing, and can be asked for again.
-        using (new FileStream(session.Journal.ModelPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-        {
-            Assert.Throws<Einzel.Core.Errors.EinzelException>(() => session.Undo());
-        }
+        File.SetAttributes(session.Journal.ModelPath, FileAttributes.ReadOnly);
+        Assert.Throws<Einzel.Core.Errors.EinzelException>(() => session.Undo());
+        File.SetAttributes(session.Journal.ModelPath, FileAttributes.Normal);
 
         Assert.True(session.Journal.CanUndo);
         session.Undo();
