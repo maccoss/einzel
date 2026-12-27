@@ -3923,6 +3923,8 @@ electrode is followed, and a voltage on four large volumes besides, from the fie
 underneath (`ElectrodeResizeTests` moves every face of one of each shape of every shipped device and compares every other).
 **What one holds is set on its card (2026-12-27)**, its potential and its amplitude from each generator, with `einzel electrode set`
 underneath (`ElectrodeVoltsTests` sets every one of every shipped device and compares every other).
+**A study varies the ion, the gas and the flight (2026-12-27)**, and not only declared parameters: `--parameter ion/massToCharge`, and m/z in the
+Scan tab's list (`SettingStudiesTests` compares each with the same edit made to the file, on every shipped device).
 ~~A cross-section looked at straight along z showed no metal at all~~ - found
 2026-12-11 (`render still --view side` on `rectilinear-trap`: its conductors are prisms with no
 end caps, and an uncapped wall seen end-on has no area) and fixed the next day: each prism's

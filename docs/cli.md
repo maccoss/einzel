@@ -74,6 +74,12 @@ leaves out, with what a run takes for it. A value worked out by a formula is ref
 an error's path has, is accepted; it is not printed because Git Bash turns an argument that starts with one into a Windows path. What is
 not listed is edited in the file.
 
+**A study varies one of these too**, by the same name, wherever it takes a parameter (`docs/optimization.md`):
+
+```bash
+einzel scan models/lens.json --parameter ion/massToCharge --from 200 --to 1200 --figure axisCrossing
+```
+
 **A model that does not validate still has an outline**, with the errors alongside.
 That is what live validation needs: a person editing a parameter into an invalid
 state must still see the tree rather than have it vanish until they undo what they

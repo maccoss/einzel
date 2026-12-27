@@ -324,16 +324,20 @@ public sealed class DescribedScanTests(ITestOutputHelper output) : IDisposable
         var outline = OutlineCommand.Execute(model);
 
         Assert.Equal(figure, choices.Figure);
-        Assert.Equal(outline.Parameters.Count(p => p.Editable), choices.Parameters.Count);
+        Assert.Equal(
+            outline.Parameters.Where(p => p.Editable).Select(p => p.Name).Concat(outline.Settings.Where(s => s.Variable).Select(s => s.Path)),
+            choices.Parameters.Select(p => p.Name));
+        Assert.Contains(choices.Parameters, p => p.Name == "ion/massToCharge");
 
         foreach (var offered in choices.Parameters)
         {
-            var declared = outline.Parameters.Single(p => p.Name == offered.Name);
+            var declared = outline.Parameters.SingleOrDefault(p => p.Name == offered.Name);
+            var least = declared is null ? outline.Settings.Single(s => s.Path == offered.Name).Minimum : declared.Minimum;
 
             Assert.True(offered.From < offered.To, offered.Name);
             Assert.InRange(offered.Value, offered.From, offered.To);
-            Assert.True(offered.From >= (declared.Minimum ?? double.NegativeInfinity), offered.Name);
-            Assert.True(offered.To <= (declared.Maximum ?? double.PositiveInfinity), offered.Name);
+            Assert.True(offered.From >= (least ?? double.NegativeInfinity), offered.Name);
+            Assert.True(offered.To <= (declared?.Maximum ?? double.PositiveInfinity), offered.Name);
         }
     }
 }

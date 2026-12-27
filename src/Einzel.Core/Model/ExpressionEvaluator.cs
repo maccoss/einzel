@@ -46,6 +46,13 @@ public static class ExpressionEvaluator
             throw Failure(path, "an expression may not be empty", "supply an expression, for example 'depth * 0.5'");
         }
 
+        // A place in the model that a study varies is held as a parameter named by that place,
+        // ion/massToCharge, and referred to by the whole name and nothing else.
+        if (expression.Contains('/', StringComparison.Ordinal) && parameters.TryGetValue(expression.Trim(), out var placed))
+        {
+            return placed;
+        }
+
         var parser = new Parser(expression, parameters, path);
         var value = parser.ParseExpression();
         parser.ExpectEnd();

@@ -1832,7 +1832,7 @@ public static class EstimateCommand
         // Whichever ensemble the figure will actually fly. A declared cloud wins,
         // because that is what the figures fly when there is one - the study's own
         // ion count is the fallback the deterministic energy sweep uses.
-        var document = Io.ModelJson.Parse(File.ReadAllText(modelPath));
+        var document = StudyBinding.Of(study, Io.ModelJson.Parse(File.ReadAllText(modelPath)));
         var directory = Path.GetDirectoryName(modelPath);
 
         // EVERY DRIVER RE-COMPILES THE DOCUMENT PER EVALUATION, because that is how an

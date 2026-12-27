@@ -1,0 +1,203 @@
+using System.Globalization;
+using System.Text.Json;
+
+using Einzel.Cli;
+using Einzel.Commands;
+using Einzel.Core.Errors;
+using Einzel.Core.Model;
+using Einzel.Core.Units;
+using Einzel.Io;
+using Einzel.Library;
+using Einzel.Project;
+
+namespace Einzel.Cli.Tests;
+
+/// <summary>A study varies what a model gives outside its parameters: the ion, the gas, where it starts, how long it flies.</summary>
+public sealed class SettingStudiesTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "einzel-setting-studies", Guid.NewGuid().ToString("N"));
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+    }
+
+    private string Model()
+    {
+        Assert.Equal(0, Program.Main(["init", _root]));
+
+        return Path.Combine(_root, "models", "reflectron.json");
+    }
+
+    private T Stored<T>(string name) =>
+        JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(_root, "results", name)), CommandJson.Options)!;
+
+    /// <summary>The shipped templates.</summary>
+    public static TheoryData<string> Templates() => [.. DeviceTemplates.Names()];
+
+    /// <summary>
+    /// Every setting of every template, varied as a study does, is the model with that setting edited; and with none of
+    /// them moved it is the model as it was.
+    /// </summary>
+    /// <param name="template">The template.</param>
+    [Theory]
+    [MemberData(nameof(Templates))]
+    public void VaryingASettingIsEditingIt(string template)
+    {
+        var text = DeviceTemplates.Read(template);
+        var document = ModelJson.Parse(text);
+        var settings = ModelSettings.Of(document, null).Where(s => s.Variable).ToList();
+
+        Assert.NotEmpty(settings);
+
+        var all = ModelSettings.Varying(document, settings.Select(s => s.Path));
+        Assert.Equal(Of(document, null), Of(all, null));
+
+        foreach (var setting in settings)
+        {
+            // Half as much again, and a step where it is nothing.
+            var value = setting.Value!.Value is 0.0 ? 0.25 : 1.5 * setting.Value.Value;
+            var edited = ModelJson.Parse(ModelSettings.With(text, setting.Path, value.ToString("R", CultureInfo.InvariantCulture)));
+
+            // As one parameter among all of them, and as the only one.
+            foreach (var varied in new[] { all, ModelSettings.Varying(document, [setting.Path]) })
+            {
+                var got = Of(varied, new Dictionary<string, Quantity> { [setting.Path] = Quantity.From(value, setting.Unit) });
+
+                Assert.True(Of(edited, null) == got, $"{setting.Path} = {value}\nedited {Of(edited, null)}\nvaried {got}");
+                Assert.NotEqual(Of(document, null), got);
+            }
+        }
+    }
+
+    private static string Of(ModelDocument document, IReadOnlyDictionary<string, Quantity>? overrides)
+    {
+        var read = ModelValidator.Validate(document, overrides, null);
+
+        // A model the edit makes impossible is refused both ways, in the same words.
+        return read.Model is not { } m
+            ? string.Join("; ", read.Errors.Select(e => e.Path + " " + e.Constraint))
+            : string.Create(CultureInfo.InvariantCulture, $"{m.MassSi:R} {m.ChargeSi:R} {m.SourcePosition} {m.SourceDirection} {m.AccelerationPotentialSi:R} {m.DetectorPoint} {m.DetectorRadiusSi:R} {m.MaximumFlightTimeSi:R} {m.Gas} {m.Cloud} {string.Join(", ", m.Species)} {m.Fields.Count}");
+    }
+
+    /// <summary>
+    /// A flight takes as long as the root of the mass, which is arithmetic; the model is not touched, and the study
+    /// written makes the same scan again.
+    /// </summary>
+    [Fact]
+    public void AScanOverTheMassGoesAsItsRoot()
+    {
+        var model = Model();
+        var before = File.ReadAllText(model);
+        string[] line = ["scan", model, "--parameter", "ion/massToCharge", "--from", "125", "--to", "2000", "--points", "4", "--figure", "flightTime"];
+
+        Assert.Equal(0, Program.Main(line));
+
+        var scan = Stored<ScanOutcome>("reflectron-ion-massToCharge-flightTime.scan.json");
+        Assert.Equal(("ion/massToCharge", "Da"), (scan.Parameter, scan.Unit));
+        Assert.All(scan.Points, p => Assert.Equal(scan.Nominal!.Value * Math.Sqrt(p.Value / 500.0), p.FigureOfMerit!.Value, 1e-8));
+        Assert.Equal(before, File.ReadAllText(model));
+        Assert.Equal(0, Program.Main(["verify", _root]));
+
+        var stored = Path.Combine(_root, "results", "reflectron-ion-massToCharge-flightTime.scan.json");
+        var first = File.ReadAllText(stored);
+        File.Delete(stored);
+
+        var study = Path.Combine(_root, "studies", "reflectron-ion-massToCharge-flightTime.json");
+        Assert.Equal(0, Program.Main(["scan", study]));
+        Assert.Equal(first, File.ReadAllText(stored));
+
+        // The cost is asked of the same model the scan flies.
+        Assert.Equal(4, EstimateCommand.ForStudy(study, calibrate: false).Study!.Evaluations);
+
+        var plot = PlotCommand.Read(stored);
+        Assert.Equal(("m/z", "Da", "flightTime against m/z"), (plot.X.Label, plot.X.Unit, plot.Title));
+
+        // With the slash an error's path starts with, it is the same setting and the same study.
+        Assert.Equal(0, Program.Main([.. line.Select(a => a == "ion/massToCharge" ? "/ion/massToCharge" : a)]));
+        Assert.Single(Directory.GetFiles(Path.Combine(_root, "studies"), "*mass*"));
+    }
+
+    /// <summary>The other three studies take one too, by itself and with a parameter.</summary>
+    [Fact]
+    public void EveryStudyTakesASetting()
+    {
+        var model = Model();
+
+        // Twice the time is four times the mass.
+        Assert.Equal(0, Program.Main(["boundary", model, "--parameter", "ion/massToCharge", "--from", "600", "--to", "4000", "--figure", "flightTime", "--threshold", "20.361011436"]));
+        var edge = Stored<BoundaryOutcome>("reflectron-edge-ion-massToCharge-flightTime.boundary.json");
+        Assert.InRange(2000.0, edge.Boundary!.Uncertainty.Lower - 0.01, edge.Boundary.Uncertainty.Upper + 0.01);
+
+        Assert.Equal(0, Program.Main(["optimize", model, "--parameter", "ion/massToCharge", "--from", "300", "--to", "4000", "--figure", "flightTime", "--target", "20.361011436"]));
+        var best = Stored<OptimizeOutcome>("reflectron-best-ion-massToCharge-flightTime.optimize.json");
+        Assert.Equal(2000.0, best.Best["ion/massToCharge"].Value, 1.0);
+        Assert.Equal("Da", best.Best["ion/massToCharge"].Unit);
+
+        var both = StudyCommand.Optimize(
+            model,
+            new OptimizeRequest("turningDepth", 45.0, 75.0, "flightTime") { Target = 20.0, Also = [new SearchedParameter("ion/massToCharge", 300.0, 4000.0)] },
+            new ProjectLayout(_root));
+        Assert.Equal(["ion/massToCharge", "turningDepth"], both.Best.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(20.0, both.Objective.Value, 0.01);
+
+        // A half-percent of the mass either way is a quarter percent of the time.
+        var sweep = StudyCommand.Sweep(
+            model, new SweepRequest([new ParameterTolerance("ion/massToCharge", 2.5)], "flightTime", 20), new ProjectLayout(_root));
+        Assert.Equal(20, sweep.Succeeded);
+        Assert.Equal(sweep.Nominal * 0.0025, Assert.Single(sweep.Sensitivity).Swing, 1e-3);
+    }
+
+    /// <summary>What is not a value along a range is refused before anything is written, with what can be varied.</summary>
+    /// <param name="setting">What was asked for.</param>
+    /// <param name="why">What the refusal says.</param>
+    [Theory]
+    [InlineData("ion/chargeNumber", "is not a value along a range")]
+    [InlineData("source/cloud/temperature", "or the model does not give it")]
+    [InlineData("source/accelerationPotential", "worked out as 'acceleration'")]
+    [InlineData("ion/weight", "has no parameter or setting 'ion/weight'")]
+    [InlineData("weight", "has no parameter or setting 'weight'")]
+    public void WhatCannotBeVariedIsRefused(string setting, string why)
+    {
+        var model = Model();
+        var refused = Assert.Throws<EinzelException>(
+            () => StudyCommand.Scan(model, new ScanRequest(setting, 1.0, 2.0, "flightTime", 3), new ProjectLayout(_root)));
+
+        Assert.Contains(why, refused.Error.Constraint, StringComparison.Ordinal);
+        Assert.Contains("turningDepth, capPotential, acceleration, ion/massToCharge, source/position/x", refused.Error.Suggestion, StringComparison.Ordinal);
+        Assert.DoesNotContain("chargeNumber", refused.Error.Suggestion, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFiles(Path.Combine(_root, "studies"), "*.json"));
+
+        // In a study somebody wrote, too.
+        var study = Path.Combine(_root, "studies", "by-hand.json");
+        File.WriteAllText(study, $$"""
+            { "schemaVersion": "0.1", "model": "../models/reflectron.json", "figureOfMerit": "flightTime",
+              "scan": { "parameter": "{{setting}}", "from": 1, "to": 2, "points": 3, "unit": "Da" } }
+            """);
+        Assert.NotEqual(0, Program.Main(["scan", study]));
+    }
+
+    /// <summary>A setting has a name a person would use, from its place alone; a parameter's is its own.</summary>
+    [Fact]
+    public void ASettingIsLabeledFromItsName()
+    {
+        Assert.Equal("m/z", ModelSettings.LabelOf("ion/massToCharge"));
+        Assert.Equal("m/z of ion 2", ModelSettings.LabelOf("species/1/massToCharge"));
+        Assert.Equal("gas pressure", ModelSettings.LabelOf("transport/gas/pressure"));
+        Assert.Equal("collision cross section", ModelSettings.LabelOf("transport/gas/crossSection"));
+        Assert.Equal("boreRadius", ModelSettings.LabelOf("boreRadius"));
+        Assert.Equal("ext/other", ModelSettings.LabelOf("ext/other"));
+
+        // Every one of every template has one.
+        foreach (var name in DeviceTemplates.Names())
+        {
+            Assert.All(
+                ModelSettings.Of(ModelJson.Parse(DeviceTemplates.Read(name)), null),
+                s => Assert.True(s.Path != ModelSettings.LabelOf(s.Path), s.Path));
+        }
+    }
+}

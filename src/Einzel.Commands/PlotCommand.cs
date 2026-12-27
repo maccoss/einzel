@@ -676,8 +676,8 @@ public static class PlotCommand
         {
             Of = Scan,
             Available = [Scan],
-            Title = $"{scan.FigureOfMerit.Name} against {scan.Parameter}",
-            X = new PlotAxis(scan.Parameter, scan.Unit, scan.Spacing.StartsWith("log", StringComparison.OrdinalIgnoreCase))
+            Title = $"{scan.FigureOfMerit.Name} against {ModelSettings.LabelOf(scan.Parameter)}",
+            X = new PlotAxis(ModelSettings.LabelOf(scan.Parameter), scan.Unit, scan.Spacing.StartsWith("log", StringComparison.OrdinalIgnoreCase))
             {
                 Reaches = [.. new[] { scan.From, scan.To }.OfType<double>()],
             },
@@ -776,7 +776,7 @@ public static class PlotCommand
         }
 
         var found = search.Tried.Count(t => t.FigureOfMerit is not null);
-        var names = string.Join(" and ", search.Ranges.Keys);
+        var names = string.Join(" and ", search.Ranges.Keys.Select(ModelSettings.LabelOf));
 
         return new PlotOutcome
         {
@@ -858,7 +858,7 @@ public static class PlotCommand
 
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"edge: {edge.Parameter} {at.Value:G6}{Of(edge.Unit)}, between {at.Uncertainty.Lower:G6} and {at.Uncertainty.Upper:G6}, where {edge.FigureOfMerit.Name} crosses {edge.Threshold:G6}{Of(edge.FigureOfMerit.Unit)}");
+            $"edge: {ModelSettings.LabelOf(edge.Parameter)} {at.Value:G6}{Of(edge.Unit)}, between {at.Uncertainty.Lower:G6} and {at.Uncertainty.Upper:G6}, where {edge.FigureOfMerit.Name} crosses {edge.Threshold:G6}{Of(edge.FigureOfMerit.Unit)}");
     }
 
     // The next smaller units, for a spread too small to be read in the figure's own.
@@ -968,8 +968,8 @@ public static class PlotCommand
         var unit = Of(sweep.FigureOfMerit.Unit);
 
         return [.. sweep.Sensitivity.Select(c => c is { Low: { } low, High: { } high }
-            ? string.Create(CultureInfo.InvariantCulture, $"{c.Parameter} alone changes it by {By(low - sweep.Nominal)}{unit} at its least and {By(high - sweep.Nominal)}{unit} at its most")
-            : $"{c.Parameter} alone leaves nothing to read at one end of its tolerance")];
+            ? string.Create(CultureInfo.InvariantCulture, $"{ModelSettings.LabelOf(c.Parameter)} alone changes it by {By(low - sweep.Nominal)}{unit} at its least and {By(high - sweep.Nominal)}{unit} at its most")
+            : $"{ModelSettings.LabelOf(c.Parameter)} alone leaves nothing to read at one end of its tolerance")];
     }
 
     // A change, with its sign: what is left of figures that all start with the same digits.
@@ -996,7 +996,7 @@ public static class PlotCommand
 
         static string Unit(string unit) => unit == "1" ? string.Empty : " " + unit;
 
-        var name = string.Join(", ", search.Best.Keys);
+        var name = string.Join(", ", search.Best.Keys.Select(ModelSettings.LabelOf));
 
         if (!FoundOne(search))
         {
@@ -1006,7 +1006,7 @@ public static class PlotCommand
 
         static string Said(KeyValuePair<string, MeasuredJson> best) => string.Create(
             CultureInfo.InvariantCulture,
-            $"{best.Key} {best.Value.Value:G6} +/- {0.5 * (best.Value.Uncertainty.Upper - best.Value.Uncertainty.Lower):G2}{Unit(best.Value.Unit)}");
+            $"{ModelSettings.LabelOf(best.Key)} {best.Value.Value:G6} +/- {0.5 * (best.Value.Uncertainty.Upper - best.Value.Uncertainty.Lower):G2}{Unit(best.Value.Unit)}");
 
         return string.Create(
             CultureInfo.InvariantCulture,

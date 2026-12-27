@@ -676,7 +676,7 @@ public static partial class StudyCommand
         var figure = Figure(Required(study.FigureOfMerit));
         var channels = StudyBinding.Channels(study);
         var modelText = File.ReadAllText(modelPath);
-        var document = ModelJson.Parse(modelText);
+        var document = StudyBinding.Of(study, ModelJson.Parse(modelText));
 
         var planned = new SweepOutcome
         {
@@ -896,19 +896,34 @@ public static partial class StudyCommand
 
         var figure = Figure(Required(figureOfMerit));
 
-        var parameter = outline.Parameters.FirstOrDefault(p => p.Name == name)
+        var varied = Varied(outline).ToList();
+
+        // Read with the slash an error's path starts with or without it, and written without, as it is listed.
+        var parameter = varied.FirstOrDefault(p => p.Name == (ModelSettings.Is(name) ? ModelSettings.Named(name) : name))
+            ?? outline.Parameters.FirstOrDefault(p => p.Name == name)
             ?? throw new EinzelException(new EinzelError
             {
                 Code = ErrorCodes.SchemaInvalid,
                 Path = at,
-                Constraint = $"the model declares no parameter '{name}'",
-                Suggestion = "it can be varied over " + string.Join(", ", outline.Parameters.Where(p => p.Editable).Select(p => p.Name)),
+                Constraint = outline.Settings.FirstOrDefault(s => s.Path == ModelSettings.Named(name)) is not { } setting
+                    ? $"the model has no parameter or setting '{name}'"
+                    : setting.Expression is { } formula
+                        ? $"'{name}' is worked out as '{formula}', so its value is the formula's"
+                        : $"'{name}' is not a value along a range, or the model does not give it",
+                Suggestion = "it can be varied over " + string.Join(", ", varied.Select(p => p.Name)),
             });
 
-        var validation = ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(model)), null, Path.GetDirectoryName(model));
+        // Every setting and not only this one, because a search over several is bound to one of these.
+        var validation = ModelValidator.Validate(
+            ModelSettings.Varying(ModelJson.Parse(File.ReadAllText(model)), varied.Select(p => p.Name)), null, Path.GetDirectoryName(model));
 
         return (model, figure, parameter, validation.Model!.Parameters);
     }
+
+    /// <summary>What a study of a model can vary: its free parameters, and then the settings outside them.</summary>
+    private static IEnumerable<ParameterOutline> Varied(OutlineOutcome outline) =>
+        outline.Parameters.Where(p => p is { Editable: true, Value: not null }).Concat(outline.Settings.Where(s => s.Variable).Select(
+            s => new ParameterOutline(s.Path, s.Value, null, s.Unit, s.ResolvedSi, s.Minimum, null, s.Description, true)));
 
     /// <summary>Describes a search for the best value of one parameter, and runs it.</summary>
     /// <param name="modelPath">The model.</param>
@@ -1052,7 +1067,7 @@ public static partial class StudyCommand
         var model = ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(full)), null, Path.GetDirectoryName(full)).Model!;
 
         return new ScanChoices(
-            [.. outline.Parameters.Where(p => p is { Editable: true, Value: not null }).Select(Offered)],
+            [.. Varied(outline).Select(Offered)],
             FiguresOfMerit.All,
             model.Modes.Contains("diffusion") ? "transitTime" : model.Cloud.IsCloud ? "transmission" : "flightTime");
     }
@@ -1306,7 +1321,7 @@ public static partial class StudyCommand
         var figure = Figure(Required(study.FigureOfMerit));
         var axis = StudyBinding.Axis(study);
         var modelText = File.ReadAllText(modelPath);
-        var document = ModelJson.Parse(modelText);
+        var document = StudyBinding.Of(study, ModelJson.Parse(modelText));
 
         var unit = study.Scan!.Unit!;
         var planned = Planned(absolute, modelPath, figure, axis, study.Scan);
@@ -1445,7 +1460,7 @@ public static partial class StudyCommand
         var figure = Figure(Required(study.FigureOfMerit));
         var (axis, threshold, sense, resolution, budget) = StudyBinding.Boundary(study);
         var modelText = File.ReadAllText(modelPath);
-        var document = ModelJson.Parse(modelText);
+        var document = StudyBinding.Of(study, ModelJson.Parse(modelText));
 
         var unit = study.Boundary!.Unit!;
         var inside = sense.ToString().ToLowerInvariant();
@@ -1605,7 +1620,7 @@ public static partial class StudyCommand
         var sense = StudyBinding.Sense(study, figure);
         var look = StudyBinding.Look(study);
         var modelText = File.ReadAllText(modelPath);
-        var document = ModelJson.Parse(modelText);
+        var document = StudyBinding.Of(study, ModelJson.Parse(modelText));
 
         var planned = new OptimizeOutcome
         {

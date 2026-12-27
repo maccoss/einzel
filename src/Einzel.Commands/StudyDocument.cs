@@ -241,6 +241,14 @@ public sealed record BoundaryDocument
 /// <summary>Turns a study document into the objects the sweep drivers take.</summary>
 public static class StudyBinding
 {
+    /// <summary>The model as a study varies it: with a parameter for each setting it names that the model gives outside its parameters.</summary>
+    /// <param name="study">The study.</param>
+    /// <param name="document">The model it is of.</param>
+    /// <returns>The same instrument, and the same document where the study varies parameters alone.</returns>
+    /// <exception cref="EinzelException">The study names a setting the model does not have, or one that is not a value along a range.</exception>
+    internal static ModelDocument Of(StudyDocument study, ModelDocument document) => ModelSettings.Varying(document,
+        [study.Scan?.Parameter, study.Boundary?.Parameter, .. (study.Channels ?? []).Select(c => c?.Parameter), .. (study.Variables ?? []).Select(v => v?.Parameter)]);
+
     /// <summary>The perturbation channels a tolerance sweep runs.</summary>
     /// <param name="study">The study.</param>
     /// <returns>The channels.</returns>

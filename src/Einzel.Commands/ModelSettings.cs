@@ -40,7 +40,12 @@ public sealed record SettingOutline(
     bool Whole,
     bool Declared,
     bool Editable,
-    string Description);
+    string Description)
+{
+    /// <summary>Whether a study can vary it: a value with a unit, or a place along one axis, that no formula gives.</summary>
+    /// <remarks>How many ions fly, how many charges one carries and a choice of words are not steps along a range.</remarks>
+    public bool Variable { get; init; }
+}
 
 /// <summary>The values a model gives outside its parameter surface, listed and set by name.</summary>
 /// <remarks>
@@ -529,7 +534,145 @@ public static class ModelSettings
             d.Kind == Kind.Whole,
             node is not null,
             formula is null,
-            d.Description);
+            d.Description)
+        {
+            // One left out can be varied from what a run takes for it, where the block it belongs in is there. A block
+            // made to hold it would change the model: a cloud, where there was one ion.
+            Variable = d.Kind is Kind.Quantity or Kind.Component && formula is null && (value ?? d.Default) is not null
+                && (node is not null || Find(root, d.Path[..d.Path.LastIndexOf('/')]) is not null),
+        };
+    }
+
+    /// <summary>What a setting is called, from its name alone.</summary>
+    /// <param name="name">The name, such as <c>ion/massToCharge</c>, or a parameter's, which is returned as it is.</param>
+    /// <returns>Its label, such as <c>m/z</c>.</returns>
+    /// <remarks>From the name and not from the model, for a stored result whose model may have changed since.</remarks>
+    public static string LabelOf(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        if (!Is(name))
+        {
+            return name;
+        }
+
+        var steps = Named(name).Split('/');
+
+        return steps is ["species", var which, _] && int.TryParse(which, NumberStyles.None, CultureInfo.InvariantCulture, out var i)
+            ? Ion("/species/" + which, string.Create(CultureInfo.InvariantCulture, $" of ion {i + 1}"))
+                .FirstOrDefault(d => d.Path == Pointer(name))?.Label ?? name
+            : Labels.Value.GetValueOrDefault(Pointer(name), name);
+    }
+
+    // Of a model with every block there is.
+    private static readonly Lazy<Dictionary<string, string>> Labels = new(() => Definitions(ModelJson.Parse(
+        """
+        {"source": {}, "detector": {"planePoint": {"value": [0, 0, 0], "unit": "mm"}},
+         "transport": {"gas": {"model": "langevin", "crossSection": {"value": 1, "unit": "Å^2"}}}}
+        """)).ToDictionary(d => d.Path, d => d.Label, StringComparer.Ordinal));
+
+    /// <summary>The model with these of its settings as parameters, which is what a study varies.</summary>
+    /// <param name="document">The model.</param>
+    /// <param name="names">What the study varies. One with no slash in it is a parameter already.</param>
+    /// <returns>The same instrument, with a parameter named by each setting and that setting given by it.</returns>
+    /// <exception cref="EinzelException">There is no such setting, or it is not one a study can vary.</exception>
+    /// <remarks>
+    /// So a sweep, a scan, a search and a boundary each work as they do, and none of them knows a second way to change a
+    /// model: bounds, units, overrides and what is reported are a parameter's. The file is not touched.
+    /// </remarks>
+    internal static ModelDocument Varying(ModelDocument document, IEnumerable<string?> names)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        List<string> asked = [.. names.OfType<string>().Where(Is).Where(n => document.Parameters?.ContainsKey(n) != true).Distinct(StringComparer.Ordinal)];
+
+        if (asked.Count == 0)
+        {
+            return document;
+        }
+
+        var root = Node(document);
+        var definitions = Definitions(document).ToDictionary(d => d.Path, StringComparer.Ordinal);
+
+        if (root["parameters"] is not JsonObject parameters)
+        {
+            root["parameters"] = parameters = [];
+        }
+
+        // The settings as the model gives them, read before any of them is changed.
+        var given = asked.ToDictionary(n => n, n => definitions.TryGetValue(Pointer(n), out var d) ? (d, Read(root, d, resolved: null)) : default, StringComparer.Ordinal);
+
+        foreach (var name in asked)
+        {
+            var (definition, now) = given[name];
+
+            if (definition is null || !now.Variable)
+            {
+                throw Refused(
+                    Pointer(name),
+                    definition is null ? "the model has no setting of this name"
+                        : now.Expression is { } formula ? $"the model works this out as '{formula}', so its value is the formula's"
+                        : "this is not a value along a range, or the model does not give it",
+                    now?.Expression is { } from
+                        ? "vary one of the parameters in it: " + string.Join(", ", ExpressionEvaluator.References(from))
+                        : "it can be varied over " + string.Join(", ", (document.Parameters ?? new Dictionary<string, ParameterDocument>())
+                            .Where(p => p.Value.Expression is null).Select(p => p.Key)
+                            .Concat(definitions.Values.Select(d => Read(root, d, resolved: null)).Where(s => s.Variable).Select(s => s.Path))));
+            }
+
+            if (definition.Kind == Kind.Component)
+            {
+                Loosen(root, parameters, definition.Path[..^2]);
+                ((JsonArray)((JsonObject)Find(root, definition.Path[..^2])!)["expression"]!)[Array.IndexOf(Axes, definition.Path[^1..])] = name;
+            }
+            else
+            {
+                Put(root, definition.Path, new JsonObject { ["expression"] = name });
+            }
+
+            Declare(parameters, name, now.Value!.Value, now.Unit, definition);
+        }
+
+        return ModelJson.Parse(root.ToJsonString());
+    }
+
+    // A place given as three numbers, as three formulas: each number a parameter of its own.
+    private static void Loosen(JsonObject root, JsonObject parameters, string path)
+    {
+        if (Find(root, path) is not JsonObject { } place || place["expression"] is not null)
+        {
+            return;
+        }
+
+        var unit = (string?)place["unit"] ?? "mm";
+        var formulas = new JsonArray();
+
+        for (var axis = 0; axis < Axes.Length; axis++)
+        {
+            var name = Named(path) + "/" + Axes[axis];
+
+            formulas.Add(name);
+            Declare(parameters, name, (double?)place["value"]?[axis] ?? 0.0, unit, null);
+        }
+
+        Put(root, path, new JsonObject { ["expression"] = formulas });
+    }
+
+    private static void Declare(JsonObject parameters, string name, double value, string unit, Definition? definition)
+    {
+        var declared = new JsonObject { ["value"] = value, ["unit"] = unit };
+
+        if (definition is not null)
+        {
+            declared["description"] = definition.Description;
+        }
+
+        if (definition?.Minimum is { } least)
+        {
+            declared["minimum"] = least;
+        }
+
+        parameters[name] = declared;
     }
 
     /// <summary>Moves a place along one axis, keeping the formulas of the others.</summary>
