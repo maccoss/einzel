@@ -2036,6 +2036,22 @@ end of the status line - which is what a script branches on and not what a perso
 - `WarningNote` decides the order and `WarningWords`, in the command layer, has the words, because `einzel
   report` writes them on its page too. A test holds the table to every warning code there is, both ways.
 
+### What the pointer is on
+
+The foot of the window, at the right, follows the pointer: `x 12.50, y 3.00, z 0.00 mm · -25 V, 2 V/mm`, or
+`rodYPlus: 0 V DC, -500 V amplitude at 1 MHz` over metal. Reading a voltage somewhere took `einzel probe` before,
+with coordinates worked out by hand.
+
+- **A place on the screen is a line through the instrument**, so something drawn has to say which point of it is
+  meant: the metal pointed at, the plane the instrument is cut on, or - with neither - the plane z = 0, which the
+  lines of equal potential are drawn on. Seen within six degrees of edge on, that plane does not say where along
+  it the pointer is, and there is no reading. Nor is there one beside everything that is solved.
+- **The numbers are `einzel probe --at-mm`'s for that point**, from the field the picture was drawn from, so nothing
+  is solved: 3 ms a reading on the ion funnel. A field that varies in time is read as it starts, and says so.
+- **Digits follow the zoom.** One more is written for every tenfold, since a place cannot be told from its
+  neighbor more finely than the picture shows.
+- `ViewportReading`, in the command layer, decides all of it; the window has one text to put it in.
+
 ### Four studies on the Scan tab
 
 The box at the top says what to do, and only that study's boxes are under it. One button, **Start**, runs it.

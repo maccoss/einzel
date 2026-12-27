@@ -252,7 +252,13 @@
     </Border>
 
     <Border DockPanel.Dock="Bottom" Background="#1B1B1B" Padding="10,6">
-      <TextBlock x:Name="Status" FontSize="12" Foreground="#B8B8B8" TextWrapping="Wrap" />
+      <DockPanel>
+        <!-- What the pointer is on in the picture. -->
+        <TextBlock x:Name="Pointer" DockPanel.Dock="Right" FontSize="12" Foreground="#E4E4E4" Margin="16,0,0,0"
+                   VerticalAlignment="Top" IsVisible="False"
+                   ToolTip.Tip="Where the pointer is on the instrument, with the electrode there or the potential and field strength. Without a cut it reads the plane z = 0." />
+        <TextBlock x:Name="Status" FontSize="12" Foreground="#B8B8B8" TextWrapping="Wrap" />
+      </DockPanel>
     </Border>
 
     <!--
