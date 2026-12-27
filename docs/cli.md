@@ -152,6 +152,10 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel ion add <model.json> --mz <Da> [--charge <n>] [--name <name>]` | Another kind of ion, otherwise like the last there is (see "Several kinds of ion") |
 | `einzel ion rename <model.json> --ion <ion> --name <name>` | What its results are reported by |
 | `einzel ion remove <model.json> --ion <ion>` | Take one out |
+| `einzel parameter add <model.json> --name <name> --unit <unit> --value <v>` | A parameter of the model's own, or with `--formula` one worked out from others (see "Working a parameter out from others") |
+| `einzel parameter tie <model.json> --name <name> --formula <formula>` | Have one worked out from others |
+| `einzel parameter free <model.json> --name <name> [--value <v>]` | Have one hold a number again: what its formula comes to, or the one given |
+| `einzel parameter remove <model.json> --name <name>` | Take out one nothing uses |
 | `einzel gas flow <model.json> --file <flow.vti>` | Read the gas's velocity from a flow calculation's file (see "A gas from a flow calculation") |
 | `einzel gas pressure <model.json> --file <pressure.vti> --unit <unit>` | Read its pressure from one |
 | `einzel gas flow\|pressure <model.json> --remove` | Have it be the same everywhere again |
@@ -250,6 +254,25 @@ einzel ion remove lens.json --ion dimer
   the gas's cross section, and is a copy only where the gas has none, which the command says.
 - **An ion is named by its name, or by its number from 1.** `ion 1` is what the one there was is called.
 - One that would leave a valid model invalid is refused with the reason, and the file is as it was.
+
+### Working a parameter out from others
+
+A model's parameter holds a number or a formula over its others (`docs/model-format.md`). `einzel outline --set` gives one another number, and
+`einzel parameter` changes which of the two it holds.
+
+```bash
+einzel parameter tie lens.json --name gap --formula "boreRadius / 2"
+einzel parameter add lens.json --name tubeOffset --unit mm --value 3 --about "How far the gap is over half the bore"
+einzel parameter tie lens.json --name gap --formula "boreRadius / 2 + tubeOffset"
+einzel parameter free lens.json --name gap
+einzel parameter remove lens.json --name tubeOffset
+```
+
+- **A number in a formula has no unit**, so `boreRadius + 3` is refused: a length and a plain number do not add. The refusal says to add a parameter that
+  holds the 3 mm.
+- A parameter keeps its unit, its bounds and its description whichever it holds. Freed without `--value` it stays where it was, to twelve digits.
+- **One in use is not removed**, and the refusal names what uses it. `used` in `einzel outline --json` says it of each.
+- One that would leave a valid model invalid, such as two worked out from each other, is refused with the reason, and the file is as it was.
 
 ### A gas from a flow calculation
 

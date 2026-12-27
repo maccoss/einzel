@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 using Einzel.Commands;
 using Einzel.Core.Errors;
@@ -476,6 +477,8 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
 
         if (text.StartsWith('='))
         {
+            text = InNames(text);
+
             return Do(
                 path => ParameterCommand.Add(path, name, of, value: null, formula: text),
                 path => $"einzel parameter add {path} --name {name} --unit \"{of}\" --formula {Formula(text)}",
@@ -506,6 +509,8 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
     {
         if (typed.StartsWith('='))
         {
+            typed = InNames(typed);
+
             if (!Do(
                 path => ParameterCommand.Tie(path, row.Name, typed),
                 path => $"einzel parameter tie {path} --name {row.Name} --formula {Formula(typed)}",
@@ -525,6 +530,12 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
             path => string.Create(CultureInfo.InvariantCulture, $"einzel parameter free {path} --name {row.Name} --value {value:R}"),
             $"{row.Label} is set by hand, and no longer worked out.");
     }
+
+    // The list says "bore radius" and a formula says boreRadius; somebody reading the one types it in the other.
+    private string InNames(string formula) => Parameters
+        .Where(p => p.Declared && p.Label.Contains(' ', StringComparison.Ordinal))
+        .OrderByDescending(p => p.Label.Length)
+        .Aggregate(formula, (text, p) => Regex.Replace(text, $@"\b{Regex.Escape(p.Label)}\b", p.Name, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
 
     private static string Formula(string typed) => $"\"{typed.TrimStart('=').Trim()}\"";
 

@@ -255,6 +255,20 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.DoesNotContain(tree.Parameters, p => p.Name is "mirrorGap" or "twice");
     }
 
+    /// <summary>A formula takes a setting's name as the list has it, the longer of two that begin alike first.</summary>
+    [Fact]
+    public void AFormulaMayUseTheWordsOfTheList()
+    {
+        var (_, tree) = Open();
+
+        Assert.Equal("turning depth", Row(tree, "turningDepth").Label);
+        Assert.True(tree.Add("turning depth margin", "2", "mm"));
+        Assert.True(tree.Add("whole", "= Turning depth * 2 + turning depth margin", "mm"));
+        Assert.Equal("= turningDepth * 2 + turningDepthMargin", Row(tree, "whole").InBox);
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "whole"), "= turning depth"));
+        Assert.EndsWith("--formula \"turningDepth\"", tree.Commands[^1], StringComparison.Ordinal);
+    }
+
     /// <summary>What a box takes besides a number is said with a setting of the model's own, in the same unit.</summary>
     [Fact]
     public void TheHintNamesASettingThatWouldFit()
