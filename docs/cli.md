@@ -178,6 +178,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel optimize <model.json> --parameter <name> --from <a> --to <b> --figure <figure>` | Find the best value of one parameter with no study file to write first, as `scan` does: it looks over the whole range, then closes in on the best of what it saw. `--sense minimize\|maximize` where the figure's own is not what is wanted, or `--target <value>` for the parameter that brings the figure to a value, in its own unit; `--look` (15) places first and `--tries` (60) in all. `--also <name>=<a>:<b>` varies another parameter with it, as often as wanted, each adding 60 tries |
 | `einzel preview <model.json>` | A fast, deliberately inexact look, marked as such (GRD-5). Refused for a model that computes a density, which has no flight time to preview |
 | `einzel test [dir]` | Run the project's tests |
+| `einzel expect <model>` | Write a test of what a figure of a model should be, change it, or take it away |
 | `einzel verify [dir]` | Are the stored results still the answer? (GRD-10) |
 | `einzel report [dir]` | An account of what has been run, as one self-contained page (Amendment 43) |
 | `einzel compare <model.json> [--ions N]` | Run both transport modes on the same model and report where they disagree (REG-3) |
@@ -441,6 +442,24 @@ is worse than a red one. And an expectation in the wrong dimension is a refusal:
 a flight time expected in millimeters is not a wrong answer, it is a wrong
 question, and reporting it as a failed assertion would send someone looking at the
 physics.
+
+#### Writing one from a figure
+
+```
+einzel expect models/lens.json --figure axisCrossing --value 129 --tolerance 0.02 --about "f = 81 mm, from the drawing"
+einzel expect models/lens.json --figure axisCrossing
+einzel expect models/lens.json --figure axisCrossing --remove
+```
+
+`einzel expect` writes `tests/<model>-<figure>.json`, one file a figure, and says at once whether the model gives it. In the window it is **Make it a test** beside
+the figure in Results.
+
+- **`--value` is what it should be**, in the figure's unit or in `--unit`. One the model does not give is written all the same, since a test may come before the design that meets it.
+- **Left out, it is what the model gives now.** Such a test says when the answer changes and not that it is right, and its description says that of itself. `--about` says where a value comes from.
+- **`--tolerance` is a fraction of the value**, 0.01 where nobody says. For a figure that should be nothing, such as an energy drift, give `--value 0`: a fraction of
+  nothing is nothing, so the tolerance is then the difference itself, in the figure's unit. A hundredth of a number that is only rounding fails on the next change of anything.
+- **Given again it changes the test there is**, and what is not said stays, down to a name or an ion count edited by hand. A file of that name that is something else
+  is never written over or removed.
 
 ### Every verb is in the help, and that is checked
 

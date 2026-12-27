@@ -382,6 +382,7 @@ public sealed partial class MainWindow : Window, IDisposable
         WireSettings();
         WireIonKinds();
         WireNewSetting();
+        WireExpected();
         WireGasFiles();
 
         var groups = this.FindControl<ListBox>("SettingGroups")!;

@@ -2136,6 +2136,18 @@ each, how far apart they are, and whether the number of ions flown explains it. 
 sentences are the command layer's (`EstimateCommand.Say`, `ModeComparison.Say`), so the window decides nothing about what agreement is. `CompareTabTests`
 holds them, and both were used in a live window on the drift tube and the TIMS analyzer, whose comparison stopped in 0.4 s.
 
+### A figure is made a test where it is read
+
+**Make it a test**, beside each figure in Results, asks what the figure should be and within how many percent, and starts with what it is. **Keep test** writes the project a
+test of it, which **Run tests** on the Project tab runs with the others. From then on the figure says beside itself whether it is as tested, each time it is worked out.
+
+- Left as it stands, the value kept is the one measured, to every digit, and not the six on show.
+- A value of 0 is held to the difference itself and not to a percentage, there being nothing to take one of.
+- A test written by hand is run on the Project tab and is not shown here, and nothing here writes over it.
+- **A figure this view does not report has no button**, such as where the beam crosses the axis. `einzel expect` takes any of them.
+
+Whether what is shown is as tested is asked of `ExpectCommand`, which asks as `einzel test` does. The first version said "tested: should be 9 us" in green beside a figure of 8.39.
+
 ### Four studies on the Scan tab
 
 The box at the top says what to do, and only that study's boxes are under it. One button, **Start**, runs it.
@@ -2178,6 +2190,7 @@ Everything the command line does with a finished model, the window does too:
 | Save the field for ParaView, or the electrodes as OBJ | **Save...** | `einzel export --composite`, `--mesh` |
 | Open another model of the project | **Open** on its row, Project tab | `einzel validate` |
 | Run the project's tests | Project tab | `einzel test` |
+| Say what a figure should be | Results, **Make it a test** beside it | `einzel expect` |
 | Ask which stored results still stand | Project tab | `einzel verify` |
 | Write a page of what was run, and open it | Project tab | `einzel report` |
 | Ask whether this computer has what Einzel uses, and whether its graphics card can be used | **Check this computer**, Project tab | `einzel doctor --check-card` |

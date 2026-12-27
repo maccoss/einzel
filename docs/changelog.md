@@ -10921,3 +10921,13 @@ Two findings from Stage 1 that bear on the spec:
   to add a setting that holds the 3 mm. The engine's refusal of an unknown name listed the parameters it had resolved by then, some of them, as "declared parameters are"; the command lists them all.
 
   The list says "bore radius" and a formula says `boreRadius`. A formula typed in the window takes either.
+
+- **A project's test is written from a figure.** `einzel expect`, and **Make it a test** beside a figure in Results. PRJ-7's assertions could be run from the window, and a project without any was told
+  "this project has no tests", with no way there to write one.
+
+  **Left without a value it keeps what the model gives, and the file says so of itself**: such a test says when an answer changes and not that it is right, which is the difference between
+  this and the corpus, whose every expectation is arithmetic. A value the model does not give is kept too, since a test may come before the design that meets it.
+
+  **One file a figure.** A test written by hand may hold several expectations and comments, so none is ever rewritten; one of the name that is something else is left and said to be there.
+
+  The first look at it in the window had "tested: should be 9 us" in green beside 8.39 us. The words were true and the color was not, and no test asked about the color.

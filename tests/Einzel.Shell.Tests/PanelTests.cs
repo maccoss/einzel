@@ -76,6 +76,113 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(session.Actions, a => a.Command == $"einzel run {session.Journal.ModelPath}");
     }
 
+    /// <summary>A figure is made a test where it is read, changed there, and taken away there.</summary>
+    [Fact]
+    public async Task AFigureIsMadeATestWhereItIsRead()
+    {
+        var session = Open("single-stage-reflectron");
+        var results = new ResultsViewModel(session);
+        await results.RefreshAsync(preview: false);
+
+        FigureRow Flight() => Assert.Single(results.Rows.OfType<FigureRow>(), f => f.Name == "flightTime");
+
+        var row = Flight();
+        Assert.False(row.HasTest);
+        Assert.Equal(string.Empty, row.Tested);
+        Assert.Equal("Make it a test: flight time", row.AsksOf);
+        Assert.Equal("1", row.ExpectedWithin);
+
+        // Left as shown it is what the model gives, to every digit, and not the six that are shown.
+        Assert.True(await results.ExpectAsync(row), results.Status);
+        Assert.StartsWith("flight time should be 10.1805 us within 1%", results.Status, StringComparison.Ordinal);
+        Assert.Equal($"einzel expect {session.Journal.ModelPath} --figure flightTime --tolerance 0.01", session.Actions[^1].Command);
+        Assert.NotEqual(10.1805, session.Expected()["flightTime"].Value);
+        Assert.True(row.HasTest);
+        Assert.Equal("as tested: should be 10.1805 us within 1%", row.Tested);
+        Assert.Equal("Change the test", row.Asks);
+        Assert.True(row is { Misses: false, Holds: true });
+
+        row.ExpectedValue = "12";
+        row.ExpectedWithin = "5 %";
+        Assert.True(await results.ExpectAsync(row), results.Status);
+        Assert.Contains("does not hold", results.Status, StringComparison.Ordinal);
+        Assert.EndsWith("--value 12 --tolerance 0.05", session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.False(Assert.Single((await session.TestAsync(null, CancellationToken.None)).Tests, t => t.Path.Contains("-flightTime", StringComparison.Ordinal)).Passed);
+
+        // Read again, it says so still, and its boxes hold what the test does.
+        await results.RefreshAsync(preview: true);
+        row = Flight();
+        Assert.Equal("not as tested: should be 12 us within 5%", row.Tested);
+        Assert.True(row is { Misses: true, Holds: false });
+        Assert.Equal(("12", "5"), (row.ExpectedValue, row.ExpectedWithin));
+
+        // One written in another unit is held to in that unit, and offered in the one on show.
+        row.Take(new ExpectationDocument { FigureOfMerit = "flightTime", Value = 10180.0, Unit = "ns", Tolerance = 0.001 });
+        Assert.True(row.Holds);
+        Assert.Equal("10.18", row.ExpectedValue);
+        Assert.Equal("as tested: should be 10180 ns within 0.1%", row.Tested);
+
+        Assert.True(await results.ForgetAsync(row), results.Status);
+        Assert.Equal("flight time is no longer tested.", results.Status);
+        Assert.False(row.HasTest);
+        Assert.Empty(session.Expected());
+        Assert.False(await results.ForgetAsync(row));
+        Assert.Contains("there is no test", results.Status, StringComparison.Ordinal);
+    }
+
+    /// <summary>What is not a number is said in words, and nothing is written.</summary>
+    /// <param name="value">What it should be.</param>
+    /// <param name="within">How far off.</param>
+    /// <param name="says">What is said.</param>
+    [Theory]
+    [InlineData("ten", "1", "say what flight time should be in us")]
+    [InlineData("", "1", "is not a number")]
+    [InlineData("10", "0", "a percentage above zero")]
+    [InlineData("10", "-1", "a percentage above zero")]
+    [InlineData("10", "some", "a percentage above zero")]
+    public async Task WhatIsNotATestIsSaidInWords(string value, string within, string says)
+    {
+        var session = Open("single-stage-reflectron");
+        var results = new ResultsViewModel(session);
+        await results.RefreshAsync(preview: true);
+
+        var row = Assert.Single(results.Rows.OfType<FigureRow>(), f => f.Name == "flightTime");
+        (row.ExpectedValue, row.ExpectedWithin) = (value, within);
+        var actions = session.Actions.Count;
+
+        Assert.False(await results.ExpectAsync(row));
+        Assert.Contains(says, results.Status, StringComparison.Ordinal);
+        Assert.Equal(actions, session.Actions.Count);
+        Assert.Empty(session.Expected());
+    }
+
+    /// <summary>What is shown is what the test measures, in the same unit, for every figure of a cloud and of one ion.</summary>
+    /// <param name="example">The model.</param>
+    [Theory]
+    [InlineData("single-stage-reflectron")]
+    [InlineData("slit-transmission")]
+    [InlineData("thermal-emittance")]
+    [InlineData("drift-tube-diffusion")]
+    public async Task WhatIsShownIsWhatATestMeasures(string example)
+    {
+        var session = Open(example);
+        var results = new ResultsViewModel(session);
+        await results.RefreshAsync(preview: false);
+
+        var rows = results.Rows.OfType<FigureRow>().ToList();
+        Assert.NotEmpty(rows);
+
+        foreach (var row in rows)
+        {
+            var found = (await session.ExpectAsync(row.Name, null, 0.01)).Found!;
+            output.WriteLine($"{row.Name}: shown {row.Value}, tested {found.Observed} {found.Unit}");
+
+            Assert.Equal(row.UnitShown, found.Unit == "1" ? string.Empty : found.Unit);
+            var shown = double.Parse(row.ExpectedValue, System.Globalization.CultureInfo.InvariantCulture);
+            Assert.InRange(Math.Abs(shown - found.Observed!.Value), 0.0, (1e-2 * Math.Abs(shown)) + 1e-9);
+        }
+    }
+
     /// <summary>A preview in the background is marked as one, and recorded as one.</summary>
     /// <remarks>GRD-5: a preview number that looks like a run number is the failure the tier exists to prevent.</remarks>
     [Fact]

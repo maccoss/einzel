@@ -204,7 +204,7 @@ public static class TestCommand
 
         try
         {
-            test = JsonSerializer.Deserialize<TestDocument>(File.ReadAllText(path), Reading);
+            test = Read(File.ReadAllText(path));
         }
         catch (JsonException failure)
         {
@@ -269,7 +269,11 @@ public static class TestCommand
         };
     }
 
-    private static Assertion Check(CompiledModel model, ExpectationDocument expectation)
+    /// <summary>A test file's text as a document.</summary>
+    internal static TestDocument? Read(string text) => JsonSerializer.Deserialize<TestDocument>(text, Reading);
+
+    /// <summary>Measures one figure and holds it against what is expected of it.</summary>
+    internal static Assertion Check(CompiledModel model, ExpectationDocument expectation)
     {
         var figure = FiguresOfMerit.Describe(
             expectation.FigureOfMerit ?? throw new EinzelException(new EinzelError
@@ -347,12 +351,7 @@ public static class TestCommand
         var scale = 1.0 / Quantity.From(1.0, unit).SiValue;
         var inUnit = value * scale;
 
-        // Relative to the expected value, with an absolute floor so an expectation
-        // of zero is testable at all rather than dividing by it.
-        var denominator = Math.Abs(expectation.Value);
-        var error = denominator > 0.0
-            ? Math.Abs(inUnit - expectation.Value) / denominator
-            : Math.Abs(inUnit);
+        var error = Off(expectation.Value, inUnit);
 
         return new Assertion(
             figure.Name,
@@ -366,6 +365,14 @@ public static class TestCommand
             Warnings = warnings,
         };
     }
+
+    /// <summary>How far a figure is from what is expected of it, as a tolerance is written.</summary>
+    /// <remarks>
+    /// Relative to the expected value, with an absolute floor so an expectation
+    /// of zero is testable at all rather than dividing by it.
+    /// </remarks>
+    internal static double Off(double expected, double observed) =>
+        expected == 0.0 ? Math.Abs(observed) : Math.Abs(observed - expected) / Math.Abs(expected);
 
     private static TestResult Broken(string path, string name, string failure) => new()
     {
