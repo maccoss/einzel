@@ -432,9 +432,11 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         {
             Rows.Add(new IonHeader(ion.Name, "m/z " + ion.MassToChargeDa.ToString("0.####", CultureInfo.InvariantCulture)));
             List(ion.Classes, ion.Name);
+            Record(ion.Recorded);
         }
 
         List(outcome.Classes, ofIon: null);
+        Record(outcome.Recorded);
 
         Warnings.Clear();
 
@@ -460,6 +462,38 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         Expect();
 
         return reported > 0;
+    }
+
+    /// <summary>Lists what was recorded at each plane, a row for each way through it.</summary>
+    private void Record(IReadOnlyList<PlaneRecordJson> planes)
+    {
+        if (planes.Count == 0)
+        {
+            return;
+        }
+
+        Rows.Add(new FigureClassHeader("At the planes ions were recorded at", "the mean, and how widely they are spread"));
+
+        foreach (var plane in planes)
+        {
+            if (plane.AlongNormal is null && plane.AgainstNormal is null)
+            {
+                Rows.Add(new CrossingRow(plane.Name, "No ion crossed it", string.Empty));
+            }
+
+            foreach (var (way, said) in new[] { (plane.AlongNormal, "through it"), (plane.AgainstNormal, "coming back") })
+            {
+                if (way is not null)
+                {
+                    Rows.Add(CrossingRow.Of(plane.Name, said, way));
+                }
+            }
+        }
+
+        if (CrossingRow.Cut(planes[0].TruncatedIons) is { } cut)
+        {
+            Rows.Add(cut);
+        }
     }
 
     /// <summary>Lists one ion's figures: those with a number, by class, and then those without.</summary>
@@ -508,6 +542,48 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
 /// <param name="Why">The reason.</param>
 /// <param name="Which">Their names, in words.</param>
 public sealed record AbsentFigures(string Why, string Which);
+
+/// <summary>What was recorded at a plane, of the ions that crossed it one way.</summary>
+/// <param name="Plane">The plane's name.</param>
+/// <param name="Crossed">How many crossed, and which way.</param>
+/// <param name="Said">When, where and how fast, each with its spread where more than one crossed.</param>
+public sealed record CrossingRow(string Plane, string Crossed, string Said)
+{
+    /// <summary>The row saying that some ions crossed more often than was recorded.</summary>
+    /// <param name="ions">How many did.</param>
+    /// <returns>The row, or null where none did.</returns>
+    public static CrossingRow? Cut(int ions) => ions <= 0 ? null : new CrossingRow(
+        string.Empty,
+        ions == 1
+            ? "1 ion crossed so often that only its first crossings are counted"
+            : string.Create(CultureInfo.InvariantCulture, $"{ions} ions crossed so often that only their first crossings are counted"),
+        string.Empty);
+
+    /// <summary>The row of one way through a plane.</summary>
+    /// <param name="plane">The plane's name.</param>
+    /// <param name="way">Which way, in words that follow a number of ions.</param>
+    /// <param name="at">What was recorded.</param>
+    /// <returns>The row.</returns>
+    public static CrossingRow Of(string plane, string way, PlaneDirectionJson at)
+    {
+        ArgumentNullException.ThrowIfNull(at);
+
+        static string Number(double value) => value.ToString("G6", CultureInfo.InvariantCulture);
+
+        // One crossing has no spread, and that is not a spread of nothing.
+        static string With(double? spread, string unit) => spread is { } wide ? $" \u00B1 {wide.ToString("G3", CultureInfo.InvariantCulture)} {unit}" : $" {unit}";
+
+        var ions = at.Ions == 1 ? "1 ion" : string.Create(CultureInfo.InvariantCulture, $"{at.Ions} ions");
+        var times = at.Crossings == at.Ions ? string.Empty : string.Create(CultureInfo.InvariantCulture, $", {at.Crossings} crossings in all");
+
+        return new CrossingRow(
+            plane,
+            $"{ions} {way}{times}",
+            $"at {Number(at.MeanTimeUs)}{With(at.TimeSpreadUs, "us")}, {Number(at.MeanEnergyEv)}{With(at.EnergySpreadEv, "eV")}, "
+                + $"around ({string.Join(", ", at.MeanPositionMm.Select(p => p.ToString("0.####", CultureInfo.InvariantCulture)))}) mm"
+                + (at.PositionSpreadMm is { } wide ? $", {wide.ToString("G3", CultureInfo.InvariantCulture)} mm wide" : string.Empty));
+    }
+}
 
 /// <summary>The heading over one kind of ion's figures, where a model flies several.</summary>
 /// <param name="Name">What the model calls it.</param>

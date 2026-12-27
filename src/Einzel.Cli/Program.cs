@@ -198,6 +198,7 @@ public static partial class Program
             "electrode" => Electrode(args, options),
             "phase" => Phase(args, options),
             "ion" => Ion(args, options),
+            "plane" => Plane(args, options),
             "parameter" => Parameter(args, options),
             "gas" => GasField(args, options),
             "project" => Project(options),
@@ -910,6 +911,10 @@ public static partial class Program
           ion add <model.json> --mz <Da> [--charge <n>] [--name <name>]
           ion rename <model.json> --ion <ion> --name <name>
           ion remove <model.json> --ion <ion>
+          plane add <model.json> [--at-mm x,y,z] [--facing x,y,z] [--name <name>]
+                record each ion that crosses a plane, and let it fly on
+          plane rename <model.json> --plane <plane> --name <name>
+          plane remove <model.json> --plane <plane>
           parameter add <model.json> --name <name> --unit <unit> --value <v> | --formula <formula>
           parameter tie <model.json> --name <name> --formula <formula>
           parameter free <model.json> --name <name> [--value <v>]

@@ -1722,6 +1722,12 @@ followed; how long a flight is followed, whether the ions push on each other, an
 
 **Checked in a live window** on the einzel lens: an m/z tried and kept, 25 ions with a width, a gas chosen and undone, space charge turned on.
 
+**Recording ions on their way is a button.** In Flight, over the settings, **Record ions at a plane** adds a plane half way to the detector, drawn as an
+open square with an arrow the way through it. Its name is typed beside it, and its place and the way through it are settings below, so it moves on the
+picture as they are changed. After a **Run**, Results says of each plane how many ions went through it and how many came back, when, where and with what
+energy, each with its spread, and says so where none did. It is `einzel plane` (`docs/cli.md`), journaled as that line. A model whose ions push on each
+other, or that follows a density, has no single ion to record, and the button says that.
+
 **A second kind of ion is a button.** In Ions, over the settings, **Add another kind of ion** flies one more beside what there is, a fifth heavier until
 its m/z is changed below. Where there are several each has its name in a box, which is what its results are reported by, and a **Remove**. Down to one, the
 model has one ion again, with no name. Each is `einzel ion` (`docs/cli.md`), journaled as that line and undone like any other; one that would leave the model

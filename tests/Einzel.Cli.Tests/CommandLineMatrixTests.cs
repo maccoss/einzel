@@ -55,6 +55,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["ion add"] = ["{root}/models/lens.json", "--dry-run", "--mz", "600"],
         ["ion rename"] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2", "--name", "heavy"],
         ["ion remove"] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2"],
+        ["plane add"] = ["{root}/models/lens.json", "--dry-run"],
+        ["plane rename"] = ["{root}/models/planes.json", "--dry-run", "--plane", "1", "--name", "exit"],
+        ["plane remove"] = ["{root}/models/planes.json", "--dry-run", "--plane", "1"],
         ["parameter add"] = ["{root}/models/lens.json", "--dry-run", "--name", "spare", "--unit", "mm", "--value", "2"],
         ["parameter tie"] = ["{root}/models/lens.json", "--dry-run", "--name", "gap", "--formula", "boreRadius"],
         ["parameter free"] = ["{root}/models/tied.json", "--dry-run", "--name", "gap"],
@@ -203,6 +206,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["about"] = ("a spare length", null),
         ["array"] = ("U", null),
         ["mz"] = ("600", "600Da"),
+        ["facing"] = ("1,0,0", "1,0"),
         ["charge"] = ("2", "2+"),
         ["duration-us"] = ("5", "5us"),
         ["after"] = ("fill", null),
@@ -261,6 +265,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("ion rename", "ion")] = ["{root}/models/mixture.json", "--dry-run", "--name", "heavy"],
         [("ion rename", "name")] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2"],
         [("ion remove", "ion")] = ["{root}/models/mixture.json", "--dry-run"],
+        [("plane rename", "plane")] = ["{root}/models/planes.json", "--dry-run", "--name", "exit"],
+        [("plane rename", "name")] = ["{root}/models/planes.json", "--dry-run", "--plane", "1"],
+        [("plane remove", "plane")] = ["{root}/models/planes.json", "--dry-run"],
         [("parameter add", "name")] = ["{root}/models/lens.json", "--dry-run", "--unit", "mm", "--value", "2"],
         [("parameter add", "unit")] = ["{root}/models/lens.json", "--dry-run", "--name", "spare", "--value", "2"],
         [("parameter add", "value")] = ["{root}/models/lens.json", "--dry-run", "--name", "spare", "--unit", "mm"],
@@ -536,6 +543,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "front.json"), "--from-template", "tims-front-end"]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "mixture.json"), "--from-template", "einzel-lens"]));
         Assert.Equal(0, Program.Main(["ion", "add", Path.Combine(_root, "models", "mixture.json"), "--mz", "600"]));
+        Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "planes.json"), "--from-template", "einzel-lens"]));
+        Assert.Equal(0, Program.Main(["plane", "add", Path.Combine(_root, "models", "planes.json"), "--name", "xy"]));
         var tied = Path.Combine(_root, "models", "tied.json");
         Assert.Equal(0, Program.Main(["new", tied, "--from-template", "einzel-lens"]));
         Assert.Equal(0, Program.Main(["parameter", "add", tied, "--name", "spare", "--unit", "mm", "--value", "2"]));

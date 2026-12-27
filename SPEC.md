@@ -4110,9 +4110,9 @@ it, or with a birth window past the limit is refused at `/species/N/source/...`,
 the species. **Refused**: a source on a species where a density is stepped (every
 population is seeded from one shape there); a model source no species starts from; a
 `cloud.population` in a species' source. **Not done**: per-species sources in a density
-run; populations that act on one another; pictures, a preview and figures of merit of
-such a model (refused by name, as for any flown mixture); a distribution other than the
-cloud's fixed kinds.
+run; populations that act on one another; pictures and a study's figures of merit of
+such a model (refused by name, as for any flown mixture; a preview and the results view
+give each ion its own since 2026-12-27); a distribution other than the cloud's fixed kinds.
 **Mixed masses in a trajectory run are built (2026-12-12, schema 0.28).** A model whose
 run steps no density may declare `species`; `einzel run` solves the field once and flies
 each as the single-ion run of that ion, reported under `flown`. Evidence,
@@ -4152,6 +4152,10 @@ to 1e-8 us; an ion born into a 1 MHz drive within 1e-9 m of one born at zero int
 advanced by that phase. **Not done**: any pulse shape but an even one; a window with space
 charge, a magnetic field or a density (refused by name); the single reported ion, the
 focusing figures and the preview are born at zero.
+**Planes to record at are added, named and removed in the window, 2026-12-27**, with `einzel plane` underneath, and drawn there and in a still
+(`PlaneCommandTests`, `PlanesTests`). They could be had only by writing the model's text, and what they recorded was printed by the command line and
+shown nowhere in the window; Results lists it now, for each kind of ion apart.
+
 **Recording at planes is built (2026-12-12, schema 0.26).** A model declares `record.planes`
 and every ion is recorded each time it crosses one, in either direction, without being
 stopped: time, place, velocity and kinetic energy, as rows of

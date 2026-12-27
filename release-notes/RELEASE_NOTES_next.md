@@ -45,6 +45,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   for formulas to use, and remove those nothing uses. `einzel parameter add`, `tie`, `free` and `remove` do the same.
 - **Say what a figure should be, from the window.** "Make it a test" beside a figure in Results keeps the value and how far off it may be, says from then on whether the figure is as tested, and
   adds it to the tests the Project tab runs. `einzel expect` does the same.
+- **Record ions on their way.** In the Flight settings, **Record ions at a plane** adds one half way to the detector, drawn on the picture. Results then says how many ions crossed it, when, where and with what
+  energy. `einzel plane add`, `rename` and `remove` do the same.
 - **Fly several kinds of ion from the window.** Add another in the Ions settings, name it, set its m/z and charge, or remove it. `einzel ion add`, `rename` and `remove` do the same.
 - A project's report (Report..., `einzel report`) draws the scans, searches and tolerance checks in it, where it had listed them.
 - **Point at the picture to read it.** The foot of the window has the position in millimeters with the potential and field strength there, or the
