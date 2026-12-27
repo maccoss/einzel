@@ -2073,6 +2073,16 @@ the journal keeps that line.
 **Checked in a live window** on the lens and the quadrupole, whose field strength runs straight from nothing at the axis to 250 V/mm at the rods, 2V/r0.
 `LineTabTests` and `ProbeLineTests` hold the rest.
 
+### What a run would cost, and a model worked out both ways
+
+**How long?** on the Results tab is `einzel estimate` in a sentence: how long a run takes on this computer, how much memory, and whether the field or
+the ions take the time. A trial flight that did not get far enough to time is said to be one. An edit takes the sentence down.
+
+**Compare** on the Regime tab is `einzel compare`: the model as single ions and as a spreading density, with the time and the share that arrived for
+each, how far apart they are, and whether the number of ions flown explains it. It can be stopped between two ions and at any step of the density. The
+sentences are the command layer's (`EstimateCommand.Say`, `ModeComparison.Say`), so the window decides nothing about what agreement is. `CompareTabTests`
+holds them, and both were used in a live window on the drift tube and the TIMS analyzer, whose comparison stopped in 0.4 s.
+
 ### Four studies on the Scan tab
 
 The box at the top says what to do, and only that study's boxes are under it. One button, **Start**, runs it.
