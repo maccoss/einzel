@@ -272,6 +272,7 @@ public sealed class SessionJournal
             target.Sequence,
             target.Before);
 
+        // After the file is written, or an edit that is still in it would count as taken back.
         _reversed.Add(target.Sequence);
         _undone.Push(target);
 
@@ -424,7 +425,20 @@ public sealed class SessionJournal
         // The file is written before the entry is kept, so a journal never claims a
         // change that is not on disk. The other order would leave a reader of the
         // journal describing a document nobody has.
-        File.WriteAllText(ModelPath, content);
+        try
+        {
+            File.WriteAllText(ModelPath, content);
+        }
+        catch (Exception refused) when (refused is IOException or UnauthorizedAccessException)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = ModelPath,
+                Constraint = $"the model could not be written: {refused.Message}",
+                Suggestion = "nothing was changed. See whether the file is read-only or open in another program, and try again",
+            });
+        }
 
         Content = content;
         _entries.Add(entry);
