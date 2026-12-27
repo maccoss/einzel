@@ -156,6 +156,20 @@ public sealed class SourceCommandTests : IDisposable
         Assert.Equal(left.Pivot!.Value, left.Position!.Value);
     }
 
+    /// <summary>A recording's clock is set in microseconds, and where its middle is put is a setting only where the model puts it somewhere.</summary>
+    [Fact]
+    public void WhatARecordingHasIsASetting()
+    {
+        var second = Second();
+        File.WriteAllText(second, SourceCommand.From(second, Recording).Text);
+        Assert.Equal(0, Program.Main(["outline", second, "--set", "source/recorded/timeZero=2"]));
+        var zero = ModelJson.Parse(File.ReadAllText(second)).Source!.Recorded!.TimeZero!;
+        Assert.Equal((2.0, "us"), (zero.Value, zero.Unit));
+
+        Edit(second, root => ((JsonObject)root["source"]!["recorded"]!).Remove("position"));
+        Assert.DoesNotContain(OutlineCommand.Execute(second).Settings, s => s.Path.StartsWith("source/recorded/position", StringComparison.Ordinal));
+    }
+
     /// <summary>What a project has recorded is listed, each way apart and an ion that came through again counted once; a model's own is not.</summary>
     [Fact]
     public void WhatThereIsIsListed()

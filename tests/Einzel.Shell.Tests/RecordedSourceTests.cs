@@ -91,7 +91,8 @@ public sealed class RecordedSourceTests : IDisposable
     {
         var path = Model("second");
         var before = File.ReadAllText(path);
-        var source = new RecordedSourceViewModel(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var source = new RecordedSourceViewModel(session);
         var file = Path.Combine(_root, "other.csv");
 
         File.WriteAllText(file, "a,b\n1,2\n");
@@ -104,6 +105,13 @@ public sealed class RecordedSourceTests : IDisposable
         Assert.False(source.Use(0, false));
         Assert.StartsWith("Not done", source.Status, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllText(path));
+
+        // A name no command line here can hold is started from all the same, and no line that would not work is written down.
+        File.WriteAllText(file, "plane,ion,crossing,direction,time_us,x_mm,y_mm,z_mm,vx_m_per_s,vy_m_per_s,vz_m_per_s\n\"a \"\"slit\"\"\",0,1,1,2,0,0,0,20000,0,0\n");
+        source.Ask(file);
+        Assert.Equal("a \"slit\"", Assert.Single(source.Choices!).Plane);
+        Assert.True(source.Use(0, true), source.Status);
+        Assert.DoesNotContain(session.Actions, a => a.Command.StartsWith("einzel source", StringComparison.Ordinal));
 
         source.Forget();
         Assert.Null(source.Choices);
