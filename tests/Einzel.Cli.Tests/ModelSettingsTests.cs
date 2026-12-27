@@ -173,8 +173,59 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
-    /// The density chosen is one a run follows in seconds, with a packet wide enough for its mesh, and every ion of it is
-    /// accounted for. Nothing arrives: in a still gas at a millibar an ion does not coast over the electrode's hill.
+    /// A detector above or below the beam ends the region on that side, at the number that was typed. The region is not among
+    /// the settings until something is followed in it.
+    /// </summary>
+    [Theory]
+    [InlineData("-1", 13.1, "maxY")]
+    [InlineData("1", -13.1, "minY")]
+    public void TheRegionEndsAtADetectorAcrossTheBeam(string faces, double at, string side)
+    {
+        var path = New("--from-template", "empty-flat-box");
+        var y = at.ToString("R", CultureInfo.InvariantCulture);
+        var text = Sets(
+            File.ReadAllText(path),
+            ("detector/normal/y", faces), ("detector/normal/x", "0"), ("detector/planePoint/x", "50"), ("detector/planePoint/y", y));
+
+        Assert.DoesNotContain(OutlineCommand.Execute(path, text).Settings, s => s.Path.StartsWith("transport/densityGrid", StringComparison.Ordinal));
+
+        var with = ModelSettings.ToGoWith(text, "transport/mode", "diffusion");
+        Assert.Contains(("transport/densityGrid/" + side, y), with);
+        Assert.Contains(("transport/densityGrid/maxX", "100"), with);
+        Assert.True(OutlineCommand.Execute(path, Sets(text, [("transport/mode", "diffusion"), .. with])).Valid);
+    }
+
+    /// <summary>
+    /// The length of the long steps goes with choosing them, since the short ones are refused with it. A gas chosen again for a
+    /// density is one it can be followed in.
+    /// </summary>
+    [Fact]
+    public void WhatADensityNeedsFollowsItsOtherChoices()
+    {
+        var path = New("--from-template", "empty-round-box");
+        var text = File.ReadAllText(path);
+        text = Sets(text, [("transport/mode", "diffusion"), .. ModelSettings.ToGoWith(text, "transport/mode", "diffusion")]);
+
+        foreach (var (word, gain) in new[] { ("explicit", "none"), ("implicit", "64") })
+        {
+            var with = ModelSettings.ToGoWith(text, "transport/densityStep/scheme", word);
+            Assert.Equal([("transport/densityStep/gain", gain)], with);
+
+            text = Sets(text, [("transport/densityStep/scheme", word), .. with]);
+            Assert.True(OutlineCommand.Execute(path, text).Valid);
+        }
+
+        // Taken out, the region has no values to list, and is still there to be given some.
+        var without = ModelSettings.With(text, "transport/densityGrid", "none");
+        Assert.DoesNotContain(OutlineCommand.Execute(path, without).Settings, s => s.Path.StartsWith("transport/densityGrid", StringComparison.Ordinal));
+        Assert.Contains("\"maxX\"", ModelSettings.With(without, "transport/densityGrid/maxX", "95"), StringComparison.Ordinal);
+
+        text = ModelSettings.With(text, "transport/gas", "none");
+        Assert.Contains(("transport/gas/pressure", "1"), ModelSettings.ToGoWith(text, "transport/gas/model", "hardSphere"));
+    }
+
+    /// <summary>
+    /// The density chosen is one a run follows in seconds, with a packet wide enough for its mesh. Nothing arrives: in a still gas at a millibar an ion does not coast over the electrode's hill.
     /// </summary>
     [Theory]
     [InlineData("empty-round-box")]
