@@ -10787,3 +10787,14 @@ Two findings from Stage 1 that bear on the spec:
   asks whether 'massToCharge' was meant, from the type itself.
 
   `ModelTextTests`, `ModelTextViewModelTests`; nine faults put back, all caught.
+
+  **A review of the settings and the text before they were merged found nine faults**, all fixed, and looking at the fixes in a live window found a tenth. **A `null` where the format has an entry** (`"fields": [null]`) was read, and everything after
+  assumed an entry: the text was written and the window then stopped. `ModelJson` refuses one where it is, for every caller and every list the format has or gets, by looking at what it read and not at a list of names. **A write that failed** left the
+  program, and an undo that failed to write counted the edit as taken back while the file still had it; `SessionJournal` refuses in words and changes nothing. A model with no `source/position`, or fewer than three numbers in it, stopped
+  `--set source/position/z`. Space charge offered `direct` and `pic` for a density, which cannot use them, and not `meanField`, which it can. A comma left over was answered with how to write a quantity.
+
+  **What typing not yet kept needs is more than a question on the way out.** A restart into a new version ended the process without one; `UpdateWorkflow.Holds` asks. Being warned about closing counted as being warned about opening another model. The
+  box's own Ctrl+Z could bring the last model's text into this one. A value half typed in the settings, with Ctrl+S pressed, stayed on the picture with no box to finish it in. And the tenth: a check of the text that ended after
+  the warning wrote over it, so whoever closed the window within a moment of typing was refused and not told why.
+
+  Fifteen faults put back. Two were not caught: one showed that two lines did nothing, and they are gone, and the other has a test now.
