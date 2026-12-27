@@ -229,6 +229,12 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("m/z of ion 2", ModelSettings.LabelOf("species/1/massToCharge"));
         Assert.Equal("gas pressure", ModelSettings.LabelOf("transport/gas/pressure"));
         Assert.Equal("collision cross section", ModelSettings.LabelOf("transport/gas/crossSection"));
+        Assert.Equal("random draw", ModelSettings.LabelOf("source/cloud/seed"));
+        Assert.Equal("random collisions", ModelSettings.LabelOf("transport/gas/seed"));
+        Assert.Equal("mobility holds up to", ModelSettings.LabelOf("transport/mobility/validToTownsend"));
+        Assert.Equal("clock starts at", ModelSettings.LabelOf("source/recorded/timeZero"));
+        Assert.Equal("start y", ModelSettings.LabelOf("source/recorded/position/y"));
+        Assert.Equal("turn of the ions", ModelSettings.LabelOf("source/recorded/rotate/1/halfTurns"));
         Assert.Equal("boreRadius", ModelSettings.LabelOf("boreRadius"));
         Assert.Equal("ext/other", ModelSettings.LabelOf("ext/other"));
 

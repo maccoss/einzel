@@ -11005,3 +11005,7 @@ Two findings from Stage 1 that bear on the spec:
   few hundredths of a degree off its axis, and turning by that would write a number about nothing.
 
   The check is a flight cut in two: 40 thermal ions recorded half way and flown on by a second model arrive with the spread of the whole flight to 1e-5. A cloud drawn again from the widths would not.
+
+- **The two random seeds, a window of starts, an energy offset and a mobility's change with field are settings.** They were keys of the file with no row in the window. A seed is the one a person needs without
+  knowing it: whether a transmission of 0.82 is the instrument's or the draw's is asked by drawing again. Each is listed only where it does something, so one ion in vacuum has no seed to puzzle over, and a
+  mobility worked out from the gas has no coefficient.

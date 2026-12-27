@@ -529,6 +529,20 @@ public static partial class ModelSettings
             yield return new("/source/cloud/energyFractionSpread", Ions, "energy spread", Kind.Number, "1", 0,
                 "How widely the ions' energies are scattered, as a fraction of the energy: 0.01 is one percent (one standard deviation).")
                 { Minimum = 0, Optional = false };
+            yield return new("/source/energyFraction", Ions, "energy offset", Kind.Number, "1", 0,
+                "How far the ions' energy is from what the accelerating voltage gives, as a fraction of it: 0.03 is three percent more, and -0.03 three "
+                + "percent less.") { Optional = false };
+
+            // One ion is flown from the middle and at zero, and nothing of it is drawn.
+            if (document.Source.Cloud is { Ions: > 1 })
+            {
+                yield return new("/source/cloud/birthWindow", Ions, "ions start over", Kind.Quantity, "us", 0,
+                    "How long the ions go on starting for, each at a moment of its own in it, as through a gate left open. Zero starts them together. For ions in "
+                    + "RF, one period of it has them meet every part of the cycle.") { Minimum = 0 };
+                yield return new("/source/cloud/seed", Ions, "random draw", Kind.Whole, "1", 1,
+                    "Which set of random starting places and speeds the ions have. The same number gives the same ions each time; another shows how much of an "
+                    + "answer is the luck of the draw.") { Optional = false };
+            }
         }
 
         if (document.Source?.Recorded is { } recorded)
@@ -591,12 +605,22 @@ public static partial class ModelSettings
                 yield return new("/transport/gas/polarizability", Gas, "gas polarizability", Kind.Quantity, "Å^3", null,
                     "How easily an ion draws a molecule of the gas to it: nitrogen 1.74, helium 0.205, argon 1.64.") { Minimum = 0 };
             }
+
+            if (modes.Contains("trajectory"))
+            {
+                yield return new("/transport/gas/seed", Gas, "random collisions", Kind.Whole, "1", 20_240_101,
+                    "Which set of random collisions the ions meet. The same number gives the same collisions each time; another shows how much of an answer is "
+                    + "chance.") { Optional = false };
+            }
         }
 
         // What a density is moved by. Left out, it is worked out from the gas's cross section.
         if (document.Species is null && (document.Transport?.Mobility is not null || document.Transport?.Mode == "diffusion"))
         {
-            yield return Mobility("/transport", string.Empty);
+            foreach (var one in Mobility("/transport", string.Empty, document.Transport.Mobility is not null))
+            {
+                yield return one;
+            }
         }
 
         // A velocity read from a file is the one used, so one typed beside it would do nothing.
@@ -715,17 +739,32 @@ public static partial class ModelSettings
 
         if (mobility)
         {
-            yield return Mobility(at, " of " + name);
+            foreach (var one in Mobility(at, " of " + name, declared: true))
+            {
+                yield return one;
+            }
         }
 
         yield return new($"{at}/population", Ions, "number of " + name, Kind.Number, "1", null,
             "How many ions of this kind are in the packet, for how hard they push on each other.") { Minimum = 0 };
     }
 
-    private static Definition Mobility(string at, string of) =>
-        new(at + "/mobility/zeroField", Gas, "mobility" + of, Kind.Quantity, "m^2/(V s)", null,
+    private static IEnumerable<Definition> Mobility(string at, string of, bool declared)
+    {
+        yield return new(at + "/mobility/zeroField", Gas, "mobility" + of, Kind.Quantity, "m^2/(V s)", null,
             "How fast the ion drifts through the gas for each volt per meter, in a weak field and at the pressure given. It is not the "
             + "reduced mobility of a table, which is for a gas at one atmosphere and 0 C.") { Minimum = 0, Optional = false };
+
+        // How one that is given changes. One worked out from the gas's cross section has nowhere to say it.
+        if (declared)
+        {
+            yield return new(at + "/mobility/alpha", Gas, "mobility change with field" + of, Kind.Number, "1", 0,
+                "How the mobility changes as the field is stronger: by this times the square of the field over the gas's density, in townsend. Less than zero for "
+                + "one that falls.") { Optional = false };
+            yield return new(at + "/mobility/validToTownsend", Gas, "mobility holds up to" + of, Kind.Number, "1", 50,
+                "The strongest field over density, in townsend, the mobility was measured at. A run that goes past it says so.") { Minimum = 0, Optional = false };
+        }
+    }
 
     private static SettingOutline Read(JsonObject root, Definition d, IReadOnlyDictionary<string, Quantity>? resolved)
     {
@@ -835,6 +874,12 @@ public static partial class ModelSettings
                 .FirstOrDefault(d => d.Path == Pointer(name))?.Label ?? name;
         }
 
+        // About which axis is the model's to say, and it is not here.
+        if (steps is ["source", "recorded", "rotate", _, "halfTurns"])
+        {
+            return "turn of the ions";
+        }
+
         return steps is ["species", var which, ..] && int.TryParse(which, NumberStyles.None, CultureInfo.InvariantCulture, out var i)
             ? Species("/species/" + which, string.Create(CultureInfo.InvariantCulture, $"ion {i + 1}"), mobility: true)
                 .FirstOrDefault(d => d.Path == Pointer(name))?.Label ?? name
@@ -842,13 +887,18 @@ public static partial class ModelSettings
     }
 
     // Of a model with every block there is.
-    private static readonly Lazy<Dictionary<string, string>> Labels = new(() => Definitions(ModelJson.Parse(
+    private static readonly Lazy<Dictionary<string, string>> Labels = new(() => new[]
+    {
         """
-        {"source": {"direction": {"value": [1, 0, 0]}},
+        {"source": {"direction": {"value": [1, 0, 0]}, "cloud": {"ions": 2}},
          "detector": {"planePoint": {"value": [0, 0, 0], "unit": "mm"}, "normal": {"value": [1, 0, 0]}},
          "fields": [{"solve": {}}],
-         "transport": {"mode": "diffusion", "densityGrid": {}, "densityStep": {"scheme": "implicit"}, "gas": {"model": "langevin", "crossSection": {"value": 1, "unit": "Å^2"}}}}
-        """)).ToDictionary(d => d.Path, d => d.Label, StringComparer.Ordinal));
+         "transport": {"mode": "diffusion", "mobility": {}, "densityGrid": {}, "densityStep": {"scheme": "implicit"}, "gas": {"model": "langevin", "crossSection": {"value": 1, "unit": "Å^2"}}},
+         "sequence": [{"mode": "trajectory"}]}
+        """,
+        """{"source": {"recorded": {"position": {"value": [0, 0, 0], "unit": "mm"}}}}""",
+    }
+        .SelectMany(document => Definitions(ModelJson.Parse(document))).DistinctBy(d => d.Path).ToDictionary(d => d.Path, d => d.Label, StringComparer.Ordinal));
 
     /// <summary>The model with these of its settings as parameters, which is what a study varies.</summary>
     /// <param name="document">The model.</param>

@@ -49,6 +49,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   energy. `einzel plane add`, `rename` and `remove` do the same.
 - **Start one model where another ended.** In the Ions settings, **Start from recorded ions** lists what other runs in the project recorded at a plane and flies on from the ones
   you choose, each ion with its own place, speed and time. `einzel source list`, `from` and `reset` do the same.
+- More of a model is a setting in the window: which random ions and collisions a run draws, how long the ions go on starting for, an offset in their energy, and how a
+  mobility changes with the field.
 - **Fly several kinds of ion from the window.** Add another in the Ions settings, name it, set its m/z and charge, or remove it. `einzel ion add`, `rename` and `remove` do the same.
 - A project's report (Report..., `einzel report`) draws the scans, searches and tolerance checks in it, where it had listed them.
 - **Point at the picture to read it.** The foot of the window has the position in millimeters with the potential and field strength there, or the

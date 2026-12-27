@@ -1716,6 +1716,10 @@ followed; how long a flight is followed, whether the ions push on each other, an
   not to be the mesh's, and Scan offers it by name. What the metal holds is not here: an electrode is clicked in the picture, and a timed state is on
   the Sequence tab. In Gas, **gas flow** is how fast the gas itself moves. `FieldSettingsTests` holds that every number a shipped model writes in its
   field has a row, except those of its metal, its timed states, how far a solve is taken, a tilt of the whole cross-section and the axis a radius starts at.
+- **What is drawn at random is a setting.** Where several ions are flown, **random draw** says which set of starting places and speeds they have, and in a gas
+  **random collisions** which collisions they meet. Another number, or a few, shows how much of an answer is chance. **ions start over** spreads their
+  starts, as through a gate left open, and **energy offset** flies them all a few percent off. A mobility that is given has how it changes with the field
+  and how strong a field it holds to. Each is listed only where it does something.
 - **A value worked out from the instrument's settings** is listed with its formula and "under Instrument", where it is changed.
 - **An emptied box** takes a value out of the model where it may do without: a detector with no radius has no edge.
 - A model that declares no parameters opens on Ions, not on an empty list.

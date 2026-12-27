@@ -261,6 +261,45 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(["transport/gas/polarizability"], ModelSettings.ToGoWith(text, "transport/gas/model", "langevin").Select(s => s.Path));
     }
 
+    /// <summary>
+    /// What is drawn at random, when the ions start, their offset in energy and how a mobility changes are settings where they do something,
+    /// and are not listed where they would do nothing.
+    /// </summary>
+    [Fact]
+    public void WhatIsDrawnAndWhenAreSettingsWhereTheyCount()
+    {
+        var one = File.ReadAllText(Lens());
+        List<string> Listed(string text) => [.. ModelSettings.Of(ModelJson.Parse(text), null).Select(s => s.Path)];
+
+        // One ion is flown from the middle at zero, in vacuum.
+        Assert.Contains("source/energyFraction", Listed(one));
+        Assert.DoesNotContain(Listed(one), p => p.EndsWith("/seed", StringComparison.Ordinal) || p.EndsWith("/birthWindow", StringComparison.Ordinal));
+
+        var many = Sets(one, ("source/cloud/ions", "20"), ("source/cloud/seed", "7"), ("source/cloud/birthWindow", "0.5"), ("source/energyFraction", "-0.03"));
+        var cloud = Model(many);
+        Assert.Equal((7, 0.5e-6), (cloud.Cloud.Seed, Math.Round(cloud.Cloud.BirthWindowSeconds, 12)));
+        Assert.Equal(-0.03, cloud.EnergyFraction);
+
+        var gas = Sets(many, [("transport/gas/model", "hardSphere"), .. ModelSettings.ToGoWith(many, "transport/gas/model", "hardSphere")]);
+        Assert.Contains("transport/gas/seed", Listed(gas));
+        Assert.Equal(3, Model(Sets(gas, ("transport/gas/seed", "3"))).Gas!.Seed);
+
+        // A mobility worked out from the gas has nowhere to say how it changes, and one given has.
+        Assert.DoesNotContain(Listed(gas), p => p.Contains("mobility", StringComparison.Ordinal));
+        var tube = File.ReadAllText(New("--from-example", "drift-tube-diffusion"));
+        Assert.Equal(-1e-4, Model(Sets(tube, ("transport/mobility/alpha", "-0.0001"))).Mobility!.Alpha);
+        Assert.Equal(20.0, Model(Sets(tube, ("transport/mobility/validToTownsend", "20"))).Mobility!.ValidToTownsend);
+        Assert.DoesNotContain("transport/gas/seed", Listed(tube));
+    }
+
+    private static Einzel.Core.Model.CompiledModel Model(string text)
+    {
+        var read = Einzel.Core.Model.ModelValidator.Validate(ModelJson.Parse(text));
+        Assert.True(read.IsValid, string.Join("\n", read.Errors));
+
+        return read.Model!;
+    }
+
     /// <summary>A value a formula gives is the formula's, and the refusal names what to set instead.</summary>
     [Fact]
     public void AFormulaIsNotOverwritten()
