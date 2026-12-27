@@ -1,5 +1,8 @@
+using System.Text.Json.Nodes;
+
 using Einzel.Commands;
 using Einzel.Core.Errors;
+using Einzel.Core.Model;
 using Einzel.Io;
 
 using Xunit;
@@ -72,6 +75,35 @@ public sealed class PlaneCommandTests : IDisposable
 
         Assert.Equal(0, Program.Main(["outline", path, "--set", "record/planes/0/planePoint/x=55"]));
         Assert.Equal(55.0, ModelJson.Parse(File.ReadAllText(path)).Record!.Planes![0].PlanePoint!.Value[0]);
+    }
+
+    /// <summary>
+    /// It lies as the detector does where the source is off the axis, and a second is past the first. A detector the straight
+    /// way runs along says nothing of how a plane across that way lies.
+    /// </summary>
+    [Fact]
+    public void ItIsParallelToTheDetectorAndPastTheLast()
+    {
+        var path = Lens();
+        var model = ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(path))).Model!;
+        Assert.NotEqual(model.DetectorPoint.Y, model.SourcePosition.Y);
+
+        File.WriteAllText(path, PlaneCommand.Add(path).Text);
+        File.WriteAllText(path, PlaneCommand.Add(path).Text);
+
+        var planes = ModelJson.Parse(File.ReadAllText(path)).Record!.Planes!;
+        Assert.All(planes, plane => Assert.Equal([1.0, 0.0, 0.0], plane.Normal!.Value));
+
+        var (from, to) = (model.SourcePosition.X * 1e3, model.DetectorPoint.X * 1e3);
+        Assert.Equal(from + (0.5 * (to - from)), planes[0].PlanePoint!.Value[0], 1e-6);
+        Assert.Equal(from + (0.75 * (to - from)), planes[1].PlanePoint!.Value[0], 1e-6);
+
+        var along = Lens("example", "free-flight");
+        var root = JsonNode.Parse(File.ReadAllText(along))!;
+        root["detector"]!["normal"]!["value"] = new JsonArray(-0.1, 1.0, 0.0);
+        File.WriteAllText(along, root.ToJsonString());
+        File.WriteAllText(along, PlaneCommand.Add(along).Text);
+        Assert.Equal([1.0, 0.0, 0.0], ModelJson.Parse(File.ReadAllText(along)).Record!.Planes![0].Normal!.Value);
     }
 
     /// <summary>Each kind of ion has its own crossings, the heavier one later by the square root of the masses.</summary>

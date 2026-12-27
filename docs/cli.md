@@ -272,8 +272,8 @@ einzel outline lens.json --set record/planes/0/planePoint/x=75
 einzel plane remove lens.json --plane exit
 ```
 
-- **With neither `--at-mm` nor `--facing`** it is half way from the source to the detector, facing from the one to the other; where the two are one
-  place, 10 mm ahead of the source the way the ions set off.
+- **With neither `--at-mm` nor `--facing`** it is half way from the source to the detector and parallel to it, and past the planes already on that way. Where the
+  two are one place it is 10 mm ahead of the source the way the ions set off.
 - **`--facing` is which way counts as through it.** Ions crossing the other way are recorded too, and counted apart.
 - **A plane is named by its name, or by its number from 1.** Where it is and the way through it are settings, so `einzel scan` takes them.
 - A model that follows a density, or whose ions push on each other, has no single ion to record. It is refused with that reason, and the file is as it was.

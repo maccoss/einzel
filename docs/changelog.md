@@ -10996,5 +10996,5 @@ Two findings from Stage 1 that bear on the spec:
 - **Planes ions are recorded at, in the window and as `einzel plane`.** The format has had them since schema 0.26, and nothing but a text editor could add one. The window drew none and showed nothing of what
   they recorded, though a run had been computing it every time.
 
-  One added with no place given goes half way from the source to the detector, facing it, because a plane that nothing crosses is no use as a first answer. An ion through free space is there at half its
-  flight time, which is the test. It is drawn as a square with no cross in it and an arrow the way through, since crossings each way are counted apart.
+  One added with no place given goes half way from the source to the detector, parallel to it, because a plane that nothing crosses is no use as a first answer. An ion through free space is there at half its
+  flight time, which is the test. Looking at it live corrected two things: facing along the line from source to detector tilted it by the 0.4 degrees a source 1 mm off the axis is, and a second one landed on the first. It is drawn as a square with no cross in it and an arrow the way through, since crossings each way are counted apart.

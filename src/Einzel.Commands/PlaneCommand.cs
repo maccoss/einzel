@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 
 using Einzel.Core.Errors;
+using Einzel.Core.Geometry;
 using Einzel.Core.Model;
 using Einzel.Io;
 
@@ -39,8 +40,8 @@ public static class PlaneCommand
 
     /// <summary>Adds a plane.</summary>
     /// <param name="modelPath">The model document.</param>
-    /// <param name="atMm">A point on it, or null for half way from the source to the detector.</param>
-    /// <param name="facing">Which way is through it, or null for from the source toward the detector.</param>
+    /// <param name="atMm">A point on it, or null for half way to the detector from the source, or from the last plane on that way.</param>
+    /// <param name="facing">Which way is through it, or null for toward the detector, parallel to it.</param>
     /// <param name="name">What to call it, or null for a name none has.</param>
     /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
     /// <exception cref="EinzelException">The request does not fit the model.</exception>
@@ -190,7 +191,10 @@ public static class PlaneCommand
                     : "it has " + string.Join(", ", Enumerable.Range(0, Planes.Count).Select(i => string.Create(CultureInfo.InvariantCulture, $"{i + 1} {NameAt(i)}"))));
         }
 
-        /// <summary>The middle of the way from the source to the detector, and that way. Where they are one place, a little ahead of it.</summary>
+        /// <summary>
+        /// The middle of what is left of the way from the source to the detector past the planes already on it, and the way
+        /// through one lying as the detector does. Where source and detector are one place, a little ahead of it.
+        /// </summary>
         public (double[] Middle, double[] Way) HalfWay()
         {
             if (_before.Model is not { } model)
@@ -201,7 +205,21 @@ public static class PlaneCommand
             var way = model.DetectorPoint - model.SourcePosition;
             var far = way.Length > 1e-6;
             var direction = far ? way / way.Length : model.SourceDirection;
-            var middle = model.SourcePosition + (far ? way * 0.5 : direction * 0.01);
+
+            // On top of another it would record the same ions again and be drawn as one with it.
+            var past = model.RecordingPlanes
+                .Select(plane => Vec3.Dot(plane.Point - model.SourcePosition, way) / way.LengthSquared)
+                .Where(part => part is > 0.0 and < 1.0)
+                .DefaultIfEmpty(0.0)
+                .Max();
+            var middle = model.SourcePosition + (far ? way * (0.5 * (past + 1.0)) : direction * (0.01 * (Planes.Count + 1)));
+
+            // A source a little off the axis would tilt it. The detector says how a plane across the beam lies, unless the
+            // straight way to it runs along it, as it does where the ions turn round on the way.
+            if (Vec3.Dot(model.DetectorNormal, direction) < -0.5)
+            {
+                direction = model.DetectorNormal * -1.0;
+            }
 
             return (
                 [Math.Round(middle.X * 1e3, 6), Math.Round(middle.Y * 1e3, 6), Math.Round(middle.Z * 1e3, 6)],

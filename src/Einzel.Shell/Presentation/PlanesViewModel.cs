@@ -64,7 +64,7 @@ public sealed class PlanesViewModel
         }
     }
 
-    /// <summary>Adds a plane half way from the source to the detector. Where it is and the way through it are then settings.</summary>
+    /// <summary>Adds a plane half way to the detector, from the source or from the last one. Where it is and the way through it are then settings.</summary>
     /// <returns>Whether the model changed.</returns>
     public bool Add() => Do(path => PlaneCommand.Add(path), path => $"einzel plane add {path}");
 

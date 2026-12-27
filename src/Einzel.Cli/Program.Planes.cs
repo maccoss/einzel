@@ -10,7 +10,7 @@ public static partial class Program
         + "       einzel plane rename <model.json> --plane <plane> --name <name>\n"
         + "       einzel plane remove <model.json> --plane <plane>\n"
         + "a plane records each ion that crosses it, and the ion flies on. without --at-mm and --facing it is\n"
-        + "half way from the source to the detector, facing from the one to the other.\n"
+        + "half way from the source to the detector and parallel to it, or past the planes already on that way.\n"
         + "<plane> is a name, or a number from 1. einzel outline lists where each is.\n"
         + "each takes [--dry-run] and [--json]\n";
 
