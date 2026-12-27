@@ -166,6 +166,65 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("/source/accelerationPotential", refused.Error.Path);
     }
 
+    /// <summary>
+    /// Ions are turned to fly along another axis, and the detector turned to meet them, without the file: x to y in two
+    /// steps each, and a heading of nothing at all is refused by name.
+    /// </summary>
+    [Fact]
+    public void TheIonsAndTheDetectorCanBeTurned()
+    {
+        var path = New("--from-template", "empty-flat-box");
+        var text = File.ReadAllText(path);
+
+        foreach (var (name, value) in new[]
+        {
+            ("source/direction/y", "1"), ("source/direction/x", "0"), ("source/position/x", "20"), ("source/position/y", "-15"),
+            ("detector/normal/y", "-1"), ("detector/normal/x", "0"), ("detector/planePoint/y", "15"),
+        })
+        {
+            text = ModelSettings.With(text, name, value);
+        }
+
+        var turned = OutlineCommand.Execute(path, text);
+        Assert.True(turned.Valid, string.Join("; ", turned.Errors.Select(e => e.Constraint)));
+
+        File.WriteAllText(path, text);
+        var run = RunCommand.Execute(path, PlotCommand.ProjectOf(path), exportVtu: false, DateTimeOffset.UnixEpoch).Run!;
+        Assert.Equal("StopConditionMet", run.Outcome);
+        Assert.Equal(15.0, run.FinalPositionMm[1], 1e-6);
+
+        var nowhere = OutlineCommand.Execute(path, ModelSettings.With(text, "source/direction/y", "0"));
+        Assert.Contains(nowhere.Errors, e => e.Path.StartsWith("/source/direction", StringComparison.Ordinal));
+        Assert.Equal("heading x", ModelSettings.LabelOf("source/direction/x"));
+
+        // Varied over a range too, where the three numbers become three formulas and have no unit to be given.
+        Assert.Equal(0, Program.Main(["scan", path, "--parameter", "source/direction/x", "--from", "0", "--to", "0.1", "--points", "3",
+            "--figure", "flightTime", "--project", _root]));
+    }
+
+    /// <summary>A model that follows a density lists the mobility it moves by; one whose gas gives it can be given its own, and back.</summary>
+    [Fact]
+    public void ADensitysMobilityIsASetting()
+    {
+        const string Name = "transport/mobility/zeroField";
+
+        var path = New("--from-template", "tims-analyzer");
+        var text = ModelJson.Write(ModelJson.Parse(File.ReadAllText(path)));
+
+        Assert.Equal((0.042802, "m^2/(V s)"), (Setting(path, Name).Value!.Value, Setting(path, Name).Unit));
+        Assert.Equal(0.05, ModelJson.Parse(ModelSettings.With(text, Name, "0.05")).Transport!.Mobility!.ZeroField!.Value);
+        Assert.Equal(("mobility", "mobility of ion 2"), (ModelSettings.LabelOf(Name), ModelSettings.LabelOf("species/1/mobility/zeroField")));
+
+        var derived = ModelSettings.With(text, "transport/mobility", "none");
+        Assert.Null(ModelJson.Parse(derived).Transport!.Mobility);
+
+        var set = OutlineCommand.SetsBetween(derived, ModelSettings.With(derived, Name, "0.05"));
+        Assert.Equal([(Name, "0.05")], set!.Select(s => (s.Name, s.Value)));
+
+        // Nothing moves a density in a model that flies ions.
+        Assert.DoesNotContain(OutlineCommand.Execute(New("--from-template", "einzel-lens")).Settings, s => s.Path == Name);
+    }
+
     /// <summary>Moving a place along an axis its formulas leave at zero keeps the other axes' formulas.</summary>
     [Fact]
     public void APlaceOfFormulasKeepsTheOthers()
