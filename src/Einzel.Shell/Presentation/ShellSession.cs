@@ -263,6 +263,8 @@ public sealed class ShellSession
         {
             try
             {
+                // A copy of a read-only file is read-only, and Windows does not delete one.
+                System.IO.File.SetAttributes(path, System.IO.FileAttributes.Normal);
                 System.IO.File.Delete(path);
             }
             catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)

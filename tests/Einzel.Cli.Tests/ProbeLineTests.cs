@@ -189,4 +189,18 @@ public sealed class ProbeLineTests(ITestOutputHelper output) : IDisposable
 
         return path;
     }
+
+    /// <summary>A place the field has no value is a gap said to be that, and not to be outside what was solved.</summary>
+    [Fact]
+    public void WhereTheFieldHasNoValueIsSaid()
+    {
+        // The quadro-logarithmic field has none on its own axis.
+        var scene = ViewportCommand.Execute(Write("orbital", ExampleModels.Read("orbital-trap-frequency")));
+        var plot = ProbeLine.Graph(ProbeLine.Along(scene, new ProbeRequest(new Vec3(0.0, -3.0, 0.0), new Vec3(0.0, 3.0, 0.0), 7))!);
+
+        Assert.Null(plot.Series[0].Y[3]);
+        Assert.Contains("nothing is drawn where the field has no value", plot.Notes);
+        Assert.DoesNotContain(plot.Notes, n => n.Contains("outside what was solved", StringComparison.Ordinal));
+        Assert.Contains(plot.Warnings, w => w.Code == "probe.refused");
+    }
 }

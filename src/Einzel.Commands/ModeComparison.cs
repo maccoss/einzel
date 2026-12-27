@@ -364,6 +364,17 @@ public static class ModeComparison
         };
     }
 
+    /// <summary>A number to so many figures, written out: 1570 and not 1.57E+03.</summary>
+    /// <param name="value">The number.</param>
+    /// <param name="figures">How many figures, 1 to 15.</param>
+    /// <returns>The number as somebody would write it.</returns>
+    public static string Rounded(double value, int figures)
+    {
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+
+        return double.Parse(value.ToString("E" + (figures - 1).ToString(invariant), invariant), invariant).ToString("0.###############", invariant);
+    }
+
     /// <summary>What a comparison found, in a sentence for somebody who has not met either description.</summary>
     /// <param name="outcome">The comparison.</param>
     /// <returns>The sentence.</returns>
@@ -381,8 +392,7 @@ public static class ModeComparison
             return "The two cannot be compared: too few ions arrived one way or the other to have a time.";
         }
 
-        var invariant = System.Globalization.CultureInfo.InvariantCulture;
-        var by = string.Create(invariant, $"{apart:G3} us apart") + (outcome.RelativeDifference is { } share ? string.Create(invariant, $" ({share * 100.0:G2}%)") : string.Empty);
+        var by = $"{Rounded(apart, 3)} us apart" + (outcome.RelativeDifference is { } share ? $" ({Rounded(share * 100.0, 2)}%)" : string.Empty);
 
         return outcome.StandardErrors switch
         {

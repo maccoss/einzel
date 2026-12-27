@@ -524,6 +524,14 @@ public sealed class PlotTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(0, Program.Main(["render", "plot", stored, "--out", pdf]));
         Assert.StartsWith("%PDF", File.ReadAllText(pdf), StringComparison.Ordinal);
 
+        // Named for neither, or for the other one, it is not written at all.
+        foreach (var (name, format) in new (string, string?)[] { ("peak.png", null), ("peak", null), ("peak.svg", "pdf"), ("other.pdf", "svg") })
+        {
+            var wrong = Path.Combine(_root, name);
+            Assert.NotEqual(0, Program.Main(["render", "plot", stored, "--out", wrong, .. format is null ? Array.Empty<string>() : ["--format", format]]));
+            Assert.False(File.Exists(wrong));
+        }
+
         Assert.Equal(1, Program.Main(["render", "plot", stored, "--of", "scan"]));
         Assert.Equal(1, Program.Main(["render", "plot", stored, "--out", stored]));
     }

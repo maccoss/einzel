@@ -153,7 +153,7 @@ public static class RenderCommand
     /// <summary>Renders a section of a model to a file whose name says the format.</summary>
     /// <param name="modelPath">Path to the model file.</param>
     /// <param name="project">The project the output belongs to.</param>
-    /// <param name="outputPath">Where to write: a PDF where the name ends in <c>.pdf</c>, and an SVG otherwise.</param>
+    /// <param name="outputPath">Where to write: a PDF where the name ends in <c>.pdf</c>, and an SVG where it ends in <c>.svg</c>.</param>
     /// <param name="plane">One of <see cref="Planes"/> to cut on, or null for the model's own.</param>
     /// <param name="offsetMm">Where along its normal that plane is, in millimeters.</param>
     /// <returns>The outcome.</returns>
@@ -176,6 +176,34 @@ public static class RenderCommand
         ArgumentNullException.ThrowIfNull(outputPath);
 
         return outputPath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The format a drawing's file name asks for.</summary>
+    /// <param name="outputPath">The file name, or null where none was given.</param>
+    /// <returns>The format, or null where the name says none.</returns>
+    public static FigureFormat? FormatNamed(string? outputPath) =>
+        outputPath is null ? null
+        : IsPdf(outputPath) ? FigureFormat.Pdf
+        : outputPath.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? FigureFormat.Svg
+        : null;
+
+    /// <summary>Refuses a drawing in a file named as something else, which no program would open.</summary>
+    /// <param name="path">Where it is to go.</param>
+    /// <param name="format">What it is to be.</param>
+    internal static void CheckNamed(string path, FigureFormat format)
+    {
+        if (FormatNamed(path) != format)
+        {
+            var extension = format == FigureFormat.Pdf ? ".pdf" : ".svg";
+
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.IoRefused,
+                Path = "/args/--out",
+                Constraint = $"this writes a {extension} file, and {path} is not named as one",
+                Suggestion = format == FigureFormat.Pdf ? "give a name ending in .pdf" : "give a name ending in .svg, or in .pdf for a PDF",
+            });
+        }
     }
 
     /// <summary>Renders a section of a model.</summary>
@@ -246,6 +274,11 @@ public static class RenderCommand
             : Path.Combine(
                 project.Figures, Path.GetFileNameWithoutExtension(absolute) + ".section" + extension);
         var outFlag = outputPath is null ? null : "out";
+
+        if (outputPath is not null)
+        {
+            CheckNamed(path, spec.Format);
+        }
 
         // Before anything is solved or drawn: a destination that is a directory, or one of the
         // files this reads - the model, or the spec that named it - is known at once. The guard

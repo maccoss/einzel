@@ -516,6 +516,9 @@ public sealed partial class MainWindow
         _electrodes.LookedEnough(scene);
         ShowCut();
         ShowLegend(_watched ?? scene);
+
+        // The line had followed the electrode, and a watched frame has no field to put it back from.
+        LineOf(scene);
         CutIfOwed();
     }
 

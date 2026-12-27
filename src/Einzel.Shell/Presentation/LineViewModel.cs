@@ -33,6 +33,7 @@ public sealed class LineViewModel
     private static readonly int Typed = Ways.Count - 1;
 
     private ViewportOutcome? _scene;
+    private ViewportOutcome? _owed;
 
     /// <summary>Which of <see cref="Ways"/> the line is.</summary>
     public int Way { get; private set; }
@@ -64,6 +65,34 @@ public sealed class LineViewModel
     /// <summary>What is drawn, as the command line names it.</summary>
     public string Of => ProbeLine.Kinds[Showing];
 
+    /// <summary>Keeps the scene now in the picture, to be read when the line is looked at.</summary>
+    /// <param name="scene">The scene, or null. One with no field in hand, as a frame of a watched run is, leaves the one kept.</param>
+    public void Owe(ViewportOutcome? scene) => _owed = ProbeLine.HasField(scene) ? scene : _owed;
+
+    /// <summary>Reads the line from the scene kept, if it has not been.</summary>
+    /// <returns>Whether there was one.</returns>
+    public bool Look()
+    {
+        if (_owed is not { } scene)
+        {
+            return false;
+        }
+
+        _owed = null;
+        Look(scene);
+
+        return true;
+    }
+
+    /// <summary>Whether a box may be given its text: not while somebody is in the middle of typing in it.</summary>
+    /// <param name="focused">Whether the box has the keyboard.</param>
+    /// <param name="holds">What it holds.</param>
+    /// <param name="put">What it was last given.</param>
+    /// <param name="text">What it would be given.</param>
+    /// <returns>False where what it holds was typed and not yet taken.</returns>
+    public static bool MayFill(bool focused, string? holds, string? put, string text) =>
+        !focused || (holds ?? string.Empty) == (put ?? string.Empty) || holds == text;
+
     /// <summary>Takes the scene now in the picture.</summary>
     /// <param name="scene">The scene, or null. One with no field in hand, as a frame of a watched run is, leaves the graph as it was.</param>
     public void Look(ViewportOutcome? scene)
@@ -81,7 +110,7 @@ public sealed class LineViewModel
     /// <summary>Forgets the model: another is opened. The way chosen is kept, and a line typed for the last one is not.</summary>
     public void Forget()
     {
-        (_scene, Plot, Request, Status, From, To, At) = (null, null, null, string.Empty, string.Empty, string.Empty, string.Empty);
+        (_scene, _owed, Plot, Request, Status, From, To, At) = (null, null, null, null, string.Empty, string.Empty, string.Empty, string.Empty);
         Way = Way == Typed ? 0 : Way;
     }
 

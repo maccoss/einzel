@@ -139,4 +139,46 @@ public sealed class LineTabTests : IDisposable
         Assert.Equal(0, Einzel.Cli.Program.Main(words[1..]));
         Assert.Equal(saved, File.ReadAllBytes(figure));
     }
+
+    /// <summary>A frame of a watched run has no field, and does not take the place of the picture the line is still to be read from.</summary>
+    [Fact]
+    public async Task AWatchedFrameLeavesThePictureOwed()
+    {
+        var path = Path.Combine(_root, "tube.json");
+        Directory.CreateDirectory(_root);
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", path, "--from-example", "drift-tube-diffusion"]));
+        var scene = ViewportCommand.Execute(path);
+        ViewportOutcome? frame = null;
+        _ = await new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)).WatchAsync(new Watcher(f => frame ??= f, TimeSpan.Zero));
+        Assert.NotNull(frame);
+        Assert.True(ProbeLine.HasField(scene));
+        Assert.False(ProbeLine.HasField(frame));
+
+        var line = new LineViewModel();
+        Assert.False(line.Look());
+        line.Owe(scene);
+        line.Owe(frame);
+        line.Owe(null);
+        Assert.True(line.Look());
+        Assert.NotNull(line.Plot);
+
+        // Read once, and not kept for another model.
+        Assert.False(line.Look());
+        line.Owe(scene);
+        line.Forget();
+        Assert.False(line.Look());
+    }
+
+    /// <summary>A box somebody is typing in is left alone, until what is typed has been taken.</summary>
+    /// <param name="focused">Whether it has the keyboard.</param>
+    /// <param name="holds">What it holds.</param>
+    /// <param name="may">Whether it may be filled.</param>
+    [Theory]
+    [InlineData(true, "0, 1", false)]
+    [InlineData(true, "", false)]
+    [InlineData(true, "given", true)]
+    [InlineData(true, "wanted", true)]
+    [InlineData(false, "0, 1", true)]
+    public void ABoxBeingTypedInIsLeft(bool focused, string holds, bool may) =>
+        Assert.Equal(may, LineViewModel.MayFill(focused, holds, "given", "wanted"));
 }

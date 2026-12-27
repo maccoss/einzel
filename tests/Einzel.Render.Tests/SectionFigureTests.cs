@@ -577,4 +577,249 @@ public sealed class SectionFigureTests(ITestOutputHelper output)
         Assert.Equal("/widthMm", refusal.Error.Path);
         Assert.Contains("twice the margin", refusal.Error.Constraint, StringComparison.Ordinal);
     }
+
+    /// <summary>The conductors of a section, each as whether it is closed and the box round it in millimeters from the page's middle.</summary>
+    private static (List<(bool Closed, double Left, double Right, double Low, double High)> Conductors, double Wide, double High, SectionRenderer.Figure Figure) Cut(
+        CompiledModel model, double[] normal, double offsetMm, double[] across, double realWidthMm,
+        IReadOnlyList<Transport.Diffusion.DensityField>? densities = null, string layer = "conductors")
+    {
+        var figure = SectionRenderer.Render(
+            model,
+            new RenderSpec { Plane = new PlaneSpec(normal, offsetMm, across), SampleColumns = 400, Equipotentials = 0, DensityContours = 2 },
+            null,
+            densities);
+
+        var frame = Assert.Single(figure.Scene.Paths, p => p.Layer == "frame");
+        var (left, right) = (frame.Points.Min(p => p.X), frame.Points.Max(p => p.X));
+        var (top, bottom) = (frame.Points.Min(p => p.Y), frame.Points.Max(p => p.Y));
+        var scale = realWidthMm / (right - left);
+
+        double X(double page) => (page - (0.5 * (left + right))) * scale;
+        double Y(double page) => ((0.5 * (top + bottom)) - page) * scale;
+
+        // A hole in a shape is a ring of its path.
+        return (
+            [.. figure.Scene.Paths.Where(p => p.Layer == layer).SelectMany(p => p.Rings.Prepend(p.Points).Select(ring => (
+                p.Closed, X(ring.Min(q => q.X)), X(ring.Max(q => q.X)), Y(ring.Max(q => q.Y)), Y(ring.Min(q => q.Y)))))
+                .OrderBy(p => p.Item2).ThenBy(p => p.Item4)],
+            realWidthMm, (bottom - top) * scale, figure);
+    }
+
+    private static readonly double[] X = [1.0, 0.0, 0.0];
+    private static readonly double[] Y = [0.0, 1.0, 0.0];
+    private static readonly double[] Z = [0.0, 0.0, 1.0];
+
+    /// <summary>A round model is cut as the round thing it is, on any plane and not only the one through its axis.</summary>
+    /// <remarks>
+    /// Its electrodes were read at their height above the axis rather than their distance from it, so a plane along the
+    /// inside of a tube's wall showed the bore open, one across the tube showed two lines, and the plane at a quarter
+    /// turn showed no metal at all. The lens is three tubes from 5 mm to 12 mm.
+    /// </remarks>
+    [Fact]
+    public void ARoundModelIsRoundOnEveryPlane()
+    {
+        var lens = Compile("einzel-lens");
+        var solve = lens.Fields[0].Solve!;
+        var length = (solve.MaxX - solve.MinX) * 1e3;
+        var outer = solve.MaxY * 1e3;
+        const double Bore = 5.0;
+
+        var through = Cut(lens, Z, 0.0, X, length);
+        var turned = Cut(lens, Y, 0.0, X, length);
+
+        // Through the axis either way it is the same drawing.
+        Assert.Equal(6, through.Conductors.Count);
+        Assert.Equal(6, turned.Conductors.Count);
+        Assert.Equal(through.High, turned.High, 6);
+        Assert.DoesNotContain(turned.Figure.Warnings, w => w.Code == "render.plane-misses-conductors");
+
+        foreach (var (one, other) in through.Conductors.Zip(turned.Conductors))
+        {
+            Assert.Equal(one.Left, other.Left, 6);
+            Assert.Equal(one.Right, other.Right, 6);
+            Assert.Equal(one.Low, other.Low, 6);
+            Assert.Equal(one.High, other.High, 6);
+        }
+
+        // Beside the axis but in the bore, the bore is as wide as its chord there.
+        var beside = Cut(lens, Z, 3.0, X, length);
+        Assert.Equal(6, beside.Conductors.Count);
+        Assert.Equal(Math.Sqrt((Bore * Bore) - 9.0), beside.Conductors.Where(c => c.Low > 0.0).Min(c => c.Low), 0.1);
+
+        // Along the wall, past the bore, each tube is one solid piece as high as the chord of its outside.
+        var wall = Cut(lens, Z, 6.0, X, length);
+        output.WriteLine(string.Join("; ", wall.Conductors));
+        Assert.Equal(3, wall.Conductors.Count);
+        Assert.All(wall.Conductors, c => Assert.Equal((-1, 1), (Math.Sign(c.Low), Math.Sign(c.High))));
+        Assert.Contains(wall.Conductors, c => Math.Abs(c.High - Math.Sqrt((outer * outer) - 36.0)) < 0.1);
+
+        // Across it is a ring, on a page as wide as it is high.
+        var across = Cut(lens, X, 45.0, Y, 2.0 * outer);
+        output.WriteLine(string.Join("; ", across.Conductors));
+        Assert.Equal(across.Wide, across.High, 6);
+        Assert.Equal(2, across.Conductors.Count);
+        Assert.All(across.Conductors, c => Assert.True(c.Closed));
+
+        foreach (var (ring, radius) in across.Conductors.Zip([outer, Bore]))
+        {
+            Assert.Equal(-radius, ring.Left, 0.05);
+            Assert.Equal(radius, ring.Right, 0.05);
+            Assert.Equal(-radius, ring.Low, 0.05);
+            Assert.Equal(radius, ring.High, 0.05);
+        }
+    }
+
+    /// <summary>A density round an axis is drawn round on a plane across it.</summary>
+    [Fact]
+    public void ARoundDensityIsRoundAcrossItsAxis()
+    {
+        var lens = Compile("einzel-lens");
+        var outer = lens.Fields[0].Solve!.MaxY;
+        var grid = Grid2D.OverBox(0.0, 0.0, 0.1, outer, 64, 64);
+        var density = new Transport.Diffusion.DensityField(grid, cylindrical: true);
+
+        for (var j = 0; j < grid.CountY; j++)
+        {
+            for (var i = 0; i < grid.CountX; i++)
+            {
+                density[i, j] = 1e12 * Math.Exp(-0.5 * Math.Pow(grid.Y(j) / 0.002, 2.0));
+            }
+        }
+
+        var contours = Cut(lens, X, 45.0, Y, 2e3 * outer, [density], "density").Conductors;
+
+        Assert.NotEmpty(contours);
+        Assert.All(contours, c =>
+        {
+            Assert.True(c.Closed);
+            Assert.Equal(c.Right, c.High, 0.05);
+            Assert.Equal(-c.Left, c.High, 0.05);
+        });
+
+        // A tenth of the peak is at the root of twice the logarithm of ten, in standard deviations.
+        Assert.Contains(contours, c => Math.Abs(c.High - (2.0 * Math.Sqrt(2.0 * Math.Log(10.0)))) < 0.05);
+    }
+
+    /// <summary>A round tube of printed board 20 mm across and 40 mm long, with a flat ring of it closing one end round a hole or not.</summary>
+    private static CompiledModel RoundBoards()
+    {
+        const string Text = """
+        {
+          "schemaVersion": "0.4",
+          "name": "round-boards",
+          "ion": { "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 1 },
+          "source": {
+            "position": { "value": [5, 0, 0], "unit": "mm" },
+            "direction": { "value": [1, 0, 0] },
+            "accelerationPotential": { "value": 1000, "unit": "V" }
+          },
+          "fields": [
+            {
+              "type": "solved2d",
+              "solve": {
+                "symmetry": "cylindrical",
+                "minX": { "value": 0, "unit": "mm" }, "maxX": { "value": 40, "unit": "mm" },
+                "minY": { "value": 0, "unit": "mm" }, "maxY": { "value": 10, "unit": "mm" },
+                "cellSize": { "value": 1, "unit": "mm" },
+                "electrodes": [
+                  {
+                    "name": "tube", "shape": "edgeProfile", "edge": "top",
+                    "profile": [
+                      { "at": { "value": 0, "unit": "mm" }, "potential": { "value": 0, "unit": "V" } },
+                      { "at": { "value": 40, "unit": "mm" }, "potential": { "value": 10, "unit": "V" } }
+                    ]
+                  },
+                  {
+                    "name": "end", "shape": "edgeProfile", "edge": "left",
+                    "profile": [
+                      { "at": { "value": 0, "unit": "mm" }, "potential": { "value": 0, "unit": "V" } },
+                      { "at": { "value": 10, "unit": "mm" }, "potential": { "value": 0, "unit": "V" } }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "detector": {
+            "planePoint": { "value": [35, 0, 0], "unit": "mm" },
+            "normal": { "value": [-1, 0, 0] }
+          },
+          "transport": { "maximumFlightTime": { "value": 100, "unit": "us" } }
+        }
+        """;
+
+        var validation = ModelValidator.Validate(ModelJson.Parse(Text), null);
+
+        Assert.True(validation.IsValid, validation.IsValid ? string.Empty : validation.Errors[0].Path + ": " + validation.Errors[0].Constraint);
+
+        return validation.Model!;
+    }
+
+    /// <summary>A board on the edge of a round model is a cylinder or a flat ring, and is cut as one.</summary>
+    /// <param name="plane">The plane's normal.</param>
+    /// <param name="offsetMm">Where along it.</param>
+    /// <param name="half">Half the chord of the tube there; negative where the plane misses it.</param>
+    [Theory]
+    [InlineData("z", 0.0, 10.0)]
+    [InlineData("y", 0.0, 10.0)]
+    [InlineData("z", 6.0, 8.0)]
+    [InlineData("y", -6.0, 8.0)]
+    [InlineData("z", 12.0, -1.0)]
+    public void ARoundBoardIsCutAsACylinder(string plane, double offsetMm, double half)
+    {
+        var (lines, _, _, figure) = Cut(RoundBoards(), plane == "z" ? Z : Y, offsetMm, X, 40.0);
+        output.WriteLine(string.Join("; ", lines));
+
+        var missed = figure.Warnings.SingleOrDefault(w => w.Code == "render.plane-misses-conductors");
+
+        if (half < 0.0)
+        {
+            Assert.Empty(lines);
+            Assert.Contains("2 mm from this plane", missed!.Message, StringComparison.Ordinal);
+            return;
+        }
+
+        Assert.Null(missed);
+        Assert.Equal(3, lines.Count);
+
+        // The end across the whole chord, and the tube along both sides of it.
+        Assert.Single(lines, l => Near(l.Left, -20.0) && Near(l.Right, -20.0) && Near(l.Low, -half) && Near(l.High, half));
+        Assert.Single(lines, l => Near(l.Left, -20.0) && Near(l.Right, 20.0) && Near(l.Low, half) && Near(l.High, half));
+        Assert.Single(lines, l => Near(l.Left, -20.0) && Near(l.Right, 20.0) && Near(l.Low, -half) && Near(l.High, -half));
+    }
+
+    /// <summary>Across the axis the tube of board is a circle, and the plane is not in the end's.</summary>
+    [Fact]
+    public void ARoundBoardIsACircleAcrossItsAxis()
+    {
+        var circle = Assert.Single(Cut(RoundBoards(), X, 20.0, Y, 20.0).Conductors);
+
+        Assert.True(circle.Closed);
+        Assert.True(Near(circle.Left, -10.0) && Near(circle.Right, 10.0) && Near(circle.Low, -10.0) && Near(circle.High, 10.0), circle.ToString());
+    }
+
+    private static bool Near(double one, double other) => Math.Abs(one - other) < 0.02;
+
+    /// <summary>A ring cut in its own flat face, or beside a wall against the outside of the domain, is one ring and nothing else.</summary>
+    /// <remarks>
+    /// A page across the axis is square and the domain is round, so the page has corners in no solve. What was
+    /// declared past the domain was drawn in them, and a cut in a face came apart into hundreds of pieces.
+    /// </remarks>
+    /// <param name="template">The model.</param>
+    /// <param name="offsetMm">Where along the axis it is cut.</param>
+    [Theory]
+    [InlineData("paul-trap", 0.0)]
+    [InlineData("ion-funnel", 20.0)]
+    [InlineData("ion-funnel", 20.25)]
+    public void ARingAcrossItsAxisIsOneRing(string template, double offsetMm)
+    {
+        var model = Compile(template);
+        var radius = model.Fields[0].Solve!.MaxY * 1e3;
+        var (rings, _, _, _) = Cut(model, X, offsetMm, Y, 2.0 * radius);
+        output.WriteLine(string.Join("; ", rings));
+
+        Assert.Equal(2, rings.Count);
+        Assert.Contains(rings, r => r.Closed && Math.Abs(r.High - radius) < 0.1 && Math.Abs(r.Left + radius) < 0.1);
+        Assert.Contains(rings, r => r.Closed && r.High < 0.7 * radius);
+    }
 }

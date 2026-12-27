@@ -1512,9 +1512,11 @@ public sealed partial class MainWindow : Window, IDisposable
         // What a run costs is of the model it was worked out for, and is quick to ask again.
         Text("ResultsCostSays", string.Empty);
 
-        if (_compare.Rows.Count > 0 && _gate.Running != HeavyRun.Compare)
+        _compare.Edited();
+
+        if (_compare.IsDated && _gate.Running != HeavyRun.Compare)
         {
-            Text("CompareStatus", _compare.Status + Dated);
+            SayCompared(_compare.Status);
         }
 
         DateSurface();

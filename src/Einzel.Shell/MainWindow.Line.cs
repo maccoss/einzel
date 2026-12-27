@@ -14,9 +14,6 @@ public sealed partial class MainWindow
 {
     private readonly LineViewModel _line = new();
 
-    /// <summary>The picture the line has yet to be read from; null where it has been.</summary>
-    private ViewportOutcome? _lineOwed;
-
     /// <summary>Connects the Line tab's controls.</summary>
     private void WireLine()
     {
@@ -65,38 +62,43 @@ public sealed partial class MainWindow
     /// <remarks>Read only for a tab that is open: a dragged electrode is a picture many times a second.</remarks>
     private void LineOf(ViewportOutcome? scene)
     {
-        _lineOwed = scene ?? _lineOwed;
+        _line.Owe(scene);
         ShowLine();
     }
 
     private void ShowLine()
     {
-        if (_lineOwed is not { } scene || this.FindControl<TabItem>("LineTab")!.IsSelected != true)
+        if (this.FindControl<TabItem>("LineTab")!.IsSelected && _line.Look())
         {
-            return;
+            FillLine();
         }
-
-        _lineOwed = null;
-        _line.Look(scene);
-        FillLine();
     }
 
     /// <summary>Clears the tab when another model is opened.</summary>
     private void ForgetLine()
     {
-        _lineOwed = null;
         _line.Forget();
-        FillLine();
+        FillLine(all: true);
     }
 
-    private void FillLine()
+    private void FillLine(bool all = false)
     {
+        void Put(string name, string text)
+        {
+            var box = Box(name);
+
+            if (all || LineViewModel.MayFill(box.IsFocused, box.Text, box.Tag as string, text))
+            {
+                (box.Text, box.Tag) = (text, text);
+            }
+        }
+
         Filling(() =>
         {
             Combo("LineWay").SelectedIndex = _line.Way;
-            Box("LineFrom").Text = _line.From;
-            Box("LineTo").Text = _line.To;
-            Box("LineAt").Text = _line.At;
+            Put("LineFrom", _line.From);
+            Put("LineTo", _line.To);
+            Put("LineAt", _line.At);
         });
 
         this.FindControl<TextBlock>("LineAtLabel")!.IsVisible = _line.Timed;

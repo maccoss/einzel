@@ -407,10 +407,15 @@ public static class PlotCommand
                 "160 is a page and 80 a column");
         }
 
-        var chosen = format ?? (output?.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) == true ? FigureFormat.Pdf : FigureFormat.Svg);
+        var chosen = format ?? RenderCommand.FormatNamed(output) ?? FigureFormat.Svg;
 
         var figure = Path.GetFullPath(output ?? Path.Combine(
             project.Figures, $"{StemOf(plot.SourcePath)}.{plot.Of}.{(chosen == FigureFormat.Pdf ? "pdf" : "svg")}"));
+
+        if (output is not null)
+        {
+            RenderCommand.CheckNamed(figure, chosen);
+        }
 
         List<(string? Flag, string Path)> destinations = [(output is null ? null : "out", figure)];
 

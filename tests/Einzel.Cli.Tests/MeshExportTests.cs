@@ -245,4 +245,35 @@ public sealed class MeshExportTests : IDisposable
 
         Assert.DoesNotContain("render.plane-misses-conductors", warnings);
     }
+
+    /// <summary>A drawing is what its file name says it is, and is refused where the name says neither or the other.</summary>
+    /// <param name="name">The file's name.</param>
+    /// <param name="format">What <c>--format</c> is given, or null.</param>
+    /// <param name="begins">What the file begins with, or null where none is written.</param>
+    [Theory]
+    [InlineData("f.pdf", null, "%PDF")]
+    [InlineData("f.PDF", "pdf", "%PDF")]
+    [InlineData("f.svg", null, "<")]
+    [InlineData("f.pdf", "svg", null)]
+    [InlineData("f.svg", "pdf", null)]
+    [InlineData("f.png", null, null)]
+    [InlineData("f", null, null)]
+    public void ASectionIsWhatItsNameSays(string name, string? format, string? begins)
+    {
+        var model = Model();
+        var path = Path.Combine(_root, name);
+        var (exit, _, said) = Run(["render", "section", model, "--no-trajectory", "--out", path, .. format is null ? Array.Empty<string>() : ["--format", format]]);
+
+        Assert.Equal(begins is not null, exit == 0);
+        Assert.Equal(begins is not null, File.Exists(path));
+
+        if (begins is null)
+        {
+            Assert.Contains("is not named as one", said, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.StartsWith(begins, File.ReadAllText(path), StringComparison.Ordinal);
+        }
+    }
 }

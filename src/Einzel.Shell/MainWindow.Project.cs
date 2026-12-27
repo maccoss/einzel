@@ -59,7 +59,7 @@ public sealed partial class MainWindow
 
         var from = session.Journal.ModelPath;
 
-        if (await WhereAsync("Save a copy of this model", Path.GetFileNameWithoutExtension(from) + "-copy", ("json", "Einzel model")).ConfigureAwait(true) is { } destination)
+        if (await WhereAsync("Save a copy of this model", Path.GetFileNameWithoutExtension(from) + "-copy", overwrites: false, ("json", "Einzel model")).ConfigureAwait(true) is { } destination)
         {
             // Built inside New, so that a copy which cannot be opened is not left behind.
             Adopt(
@@ -82,7 +82,7 @@ public sealed partial class MainWindow
         // What the picture is cut on when it is asked for, before the dialog.
         var cut = _cut.Cut;
 
-        if (await WhereAsync("Save a drawing of a section", Stem(session) + ".section", ("svg", "SVG drawing"), ("pdf", "PDF")).ConfigureAwait(true) is { } path)
+        if (await WhereAsync("Save a drawing of a section", Stem(session) + ".section", overwrites: true, ("svg", "SVG drawing"), ("pdf", "PDF")).ConfigureAwait(true) is { } path)
         {
             await WriteAsync("drawing the section...", async () =>
             {
@@ -102,7 +102,7 @@ public sealed partial class MainWindow
 
         var kind = field ? ("vti", "VTK image data, which ParaView reads") : ("obj", "Wavefront OBJ, which 3D programs read");
 
-        if (await WhereAsync(field ? "Save the field" : "Save the electrodes", Stem(session), kind).ConfigureAwait(true) is { } path)
+        if (await WhereAsync(field ? "Save the field" : "Save the electrodes", Stem(session), overwrites: true, kind).ConfigureAwait(true) is { } path)
         {
             await WriteAsync(field ? "solving the field and writing it..." : "writing the electrodes...", async () =>
             {
@@ -120,14 +120,19 @@ public sealed partial class MainWindow
         "saved " + path + (codes.Select(c => WarningWords.Of(c)?.Text).FirstOrDefault(t => t is not null) is { } text ? "   ·   " + text : string.Empty);
 
     /// <summary>Asks where a file goes.</summary>
+    /// <param name="title">The dialog's title.</param>
+    /// <param name="name">The name it offers, without its extension.</param>
+    /// <param name="overwrites">Whether what writes there replaces a file. Where it refuses to, asking whether to would be asking for a yes that changes nothing.</param>
+    /// <param name="kinds">What the file can be, the usual one first.</param>
     /// <returns>The path, or null where the dialog was closed or the place is not on this machine.</returns>
-    private async Task<string?> WhereAsync(string title, string name, params (string Extension, string What)[] kinds)
+    private async Task<string?> WhereAsync(string title, string name, bool overwrites, params (string Extension, string What)[] kinds)
     {
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = title,
             SuggestedFileName = $"{name}.{kinds[0].Extension}",
             DefaultExtension = kinds[0].Extension,
+            ShowOverwritePrompt = overwrites,
             FileTypeChoices = [.. kinds.Select(k => new FilePickerFileType(k.What) { Patterns = ["*." + k.Extension] })],
         }).ConfigureAwait(true);
 
@@ -145,6 +150,7 @@ public sealed partial class MainWindow
             return;
         }
 
+        var said = this.FindControl<TextBlock>("ProjectStatus")!.Text;
         _status.Text = doing;
 
         try
@@ -154,6 +160,10 @@ public sealed partial class MainWindow
         catch (Exception refused)
         {
             _status.Text = "Could not save it: " + Reason(refused);
+        }
+        finally
+        {
+            TakeBackStopping("ProjectStatus", said);
         }
 
         _tree?.RefreshHistory();

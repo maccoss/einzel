@@ -169,7 +169,8 @@ public static class ProjectCommands
         var (home, there) = (Path.GetDirectoryName(source)!, Path.GetDirectoryName(absolute)!);
         var companions = new List<(string From, string To)>();
 
-        foreach (var relative in RunInputs.ImportedPaths(Io.ModelJson.Parse(text)).Distinct(StringComparer.Ordinal))
+        foreach (var relative in RunInputs.ImportedPaths(Io.ModelJson.Parse(text))
+            .DistinctBy(named => Path.GetFullPath(named, there), ArtifactFiles.PathComparer))
         {
             var (read, wanted) = (Path.GetFullPath(relative, home), Path.GetFullPath(relative, there));
 
@@ -217,11 +218,12 @@ public static class ProjectCommands
 
                     // Last, so that a copy that is there is one that is whole.
                     using var made = new StreamWriter(new FileStream(absolute, FileMode.CreateNew));
+                    written.Add(absolute);
                     made.Write(text);
                 }
                 catch
                 {
-                    written.ForEach(File.Delete);
+                    written.ForEach(Remove);
                     throw;
                 }
             });
@@ -234,6 +236,20 @@ public static class ProjectCommands
             Written = !dryRun,
             Companions = [.. companions.Select(c => c.To)],
         };
+    }
+
+    // Takes back a file this call made. One that will not go is left: what stopped the copy is what has to be said.
+    private static void Remove(string path)
+    {
+        try
+        {
+            // A copy of a read-only file is read-only, and Windows does not delete one.
+            File.SetAttributes(path, FileAttributes.Normal);
+            File.Delete(path);
+        }
+        catch (Exception kept) when (kept is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     private static bool SameBytes(string one, string other) =>
