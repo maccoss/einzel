@@ -73,6 +73,11 @@ public static class ModelSettings
     private const string Gas = "Gas";
     private const string Flight = "Flight";
 
+    private const string Mode = "/transport/mode";
+    private const string Density = "diffusion";
+    private const string DensityScheme = "/transport/densityStep/scheme";
+    private const string DensityGain = "/transport/densityStep/gain";
+    private const string DensityGrid = "/transport/densityGrid";
     private const string GasModel = "/transport/gas/model";
     private const string SpaceCharge = "/transport/spaceCharge";
     private const string CloudIons = "/source/cloud/ions";
@@ -80,7 +85,7 @@ public static class ModelSettings
     private static readonly string[] Axes = ["x", "y", "z"];
 
     // The blocks a model may leave out whole, which --set <block>=none puts back.
-    private static readonly string[] Blocks = ["/source/cloud", "/transport/gas", "/transport/mobility"];
+    private static readonly string[] Blocks = ["/source/cloud", "/transport/gas", "/transport/mobility", "/transport/densityGrid", "/transport/densityStep"];
 
     private enum Kind
     {
@@ -105,6 +110,9 @@ public static class ModelSettings
 
         public IReadOnlyList<string>? Choices { get; init; }
 
+        /// <summary>The word a run takes where the model gives none.</summary>
+        public string Word { get; init; } = None;
+
         /// <summary>Whether taking it out leaves a model that means something.</summary>
         public bool Optional { get; init; } = true;
     }
@@ -119,7 +127,10 @@ public static class ModelSettings
 
         var root = Node(document);
 
-        return [.. Definitions(document).Select(d => Read(root, d, resolved))];
+        // The region is settable where a density is followed, and worth listing only where the model gives one.
+        return [.. Definitions(document)
+            .Where(d => document.Transport?.DensityGrid is not null || !d.Path.StartsWith(DensityGrid, StringComparison.Ordinal))
+            .Select(d => Read(root, d, resolved))];
     }
 
     /// <summary>Whether a name is one of these and not a parameter's, which has no slash in it.</summary>
@@ -182,8 +193,8 @@ public static class ModelSettings
                 throw Refused(path, $"'{given}' is not one of the values it takes", "it is one of " + string.Join(", ", definition.Choices!));
             }
 
-            // No gas is what a model with no gas block has already, and it needs no block to say so.
-            if (given != None || Find(root, path) is not null)
+            // What a run does where the model says nothing needs no block to say so, as no gas needs no gas block.
+            if (given != definition.Word || Find(root, path) is not null)
             {
                 Put(root, path, given);
             }
@@ -246,7 +257,8 @@ public static class ModelSettings
     /// A gas needs a pressure and a molecule, and ions that push on each other need to be several and to take up
     /// some room. On the command line a model given only the choice is refused with what is missing. A window has to
     /// have somewhere to start, so it sets these with it, in the same journaled line, where they are seen and changed.
-    /// They are nitrogen's, at a pressure the model of collisions chosen is for.
+    /// They are nitrogen's, at a pressure the model of collisions chosen is for. A density needs a gas as well, and a
+    /// region that ends where the detector is, which is the only place one can be collected.
     /// </remarks>
     public static IReadOnlyList<(string Path, string Value)> ToGoWith(string text, string path, string value)
     {
@@ -255,11 +267,65 @@ public static class ModelSettings
 
         path = Pointer(path);
 
+        var density = Modes(document).Contains(Density);
+
+        if (path == Mode && value == Density)
+        {
+            var gas = document.Transport?.Gas;
+            var none = gas is null or { Model: None };
+
+            Need(none, GasModel, "hardSphere");
+            Need(gas?.Pressure is null, "/transport/gas/pressure", "1");
+            Need(gas?.Mass is null, "/transport/gas/mass", "28.0134");
+            Need(gas?.CrossSection is null && document.Transport?.Mobility is null, "/transport/gas/crossSection", "250");
+            Need(document.Transport?.SpaceCharge is "direct" or "pic", SpaceCharge, "meanField");
+
+            if (document.Transport?.DensityGrid is null && Region(document) is { } region)
+            {
+                foreach (var (side, mm) in region)
+                {
+                    needed.Add((Named(DensityGrid) + "/" + side, Millimeters(mm)));
+                }
+
+                needed.Add((Named(DensityGrid) + "/intervalsX", CellsAlong.ToString(CultureInfo.InvariantCulture)));
+                needed.Add((Named(DensityGrid) + "/intervalsY", CellsAcross.ToString(CultureInfo.InvariantCulture)));
+
+                // A packet of no width is one cell of the mesh, and its width at the detector would be the mesh's.
+                if (document.Source is { Recorded: null } source && Nothing(source.Cloud?.TransverseSpread) && Nothing(source.Cloud?.LongitudinalSpread))
+                {
+                    var sides = region.ToDictionary(r => r.Side, r => r.Mm, StringComparer.Ordinal);
+
+                    needed.Add(("source/cloud/transverseSpread", Round(4.0 * (sides["maxY"] - sides["minY"]) / CellsAcross)));
+                    needed.Add(("source/cloud/longitudinalSpread", Round(6.0 * (sides["maxX"] - sides["minX"]) / CellsAlong)));
+                }
+            }
+
+            if (document.Transport?.DensityStep is null)
+            {
+                needed.Add((Named(DensityScheme), "implicit"));
+                needed.Add((Named(DensityGain), "64"));
+            }
+        }
+
+        if (path == Mode && value != Density)
+        {
+            Need(document.Transport?.SpaceCharge == "meanField", SpaceCharge, None);
+
+            // Refused where nothing follows a density.
+            Need(document.Transport?.DensityStep is not null && !PhaseModes(document).Contains(Density), "/transport/densityStep", None);
+        }
+
+        if (path == DensityScheme)
+        {
+            Need(value == "implicit" && document.Transport?.DensityStep?.Gain is null, DensityGain, "64");
+            Need(value == "explicit" && document.Transport?.DensityStep?.Gain is not null, DensityGain, None);
+        }
+
         if (path == GasModel && value is "hardSphere" or "langevin")
         {
             var gas = document.Transport?.Gas;
 
-            Need(gas?.Pressure is null, "/transport/gas/pressure", value == "langevin" ? "0.001" : "1E-06");
+            Need(gas?.Pressure is null, "/transport/gas/pressure", density ? "1" : value == "langevin" ? "0.001" : "1E-06");
             Need(gas?.Mass is null, "/transport/gas/mass", "28.0134");
 
             if (value == "hardSphere")
@@ -269,10 +335,11 @@ public static class ModelSettings
             else
             {
                 Need(gas?.Polarizability is null, "/transport/gas/polarizability", "1.74");
+                Need(density && gas?.CrossSection is null && document.Transport?.Mobility is null, "/transport/gas/crossSection", "250");
             }
         }
 
-        if (path == SpaceCharge && value != None && document.Species is null)
+        if (path == SpaceCharge && value is "direct" or "pic" && document.Species is null)
         {
             var cloud = document.Source?.Cloud;
 
@@ -295,8 +362,52 @@ public static class ModelSettings
             }
         }
 
+        static string Millimeters(double mm) => mm.ToString("R", CultureInfo.InvariantCulture);
+
+        static string Round(double mm) => double.Parse(mm.ToString("G1", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
+            .ToString("R", CultureInfo.InvariantCulture);
+
         static bool Nothing(QuantityValue? q) => q is null || (q.Expression is null && q.Value == 0.0);
     }
+
+    // Fine enough for a packet a few cells wide, and seconds to follow.
+    private const int CellsAlong = 256;
+    private const int CellsAcross = 64;
+
+    // The cross-section the field is solved over, in millimeters, with the side the detector faces away from moved to it.
+    private static List<(string Side, double Mm)>? Region(ModelDocument document)
+    {
+        if (ModelValidator.Validate(document).Model is not { } model || model.Fields.Select(f => f.Solve).FirstOrDefault(s => s is not null) is not { } solve)
+        {
+            return null;
+        }
+
+        var (normal, at) = (model.DetectorNormal, model.DetectorPoint);
+        var sides = new Dictionary<string, double>(StringComparer.Ordinal)
+        {
+            ["minX"] = solve.MinX, ["minY"] = solve.MinY, ["maxX"] = solve.MaxX, ["maxY"] = solve.MaxY,
+        };
+
+        if (normal.X != 0.0 && normal.Y == 0.0)
+        {
+            sides[normal.X < 0.0 ? "maxX" : "minX"] = at.X;
+        }
+        else if (normal.Y != 0.0 && normal.X == 0.0)
+        {
+            sides[normal.Y < 0.0 ? "maxY" : "minY"] = at.Y;
+        }
+
+        // A millimeter written by a person, and not the last bits of one that has been to meters and back.
+        return [.. sides.Select(s => (s.Key, Math.Round(s.Value * 1000.0, 9)))];
+    }
+
+    // How each part of a run follows the ions. A phase may say its own.
+    private static HashSet<string> Modes(ModelDocument document) => [document.Transport?.Mode ?? "trajectory", .. PhaseModes(document)];
+
+    private static IEnumerable<string> PhaseModes(ModelDocument document) =>
+        (document.Sequence ?? [])
+            .Concat((document.Fields ?? []).SelectMany(f => (f?.Solve?.Stages ?? []).Concat(f?.Solve3d?.Stages ?? [])))
+            .Select(s => s?.Mode).OfType<string>();
 
     /// <summary>The settings that take one document to another, as far as there are any.</summary>
     /// <param name="before">The document as it was.</param>
@@ -415,6 +526,17 @@ public static class ModelSettings
             + "langevin is for about 1e-5 to 1e-2 mbar, where an ion draws the molecule to it.")
             { Choices = [None, "hardSphere", "langevin"] };
 
+        var modes = Modes(document);
+
+        // A density is followed over a cross-section, so a model solved only as a volume has the one way.
+        if (document.Transport is not null && (modes.Contains(Density) || document.Fields?.Any(f => f?.Solve is not null) == true))
+        {
+            yield return new(Mode, Gas, "what is followed", Kind.Word, "1", null,
+                "trajectory flies each ion, which is right in vacuum and in thin gas, below about 1e-2 mbar; diffusion follows how densely the ions "
+                + "are spread, which is right above that, where an ion meets the gas too often to have a path.")
+                { Choices = ["trajectory", Density] };
+        }
+
         if (document.Transport?.Gas is { Model: not None } gas)
         {
             yield return new("/transport/gas/pressure", Gas, "gas pressure", Kind.Quantity, "mbar", null,
@@ -424,7 +546,7 @@ public static class ModelSettings
             yield return new("/transport/gas/mass", Gas, "gas molecule mass", Kind.Quantity, "Da", null,
                 "The mass of one molecule of the gas: nitrogen 28.0134, helium 4.0026, argon 39.948.") { Minimum = 0, Optional = false };
 
-            if (gas.Model == "hardSphere" || gas.CrossSection is not null)
+            if (gas.Model == "hardSphere" || gas.CrossSection is not null || modes.Contains(Density))
             {
                 yield return new("/transport/gas/crossSection", Gas, "collision cross section", Kind.Quantity, "Å^2", null,
                     "How large a target the ion is to the gas. A measured collision cross section is entered as it is.") { Minimum = 0 };
@@ -470,11 +592,42 @@ public static class ModelSettings
             yield break;
         }
 
+        if (document.Transport.DensityGrid is not null || modes.Contains(Density))
+        {
+            foreach (var (side, which) in new[] { ("minX", "from x"), ("maxX", "to x"), ("minY", "from y"), ("maxY", "to y") })
+            {
+                yield return new($"{DensityGrid}/{side}", Flight, "density " + which, Kind.Quantity, "mm", null,
+                    "One side of the region the density is followed in. The side the ions are collected at has to be where the detector is.")
+                    { Optional = false };
+            }
+
+            foreach (var (axis, start) in new[] { ("X", 128), ("Y", 64) })
+            {
+                yield return new($"{DensityGrid}/intervals{axis}", Flight, "density cells along " + axis.ToLowerInvariant(), Kind.Whole, "1", start,
+                    "How many cells the region is divided into, rounded up to 4, 8, 16 and so on. More are more exact and slower.")
+                    { Minimum = 4, Optional = false };
+            }
+
+            yield return new(DensityScheme, Flight, "density steps", Kind.Word, "1", null,
+                "explicit takes the short steps that are safe by themselves; implicit takes longer ones, which is many times quicker where a strong "
+                + "field would make the short ones very short.") { Choices = ["explicit", "implicit"], Word = "explicit", Optional = false };
+
+            if (document.Transport.DensityStep is { } step && (step.Scheme == "implicit" || step.Gain is not null))
+            {
+                yield return new(DensityGain, Flight, "density step length", Kind.Number, "1", null,
+                    "How many of the short steps one long one stands for. The error grows with it: about 0.1 percent at 64 and 0.4 at 256 on the shipped "
+                    + "ion funnel.") { Minimum = 1 };
+            }
+        }
+
         yield return new("/transport/maximumFlightTime", Flight, "longest flight", Kind.Quantity, "us", null,
             "How long an ion is followed. One still flying then is counted as not having arrived.") { Minimum = 0, Optional = false };
         yield return new(SpaceCharge, Flight, "ions push on each other", Kind.Word, "1", null,
             "none flies each ion as though alone; direct adds up every pair, and takes four times as long for twice the ions; "
-            + "pic is the quicker way for a thousand ions or more.") { Choices = [None, "direct", "pic"] };
+            + "pic is the quicker way for a thousand ions or more. For a density it is meanField, the push of the whole on each part.")
+            {
+                Choices = [None, .. modes.Contains("trajectory") ? ["direct", "pic"] : Array.Empty<string>(), .. modes.Contains(Density) ? ["meanField"] : Array.Empty<string>()],
+            };
         yield return new("/transport/relativeTolerance", Flight, "accuracy of the flight", Kind.Number, "1", null,
             "The error allowed in each step of a flight, as a fraction. Smaller is more exact and slower.") { Minimum = 0, Optional = false };
     }
@@ -569,7 +722,7 @@ public static class ModelSettings
             d.Group,
             d.Label,
             formula is null && d.Kind != Kind.Word ? value ?? d.Default : null,
-            d.Kind == Kind.Word ? word ?? None : null,
+            d.Kind == Kind.Word ? word ?? d.Word : null,
             d.Choices,
             formula,
             unit,
@@ -613,7 +766,8 @@ public static class ModelSettings
         """
         {"source": {"direction": {"value": [1, 0, 0]}},
          "detector": {"planePoint": {"value": [0, 0, 0], "unit": "mm"}, "normal": {"value": [1, 0, 0]}},
-         "transport": {"mode": "diffusion", "gas": {"model": "langevin", "crossSection": {"value": 1, "unit": "Å^2"}}}}
+         "fields": [{"solve": {}}],
+         "transport": {"mode": "diffusion", "densityGrid": {}, "densityStep": {"scheme": "implicit"}, "gas": {"model": "langevin", "crossSection": {"value": 1, "unit": "Å^2"}}}}
         """)).ToDictionary(d => d.Path, d => d.Label, StringComparer.Ordinal));
 
     /// <summary>The model with these of its settings as parameters, which is what a study varies.</summary>

@@ -454,9 +454,10 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
             var also = with
                 .Select(w => Parameters.FirstOrDefault(p => p.Name == w.Path))
                 .OfType<ParameterRow>()
-                .Select(p => $"{p.Label} {p.Shown} {p.UnitShown}".TrimEnd());
+                .Select(p => $"{p.Label} {(p.Chosen && p.ChoiceIndex >= 0 ? p.ChoicesShown[p.ChoiceIndex] : p.Shown)} {p.UnitShown}".TrimEnd())
+                .ToList();
 
-            Status = $"To go with it, this also set {string.Join(", ", also)}. Change them to suit.";
+            Status = also.Count == 0 ? Status : $"To go with it, this also set {string.Join(", ", also)}. Change them to suit.";
         }
 
         return ParameterEdit.Applied;

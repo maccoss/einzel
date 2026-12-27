@@ -999,9 +999,9 @@ public sealed record DetectorPlaneDocument
 public sealed record TransportDocument
 {
     /// <summary>
-    /// <c>trajectory</c> or <c>statisticalDiffusion</c>. REG-1 makes these peer
-    /// implementations; only the first exists in this build, and asking for the
-    /// second is a clear error rather than a silent substitution.
+    /// <c>trajectory</c>, which flies each ion and is right below about 1e-2 mbar, or
+    /// <c>diffusion</c>, which follows a density of ions through a gas and is right above
+    /// that. REG-1 makes these peer implementations. A phase of a sequence may say its own.
     /// </summary>
     public string Mode { get; init; } = "trajectory";
 

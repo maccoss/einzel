@@ -10884,3 +10884,12 @@ Two findings from Stage 1 that bear on the spec:
 - **An empty box with the ions flying along x was a box for instruments that fly along x.** The heading, the way the detector faces and the mobility of a density were among what only the file could change
   (`ModelSettings`). They are dimensionless or in m^2/(V s), and the code that turns three numbers into three formulas for a scan had taken any place with no unit for millimeters: a heading varied that way would have been
   refused as a length.
+
+- **A density can be followed from the window, and the first choice of it would have run for hours.** The mode, the region, its cells and how it is stepped are settings, and choosing the mode sets what
+  the others need. With the format's default step `einzel estimate` gave 3 minutes for the round box and **9.4 hours** for the einzel lens at 1 mbar, because the drift by an electrode's edge
+  sets the step for all of it. Implicit steps at 64 times the limit are chosen with it: the round box takes about 2 s.
+
+  **The packet had to be given a width as well.** An ion with none is half a cell wide on the mesh, and what a run then says about its width is the mesh's. In the empty boxes nothing arrives at the detector at 1 mbar, which is right:
+  the electrode's hill stops an ion that has lost its speed to the gas, and the first version of the test asked for some to arrive.
+
+  Two refusals the window had been leading people to: it offered a density the two kinds of space charge that only ions have, and a word chosen that was already the default wrote a block no command could write.

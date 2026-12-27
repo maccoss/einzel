@@ -138,6 +138,66 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         Assert.Empty(ModelSettings.ToGoWith(edited, setting, word));
     }
 
+    /// <summary>
+    /// A density is chosen with the gas it needs and a region that ends at the detector, and ions that pushed on each other still
+    /// do. Chosen back, the ions fly again.
+    /// </summary>
+    [Theory]
+    [InlineData("empty-round-box", "maxX", 95.0)]
+    [InlineData("empty-flat-box", "maxX", 95.0)]
+    [InlineData("einzel-lens", "maxX", null)]
+    public void ADensityIsChosenWithWhatItNeeds(string template, string side, double? at)
+    {
+        var path = New("--from-template", template);
+        var text = File.ReadAllText(path);
+        text = Sets(text, [("transport/spaceCharge", "direct"), .. ModelSettings.ToGoWith(text, "transport/spaceCharge", "direct")]);
+
+        var with = ModelSettings.ToGoWith(text, "transport/mode", "diffusion");
+        var edited = Sets(text, [("transport/mode", "diffusion"), .. with]);
+        var outcome = OutlineCommand.Execute(path, edited);
+
+        Assert.True(outcome.Valid, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+        Assert.Empty(ModelSettings.ToGoWith(edited, "transport/mode", "diffusion"));
+        Assert.Contains(with, w => w == ("transport/spaceCharge", "meanField"));
+
+        if (at is { } edge)
+        {
+            Assert.Equal(edge, outcome.Settings.Single(s => s.Path == "transport/densityGrid/" + side).Value);
+        }
+
+        // The choices that mean nothing to a density are not offered for one.
+        Assert.Equal(["none", "meanField"], outcome.Settings.Single(s => s.Path == "transport/spaceCharge").Choices!);
+
+        var back = Sets(edited, [("transport/mode", "trajectory"), .. ModelSettings.ToGoWith(edited, "transport/mode", "trajectory")]);
+        Assert.True(OutlineCommand.Execute(path, back).Valid);
+    }
+
+    /// <summary>
+    /// The density chosen is one a run follows in seconds, with a packet wide enough for its mesh, and every ion of it is
+    /// accounted for. Nothing arrives: in a still gas at a millibar an ion does not coast over the electrode's hill.
+    /// </summary>
+    [Theory]
+    [InlineData("empty-round-box")]
+    [InlineData("empty-flat-box")]
+    public void TheDensityChosenIsOneARunFollows(string template)
+    {
+        var path = New("--from-template", template);
+        var text = File.ReadAllText(path);
+
+        File.WriteAllText(path, Sets(text, [("transport/mode", "diffusion"), .. ModelSettings.ToGoWith(text, "transport/mode", "diffusion")]));
+
+        var run = RunCommand.Execute(path, PlotCommand.ProjectOf(path), exportVtu: false, DateTimeOffset.UnixEpoch).Run!;
+
+        output.WriteLine($"{template}: {string.Join(", ", run.FlightTime.Warnings.Select(w => w.Code))}");
+        Assert.Equal("DensityEvolved", run.Outcome);
+        Assert.Equal(0.0, run.Diffusion!.Transmission, 1e-3);
+        Assert.DoesNotContain(run.FlightTime.Warnings, w => w.Code == "diffusion.implicit-unconverged");
+
+        // More than the four cells below which a run says its width is the mesh's. What the field then squeezes it to is the instrument's.
+        var settings = OutlineCommand.Execute(path).Settings.ToDictionary(s => s.Path, s => s.Value);
+        Assert.True(settings["source/cloud/longitudinalSpread"] > 4.0 * settings["transport/densityGrid/maxX"] / settings["transport/densityGrid/intervalsX"]);
+    }
+
     /// <summary>A model that has a pressure keeps it when the kind of gas is changed.</summary>
     [Fact]
     public void WhatTheModelAlreadyGivesIsNotReplaced()
