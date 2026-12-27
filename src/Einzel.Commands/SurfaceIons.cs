@@ -15,8 +15,8 @@ namespace Einzel.Commands;
 /// </para>
 /// <para>
 /// <b>What that hides is measured and said.</b> An ion off the plane is at another potential than the
-/// one drawn under it, so the greatest difference is read from the field at places the ions went. And
-/// in a field that varies the ions flew through all of it, over a surface that is one instant's.
+/// one drawn under it, so the greatest difference is read from the field at places the ions went, and told
+/// from the one a surface of too few samples makes. And in a field that varies the ions flew through all of it, over a surface that is one instant's.
 /// </para>
 /// </remarks>
 public sealed class SurfaceIons
@@ -96,7 +96,7 @@ public sealed class SurfaceIons
         }
 
         var layer = new PictureLayer("ions", [], lines, 1.0, WritesDepth: false) { LineWidthPx = 1.8 };
-        var (off, gap) = Astray(probe, ground, flights, request);
+        var (off, gap, beside, coarse) = Astray(probe, ground, flights, request);
 
         if (flown.Count > flights.Count)
         {
@@ -117,13 +117,25 @@ public sealed class SurfaceIons
         var (low, high) = SurfaceCommand.Range(surface);
         var span = Math.Max(high, 0.0) - Math.Min(low, 0.0);
 
-        if (gap is { } worst && worst > UnremarkedGap * Math.Max(span, SurfaceCommand.NoiseFloor * surface.ReferenceScale))
+        var unremarked = UnremarkedGap * Math.Max(span, SurfaceCommand.NoiseFloor * surface.ReferenceScale);
+
+        if (beside > unremarked)
         {
             warnings.Add(new ValidityWarning(
                 "render.ions-off-plane",
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"the ions are drawn on the surface under them and do not fly in its plane: they are up to {off:G4} mm from it, where what they feel differs by up to {worst:G4} {surface.Unit} from the height they are drawn at, of the {span:G4} {surface.Unit} the surface spans"),
+                    $"the ions are drawn on the surface under them and do not fly in its plane: they are up to {off:G4} mm from it, where what they feel differs by up to {beside:G4} {surface.Unit} from what the plane holds under them, of the {span:G4} {surface.Unit} the surface spans"),
+                WarningSeverity.Qualified));
+        }
+
+        if (coarse > unremarked)
+        {
+            warnings.Add(new ValidityWarning(
+                "render.ions-over-coarse-surface",
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"under the ions the surface is drawn up to {coarse:G4} {surface.Unit} from what the field holds there, of the {span:G4} {surface.Unit} it spans: its samples are {ground.StepU:G4} by {ground.StepV:G4} mm apart, too far for the hills the ions cross; give more --samples, or a smaller --box-mm"),
                 WarningSeverity.Qualified));
         }
 
@@ -204,8 +216,11 @@ public sealed class SurfaceIons
         Flush();
     }
 
-    /// <summary>How far the ions are from the plane, and from the height they are drawn at.</summary>
-    private static (double? OffPlaneMm, double? HeightGap) Astray(
+    /// <summary>
+    /// How far the ions are from the plane, and from the height they are drawn at; and of the second, how much
+    /// is the field's changing from the plane to the ion, and how much the surface's from the field it is of.
+    /// </summary>
+    private static (double? OffPlaneMm, double? HeightGap, double Beside, double Coarse) Astray(
         FieldProbe probe, Ground ground, IReadOnlyList<TrajectoryPath> flights, SurfaceRequest request)
     {
         var every = Math.Max(1, (flights.Sum(f => f.PointsMm.Count) + MostReadings - 1) / MostReadings);
@@ -213,7 +228,14 @@ public sealed class SurfaceIons
         var at = (request.AtUs ?? 0.0) * 1e-6;
         double? off = null;
         double? gap = null;
+        var (beside, coarse) = (0.0, 0.0);
         var seen = 0;
+
+        double? Read(Vec3 mm) =>
+            probe.SamplePotential(FieldProbe.MillimetersToMeters(mm), at, request.CycleMean, out var potential, out _, out _, out _, out _) == ProbeStatus.Ok
+                && double.IsFinite(potential)
+                ? factor * potential
+                : null;
 
         foreach (var point in flights.SelectMany(f => f.PointsMm))
         {
@@ -233,16 +255,19 @@ public sealed class SurfaceIons
                 continue;
             }
 
-            var status = probe.SamplePotential(
-                FieldProbe.MillimetersToMeters(new Vec3(point[0], point[1], point[2])), at, request.CycleMean, out var potential, out _, out _, out _, out _);
+            var felt = Read(new Vec3(point[0], point[1], point[2]));
+            var under = Read(ground.Foot(point));
 
-            if (status == ProbeStatus.Ok && double.IsFinite(potential))
+            if (felt is { } there)
             {
-                gap = Math.Max(gap ?? 0.0, Math.Abs((factor * potential) - height));
+                gap = Math.Max(gap ?? 0.0, Math.Abs(there - height));
+                beside = Math.Max(beside, Math.Abs(there - (under ?? there)));
             }
+
+            coarse = Math.Max(coarse, Math.Abs((under ?? height) - height));
         }
 
-        return (off, gap);
+        return (off, gap, beside, coarse);
     }
 
     /// <summary>The surface as drawn, read between its nodes on the triangles it is drawn from.</summary>
@@ -262,6 +287,14 @@ public sealed class SurfaceIons
 
         /// <summary>How far a place is from the plane, in millimeters.</summary>
         public double Off(IReadOnlyList<double> pointMm) => pointMm[3 - _across - _deep] - surface.OffsetMm;
+
+        /// <summary>The point of the plane a place is over, in the model's own coordinates.</summary>
+        public Vec3 Foot(IReadOnlyList<double> pointMm)
+        {
+            double Along(int axis) => axis == _across || axis == _deep ? pointMm[axis] : surface.OffsetMm;
+
+            return new Vec3(Along(0), Along(1), Along(2));
+        }
 
         /// <summary>The height drawn at a point of the plane, and whether that is a conductor's; NaN off the surface or in a hole of it.</summary>
         public (double Height, bool Metal) At(double u, double v)

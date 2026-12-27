@@ -1276,8 +1276,10 @@ other side is the picture SIMION users know.
   triangles the surface is made of, so it neither floats over a coarse mesh nor sinks into it.
 - **So its height is the surface's, not the ion's**, and the two differ for an ion that flies beside the plane.
   How far it flies from the plane is `ionsOffPlaneMm`. The ions' own potential is read from the field where they were, and
-  the most it differs from the height drawn is `ionsHeightGap`; past a twentieth of the drawn range
-  `render.ions-off-plane` says so. Distance alone would not do: an ion that crosses 200 mm of a quadrupole along its
+  the most it differs from the height drawn is `ionsHeightGap`. The field is read on the plane under the ion as well, which tells
+  the two causes apart: past a twentieth of the drawn range, `render.ions-off-plane` is the field changing between the
+  plane and the ion, and `render.ions-over-coarse-surface` is a surface of too few samples. The `einzel-lens` template at 31 samples
+  is 31 V wrong under an ion that never leaves the plane. Distance alone would not do: an ion that crosses 200 mm of a quadrupole along its
   axis leaves the xy plane far behind and meets the same potential all the way.
 - **In a driven field the hills move while the ion flies**, and the surface is one instant or the mean.
   `render.ions-over-one-instant` says so on every such picture.

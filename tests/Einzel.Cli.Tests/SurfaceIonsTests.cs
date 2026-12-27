@@ -131,6 +131,28 @@ public sealed class SurfaceIonsTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("render.ions-off-plane", beside.WarningCodes);
     }
 
+    /// <summary>
+    /// A surface of few samples is wrong under an ion that never leaves the plane, and it is the surface
+    /// that is said to be and not the ion; beside the plane on a fine one, the other way about.
+    /// </summary>
+    [Fact]
+    public void ACoarseSurfaceIsNotTheIonsDoing()
+    {
+        var model = Example("einzel-lens");
+        var (coarse, _) = Dry(model, new SurfaceRequest(Samples: 21));
+        var (beside, _) = Dry(model, new SurfaceRequest(OffsetMm: 4.0, Samples: 241));
+
+        output.WriteLine($"21 samples: {coarse.IonsHeightGap:G4} V at {coarse.IonsOffPlaneMm} mm; 241, 4 mm beside: {beside.IonsHeightGap:G4} V");
+
+        Assert.Equal(0.0, coarse.IonsOffPlaneMm);
+        Assert.InRange(coarse.IonsHeightGap!.Value, 25.0, 500.0);
+        Assert.Contains("render.ions-over-coarse-surface", coarse.WarningCodes);
+        Assert.DoesNotContain("render.ions-off-plane", coarse.WarningCodes);
+
+        Assert.Contains("render.ions-off-plane", beside.WarningCodes);
+        Assert.DoesNotContain("render.ions-over-coarse-surface", beside.WarningCodes);
+    }
+
     /// <summary>A crowd is drawn as a hundred of it, and says so.</summary>
     [Fact]
     public void ACrowdIsSampled()

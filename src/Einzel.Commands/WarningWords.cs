@@ -274,6 +274,7 @@ public static class WarningWords
         ["render.ions-beside-surface"] = new("Some ions never pass over the part of the plane drawn.", "Move the plane or draw more of it."),
         ["render.ions-off-plane"] = new("The ions fly off this plane, so what they feel is not quite the height they are drawn at.", "Draw the plane they fly in."),
         ["render.ions-over-one-instant"] = new("The ions flew through a changing field, and the surface shows one moment of it or its average."),
+        ["render.ions-over-coarse-surface"] = new("The surface is sampled too coarsely for the hills the ions cross."),
         ["render.ions-sampled"] = new("Only some of the ions are drawn, so the surface shows between them."),
         ["render.no-path"] = new("No ion flew far enough to be drawn.", "Check where the source is."),
         ["render.no-space-charge"] = new("These paths are drawn without the ions pushing on each other, which the run includes."),

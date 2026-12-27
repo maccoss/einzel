@@ -1084,7 +1084,7 @@ potentials is rounding and is drawn flat (`render.surface-flat`). `--csv`'s file
 plane it is over. Of more than 100 flown, 100 taken evenly are drawn (`render.ions-sampled`). `--json` has `ionsFlown`, `ionsDrawn`,
 `ionsOffPlaneMm` (the farthest a drawn ion is from the plane) and `ionsHeightGap` (the most its own
 potential differs from the height it is drawn at, in the height's unit). `render.ions-off-plane`,
-`render.ions-over-one-instant` and `render.ions-beside-surface` say when the picture is not of what the ions met.
+`render.ions-over-coarse-surface`, `render.ions-over-one-instant` and `render.ions-beside-surface` say when the picture is not of what the ions met.
 Without the switch no ion is flown, and the file is the one it always was.
 
 **A switch never takes the argument after it as its value.** The parser cannot tell `--json` from
