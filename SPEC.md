@@ -3921,6 +3921,8 @@ setting while its value is typed, stepped or slid (2026-12-25)**, before Enter k
 electrode is followed, and a voltage on four large volumes besides, from the fields already held (`SettingTrialTests`).
 **Electrodes are resized there too (2026-12-26)**, by a handle standing off each face, with `einzel electrode resize`
 underneath (`ElectrodeResizeTests` moves every face of one of each shape of every shipped device and compares every other).
+**What one holds is set on its card (2026-12-27)**, its potential and its amplitude from each generator, with `einzel electrode set`
+underneath (`ElectrodeVoltsTests` sets every one of every shipped device and compares every other).
 ~~A cross-section looked at straight along z showed no metal at all~~ - found
 2026-12-11 (`render still --view side` on `rectilinear-trap`: its conductors are prisms with no
 end caps, and an uncapped wall seen end-on has no area) and fixed the next day: each prism's

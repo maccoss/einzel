@@ -38,6 +38,15 @@ public sealed record DeclaredElectrode(
     /// <summary>The faces it can be made larger or smaller at, of <see cref="ElectrodeCommand.Faces"/>.</summary>
     public IReadOnlyList<string> Faces { get; init; } = [];
 
+    /// <summary>
+    /// The constant potential it holds, in volts; null where its copies hold different ones, where it is a printed
+    /// board, or where the model does not validate.
+    /// </summary>
+    public double? Volts { get; init; }
+
+    /// <summary>What it has from each generator of its field, in the order they are declared; empty where there is none.</summary>
+    public IReadOnlyList<DeclaredSupply> Supplies { get; init; } = [];
+
     /// <summary>Each copy's own corners in millimeters; empty where the model does not validate.</summary>
     internal IReadOnlyList<(string Name, double[] Low, double[] High)> Parts { get; init; } = [];
 
@@ -82,7 +91,7 @@ public sealed record NewElectrode(string Shape, IReadOnlyList<double> AtMm)
 
 /// <summary>What changing a model's electrodes did, or why it was not done.</summary>
 /// <param name="ModelPath">The model.</param>
-/// <param name="Action"><c>add</c>, <c>copy</c>, <c>move</c>, <c>resize</c> or <c>remove</c>.</param>
+/// <param name="Action"><c>add</c>, <c>copy</c>, <c>move</c>, <c>resize</c>, <c>set</c> or <c>remove</c>.</param>
 /// <param name="Name">The electrode's name.</param>
 /// <param name="Element">The field element that declares it.</param>
 /// <param name="Copies">How many electrodes the change was to: more than one where the declaration repeats.</param>
@@ -99,8 +108,8 @@ public sealed record ElectrodeEditOutcome(
 }
 
 /// <summary>
-/// Adds, copies, moves, resizes and removes the electrodes a model declares: <c>einzel electrode</c>, and what
-/// the window does when one is dragged.
+/// Adds, copies, moves, resizes and removes the electrodes a model declares, and sets what they hold:
+/// <c>einzel electrode</c>, and what the window does when one is dragged.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -341,6 +350,7 @@ public static partial class ElectrodeCommand
 
                 var name = NameOf(electrode, i);
                 var parts = model is null ? [] : PartsOf(model, element, name, electrode["repeat"] is not null);
+                var (volts, supplies) = HeldBy(model, solve, element, name, electrode["repeat"] is not null);
 
                 found.Add(new DeclaredElectrode(
                     name, element, (string?)electrode["shape"] ?? string.Empty,
@@ -352,6 +362,8 @@ public static partial class ElectrodeCommand
                     Repeated = electrode["repeat"] is not null,
                     Radial = Rings(solve),
                     Faces = [.. FacesOf(solve, electrode, volume, parts.Count > 0 && !parts.Any(p => p.Low[1] > AxisMm))],
+                    Volts = volts,
+                    Supplies = supplies,
                     Parts = parts,
                     Solved = model is null ? null : BoxOf(model, element),
                     MirrorXMm = 1e3 * (model?.Fields[element].Solve?.ReflectAboutX ?? model?.Fields[element].Solve3D?.ReflectAboutX),
@@ -977,7 +989,7 @@ public static partial class ElectrodeCommand
             var text = ModelJson.Write(document);
             var after = ModelValidator.Validate(document, null, Path.GetDirectoryName(_path));
             var repeated = target.Electrode["repeat"] is not null;
-            var notes = new List<string>();
+            var notes = _notes;
             var errors = after.Errors;
             var refused = false;
             var parts = after.Model is { } model && action != "remove" ? PartsOf(model, target.Element, target.Name, repeated) : [];
@@ -987,7 +999,8 @@ public static partial class ElectrodeCommand
 
             var stoodAt = _before.Model is { } earlier && action is "move" or "resize" ? PartsOf(earlier, target.Element, target.Name, repeated) : [];
 
-            if (parts.Count > 0 && BoxOf(after.Model!, target.Element) is { } box)
+            // What it holds says nothing of where it is.
+            if (action != "set" && parts.Count > 0 && BoxOf(after.Model!, target.Element) is { } box)
             {
                 bool Outside((string Name, double[] Low, double[] High) p) =>
                     Enumerable.Range(0, box.Low.Length).Any(a => p.High[a] <= box.Low[a] || p.Low[a] >= box.High[a]);

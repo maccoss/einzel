@@ -51,6 +51,8 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.True(_editor.Resize("high-y", " 0.35 "), _editor.Status);
         Assert.Null(_editor.Made);
         Assert.True(_editor.Make(new ElectrodeStep('x', -0.05, [0.0, 0.0, 0.0]) { Face = "low-x" }), _editor.Status);
+        Assert.True(_editor.SetVolts(null, " 33.5 "), _editor.Status);
+        Assert.Null(_editor.Made);
         Assert.True(_editor.Copy("3", "", ""), _editor.Status);
         Assert.Equal(("guard ring2", 0), _editor.Made);
         Assert.True(_editor.Remove());
@@ -58,8 +60,8 @@ public sealed class ElectrodeEditorTests : IDisposable
         var made = File.ReadAllText(_path);
         var commands = _session.Actions.Select(a => a.Command).Where(c => c.StartsWith("einzel electrode", StringComparison.Ordinal)).ToList();
 
-        Assert.Equal(8, commands.Count);
-        Assert.Equal(8, _session.Journal.Entries.Count);
+        Assert.Equal(9, commands.Count);
+        Assert.Equal(9, _session.Journal.Entries.Count);
 
         File.WriteAllText(_path, before);
 
@@ -71,6 +73,68 @@ public sealed class ElectrodeEditorTests : IDisposable
         }
 
         Assert.Equal(made, File.ReadAllText(_path));
+    }
+
+    /// <summary>
+    /// There is a box for each thing an electrode holds and only for those, and setting one is journaled as the line that
+    /// sets the same.
+    /// </summary>
+    [Fact]
+    public void WhatAnElectrodeHoldsIsSetByItself()
+    {
+        _editor.Select(Clicked("center"));
+        Assert.Equal([((string?)null, "Potential, V", "500")], _editor.Holds);
+        Assert.False(_editor.SetVolts(null, "high"));
+        Assert.Contains("'high' is not one", _editor.Status, StringComparison.Ordinal);
+        Assert.False(_editor.SetVolts(null, "500.0"));
+        Assert.Empty(_editor.Status);
+        Assert.False(_editor.SetVolts("rf", "5"));
+        Assert.Empty(_session.Journal.Entries);
+
+        var trap = Path.Combine(_root, "trap.json");
+        ProjectCommands.New(trap, "template", "linear-ion-trap");
+        var before = File.ReadAllText(trap);
+        var session = new ShellSession(trap, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+
+        editor.Select(Clicked("rodYPlusLeft"));
+        var rf = editor.Holds.Single(h => h.Drive == "rf");
+        Assert.Equal("Amplitude of 'rf', V", rf.Label);
+        Assert.True(editor.SetVolts("rf", "300"), editor.Status);
+        Assert.Contains("Only 'rodYPlusLeft' was changed", editor.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("rfAmplitude", editor.Status, StringComparison.Ordinal);
+        Assert.False(editor.Refused);
+        editor.Select(Clicked("rodYPlusLeft"));
+        Assert.Equal("300", editor.Holds.Single(h => h.Drive == "rf").Value);
+        Assert.NotEmpty(editor.Status);
+
+        var made = File.ReadAllText(trap);
+        var line = session.Actions.Select(a => a.Command).Single(c => c.StartsWith("einzel electrode set", StringComparison.Ordinal));
+        File.WriteAllText(trap, before);
+        Assert.Equal(0, Einzel.Cli.Program.Main([.. line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1).Select(w => w.Trim('"'))]));
+        Assert.Equal(made, File.ReadAllText(trap));
+
+        // A note on a change is gone once the change is undone; a refusal is told from one.
+        File.WriteAllText(trap, before);
+        session = new ShellSession(trap, new JournalAuthor("tester", AuthorKind.Human));
+        editor = new ElectrodeEditor(session);
+        editor.Select(Clicked("rodYPlusLeft"));
+        Assert.True(editor.SetVolts("rf", "300"), editor.Status);
+        session.Undo();
+        editor.Select(Clicked("rodYPlusLeft"));
+        Assert.Empty(editor.Status);
+        Assert.False(editor.SetVolts("rf", "x"));
+        Assert.True(editor.Refused);
+        editor.Select(Clicked("rodYPlusLeft"));
+        Assert.True(editor.Refused);
+
+        // A stack whose rings differ has nothing that is one number.
+        var stack = Path.Combine(_root, "funnel.json");
+        ProjectCommands.New(stack, "template", "ion-funnel");
+        var rings = new ElectrodeEditor(new ShellSession(stack, new JournalAuthor("tester", AuthorKind.Human)));
+        rings.Select(Clicked("ring-3"));
+        Assert.Empty(rings.Holds);
+        Assert.Contains("under Instrument", rings.HoldsAbout, StringComparison.Ordinal);
     }
 
     /// <summary>What cannot stand changes nothing and says why; what is typed wrong is said to be.</summary>

@@ -71,6 +71,28 @@ public sealed class ViewportReadingTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("-40 V, 2 V/mm", reading.What);
 
         Assert.Null(Read(scene, camera, new Vec3(20.0, 1.0, 500.0), cut));
+
+        // Seen at a slant, where the plane read with nothing cut is there to be met beside it.
+        var slant = new ViewportCamera(scene, (-32.0, -24.0));
+        Assert.NotNull(Read(scene, slant, new Vec3(500.0, 0.0, 0.0)));
+        Assert.Null(Read(scene, slant, new Vec3(500.0, 0.0, 0.0), cut));
+    }
+
+    /// <summary>What is drawn over the instrument, as a packet of ions is, is looked through and not read.</summary>
+    [Fact]
+    public void WhatIsDrawnOverTheInstrumentIsLookedThrough()
+    {
+        var scene = ViewportCommand.Execute(Uniform());
+        var rods = ViewportPicture.Compose(ViewportCommand.Execute(Template("quadrupole-rf")), 1.0, null, null).Single(l => l.Name == "conductors");
+        var camera = new ViewportCamera(scene, (-32.0, -24.0));
+        var m = camera.Matrix(Aspect);
+
+        // Through the middle of a rod, eight and a half millimeters up, from the side: end on it is an outline.
+        ViewportReading? With(string name) => ViewportReading.At(
+            scene, null, [rods with { Name = name }], camera, Aspect, (m[4] * 8.5) + m[12], (m[5] * 8.5) + m[13]);
+
+        Assert.Null(With("conductors"));
+        Assert.Equal(0.0, With("packet")!.PointMm.Z, 9);
     }
 
     /// <summary>Metal says its name and what it holds, seen from the side, on a cut, and end on where it is only outlines.</summary>

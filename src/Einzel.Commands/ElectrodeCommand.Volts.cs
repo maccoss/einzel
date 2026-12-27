@@ -1,0 +1,331 @@
+using System.Text.Json.Nodes;
+
+using Einzel.Core.Errors;
+using Einzel.Core.Model;
+using Einzel.Core.Units;
+
+namespace Einzel.Commands;
+
+/// <summary>What one generator gives an electrode.</summary>
+/// <param name="Drive">The generator's name; empty for the only one of a field that does not name it.</param>
+/// <param name="Volts">
+/// Its amplitude there, less than zero for the opposite phase; null where the copies of a repeated electrode
+/// have different ones, or the model does not validate.
+/// </param>
+public sealed record DeclaredSupply(string Drive, double? Volts);
+
+/// <summary>Setting what an electrode holds.</summary>
+public static partial class ElectrodeCommand
+{
+    /// <summary>Sets what an electrode holds, leaving what every other electrode holds as it is.</summary>
+    /// <param name="modelPath">The model document.</param>
+    /// <param name="name">Its name; one copy's name sets the whole repeated set.</param>
+    /// <param name="volts">The constant potential it is to hold, or null to leave that.</param>
+    /// <param name="rfVolts">The amplitude it is to have from a generator, or null to leave that.</param>
+    /// <param name="drive">Which generator, or null where its field has one.</param>
+    /// <param name="element">The field element, or null where the name is in one only.</param>
+    /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
+    /// <remarks>
+    /// Written by the rule a move is. The setting changed is one that only this electrode's potential uses;
+    /// where it is worked out from settings other electrodes use too, it is given an offset of its own, so that
+    /// one rod of a pair can be trimmed and the pair still follow what sets them both.
+    /// </remarks>
+    /// <exception cref="EinzelException">There is no such electrode or generator, or it has no one potential.</exception>
+    public static (string Text, ElectrodeEditOutcome Outcome) SetVolts(
+        string modelPath, string name, double? volts, double? rfVolts = null, string? drive = null, int? element = null)
+    {
+        var edit = new Editing(modelPath);
+        var target = edit.Find(name, element);
+
+        Require(volts is not null || rfVolts is not null, FlagPath.Of("volts"), "there is nothing to set", "give a potential in volts, an amplitude, or both");
+        Require(drive is null || rfVolts is not null, FlagPath.Of("rf-volts"), "a generator was named and no amplitude given", "give --rf-volts with --drive");
+
+        if (volts is { } dc)
+        {
+            Require(double.IsFinite(dc), FlagPath.Of("volts"), "a potential is a finite number", "give it in volts");
+            edit.Hold(target, dc);
+        }
+
+        if (rfVolts is { } amplitude)
+        {
+            Require(double.IsFinite(amplitude), FlagPath.Of("rf-volts"), "an amplitude is a finite number", "give it in volts, less than zero for the opposite phase");
+            edit.Drive(target, drive, amplitude);
+        }
+
+        return edit.Finish("set", target);
+    }
+
+    // The generators of a field, by name; one that has none is called by nothing.
+    private static string[] DrivesOf(JsonObject solve) =>
+        solve["drives"] is JsonArray several ? [.. several.OfType<JsonObject>().Select(d => (string?)d["name"] ?? string.Empty)]
+        : solve["drive"] is JsonObject one ? [(string?)one["name"] ?? string.Empty]
+        : [];
+
+    // What every copy holds, or null where they differ.
+    private static double? Common(IEnumerable<double> values) => values.Distinct().Take(2).ToList() is [var one] ? one + 0.0 : null;
+
+    // What a declaration holds, read from the model it compiles to.
+    private static (double? Volts, IReadOnlyList<DeclaredSupply> Supplies) HeldBy(
+        CompiledModel? model, JsonObject solve, int element, string name, bool repeated)
+    {
+        var drives = DrivesOf(solve);
+        List<(double Volts, IReadOnlyList<CompiledTap> Taps)> held = model is null ? []
+            : model.Fields[element].Solve3D is { } volume
+                ? [.. volume.Electrodes.Where(e => Names(name, repeated, e.Name)).Select(e => (e.Potential, e.Taps))]
+                : [.. (model.Fields[element].Solve?.Electrodes ?? [])
+                    .Where(e => e.Shape != ElectrodeShape.EdgeProfile && Names(name, repeated, e.Name)).Select(e => (e.Potential, e.Taps))];
+
+        return (Common(held.Select(h => h.Volts)),
+        [
+            // One that taps a generator twice, at two phases, has no one amplitude from it.
+            .. drives.Select((d, i) => new DeclaredSupply(d, held.Any(h => h.Taps.Count(t => t.Drive == i) > 1)
+                ? null : Common(held.Select(h => h.Taps.Where(t => t.Drive == i).Sum(t => t.Amplitude))))),
+        ]);
+    }
+
+    private sealed partial class Editing
+    {
+        private readonly List<string> _notes = [];
+
+        /// <summary>Sets the constant potential of an electrode.</summary>
+        public void Hold(Target target, double volts)
+        {
+            Require(
+                (string?)target.Electrode["shape"] != "edgeProfile", FlagPath.Of("name"),
+                $"'{target.Name}' is a printed board, which holds a different potential at each place along it",
+                "change the settings its potentials are worked out from");
+
+            SetTo(target, target.Electrode, "potential", volts, "Potential", "holds", "potential", "volts");
+        }
+
+        /// <summary>Sets the amplitude an electrode has from one generator, connecting it where it is not connected.</summary>
+        public void Drive(Target target, string? drive, double volts)
+        {
+            var drives = DrivesOf(target.Solve);
+
+            Require(
+                drives.Length > 0, FlagPath.Of("rf-volts"), $"the field '{target.Name}' is in has no generator",
+                "declare a 'drive' with its frequency in the model's text first");
+            Require(
+                drive is not null || drives.Length == 1, FlagPath.Of("drive"), $"the field '{target.Name}' is in has {drives.Length} generators",
+                $"say which with --drive: {string.Join(", ", drives)}");
+
+            var which = drive is null ? 0 : Array.IndexOf(drives, drive);
+
+            Require(which >= 0, FlagPath.Of("drive"), $"there is no generator called '{drive}'", $"there is {string.Join(", ", drives.Select(d => d.Length == 0 ? "one with no name, so leave --drive out" : d))}");
+
+            var called = drives[which].Length == 0 ? string.Empty : char.ToUpperInvariant(Stem(drives[which])[0]) + Stem(drives[which])[1..];
+            var about = drives[which].Length == 0 ? "RF amplitude" : $"amplitude from '{drives[which]}'";
+            var (holder, key) = Tapped(target, drives, which, volts);
+
+            SetTo(target, holder, key, volts, called + "Amplitude", $"has {about}", about, "rf-volts");
+        }
+
+        // Where the amplitude from a generator is written, making somewhere where the electrode is not connected to it.
+        private static (JsonObject Holder, string Key) Tapped(Target target, string[] drives, int which, double volts)
+        {
+            var electrode = target.Electrode;
+
+            if (electrode["taps"] is not JsonArray taps)
+            {
+                // The short form is the first generator.
+                if (which == 0)
+                {
+                    return (electrode, "driveAmplitude");
+                }
+
+                taps = [];
+
+                if (volts == 0.0)
+                {
+                    return (new JsonObject(), "amplitude");
+                }
+
+                if (electrode["driveAmplitude"] is { } amplitude)
+                {
+                    var first = new JsonObject { ["drive"] = drives[0], ["amplitude"] = amplitude.DeepClone() };
+
+                    if (electrode["drivePhase"] is { } phase)
+                    {
+                        first["phase"] = phase.DeepClone();
+                    }
+
+                    taps.Add(first);
+                }
+
+                electrode.Remove("driveAmplitude");
+                electrode.Remove("drivePhase");
+                electrode["taps"] = taps;
+            }
+
+            var mine = taps.OfType<JsonObject>().Where(t => ((string?)t["drive"] ?? drives[0]) == drives[which]).ToList();
+
+            Require(
+                mine.Count <= 1, FlagPath.Of("rf-volts"), $"'{target.Name}' is connected to that generator {mine.Count} times, each at its own phase",
+                "change the settings those amplitudes are worked out from");
+
+            if (mine.Count == 1)
+            {
+                return (mine[0], "amplitude");
+            }
+
+            var tap = new JsonObject();
+
+            if (volts != 0.0)
+            {
+                tap["drive"] = drives[which];
+                taps.Add(tap);
+            }
+
+            return (tap, "amplitude");
+        }
+
+        private void SetTo(
+            Target target, JsonObject holder, string key, double volts, string suffix, string holds, string about, string flag)
+        {
+            var quantity = holder[key] as JsonObject;
+            var each = quantity is null ? [0.0] : Copies(target).Select(copy => At(target, quantity, copy)).ToList();
+
+            Require(
+                each.Count > 0 && each.All(v => v is not null), FlagPath.Of(flag), $"the {about} of '{target.Name}' cannot be worked out as the model is",
+                "mend the model first: einzel validate says what is wrong");
+
+            var from = each[0]!.Value;
+
+            Require(
+                each.All(v => v!.Value == from), FlagPath.Of(flag),
+                $"the {each.Count} copies of '{target.Name}' do not all have the same {about}, so there is no one value to set",
+                $"change what it is worked out from: {string.Join(", ", ExpressionEvaluator.References(Formula(quantity) ?? string.Empty).Where(Parameters.ContainsKey))}");
+
+            // Nothing to do, and said rather than refused: with two things to set, one of them may be right already.
+            if (from == volts)
+            {
+                _changed.Add($"{target.Name} {holds} {Said(volts)} V already");
+                return;
+            }
+
+            var said = $"{target.Name} {holds} {Said(volts)} V, from {Said(from)}";
+
+            if (Formula(quantity) is not { } expression)
+            {
+                if (quantity is null)
+                {
+                    var added = Unused(Stem(target.Name) + suffix);
+
+                    Parameters[added] = Setting(volts, "V", $"The {about} of '{target.Name}'.");
+                    holder[key] = Formula(added);
+                    _changed.Add($"{said}: new setting {added}");
+                    return;
+                }
+
+                quantity["value"] = Tidy(volts / UnitRegistry.Resolve((string?)quantity["unit"] ?? string.Empty).SiFactor);
+                _changed.Add($"{said}: it is written as a number, which was changed");
+                return;
+            }
+
+            if (Phased(expression) is { } phased)
+            {
+                _notes.Add($"a phase of the sequence sets {phased}, so '{target.Name}' may hold something else during it");
+            }
+
+            if (Alone(target, quantity!, expression, from, volts) is not { } setting)
+            {
+                setting = Unused(Stem(target.Name) + suffix + "Offset");
+                Parameters[setting] = Setting(
+                    volts - from, "V", $"How far the {about} of '{target.Name}' is from what the model's other settings give it.");
+                quantity!["expression"] = With(expression, 1, setting);
+                _changed.Add($"new setting {setting}, added to the formula for the {about} of {target.Name}");
+                _changed.Add($"{said}: {setting} {Said(volts - from)} V");
+
+                if (ExpressionEvaluator.References(expression).Where(Parameters.ContainsKey).Distinct(StringComparer.Ordinal).ToList() is { Count: > 0 } others)
+                {
+                    _notes.Add($"only '{target.Name}' was changed; to change everything that goes with it, change {string.Join(", ", others)}");
+                }
+
+                return;
+            }
+
+            var parameter = Parameters[setting]!.AsObject();
+
+            _changed.Add($"{said}: {setting} {Said((double)parameter["value"]!)} to {Said(_found)} {(string)parameter["unit"]!}");
+            parameter["value"] = _found;
+        }
+
+        // What the setting Alone names is to be, in its own unit.
+        private double _found;
+
+        /// <summary>
+        /// The free setting that gives this potential and is used by nothing else, with what it is to be left in
+        /// <c>_found</c>; null where there is none.
+        /// </summary>
+        /// <remarks>
+        /// Found from the slope and then asked at the value wanted, for every copy, so a formula that is not a straight
+        /// line, or that stops at a limit on the way, is not taken for one.
+        /// </remarks>
+        private string? Alone(Target target, JsonObject quantity, string expression, double from, double volts)
+        {
+            foreach (var name in ExpressionEvaluator.References(expression).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+            {
+                if (Parameters[name] is not JsonObject declared || declared["value"] is null
+                    || !_values!.TryGetValue(name, out var stands) || stands.Dimension != Dimension.ElectricPotential
+                    || SetByAPhase(name) || Uses(name) != Count(expression, name))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    _values[name] = Quantity.From(stands.SiValue + 1.0, "V");
+
+                    if (At(target, quantity, 0) is not { } moved || moved == from)
+                    {
+                        continue;
+                    }
+
+                    var unit = UnitRegistry.Resolve((string)declared["unit"]!).SiFactor;
+                    _found = Tidy((stands.SiValue + ((volts - from) / (moved - from))) / unit);
+                    _values[name] = Quantity.From(_found * unit, "V");
+
+                    if (double.IsFinite(_found) && Copies(target).All(copy => At(target, quantity, copy) is { } now
+                        && Math.Abs(now - volts) <= 1e-9 * Math.Max(1.0, Math.Abs(volts))))
+                    {
+                        return name;
+                    }
+                }
+                finally
+                {
+                    _values[name] = stands;
+                }
+            }
+
+            return null;
+        }
+
+        // A setting a phase sets that a formula comes from, directly or through others; null where there is none.
+        private string? Phased(string expression)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var left = new Queue<string>(ExpressionEvaluator.References(expression));
+
+            while (left.TryDequeue(out var name))
+            {
+                if (!seen.Add(name) || Parameters[name] is not JsonObject declared)
+                {
+                    continue;
+                }
+
+                if (SetByAPhase(name))
+                {
+                    return name;
+                }
+
+                foreach (var under in Formula(declared) is { } own ? ExpressionEvaluator.References(own) : [])
+                {
+                    left.Enqueue(under);
+                }
+            }
+
+            return null;
+        }
+    }
+}

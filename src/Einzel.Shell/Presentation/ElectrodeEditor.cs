@@ -27,7 +27,7 @@ public sealed class ElectrodeField(string key, string label, string value)
 /// whether it may stand, are <see cref="ElectrodeCommand"/>'s, which <c>einzel electrode</c> asks too.
 /// Each change is journaled as that command's line.
 /// </remarks>
-public sealed class ElectrodeEditor
+public sealed partial class ElectrodeEditor
 {
     private readonly ShellSession _session;
     private string? _missing;
@@ -46,6 +46,12 @@ public sealed class ElectrodeEditor
 
     /// <summary>What the last change did, or why it was not made.</summary>
     public string Status { get; private set; } = string.Empty;
+
+    /// <summary>Whether <see cref="Status"/> is why something was not done, rather than a note on what was.</summary>
+    public bool Refused => Status.Length > 0 && _noted is null;
+
+    // How long the journal was when the note was made; null where what is shown is not a note.
+    private int? _noted;
 
     /// <summary>
     /// The electrode the last change made, to be selected once it is drawn; null where it made none, as a
@@ -90,10 +96,12 @@ public sealed class ElectrodeEditor
             _missing = $"The model cannot be read just now: {Why(unreadable)}.";
         }
 
-        // What the last change had to say stays while it is still about what is selected.
-        if (Target is null || was is null || (Target.Name, Target.Element) != (was.Name, was.Element))
+        // What the last change had to say stays while it is still about what is selected, and still the last change.
+        if (Target is null || was is null || (Target.Name, Target.Element) != (was.Name, was.Element)
+            || (_noted is { } then && then != _session.Journal.Entries.Count))
         {
             Status = string.Empty;
+            _noted = null;
         }
     }
 
@@ -127,6 +135,7 @@ public sealed class ElectrodeEditor
             return Resize(face, mm);
         }
 
+        _noted = null;
         Status = "How much larger is a number of millimeters, less than zero for smaller.";
         return false;
     }
@@ -175,6 +184,61 @@ public sealed class ElectrodeEditor
         return step.Face is { } face
             ? string.Create(CultureInfo.InvariantCulture, $"{Math.Abs(step.Mm):0.######} mm {(step.Mm < 0.0 ? "smaller" : "larger")} {(face == ElectrodeCommand.Radius ? "in" : "at its")} {FaceName(face)}")
             : string.Create(CultureInfo.InvariantCulture, $"{step.Mm:+0.######;-0.######;0} mm {AxisLabel(step.Axis)}");
+    }
+
+    /// <summary>
+    /// What the selected electrode holds that can be set by itself: its constant potential, and an amplitude for each
+    /// generator of its field.
+    /// </summary>
+    /// <remarks>
+    /// The key is the generator's name, and null for the constant potential. One whose copies hold different values has no
+    /// box for it: there is no one number to put there.
+    /// </remarks>
+    public IReadOnlyList<(string? Drive, string Label, string Value)> Holds => Target is not { } t ? [] :
+    [
+        .. t.Volts is { } dc ? new (string?, string, string)[] { (null, "Potential, V", Shown(dc)) } : [],
+        .. t.Supplies.Where(s => s.Volts is not null)
+            .Select(s => ((string?)s.Drive, s.Drive.Length == 0 ? "RF amplitude, V" : $"Amplitude of '{s.Drive}', V", Shown(s.Volts!.Value))),
+    ];
+
+    /// <summary>Why there is no box for something the selected electrode holds, or null where there is one for everything.</summary>
+    public string? HoldsAbout => Target is { Copies: > 1 } t && (t.Volts is null || t.Supplies.Any(s => s.Volts is null))
+        ? "Its copies do not all hold the same, so what they hold is changed by the settings under Instrument."
+        : null;
+
+    /// <summary>Sets one of the things the selected electrode holds, by what was typed.</summary>
+    /// <param name="drive">Which, of <see cref="Holds"/>: a generator's name, or null for the constant potential.</param>
+    /// <param name="typed">The volts.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool SetVolts(string? drive, string? typed)
+    {
+        if (Target is not { } t || Holds.FirstOrDefault(h => h.Drive == drive) is not { Label: not null } held)
+        {
+            return false;
+        }
+
+        if (Number(typed) is not { } volts)
+        {
+            _noted = null;
+            Status = $"What it holds is a number of volts, and '{typed?.Trim()}' is not one.";
+            return false;
+        }
+
+        // Compared as it is shown: the box holds six figures of a value that may have more.
+        if (Shown(volts) == held.Value)
+        {
+            Status = string.Empty;
+            return false;
+        }
+
+        return Do(
+            () => drive is null
+                ? ElectrodeCommand.SetVolts(_session.Journal.ModelPath, t.Name, volts, element: t.Element)
+                : ElectrodeCommand.SetVolts(_session.Journal.ModelPath, t.Name, null, volts, drive, t.Element),
+            path => drive is null
+                ? $"einzel electrode set {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --volts {Written(volts)}"
+                : $"einzel electrode set {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --rf-volts {Written(volts)}"
+                    + (drive.Length == 0 ? string.Empty : $" --drive {ShellSession.Quoted(drive)}"));
     }
 
     /// <summary>Puts a copy of the selected electrode where a move by what was typed would put it.</summary>
@@ -272,6 +336,7 @@ public sealed class ElectrodeEditor
         {
             if (Number(field.Value) is not { } value)
             {
+                _noted = null;
                 Status = $"{field.Label.Split(',')[0]} is a number, and '{field.Value.Trim()}' is not one.";
                 return false;
             }
@@ -319,6 +384,8 @@ public sealed class ElectrodeEditor
 
     private bool Do(Func<(string Text, ElectrodeEditOutcome Outcome)> change, Func<string, string> command)
     {
+        _noted = null;
+
         try
         {
             var (text, outcome) = change();
@@ -338,7 +405,8 @@ public sealed class ElectrodeEditor
                 ? _session.Edit(described, text)
                 : _session.Edit(described, text, command(ShellSession.Quoted(_session.Journal.ModelPath)));
             Made = outcome.Action is "add" or "copy" ? (outcome.Repeated ? outcome.Name + "-0" : outcome.Name, outcome.Element) : null;
-            Status = string.Join(" ", outcome.Notes.Select(n => char.ToUpperInvariant(n[0]) + n[1..] + "."));
+            _noted = _session.Journal.Entries.Count;
+            Status = string.Join(" ", outcome.Notes.Select(n => char.ToUpperInvariant(n[0]) + SettingName().Replace(n[1..], m => Words.Of(m.Value)) + "."));
 
             return true;
         }
@@ -351,6 +419,10 @@ public sealed class ElectrodeEditor
             return false;
         }
     }
+
+    // A setting as the model spells it, to be written as the list beside the picture does. An electrode's name is in quotes.
+    [System.Text.RegularExpressions.GeneratedRegex("(?<!['A-Za-z])[a-z]+(?:[A-Z][A-Za-z0-9]*)+(?!['A-Za-z0-9])")]
+    private static partial System.Text.RegularExpressions.Regex SettingName();
 
     internal static bool Unreadable(Exception e) => e is EinzelException or System.IO.IOException or UnauthorizedAccessException;
 
@@ -372,6 +444,7 @@ public sealed class ElectrodeEditor
 
             if (Number(axes[a]!) is not { } value)
             {
+                _noted = null;
                 Status = $"How far is a number of millimeters, and '{axes[a]!.Trim()}' is not one.";
                 return null;
             }
@@ -381,6 +454,7 @@ public sealed class ElectrodeEditor
 
         if (by.All(d => d == 0.0))
         {
+            _noted = null;
             Status = "Type how far to go along at least one axis.";
             return null;
         }
@@ -391,6 +465,8 @@ public sealed class ElectrodeEditor
     // The document's own way of writing a number: a point, and no grouping.
     private static double? Number(string? text) =>
         double.TryParse(text?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) ? value : null;
+
+    private static string Shown(double volts) => volts.ToString("0.######", CultureInfo.InvariantCulture);
 
     private static string Written(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 
