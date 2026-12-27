@@ -187,21 +187,9 @@ public sealed class RecordedIons
     /// <exception cref="EinzelException">The table or the choice of ions from it is in error.</exception>
     internal static RecordedIons Read(string text, string file, Selection wanted)
     {
-        var lines = text.ReplaceLineEndings("\n").Split('\n');
-        var header = Fields(lines[0].TrimStart('\uFEFF')) ?? [];
-
-        int Column(string name)
-        {
-            var at = header.FindIndex(field => string.Equals(field.Trim(), name, StringComparison.Ordinal));
-
-            return at >= 0
-                ? at
-                : throw Refusal("file", ErrorCodes.SchemaInvalid,
-                    $"{file}: a recording is a table with a column '{name}', and this file's first row names "
-                        + (header.Count == 0 ? "none" : string.Join(", ", header.Take(16))),
-                    "name the crossings table a run writes, results/<model>.crossings.csv; a run writes one "
-                        + "where its model declares \"record\": { \"planes\": [...] }");
-        }
+        var table = new Table(text, file);
+        var (header, lines) = (table.Header, table.Lines);
+        int Column(string name) => table.Column(name);
 
         var plane = Column("plane");
         var ion = Column("ion");
@@ -231,30 +219,9 @@ public sealed class RecordedIons
                 continue;
             }
 
-            var fields = Fields(lines[row]);
-
-            if (fields is null || fields.Count != header.Count)
-            {
-                throw Refusal("file", ErrorCodes.SchemaInvalid,
-                    $"{file}: line {row + 1} has {fields?.Count ?? 0} fields and the table has {header.Count} columns",
-                    "the file is cut short or was edited; run the model that recorded it again");
-            }
-
-            double Number(int column)
-            {
-                if (double.TryParse(fields[column], NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
-                    && double.IsFinite(value))
-                {
-                    return value;
-                }
-
-                throw Refusal("file", ErrorCodes.SchemaInvalid,
-                    $"{file}: line {row + 1}, column '{header[column]}' is '{fields[column]}', not a finite number",
-                    "the file was edited or is not a crossings table; run the model that recorded it again");
-            }
-
-            // A name a spreadsheet would run as a formula is written with a quote before it.
-            var at = fields[plane] is ['\'', '=' or '+' or '-' or '@', ..] ? fields[plane][1..] : fields[plane];
+            var fields = table.Row(row);
+            double Number(int column) => table.Number(row, fields, column);
+            var at = Table.Name(fields[plane]);
 
             if (!planes.Contains(at))
             {
@@ -380,6 +347,93 @@ public sealed class RecordedIons
                 "choose the crossings of one direction with \"direction\"");
     }
 
+    /// <summary>What a crossings table holds: every plane ions crossed, and each way they crossed it.</summary>
+    /// <param name="text">The table's text.</param>
+    /// <param name="file">Where it was read from, for messages.</param>
+    /// <returns>One for each plane and way, in the order the table first has them.</returns>
+    /// <exception cref="EinzelException">It is not a crossings table.</exception>
+    public static IReadOnlyList<RecordedCrossings> Contents(string text, string file)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var table = new Table(text, file);
+        var (plane, ion, crossing, direction) = (table.Column("plane"), table.Column("ion"), table.Column("crossing"), table.Column("direction"));
+        int[] position = [table.Column("x_mm"), table.Column("y_mm"), table.Column("z_mm")];
+        int[] velocity = [table.Column("vx_m_per_s"), table.Column("vy_m_per_s"), table.Column("vz_m_per_s")];
+        var rows = new List<(string Plane, int Way, int Ion, int Crossing, Vec3 At, Vec3 Moving)>();
+
+        for (var row = 1; row < table.Lines.Length; row++)
+        {
+            if (string.IsNullOrWhiteSpace(table.Lines[row]))
+            {
+                continue;
+            }
+
+            var fields = table.Row(row);
+            Vec3 Three(int[] columns) => new(table.Number(row, fields, columns[0]), table.Number(row, fields, columns[1]), table.Number(row, fields, columns[2]));
+
+            rows.Add((Table.Name(fields[plane]), Math.Sign(table.Number(row, fields, direction)), (int)table.Number(row, fields, ion),
+                (int)table.Number(row, fields, crossing), Three(position) * 1e-3, Three(velocity)));
+        }
+
+        static Vec3 Mean(IReadOnlyList<Vec3> of) => of.Aggregate(Vec3.Zero, (sum, one) => sum + one) / of.Count;
+
+        return
+        [
+            .. rows.GroupBy(row => (row.Plane, row.Way)).Select(group =>
+            {
+                var first = group.Min(row => row.Crossing);
+                var then = group.Where(row => row.Crossing == first).ToList();
+
+                return new RecordedCrossings(
+                    group.Key.Plane, group.Key.Way, group.Select(row => row.Ion).Distinct().Count(), group.Count(),
+                    first, then.Count, Mean([.. then.Select(row => row.At)]), Mean([.. then.Select(row => row.Moving)]));
+            }),
+        ];
+    }
+
+    /// <summary>A crossings table, as text with a row of column names.</summary>
+    private sealed class Table(string text, string file)
+    {
+        public string[] Lines { get; } = text.ReplaceLineEndings("\n").Split('\n');
+
+        public List<string> Header { get; } = Fields(text.ReplaceLineEndings("\n").Split('\n')[0].TrimStart('\uFEFF')) ?? [];
+
+        // A name a spreadsheet would run as a formula is written with a quote before it.
+        public static string Name(string field) => field is ['\'', '=' or '+' or '-' or '@', ..] ? field[1..] : field;
+
+        public int Column(string name)
+        {
+            var at = Header.FindIndex(field => string.Equals(field.Trim(), name, StringComparison.Ordinal));
+
+            return at >= 0
+                ? at
+                : throw Refusal("file", ErrorCodes.SchemaInvalid,
+                    $"{file}: a recording is a table with a column '{name}', and this file's first row names "
+                        + (Header.Count == 0 ? "none" : string.Join(", ", Header.Take(16))),
+                    "name the crossings table a run writes, results/<model>.crossings.csv; a run writes one "
+                        + "where its model declares \"record\": { \"planes\": [...] }");
+        }
+
+        public List<string> Row(int row)
+        {
+            var fields = Fields(Lines[row]);
+
+            return fields is not null && fields.Count == Header.Count
+                ? fields
+                : throw Refusal("file", ErrorCodes.SchemaInvalid,
+                    $"{file}: line {row + 1} has {fields?.Count ?? 0} fields and the table has {Header.Count} columns",
+                    "the file is cut short or was edited; run the model that recorded it again");
+        }
+
+        public double Number(int row, List<string> fields, int column) =>
+            double.TryParse(fields[column], NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value)
+                ? value
+                : throw Refusal("file", ErrorCodes.SchemaInvalid,
+                    $"{file}: line {row + 1}, column '{Header[column]}' is '{fields[column]}', not a finite number",
+                    "the file was edited or is not a crossings table; run the model that recorded it again");
+    }
+
     private static int KeyOf(List<Vec3> positions, List<Vec3> velocities, List<double> times)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -462,3 +516,15 @@ public sealed class RecordedIons
             Suggestion = suggestion,
         });
 }
+
+/// <summary>What a recording holds of ions crossing one plane one way.</summary>
+/// <param name="Plane">The plane's name.</param>
+/// <param name="Way">Plus one along its normal, minus one against it.</param>
+/// <param name="Ions">How many ions crossed so.</param>
+/// <param name="Crossings">How many times they did between them, which is more where an ion came through again.</param>
+/// <param name="First">The number of the first crossing any made this way, counted over both ways.</param>
+/// <param name="IonsAtFirst">How many ions made that one this way.</param>
+/// <param name="MeanPosition">Where those were as they made it, on average, in meters.</param>
+/// <param name="MeanVelocity">How they were moving, on average, in meters per second.</param>
+public sealed record RecordedCrossings(
+    string Plane, int Way, int Ions, int Crossings, int First, int IonsAtFirst, Vec3 MeanPosition, Vec3 MeanVelocity);

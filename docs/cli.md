@@ -155,6 +155,9 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel plane add <model.json> [--at-mm x,y,z] [--facing x,y,z] [--name <name>]` | Record each ion that crosses a plane, and let it fly on (see "Recording ions on their way") |
 | `einzel plane rename <model.json> --plane <plane> --name <name>` | What its crossings are reported by |
 | `einzel plane remove <model.json> --plane <plane>` | Take one out |
+| `einzel source list <model.json>` | What the model starts from, and what recorded ions its project holds that it could start from |
+| `einzel source from <model.json> --file <recording.csv>` | Start its ions as another model's run recorded them: `--plane`, `--way through\|back`, `--in-place` (see "Starting one model where another ended") |
+| `einzel source reset <model.json>` | Describe its ions again, as a cloud like the one recorded |
 | `einzel parameter add <model.json> --name <name> --unit <unit> --value <v>` | A parameter of the model's own, or with `--formula` one worked out from others (see "Working a parameter out from others") |
 | `einzel parameter tie <model.json> --name <name> --formula <formula>` | Have one worked out from others |
 | `einzel parameter free <model.json> --name <name> [--value <v>]` | Have one hold a number again: what its formula comes to, or the one given |
@@ -277,6 +280,28 @@ einzel plane remove lens.json --plane exit
 - **`--facing` is which way counts as through it.** Ions crossing the other way are recorded too, and counted apart.
 - **A plane is named by its name, or by its number from 1.** Where it is and the way through it are settings, so `einzel scan` takes them.
 - A model that follows a density, or whose ions push on each other, has no single ion to record. It is refused with that reason, and the file is as it was.
+
+### Starting one model where another ended
+
+Two parts of an instrument can be modeled apart and flown one after the other. The first records its ions at a plane (`einzel plane add`) and is
+run; `einzel source from` has the second start from them (`source.recorded`, `docs/model-format.md`), each ion with its own place, speed and time.
+
+```bash
+einzel source list tof.json
+einzel source from tof.json --file results/trap.crossings.csv --plane exit
+einzel source reset tof.json
+```
+
+- **They are put where the model's ions started before**, by their mean position, and turned by the quarter or half turn that has them set off nearest the
+  way those did, if one is needed. The place stays the formula it was, and place and turn are settings (`source/recorded/position/x`).
+  `--in-place` leaves them where they were recorded, for two models that share their coordinates.
+- **`--plane` may be left out where the file has one**, and `--way` where ions crossed it one way. An ion that crossed that way more than once starts from
+  the first time it did; `source.recorded.crossing` in the file says another. An ion that went that way only after others had is left out, and `list` says
+  how many are.
+- **The ion has to be the one recorded.** One of another mass or charge is refused, as are several kinds of ion, a model that follows a density, and ions that
+  push on each other, and the file is as it was.
+- **`reset` keeps the mean place, heading and energy, and the three widths**, and gives up which ion had what, which is what a recording is for. If the
+  recording is gone it leaves one ion of 1000 V along x, and says so.
 
 ### Working a parameter out from others
 

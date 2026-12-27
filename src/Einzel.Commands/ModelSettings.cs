@@ -532,6 +532,30 @@ public static partial class ModelSettings
                 { Minimum = 0, Optional = false };
         }
 
+        if (document.Source?.Recorded is { } recorded)
+        {
+            if (recorded.Position is not null)
+            {
+                foreach (var axis in Axes)
+                {
+                    yield return new($"/source/recorded/position/{axis}", Ions, "start " + axis, Kind.Component, "mm", null,
+                        $"Where the middle of the recorded ions is put, along {axis}.") { Optional = false };
+                }
+            }
+
+            for (var i = 0; i < (recorded.Rotate?.Count ?? 0); i++)
+            {
+                yield return new($"/source/recorded/rotate/{i}/halfTurns", Ions, $"ions turned about {recorded.Rotate![i].About}", Kind.Quantity, "1", null,
+                    "How far the recorded ions and the way they move are turned about their middle, in half turns: 0.5 is 90 degrees.") { Optional = false };
+            }
+
+            yield return new("/source/recorded/population", Ions, "ions in the packet", Kind.Whole, "1", null,
+                "How many ions the packet really holds, for how hard they push on each other. Left out, it is the number recorded.")
+                { Minimum = 1 };
+            yield return new("/source/recorded/timeZero", Ions, "clock starts at", Kind.Quantity, "us", null,
+                "The instant of the recording this model counts its time from. Left out, it is when the first of the ions was recorded.");
+        }
+
         yield return new(GasModel, Gas, "gas", Kind.Word, "1", null,
             "How ions meet the gas: none is vacuum; hardSphere is for thin gas, below about 1e-5 mbar, where a collision is rare; "
             + "langevin is for about 1e-5 to 1e-2 mbar, where an ion draws the molecule to it.")

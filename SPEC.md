@@ -4152,6 +4152,11 @@ to 1e-8 us; an ion born into a 1 MHz drive within 1e-9 m of one born at zero int
 advanced by that phase. **Not done**: any pulse shape but an even one; a window with space
 charge, a magnetic field or a density (refused by name); the single reported ion, the
 focusing figures and the preview are born at zero.
+**A model is started from another's recording in the window, 2026-12-27**, with `einzel source list`, `from` and `reset` underneath
+(`SourceCommandTests`, `RecordedSourceTests`). A flight of 40 ions recorded half way and flown on by a second model has the arrival width of the flight
+in one piece, to 1 part in 100,000. A chain of two models needed the Text tab for this and for nothing else. **Not done**: choosing any crossing but an ion's first, and a recording for
+one of several kinds of ion, both of which the format takes.
+
 **Planes to record at are added, named and removed in the window, 2026-12-27**, with `einzel plane` underneath, and drawn there and in a still
 (`PlaneCommandTests`, `PlanesTests`). They could be had only by writing the model's text, and what they recorded was printed by the command line and
 shown nowhere in the window; Results lists it now, for each kind of ion apart.

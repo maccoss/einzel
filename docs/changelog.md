@@ -11009,3 +11009,10 @@ Two findings from Stage 1 that bear on the spec:
 
   One added with no place given goes half way from the source to the detector, parallel to it, because a plane that nothing crosses is no use as a first answer. An ion through free space is there at half its
   flight time, which is the test. Looking at it live corrected two things: facing along the line from source to detector tilted it by the 0.4 degrees a source 1 mm off the axis is, and a second one landed on the first. It is drawn as a square with no cross in it and an arrow the way through, since crossings each way are counted apart.
+
+- **One model starts from what another recorded, in the window and as `einzel source`.** The format has had `source.recorded` since schema 0.35. Writing one needed a path relative to the model, a plane's name,
+  a point in the first model's coordinates, where that goes in the second and the turns between them, all by hand. Everything but the choice of ions can be read off the two models, so it is: the packet's mean
+  goes where the model's ions started, and the one quarter or half turn that best brings its heading to theirs is written, or none. Turns are whole quarters on purpose. A packet's mean heading is always a
+  few hundredths of a degree off its axis, and turning by that would write a number about nothing.
+
+  The check is a flight cut in two: 40 thermal ions recorded half way and flown on by a second model arrive with the spread of the whole flight to 1e-5. A cloud drawn again from the widths would not.

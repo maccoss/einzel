@@ -643,6 +643,8 @@ are the fast ones, and when those left. A time focus is nothing else.
 | `position` | Where `pivot` is put in this model; where it was when absent |
 | `population` | How many ions the packet really holds, for the space-charge estimate. As many as were recorded when absent |
 
+`einzel source from` writes this block, and so does **Start from recorded ions** in the window (`docs/cli.md`).
+
 - **Nothing between the two is modeled.** This says where the packet is put, not how it got
   there, and every run says so (`source.recorded`). What is carried is a velocity: if the two
   models put their zero of potential in different places, that is yours to account for.

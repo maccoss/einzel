@@ -247,6 +247,7 @@ public sealed partial class GridArraySourceTests(ITestOutputHelper output)
     [InlineData("var a = Make(grid.CountX);")]
     [InlineData("var seen = new List<double>(); for (var i = 0; i < grid.NodeCount; i++) { seen.Add(1.0); } var a = seen.ToArray();")]
     [InlineData("var seen = new List<double>(); foreach (var value in field) { seen.Add(value); } double[] a = [.. seen];")]
+    [InlineData("var held = new List<double[]> { field }; double[] a = [.. held[0]];")]
     [InlineData("var count = 0; foreach (var value in field) { count++; } var a = new double[count];")]
     public void WhatIsTheSizeOfAGridIsRefused(string statement)
     {
@@ -323,6 +324,7 @@ public sealed partial class GridArraySourceTests(ITestOutputHelper output)
     [InlineData("var a = new HashSet<string>(StringComparer.Ordinal);")]
     [InlineData("var a = perDrive.Select(w => w.ToArray()).ToArray();")]
     [InlineData("var a = new Dictionary<string, double>(drives.Count, StringComparer.Ordinal);")]
+    [InlineData("var held = new List<double[]> { new double[] { 1.0, 2.0 } }; double[] a = [.. held[0]];")]
     public void WhatIsACountOfThingsIsPassed(string statement)
     {
         var refused = Refused(statement);
