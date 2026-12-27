@@ -2088,6 +2088,9 @@ the journal keeps that line.
 **How long?** on the Results tab is `einzel estimate` in a sentence: how long a run takes on this computer, how much memory, and whether the field or
 the ions take the time. A trial flight that did not get far enough to time is said to be one. An edit takes the sentence down.
 
+**Check field**, beside it, is `einzel solve` in sentences: whether the field settled and stays within what the electrodes hold, and how fine its mesh is. A good answer is about the
+equations on that mesh and not about whether the mesh is fine enough, so it says that too, and how to find out.
+
 **Compare** on the Regime tab is `einzel compare`: the model as single ions and as a spreading density, with the time and the share that arrived for
 each, how far apart they are, and whether the number of ions flown explains it. It can be stopped between two ions and at any step of the density. The
 sentences are the command layer's (`EstimateCommand.Say`, `ModeComparison.Say`), so the window decides nothing about what agreement is. `CompareTabTests`
@@ -2137,6 +2140,8 @@ Everything the command line does with a finished model, the window does too:
 | Run the project's tests | Project tab | `einzel test` |
 | Ask which stored results still stand | Project tab | `einzel verify` |
 | Write a page of what was run, and open it | Project tab | `einzel report` |
+| Ask whether this computer has what Einzel uses, and whether its graphics card can be used | **Check this computer**, Project tab | `einzel doctor --check-card` |
+| Ask whether the field settled, and how fine its mesh is | **Check field**, Results tab | `einzel solve` |
 
 **Save... does not save the model**, because every edit is written as it is made, and its tip says so. The drawing is on
 the plane the picture is cut on, or the model's own where it is not cut. A tilted cut is refused, since the

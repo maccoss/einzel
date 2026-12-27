@@ -131,6 +131,52 @@ public sealed class CompareTabTests : IDisposable
         Assert.Contains("cannot be compared", ModeComparison.Say(Said(null, null)), StringComparison.Ordinal);
     }
 
+    /// <summary>A field that solved is said to have, with its mesh; one that did not is said first; and a formula has nothing to solve.</summary>
+    [Fact]
+    public async Task HowTheFieldSolvedIsSaidInWords()
+    {
+        var session = Session("--from-template", "quadrupole-rf");
+        var solved = await session.SolveAsync();
+        var element = solved.Elements[0];
+
+        Assert.StartsWith("einzel solve ", session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.Equal(
+            [
+                "The field is solved: it settled, and nowhere is it beyond what the electrodes hold.",
+                $"A mesh of {element.Nodes[0]} x {element.Nodes[1]} points, {element.SpacingMm[0]:G3} x {element.SpacingMm[1]:G3} mm apart.",
+                "Whether that is fine enough, only a finer one can say: make the cells half the size, and the figures should hardly move.",
+            ],
+            SolveCommand.Say(solved));
+
+        // Two patterns of one field share a mesh, and a second field has its own.
+        var two = SolveCommand.Say(solved with
+        {
+            Elements = [element, element with { Channel = 1, Converged = false, RelativeResidual = 0.25, Cycles = 40 }, element with { Index = 1, Nodes = [9, 9, 17], SpacingMm = [1.0, 1.0, 0.5] }],
+        });
+        Assert.Equal("The field of element 1 did not settle: 0.25 of the first error is left after 40 cycles. Do not rely on a run of it.", two[0]);
+        Assert.StartsWith("Element 1: a mesh of ", two[1], StringComparison.Ordinal);
+        Assert.Equal("Element 2: a mesh of 9 x 9 x 17 points, 1 x 1 x 0.5 mm apart.", two[2]);
+        Assert.Equal(4, two.Count);
+
+        var beyond = SolveCommand.Say(solved with
+        {
+            Warnings = [new Einzel.Core.Results.ValidityWarning(Einzel.Fields.Solved.MaximumPrinciple.Code, "beyond", Einzel.Core.Results.WarningSeverity.ValidityViolation)],
+        });
+        Assert.StartsWith("The field is beyond what the electrodes hold", beyond[0], StringComparison.Ordinal);
+
+        // A mesh with nodes where two conductors touch settles, and that is not all there is to say of it.
+        var shared = SolveCommand.Say(solved with
+        {
+            Warnings = [new Einzel.Core.Results.ValidityWarning("mesh.node-on-shared-face", "77 mesh nodes", Einzel.Core.Results.WarningSeverity.Qualified)],
+        });
+        Assert.StartsWith("The field is solved", shared[0], StringComparison.Ordinal);
+        Assert.Equal(WarningWords.Of("mesh.node-on-shared-face")!.Text, shared[1]);
+
+        var formula = Session("--from-example", "free-flight");
+        var refused = await Assert.ThrowsAsync<Einzel.Core.Errors.EinzelException>(formula.SolveAsync);
+        Assert.Contains("no field to solve", refused.Error.Constraint, StringComparison.Ordinal);
+    }
+
     /// <summary>What a run costs is said with which part of it takes the time, and what was not timed is not left out quietly.</summary>
     [Fact]
     public async Task ACostIsSaidInWords()

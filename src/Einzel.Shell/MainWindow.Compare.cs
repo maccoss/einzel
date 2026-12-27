@@ -16,7 +16,8 @@ public sealed partial class MainWindow
         Items("CompareRows", _compare.Rows);
         Items("CompareWarnings", _compare.Warnings);
 
-        this.FindControl<Button>("ResultsCost")!.Click += (_, _) => _ = CostAsync();
+        this.FindControl<Button>("ResultsCost")!.Click += (_, _) => _ = SayAsync("trying a small part of it...", async s => EstimateCommand.Say(await s.EstimateAsync().ConfigureAwait(true)));
+        this.FindControl<Button>("ResultsSolve")!.Click += (_, _) => _ = SayAsync("solving the field...", async s => string.Join(' ', SolveCommand.Say(await s.SolveAsync().ConfigureAwait(true))));
         this.FindControl<Button>("CompareRun")!.Click += (_, _) => _ = CompareAsync();
     }
 
@@ -26,8 +27,8 @@ public sealed partial class MainWindow
         Text("CompareStatus", string.Empty);
     }
 
-    /// <summary>Says what a run would take, beside the button that would start it.</summary>
-    private async Task CostAsync()
+    /// <summary>Says something of the model beside the button that would run it: what a run would take, or how its field solved.</summary>
+    private async Task SayAsync(string doing, Func<ShellSession, Task<string>> ask)
     {
         if (_session is not { } session)
         {
@@ -41,14 +42,15 @@ public sealed partial class MainWindow
             return;
         }
 
-        Text("ResultsCostSays", "trying a small part of it...");
+        var said = this.FindControl<TextBlock>("ResultsStatus")!.Text;
+        Text("ResultsCostSays", doing);
 
         try
         {
-            var estimating = session.EstimateAsync();
+            var asking = ask(session);
             _tree?.RefreshHistory();
 
-            Text("ResultsCostSays", EstimateCommand.Say(await estimating.ConfigureAwait(true)));
+            Text("ResultsCostSays", await asking.ConfigureAwait(true));
         }
         catch (Exception refused)
         {
@@ -56,6 +58,7 @@ public sealed partial class MainWindow
         }
         finally
         {
+            TakeBackStopping("ResultsStatus", said);
             HeardTooLate(stopped: false);
         }
     }

@@ -132,6 +132,17 @@ public sealed record CheckRow(string State, string Severity, string Name, string
             string.Join('\n', result.Drift.Concat(result.Notes).DefaultIfEmpty("the stored result still stands")));
     }
 
+    /// <summary>A row for one thing asked of the computer.</summary>
+    /// <param name="check">The check.</param>
+    /// <returns>The row.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="check"/> is null.</exception>
+    public static CheckRow Of(DoctorCheck check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+
+        return new CheckRow(check.Ok ? "ok" : "missing", check.Ok ? "good" : "warn", check.Check, check.Detail);
+    }
+
     // A part in a million is read as easily as a percent, and 0.0001 percent is not.
     private static string Part(double part)
     {
@@ -235,6 +246,24 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
             : string.Create(CultureInfo.InvariantCulture, $"{outcome.Current} of {outcome.Results.Count} stored results still stand");
 
         return outcome.AllCurrent;
+    }
+
+    /// <summary>Asks whether this computer has what Einzel uses.</summary>
+    /// <returns>Whether it has everything.</returns>
+    public async Task<bool> DoctorAsync()
+    {
+        var outcome = await _session.DoctorAsync().ConfigureAwait(true);
+
+        // What New... lists already is not listed here again.
+        Show(outcome.Checks.Where(c => !(c.Ok && c.Check is "templates" or "examples" or "schema descriptions")).Select(CheckRow.Of));
+
+        var wanting = outcome.Checks.Count(c => !c.Ok);
+
+        Status = wanting == 0
+            ? "this computer has everything Einzel uses"
+            : string.Create(CultureInfo.InvariantCulture, $"{wanting} {(wanting == 1 ? "thing is" : "things are")} missing or out of date; the rest works without {(wanting == 1 ? "it" : "them")}");
+
+        return outcome.Healthy;
     }
 
     private void Show(IEnumerable<CheckRow> rows)

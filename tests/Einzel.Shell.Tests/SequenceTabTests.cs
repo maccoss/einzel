@@ -112,6 +112,23 @@ public sealed class SequenceTabTests : IDisposable
         Assert.Equal(before, File.ReadAllText(path));
     }
 
+    /// <summary>Of two phases with one name, the one whose row was used is changed, and the journal says which by its number.</summary>
+    [Fact]
+    public void OfTwoPhasesWithOneNameTheRowsOwnIsChanged()
+    {
+        var (_, _, path) = Open("tims-front-end");
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"name\": \"ramp\"", "\"name\": \"trap\"", StringComparison.Ordinal));
+
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var sequence = new SequenceViewModel(session);
+        sequence.Refresh();
+        Assert.Equal(["fill", "trap", "trap"], sequence.Phases.Select(p => p.Name));
+
+        Assert.True(Done(sequence, () => sequence.Commit(sequence.Phases[2].Duration, "5000")), sequence.Refused);
+        Assert.Equal(["10000", "300", "5000"], sequence.Phases.Select(p => p.Duration.Shown));
+        Assert.Contains(" --phase 3 --duration-us 5000", string.Join("\n", session.Actions.Select(a => a.Command)), StringComparison.Ordinal);
+    }
+
     /// <summary>What is not taken changes nothing and is said; a box left as it was, or one whose row is gone, says nothing.</summary>
     [Fact]
     public void WhatIsNotTakenIsSaid()

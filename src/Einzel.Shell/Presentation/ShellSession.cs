@@ -739,6 +739,19 @@ public sealed class ShellSession
         return Task.Run(() => EstimateCommand.Execute(path));
     }
 
+    /// <summary>Solves the model's field and asks how it went, without holding the caller's thread.</summary>
+    /// <returns>What each solve reported.</returns>
+    public Task<SolveOutcome> SolveAsync()
+    {
+        Journal.Reconcile();
+
+        var path = Journal.ModelPath;
+
+        Record($"einzel solve {Quoted(path)}", entry: null);
+
+        return Task.Run(() => SolveCommand.Execute(path));
+    }
+
     /// <summary>Works the model out as single ions and as a density, without holding the caller's thread.</summary>
     /// <param name="ions">How many ions to fly.</param>
     /// <param name="doing">Told what is being done as it is done, on a background thread, or null.</param>
@@ -1128,6 +1141,19 @@ public sealed class ShellSession
         Record($"einzel verify {Quoted(root)}", entry: null);
 
         return Task.Run(() => VerifyCommand.Execute(root));
+    }
+
+    /// <summary>Asks whether this computer has what Einzel uses, trying the graphics card, as <c>einzel doctor</c> does.</summary>
+    /// <returns>Every check, and those of the project where the model is in one.</returns>
+    public Task<DoctorOutcome> DoctorAsync()
+    {
+        // A model on its own is not a project with something missing.
+        var root = PlotCommand.ProjectOf(Journal.ModelPath).Root;
+        var project = Directory.Exists(System.IO.Path.Combine(root, "models"));
+
+        Record("einzel doctor --check-card" + (project ? $" --project {Quoted(root)}" : string.Empty), entry: null);
+
+        return Task.Run(() => ProjectCommands.Doctor(project ? root : null, checkCard: true));
     }
 
     /// <summary>Writes the page that says what has been run, as <c>einzel report</c> does.</summary>

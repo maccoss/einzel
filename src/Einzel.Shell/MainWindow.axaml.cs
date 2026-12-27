@@ -1134,7 +1134,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _resultsRun.IsEnabled = _resultsPreview.IsEnabled = _regimeInspect.IsEnabled =
             this.FindControl<Button>("ScanRun")!.IsEnabled =
-            this.FindControl<Button>("ResultsCost")!.IsEnabled = this.FindControl<Button>("CompareRun")!.IsEnabled =
+            this.FindControl<Button>("ResultsCost")!.IsEnabled = this.FindControl<Button>("ResultsSolve")!.IsEnabled = this.FindControl<Button>("CompareRun")!.IsEnabled =
             this.FindControl<Button>("ScanUse")!.IsEnabled =
             _session is not null && idle;
 
@@ -1299,6 +1299,17 @@ public sealed partial class MainWindow : Window, IDisposable
         if (_gate.StopRequested && !stopped)
         {
             _status.Text = "the run ended before the stop could be heard - its panel says what it found";
+        }
+    }
+
+    /// <summary>Puts back what a panel said before Stop, where what was asked for has nothing to say on that line.</summary>
+    /// <param name="line">The panel's line.</param>
+    /// <param name="was">What it said.</param>
+    private void TakeBackStopping(string line, string? was)
+    {
+        if (_gate.StoppingStatus is { } stopping && this.FindControl<TextBlock>(line)!.Text == stopping)
+        {
+            Text(line, was ?? string.Empty);
         }
     }
 

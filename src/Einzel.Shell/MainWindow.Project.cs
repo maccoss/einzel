@@ -17,8 +17,9 @@ public sealed partial class MainWindow
         this.FindControl<MenuItem>("SaveSection")!.Click += (_, _) => _ = SaveSectionAsync();
         this.FindControl<MenuItem>("ExportField")!.Click += (_, _) => _ = ExportAsync(field: true);
         this.FindControl<MenuItem>("ExportMesh")!.Click += (_, _) => _ = ExportAsync(field: false);
-        this.FindControl<Button>("ProjectTest")!.Click += (_, _) => _ = CheckProjectAsync(tests: true);
-        this.FindControl<Button>("ProjectVerify")!.Click += (_, _) => _ = CheckProjectAsync(tests: false);
+        this.FindControl<Button>("ProjectTest")!.Click += (_, _) => _ = CheckProjectAsync("running the tests...", (p, lease) => p.TestAsync(Doing("ProjectStatus", "running", lease), lease.Stopping));
+        this.FindControl<Button>("ProjectVerify")!.Click += (_, _) => _ = CheckProjectAsync("checking the stored results...", (p, _) => p.VerifyAsync());
+        this.FindControl<Button>("ProjectDoctor")!.Click += (_, _) => _ = CheckProjectAsync("looking at this computer...", (p, _) => p.DoctorAsync());
         this.FindControl<Button>("ProjectReport")!.Click += (_, _) => _ = ReportAsync();
 
         this.FindControl<ItemsControl>("ProjectModels")!.AddHandler(Button.ClickEvent, (_, e) =>
@@ -158,7 +159,7 @@ public sealed partial class MainWindow
         _tree?.RefreshHistory();
     }
 
-    private async Task CheckProjectAsync(bool tests)
+    private async Task CheckProjectAsync(string doing, Func<ProjectViewModel, RunLease, Task<bool>> check)
     {
         if (_project is not { } project)
         {
@@ -172,13 +173,11 @@ public sealed partial class MainWindow
             return;
         }
 
-        Text("ProjectStatus", tests ? "running the tests..." : "checking the stored results...");
+        Text("ProjectStatus", doing);
 
         try
         {
-            _ = tests
-                ? await project.TestAsync(Doing("ProjectStatus", "running", lease), lease.Stopping).ConfigureAwait(true)
-                : await project.VerifyAsync().ConfigureAwait(true);
+            _ = await check(project, lease).ConfigureAwait(true);
 
             Text("ProjectStatus", project.Status);
             this.FindControl<ScrollViewer>("ProjectChecksPart")!.IsVisible = project.Checks.Count > 0;

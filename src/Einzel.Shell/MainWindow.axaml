@@ -764,6 +764,8 @@
                       ToolTip.Tip="einzel preview - cheaper, writes nothing, permanently marked" />
               <Button x:Name="ResultsCost" Content="How long?" FontSize="12"
                       ToolTip.Tip="einzel estimate - what a run would take on this computer, from a short trial" />
+              <Button x:Name="ResultsSolve" Content="Check field" FontSize="12"
+                      ToolTip.Tip="einzel solve - whether the field settled, and how fine its mesh is" />
             </StackPanel>
 
             <SelectableTextBlock DockPanel.Dock="Top" x:Name="ResultsCostSays" FontSize="12" Foreground="#E6E6E6"
@@ -1390,6 +1392,8 @@
                       ToolTip.Tip="Ask of each stored result whether anything it was made from has changed since (einzel verify)" />
               <Button x:Name="ProjectReport" Content="Report" FontSize="12" Margin="0,0,6,4"
                       ToolTip.Tip="Write a page of everything that has been run, and open it (einzel report)" />
+              <Button x:Name="ProjectDoctor" Content="Check this computer" FontSize="12" Margin="0,0,6,4"
+                      ToolTip.Tip="Whether this computer has what Einzel uses, and whether its graphics card can be used (einzel doctor)" />
             </WrapPanel>
 
             <SelectableTextBlock DockPanel.Dock="Top" x:Name="ProjectStatus" FontSize="11"

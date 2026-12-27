@@ -180,7 +180,7 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
         }
 
         Interpreter = outcome.Interpreter is { } found
-            ? $"{found} (discovered, not vendored - EXT-6 wants one shipped)"
+            ? $"{found} (the one found on this computer; none comes with Einzel)"
             : "none found - a Python extension cannot run here";
 
         Changed(nameof(Undeclared));
