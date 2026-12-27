@@ -93,6 +93,36 @@ public sealed class ParameterCommandTests : IDisposable
         }
     }
 
+    /// <summary>A setting only a phase holds is in use: taken out, the phase would name nothing.</summary>
+    /// <param name="how">How the phase has it.</param>
+    [Theory]
+    [InlineData("set")]
+    [InlineData("ramp")]
+    public void ASettingAPhaseHoldsIsInUse(string how)
+    {
+        var path = Model("tims-front-end");
+        File.WriteAllText(path, ParameterCommand.Add(path, "spare", "V", 2.0).Text);
+
+        Assert.DoesNotContain("spare", ParameterCommand.InUse(ModelJson.Parse(File.ReadAllText(path))));
+
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        root["sequence"]![0]![how] = System.Text.Json.Nodes.JsonNode.Parse("""{ "spare": { "value": 3, "unit": "V" } }""");
+        File.WriteAllText(path, root.ToJsonString());
+
+        Assert.Contains("spare", ParameterCommand.InUse(ModelJson.Parse(File.ReadAllText(path))));
+        Assert.Contains("in use", Assert.Throws<EinzelException>(() => ParameterCommand.Remove(path, "spare")).Error.Constraint, StringComparison.Ordinal);
+    }
+
+    /// <summary>What a setting is said to mean is kept with it, and nothing is made up where nobody says.</summary>
+    [Fact]
+    public void WhatASettingMeansIsKept()
+    {
+        var path = Model("einzel-lens");
+
+        Assert.Equal("a spare length", ModelJson.Parse(ParameterCommand.Add(path, "spare", "mm", 1.0, about: " a spare length ").Text).Parameters!["spare"].Description);
+        Assert.Null(ModelJson.Parse(ParameterCommand.Add(path, "spare", "mm", 1.0, about: " ").Text).Parameters!["spare"].Description);
+    }
+
     /// <summary>A setting tied to another follows it, keeping its unit, its bounds and what it means.</summary>
     [Fact]
     public void ATiedSettingFollows()
