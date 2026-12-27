@@ -10809,3 +10809,16 @@ Two findings from Stage 1 that bear on the spec:
   **Sixty tries do not settle two settings.** The usual budget was measured on one. Two take about 80 and three about 115, on a mirror and on a lens, so there are 60 for each.
 
   **The plot lay over the button that starts it** once a mode needed more boxes, in a window 700 pixels high: a DockPanel gives the last things what is left and draws them anyway. The tab scrolls as one.
+
+- **What is done with a finished model, from the window.** The user asked for the window to be enough on its own, and a list of the
+  commands with no button was the way to find what was missing: `init`, `test`, `verify`, `report`, `export`, `render section`, a copy of a
+  model, and redo.
+
+  **Three of them had no spelling to journal.** The window could not draw the plane the picture is cut on, because a section took its plane only from a spec
+  file; could not write an export where a dialog said; and could not copy a model at all. Each got a flag first (`--plane`, `--out`,
+  `--from-model`), so the command line gained them too. That is Amendment 25 working in the useful direction.
+
+  **A copied model has to bring what it reads.** One whose gas file stayed behind validates, and refuses at run.
+
+  **Redo is an entry, not a pointer moving back.** The journal is linear, and an undo is itself an entry, so what is put back is an ordinary edit
+  that either party can undo. It goes stale the moment anybody else changes the model, including another program.

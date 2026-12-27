@@ -14,6 +14,9 @@ public enum HeavyRun
 
     /// <summary>The scan panel varying a parameter.</summary>
     Scan,
+
+    /// <summary>The project panel running its tests, or a file being written that has a field to solve.</summary>
+    Project,
 }
 
 /// <summary>
@@ -95,6 +98,9 @@ public sealed class RunGate : IDisposable
             HeavyRun.Scan =>
                 "stopping - the scan ends when the points under way have finished; no more are "
                 + "started, and nothing is stored",
+            HeavyRun.Project =>
+                "stopping - the tests end when the one under way has finished; a file being written is one piece of "
+                + "work and finishes",
             _ =>
                 "stopping - the run ends when the field solve or the step in progress finishes; "
                 + "a solve cannot be interrupted part way, so this can take as long as the solve does",

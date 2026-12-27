@@ -9,6 +9,9 @@ public enum Shortcut
     /// <summary>Take back the last change to the model.</summary>
     Undo,
 
+    /// <summary>Put back the change undone last.</summary>
+    Redo,
+
     /// <summary>Open a model.</summary>
     Open,
 
@@ -33,14 +36,17 @@ public static class Shortcuts
     /// <b>Control or Command alone, and nothing else with it.</b> Windows reports the AltGr key
     /// as Control and Alt together, so a rule that only asked for Control would open a file
     /// dialog on somebody typing the o with an accent of a Polish keyboard. And Shift with
-    /// Control and Z is redo wherever there is one, which is not to undo once more.
+    /// Control and Z is redo, as Control and Y is on Windows, and the one letter Shift is read with.
     /// </remarks>
     public static Shortcut For(char key, bool control, bool command, bool alt, bool shift) =>
-        control == command || alt || shift
+        control == command || alt || (shift && key != 'Z')
             ? Shortcut.None
+            : shift
+            ? Shortcut.Redo
             : key switch
             {
                 'Z' => Shortcut.Undo,
+                'Y' => Shortcut.Redo,
                 'O' => Shortcut.Open,
                 'F' => Shortcut.Find,
                 'S' => Shortcut.Keep,

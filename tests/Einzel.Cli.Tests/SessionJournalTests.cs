@@ -171,6 +171,64 @@ public sealed class SessionJournalTests(ITestOutputHelper output) : IDisposable
         Assert.False(journal.CanUndo);
     }
 
+    /// <summary>What was undone is put back in order, and each putting back is an edit that can be undone.</summary>
+    [Fact]
+    public void WhatWasUndoneIsPutBack()
+    {
+        var journal = new SessionJournal(Model(4.0));
+
+        Assert.False(journal.CanRedo);
+        Assert.Throws<EinzelException>(() => journal.Redo(Person));
+
+        journal.Apply(Person, "5 kV", Document(5.0));
+        journal.Apply(Robot, "6 kV", Document(6.0));
+        journal.Undo(Person);
+        journal.Undo(Person);
+
+        var first = journal.Redo(Person);
+
+        Assert.Equal(Document(5.0), File.ReadAllText(journal.ModelPath));
+        Assert.False(first.IsUndo);
+        Assert.Equal("put back: 5 kV", first.Description);
+
+        // Taken back again and put back again, before going on to the one after it.
+        journal.Undo(Robot);
+        Assert.Equal(Document(4.0), journal.Content);
+        Assert.Equal("put back: 5 kV", journal.Redo(Robot).Description);
+        journal.Redo(Person);
+        Assert.Equal(Document(6.0), journal.Content);
+        Assert.False(journal.CanRedo);
+
+        journal.Undo(Person);
+        Assert.Equal(Document(5.0), journal.Content);
+    }
+
+    /// <summary>Nothing is put back over an edit made since, by either party or by another program.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NothingIsPutBackOverALaterChange(bool outside)
+    {
+        var journal = new SessionJournal(Model(4.0));
+
+        journal.Apply(Person, "5 kV", Document(5.0));
+        journal.Undo(Person);
+        Assert.True(journal.CanRedo);
+
+        if (outside)
+        {
+            File.WriteAllText(journal.ModelPath, Document(7.0));
+        }
+        else
+        {
+            journal.Apply(Robot, "7 kV", Document(7.0));
+        }
+
+        Assert.Throws<EinzelException>(() => journal.Redo(Person));
+        Assert.False(journal.CanRedo);
+        Assert.Equal(Document(7.0), File.ReadAllText(journal.ModelPath));
+    }
+
     /// <summary>
     /// It is linear: an edit after an undo has nothing to redo into.
     /// </summary>

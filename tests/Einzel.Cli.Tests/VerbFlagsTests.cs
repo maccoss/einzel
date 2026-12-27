@@ -652,7 +652,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         // Every key is declared once, and the lookups built from the declaration agree with it.
         Assert.Equal(Enum.GetValues<PathOption>().Order(), VerbFlags.Paths.Select(p => p.Key).Order());
         Assert.Equal(VerbFlags.Paths.Select(p => p.Flag).ToHashSet(), VerbFlags.PathNames.ToHashSet());
-        Assert.Equal(["out", "csv", "input"], VerbFlags.FileNames);
+        Assert.Equal(["out", "csv", "input", "from-model"], VerbFlags.FileNames);
     }
 
     /// <summary>

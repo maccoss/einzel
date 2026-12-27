@@ -179,6 +179,16 @@ public sealed class SessionTools
         return CommandJson.Write(Outcome(entry));
     }
 
+    /// <summary>Puts back the edit undone last.</summary>
+    /// <param name="author">Who is putting it back.</param>
+    /// <returns>The entry recorded, and the session's state after it.</returns>
+    public string Redo(JournalAuthor author)
+    {
+        var entry = _journal.Redo(author);
+
+        return CommandJson.Write(Outcome(entry));
+    }
+
     /// <summary>One entry, with what the document is after it.</summary>
     /// <remarks>
     /// Written once so an edit and an undo cannot come to report validity differently -

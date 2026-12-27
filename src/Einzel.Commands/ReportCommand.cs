@@ -259,6 +259,31 @@ public sealed record ReportOutcome(
 /// </remarks>
 public static class ReportCommand
 {
+    /// <summary>Where a project's page goes when nobody says: its root.</summary>
+    /// <param name="report">The report.</param>
+    /// <returns>The path.</returns>
+    /// <remarks>
+    /// Not <c>results/</c>, and that is not cosmetic: that is what <c>verify</c> walks and what this reads,
+    /// so a page written there would be an input to the next one.
+    /// </remarks>
+    public static string UsualPath(ReportOutcome report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+
+        return Path.Combine(report.Root, "report.html");
+    }
+
+    /// <summary>The page a report is written as.</summary>
+    /// <param name="report">The report.</param>
+    /// <returns>The HTML, headed by the project folder's name.</returns>
+    public static string Page(ReportOutcome report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+
+        return ReportPage.Write(report, Path.GetFileName(report.Root.TrimEnd(
+            Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
+    }
+
     /// <summary>Reads a project and accounts for every run stored in it.</summary>
     /// <param name="root">The project root.</param>
     /// <returns>The account.</returns>

@@ -103,6 +103,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["vcs"] = ("none", "hg"),
         ["from-example"] = ("slit-transmission", null),
         ["from-template"] = ("einzel-lens", null),
+        ["from-model"] = (Model, null),
         ["set"] = ("turningDepth=50", "turningDepth"),
         ["project"] = ("{root}", null),
         ["threshold"] = ("100", "abc"),
@@ -181,6 +182,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
     {
         [("new", "from-template")] = ["{root}/models/made.json"],
         [("new", "from-example")] = ["{root}/models/made.json"],
+        [("new", "from-model")] = ["{root}/models/made.json"],
+        [("export", "out")] = ["{root}/models/lens.json", "--dry-run", "--mesh"],
+        [("render section", "offset-mm")] = [Model, "--dry-run", "--plane", "xy"],
         [("outline", "set")] = [Model, "--dry-run"],
         [("probe", "at-mm")] = [Model],
         [("probe", "line-mm")] = [Model, "--to-mm", "10,0,0"],
@@ -234,6 +238,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
     /// <summary>Where a flag's value is written differently in one verb.</summary>
     private static readonly Dictionary<(string Verb, string Flag), (string Good, string? Bad)> Overrides = new()
     {
+        [("export", "out")] = ("{root}/out.obj", "{root}/out.bin"),
         [("render surface", "box-mm")] = ("0,0,10,10", "1,2"),
         [("render surface", "samples")] = ("41x9", "5x"),
         [("render surface", "camera")] = ("-35,-32", "-35,-95"),

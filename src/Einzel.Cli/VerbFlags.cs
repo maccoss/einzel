@@ -16,6 +16,9 @@ public enum PathOption
 
     /// <summary><c>--project</c>, the project folder.</summary>
     Project,
+
+    /// <summary><c>--from-model</c>, a model to copy.</summary>
+    FromModel,
 }
 
 /// <summary>The flags one verb reads, and how many positional arguments it takes.</summary>
@@ -190,6 +193,7 @@ public sealed record VerbFlags(
         (PathOption.Out, "out", true),
         (PathOption.Csv, "csv", true),
         (PathOption.Input, "input", true),
+        (PathOption.FromModel, "from-model", true),
         (PathOption.Project, "project", false),
     ];
 
@@ -229,7 +233,7 @@ public sealed record VerbFlags(
     public static readonly IReadOnlyDictionary<string, VerbFlags> ByVerb = new Dictionary<string, VerbFlags>(StringComparer.Ordinal)
     {
         ["init"] = Of(["dry-run"], ["vcs"], 1),
-        ["new"] = Of(["dry-run"], ["from-example", "from-template"], 1, required: 1),
+        ["new"] = Of(["dry-run"], ["from-example", "from-model", "from-template"], 1, required: 1),
         ["validate"] = Of([], [], 1, required: 1),
         ["outline"] = Of(["dry-run"], ["set"], 1, required: 1) with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "set" } },
         ["electrode list"] = Of([], [], 2, required: 2),
@@ -253,7 +257,7 @@ public sealed record VerbFlags(
         ["test"] = Of([], ["project"], 1),
         ["verify"] = Of([], ["project"], 1),
         ["report"] = Of(["dry-run"], ["out", "project"], 1),
-        ["export"] = Of(["composite", "dry-run", "mesh"], ["at-us", "box-mm", "project", "step-mm"], 1, required: 1),
+        ["export"] = Of(["composite", "dry-run", "mesh"], ["at-us", "box-mm", "out", "project", "step-mm"], 1, required: 1),
         ["compare"] = Of([], ["ions"], 1, required: 1),
         ["schema"] = Of(["study", "units"], ["field"], 0),
         ["templates"] = Of([], [], 1),
@@ -270,7 +274,7 @@ public sealed record VerbFlags(
         ["ext register"] = Of(["dry-run"], ["kind", "project"], 2, required: 2),
         ["render section"] = Of(
             ["dry-run", "no-trajectory"],
-            ["at-us", "caption", "equipotentials", "format", "out", "project", "width-mm"],
+            ["at-us", "caption", "equipotentials", "format", "offset-mm", "out", "plane", "project", "width-mm"],
             2,
             optional: ["progress"], required: 2),
         ["render still"] = Of(["dry-run", "no-scale", "see-through", "through-metal"], ["camera", "color-ions", "cut", "cut-color", "cut-keeps", "cut-lines", "cut-tilt", "height-px", "hide", "ions-at-us", "offset-mm", "out", "project", "view", "width-px"], 2, required: 2)

@@ -86,6 +86,14 @@ public static class SessionServer
                     Guarded(() => session.Undo(SessionTools.Caller(context.Server)))),
 
             Tool(
+                "model_redo",
+                "Put back the edit undone last, whoever undid it. Refused once either of you, "
+                + "or another program, has changed the model since. It is recorded as an edit, "
+                + "so model_undo takes it back again.",
+                (RequestContext<CallToolRequestParams> context) =>
+                    Guarded(() => session.Redo(SessionTools.Caller(context.Server)))),
+
+            Tool(
                 "session_journal",
                 "Every change in this session, in order, with who made it and what it "
                 + "reversed. An undo is an entry rather than an erasure, so this is an "

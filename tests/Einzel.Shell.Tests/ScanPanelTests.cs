@@ -614,6 +614,26 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         Assert.NotEmpty(scan.Status);
     }
 
+    /// <summary>Until an instrument has given a value there is a count and no picture, and where none ever does it is said.</summary>
+    [Fact]
+    public async Task InstrumentsThatCannotBeBuiltAreCountedAndNotDrawn()
+    {
+        var scan = Focus(Open("--from-template", "einzel-lens"));
+        (scan.Kind, scan.Draws) = (StudyKind.Tolerances, "5");
+
+        // Nearly every draw is past what the model allows the radius to be.
+        scan.Tolerances.Single(t => t.Parameter.Name == "launchRadius").HalfWidth = "100000";
+
+        var counted = 0;
+        scan.Changed += (_, _) => counted += scan.Plot is null && scan.Status.Contains(" of 7 instruments", StringComparison.Ordinal) ? 1 : 0;
+
+        await scan.DoAsync(OneAtATime());
+        output.WriteLine(scan.Status);
+        Assert.True(counted > 0);
+        Assert.Null(scan.Plot);
+        Assert.Contains("no draw gave a value", scan.Status, StringComparison.Ordinal);
+    }
+
     /// <summary>A sweep that is stopped stores nothing.</summary>
     [Fact]
     public async Task AStoppedSweepStoresNothing()

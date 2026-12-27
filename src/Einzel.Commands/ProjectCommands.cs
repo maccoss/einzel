@@ -26,6 +26,10 @@ public sealed record NewOutcome
     /// with an assertion would defeat the point of starting from one.
     /// </remarks>
     public string? TestPath { get; init; }
+
+    /// <summary>The files a copied model reads that were copied with it, as absolute paths.</summary>
+    /// <remarks>None for a template or an example, and none for one that was already there with the same contents.</remarks>
+    public IReadOnlyList<string> Companions { get; init; } = [];
 }
 
 /// <summary>One thing checked about the environment.</summary>
@@ -52,8 +56,8 @@ public static class ProjectCommands
 {
     /// <summary>Writes a shipped template or example into a project as a new model.</summary>
     /// <param name="destination">Where to write it.</param>
-    /// <param name="kind">Either <c>template</c> or <c>example</c>.</param>
-    /// <param name="name">Which one.</param>
+    /// <param name="kind"><c>template</c>, <c>example</c>, or <c>model</c> for a copy of somebody's own.</param>
+    /// <param name="name">Which one, or the path of the model to copy.</param>
     /// <param name="dryRun">Report what would happen and write nothing (CLI-4).</param>
     /// <returns>The outcome.</returns>
     /// <exception cref="ArgumentException"><paramref name="destination"/> is null or blank.</exception>
@@ -67,8 +71,8 @@ public static class ProjectCommands
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destination);
 
-        var text = CatalogCommand.Read(kind, name, namePath ?? CatalogCommand.NamePath);
         var absolute = Path.GetFullPath(destination);
+        var text = kind == "model" ? null : CatalogCommand.Read(kind, name, namePath ?? CatalogCommand.NamePath);
 
         // Refusing rather than overwriting. A model is the input a whole study
         // hangs off, and silently replacing one is not a recoverable mistake.
@@ -82,6 +86,11 @@ public static class ProjectCommands
                 Suggestion = "choose another path, or delete the existing model first. This command will not "
                     + "overwrite a model, because a model is the input a study hangs off",
             });
+        }
+
+        if (text is null)
+        {
+            return Copy(absolute, name, dryRun, namePath);
         }
 
         // An example ships the assertion that makes it a reference model rather than
@@ -126,6 +135,111 @@ public static class ProjectCommands
             TestPath = testPath,
         };
     }
+
+    /// <summary>Copies a model, with every file it reads.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The files it reads come along</b>, to the same place relative to the copy, or the copy is
+    /// refused: a model whose mesh or gas field stayed behind validates and refuses at run. One already
+    /// there is used where it is the same file, byte for byte, and refused where it is another.
+    /// </para>
+    /// <para>
+    /// The copy is the document's own text. It has to read, since that is how the files are found, and it
+    /// need not validate: half-finished work is what somebody most wants a copy of.
+    /// </para>
+    /// </remarks>
+    private static NewOutcome Copy(string absolute, string from, bool dryRun, string? namePath)
+    {
+        var source = Path.GetFullPath(from);
+
+        EinzelException Refused(string constraint, string suggestion, string? path = null) => new(new EinzelError
+        {
+            Code = ErrorCodes.IoRefused,
+            Path = path ?? namePath ?? CatalogCommand.NamePath,
+            Constraint = constraint,
+            Suggestion = suggestion,
+        });
+
+        if (!File.Exists(source))
+        {
+            throw Refused($"{source} must be a model to copy, and there is no such file", "check the path");
+        }
+
+        var text = File.ReadAllText(source);
+        var (home, there) = (Path.GetDirectoryName(source)!, Path.GetDirectoryName(absolute)!);
+        var companions = new List<(string From, string To)>();
+
+        foreach (var relative in RunInputs.ImportedPaths(Io.ModelJson.Parse(text)).Distinct(StringComparer.Ordinal))
+        {
+            var (read, wanted) = (Path.GetFullPath(relative, home), Path.GetFullPath(relative, there));
+
+            if (string.Equals(read, wanted, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!File.Exists(read))
+            {
+                throw Refused(
+                    $"the model reads {read}, which is not there, so the copy could not be run",
+                    "put the file back, or save the copy in the same folder as the model");
+            }
+
+            if (!File.Exists(wanted))
+            {
+                companions.Add((read, wanted));
+            }
+            else if (!SameBytes(read, wanted))
+            {
+                throw Refused(
+                    $"the model reads '{relative}', and there is another file of that name at {wanted}",
+                    "save the copy in another folder. This command will not overwrite a file",
+                    "/destination");
+            }
+        }
+
+        if (!dryRun)
+        {
+            ArtifactFiles.Writing("/destination", absolute, () =>
+            {
+                var written = new List<string>();
+
+                try
+                {
+                    Directory.CreateDirectory(there);
+
+                    foreach (var (read, wanted) in companions)
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(wanted)!);
+                        File.Copy(read, wanted, overwrite: false);
+                        written.Add(wanted);
+                    }
+
+                    // Last, so that a copy that is there is one that is whole.
+                    using var made = new StreamWriter(new FileStream(absolute, FileMode.CreateNew));
+                    made.Write(text);
+                }
+                catch
+                {
+                    written.ForEach(File.Delete);
+                    throw;
+                }
+            });
+        }
+
+        return new NewOutcome
+        {
+            Path = absolute,
+            Source = $"model:{source}",
+            Written = !dryRun,
+            Companions = [.. companions.Select(c => c.To)],
+        };
+    }
+
+    private static bool SameBytes(string one, string other) =>
+        new FileInfo(one).Length == new FileInfo(other).Length
+        && System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(one)).AsSpan()
+            .SequenceEqual(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(other)));
 
     private static void WriteNew(string absolute, string text, string kind, string name, string? testPath)
     {

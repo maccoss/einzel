@@ -1745,7 +1745,7 @@ amber unfinished, each with how many drawn flights ended that way, and only thos
 (`ViewportPicture.StopKey`). Three categories, not a ramp, so a swatch and a word each. Green,
 red and amber read as good, bad and a warning, and to nobody as "the integrator stopped first".
 
-**Save picture...** writes the picture on the screen to a PNG at the viewport's size in device
+**Save...**, **Picture** writes the picture on the screen to a PNG at the viewport's size in device
 pixels, by `einzel render still` with the camera spelled out (`--camera`), the electrodes hidden,
 the cut with its side (`--cut-keeps`) and the face its lines are on (`--cut-lines`) and the
 see-through toggle, and the journal keeps that line.
@@ -1869,7 +1869,7 @@ singular at a sharp edge and nothing at a saddle: on the einzel lens's axis plan
 strength is 7.5e5 V/m and the 99th percentile 1.3e5, so a linear scale topped at the largest would
 paint the tube ends dark and the rest of the plane pale. A node past the top is drawn at the dark
 end, and the legend's row says so with the two ends in V/m. `render still --cut-color field` draws
-the same, and **Save picture...** writes that flag.
+the same, and a saved picture's line has that flag.
 
 Checked against closed forms the cut has no part in: in a uniform 2 kV/m field the strength is
 2000 V/m at every node of a plane the field lies in and of one it crosses, and on the lens's axis
@@ -1990,7 +1990,7 @@ in the command layer where each ion is, so both are tested without a window.
 - **Under the slider is the instant, the phase, how many ions are in flight and the rate**, always: how
   much slower than the ion this is cannot be seen from watching it.
 - **An edit leaves the instant where it was**, so the effect of a voltage on the packet at the slit is one edit away.
-- **Save picture...** while the ions are drawn saves them, at that instant (`--ions-at-us`), and **Save
+- **Save...**, **Picture** while the ions are drawn saves them, at that instant (`--ions-at-us`), and **Save
   film...** writes them moving, in this view and at this speed, to a GIF (`einzel render film`). Both
   are journaled as the line that makes the same file.
 - A density has no ions with places, and the button is off for one.
@@ -2062,6 +2062,34 @@ button that starts it in a low window. Seen by making the window 700 pixels high
 
 **Checked in a live window**: all four on the lens, a tolerance left empty, an edit in between, and a stored one
 brought back. `ScanPanelTests` and `DescribedStudiesTests` run every journaled line again and compare the results.
+
+### A project, a copy, a drawing and a report, from the window
+
+Everything the command line does with a finished model, the window does too:
+
+| | Where | Is |
+| --- | --- | --- |
+| Make a project in an empty folder | **New...**, and the start page | `einzel init` |
+| Save a copy, with the files the model reads, and go on with the copy | **Save...** | `einzel new --from-model` |
+| Save a drawing as SVG or PDF | **Save...** | `einzel render section` |
+| Save the field for ParaView, or the electrodes as OBJ | **Save...** | `einzel export --composite`, `--mesh` |
+| Open another model of the project | **Open** on its row, Project tab | `einzel validate` |
+| Run the project's tests | Project tab | `einzel test` |
+| Ask which stored results still stand | Project tab | `einzel verify` |
+| Write a page of what was run, and open it | Project tab | `einzel report` |
+
+**Save... does not save the model**, because every edit is written as it is made, and its tip says so. The drawing is on
+the plane the picture is cut on, or the model's own where it is not cut. A tilted cut is refused, since the
+command draws only planes square to the axes.
+
+**A new project needs an empty folder in the window and not on the command line.** A folder is chosen by pointing at it, and one level too high is
+somebody's Documents.
+
+**Redo** is beside Undo, on Ctrl+Y and Ctrl+Shift+Z. It is an edit like any other in the journal, "put back: ...", so an agent on
+the same session can undo it. It is there until something else is edited, here or by another program.
+
+Tests are stopped between one and the next, and tests stopped give no verdict. A project with no tests is not said to have passed.
+`ProjectWorkTests` runs the journaled lines again and compares the files.
 
 ### Finding the best
 

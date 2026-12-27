@@ -65,6 +65,7 @@ public static class ExportCommand
     /// <param name="stepMm">The node spacing in millimeters, or null for a 64th of the longest side.</param>
     /// <param name="atUs">The instant, in microseconds, for a driven or sequenced field.</param>
     /// <param name="dryRun">Report what would be written and write nothing (CLI-4).</param>
+    /// <param name="outputPath">Where to write it, or null for the scratch folder.</param>
     /// <returns>The outcome.</returns>
     /// <exception cref="EinzelException">
     /// The model does not validate, no box was given where none can be inferred, or the grid is
@@ -92,7 +93,8 @@ public static class ExportCommand
         Core.Geometry.Vec3? boxMaxMm = null,
         double? stepMm = null,
         double? atUs = null,
-        bool dryRun = false)
+        bool dryRun = false,
+        string? outputPath = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(project);
@@ -184,7 +186,7 @@ public static class ExportCommand
         }
 
         var stem = Path.GetFileNameWithoutExtension(absolute);
-        var target = Path.Combine(project.Scratch, $"{stem}.composite.vti");
+        var target = Destination(outputPath, Path.Combine(project.Scratch, $"{stem}.composite.vti"), ".vti", absolute);
 
         string Spacing(int axis) =>
             counts[axis] > 1 ? string.Create(invariant, $"{spacing[axis] * 1e3:G6}") : "flat";
@@ -313,7 +315,7 @@ public static class ExportCommand
         // size of the cap never exists as one string, and an interrupted write leaves either the
         // previous file or none rather than a truncated one. A plain write-then-move: this build
         // has no shared atomic-write helper.
-        Directory.CreateDirectory(project.Scratch);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         var temporary = $"{target}.{Guid.NewGuid():N}.tmp";
 
         try
@@ -394,6 +396,7 @@ public static class ExportCommand
     /// <param name="modelPath">Path to the model file.</param>
     /// <param name="project">Where artifacts belong.</param>
     /// <param name="dryRun">Report what would be written and write nothing (CLI-4).</param>
+    /// <param name="outputPath">Where to write it, or null for the scratch folder.</param>
     /// <returns>The outcome.</returns>
     /// <remarks>
     /// <para>
@@ -416,7 +419,7 @@ public static class ExportCommand
     /// <exception cref="ArgumentNullException"><paramref name="project"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="modelPath"/> is null or blank.</exception>
     /// <exception cref="EinzelException">The model does not validate, or declares no conductors.</exception>
-    public static ExportOutcome Mesh(string modelPath, ProjectLayout project, bool dryRun = false)
+    public static ExportOutcome Mesh(string modelPath, ProjectLayout project, bool dryRun = false, string? outputPath = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(project);
@@ -466,14 +469,14 @@ public static class ExportCommand
             .ToList();
 
         var stem = Path.GetFileNameWithoutExtension(absolute);
-        var path = Path.Combine(project.Scratch, $"{stem}.conductors.obj");
+        var path = Destination(outputPath, Path.Combine(project.Scratch, $"{stem}.conductors.obj"), ".obj", absolute);
 
         var triangles = parts.Sum(p => p.Triangles.Count / 3);
 
         if (!dryRun)
         {
             ArtifactFiles.WriteText(
-                null,
+                outputPath is null ? null : "out",
                 path,
                 ObjWriter.Write(
                     parts,
@@ -492,6 +495,33 @@ public static class ExportCommand
             Artifacts = [path],
             Written = !dryRun,
         };
+    }
+
+    /// <summary>Where a single file goes, checked before anything is solved for it.</summary>
+    private static string Destination(string? asked, string usual, string extension, string modelPath)
+    {
+        if (asked is null)
+        {
+            return usual;
+        }
+
+        var path = Path.GetFullPath(asked);
+
+        // The extension says what a file is to the program somebody opens it with next.
+        if (!path.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.IoRefused,
+                Path = "/args/--out",
+                Constraint = $"this writes a {extension} file, and {path} is not named as one",
+                Suggestion = $"give a name ending in {extension}",
+            });
+        }
+
+        ArtifactFiles.CheckAll([("out", path)], modelPath);
+
+        return path;
     }
 
     /// <summary>What to say when electrodes were declared and none of them meshed.</summary>

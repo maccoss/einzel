@@ -340,6 +340,15 @@ public sealed class LiveSessionTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("agent:surveyor/3.1", undo.GetProperty("author").GetString()!,
             StringComparison.Ordinal);
         Assert.Equal(Document(6.0), File.ReadAllText(model));
+
+        var redo = Result(await client.CallToolAsync("model_redo"));
+
+        Assert.Contains("agent:surveyor/3.1", redo.GetProperty("author").GetString()!, StringComparison.Ordinal);
+        Assert.Equal(Document(7.0), File.ReadAllText(model));
+        Assert.Contains(
+            "nothing to put back",
+            Result(await client.CallToolAsync("model_redo")).GetProperty("error").GetProperty("constraint").GetString()!,
+            StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -564,7 +573,7 @@ public sealed class LiveSessionTests(ITestOutputHelper output) : IDisposable
 
         Assert.Equal(
             ["catalog_list", "catalog_read", "model_edit", "model_preview", "model_read",
-             "model_undo", "model_validate", "session_journal"],
+             "model_redo", "model_undo", "model_validate", "session_journal"],
             tools);
     }
 

@@ -157,7 +157,16 @@ public static class TestCommand
     /// <param name="root">The project root.</param>
     /// <returns>The outcome.</returns>
     /// <exception cref="ArgumentException"><paramref name="root"/> is null or blank.</exception>
-    public static TestOutcome Execute(string root)
+    public static TestOutcome Execute(string root) => Execute(root, null, CancellationToken.None);
+
+    /// <summary>Runs every test in a project, saying which it is on and stopping when asked.</summary>
+    /// <param name="root">The project root.</param>
+    /// <param name="reached">Told before each: its name, how many are done, and of how many. Null to say nothing.</param>
+    /// <param name="stopping">Heard between one test and the next, never part way through a solve.</param>
+    /// <returns>The outcome.</returns>
+    /// <exception cref="ArgumentException"><paramref name="root"/> is null or blank.</exception>
+    /// <exception cref="OperationCanceledException">It was stopped, and there is no outcome: part of a project's tests passing is not the project passing.</exception>
+    public static TestOutcome Execute(string root, Action<string, int, int>? reached, CancellationToken stopping)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(root);
 
@@ -178,6 +187,8 @@ public static class TestCommand
 
         foreach (var file in files)
         {
+            stopping.ThrowIfCancellationRequested();
+            reached?.Invoke(Path.GetFileNameWithoutExtension(file), tests.Count, files.Length);
             tests.Add(RunOne(layout, file));
         }
 

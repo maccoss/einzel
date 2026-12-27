@@ -12,6 +12,7 @@ public sealed partial class MainWindow
     private void WireStart()
     {
         this.FindControl<Button>("StartOpen")!.Click += (_, _) => _ = OpenFromPickerAsync();
+        this.FindControl<Button>("StartProject")!.Click += (_, _) => _ = NewProjectAsync();
 
         this.FindControl<ItemsControl>("StartRecent")!.AddHandler(Button.ClickEvent, (_, e) =>
         {

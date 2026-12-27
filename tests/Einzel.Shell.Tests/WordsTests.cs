@@ -56,18 +56,18 @@ public sealed class WordsTests
             Words.Picture(Scene([held, stopped, stopped])));
     }
 
-    /// <summary>Control or Command alone, so neither AltGr, which is Control and Alt, nor redo is taken.</summary>
+    /// <summary>Control or Command alone, so neither AltGr, which is Control and Alt, is taken, but for the Shift that makes Z redo.</summary>
     [Fact]
     public void AShortcutIsOneModifierAndNoOther()
     {
-        foreach (var (key, asked) in new[] { ('Z', Shortcut.Undo), ('O', Shortcut.Open), ('F', Shortcut.Find), ('Q', Shortcut.None) })
+        foreach (var (key, asked) in new[] { ('Z', Shortcut.Undo), ('O', Shortcut.Open), ('F', Shortcut.Find), ('Y', Shortcut.Redo), ('Q', Shortcut.None) })
         {
             Assert.Equal(asked, Shortcuts.For(key, control: true, command: false, alt: false, shift: false));
             Assert.Equal(asked, Shortcuts.For(key, control: false, command: true, alt: false, shift: false));
 
             Assert.Equal(Shortcut.None, Shortcuts.For(key, control: false, command: false, alt: false, shift: false));
             Assert.Equal(Shortcut.None, Shortcuts.For(key, control: true, command: false, alt: true, shift: false));
-            Assert.Equal(Shortcut.None, Shortcuts.For(key, control: true, command: false, alt: false, shift: true));
+            Assert.Equal(key == 'Z' ? Shortcut.Redo : Shortcut.None, Shortcuts.For(key, control: true, command: false, alt: false, shift: true));
             Assert.Equal(Shortcut.None, Shortcuts.For(key, control: true, command: true, alt: false, shift: false));
         }
     }

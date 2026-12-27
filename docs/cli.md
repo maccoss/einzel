@@ -121,6 +121,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel init [dir] [--vcs git]` | Create a project directory, an example model, and `AGENTS.md` |
 | `einzel new <model.json> --from-template <name>` | Start from a shipped device |
 | `einzel new <model.json> --from-example <name>` | Start from a reference model, **and get its test** |
+| `einzel new <model.json> --from-model <model.json>` | Copy a model of your own, **with every file it reads** (see below) |
 | `einzel validate <model.json>` | Units, bounds, dimensions, regime validity, each problem with the line of the file it is on (`lines` under `--json`, in the order of `errors`). Instant |
 | `einzel outline <model.json> [--set <name>=<value>]` | The declared parameters with their units, bounds, descriptions and what each resolves to in SI, and the model's ions, gas and flight; `--set` changes one, in the unit listed. A value outside its bounds is written and exits 1, and stderr says it was written and gives the command that puts it back |
 | `einzel electrode list <model.json>` | The electrodes: shape, where each is, which way it can move and which faces it can be resized at |
@@ -1319,7 +1320,7 @@ command line and a sample.
 | Verb | Switches | Flags that take a value | Positional arguments (a sub-verb counts) |
 | --- | --- | --- | --- |
 | `init` | `--dry-run` | `--vcs` | 1 |
-| `new` | `--dry-run` | `--from-example`, `--from-template` | 1 |
+| `new` | `--dry-run` | `--from-example`, `--from-model`, `--from-template` | 1 |
 | `validate` | - | - | 1 |
 | `outline` | `--dry-run` | `--set` | 1 |
 | `project` | - | `--project` | 1 |
@@ -1335,7 +1336,7 @@ command line and a sample.
 | `test` | - | `--project` | 1 |
 | `verify` | - | `--project` | 1 |
 | `report` | `--dry-run` | `--out`, `--project` | 1 |
-| `export` | `--composite`, `--dry-run`, `--mesh` | `--at-us`, `--box-mm`, `--project`, `--step-mm` | 1 |
+| `export` | `--composite`, `--dry-run`, `--mesh` | `--at-us`, `--box-mm`, `--out`, `--project`, `--step-mm` | 1 |
 | `compare` | - | `--ions` | 1 |
 | `schema` | `--study`, `--units` | `--field` | 0 |
 | `templates` | - | - | 1 |
@@ -1348,7 +1349,7 @@ command line and a sample.
 | `ext`, `ext list` | - | `--project` | 0, 1 |
 | `ext test` | - | `--input`, `--project` | 2 |
 | `ext register` | `--dry-run` | `--kind`, `--project` | 2 |
-| `render section` | `--dry-run`, `--no-trajectory` | `--at-us`, `--caption`, `--equipotentials`, `--format`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
+| `render section` | `--dry-run`, `--no-trajectory` | `--at-us`, `--caption`, `--equipotentials`, `--format`, `--offset-mm`, `--out`, `--plane`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 | `render still` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--color-ions`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--height-px`, `--hide` (repeatable), `--ions-at-us`, `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
 | `render film` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--color-ions`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--fps`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--speed`, `--view`, `--width-px` | 2 |
 | `render surface` | `--cycle-mean`, `--dry-run`, `--ions`, `--no-scale` | `--at-us`, `--box-mm`, `--camera`, `--color-ions`, `--csv`, `--height`, `--height-mm-per-ev`, `--height-mm-per-v`, `--height-px`, `--mesh-lines`, `--offset-mm`, `--out`, `--plane`, `--project`, `--relief`, `--samples`, `--view`, `--width-px` | 2 |
@@ -1370,6 +1371,19 @@ shows it as text rather than running it (OWASP's guidance on CSV injection). Num
 altered, and the `--json` form carries every name exactly. A warning running over several
 lines is written as several comment lines, in this table and in `probe --csv`. Units are in the flag names, as for the probe; a bare `--offset`,
 `--box` or `--at` is refused. See [Rendering](rendering.md) for the figures and what they show.
+
+### Copying a model, and choosing where an export goes
+
+`new --from-model` writes the model's own text to a new file, and copies the meshes, gases and field maps it names to the
+same place beside the copy. One already there is used where it is the same file, and refused where it is another of that name; one
+that is missing refuses the copy, which could not be run. Files named by a full path are left where they are. A model that does not
+validate can still be copied.
+
+`export --mesh` and `export --composite` each write one file, into `.einzel/`, or where `--out` says, which has to end in `.obj` or
+`.vti`. Without either flag there is a file for each part of the field, so `--out` is refused.
+
+`render section --plane xy|xz|yz [--offset-mm <d>]` cuts on that plane, moved along its normal, with the longer side across the
+page. Without it the plane is the render spec's, or the model's own. A cross-section model has only xy.
 
 ### `einzel export --composite`
 
