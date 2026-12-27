@@ -61,8 +61,10 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
 
         foreach (var setting in settings)
         {
-            // Half as much again, and a step where it is nothing.
-            var value = setting.Value!.Value is 0.0 ? 0.25 : 1.5 * setting.Value.Value;
+            // Half as much again, and a step where it is nothing. A heading is turned round, since one along an axis is
+            // the same heading however long it is written.
+            var turns = setting.Path.Contains("/direction/", StringComparison.Ordinal) || setting.Path.Contains("/normal/", StringComparison.Ordinal);
+            var value = setting.Value!.Value is 0.0 ? 0.25 : (turns ? -1.0 : 1.5) * setting.Value.Value;
             var edited = ModelJson.Parse(ModelSettings.With(text, setting.Path, value.ToString("R", CultureInfo.InvariantCulture)));
 
             // As one parameter among all of them, and as the only one.
@@ -83,7 +85,7 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
         // A model the edit makes impossible is refused both ways, in the same words.
         return read.Model is not { } m
             ? string.Join("; ", read.Errors.Select(e => e.Path + " " + e.Constraint))
-            : string.Create(CultureInfo.InvariantCulture, $"{m.MassSi:R} {m.ChargeSi:R} {m.SourcePosition} {m.SourceDirection} {m.AccelerationPotentialSi:R} {m.DetectorPoint} {m.DetectorRadiusSi:R} {m.MaximumFlightTimeSi:R} {m.Gas} {m.Cloud} {string.Join(", ", m.Species)} {m.Fields.Count}");
+            : string.Create(CultureInfo.InvariantCulture, $"{m.MassSi:R} {m.ChargeSi:R} {m.SourcePosition} {m.SourceDirection} {m.AccelerationPotentialSi:R} {m.DetectorPoint} {m.DetectorNormal} {m.DetectorRadiusSi:R} {m.MaximumFlightTimeSi:R} {m.Gas} {m.Mobility} {m.DensityGrid} {m.Cloud} {string.Join(", ", m.Species)} {m.Fields.Count}");
     }
 
     /// <summary>
