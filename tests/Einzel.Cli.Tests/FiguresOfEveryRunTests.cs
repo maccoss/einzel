@@ -126,6 +126,44 @@ public sealed class FiguresOfEveryRunTests(ITestOutputHelper output) : IDisposab
         Assert.DoesNotContain(outcome.Warnings, w => w.Code == "results.no-cloud");
     }
 
+    /// <summary>
+    /// A density's interval is how far the figure moves on half as many cells each way, and goes no
+    /// further than a fraction can.
+    /// </summary>
+    [Fact]
+    public void ADensitysIntervalIsHowFarHalfTheCellsMoveIt()
+    {
+        var path = Example("drift-tube-diffusion");
+        var text = File.ReadAllText(path);
+
+        FigureEnvelope At(double microseconds, string figure)
+        {
+            var document = System.Text.Json.Nodes.JsonNode.Parse(text)!;
+            document["transport"]!["maximumFlightTime"]!["value"] = microseconds;
+            File.WriteAllText(path, document.ToJsonString());
+
+            return Shown(path, out _)[figure];
+        }
+
+        var transit = At(1500, "transitTime");
+        var model = Compile(path);
+        var grid = model.DensityGrid!;
+        Assert.Equal((128, 32), (grid.IntervalsX, grid.IntervalsY));
+        var half = model with { DensityGrid = grid with { IntervalsX = 64, IntervalsY = 16 } };
+        var moved = Math.Abs((FiguresOfMerit.Evaluator("transitTime")(half)!.Value * 1e6) - transit.Value);
+        Assert.Equal(moved, transit.Upper - transit.Value, 9);
+
+        // Stopped while the first ions arrive, and while the last do: the two grids then differ by
+        // more than what has arrived, and by more than what has not.
+        var early = At(165, "transmission");
+        Assert.True(early.Value > 0.0 && early.Upper > 2.0 * early.Value);
+        Assert.Equal(0.0, early.Lower);
+
+        var late = At(240, "transmission");
+        Assert.True(late.Value < 1.0 && late.Lower < (2.0 * late.Value) - 1.0);
+        Assert.Equal(1.0, late.Upper);
+    }
+
     /// <summary>A figure of flown ions is refused where the run flies none, and says what there is.</summary>
     /// <param name="figure">The figure.</param>
     [Theory]
