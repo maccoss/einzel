@@ -79,6 +79,7 @@ public sealed class ProbeLineTests(ITestOutputHelper output) : IDisposable
                 output.WriteLine($"{name} {axis ?? "ions"}: {from} to {to}, {plot.Series[0].Y.Count(y => y is not null)} of 201");
 
                 Assert.NotEqual(from, to);
+                Assert.DoesNotContain(new[] { from.X, from.Y, from.Z, to.X, to.Y, to.Z }, v => v == 0.0 && double.IsNegative(v));
                 Assert.Contains(plot.Series[0].Y, y => y is not null);
 
                 // On the line: what is left of the start once the part along it is taken away is nothing.
@@ -99,6 +100,31 @@ public sealed class ProbeLineTests(ITestOutputHelper output) : IDisposable
         output.WriteLine($"{from} to {to}");
         Assert.Equal((0.0, 1.0, 0.0), (from.X, from.Y, from.Z));
         Assert.Equal((166.0, 1.0, 0.0), (to.X, to.Y, to.Z));
+    }
+
+    /// <summary>A round number just past what was solved is not where the line ends: the one before it is.</summary>
+    [Fact]
+    public void ALineDoesNotEndOutsideWhatWasSolved()
+    {
+        var model = Template("einzel-lens");
+        Assert.Equal(0, Program.Main(["outline", model, "--set", "driftLength=100.06"]));
+
+        var scene = ViewportCommand.Execute(model);
+        var (from, to) = ProbeLine.Across(scene)!.Value;
+
+        Assert.Equal((0.0, 166.0), (from.X, to.X));
+        Assert.Equal(ProbeStatus.Ok, ProbeLine.Along(scene, new ProbeRequest(from, to, 5))!.Samples[^1].Status);
+    }
+
+    /// <summary>Three conductors on a line are named, and more are named in part and counted.</summary>
+    [Fact]
+    public void AStackOfRingsIsCountedAndNotListed()
+    {
+        var scene = ViewportCommand.Execute(Template("ion-funnel"));
+        var plot = ProbeLine.Graph(ProbeLine.Along(scene, new ProbeRequest(new Vec3(1.0, 13.0, 0.0), new Vec3(40.0, 13.0, 0.0), 400))!);
+
+        output.WriteLine(string.Join("; ", plot.Notes));
+        Assert.Contains(plot.Notes, n => n.Contains("the line goes through ring-", StringComparison.Ordinal) && n.Contains(" more, where nothing is drawn", StringComparison.Ordinal));
     }
 
     /// <summary>The command writes the graph beside its table, says where, and draws what the scene's own field gives.</summary>

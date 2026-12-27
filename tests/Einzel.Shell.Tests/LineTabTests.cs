@@ -52,6 +52,12 @@ public sealed class LineTabTests : IDisposable
         line.Look(shorter);
         Assert.Equal("116, 1, 0", line.To);
 
+        // Either end typed over is a line of the person's own.
+        line.Type(line.From, "40, 1, 0", string.Empty);
+        Assert.Equal(LineViewModel.Ways.Count - 1, line.Way);
+        line.Choose(0);
+        Assert.Equal("116, 1, 0", line.To);
+
         line.Type("10 0 0", "40; 0; 0", string.Empty);
         Assert.Equal(LineViewModel.Ways.Count - 1, line.Way);
         Assert.Equal((10.0, 40.0), (line.Request!.FromMm.X, line.Request.ToMm!.Value.X));
