@@ -164,13 +164,13 @@ public static partial class FiguresOfMerit
     /// both are distances from a limit and nothing says they point different ways.
     /// </para>
     /// <para>
-    /// Null in a gas: one ion's crossing is then one collisional history, whose spread neither
-    /// difference measures.
+    /// An ion that met the gas has left the plane it was launched in and crosses no axis, so a
+    /// crossing reported in a gas is that of an ion that met nothing on the way.
     /// </para>
     /// </remarks>
     private static Measured? AxisCrossingMeasured(CompiledModel model, Action<ValidityWarning> report)
     {
-        if (StepsADensity(model) || model.Gas.IsPresent || AxisCrossing(model, report) is not { } crossing)
+        if (AxisCrossing(model, report) is not { } crossing)
         {
             return null;
         }
@@ -183,7 +183,10 @@ public static partial class FiguresOfMerit
         var value = Quantity.Si(crossing, Dimension.LengthDimension);
         var flight = Math.Max(Math.Abs(finer - crossing), Math.BitIncrement(Math.Abs(crossing)) - Math.Abs(crossing));
         var found = new List<ValidityWarning>();
-        var mesh = MeshUncertainty.Attempted(model) ? Coarser(model, found) : null;
+        
+        // A gas rules the comparison out for a flight time, whose collisions the coarser field moves.
+        // An ion that has crossed the axis has met nothing, here and in the companion alike.
+        var mesh = MeshUncertainty.Attempted(model with { Gas = CompiledGas.Vacuum }) ? Coarser(model, found) : null;
 
         return new Measured(
             value,

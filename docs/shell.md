@@ -708,8 +708,9 @@ drift tube, from an ion flown through a field the run had never flown one in, an
 eighth of the first or less, is announced, and is heard by **Stop**. A density of several kinds of ion has no figure here, there being one for each kind; they are in the run's
 own report.
 
-A figure that is not of this model is left out, and `results.no-envelope` names it. A crossing is left out in a gas, where one ion's path is one of many, and
-a frequency where the strongest line is at the end of the band, which is what a drift from one end to the other looks like.
+A figure that is not of this model is left out, and `results.no-envelope` names it. A crossing is left out where the ion met the gas, which takes it off
+the plane it was launched in, and is quoted as in a vacuum where it met nothing. A frequency is left out where the
+strongest line is at the end of the band, which is what a drift from one end to the other looks like.
 
 ## The regime inspector
 

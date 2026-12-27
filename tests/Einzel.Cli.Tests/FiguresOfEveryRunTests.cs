@@ -198,6 +198,10 @@ public sealed class FiguresOfEveryRunTests(ITestOutputHelper output) : IDisposab
 
         // Nor is a drift from one end to the other an oscillation, though it has a strongest line.
         Assert.Null(FiguresOfMerit.Measure("oscillationFrequencyX", Compile(Example("free-flight"))));
+
+        var carried = Compile(Example("traveling-wave-capture"));
+        Assert.NotNull(FiguresOfMerit.Evaluator("secularFrequencyX")(carried));
+        Assert.Null(FiguresOfMerit.Measure("secularFrequencyX", carried));
     }
 
     /// <summary>A packet's emittance is reported, about the area its temperature and its width give it.</summary>
@@ -215,8 +219,102 @@ public sealed class FiguresOfEveryRunTests(ITestOutputHelper output) : IDisposab
         Assert.Contains("normalizedEmittance", shown.Keys);
 
         // All of them arrived, so none is still inside to have an energy.
-        Assert.Equal(0.0, shown["confined"].Value);
+        Assert.Equal((0.0, 0.0), (shown["confined"].Value, shown["confined"].Lower));
         Assert.DoesNotContain("meanKineticEnergy", shown.Keys);
+    }
+
+    /// <summary>
+    /// A focus is of a flight made at the tolerance declared, against one ten times tighter; and a
+    /// residual gas leaves it as it was, where a gas the ion meets leaves none.
+    /// </summary>
+    [Fact]
+    public void AFocusIsComparedWithATighterFlightAndSurvivesAResidualGas()
+    {
+        var path = Example("einzel-lens");
+        var loose = Compile(path) with { RelativeTolerance = 1e-8 };
+        var at = FiguresOfMerit.Evaluator("axisCrossing");
+        var moved = Math.Abs(at(loose with { RelativeTolerance = loose.RelativeTolerance / 10.0 })!.Value - at(loose)!.Value);
+        output.WriteLine($"the flight moves the focus {moved:G4} m");
+
+        Assert.True(moved > 1e-12);
+        Assert.Equal(moved, Assert.IsType<Evidence.Convergence>(FiguresOfMerit.Measure("axisCrossing", loose)!.Evidence).ResidualSi, 15);
+
+        var vacuum = FiguresOfMerit.Measure("axisCrossing", Compile(path))!.ToString();
+        Assert.Equal(vacuum, FiguresOfMerit.Measure("axisCrossing", InAGas(path, null, 1e-9))!.ToString());
+        Assert.Null(FiguresOfMerit.Measure("axisCrossing", InAGas(path, null, 1e-2)));
+    }
+
+    /// <summary>
+    /// What a shared flight earned is said to every figure that reads it, and a second model's
+    /// recorded ion is a second flight.
+    /// </summary>
+    [Fact]
+    public void WhatASharedFlightEarnedIsSaidToEveryFigure()
+    {
+        // The flow's file covers a corner the ions never visit, so every flight extrapolates it.
+        var path = Example("quadrupole-rf-stable");
+        File.WriteAllText(Path.Combine(_root, "models", "corner.vti"), """
+            <?xml version="1.0"?>
+            <VTKFile type="ImageData" version="1.0" byte_order="LittleEndian">
+              <ImageData WholeExtent="0 1 0 1 0 1" Origin="0.003 0.003 0" Spacing="0.0001 0.0001 0.0001">
+                <Piece Extent="0 1 0 1 0 1">
+                  <PointData Vectors="velocity">
+                    <DataArray type="Float64" Name="velocity" NumberOfComponents="3" format="ascii">
+                      0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1
+                    </DataArray>
+                  </PointData>
+                  <CellData/>
+                </Piece>
+              </ImageData>
+            </VTKFile>
+            """);
+        var model = InAGas(path, "corner.vti", 1e-3);
+        var other = model with { RelativeTolerance = model.RelativeTolerance * 100.0 };
+
+        (string, CompiledModel)[] asked =
+        [
+            ("transmission", model), ("confined", model),
+            ("secularFrequencyX", model), ("secularFrequencyY", model), ("secularFrequencyX", other),
+        ];
+        var apart = asked.Select(a => FiguresOfMerit.Measure(a.Item1, a.Item2)!).ToList();
+        Assert.All(apart, figure => Assert.Contains(figure.Warnings, w => w.Code == "gas.flow-extrapolated"));
+        Assert.NotEqual(apart[2].ToString(), apart[4].ToString());
+
+        using var sharing = FiguresOfMerit.ShareFlightsWithin();
+
+        foreach (var ((name, of), alone) in asked.Zip(apart))
+        {
+            var together = FiguresOfMerit.Measure(name, of)!;
+            Assert.Equal(alone.ToString(), together.ToString());
+            Assert.Equal(alone.Warnings.Select(w => w.Message), together.Warnings.Select(w => w.Message));
+        }
+    }
+
+    private static CompiledModel InAGas(string path, string? flow, double mbar)
+    {
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        document["schemaVersion"] = "0.36";
+        document["transport"]!["gas"] = System.Text.Json.Nodes.JsonNode.Parse("""
+            {
+              "model": "langevin",
+              "pressure": { "value": 0.001, "unit": "mbar" },
+              "mass": { "value": 28.0134, "unit": "Da" },
+              "polarizability": { "value": 1.7403e-30, "unit": "m^3" }
+            }
+            """);
+        document["transport"]!["gas"]!["pressure"]!["value"] = mbar;
+
+        if (flow is not null)
+        {
+            document["transport"]!["gas"]!["velocityField"] =
+                new System.Text.Json.Nodes.JsonObject { ["path"] = flow, ["array"] = "velocity" };
+            document["source"]!["cloud"] = System.Text.Json.Nodes.JsonNode.Parse(
+                """{ "ions": 12, "seed": 5, "transverseSpread": { "value": 0.05, "unit": "mm" } }""");
+        }
+
+        File.WriteAllText(path, document.ToJsonString());
+
+        return Compile(path);
     }
 
     /// <summary>Every figure asked of one list reads one flight of the cloud, and hears what it earned.</summary>
