@@ -78,7 +78,7 @@ public sealed class PlanesViewModel
 
         var name = (typed ?? string.Empty).Trim();
 
-        return Planes.Contains(row) && name != row.Name && Do(
+        return Planes.Contains(row) && typed != row.Name && name != row.Name && Do(
             path => PlaneCommand.Rename(path, Which(row), name),
             path => $"einzel plane rename {path} --plane {ShellSession.Quoted(Which(row))} --name {ShellSession.Quoted(name)}");
     }
@@ -96,9 +96,9 @@ public sealed class PlanesViewModel
     }
 
     // By its name, which is what the journal is read by, or by its number where the name would not do.
-    private string Which(PlaneRow row) => Planes.Count(p => p.Name == row.Name) == 1 && !row.Name.Contains('"', StringComparison.Ordinal)
+    private string Which(PlaneRow row) => Planes.Count(p => p.Name == row.Name) == 1 && !row.Name.Contains('"', StringComparison.Ordinal) && !row.Name.StartsWith('#')
         ? row.Name
-        : row.Place.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"#{row.Place}");
 
     private bool Do(Func<string, (string Text, PlaneEditOutcome Outcome)> change, Func<string, string> command)
     {

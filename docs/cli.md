@@ -259,7 +259,7 @@ einzel ion remove lens.json --ion dimer
   `source` for one ion, and on each ion for several. They are moved, both ways, so an ion added and removed leaves the document as it was.
 - **An ion added is the last one with another m/z**: its charge unless `--charge` says, its count and its source. Its mobility is worked out from
   the gas's cross section, and is a copy only where the gas has none, which the command says.
-- **An ion is named by its name, or by its number from 1.** `ion 1` is what the one there was is called.
+- **An ion is named by its name, or by its number from 1.** Where a name is itself a number, or two have the same one, `"#2"` is the second. `ion 1` is what the one there was is called.
 - One that would leave a valid model invalid is refused with the reason, and the file is as it was.
 
 ### Recording ions on their way
@@ -278,7 +278,7 @@ einzel plane remove lens.json --plane exit
 - **With neither `--at-mm` nor `--facing`** it is half way from the source to the detector and parallel to it, and past the planes already on that way. Where the
   two are one place it is 10 mm ahead of the source the way the ions set off.
 - **`--facing` is which way counts as through it.** Ions crossing the other way are recorded too, and counted apart.
-- **A plane is named by its name, or by its number from 1.** Where it is and the way through it are settings, so `einzel scan` takes them.
+- **A plane is named by its name, or by its number from 1.** Where a name is itself a number, or two have the same one, `"#2"` is the second. Where it is and the way through it are settings, so `einzel scan` takes them.
 - A model that follows a density, or whose ions push on each other, has no single ion to record. It is refused with that reason, and the file is as it was.
 
 ### Starting one model where another ended
@@ -357,7 +357,7 @@ einzel phase set trap.json --phase trap --duration-us 450
 - **A phase added starts as the one before it ends.** It copies what that one sets, with its ramps at their ends, and its `--mode`. The format gives
   a parameter a phase does not name its value outside the sequence, so an empty phase after a ramp would jump back to where the ramp began.
   `--after` and `--before` put it anywhere else than last.
-- **A phase is named by its name, or by its number from 1.**
+- **A phase is named by its name, or by its number from 1.** Where a name is itself a number, or two have the same one, `"#2"` is the second.
 - **`--mode`** is how its ions are followed: `trajectory`, `diffusion`, or `model` for the model's own way.
 - **`einzel phase list` ends with what a phase can change**: the free parameters that say what an electrode holds and nothing about where metal,
   the ions or the gas are. A change that would leave a valid model invalid is refused, with the reason, and the file is as it was.

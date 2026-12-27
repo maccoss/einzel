@@ -239,6 +239,7 @@ public sealed class IonCommandTests : IDisposable
         var (text, outcome) = IonCommand.Add(path, 900.0);
         Assert.Contains("its mobility is ion 1's until it is given its own", outcome.Changed);
         Assert.NotNull(JsonNode.Parse(text)!["species"]![1]!["mobility"]);
+        Assert.True(outcome.Applied, string.Join("; ", outcome.Errors));
     }
 
     /// <summary>A model that does not validate can still be edited, which may be how it is put right, and is told what is wrong.</summary>
@@ -268,5 +269,59 @@ public sealed class IonCommandTests : IDisposable
         File.WriteAllText(path, root.ToJsonString());
         Assert.Contains("2 ions are called 'ion 3'", Assert.Throws<EinzelException>(() => IonCommand.Remove(path, "ion 3")).Error.Constraint, StringComparison.Ordinal);
         Assert.Equal(500.0, (double)JsonNode.Parse(IonCommand.Remove(path, "2").Text)!["ion"]!["massToCharge"]!["value"]!);
+    }
+
+    /// <summary>A beam and the packet it adds to are two things, and the first ion keeps both.</summary>
+    [Fact]
+    public void ABeamKeepsThePacketItStartsWith()
+    {
+        Directory.CreateDirectory(_folder);
+        var path = Path.Combine(_folder, "beam.json");
+        Assert.Equal(0, Program.Main(["new", path, "--from-example", "drift-tube-diffusion"]));
+
+        var root = Read(path);
+        var cloud = root["source"]!["cloud"]!;
+        cloud["ions"] = 100000;
+        cloud.AsObject().Remove("population");
+        cloud["rate"] = JsonNode.Parse("""{ "value": 1e7, "unit": "1/s" }""");
+        File.WriteAllText(path, root.ToJsonString());
+
+        var (text, outcome) = IonCommand.Add(path, 600.0);
+        Assert.True(outcome.Applied, string.Join("; ", outcome.Errors));
+        Assert.Equal(100000.0, (double)JsonNode.Parse(text)!["species"]![0]!["population"]!);
+    }
+
+    /// <summary>An m/z a formula gives, and one in kilograms, is read in daltons.</summary>
+    [Fact]
+    public void AMassIsReadInDaltonsHoweverItIsWritten()
+    {
+        var path = Model("einzel-lens");
+        var was = Assert.Single(IonCommand.Kinds(path)).MassToChargeDa!.Value;
+        var root = Read(path);
+
+        root["parameters"]!["mass"] = JsonNode.Parse("""{ "value": 700, "unit": "Da" }""");
+        root["ion"]!["massToCharge"] = JsonNode.Parse("""{ "expression": "2 * mass", "unit": "Da" }""");
+        File.WriteAllText(path, root.ToJsonString());
+        Assert.Equal(1400.0, Assert.Single(IonCommand.Kinds(path)).MassToChargeDa!.Value, 1e-9);
+
+        root["ion"]!["massToCharge"] = JsonNode.Parse("""{ "value": 9.9634e-25, "unit": "kg" }""");
+        File.WriteAllText(path, root.ToJsonString());
+        Assert.InRange(Assert.Single(IonCommand.Kinds(path)).MassToChargeDa!.Value, 599.9, 600.1);
+        Assert.InRange(was, 1.0, 5000.0);
+    }
+
+    /// <summary>A packet of one ion is a whole number that a file can hold, and one of more is refused by its name.</summary>
+    [Fact]
+    public void MoreIonsThanAPacketHoldsAreNotMadeOne()
+    {
+        var path = Model("tims-analyzer");
+        File.WriteAllText(path, IonCommand.Add(path, 900.0).Text);
+
+        var root = Read(path);
+        root["species"]![0]!["population"] = 3e9;
+        File.WriteAllText(path, root.ToJsonString());
+
+        var refused = Assert.Throws<EinzelException>(() => IonCommand.Remove(path, "ion 2")).Error;
+        Assert.Contains("ion 1 would be the model's one ion", refused.Constraint, StringComparison.Ordinal);
     }
 }

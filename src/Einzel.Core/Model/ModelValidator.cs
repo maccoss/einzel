@@ -233,7 +233,7 @@ public static partial class ModelValidator
         var modes = Modes(document, timeline);
         var collectors = ValidateCollectors(document.Detector, fields, modes, errors);
         var furtherPlanes = ValidateFurtherPlanes(document.Detector, fields, modes, timeline, p, errors);
-        var transport = ValidateTransport(document.Transport, p, modes, errors);
+        var transport = ValidateTransport(document.Transport, p, modes, document.Species is { Count: > 0 }, errors);
         var recordingPlanes = ValidateRecording(document.Record, document.Transport, modes, p, errors);
 
         ValidateMagneticTransport(document.Fields, modes, errors);
@@ -293,7 +293,7 @@ public static partial class ModelValidator
             MaximumFlightTimeSi = transport.MaximumFlightTime,
             SampleIntervalSi = transport.SampleInterval,
             Gas = transport.Gas,
-            Mobility = transport.Mobility,
+            Mobility = transport.Mobility ?? (mixture.Count > 0 ? mixture[0].Mobility : null),
             DensityGrid = transport.DensityGrid,
             SpaceChargeMode = transport.SpaceCharge,
             SpaceChargeGrid = transport.SpaceChargeGrid,

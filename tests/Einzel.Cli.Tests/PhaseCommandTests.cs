@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Einzel.Cli;
 using Einzel.Commands;
 using Einzel.Core.Errors;
+using Einzel.Core.Model;
 using Einzel.Io;
 using Einzel.Library;
 
@@ -219,6 +220,8 @@ public sealed class PhaseCommandTests : IDisposable
     [InlineData("filll", null, "has no phase called 'filll'", "fill, trap, ramp")]
     [InlineData("0", null, "has no phase called '0'", "fill, trap, ramp")]
     [InlineData("trap", "gate", "has no parameter 'gate'", "gatePotential")]
+    [InlineData("trap", "rfFrequency", "'rfFrequency' says something that stays as it is", "gatePotential")]
+    [InlineData("#4", null, "has no phase called '#4'", "fill, trap, ramp")]
     [InlineData("trap", "tunnelLength", "is worked out as 'ringCount * ringPitch'", "gatePotential")]
     public void WhatDoesNotFitIsRefused(string phase, string? setting, string why, string instead)
     {
@@ -270,5 +273,57 @@ public sealed class PhaseCommandTests : IDisposable
         Assert.Equal(3.5, PhaseCommand.List(model).Phases[0].DurationUs);
         Assert.Equal(first.Name, PhaseCommand.List(model).Phases[0].Name);
         Assert.Null(JsonNode.Parse(File.ReadAllText(model))!["sequence"]);
+    }
+
+    /// <summary>
+    /// The number with its mark says which whatever the phases are called, which a plain number does not where one is called
+    /// by it. A setting the run would not use can still be taken out, and a phase timed in something that is no time put right.
+    /// </summary>
+    [Fact]
+    public void WhatIsWrongInAPhaseCanBePutRight()
+    {
+        var model = Model("tims-front-end");
+        var root = JsonNode.Parse(File.ReadAllText(model))!;
+        root["sequence"]![0]!["name"] = "trap";
+        root["sequence"]![2]!["name"] = "1";
+        root["sequence"]![1]!["duration"] = new JsonObject { ["value"] = 8, ["unit"] = "mm" };
+        root["sequence"]![1]!["set"]!["rfFrequency"] = new JsonObject { ["value"] = 1, ["unit"] = "MHz" };
+        File.WriteAllText(model, root.ToJsonString());
+
+        string Set(string phase, PhaseChange change)
+        {
+            var (text, outcome) = PhaseCommand.Set(model, phase, change);
+            File.WriteAllText(model, text);
+            return Assert.Single(outcome.Changed);
+        }
+
+        Assert.StartsWith("1 lasts 7 us", Set("1", new PhaseChange { DurationUs = 7.0 }), StringComparison.Ordinal);
+        Assert.StartsWith("trap lasts 9 us", Set("#1", new PhaseChange { DurationUs = 9.0 }), StringComparison.Ordinal);
+        Assert.Equal("trap lasts 300 us", Set("#2", new PhaseChange { DurationUs = 300.0 }));
+        Assert.Equal("trap no longer sets rfFrequency", Set("#2", new PhaseChange { Holds = [("rfFrequency", null)] }));
+
+        Assert.Equal([9.0, 300.0, 7.0], PhaseCommand.List(model).Phases.Select(p => p.DurationUs!.Value));
+        Assert.True(ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(model))).IsValid);
+
+        var nameless = Assert.Throws<EinzelException>(() => PhaseCommand.Add(model, new PhaseChange { DurationUs = 5.0, Name = " " }));
+        Assert.Contains("something in it", nameless.Error.Constraint, StringComparison.Ordinal);
+        Assert.Contains("#1 or #2", Assert.Throws<EinzelException>(() => PhaseCommand.Remove(model, "trap")).Error.Suggestion, StringComparison.Ordinal);
+    }
+
+    /// <summary>What a phase is refused is nothing a shipped instrument has a phase do.</summary>
+    [Fact]
+    public void EveryShippedPhaseChangesWhatOneCan()
+    {
+        var sequenced = 0;
+
+        foreach (var template in Einzel.Library.DeviceTemplates.Names())
+        {
+            var listed = PhaseCommand.List(Model(template));
+            sequenced += listed.Phases.Count > 0 ? 1 : 0;
+
+            Assert.Empty(listed.Phases.SelectMany(p => p.Settings).Select(s => s.Name).Except(listed.Settable.Select(s => s.Name)));
+        }
+
+        Assert.True(sequenced >= 2);
     }
 }

@@ -17,12 +17,12 @@ public sealed partial class MainWindow
         var list = this.FindControl<ItemsControl>("Planes")!;
 
         list.AddHandler(InputElement.KeyDownEvent, OnPlaneKey, RoutingStrategies.Tunnel);
-        list.AddHandler(InputElement.LostFocusEvent, (_, e) => TakePlaneName(e.Source as TextBox), RoutingStrategies.Bubble);
+        WireLeaving(list, TakePlaneName);
         list.AddHandler(Button.ClickEvent, (_, e) =>
         {
-            if (e.Source is Button { DataContext: PlaneRow row })
+            if (e.Source is Button { DataContext: PlaneRow row } && !TakeLeft())
             {
-                Planed(planes => planes.Remove(row));
+                Planed(planes => planes.Planes.FirstOrDefault(r => r.Place == row.Place) is { } now && planes.Remove(now));
             }
         }, RoutingStrategies.Bubble);
 
@@ -45,12 +45,16 @@ public sealed partial class MainWindow
         e.Handled = true;
     }
 
-    private void TakePlaneName(TextBox? box)
+    // Whether what was typed was refused.
+    private bool TakePlaneName(TextBox box)
     {
-        if (box?.DataContext is PlaneRow row && (box.Text ?? string.Empty).Trim() != row.Name && !Planed(planes => planes.Rename(row, box.Text)))
+        if (box.DataContext is PlaneRow row && (box.Text ?? string.Empty) != row.Name && !Planed(planes => planes.Rename(row, box.Text)))
         {
             box.Text = row.Name;
+            return _planes?.Refused.Length > 0;
         }
+
+        return false;
     }
 
     /// <summary>Shows the planes where the flight's settings are what is listed.</summary>

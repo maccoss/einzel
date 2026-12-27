@@ -85,12 +85,17 @@ public static partial class ModelSettings
     private const string DensityGrid = "/transport/densityGrid";
     private const string GasModel = "/transport/gas/model";
     private const string SpaceCharge = "/transport/spaceCharge";
+    private const string SpaceChargeGrid = "/transport/spaceChargeGrid";
     private const string CloudIons = "/source/cloud/ions";
 
     private static readonly string[] Axes = ["x", "y", "z"];
 
     // The blocks a model may leave out whole, which --set <block>=none puts back.
-    private static readonly string[] Blocks = ["/source/cloud", "/transport/gas", "/transport/mobility", "/transport/densityGrid", "/transport/densityStep", DriftVelocity];
+    private static readonly string[] Blocks = ["/source/cloud", "/transport/gas", "/transport/mobility", "/transport/densityGrid", "/transport/densityStep", "/transport/spaceChargeGrid", "/source/cloud/rate", DriftVelocity];
+
+    // Those, and a beam of each kind of ion.
+    private static bool IsBlock(string path) => Blocks.Contains(path, StringComparer.Ordinal)
+        || (path.StartsWith("/species/", StringComparison.Ordinal) && path.EndsWith("/rate", StringComparison.Ordinal) && path.Split('/').Length == 4);
 
     private enum Kind
     {
@@ -169,7 +174,7 @@ public static partial class ModelSettings
         var root = Node(document);
         var given = value.Trim();
 
-        if (given == None && Blocks.Contains(path, StringComparer.Ordinal))
+        if (given == None && IsBlock(path))
         {
             Remove(root, path);
             return Text(root);
@@ -193,6 +198,12 @@ public static partial class ModelSettings
 
         if (definition.Kind == Kind.Word)
         {
+            if (given == None && definition.Optional && !definition.Choices!.Contains(None, StringComparer.Ordinal))
+            {
+                Remove(root, path);
+                return Text(root);
+            }
+
             if (!definition.Choices!.Contains(given, StringComparer.Ordinal))
             {
                 throw Refused(path, $"'{given}' is not one of the values it takes", "it is one of " + string.Join(", ", definition.Choices!));
@@ -286,6 +297,17 @@ public static partial class ModelSettings
             // A phase that says its own way goes on in it, and a model that has both may keep either method.
             Need(document.Transport?.SpaceCharge is "direct" or "pic" && !PhaseModes(document).Contains("trajectory"), SpaceCharge, "meanField");
 
+            Need(document.Transport?.SpaceChargeGrid is not null && !PhaseModes(document).Contains("trajectory"), SpaceChargeGrid, None);
+
+            // A trajectory carries one ion's push on nobody, and a density is of so many ions.
+            for (var i = 0; i < (document.Species?.Count ?? 0); i++)
+            {
+                Need(
+                    document.Species![i] is { Population: null },
+                    string.Create(CultureInfo.InvariantCulture, $"/species/{i}/population"),
+                    (document.Source?.Cloud?.Ions ?? 1).ToString(CultureInfo.InvariantCulture));
+            }
+
             if (document.Transport?.DensityGrid is null && Region(document) is { } region)
             {
                 foreach (var (side, mm) in region)
@@ -317,8 +339,16 @@ public static partial class ModelSettings
         {
             Need(document.Transport?.SpaceCharge == "meanField" && !PhaseModes(document).Contains(Density), SpaceCharge, None);
 
-            // Refused where nothing follows a density.
-            Need(document.Transport?.DensityStep is not null && !PhaseModes(document).Contains(Density), "/transport/densityStep", None);
+            // Refused where nothing follows a density: how it is stepped, and ions that go on arriving.
+            var none = !PhaseModes(document).Contains(Density);
+
+            Need(document.Transport?.DensityStep is not null && none, "/transport/densityStep", None);
+            Need(document.Source?.Cloud?.Rate is not null && none, "/source/cloud/rate", None);
+
+            for (var i = 0; i < (document.Species?.Count ?? 0); i++)
+            {
+                Need(document.Species![i] is { Rate: not null } && none, string.Create(CultureInfo.InvariantCulture, $"/species/{i}/rate"), None);
+            }
         }
 
         if (path == DensityScheme)
@@ -344,6 +374,9 @@ public static partial class ModelSettings
                 Need(density && gas?.CrossSection is null && document.Transport?.Mobility is null, "/transport/gas/crossSection", "250");
             }
         }
+
+        // It is the mesh of one method.
+        Need(path == SpaceCharge && value != "pic" && document.Transport?.SpaceChargeGrid is not null, SpaceChargeGrid, None);
 
         if (path == SpaceCharge && value is "direct" or "pic" && document.Species is null)
         {
@@ -403,8 +436,20 @@ public static partial class ModelSettings
             sides[normal.Y < 0.0 ? "maxY" : "minY"] = at.Y;
         }
 
-        // A millimeter written by a person, and not the last bits of one that has been to meters and back.
-        return [.. sides.Select(s => (s.Key, Math.Round(s.Value * 1000.0, 9)))];
+        // A millimeter written by a person, and not the last bits of one that has been to meters and back. To so many
+        // figures and not so many places: the side the detector is on has to be where the detector is, to a part in 1e12.
+        return [.. sides.Select(s => (s.Key, double.Parse((s.Value * 1000.0).ToString("G15", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)))];
+    }
+
+    // Whether a density can be followed at all: over a cross-section, to a face of it the detector is on, and collected
+    // there rather than by an electrode.
+    private static bool CanStep(ModelDocument document)
+    {
+        var flat = (document.Fields ?? []).Select(f => f?.Solve).OfType<SolvedFieldDocument>().ToList();
+
+        return (flat.Count > 0 || document.Transport?.DensityGrid is not null)
+            && document.Detector is { Collectors: not { Count: > 0 }, Normal.Value: [var x, var y, 0.0] }
+            && (y == 0.0 ? x != 0.0 : x == 0.0 && !flat.Any(s => s.Symmetry == "cylindrical"));
     }
 
     // How each part of a run follows the ions. A phase may say its own.
@@ -425,6 +470,7 @@ public static partial class ModelSettings
         var (from, to) = (Node(was), Node(now));
 
         var sets = Blocks
+            .Concat(Enumerable.Range(0, was.Species?.Count ?? 0).Select(i => string.Create(CultureInfo.InvariantCulture, $"/species/{i}/rate")))
             .Where(b => Find(from, b) is not null && Find(to, b) is null)
             .Select(b => (Name: b, Value: None))
             .ToList();
@@ -457,6 +503,18 @@ public static partial class ModelSettings
             else if (then.Choice is { } word ? word != had.Choice : value is not null && value != had.Value && had.Editable)
             {
                 sets.Add((definition.Path, then.Choice ?? value!.Value.ToString("R", CultureInfo.InvariantCulture)));
+            }
+        }
+
+        // And what the choice made took the meaning from, which is listed for the document as it was.
+        var listed = Definitions(now).Select(d => d.Path).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var gone in Definitions(was).Where(d => d is { Optional: true, Kind: not Kind.Component } && !listed.Contains(d.Path)))
+        {
+            if (Read(from, gone, resolved: null) is { Declared: true, Editable: true } && Find(to, gone.Path) is null
+                && !sets.Any(s => s.Value == None && gone.Path.StartsWith(s.Name + "/", StringComparison.Ordinal)))
+            {
+                sets.Add((gone.Path, None));
             }
         }
 
@@ -577,8 +635,8 @@ public static partial class ModelSettings
 
         var modes = Modes(document);
 
-        // A density is followed over a cross-section, so a model solved only as a volume has the one way.
-        if (document.Transport is not null && (modes.Contains(Density) || document.Fields?.Any(f => f?.Solve is not null) == true))
+        // A model a density cannot be followed in has the one way.
+        if (document.Transport is not null && (modes.Contains(Density) || CanStep(document)))
         {
             yield return new(Mode, Gas, "what is followed", Kind.Word, "1", null,
                 "trajectory flies each ion, which is right in vacuum and in thin gas, below about 1e-2 mbar; diffusion follows how densely the ions "

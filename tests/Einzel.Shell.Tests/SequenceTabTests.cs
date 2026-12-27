@@ -126,7 +126,7 @@ public sealed class SequenceTabTests : IDisposable
 
         Assert.True(Done(sequence, () => sequence.Commit(sequence.Phases[2].Duration, "5000")), sequence.Refused);
         Assert.Equal(["10000", "300", "5000"], sequence.Phases.Select(p => p.Duration.Shown));
-        Assert.Contains(" --phase 3 --duration-us 5000", string.Join("\n", session.Actions.Select(a => a.Command)), StringComparison.Ordinal);
+        Assert.Contains(" --phase \"#3\" --duration-us 5000", string.Join("\n", session.Actions.Select(a => a.Command)), StringComparison.Ordinal);
     }
 
     /// <summary>What is not taken changes nothing and is said; a box left as it was, or one whose row is gone, says nothing.</summary>
@@ -161,5 +161,31 @@ public sealed class SequenceTabTests : IDisposable
         Assert.False(sequence.Remove(trap));
         Assert.False(sequence.Follow(sequence.Phases[1], sequence.Phases[1].ModeIndex));
         Assert.Single(session.Journal.Entries);
+    }
+
+    /// <summary>
+    /// A press on a row whose box was typed in is of the row as it is once that is taken. A name with a space at its end is
+    /// not a change because it was looked at.
+    /// </summary>
+    [Fact]
+    public void ARowIsFoundAgainAfterTheEditThatMadeItAnew()
+    {
+        var (session, sequence, path) = Open("tims-front-end");
+        var (phase, setting) = (sequence.Phases[2], sequence.Phases[2].Settings[0]);
+
+        Assert.True(Done(sequence, () => sequence.Commit(phase.Duration, "5000")));
+        Assert.False(sequence.Remove(phase));
+        Assert.Same(sequence.Phases[2], sequence.Now(phase));
+        Assert.Same(sequence.Phases[2].Settings[0], sequence.Now(setting));
+        Assert.True(Done(sequence, () => sequence.Drop(sequence.Now(setting)!)), sequence.Refused);
+        Assert.Null(sequence.Now(setting));
+
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"name\": \"ramp\"", "\"name\": \"ramp \"", StringComparison.Ordinal));
+        var spaced = new SequenceViewModel(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+        spaced.Refresh();
+        Assert.Equal("ramp ", spaced.Phases[2].NameBox.Shown);
+        Assert.False(spaced.Commit(spaced.Phases[2].NameBox, "ramp "));
+        Assert.Empty(spaced.Refused);
+        Assert.Equal(2, session.Journal.Entries.Count);
     }
 }

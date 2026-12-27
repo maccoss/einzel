@@ -333,6 +333,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _resultsPreview.Click += (_, _) => _ = ResultsAsync(preview: true);
         _regimeInspect.Click += (_, _) => _ = RegimeAsync();
         this.FindControl<Button>("SequenceRead")!.Click += (_, _) => Read("Sequence");
+        WireLeavingRelease();
         WireSequence();
         this.FindControl<Button>("ProjectRead")!.Click += (_, _) => Read("Project");
         this.FindControl<Button>("ExtensionsRead")!.Click += (_, _) => Read("Extensions");
@@ -761,6 +762,9 @@ public sealed partial class MainWindow : Window, IDisposable
         Items("GasFiles", _gasFiles.Rows);
         Text("IonKindsRefused", string.Empty);
         Text("PlanesRefused", string.Empty);
+        Text("SequenceRefused", string.Empty);
+        this.FindControl<TextBlock>("SequenceRefused")!.IsVisible = false;
+        _left = null;
         Items("SequenceWarnings", _sequence.Warnings);
         Items("ProjectModels", _project.Models);
         Items("ProjectContents", _project.Contents);

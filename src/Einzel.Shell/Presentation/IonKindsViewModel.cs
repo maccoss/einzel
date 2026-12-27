@@ -92,7 +92,7 @@ public sealed class IonKindsViewModel
 
         var name = (typed ?? string.Empty).Trim();
 
-        return Kinds.Contains(row) && name != row.Name && Do(
+        return Kinds.Contains(row) && typed != row.Name && name != row.Name && Do(
             path => IonCommand.Rename(path, Which(row), name),
             path => $"einzel ion rename {path} --ion {ShellSession.Quoted(Which(row))} --name {ShellSession.Quoted(name)}");
     }
@@ -110,9 +110,9 @@ public sealed class IonKindsViewModel
     }
 
     // By its name, which is what the journal is read by, or by its number where the name would not do.
-    private string Which(IonKindRow row) => Kinds.Count(k => k.Name == row.Name) == 1 && !row.Name.Contains('"', StringComparison.Ordinal)
+    private string Which(IonKindRow row) => Kinds.Count(k => k.Name == row.Name) == 1 && !row.Name.Contains('"', StringComparison.Ordinal) && !row.Name.StartsWith('#')
         ? row.Name
-        : row.Place.ToString(CultureInfo.InvariantCulture);
+        : string.Create(CultureInfo.InvariantCulture, $"#{row.Place}");
 
     private bool Do(Func<string, (string Text, IonEditOutcome Outcome)> change, Func<string, string> command)
     {
