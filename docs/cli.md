@@ -149,7 +149,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `--speed <n>` | `render film` only: how many times the ordinary speed, at which a flight takes 8 s, or 3 s for each phase of a sequence up to 40 s in all. Every phase gets the same time on the screen, and the rate written on the frames changes with it |
 | `--fps <n>` | `render film`: frames a second, 1 to 50, and 20 unless given, or as many as fit where a slow film would be too long; `render animation`: any whole number. A film has at most 1,200 frames and 1.2 billion pixels in all of them, 1,000 a side at the most frames |
 | `--through-metal` | `render still` only: draw the part of a flight that metal hides, as a pale line over the metal, as the window does from the start; with `--color-ions mz` or `fate`, a paler form of the flight's own color |
-| `--color-ions energy\|mz\|fate` | `render still` and `render film`: what the flights and the ions on them are colored by. `energy` is the default; `mz` gives each mass-to-charge in the picture a color, which the output lists with the ion's name; `fate` is green arrived, dark red lost, amber unfinished |
+| `--color-ions energy\|mz\|fate` | `render still`, `render film` and, with `--ions` and not `energy`, `render surface`: what the flights and the ions on them are colored by. `energy` is the default; `mz` gives each mass-to-charge in the picture a color, which the output lists with the ion's name; `fate` is green arrived, dark red lost, amber unfinished |
 | `--cut xy\|xz\|yz` | `render still` only: take away the metal in front of a plane and color the plane by the potential on it, on the electrodes' scale |
 | `--offset-mm <d>` | With `--cut`: where along the plane's normal it is; without it, through zero where the instrument is built round zero, else its middle |
 | `--cut-tilt <a>,<b>` | With `--cut`: turn the plane by so many degrees about its first axis (x for `xy` and `xz`, y for `yz`) and then about its second, up to 85 either way, about the middle of what it cuts. `--cut xz --cut-tilt 0,45` is the plane between the rods of a quadrupole along z |
@@ -1046,7 +1046,7 @@ tilts and the axisymmetric mapping are all honored and the assembly's warnings (
 ```
 einzel render surface <model.json> [--plane xy|xz|yz] [--offset-mm d] [--box-mm a0,b0,a1,b1]
        [--height potential|energy] [--at-us <t> | --cycle-mean] [--relief F | --height-mm-per-v X]
-       [--samples N] [--mesh-lines N] [--ions] [--view iso|side|front|top | --camera az,el] [--csv <file>]
+       [--samples N] [--mesh-lines N] [--ions [--color-ions mz|fate]] [--view iso|side|front|top | --camera az,el] [--csv <file>]
        [--out <file.png>] [--json]
 ```
 
@@ -1086,6 +1086,10 @@ plane it is over. Of more than 100 flown, 100 taken evenly are drawn, with some 
 potential differs from the height it is drawn at, in the height's unit). `render.ions-off-plane`,
 `render.ions-over-coarse-surface`, `render.ions-over-one-instant` and `render.ions-beside-surface` say when the picture is not of what the ions met.
 Without the switch no ion is flown, and the file is the one it always was.
+
+**`--color-ions mz|fate` colors them**, as the viewport does, by mass-to-charge or by how each flight ended; without it they
+are black. The colors are in the output, in the file's own text and in `--json` (`ionsColoredBy`, and `ionColors` with a
+`label`, a `color` and the `flights` flown of each). It needs `--ions`, and `energy` is refused: the height already says it.
 
 **A switch never takes the argument after it as its value.** The parser cannot tell `--json` from
 `--out` by looking, and read "the next argument that is not itself an option" as any flag's value,
@@ -1318,7 +1322,7 @@ command line and a sample.
 | `render section` | `--dry-run`, `--no-trajectory` | `--at-us`, `--caption`, `--equipotentials`, `--format`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 | `render still` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--color-ions`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--height-px`, `--hide` (repeatable), `--ions-at-us`, `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
 | `render film` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--color-ions`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--fps`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--speed`, `--view`, `--width-px` | 2 |
-| `render surface` | `--cycle-mean`, `--dry-run`, `--ions`, `--no-scale` | `--at-us`, `--box-mm`, `--camera`, `--csv`, `--height`, `--height-mm-per-ev`, `--height-mm-per-v`, `--height-px`, `--mesh-lines`, `--offset-mm`, `--out`, `--plane`, `--project`, `--relief`, `--samples`, `--view`, `--width-px` | 2 |
+| `render surface` | `--cycle-mean`, `--dry-run`, `--ions`, `--no-scale` | `--at-us`, `--box-mm`, `--camera`, `--color-ions`, `--csv`, `--height`, `--height-mm-per-ev`, `--height-mm-per-v`, `--height-px`, `--mesh-lines`, `--offset-mm`, `--out`, `--plane`, `--project`, `--relief`, `--samples`, `--view`, `--width-px` | 2 |
 | `render animation` | `--dry-run` | `--caption`, `--format`, `--fps`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 
 `--json` and `--help` are accepted everywhere besides, and no flag but `outline`'s `--set` may be

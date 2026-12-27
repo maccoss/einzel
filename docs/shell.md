@@ -1880,11 +1880,15 @@ again for it, unless the model, a file it reads or what was asked for has change
 (`SurfacePicture.IsOf`). The field itself is not kept: a volume's is hundreds of megabytes. In a live
 window on the einzel lens a drag of 60 steps over 1.9 seconds drew 60 frames.
 
-**The ions run over it** (`--ions` on the command line), unless **ions** is unticked. Of more than a hundred, a hundred are drawn, some of every species. They are
+**The ions run over it** (`--ions` on the command line), unless **drawn over it** is unticked. Of more than a hundred, a hundred are drawn, some of every species. They are
 flown once, when the surface is drawn, so turning the picture and ticking the box fly nothing again:
 100 ions over a trap's surface still turned at 58 frames in 1.9 seconds. The line under the picture is about the
 picture shown (`SurfacePicture.Shown`), so what qualifies the ions goes when they do. A surface drawn with the box
 unticked holds no flights; ticking it then says they are not flown yet, and Draw or Save view flies them.
+
+**They are black, or colored by m/z or by outcome** (`--color-ions mz` or `fate`), chosen beside the box, with the key above the
+picture and how many ions were flown of each color. It is a choice of its own and not the viewport's, which starts at energy, and energy
+is what the height already shows. Choosing draws the same surface and the same flights again: a colored bundle turned at 43 to 53 frames in 1.9 seconds.
 
 ### The window in the words of somebody looking at an instrument
 

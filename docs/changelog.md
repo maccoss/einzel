@@ -10751,3 +10751,11 @@ Two findings from Stage 1 that bear on the spec:
 
   **The guides were behind**, found while bringing them up to date: `docs/rendering.md` still said the surface was not in the window and had no free camera, and SPEC.md, `docs/architecture.md` and `docs/shell.md` that the
   ions' time could not be dragged, which has been built since 2026-12-23. Ten of section 16's eleven views are built.
+
+- **The ions on the potential surface are colored by m/z or by how each ended**: `einzel render surface --ions --color-ions mz|fate`, and a chooser on the window's Surface tab. A flight has the color it has in the
+  viewport, the key lists the colors that are on the picture with how many ions were flown of each, and black is still the default. Energy is refused, since the height shows it. The hundred drawn of more now have some of every way each
+  species ended, so two lost of five thousand are on a picture whose colors are about being lost.
+
+  **A white edge under each line covered the lines.** The surface is painted as well, and dark red on a red mesh or dark purple on metal does not show without an edge. Given to the rasterizer as a second line with less bias, it did
+  the opposite: on a slope the edge of one line is nearer than the line beside it by more than any bias, and a bundle going up a hill was white. Which of two marks is seen is now a rank first and a depth second
+  (`RasterLayer.Rank`), and the surface still hides either. It was seen by looking at the picture, before there was a test; `TheHigherRankedOfTwoMarksIsSeenFromBehindTheOther` holds it now.
