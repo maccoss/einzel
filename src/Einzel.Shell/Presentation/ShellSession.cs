@@ -802,7 +802,7 @@ public sealed class ShellSession
             string.Create(
                 CultureInfo.InvariantCulture,
                 $"einzel scan {Quoted(Journal.ModelPath)} --parameter {Quoted(request.Parameter)} --from {request.From:R} --to {request.To:R} --points {request.Points} --figure {request.FigureOfMerit}")
-                + (request.Also is { } also ? string.Create(CultureInfo.InvariantCulture, $" --also {also.Parameter}={also.From:R}:{also.To:R}") : string.Empty)
+                + (request.Also is { } also ? " --also " + Quoted(string.Create(CultureInfo.InvariantCulture, $"{also.Parameter}={also.From:R}:{also.To:R}")) : string.Empty)
                 + (request.Logarithmic ? " --log" : string.Empty)
                 + (request.Ions is { } ions ? string.Create(CultureInfo.InvariantCulture, $" --ions {ions}") : string.Empty),
             entry: null);
@@ -856,7 +856,7 @@ public sealed class ShellSession
             string.Create(
                 CultureInfo.InvariantCulture,
                 $"einzel sweep {Quoted(Journal.ModelPath)} --figure {request.FigureOfMerit} --draws {request.Draws} --seed {request.Seed}")
-                + string.Concat(request.Tolerances.Select(t => string.Create(CultureInfo.InvariantCulture, $" --tolerance {t.Parameter}={t.HalfWidth:R}")))
+                + string.Concat(request.Tolerances.Select(t => " --tolerance " + Quoted(string.Create(CultureInfo.InvariantCulture, $"{t.Parameter}={t.HalfWidth:R}"))))
                 + (request.Normal ? " --normal" : string.Empty)
                 + (request.Ions is { } ions ? string.Create(CultureInfo.InvariantCulture, $" --ions {ions}") : string.Empty),
             entry: null);
@@ -884,7 +884,7 @@ public sealed class ShellSession
             string.Create(
                 CultureInfo.InvariantCulture,
                 $"einzel optimize {Quoted(Journal.ModelPath)} --parameter {Quoted(request.Parameter)} --from {request.From:R} --to {request.To:R} --figure {request.FigureOfMerit} --look {request.Look} --tries {request.Tries}")
-                + string.Concat(request.Also.Select(a => string.Create(CultureInfo.InvariantCulture, $" --also {a.Parameter}={a.From:R}:{a.To:R}")))
+                + string.Concat(request.Also.Select(a => " --also " + Quoted(string.Create(CultureInfo.InvariantCulture, $"{a.Parameter}={a.From:R}:{a.To:R}"))))
                 + (request.Sense is { } sense ? $" --sense {sense}" : string.Empty)
                 + (request.Target is { } target ? string.Create(CultureInfo.InvariantCulture, $" --target {target:R}") : string.Empty)
                 + (request.Ions is { } ions ? string.Create(CultureInfo.InvariantCulture, $" --ions {ions}") : string.Empty),
@@ -1444,5 +1444,5 @@ public sealed class ShellSession
     /// more thing between them and doing so.
     /// </remarks>
     internal static string Quoted(string path) =>
-        path.Contains(' ', StringComparison.Ordinal) ? $"\"{path}\"" : path;
+        path.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '-' or ':' or '/' or '\\' or '=' or '+') && path.Length > 0 ? path : $"\"{path}\"";
 }

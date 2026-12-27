@@ -41,11 +41,14 @@ public static partial class Program
     private static string? FlagOf(string? path) => path switch
     {
         "/variables/0/parameter" or "/scan/parameter" or "/boundary/parameter" => "parameter",
+        "/boundary/from" or "/scan/from" => "from",
+        "/boundary/to" or "/scan/to" => "to",
+        "/scan/points" => "points",
         "/boundary/inside" => "inside",
         "/figureOfMerit" => "figure",
         "/maximumEvaluations" => "tries",
         "/sense" or "/target" or "/look" or "/draws" => path[1..],
-        _ when path?.StartsWith("/variables/", StringComparison.Ordinal) == true => "also",
+        _ when path?.StartsWith("/variables/", StringComparison.Ordinal) == true || path?.StartsWith("/scan/against/", StringComparison.Ordinal) == true => "also",
         _ when path?.StartsWith("/channels", StringComparison.Ordinal) == true => "tolerance",
         _ => null,
     };

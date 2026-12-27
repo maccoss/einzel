@@ -36,8 +36,9 @@ public sealed class AlsoVaried : INotifyPropertyChanged
         get => _parameter;
         set
         {
-            // A list being filled again takes its selection away for a moment, which nobody chose.
-            if (value is null || value == _parameter)
+            // A list being filled again takes its selection away for a moment, which nobody chose. The same setting as
+            // the list has it now is another object, and a box shows nothing for one that is not in its list.
+            if (value is null || ReferenceEquals(value, _parameter))
             {
                 return;
             }

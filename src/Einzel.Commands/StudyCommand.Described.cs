@@ -97,7 +97,7 @@ public static partial class StudyCommand
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(project);
 
-        var (model, figure, parameter, bounds) = Described(modelPath, request.Parameter, request.FigureOfMerit, "/boundary/parameter");
+        var (model, figure, parameter) = Described(modelPath, request.Parameter, request.FigureOfMerit, "/boundary/parameter");
 
         var study = new StudyDocument
         {
@@ -116,7 +116,7 @@ public static partial class StudyCommand
             },
         };
 
-        StudyBinding.Boundary(study).Axis.Bind(bounds, "/boundary");
+        StudyBinding.Boundary(study).Axis.Bind(Bounds(model, parameter.Name), "/boundary");
 
         var path = Path.Combine(project.Studies, FileName(model, parameter.Name, figure.Name, "edge-"));
 
@@ -170,12 +170,12 @@ public static partial class StudyCommand
         }
 
         var channels = new List<ChannelDocument>();
-        (string Model, FigureOfMeritInfo Figure, Core.Model.ParameterSurface Surface)? found = null;
+        (string Model, FigureOfMeritInfo Figure)? found = null;
 
         for (var k = 0; k < request.Tolerances.Count; k++)
         {
             var (name, half) = request.Tolerances[k];
-            var (model, figure, parameter, bounds) = Described(modelPath, name, request.FigureOfMerit, $"/channels/{k}/parameter");
+            var (model, figure, parameter) = Described(modelPath, name, request.FigureOfMerit, $"/channels/{k}/parameter");
 
             if (!(half > 0.0) || !double.IsFinite(half))
             {
@@ -185,17 +185,17 @@ public static partial class StudyCommand
                     "leave out a parameter that is held exactly");
             }
 
-            if (channels.Any(c => c.Parameter == name))
+            if (channels.Any(c => c.Parameter == parameter.Name))
             {
-                throw Unfit($"/channels/{k}/parameter", $"'{name}' is given two tolerances", "give it one");
+                throw Unfit($"/channels/{k}/parameter", $"'{parameter.Name}' is given two tolerances", "give it one");
             }
 
             channels.Add(new ChannelDocument
             {
-                Parameter = name, HalfWidth = half, Unit = UnitOf(parameter), Distribution = request.Normal ? "normal" : "uniform",
+                Parameter = parameter.Name, HalfWidth = half, Unit = UnitOf(parameter), Distribution = request.Normal ? "normal" : "uniform",
             });
 
-            found = (model, figure, bounds);
+            found = (model, figure);
         }
 
         var known = found!.Value;
@@ -214,10 +214,11 @@ public static partial class StudyCommand
         };
 
         var bound = StudyBinding.Channels(study);
+        var surface = Bounds(known.Model, bound.Select(b => b.Parameter));
 
         for (var k = 0; k < bound.Count; k++)
         {
-            bound[k].Bind(known.Surface, $"/channels/{k}");
+            bound[k].Bind(surface, $"/channels/{k}");
         }
 
         var path = Path.Combine(project.Studies, FileName(known.Model, "tolerances", known.Figure.Name));

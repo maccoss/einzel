@@ -661,7 +661,22 @@ public static partial class StudyCommand
         var modelPath = Path.GetFullPath(
             Path.Combine(Path.GetDirectoryName(absolute) ?? ".", study.Model));
 
-        return (study, modelPath, absolute);
+        return (Named(study), modelPath, absolute);
+    }
+
+    /// <summary>A study with each setting it varies under the one name the setting has, which may be written with a slash before it or without.</summary>
+    /// <remarks>Two names of one setting are two parameters to a driver, and the second's value would go over the first's.</remarks>
+    private static StudyDocument Named(StudyDocument study)
+    {
+        static string? Of(string? name) => name is not null && ModelSettings.Is(name) ? ModelSettings.Named(name) : name;
+
+        return study with
+        {
+            Scan = study.Scan is not { } scan ? null : scan with { Parameter = Of(scan.Parameter), Against = scan.Against is { } against ? against with { Parameter = Of(against.Parameter) } : null },
+            Boundary = study.Boundary is { } boundary ? boundary with { Parameter = Of(boundary.Parameter) } : null,
+            Channels = study.Channels?.Select(c => c with { Parameter = Of(c.Parameter) }).ToList(),
+            Variables = study.Variables?.Select(v => v with { Parameter = Of(v.Parameter) }).ToList(),
+        };
     }
 
     /// <summary>Runs a tolerance sweep.</summary>
@@ -859,7 +874,7 @@ public static partial class StudyCommand
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(project);
 
-        var (model, figure, parameter, bounds) = Described(modelPath, request.Parameter, request.FigureOfMerit, "/scan/parameter");
+        var (model, figure, parameter) = Described(modelPath, request.Parameter, request.FigureOfMerit, "/scan/parameter");
 
         var study = new StudyDocument
         {
@@ -911,7 +926,9 @@ public static partial class StudyCommand
         }
 
         // Refused here, before a file is written, by the checks the scan itself makes.
-        ParameterScan.Bind(bounds, StudyBinding.Axis(study), StudyBinding.Against(study));
+        ParameterScan.Bind(
+            Bounds(model, study.Scan.Against?.Parameter is { } other ? [parameter.Name, other] : [parameter.Name]),
+            StudyBinding.Axis(study), StudyBinding.Against(study));
 
         var path = Path.Combine(project.Studies, FileName(model, called, figure.Name));
 
@@ -940,7 +957,7 @@ public static partial class StudyCommand
     /// The range is in the parameter's own unit, as a value set from the command line is; the
     /// study that is written says which.
     /// </remarks>
-    private static (string Model, FigureOfMeritInfo Figure, ParameterOutline Parameter, ParameterSurface Bounds) Described(
+    private static (string Model, FigureOfMeritInfo Figure, ParameterOutline Parameter) Described(
         string modelPath, string name, string figureOfMerit, string at)
     {
         var model = Path.GetFullPath(modelPath);
@@ -970,11 +987,20 @@ public static partial class StudyCommand
                 Suggestion = "it can be varied over " + string.Join(", ", varied.Select(p => p.Name)),
             });
 
-        // Every setting and not only this one, because a search over several is bound to one of these.
-        var validation = ModelValidator.Validate(
-            ModelSettings.Varying(ModelJson.Parse(File.ReadAllText(model)), varied.Select(p => p.Name)), null, Path.GetDirectoryName(model));
+        return (model, figure, parameter);
+    }
 
-        return (model, figure, parameter, validation.Model!.Parameters);
+    /// <summary>The bounds a study's ranges are held to: the model's parameters, and with them the settings the study varies.</summary>
+    /// <remarks>
+    /// Those settings and no others. A setting has the bounds it is listed with once it is varied, and a model may hold
+    /// one past them that nothing it does reads: that is no reason to refuse a study of something else.
+    /// </remarks>
+    private static ParameterSurface Bounds(string model, params IEnumerable<string> names)
+    {
+        var validation = ModelValidator.Validate(
+            ModelSettings.Varying(ModelJson.Parse(File.ReadAllText(model)), names), null, Path.GetDirectoryName(model));
+
+        return validation.Model?.Parameters ?? throw new EinzelException(validation.Errors);
     }
 
     /// <summary>What a study of a model can vary: its free parameters, and then the settings outside them.</summary>
@@ -1013,7 +1039,7 @@ public static partial class StudyCommand
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(project);
 
-        var (model, figure, parameter, bounds) = Described(modelPath, request.Parameter, request.FigureOfMerit, "/variables/0/parameter");
+        var (model, figure, parameter) = Described(modelPath, request.Parameter, request.FigureOfMerit, "/variables/0/parameter");
 
         // The model's own place is tried as well, and a search of a look and nothing after it is a scan.
         if (request.Look < 3 || request.Tries < request.Look + 4)
@@ -1034,7 +1060,7 @@ public static partial class StudyCommand
         foreach (var also in request.Also)
         {
             var at = $"/variables/{variables.Count}/parameter";
-            var (_, _, another, _) = Described(modelPath, also.Parameter, request.FigureOfMerit, at);
+            var (_, _, another) = Described(modelPath, also.Parameter, request.FigureOfMerit, at);
 
             if (variables.Any(v => v.Parameter == another.Name))
             {
@@ -1074,6 +1100,7 @@ public static partial class StudyCommand
         StudyBinding.Sense(study, figure);
 
         var bound = StudyBinding.Variables(study);
+        var bounds = Bounds(model, bound.Select(b => b.Parameter));
 
         for (var k = 0; k < bound.Count; k++)
         {
@@ -1150,12 +1177,22 @@ public static partial class StudyCommand
 
     private const string SearchDescribedHere = "Written by einzel optimize from a range given on the command line or in the window.";
 
+    private const int LongestName = 160;
+
     private static string FileName(string model, string parameter, string figure, string kind = "")
     {
         var name = $"{Path.GetFileNameWithoutExtension(model)}-{kind}{parameter}-{figure}";
 
         // A figure may be an extension's, 'ext:name', and a parameter's name is the author's.
-        return string.Concat(name.Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' ? c : '-')) + ".json";
+        var called = string.Concat(name.Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' ? c : '-'));
+
+        // The results take the study's name with more after it, and a file's name has an end. What is cut off still tells two apart.
+        if (called.Length > LongestName)
+        {
+            called = called[..(LongestName - 9)] + "-" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(name)))[..8];
+        }
+
+        return called + ".json";
     }
 
     /// <summary>How many points to run at once, where one a processor would not fit in memory.</summary>
@@ -1196,14 +1233,18 @@ public static partial class StudyCommand
         // What asking again changes: the range, how it is gone through, and what is aimed at.
         static StudyDocument ButTheRange(StudyDocument s) => s with
         {
-            Scan = null, Boundary = null, Channels = null, Draws = 0, Seed = s.Channels is null ? s.Seed : 0,
+            Scan = null, Channels = null, Draws = 0,
+
+            // How finely an edge is looked for is not asked for, so another number there is somebody's.
+            Boundary = s.Boundary is { } edge ? new BoundaryDocument { Resolution = edge.Resolution, MaximumEvaluations = edge.MaximumEvaluations } : null, Seed = s.Channels is null ? s.Seed : 0,
             Ions = 0, MaxParallelism = null, Variables = null, Sense = null, Target = null, Look = 0, MaximumEvaluations = 0,
 
             // Either of the two this writes, by whether there is a value to come near to.
             ObjectiveTolerance = s.ObjectiveTolerance is 1e-4 or 1e-5 ? 0.0 : s.ObjectiveTolerance,
         };
 
-        if (there is null || there.Scan?.Against?.Parameter != study.Scan?.Against?.Parameter || ButTheRange(there) != ButTheRange(study) || KindOf(there) != KindOf(study) || there.Variables?.Count != study.Variables?.Count)
+        if (there is null || there.Scan?.Against?.Parameter != study.Scan?.Against?.Parameter || ButTheRange(there) != ButTheRange(study) || KindOf(there) != KindOf(study) || there.Variables?.Count != study.Variables?.Count
+            || there.Channels?.Select(c => c.Distribution).Distinct(StringComparer.Ordinal).Count() > 1)
         {
             throw new EinzelException(new EinzelError
             {
@@ -1402,11 +1443,15 @@ public static partial class StudyCommand
         var modelText = File.ReadAllText(modelPath);
         var document = StudyBinding.Of(study, ModelJson.Parse(modelText));
 
-        if (against is not null)
+        // Before a dry run lists every value of both, so that it refuses what the scan would.
+        var compiled = ModelValidator.Validate(document, null, Path.GetDirectoryName(modelPath));
+
+        if (compiled.Model is not { } varied || !compiled.IsValid)
         {
-            // Before a dry run lists every value of both.
-            ParameterScan.Pair(axis, against);
+            throw new EinzelException(compiled.Errors);
         }
+
+        _ = ParameterScan.Bind(varied.Parameters, axis, against);
 
         var unit = study.Scan!.Unit!;
         var all = axis.Points * (against?.Points ?? 1);

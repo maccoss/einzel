@@ -667,6 +667,11 @@ public sealed class ScanViewModel
         Going? newest = null;
         var queued = 0;
 
+        // A map of tens of thousands of cells takes longer to draw than a point takes to finish, and drawn for each it is
+        // all the window does. Between two drawings the window has nine times as long as the last one took.
+        var drawn = 0L;
+        var again = 0L;
+
         // One showing waits at a time, and it shows the newest there is when its turn comes. The
         // points of a quick scan finish faster than a window draws them, and a showing queued for
         // each leaves it working through the last minute's while nothing else is heard, Stop
@@ -699,9 +704,17 @@ public sealed class ScanViewModel
             var status = string.Create(CultureInfo.InvariantCulture, $"{reached.Done} of {reached.AtMost} {counted}")
                 + (reached.Done < reached.AtMost ? ", about " + EstimateCommand.Duration(left) + " to go" : string.Empty);
 
-            if (reached.Plot() is { } sofar)
+            if (clock.ElapsedMilliseconds < again)
             {
+                Say(status);
+            }
+            else if (reached.Plot() is { } sofar)
+            {
+                drawn = clock.ElapsedMilliseconds;
                 Take(sofar, status);
+
+                // Posted behind the drawing this asks for, so it is timed with it.
+                post(() => again = clock.ElapsedMilliseconds + (9 * (clock.ElapsedMilliseconds - drawn)));
             }
             else
             {

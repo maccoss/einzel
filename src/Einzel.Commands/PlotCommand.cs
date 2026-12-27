@@ -526,6 +526,14 @@ public static class PlotCommand
         var height = width * 0.62;
         var drawing = PlotDrawing.For(plot, width, height, textSize: 8.0);
 
+        // What is said above a plot takes the more lines the narrower the page, and a page of one shape leaves the plot
+        // what is over. It is given a height of its own instead.
+        if (drawing.Bottom - drawing.Top < 0.3 * width)
+        {
+            height += (0.3 * width) - (drawing.Bottom - drawing.Top);
+            drawing = PlotDrawing.For(plot, width, height, textSize: 8.0);
+        }
+
         static PagePoint At(double x, double y) => new(x * mmPerPoint, y * mmPerPoint);
 
         return new Scene(
@@ -1054,14 +1062,30 @@ public static class PlotCommand
         var unit = Of(sweep.FigureOfMerit.Unit);
         var lost = sweep.Draws - sweep.Succeeded;
 
-        // The interval is 1.96 deviations either side of the middle.
-        var spread = sweep.Distribution is { } d
+        // Counted among what was drawn, because a spread is often lopsided: a figure at its best is only ever made worse,
+        // and 1.96 deviations either side of the middle then ends at values none of them has.
+        double[] drawn = [.. sweep.Drawn.Select(d => d.FigureOfMerit).OfType<double>().Order()];
+
+        (double Low, double High)? between = drawn.Length > 1
+            ? (Place(drawn, 0.025), Place(drawn, 0.975))
+            : sweep.Distribution is { } d ? (d.Uncertainty.Lower, d.Uncertainty.Upper) : null;
+
+        var spread = between is { } b
             ? string.Create(
                 CultureInfo.InvariantCulture,
-                $"built exactly, {NameWords.Of(sweep.FigureOfMerit.Name)} is {sweep.Nominal:G6}{unit}; about 19 in 20 built to tolerance come within {By(d.Uncertainty.Lower - sweep.Nominal)} and {By(d.Uncertainty.Upper - sweep.Nominal)}{unit} of that")
+                $"built exactly, {NameWords.Of(sweep.FigureOfMerit.Name)} is {sweep.Nominal:G6}{unit}; about 19 in 20 built to tolerance come within {By(b.Low - sweep.Nominal)} and {By(b.High - sweep.Nominal)}{unit} of that")
             : string.Create(CultureInfo.InvariantCulture, $"built exactly, {NameWords.Of(sweep.FigureOfMerit.Name)} is {sweep.Nominal:G6}{unit}");
 
         return lost == 0 ? spread : string.Create(CultureInfo.InvariantCulture, $"{lost} of {sweep.Draws} gave no value; of the rest, {spread}");
+    }
+
+    /// <summary>The value a share of a sorted list is below, between two of its values where it falls between them.</summary>
+    private static double Place(double[] sorted, double share)
+    {
+        var at = share * (sorted.Length - 1);
+        var below = (int)at;
+
+        return below + 1 < sorted.Length ? sorted[below] + ((at - below) * (sorted[below + 1] - sorted[below])) : sorted[^1];
     }
 
     /// <summary>What each parameter's tolerance does alone, the one that does most first, one to a line.</summary>

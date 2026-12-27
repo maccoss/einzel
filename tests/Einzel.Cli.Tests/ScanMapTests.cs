@@ -292,4 +292,57 @@ public sealed class ScanMapTests : IDisposable
         Warnings = [],
         Artifacts = [],
     };
+
+    /// <summary>A dry run refuses the study the run would, and a spacing written as nothing is the usual one.</summary>
+    [Theory]
+    [InlineData(""" "from": 1, "to": 4, "unit": "mm" """, "/scan/against/from")]
+    [InlineData(""" "from": 1, "to": 4, "unit": "kV", "points": -1 """, "/scan/against")]
+    [InlineData(""" "from": 1, "to": 4, "unit": "kV", "points": 2, "spacing": null """, null)]
+    public void ADryRunRefusesWhatTheRunDoes(string against, string? path)
+    {
+        FreeFlight();
+        File.WriteAllText(
+            Study,
+            $$"""
+            { "schemaVersion": "0.1", "name": "map", "model": "../models/flight.json", "figureOfMerit": "flightTime",
+              "scan": { "parameter": "ion/massToCharge", "from": 100, "to": 400, "unit": "Da", "points": 2,
+                        "against": { "parameter": "source/accelerationPotential", {{against}} } } }
+            """);
+
+        foreach (var dryRun in new[] { true, false })
+        {
+            if (path is null)
+            {
+                Assert.Equal("linear", StudyCommand.Scan(Study, Layout, dryRun).Against!.Spacing);
+                continue;
+            }
+
+            Assert.StartsWith(path, Assert.Throws<EinzelException>(() => StudyCommand.Scan(Study, Layout, dryRun)).Error.Path, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>A map on a narrow page keeps its height, and its key has numbers to read it by.</summary>
+    [Fact]
+    public void ANarrowMapIsStillAMap()
+    {
+        var plot = PlotCommand.OfScan("made.scan.json", Made() with { Points = [At(1, 10, 9.1), At(2, 10, 11.2), At(3, 10, 13.9), At(1, 20, 10.0), At(2, 20, 12.0), At(3, 20, 13.0)] });
+
+        double Tall(double width)
+        {
+            var svg = Path.Combine(_root, "map.svg");
+            Directory.CreateDirectory(_root);
+            PlotCommand.Write(plot, Layout, svg, widthMm: width);
+            var size = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(svg), "height=\"([0-9.]+)mm\"");
+            Assert.True(size.Success);
+
+            return double.Parse(size.Groups[1].Value, CultureInfo.InvariantCulture);
+        }
+
+        // A page of the usual shape where that leaves room, and a taller one where the words take it.
+        Assert.Equal(300 * 0.62, Tall(300), 0.1);
+        Assert.True(Tall(50) > 50 * 0.62 + 5.0);
+
+        var drawn = PlotDrawing.For(plot, 500, 300, 10);
+        Assert.True(drawn.Labels.Count(l => l.X > drawn.Right && double.TryParse(l.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out _)) >= 2);
+    }
 }

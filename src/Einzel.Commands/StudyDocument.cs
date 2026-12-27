@@ -294,6 +294,8 @@ public static class StudyBinding
         {
             var declared = study.Channels[index];
 
+            Once("channels", index, declared.Parameter, channels.Select(c => c.Parameter));
+
             if (string.IsNullOrWhiteSpace(declared.Parameter))
             {
                 throw Missing($"channels/{index}/parameter", "every channel names the parameter it perturbs");
@@ -388,7 +390,7 @@ public static class StudyBinding
             Spacing(against.Spacing, "/scan/against/spacing"));
     }
 
-    private static ScanSpacing Spacing(string declared, string path = "/scan/spacing") => declared.ToLowerInvariant() switch
+    private static ScanSpacing Spacing(string? declared, string path = "/scan/spacing") => (declared ?? "linear").ToLowerInvariant() switch
     {
         "linear" => ScanSpacing.Linear,
         "logarithmic" or "log" => ScanSpacing.Logarithmic,
@@ -473,6 +475,8 @@ public static class StudyBinding
         for (var index = 0; index < study.Variables.Count; index++)
         {
             var declared = study.Variables[index];
+
+            Once("variables", index, declared.Parameter, variables.Select(v => v.Parameter));
 
             if (string.IsNullOrWhiteSpace(declared.Parameter))
             {
@@ -593,6 +597,20 @@ public static class StudyBinding
                 + "deviation",
         }),
     };
+
+    private static void Once(string block, int index, string? parameter, IEnumerable<string> before)
+    {
+        if (parameter is not null && before.Contains(parameter, StringComparer.Ordinal))
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"/{block}/{index}/parameter",
+                Constraint = $"'{parameter}' is there twice, and it has one value at a time",
+                Suggestion = "leave one of them out",
+            });
+        }
+    }
 
     private static EinzelException Missing(string path, string constraint) => new(new EinzelError
     {

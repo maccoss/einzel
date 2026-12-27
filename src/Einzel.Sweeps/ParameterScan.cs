@@ -320,9 +320,11 @@ public static class ParameterScan
             return [first];
         }
 
+        var second = (against, against.Bind(surface, "/scan/against"));
+
         Pair(axis, against);
 
-        return [first, (against, against.Bind(surface, "/scan/against"))];
+        return [first, second];
     }
 
     /// <summary>Checks that two axes can be varied together: two parameters, and not too many pairs.</summary>

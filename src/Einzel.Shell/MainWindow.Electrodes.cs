@@ -109,24 +109,25 @@ public sealed partial class MainWindow
     }
 
     // The electrode and the values the boxes were made for.
-    private (string? Name, IReadOnlyList<(string? Drive, string Label, string Value)> Holds) _boxed = (null, []);
+    private (string? Name, int? Element, IReadOnlyList<(string? Drive, string Label, string Value)> Holds) _boxed = (null, null, []);
 
     /// <summary>Makes a box for each thing the selected electrode holds, leaving them alone while they are for the same thing.</summary>
     private void ShowHolds()
     {
         var holds = _editor?.Holds ?? [];
         var name = _editor?.Target?.Name;
+        var element = _editor?.Target?.Element;
         var rows = this.FindControl<StackPanel>("ElectrodeSetting")!;
 
         Show("SettingAbout", _editor?.HoldsAbout);
 
         // What is half typed is not thrown away by a redraw.
-        if (_boxed.Name == name && _boxed.Holds.SequenceEqual(holds))
+        if (_boxed.Name == name && _boxed.Element == element && _boxed.Holds.SequenceEqual(holds))
         {
             return;
         }
 
-        _boxed = (name, holds);
+        _boxed = (name, element, holds);
         rows.Children.Clear();
 
         foreach (var (drive, label, value) in holds)
