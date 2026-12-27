@@ -2301,6 +2301,33 @@ public static class EstimateCommand
         _ => $"{seconds / 86400.0:F1} days",
     };
 
+    /// <summary>What a run of the model costs, in a sentence or two for somebody deciding whether to press Run.</summary>
+    /// <param name="outcome">The estimate of a model.</param>
+    /// <returns>How long, how much memory, and which part takes the time.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="outcome"/> is null.</exception>
+    public static string Say(EstimateOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        var memory = MemorySize(outcome.MemoryMiB);
+
+        if (!outcome.TrajectoryMeasured)
+        {
+            return $"A run takes longer than {Duration(outcome.Seconds)}, and how much longer is not known: a trial flight did not "
+                + $"get far enough to time. It needs {memory} of memory.";
+        }
+
+        if (outcome.Seconds < 1.0)
+        {
+            return $"A run takes less than a second here, and {memory} of memory.";
+        }
+
+        var field = outcome.Elements.Sum(e => e.Seconds) / outcome.Seconds;
+
+        return $"A run takes about {Duration(outcome.Seconds)} here, and {memory} of memory. "
+            + (field >= 0.5 ? "Most of that is solving the field." : "Most of that is following the ions.");
+    }
+
     /// <summary>Says when a grid is much finer than the document asked for, and what to ask instead.</summary>
     /// <remarks>
     /// <para>

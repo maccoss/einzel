@@ -726,6 +726,36 @@ public sealed class ShellSession
         return Journal.ModelPath;
     }
 
+    /// <summary>Works out what a run would cost, without holding the caller's thread.</summary>
+    /// <returns>The estimate, from a short trial of the model on this computer.</returns>
+    public Task<EstimateOutcome> EstimateAsync()
+    {
+        Journal.Reconcile();
+
+        var path = Journal.ModelPath;
+
+        Record($"einzel estimate {Quoted(path)}", entry: null);
+
+        return Task.Run(() => EstimateCommand.Execute(path));
+    }
+
+    /// <summary>Works the model out as single ions and as a density, without holding the caller's thread.</summary>
+    /// <param name="ions">How many ions to fly.</param>
+    /// <param name="doing">Told what is being done as it is done, on a background thread, or null.</param>
+    /// <param name="stopping">Heard between flights and at every step of the density.</param>
+    /// <returns>What the two said.</returns>
+    public Task<ComparisonOutcome> CompareAsync(
+        int ions, Action<string>? doing = null, CancellationToken stopping = default)
+    {
+        Journal.Reconcile();
+
+        var path = Journal.ModelPath;
+
+        Record($"einzel compare {Quoted(path)} --ions {ions.ToString(CultureInfo.InvariantCulture)}", entry: null);
+
+        return Task.Run(() => ModeComparison.Execute(path, ions, doing, stopping));
+    }
+
     /// <summary>What the model as it stands can be scanned over.</summary>
     /// <returns>The choices, each parameter with a range to start from.</returns>
     /// <remarks>Recorded as <c>einzel outline</c>, whose listing the choices are made from.</remarks>

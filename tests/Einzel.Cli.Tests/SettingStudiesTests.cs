@@ -10,10 +10,12 @@ using Einzel.Io;
 using Einzel.Library;
 using Einzel.Project;
 
+using Xunit.Abstractions;
+
 namespace Einzel.Cli.Tests;
 
 /// <summary>A study varies what a model gives outside its parameters: the ion, the gas, where it starts, how long it flies.</summary>
-public sealed class SettingStudiesTests : IDisposable
+public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "einzel-setting-studies", Guid.NewGuid().ToString("N"));
 
@@ -179,6 +181,36 @@ public sealed class SettingStudiesTests : IDisposable
               "scan": { "parameter": "{{setting}}", "from": 1, "to": 2, "points": 3, "unit": "Da" } }
             """);
         Assert.NotEqual(0, Program.Main(["scan", study]));
+
+        // Refused for what it is, and not for what went wrong further in.
+        var said = Assert.Throws<EinzelException>(() => StudyCommand.Scan(study, new ProjectLayout(_root))).Error;
+        output.WriteLine($"{said.Constraint} - {said.Suggestion}");
+        Assert.True(
+            said.Constraint.Contains("not a value along a range", StringComparison.Ordinal)
+            || said.Constraint.Contains("works this out as", StringComparison.Ordinal)
+            || said.Constraint.Contains("has no setting of this name", StringComparison.Ordinal)
+            || !setting.Contains('/', StringComparison.Ordinal),
+            said.Constraint);
+    }
+
+    /// <summary>A setting has the least value the window's own box holds it to, so a scan past it is warned of before it is run.</summary>
+    [Fact]
+    public void ASettingKeepsItsLeastValueInAStudy()
+    {
+        var model = Model();
+        File.WriteAllText(model, File.ReadAllText(model).Replace(
+            "\"source\": {", "\"source\": { \"cloud\": { \"ions\": 8, \"temperature\": { \"value\": 300, \"unit\": \"K\" } },", StringComparison.Ordinal));
+
+        ScanOutcome Over(double from) => StudyCommand.Scan(model, new ScanRequest("source/cloud/temperature", from, 400.0, "transmission", 3), new ProjectLayout(_root));
+
+        var past = Over(-200.0);
+        foreach (var w in past.Warnings)
+        {
+            output.WriteLine($"{w.Code}: {w.Message}");
+        }
+
+        Assert.Contains(past.Warnings, w => w.Code == "scan.outside-declared-bounds");
+        Assert.DoesNotContain(Over(100.0).Warnings, w => w.Code == "scan.outside-declared-bounds");
     }
 
     /// <summary>A setting has a name a person would use, from its place alone; a parameter's is its own.</summary>

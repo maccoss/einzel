@@ -43,6 +43,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   and `einzel scan model.json --parameter ion/massToCharge` takes them by the names `einzel outline` lists.
 - **A Line tab draws the potential or the field strength along a line**, starting with the one your ions set off along. It follows the picture as you drag an electrode or slide a
   setting. `einzel probe model.json --line-mm 0,0,0 --to-mm 100,0,0 --out axis.svg` draws the same graph.
+- **How long? on the Results tab says what a run would take** before you start it, and **Compare on the Regime tab** works a model out as single ions and as a spreading density and says how far apart they are.
 
 - Electrodes can be moved, resized, copied, removed and added in the window. Click one, press **Move**, and
   drag it or type how far; drag one of the handles round it to make it larger or smaller; **Add electrode** is on the toolbar. A moved electrode keeps the formula

@@ -308,6 +308,10 @@ public sealed partial class MainWindow : Window, IDisposable
                         Text("RegimeStatus", stopping);
                         break;
 
+                    case HeavyRun.Compare:
+                        Text("CompareStatus", stopping);
+                        break;
+
                     case HeavyRun.Scan:
                         Text("ScanStatus", stopping);
                         break;
@@ -335,6 +339,7 @@ public sealed partial class MainWindow : Window, IDisposable
         WirePlots();
         WireSurface();
         WireLine();
+        WireCompare();
         WireText();
         WireStart();
         WireProject();
@@ -725,6 +730,8 @@ public sealed partial class MainWindow : Window, IDisposable
         AdoptText(_session);
         ForgetSurface();
         ForgetLine();
+        ForgetCompare();
+        Text("ResultsCostSays", string.Empty);
 
         Items("ResultsList", _results.Rows);
         Items("ResultsWarnings", _results.Warnings);
@@ -1126,6 +1133,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _resultsRun.IsEnabled = _resultsPreview.IsEnabled = _regimeInspect.IsEnabled =
             this.FindControl<Button>("ScanRun")!.IsEnabled =
+            this.FindControl<Button>("ResultsCost")!.IsEnabled = this.FindControl<Button>("CompareRun")!.IsEnabled =
             this.FindControl<Button>("ScanUse")!.IsEnabled =
             _session is not null && idle;
 
@@ -1463,6 +1471,14 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             _regimeShown = false;
             Text("RegimeStatus", _regime.Status + Dated);
+        }
+
+        // What a run costs is of the model it was worked out for, and is quick to ask again.
+        Text("ResultsCostSays", string.Empty);
+
+        if (_compare.Rows.Count > 0 && _gate.Running != HeavyRun.Compare)
+        {
+            Text("CompareStatus", _compare.Status + Dated);
         }
 
         DateSurface();

@@ -10847,3 +10847,6 @@ Two findings from Stage 1 that bear on the spec:
 
 - **The field along a line is a graph**, in the window's Line tab and from `einzel probe --out`. It reads the field the picture was drawn from, so it costs nothing and follows a drag. A line is offered
   before one is typed. Inside metal it is a gap: the interpolant there runs smoothly on through the electrode, and drawn it looks like an answer.
+
+- **The window says what a run would cost, and works a model out both ways.** `einzel estimate` and `einzel compare` were the last two of the engine's questions about a model that needed the command
+  line. A comparison can be stopped: between two ions, and at every step of the density.

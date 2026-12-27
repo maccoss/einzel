@@ -534,7 +534,7 @@ public static class ResultsCommand
     }
 
     /// <summary>A warning as it came off the wire.</summary>
-    private static ValidityWarning Warning(WarningJson warning) =>
+    internal static ValidityWarning Warning(WarningJson warning) =>
         new(warning.Code,
             warning.Message,
             Enum.TryParse<WarningSeverity>(warning.Severity, ignoreCase: true, out var severity)

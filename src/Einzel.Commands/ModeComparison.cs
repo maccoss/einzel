@@ -61,6 +61,10 @@ public sealed record ComparisonOutcome
 
     /// <summary>Warnings both runs carry, per GRD-2.</summary>
     public required IReadOnlyList<WarningJson> Warnings { get; init; }
+
+    /// <summary>The same warnings as the engine keeps them, for a view that puts them in words.</summary>
+    /// <returns>One for each of <see cref="Warnings"/>.</returns>
+    public IReadOnlyList<Core.Results.ValidityWarning> Said() => [.. Warnings.Select(ResultsCommand.Warning)];
 }
 
 /// <summary>
@@ -86,12 +90,17 @@ public static class ModeComparison
     /// <summary>Runs both modes and differences them.</summary>
     /// <param name="modelPath">Path to the model.</param>
     /// <param name="ions">How many ions the trajectory side flies.</param>
+    /// <param name="announce">Told what is being done as it is done, or null.</param>
+    /// <param name="stopping">Heard between flights and at every step of the density.</param>
     /// <returns>The comparison.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="stopping"/> was heard. Nothing is written, so nothing is left behind.</exception>
     /// <exception cref="ArgumentException"><paramref name="modelPath"/> is null or blank.</exception>
     /// <exception cref="EinzelException">The model does not validate, or declares no gas.</exception>
-    public static ComparisonOutcome Execute(string modelPath, int ions = 60)
+    public static ComparisonOutcome Execute(
+        string modelPath, int ions = 60, Action<string>? announce = null, CancellationToken stopping = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+        stopping.ThrowIfCancellationRequested();
 
         var absolute = Path.GetFullPath(modelPath);
         var text = File.ReadAllText(absolute);
@@ -214,6 +223,8 @@ public static class ModeComparison
             });
         }
 
+        announce?.Invoke("solving the field");
+
         var (field, fieldWarnings) = FieldAssembly.BuildReported(model);
 
         var pressureMbar = gas.PressureSi / 1e2;
@@ -221,10 +232,10 @@ public static class ModeComparison
         var inBand = pressureMbar >= RegimeDiagnostics.OverlapMbar
             && pressureMbar <= RegimeDiagnostics.DiffusiveMbar;
 
-        var (byTrajectory, standardError, arrived, beyond) = ByTrajectory(model, field, gas, ions);
+        var (byTrajectory, standardError, arrived, beyond) = ByTrajectory(model, field, gas, ions, announce, stopping);
 
         // Diffusion, on the same model, through the same wiring `run` uses.
-        var diffusive = DiffusionRun.Execute(model, field, fieldWarnings);
+        var diffusive = DiffusionRun.Execute(model, field, fieldWarnings, progress: new Following(announce, stopping));
         var result = diffusive.Result;
 
         double? byDiffusion = result.Arrivals.Count > 0 && result.Collected > 0.0
@@ -353,9 +364,62 @@ public static class ModeComparison
         };
     }
 
+    /// <summary>What a comparison found, in a sentence for somebody who has not met either description.</summary>
+    /// <param name="outcome">The comparison.</param>
+    /// <returns>The sentence.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="outcome"/> is null.</exception>
+    /// <remarks>
+    /// Two standard errors is where a difference is put down to the number of ions flown, and which of the
+    /// two would be right is never said: that is what the warnings beside it are about.
+    /// </remarks>
+    public static string Say(ComparisonOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        if (outcome.DifferenceUs is not { } apart)
+        {
+            return "The two cannot be compared: too few ions arrived one way or the other to have a time.";
+        }
+
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        var by = string.Create(invariant, $"{apart:G3} us apart") + (outcome.RelativeDifference is { } share ? string.Create(invariant, $" ({share * 100.0:G2}%)") : string.Empty);
+
+        return outcome.StandardErrors switch
+        {
+            null => $"The two are {by}.",
+            <= 2.0 => $"The two are {by}, which is no more than {outcome.Ions} ions can tell apart.",
+            _ => $"The two are {by}, which is more than the scatter of {outcome.Ions} ions explains.",
+        };
+    }
+
+    /// <summary>Says where the density has reached, and hears a stop at each of its steps.</summary>
+    private sealed class Following(Action<string>? announce, CancellationToken stopping) : Transport.Diffusion.IDensityProgress
+    {
+        private readonly System.Diagnostics.Stopwatch _since = System.Diagnostics.Stopwatch.StartNew();
+
+        public bool Wants(int steps, double timeSeconds)
+        {
+            stopping.ThrowIfCancellationRequested();
+
+            if (announce is not null && _since.ElapsedMilliseconds > 250)
+            {
+                _since.Restart();
+                announce(string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture, $"following the density, {timeSeconds * 1e6:F0} us in"));
+            }
+
+            return false;
+        }
+
+        public void Reached(Transport.Diffusion.DensityProgressReport report)
+        {
+        }
+    }
+
     /// <summary>Mean transit time by flying ions and colliding them.</summary>
     private static (double? Mean, double? StandardError, int Arrived, Core.Results.ValidityWarning? Beyond) ByTrajectory(
-        CompiledModel model, IElectrostaticField field, BackgroundGas gas, int ions)
+        CompiledModel model, IElectrostaticField field, BackgroundGas gas, int ions,
+        Action<string>? announce, CancellationToken stopping)
     {
         var species = IonSpecies.FromModel(model);
 
@@ -378,6 +442,9 @@ public static class ModeComparison
 
         for (var i = 0; i < cloud.Length; i++)
         {
+            stopping.ThrowIfCancellationRequested();
+            announce?.Invoke($"flying ion {i + 1} of {cloud.Length}");
+
             // Born at zero: a model with a birth window is refused before it gets here.
             var result = DeclaredFlight.Fly(
                 model, gas, species, field, settings, detector, in cloud[i], i, 0.0, null, out _);
