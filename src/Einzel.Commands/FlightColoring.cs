@@ -47,15 +47,23 @@ public static class FlightColors
     {
         ArgumentNullException.ThrowIfNull(outcome);
 
+        return Painter(outcome.Trajectories, by) is { } paint ? [.. outcome.Trajectories.Select(paint)] : null;
+    }
+
+    /// <summary>What gives a flight of a bundle its color; null for energy, which changes along a flight.</summary>
+    /// <param name="bundle">Every flight, those not drawn as well: a color is an ion's place among all of them.</param>
+    /// <param name="by">What the colors stand for.</param>
+    internal static Func<TrajectoryPath, (double R, double G, double B)>? Painter(IReadOnlyList<TrajectoryPath> bundle, FlightColoring by)
+    {
         switch (by)
         {
             case FlightColoring.Fate:
-                return [.. outcome.Trajectories.Select(path => OfEnd(path.End))];
+                return path => OfEnd(path.End);
 
             case FlightColoring.MassToCharge:
-                var ratios = Ratios(outcome);
+                var ratios = Ratios(bundle);
 
-                return [.. outcome.Trajectories.Select(path => Step(ratios, path.MassToChargeDa))];
+                return path => Step(ratios, path.MassToChargeDa);
 
             default:
                 return null;
@@ -101,20 +109,19 @@ public static class FlightColors
     /// An entry for each mass-to-charge in the picture, with the names the model gives the ions that have
     /// it; empty for the other choices, whose key is a scale or the key to the stop marks.
     /// </returns>
-    public static IReadOnlyList<ViewportPicture.StopKeyEntry> Key(ViewportOutcome? outcome, FlightColoring by)
-    {
-        if (outcome is null || by != FlightColoring.MassToCharge)
-        {
-            return [];
-        }
+    public static IReadOnlyList<ViewportPicture.StopKeyEntry> Key(ViewportOutcome? outcome, FlightColoring by) =>
+        outcome is null || by != FlightColoring.MassToCharge ? [] : RatioKey(outcome.Trajectories);
 
-        var ratios = Ratios(outcome);
+    /// <summary>What each color of a bundle colored by mass-to-charge means, lightest ion first.</summary>
+    internal static IReadOnlyList<ViewportPicture.StopKeyEntry> RatioKey(IReadOnlyList<TrajectoryPath> bundle)
+    {
+        var ratios = Ratios(bundle);
 
         return
         [
             .. ratios.Select(ratio =>
             {
-                var of = outcome.Trajectories.Where(path => path.MassToChargeDa == ratio).ToList();
+                var of = bundle.Where(path => path.MassToChargeDa == ratio).ToList();
                 var names = of.Select(path => path.Species).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
                 var (r, g, b) = Step(ratios, ratio);
 
@@ -125,8 +132,8 @@ public static class FlightColors
         ];
     }
 
-    private static List<double> Ratios(ViewportOutcome outcome) =>
-        [.. outcome.Trajectories.Select(path => path.MassToChargeDa).OfType<double>().Distinct().Order()];
+    private static List<double> Ratios(IReadOnlyList<TrajectoryPath> bundle) =>
+        [.. bundle.Select(path => path.MassToChargeDa).OfType<double>().Distinct().Order()];
 
     private static (double R, double G, double B) Step(List<double> ratios, double? ratio) =>
         ratio is { } known && ratios.Count > 1

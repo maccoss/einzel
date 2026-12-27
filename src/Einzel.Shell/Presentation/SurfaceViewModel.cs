@@ -47,6 +47,9 @@ public sealed class SurfaceViewModel
     /// <summary>Whether the model's ions are drawn running over the surface.</summary>
     public bool Ions { get; set; } = true;
 
+    /// <summary>What the ions are colored by, mass-to-charge or how they ended; null for black.</summary>
+    public FlightColoring? ColoredBy { get; set; }
+
     /// <summary>Where the surface is looked at from, once it has been turned by hand; null for <see cref="View"/>.</summary>
     public SurfaceCamera? Turned { get; private set; }
 
@@ -72,10 +75,11 @@ public sealed class SurfaceViewModel
         Turned = null;
     }
 
-    private (SurfaceCamera Camera, bool Ions)? _saved;
+    private (SurfaceCamera Camera, bool Ions, FlightColoring? ColoredBy)? _saved;
 
-    /// <summary>Whether the file last written is of the surface as it is looked at now, with its ions or without them.</summary>
-    public bool IsSaved => _saved == (Camera, Ions);
+    /// <summary>Whether the file last written is of the surface as it is looked at now, with its ions as they are or without them.</summary>
+    /// <remarks>What ions that are not on the picture are colored by does not make it another.</remarks>
+    public bool IsSaved => _saved == (Camera, Ions, Ions ? ColoredBy : null);
 
     /// <summary>Whether the view shown can be saved: there is a surface, of the model as it is, that its file is not of.</summary>
     /// <param name="held">Whether a surface is on the tab.</param>
@@ -86,7 +90,8 @@ public sealed class SurfaceViewModel
     /// <summary>Notes where the picture last written was drawn from.</summary>
     /// <param name="camera">Its angles.</param>
     /// <param name="ions">Whether the ions are on it.</param>
-    public void NoteSaved(SurfaceCamera camera, bool ions) => _saved = (camera, ions);
+    /// <param name="coloredBy">What they are colored by; null for black.</param>
+    public void NoteSaved(SurfaceCamera camera, bool ions, FlightColoring? coloredBy = null) => _saved = (camera, ions, ions ? coloredBy : null);
 
     /// <summary>What the tab says of a surface looked at from somewhere its file is not.</summary>
     public string TurnedSaid => Turned is { } turned
@@ -143,8 +148,9 @@ public sealed class SurfaceViewModel
     /// <param name="height">Its height.</param>
     /// <param name="camera">The angles, where the surface was turned by hand; null for <paramref name="view"/>.</param>
     /// <param name="ions">Whether the ions are drawn on it.</param>
+    /// <param name="coloredBy">What they are colored by; null for black.</param>
     /// <returns>The line, every number written so that it reads back to the same double.</returns>
-    public static string Command(string modelPath, SurfaceRequest request, string view, int width, int height, SurfaceCamera? camera = null, bool ions = false)
+    public static string Command(string modelPath, SurfaceRequest request, string view, int width, int height, SurfaceCamera? camera = null, bool ions = false, FlightColoring? coloredBy = null)
     {
         ArgumentNullException.ThrowIfNull(modelPath);
         ArgumentNullException.ThrowIfNull(request);
@@ -154,7 +160,7 @@ public sealed class SurfaceViewModel
             + (request.OffsetMm is { } offset ? string.Create(CultureInfo.InvariantCulture, $" --offset-mm {offset:R}") : string.Empty)
             + " --height " + (request.Height == SurfaceHeight.Energy ? "energy" : "potential")
             + (request.CycleMean ? " --cycle-mean" : string.Empty)
-            + (ions ? " --ions" : string.Empty)
+            + (ions ? " --ions" + (coloredBy is { } by ? " --color-ions " + FlightColors.Spelling(by) : string.Empty) : string.Empty)
             + string.Create(CultureInfo.InvariantCulture, $" {(camera is { } from ? "--camera " + from.Spelling : "--view " + view)} --width-px {width} --height-px {height}");
     }
 

@@ -191,6 +191,50 @@ public sealed class SurfaceTabTests(ITestOutputHelper output) : IDisposable
         Assert.DoesNotContain("--ions", session.Actions[^1].Command, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The color chosen for the ions is in the line the journal keeps, which draws the same file; and it makes the
+    /// view one to save only while the ions are on it.
+    /// </summary>
+    [Fact]
+    public async Task TheColorOfTheIonsIsInTheLine()
+    {
+        Assert.Equal(["mz", "fate"], Enumerable.Range(1, Words.SurfaceColorings.Count - 1).Select(k => FlightColors.Spelling((FlightColoring)k)));
+
+        Assert.Equal(0, Einzel.Cli.Program.Main(["init", _root]));
+
+        var model = Path.Combine(_root, "models", "lens.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", model, "--from-template", "einzel-lens"]));
+
+        var session = new ShellSession(model, new JournalAuthor("tester", AuthorKind.Human));
+        var tab = new SurfaceViewModel { ColoredBy = FlightColoring.Fate };
+        var (request, _) = tab.Request();
+
+        var (drawn, held) = await session.SurfaceAsync(request!, tab.View, 300, 186, ions: tab.Ions, coloredBy: tab.ColoredBy);
+        var first = File.ReadAllBytes(drawn.Artifact);
+
+        Assert.Contains(" --ions --color-ions fate ", session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.Equal("arrived 1", Assert.Single(StopKeyRow.RowsFor(held.Ions, tab.ColoredBy)).Text);
+        Assert.Empty(StopKeyRow.RowsFor(held.Ions, null));
+        Assert.Empty(StopKeyRow.RowsFor((SurfaceIons?)null, FlightColoring.Fate));
+
+        File.Delete(drawn.Artifact);
+        Assert.Equal(0, Einzel.Cli.Program.Main(["render", "surface", model, "--ions", "--color-ions", "fate", "--width-px", "300", "--height-px", "186"]));
+        Assert.Equal(first, File.ReadAllBytes(drawn.Artifact));
+
+        tab.NoteSaved(tab.Camera, tab.Ions, tab.ColoredBy);
+        Assert.True(tab.IsSaved);
+
+        tab.ColoredBy = FlightColoring.MassToCharge;
+        Assert.False(tab.IsSaved);
+
+        // With no ions on the picture their color makes no other picture of it.
+        tab.Ions = false;
+        tab.NoteSaved(tab.Camera, tab.Ions, tab.ColoredBy);
+        tab.ColoredBy = null;
+        Assert.True(tab.IsSaved);
+        Assert.DoesNotContain("color", SurfaceViewModel.Command("m.json", request!, "iso", 300, 186, ions: false, coloredBy: FlightColoring.Fate), StringComparison.Ordinal);
+    }
+
     /// <summary>A picture that cannot be written is refused before the plane is asked for, let alone solved.</summary>
     [Fact]
     public async Task ADestinationThatCannotBeWrittenIsRefusedFirst()

@@ -171,6 +171,13 @@ public sealed class StopKeyRow
     public static IReadOnlyList<StopKeyRow> IonRowsFor(ViewportOutcome? outcome, FlightColoring coloredBy) =>
         FlightColors.Key(outcome, coloredBy).Select(e => new StopKeyRow(e)).ToList();
 
+    /// <summary>The entries of the key to the ions over a potential surface.</summary>
+    /// <param name="ions">The ions, or null where none were flown.</param>
+    /// <param name="coloredBy">What they are colored by; null for black, which has no key.</param>
+    /// <returns>One entry for each color on the picture.</returns>
+    public static IReadOnlyList<StopKeyRow> RowsFor(SurfaceIons? ions, FlightColoring? coloredBy) =>
+        (ions?.Key(coloredBy) ?? []).Select(e => new StopKeyRow(e)).ToList();
+
     /// <summary>What the color means and how many flights have it.</summary>
     public string Text { get; }
 

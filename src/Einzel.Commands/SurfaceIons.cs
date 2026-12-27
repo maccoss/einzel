@@ -36,21 +36,43 @@ public sealed class SurfaceIons
     /// <summary>The most places the ions' own potential is read at.</summary>
     private const int MostReadings = 20_000;
 
-    private SurfaceIons(PictureLayer layer, int flown, int drawn, double? offPlaneMm, double? heightGap, IReadOnlyList<ValidityWarning> warnings)
+    /// <summary>How wide a flight is drawn, in pixels: in black, and in a color.</summary>
+    private const double LineWidthPx = 1.8;
+
+    private const double ColoredWidthPx = 2.4;
+
+    /// <summary>How wide the white under a colored flight is, in pixels.</summary>
+    private const double EdgeWidthPx = 4.4;
+
+    private readonly IReadOnlyList<TrajectoryPath> _flown;
+
+    /// <summary>The flights on the picture, and which of them each line is of.</summary>
+    private readonly IReadOnlyList<TrajectoryPath> _over;
+    private readonly IReadOnlyList<int> _flightOf;
+
+    private SurfaceIons(
+        PictureLayer layer,
+        IReadOnlyList<int> flightOf,
+        IReadOnlyList<TrajectoryPath> flown,
+        IReadOnlyList<TrajectoryPath> over,
+        double? offPlaneMm,
+        double? heightGap,
+        IReadOnlyList<ValidityWarning> warnings)
     {
         Layer = layer;
-        Flown = flown;
-        Drawn = drawn;
+        _flightOf = flightOf;
+        _flown = flown;
+        _over = over;
         OffPlaneMm = offPlaneMm;
         HeightGap = heightGap;
         Warnings = warnings;
     }
 
     /// <summary>How many ions were flown.</summary>
-    public int Flown { get; }
+    public int Flown => _flown.Count;
 
     /// <summary>How many are drawn: of at most <see cref="MostDrawn"/> taken from those flown, the ones that pass over the surface.</summary>
-    public int Drawn { get; }
+    public int Drawn => _over.Count;
 
     /// <summary>The farthest any of them is from the plane while over the surface, in millimeters; null where none is drawn.</summary>
     public double? OffPlaneMm { get; }
@@ -64,8 +86,69 @@ public sealed class SurfaceIons
     /// <summary>What qualifies the flights, and drawing them here.</summary>
     internal IReadOnlyList<ValidityWarning> Warnings { get; }
 
-    /// <summary>The lines, in the surface picture's own frame.</summary>
+    /// <summary>The lines in black, in the surface picture's own frame.</summary>
     internal PictureLayer Layer { get; }
+
+    /// <summary>The lines as they are drawn, a color over every edge.</summary>
+    /// <param name="by">What they are colored by; null for black.</param>
+    /// <remarks>
+    /// <b>A colored line has a white edge</b>, because the surface has colors of its own and they mean volts: the red
+    /// of a lost ion is nearly that of the mesh lines on a positive hill, and the darkest of the mass-to-charge
+    /// colors are lost on a conductor. With white on both sides a line is told from what it crosses, and its color
+    /// is the same everywhere: over metal it needs no paler form, as black does.
+    /// </remarks>
+    internal IReadOnlyList<PictureLayer> Layers(FlightColoring? by)
+    {
+        if (Painter(by) is not { } paint)
+        {
+            return [Layer];
+        }
+
+        var colors = _over.Select(paint).ToList();
+
+        return
+        [
+            new PictureLayer("ion-edges", [], [.. Layer.Lines.Select(l => new PictureLine(l.PointsMm, 1.0, 1.0, 1.0))], 1.0, WritesDepth: false) { LineWidthPx = EdgeWidthPx, Rank = 1 },
+            Layer with
+            {
+                Lines = [.. Layer.Lines.Select((l, k) => new PictureLine(l.PointsMm, colors[_flightOf[k]].R, colors[_flightOf[k]].G, colors[_flightOf[k]].B))],
+                LineWidthPx = ColoredWidthPx,
+                Rank = 2,
+            },
+        ];
+    }
+
+    /// <summary>What each color on the picture means, and how many of the ions flown have it.</summary>
+    /// <param name="by">What the ions are colored by; null for black.</param>
+    /// <returns>An entry for each color drawn; empty for black.</returns>
+    /// <remarks>
+    /// Counted over the ions flown and not the hundred of them drawn, which are not in proportion where a
+    /// kind is rare. A kind that never passes over what is drawn has no entry: its color is not on the picture.
+    /// </remarks>
+    public IReadOnlyList<ViewportPicture.StopKeyEntry> Key(FlightColoring? by)
+    {
+        if (Painter(by) is not { } paint)
+        {
+            return [];
+        }
+
+        var shown = _over.Select(paint).ToHashSet();
+        var key = by == FlightColoring.Fate ? ViewportPicture.EndKey(_flown) : FlightColors.RatioKey(_flown);
+
+        return [.. key.Where(entry => shown.Contains((entry.R, entry.G, entry.B)))];
+    }
+
+    /// <summary>The colors of the flights, each what it is in the viewport; null for black.</summary>
+    /// <remarks>
+    /// Not by energy: the ion's speed changes with every hill, which is what the picture shows, and one color for a
+    /// flight is an average over all of them.
+    /// </remarks>
+    private Func<TrajectoryPath, (double R, double G, double B)>? Painter(FlightColoring? by) => by switch
+    {
+        null => null,
+        FlightColoring.MassToCharge or FlightColoring.Fate => FlightColors.Painter(_flown, by.Value),
+        _ => throw new ArgumentException("ions over a surface are black, or colored by mass-to-charge or by how they ended", nameof(by)),
+    };
 
     /// <summary>Flies a model's ions and lays them on a surface.</summary>
     /// <param name="probe">The field the surface was sampled from.</param>
@@ -80,6 +163,7 @@ public sealed class SurfaceIons
         var flights = Chosen(flown);
         var ground = new Ground(surface);
         var lines = new List<PictureLine>();
+        var flightOf = new List<int>();
         var over = new List<TrajectoryPath>();
 
         foreach (var flight in flights)
@@ -90,13 +174,14 @@ public sealed class SurfaceIons
 
             if (lines.Count > before)
             {
+                flightOf.AddRange(Enumerable.Repeat(over.Count, lines.Count - before));
                 over.Add(flight);
             }
         }
 
         var drawn = over.Count;
 
-        var layer = new PictureLayer("ions", [], lines, 1.0, WritesDepth: false) { LineWidthPx = 1.8 };
+        var layer = new PictureLayer("ions", [], lines, 1.0, WritesDepth: false) { LineWidthPx = LineWidthPx };
         var (off, gap, beside, coarse) = Astray(probe, ground, over, request);
 
         if (flown.Count > flights.Count)
@@ -155,15 +240,16 @@ public sealed class SurfaceIons
                 WarningSeverity.Qualified));
         }
 
-        return new SurfaceIons(layer, flown.Count, drawn, off, gap, warnings);
+        return new SurfaceIons(layer, flightOf, flown, over, off, gap, warnings);
     }
 
-    /// <summary>The flights to draw: all of them, or <see cref="MostDrawn"/> taken evenly, with some of every species.</summary>
+    /// <summary>The flights to draw: all of them, or <see cref="MostDrawn"/> taken evenly, with some of every species and of every way its ions ended.</summary>
     /// <param name="flown">Every flight, one species after another.</param>
     /// <remarks>
     /// Evenly over all of them at once lost a species: ten ions of a trace among five thousand fall between
     /// two that are taken, and a picture without them says that they are not there. So each species has its share,
-    /// and at least one. More species than ions to draw is the one case that cannot be, and one ion of every so many is drawn.
+    /// and at least one. So has each way its ions ended: the few that were lost are what a picture of many that arrived
+    /// is looked at for. More species than ions to draw is the one case that cannot be, and one ion of every so many is drawn.
     /// </remarks>
     internal static IReadOnlyList<TrajectoryPath> Chosen(IReadOnlyList<TrajectoryPath> flown)
     {
@@ -176,28 +262,35 @@ public sealed class SurfaceIons
             Enumerable.Range(0, take).Select(k => from[(int)((long)k * from.Count / take)]);
 
         var species = flown.GroupBy(f => f.Species).Select(g => g.ToList()).ToList();
+        var kinds = flown.GroupBy(f => (f.Species, f.End)).Select(g => g.ToList()).ToList();
 
         if (species.Count > MostDrawn)
         {
             return [.. Evenly(species, MostDrawn).Select(s => s[0])];
         }
 
-        var shares = species.Select(s => Math.Max(1, (int)((long)s.Count * MostDrawn / flown.Count))).ToArray();
+        // Too many for one of each: every species before every way its ions ended.
+        if (kinds.Count > MostDrawn)
+        {
+            kinds = species;
+        }
+
+        var shares = kinds.Select(s => Math.Max(1, (int)((long)s.Count * MostDrawn / flown.Count))).ToArray();
 
         // What rounding left over goes to whichever is farthest short of its share, and what the ones of the
-        // rare species took comes from whichever is farthest over it.
-        double Short(int i) => ((double)species[i].Count * MostDrawn / flown.Count) - shares[i];
+        // rare kinds took comes from whichever is farthest over it.
+        double Short(int i) => ((double)kinds[i].Count * MostDrawn / flown.Count) - shares[i];
 
         for (var left = MostDrawn - shares.Sum(); left != 0; left -= Math.Sign(left))
         {
             var most = left > 0
-                ? Enumerable.Range(0, shares.Length).Where(i => shares[i] < species[i].Count).MaxBy(Short)
+                ? Enumerable.Range(0, shares.Length).Where(i => shares[i] < kinds[i].Count).MaxBy(Short)
                 : Enumerable.Range(0, shares.Length).Where(i => shares[i] > 1).MinBy(Short);
 
             shares[most] += Math.Sign(left);
         }
 
-        return [.. species.SelectMany((s, i) => Evenly(s, shares[i]))];
+        return [.. kinds.SelectMany((s, i) => Evenly(s, shares[i]))];
     }
 
     /// <summary>
