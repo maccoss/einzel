@@ -1255,15 +1255,15 @@ public sealed class ShellSession
     /// <summary>Reads the model's declared timeline.</summary>
     /// <returns>The phases, with what each holds.</returns>
     /// <remarks>
-    /// Recorded as <c>einzel validate</c>, because validating is what compiles and checks
-    /// the timeline - the phases shown here are the compiled ones, and a malformed stage is
-    /// a validation error rather than something this view discovers.
+    /// Recorded as <c>einzel phase list</c>. What each electrode comes to in a phase is worked out
+    /// from the compiled model, so a malformed phase is a validation error rather than something this
+    /// view discovers.
     /// </remarks>
     public SequenceOutcome Sequence()
     {
         Journal.Reconcile();
 
-        Record($"einzel validate {Quoted(Journal.ModelPath)}", entry: null);
+        Record($"einzel phase list {Quoted(Journal.ModelPath)}", entry: null);
 
         return SequenceCommand.Execute(Journal.ModelPath);
     }

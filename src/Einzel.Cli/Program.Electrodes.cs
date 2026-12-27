@@ -250,15 +250,23 @@ public static partial class Program
         return Refuse(options, flag, $"--{flag} takes x,y or x,y,z in millimeters, and '{text}' is not that");
     }
 
-    /// <summary>Writes the model an edit made, unless it was refused or only asked about, and reports it.</summary>
     private static int Finish(CommandLine options, (string Text, ElectrodeEditOutcome Outcome) edit)
     {
-        var (text, outcome) = edit;
+        var outcome = edit.Outcome;
+
+        return Written(options, edit.Text, outcome, outcome.ModelPath, outcome.Applied, outcome.Changed, outcome.Notes, outcome.Errors);
+    }
+
+    /// <summary>Writes the model an edit made, unless it was refused or only asked about, and reports it.</summary>
+    private static int Written<T>(
+        CommandLine options, string text, T outcome, string path, bool applied,
+        IReadOnlyList<string> changed, IReadOnlyList<string> notes, IReadOnlyList<EinzelError> errors)
+    {
         var dry = options.Has("dry-run");
 
-        if (outcome.Applied && !dry)
+        if (applied && !dry)
         {
-            ArtifactFiles.WriteAll([(null, outcome.ModelPath, new System.Text.UTF8Encoding(false).GetBytes(text))]);
+            ArtifactFiles.WriteAll([(null, path, new System.Text.UTF8Encoding(false).GetBytes(text))]);
         }
 
         if (options.Has("json"))
@@ -267,27 +275,27 @@ public static partial class Program
         }
         else
         {
-            foreach (var line in outcome.Changed)
+            foreach (var line in changed)
             {
                 Console.Out.WriteLine($"  {line}");
             }
         }
 
-        foreach (var note in outcome.Notes)
+        foreach (var note in notes)
         {
             Console.Error.WriteLine($"note: {note}");
         }
 
-        foreach (var error in outcome.Errors)
+        foreach (var error in errors)
         {
             Console.Error.WriteLine(error.ToString());
         }
 
         Console.Error.WriteLine(
-            !outcome.Applied ? $"not done, and {outcome.ModelPath} is as it was: the model would not validate"
-            : dry ? $"would write {outcome.ModelPath} - nothing was written"
-            : $"wrote {outcome.ModelPath}");
+            !applied ? $"not done, and {path} is as it was: the model would not validate"
+            : dry ? $"would write {path} - nothing was written"
+            : $"wrote {path}");
 
-        return (int)(outcome.Errors.Count == 0 ? ExitCode.Success : ExitCode.ValidationFailure);
+        return (int)(errors.Count == 0 ? ExitCode.Success : ExitCode.ValidationFailure);
     }
 }

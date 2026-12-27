@@ -333,6 +333,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _resultsPreview.Click += (_, _) => _ = ResultsAsync(preview: true);
         _regimeInspect.Click += (_, _) => _ = RegimeAsync();
         this.FindControl<Button>("SequenceRead")!.Click += (_, _) => Read("Sequence");
+        WireSequence();
         this.FindControl<Button>("ProjectRead")!.Click += (_, _) => Read("Project");
         this.FindControl<Button>("ExtensionsRead")!.Click += (_, _) => Read("Extensions");
 
@@ -1142,6 +1143,8 @@ public sealed partial class MainWindow : Window, IDisposable
         _openModel.IsEnabled = _newModel.IsEnabled = idle;
 
         _parameters.IsEnabled = idle;
+        this.FindControl<ItemsControl>("PhaseList")!.IsEnabled = idle;
+        this.FindControl<Button>("SequenceAdd")!.IsEnabled = idle && _session is not null;
         this.FindControl<StackPanel>("ElectrodeMoving")!.IsEnabled = this.FindControl<StackPanel>("ElectrodeSetting")!.IsEnabled = this.FindControl<Border>("AddCard")!.IsEnabled = idle;
         this.FindControl<ToggleButton>("AddElectrode")!.IsEnabled = idle && _session is not null;
         _undo.IsEnabled = idle && _tree?.CanUndo == true;

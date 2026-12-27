@@ -215,7 +215,7 @@ public sealed record VerbFlags(
 
     /// <summary>The verbs that have sub-verbs.</summary>
     public static readonly IReadOnlySet<string> Families =
-        new HashSet<string>(StringComparer.Ordinal) { "render", "ext", "agents", "electrode" };
+        new HashSet<string>(StringComparer.Ordinal) { "render", "ext", "agents", "electrode", "phase" };
 
     /// <summary>
     /// Every verb's flags, keyed by the verb - or, where it has sub-verbs that read different
@@ -244,6 +244,10 @@ public sealed record VerbFlags(
         ["electrode resize"] = Of(["dry-run"], ["element", "face", "grow-mm", "name"], 2, required: 2),
         ["electrode set"] = Of(["dry-run"], ["drive", "element", "name", "rf-volts", "volts"], 2, required: 2),
         ["electrode remove"] = Of(["dry-run"], ["element", "name"], 2, required: 2),
+        ["phase list"] = Of([], [], 2, required: 2),
+        ["phase add"] = Of(["dry-run"], ["after", "before", "duration-us", "hold", "mode", "name", "ramp"], 2, required: 2) with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "hold", "ramp" } },
+        ["phase set"] = Of(["dry-run"], ["duration-us", "hold", "mode", "phase", "ramp", "rename"], 2, required: 2) with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "hold", "ramp" } },
+        ["phase remove"] = Of(["dry-run"], ["phase"], 2, required: 2),
         ["project"] = Of([], ["project"], 1),
         ["estimate"] = Of(["no-calibrate"], ["threshold", "snapshots", "project"], 1, required: 1),
         ["solve"] = Of([], [], 1, required: 1),

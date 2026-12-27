@@ -137,6 +137,10 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]` | Another like it, that far away |
 | `einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v>` | A new one, with `--size-mm` or `--radius-mm` |
 | `einzel electrode remove <model.json> --name <name>` | Take one out, with the settings nothing else uses |
+| `einzel phase list <model.json>` | The phases the model is operated through, what each sets and ramps, and what a phase of it can change |
+| `einzel phase add <model.json> --duration-us <t> [--name <name>] [--after <phase>]` | A new one, starting as the one before it ends (see "Editing the phases") |
+| `einzel phase set <model.json> --phase <phase>` | Change one: `--duration-us`, `--rename`, `--hold`, `--ramp`, `--mode` |
+| `einzel phase remove <model.json> --phase <phase>` | Take one out |
 | `einzel project [dir]` | What the project holds (models, studies, figures, tests, extensions) and the state of each model (see below) |
 | `einzel estimate <model.json\|study.json>` | What a run or a whole study will cost, before starting it (GRD-8) |
 | `einzel solve <model.json>` | Solve the fields only, and report how they went |
@@ -210,6 +214,27 @@ drives it, because the command line never touches the network. All six render ve
 flag.** RND-7 makes the time mapping non-optional, so the interface is arranged such
 that there is no command line producing an animation without one. `--fps` is offered,
 because a frame rate is a property of the playback device rather than of the physics.
+
+### Editing the phases
+
+An instrument may be operated in steps, each with its own voltages: a `sequence` in the model (`docs/model-format.md`). `einzel phase` edits it.
+
+```
+einzel phase add trap.json --name fill --duration-us 5000 --hold gatePotential=0
+einzel phase add trap.json --name trap --duration-us 300 --hold gatePotential=30
+einzel phase add trap.json --name scan --duration-us 8000 --ramp exitPotential=0
+einzel phase set trap.json --phase trap --duration-us 450
+```
+
+- **`--hold name=value`** is what a parameter is as the phase starts, and **`--ramp name=value`** what it has reached at its end, in the
+  parameter's own unit. Both repeat, and `none` as the value takes one out.
+- **A phase added starts as the one before it ends.** It copies what that one sets, with its ramps at their ends, and its `--mode`. The format gives
+  a parameter a phase does not name its value outside the sequence, so an empty phase after a ramp would jump back to where the ramp began.
+  `--after` and `--before` put it anywhere else than last.
+- **A phase is named by its name, or by its number from 1.**
+- **`--mode`** is how its ions are followed: `trajectory`, `diffusion`, or `model` for the model's own way.
+- **`einzel phase list` ends with what a phase can change**: the free parameters that say what an electrode holds and nothing about where metal,
+  the ions or the gas are. A change that would leave a valid model invalid is refused, with the reason, and the file is as it was.
 
 ### Moving and adding electrodes
 

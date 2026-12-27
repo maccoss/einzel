@@ -196,6 +196,7 @@ public static partial class Program
             "validate" => Validate(options),
             "outline" => Outline(options),
             "electrode" => Electrode(args, options),
+            "phase" => Phase(args, options),
             "project" => Project(options),
             "estimate" => Estimate(options),
             "solve" => Solve(options),
@@ -902,6 +903,11 @@ public static partial class Program
           electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]
                 --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]
           electrode remove <model.json> --name <name>
+          phase list <model.json>       the phases the instrument is operated through
+          phase add <model.json> --duration-us <t> [--name <name>] [--after <phase> | --before <phase>]
+          phase set <model.json> --phase <phase> [--duration-us <t>] [--rename <name>]
+                [--hold <parameter>=<value>] [--ramp <parameter>=<value>] [--mode model|trajectory|diffusion]
+          phase remove <model.json> --phase <phase>
           estimate <model.json>         what a run will cost, without running it
           solve <model.json>            solve the fields only, and report how they went
           probe <model.json>            the potential and field at a point, or along a line
