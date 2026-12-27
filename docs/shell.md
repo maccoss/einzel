@@ -764,9 +764,8 @@ six times — a quadrupole's rods hold zero volts of DC and all of their potenti
 so an editor showing the DC alone would present a mass filter as a grounded box that never
 changes.
 
-**It shows rather than edits.** A sequence is a block in the model document, so editing one
-is editing the document and goes through the same journal every other change does; what is
-missing is the input surface, not the path underneath it.
+**It edits, through the journal every other change goes through** (["The phases are edited in the
+Sequence tab"](#the-phases-are-edited-in-the-sequence-tab)). Until 2026-12-27 it only showed.
 
 ## The project view
 

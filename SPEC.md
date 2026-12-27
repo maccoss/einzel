@@ -4426,9 +4426,8 @@ the UI and render threads.
     said three for a while after it stopped being true. The window opens on a model, and
     what remains divides into three kinds rather than one:
 
-    - **Presentation over something that already works** — the sequence editor shows a
-      timeline and does not edit it. It has the path underneath it; what is missing
-      is the input surface. The figure composer is the same shape and can be built last,
+    - **Presentation over something that already works** — ~~the sequence editor shows a
+      timeline and does not edit it~~ (it does, since 2026-12-27). The figure composer is the same shape and can be built last,
       since `RenderSpec` is already text the CLI executes.
     - ~~**A view with a requirement behind it.**~~ **Built, and LIC-2 is met.** The
       extension manager was the only remaining view that retired a tagged requirement
