@@ -365,7 +365,8 @@ public static class FieldAssembly
     /// </para>
     /// <para>
     /// One model's at a time, the last asked for. A model is the same one if it differs in nothing but its
-    /// ions, which the field does not see: a figure that flies a changed cloud asks for a copy.
+    /// ions, how carefully they are flown and the grid a density is stepped on, none of which the field
+    /// sees: a figure that flies a changed cloud asks for a copy.
     /// </para>
     /// </remarks>
     public static IDisposable ShareWithin()
@@ -425,7 +426,13 @@ public static class FieldAssembly
         lock (shared)
         {
             if (shared.Model is not { } held
-                || (model with { Cloud = held.Cloud, SpaceChargeMode = held.SpaceChargeMode }) != held)
+                || (model with
+                {
+                    Cloud = held.Cloud,
+                    SpaceChargeMode = held.SpaceChargeMode,
+                    DensityGrid = held.DensityGrid,
+                    RelativeTolerance = held.RelativeTolerance,
+                }) != held)
             {
                 (shared.Model, shared.Built) = (null, default);
                 (shared.Built, shared.Model) = (Assemble(model), model);

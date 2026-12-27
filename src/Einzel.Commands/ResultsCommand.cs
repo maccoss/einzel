@@ -228,10 +228,10 @@ public static class ResultsCommand
             ? FromPreview(absolute)
             : FromRun(absolute, text, timestampUtc ?? DateTimeOffset.UtcNow, progress, stopping);
 
-        var cloud = ModelValidator.Validate(
+        var ran = ModelValidator.Validate(
             Io.ModelJson.Parse(text),
             null,
-            Path.GetDirectoryName(absolute)).Model?.Cloud.IsCloud ?? false;
+            Path.GetDirectoryName(absolute)).Model;
 
         var classes = new List<FigureClass>();
 
@@ -249,31 +249,24 @@ public static class ResultsCommand
         }
 
         return new ResultsOutcome(
-            absolute, classes, preview, [.. warnings, .. Unenveloped(classes, cloud)]);
+            absolute, classes, preview, [.. warnings, .. Unenveloped(
+                classes, ran?.Cloud.IsCloud ?? false, ran is not null && FiguresOfMerit.StepsADensity(ran), preview)]);
     }
 
     /// <summary>
-    /// The figures this build can only report as a bare number, named (GRD-1, GRD-2).
+    /// The figures this run did not produce, named, and why (GRD-1, GRD-2).
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>A gap this view exists to expose rather than to work around.</b> GRD-1 says every
-    /// quantitative result carries value, unit, uncertainty, evidence and warnings, and
-    /// that the API offers no way to obtain the scalar alone. <c>FiguresOfMerit.Evaluator</c>
-    /// is a deliberate, argued exception - ranking needs an ordering and an envelope has
-    /// none - but the consequence is that most figures exist <em>only</em> in the excepted
-    /// form: there is no way to ask this build for a turn-around time with an uncertainty
-    /// on it.
-    /// </para>
-    /// <para>
-    /// So the view reports them as absent and says why, and the reason is a property of the
-    /// platform rather than of the model. Reporting them as bare numbers instead would put
-    /// unqualified values in the one view whose entire purpose is showing the envelope,
-    /// which is the failure GRD-1 is written against.
+    /// Each is a figure of something else: a trap's of a beam, a flight's of a density, a
+    /// cloud's of one ion. Every figure but the energy drift, which is a check on the
+    /// integrator and has nothing to be uncertain of, has an envelope where the model gives
+    /// it a value; until it had, a list of what a run produced left out the focus of a lens and
+    /// how fast a trapped ion oscillates because the engine could only rank by them.
     /// </para>
     /// </remarks>
     private static IReadOnlyList<ValidityWarning> Unenveloped(
-        IReadOnlyList<FigureClass> classes, bool hasCloud)
+        IReadOnlyList<FigureClass> classes, bool hasCloud, bool stepsADensity, bool preview)
     {
         var missing = classes
             .SelectMany(c => c.Figures)
@@ -286,12 +279,15 @@ public static class ResultsCommand
             : [new ValidityWarning(
                 "results.no-envelope",
                 $"{missing.Count} of {classes.Sum(c => c.Figures.Count)} figures are not "
-                + "reported here, because there is no uncertainty to report with them - this "
-                + "model does not produce them, or they are worked out only as single numbers "
-                + "for a scan or an optimization to compare: "
+                + "reported here, because this run did not produce them with an uncertainty: "
+                + (preview
+                    ? "a preview reports the flight time alone: "
+                    : stepsADensity
+                    ? "it stepped a density, and most of them are of flown ions: "
+                    : "each is of another kind of model, or of ions that did something else: ")
                 + string.Join(", ", missing),
                 WarningSeverity.Provenance),
-                .. hasCloud
+                .. hasCloud || stepsADensity
                     ? Array.Empty<ValidityWarning>()
                     : [new ValidityWarning(
                         "results.no-cloud",
@@ -493,6 +489,22 @@ public static class ResultsCommand
 
         // Eight of them build the field, and it is one field.
         using var once = Fields.FieldAssembly.ShareWithin();
+        using var flown = FiguresOfMerit.ShareFlightsWithin();
+
+        // A run that stepped a density is what its figures are read off, so they are read off
+        // this one, and nothing is flown through a gas the run did not fly an ion in.
+        if (FiguresOfMerit.StepsADensity(model))
+        {
+            if (FiguresOfMerit.StepsOnlyADensity(model) && run.Density is { } density)
+            {
+                foreach (var (name, measured) in FiguresOfMerit.MeasureDensity(model, density, telling?.Announce))
+                {
+                    figures[name] = MeasuredJson.From(measured, FiguresOfMerit.Describe(name).Unit);
+                }
+            }
+
+            all = [];
+        }
 
         for (var i = 0; i < all.Count; i++)
         {
@@ -511,7 +523,7 @@ public static class ResultsCommand
         // The run's own flight time, which comes from a convergence study over three
         // integrator tolerances rather than from a resampled cloud - a different kind of
         // evidence, and the one the registry cannot produce.
-        if (run.Diffusion is null)
+        if (run.HasFlightTime)
         {
             figures["flightTime"] = run.FlightTime;
         }

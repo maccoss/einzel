@@ -10931,3 +10931,21 @@ Two findings from Stage 1 that bear on the spec:
   **One file a figure.** A test written by hand may hold several expectations and comments, so none is ever rewritten; one of the name that is something else is left and said to be there.
 
   The first look at it in the window had "tested: should be 9 us" in green beside 8.39 us. The words were true and the color was not, and no test asked about the color.
+
+- **Results gives what each kind of model is run for.** It left out where a lens focuses, whether a trap holds, how fast its ions oscillate and what a packet occupies, because `FiguresOfMerit.Measure` had an envelope for eight
+  of the 24 figures and the run for the flight time. All but the energy drift have one now.
+
+  **A density was reported by ions it never flew.** `Measure` flew the model's ion whatever the mode was, so a drift tube at 1 mbar listed c1, c2, c3, an energy plateau and a turn-around time, with no warning (TRN-2), and
+  said nothing of its transit time. The three figures it has are read off the run, and the evaluator refuses the others by name, so a study cannot rank by one either. Transmission on such a model had been counted from
+  flown ions as well; it is what the detector collected.
+
+  | | Interval | Against |
+  | --- | --- | --- |
+  | The lens's focus, 71.026 mm | 0.071 mm | 71.031 mm on a mesh twice as fine |
+  | The held trap's secular pair, 119.0 and 59.2 kHz | 5.0 kHz | 2 to 1, as the two curvatures make it |
+  | The drift tube's transit, 212.93 us | 1.82 us | its own run on half the grid |
+
+  **Asking every figure of every model found a crash.** An ion on the axis has no motion across it, and the spectrum of nothing raised an `ArgumentException`, which is reported as a defect in the engine.
+  It has no frequency there, and says that.
+
+  One flight of the cloud serves every figure of a list. Four figures of a thermal packet had been four flights of the same ions from the same seed.

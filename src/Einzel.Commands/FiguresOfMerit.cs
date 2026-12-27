@@ -155,7 +155,7 @@ public sealed record FigureOfMeritInfo(
 /// difference across energy and shares one stream across its offsets.
 /// </para>
 /// </remarks>
-public static class FiguresOfMerit
+public static partial class FiguresOfMerit
 {
     /// <summary>
     /// The name an ion's loss-ledger entry carries when it was still flying, having struck
@@ -205,7 +205,7 @@ public static class FiguresOfMerit
         new("flightTime", "us", "Arrival time at the detector, from a convergence study over three integrator tolerances.", false, AccuracyClass.Trajectory, FlightBasis.ConvergenceLadder, ForAValue: true),
         new("energyDrift", "1", "Largest relative departure of total energy over the flight. The ACC-4 budget is 1e-6; this is a diagnostic, not a design target.", false, AccuracyClass.None, FlightBasis.ConvergenceLadder),
         new("resolvingPower", "1", "Arrival-time resolving power across the energy spread, model-free at half maximum.", true, AccuracyClass.Trajectory, FlightBasis.Ensemble),
-        new("transmission", "1", "Fraction of launched ions that reach the detector.", true, AccuracyClass.Statistical, FlightBasis.Ensemble),
+        new("transmission", "1", "Fraction of launched ions that reach the detector: counted where ions are flown, and what the detector collected where the run steps a density.", true, AccuracyClass.Statistical, FlightBasis.Ensemble),
         new("arrivalSpread", "ns", "Full width at half maximum of the arrival-time peak, from the source cloud.", false, AccuracyClass.Trajectory, FlightBasis.Ensemble),
         new("turnAroundTime", "ns", "The part of the arrival spread imposed before the ion leaves, by the thermal velocity of the source. What limits a pulsed extraction.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
         new("emittance", "um", "Geometric emittance of the arriving packet in its wider transverse plane. A micrometer is a millimeter-milliradian, so the number reads in the conventional unit. Smaller passes through a smaller aperture.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
@@ -304,7 +304,7 @@ public static class FiguresOfMerit
     /// <param name="energySpread">Fractional energy spread for the ensemble figures.</param>
     /// <param name="ions">How many ions the ensemble figures launch.</param>
     /// <param name="report">Where the warnings the evaluation earns are sent, or null.</param>
-    /// <returns>The figure with its interval, or null where this build has no envelope for it.</returns>
+    /// <returns>The figure with its interval, or null where the model gives it none.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
     /// <exception cref="EinzelException">No figure of merit by that name.</exception>
     /// <remarks>
@@ -327,9 +327,11 @@ public static class FiguresOfMerit
     /// </para>
     /// <para>
     /// <b>Null where there is no envelope, never a bare number dressed as one.</b> A figure
-    /// this build can only rank by comes back absent, and the caller says so - which is the
+    /// that is not of this model comes back absent, and the caller says so - which is the
     /// whole point, since printing an unqualified value would be the failure GRD-1 exists to
-    /// prevent.
+    /// prevent. The energy drift is absent always: it is a check on the integrator, and has
+    /// nothing to be uncertain of. What a density did is <see cref="MeasureDensity"/>'s, read
+    /// off the run that stepped it.
     /// </para>
     /// </remarks>
     public static Core.Results.Measured? Measure(
@@ -343,6 +345,14 @@ public static class FiguresOfMerit
 
         _ = Describe(name);
         OneIon(model);
+
+        // A run that steps a density flies nothing, so there is no ion for these to be of; what
+        // the density itself gives is MeasureDensity's, read off the run. Where only a part of a
+        // sequence steps one, what an ion would do flown through all of it is no part of the run.
+        if (StepsADensity(model))
+        {
+            return null;
+        }
 
         // GRD-2 on the envelope itself, not only on the caller's sink. A measured figure is a
         // GRD-1 envelope with room for its warnings, so what its own flight earned - a cloud the
@@ -374,7 +384,8 @@ public static class FiguresOfMerit
         // results view, which builds its figures through this method - so the same
         // resolving power carried the note on one surface and not on the other, beside a
         // flight time whose interval does include the mesh.
-        return MeshUncertainty.CloudNote(model) is { } unmeshed
+        return measured.Evidence is not Core.Results.Evidence.Convergence { MeshResidualSi: not null }
+            && MeshUncertainty.CloudNote(model) is { } unmeshed
             ? measured.WithWarning(unmeshed)
             : measured;
     }
@@ -415,6 +426,27 @@ public static class FiguresOfMerit
             "transmission" => Fraction(
                 model, energySpread, ions, report,
                 peak => (peak.Arrived, peak.Launched), "1"),
+
+            "confined" => ConfinedMeasured(model, report),
+            "emittance" => OverPacket(
+                model, report, flight => flight.AtPlane,
+                ions => ions.Count >= 3 ? Emittance.FromPacket(ions).Wider.GeometricM : null, "m"),
+            "normalizedEmittance" => OverPacket(
+                model, report, flight => flight.AtPlane,
+                ions => ions.Count >= 3 ? Emittance.FromPacket(ions).Wider.NormalizedM : null, "m"),
+            "meanKineticEnergy" => OverPacket(
+                model, report, flight => flight.Remaining, MeanEnergy(IonSpecies.FromModel(model)), "J"),
+
+            "axisCrossing" => AxisCrossingMeasured(model, report),
+
+            // A driven field's strongest line is its own drive, which is not a finding, so its
+            // motion is read below the drive; a static field has no drive to read below.
+            "secularFrequencyX" => IsDriven(model, report) ? Frequency(SecularLine(model, 0, report)) : null,
+            "secularFrequencyY" => IsDriven(model, report) ? Frequency(SecularLine(model, 1, report)) : null,
+            "secularFrequencyZ" => IsDriven(model, report) ? Frequency(SecularLine(model, 2, report)) : null,
+            "oscillationFrequencyX" => IsDriven(model, report) ? null : Frequency(OscillationLine(model, 0, report)),
+            "oscillationFrequencyY" => IsDriven(model, report) ? null : Frequency(OscillationLine(model, 1, report)),
+            "oscillationFrequencyZ" => IsDriven(model, report) ? null : Frequency(OscillationLine(model, 2, report)),
 
             _ => null,
         };
@@ -583,7 +615,9 @@ public static class FiguresOfMerit
             "resolvingPower" => model => Ensemble(model, energySpread, ions, report) is { Arrived: >= 3 } peak
                 ? Magnitude(peak.ResolvingPower(), report)
                 : null,
-            "transmission" => model => Transmitted(model, energySpread, ions, report),
+            "transmission" => model => StepsOnlyADensity(model)
+                ? Collected(model, report)
+                : Transmitted(model, energySpread, ions, report),
             "arrivalSpread" => model => Ensemble(model, energySpread, ions, report) is { Arrived: >= 3 } peak
                 ? peak.GaussianEquivalentFwhmSeconds
                 : null,
@@ -618,6 +652,7 @@ public static class FiguresOfMerit
         return model =>
         {
             OneIon(model);
+            FliesAnIon(info.Name, model);
             return evaluate(model);
         };
     }
@@ -1064,7 +1099,7 @@ public static class FiguresOfMerit
     /// <exception cref="ArgumentException">Fewer than two ions arrived.</exception>
     public static ArrivalTimePeak? FromCloud(
         CompiledModel model, Action<Core.Results.ValidityWarning>? report = null) =>
-        FlyCloud(model, report).Peak;
+        SharedCloud(model, report).Peak;
 
     /// <summary>
     /// Flies the cloud a model declares, keeping both when the ions arrived and
@@ -1857,9 +1892,11 @@ public static class FiguresOfMerit
     /// The density the run ended with, where the run has one to give; null on the sequenced
     /// path, whose outcome does not carry it.
     /// </param>
-    private sealed record DiffusiveArrivals(
+    /// <param name="Launched">The ions the run began with and any a beam added.</param>
+    internal sealed record DiffusiveArrivals(
         IReadOnlyList<(double TimeSeconds, double Ions)> Arrivals,
         double Collected,
+        double Launched,
         Transport.Diffusion.DensityField? Final);
 
     /// <summary>The ion-weighted mean arrival of a diffusive run, in seconds.</summary>
@@ -1943,6 +1980,13 @@ public static class FiguresOfMerit
     private static DiffusiveArrivals DiffusiveRun(
         CompiledModel model, Action<Core.Results.ValidityWarning>? report)
     {
+        // A run already made, handed over so that reading a figure off it does not make another.
+        // What it earned is on the run, which is where whoever handed it over reports it.
+        if (Given.Value is { } given && ReferenceEquals(given.Model, model))
+        {
+            return given.Run;
+        }
+
         // Neither path below knows about `species`, and neither fails when handed one:
         // they would run the FIRST population's mass against a mobility derived from the
         // gas cross section and report a number about an ion the document never declared.
@@ -1975,17 +2019,26 @@ public static class FiguresOfMerit
             Forward(fieldWarnings, report);
             Forward(sequenced.Warnings, report);
 
-            return new DiffusiveArrivals(
-                sequenced.Arrivals, sequenced.Arrivals.Sum(a => a.Ions), null);
+            return Of(sequenced);
         }
 
         var plain = DiffusionRun.Execute(model, field, fieldWarnings);
 
         Forward(plain.Warnings, report);
 
-        return new DiffusiveArrivals(
-            plain.Result.Arrivals, plain.Result.Collected, plain.Result.Density);
+        return Of(plain);
     }
+
+    /// <summary>What a run of one density hands the figures.</summary>
+    internal static DiffusiveArrivals Of(DiffusiveOutcome run) => new(
+        run.Result.Arrivals, run.Result.Collected, run.Launched, run.Result.Density);
+
+    /// <summary>What a sequenced run hands them, whose launched ions are those it can account for at its end.</summary>
+    internal static DiffusiveArrivals Of(SequencedOutcome run) => new(
+        run.Arrivals,
+        run.Arrivals.Sum(a => a.Ions),
+        run.Arrived + run.Losses.Sum(loss => loss.Ions) + run.Phases[^1].Population,
+        null);
 
     /// <summary>
     /// The mobility resolving power of an elution scan: how far apart two mobilities must
@@ -2431,7 +2484,12 @@ public static class FiguresOfMerit
     /// </para>
     /// </remarks>
     private static double? Oscillation(
-        CompiledModel model, int axis, Action<Core.Results.ValidityWarning>? report = null)
+        CompiledModel model, int axis, Action<Core.Results.ValidityWarning>? report = null) =>
+        OscillationLine(model, axis, report) is { } line ? Magnitude(line, report) : null;
+
+    /// <summary>The same line as the spectrum gives it: with the width the record locates it to.</summary>
+    private static Core.Results.Measured? OscillationLine(
+        CompiledModel model, int axis, Action<Core.Results.ValidityWarning>? report)
     {
         var (launch, species, field, settings, detector, collisions) = Setup(model, report: report);
 
@@ -2442,7 +2500,7 @@ public static class FiguresOfMerit
 
         var recorder = new TrajectoryRecorder(interval, capacity: 16384);
 
-        FlyReported(launch, species, field, settings, detector, recorder, collisions, 0, report);
+        recorder = Recorded(model, recorder, launch, species, field, settings, detector, collisions, report);
 
         if (recorder.Samples.Count < 8)
         {
@@ -2472,27 +2530,23 @@ public static class FiguresOfMerit
             var spectrum = Analysis.SecularSpectrum.From(
                 recorder.Samples, axis, lowest, highest, 4000);
 
-            var peak = spectrum.Peak();
-
-            if (peak is null)
-            {
-                return null;
-            }
-
-            Forward(peak.Warnings, report);
-
-            var (value, _, _, _) = peak;
-
-            return value.SiValue;
+            return spectrum.Peak();
         }
-        catch (EinzelException)
+        catch (Exception refusal) when (refusal is EinzelException or ArgumentException)
         {
+            // Among them an axis the ion never moved along, which has no spectrum. That used to
+            // reach the caller as a defect in the engine: every beam on its axis has two.
             return null;
         }
     }
 
     private static double? Secular(
-        CompiledModel model, int axis, Action<Core.Results.ValidityWarning>? report = null)
+        CompiledModel model, int axis, Action<Core.Results.ValidityWarning>? report = null) =>
+        SecularLine(model, axis, report) is { } line ? Magnitude(line, report) : null;
+
+    /// <summary>The same line as the spectrum gives it: with the width the record locates it to.</summary>
+    private static Core.Results.Measured? SecularLine(
+        CompiledModel model, int axis, Action<Core.Results.ValidityWarning>? report)
     {
         var (launch, species, field, settings, detector, collisions) = Setup(model, report: report);
 
@@ -2518,7 +2572,7 @@ public static class FiguresOfMerit
         // back from Setup and was dropped on the floor, so the secular line of a trap in a
         // buffer gas was the line of the same trap in vacuum. Found by enumerating the
         // consumers that fly an ion, not by a failing test.
-        FlyReported(launch, species, field, settings, detector, recorder, collisions, 0, report);
+        recorder = Recorded(model, recorder, launch, species, field, settings, detector, collisions, report);
 
         if (recorder.Samples.Count < 4)
         {
@@ -2530,18 +2584,7 @@ public static class FiguresOfMerit
             var spectrum = Analysis.SecularSpectrum.From(
                 recorder.Samples, axis, 0.02 / period, 0.90 / period, 4000);
 
-            var peak = spectrum.Peak();
-
-            if (peak is null)
-            {
-                return null;
-            }
-
-            Forward(peak.Warnings, report);
-
-            var (value, _, _, _) = peak;
-
-            return value.SiValue;
+            return spectrum.Peak();
         }
         catch (ArgumentException)
         {
@@ -2738,19 +2781,23 @@ public static class FiguresOfMerit
     {
         var species = IonSpecies.FromModel(model);
 
-        var flight = FlyCloud(model, report);
+        return MeanEnergy(species)(FlyCloud(model, report).Remaining);
+    }
 
+    /// <summary>The mean kinetic energy of some ions, in joules.</summary>
+    private static Func<IReadOnlyList<PhaseState>, double?> MeanEnergy(IonSpecies species) => ions =>
+    {
         var total = 0.0;
 
-        foreach (var state in flight.Remaining)
+        foreach (var state in ions)
         {
             total += 0.5 * species.MassSi * state.Velocity.LengthSquared;
         }
 
         // Nobody survived to have a temperature. Absent rather than zero: zero is a
         // real answer and a reader cannot tell the two apart if both print as zero.
-        return flight.Remaining.Count == 0 ? null : total / flight.Remaining.Count;
-    }
+        return ions.Count == 0 ? null : total / ions.Count;
+    };
 
     private static double? Confined(
         CompiledModel model,
