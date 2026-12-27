@@ -182,7 +182,7 @@ public sealed class GasFilesViewModel
 
         return Rows.Contains(row) && row.Given && Do(
             path => GasFieldCommand.Remove(path, row.Field),
-            path => $"einzel gas {(row.Field == GasField.Pressure ? "pressure" : "flow")} {path} --remove");
+            path => row.Field == GasField.Pressure ? $"einzel gas pressure {path} --remove" : $"einzel gas flow {path} --remove");
     }
 
     private bool Take(GasField field, string file, string? array, string? unit)
@@ -191,7 +191,9 @@ public sealed class GasFilesViewModel
 
         return Do(
             path => GasFieldCommand.Import(path, field, file, array, unit, copy),
-            path => $"einzel gas {(field == GasField.Pressure ? "pressure" : "flow")} {path} --file {ShellSession.Quoted(file)}"
+            path => (field == GasField.Pressure
+                    ? $"einzel gas pressure {path} --file {ShellSession.Quoted(file)}"
+                    : $"einzel gas flow {path} --file {ShellSession.Quoted(file)}")
                 + (array is null ? string.Empty : $" --array {ShellSession.Quoted(array)}")
                 + (unit is null ? string.Empty : $" --unit {unit}")
                 + (copy ? " --copy" : string.Empty));
