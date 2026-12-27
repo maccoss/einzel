@@ -145,9 +145,95 @@ public sealed class ModelTextViewModelTests : IDisposable
         Assert.Contains("closing the window", text.Status, StringComparison.Ordinal);
         Assert.True(text.MayLeave("closing the window"));
 
+        // A check of the typing that ends after the warning leaves it to be read, and still lists what is wrong.
+        text.Type("{" + text.Text);
+        Assert.False(text.MayLeave("closing the window"));
+        Judge(text);
+        Assert.Contains("closing the window", text.Status, StringComparison.Ordinal);
+        Assert.NotEmpty(text.Problems);
+
         // More typing is more to lose.
         text.Type(text.Text + " ");
         Assert.False(text.MayLeave("closing the window"));
+
+        // Being warned of one is not being warned of another, nor of the first once the text is gone back to.
+        Assert.False(text.MayLeave("opening another model"));
+        Assert.True(text.MayLeave("opening another model"));
+        text.Look(3);
+        Assert.False(text.MayLeave("opening another model"));
+
+        // Typed, taken back and typed again is the same text and a new thing to lose.
+        var typed = text.Text;
+        text.PutBack();
+        text.Type(typed);
+        Assert.False(text.MayLeave("opening another model"));
+    }
+
+    /// <summary>What would be lost by closing would be lost by a restart into a new version too.</summary>
+    [Fact]
+    public void TypingNotKeptHoldsARestart()
+    {
+        var (_, text) = Open();
+
+        Assert.Null(text.HoldsRestart);
+        text.Type(text.Text + " ");
+        Assert.Contains("not kept", text.HoldsRestart, StringComparison.Ordinal);
+        Assert.True(text.Keep());
+        Assert.Null(text.HoldsRestart);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" \n ")]
+    [InlineData("null")]
+    [InlineData("{")]
+    [InlineData("{ \"parameters\": { \"a\": null } }")]
+    [InlineData("{ \"fields\": [null] }")]
+    public void WhatNoModelCouldBeMadeOfIsNotKept(string typed)
+    {
+        var (session, text) = Open();
+        var before = session.Journal.Content;
+
+        text.Type(typed);
+        Judge(text);
+
+        Assert.True(text.Wrong);
+        Assert.NotEmpty(text.Problems);
+        Assert.False(text.Keep());
+        Assert.StartsWith("Not kept: ", text.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("..", text.Status, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(session.Journal.ModelPath));
+        Assert.Empty(session.Journal.Entries);
+    }
+
+    [Fact]
+    public void AFileThatCannotBeWrittenSaysSoAndKeepsTheTyping()
+    {
+        var (session, text) = Open();
+        var typed = text.Text.Replace("\"Da\"", "\"furlong\"", StringComparison.Ordinal);
+
+        text.Type(typed);
+
+        // Readable by others and writable by none, which holds on either system.
+        using (new FileStream(session.Journal.ModelPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.False(text.Keep());
+        }
+
+        Assert.StartsWith("Not kept: the model could not be written", text.Status, StringComparison.Ordinal);
+        Assert.Equal(typed, text.Text);
+        Assert.Empty(session.Journal.Entries);
+        Assert.True(text.Keep());
+
+        // An undo that could not be written has undone nothing, and can be asked for again.
+        using (new FileStream(session.Journal.ModelPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.Throws<Einzel.Core.Errors.EinzelException>(() => session.Undo());
+        }
+
+        Assert.True(session.Journal.CanUndo);
+        session.Undo();
+        Assert.DoesNotContain("furlong", File.ReadAllText(session.Journal.ModelPath), StringComparison.Ordinal);
     }
 
     [Fact]
