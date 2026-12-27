@@ -353,6 +353,19 @@ public sealed class FiguresOfEveryRunTests(ITestOutputHelper output) : IDisposab
         }
     }
 
+    /// <summary>A density with no cloud declared starts from one of its own, and no figure of it is of an ensemble that is missing.</summary>
+    [Fact]
+    public void ADensityWithoutACloudIsNotAskedForOne()
+    {
+        var path = Example("drift-tube-diffusion");
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        Assert.True(document["source"]!.AsObject().Remove("cloud"));
+        File.WriteAllText(path, document.ToJsonString());
+
+        Assert.Contains("transitTime", Shown(path, out var outcome).Keys);
+        Assert.DoesNotContain(outcome.Warnings, w => w.Code == "results.no-cloud");
+    }
+
     private static CompiledModel InAGas(string path, string? flow, double mbar)
     {
         var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;

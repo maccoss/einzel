@@ -1928,10 +1928,7 @@ public static class EstimateCommand
         //
         // Asked first, and whatever else is true, so a study naming an extension the project does
         // not hold is refused with or without --no-calibrate.
-        // A model that steps a density throughout has no other figure than those read off its run,
-        // its transmission among them.
-        var readsTheRun = ReadsTheSequencedRun(study.FigureOfMerit, absolute, projectRoot)
-            || (validation.Model is { } stepped && FiguresOfMerit.StepsOnlyADensity(stepped));
+        var readsTheRun = ReadsTheSequencedRun(study.FigureOfMerit, absolute, projectRoot);
         var runsTheSequence = sequencedFlights && readsTheRun;
 
         // SPACE CHARGE DOES NOT MAKE A FIGURE WALK THE SEQUENCE. A figure that flies the cloud flies
