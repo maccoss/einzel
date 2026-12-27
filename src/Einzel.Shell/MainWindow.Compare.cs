@@ -42,6 +42,7 @@ public sealed partial class MainWindow
             return;
         }
 
+        var said = this.FindControl<TextBlock>("ResultsStatus")!.Text;
         Text("ResultsCostSays", doing);
 
         try
@@ -57,6 +58,7 @@ public sealed partial class MainWindow
         }
         finally
         {
+            TakeBackStopping("ResultsStatus", said);
             HeardTooLate(stopped: false);
         }
     }
