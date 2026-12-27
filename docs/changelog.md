@@ -10985,3 +10985,10 @@ Two findings from Stage 1 that bear on the spec:
   A density's figures come off the run they share, with one coarser run between them for the intervals: 212.933 us for one ion and 425.865 for one of half its mobility.
 
   **Not done**: a project test of one ion's figure. A test names a figure and a model; it has nowhere to name an ion, so the button is not offered.
+
+  **What a cloud earned was left out of Results, for one kind of ion as for several.** A run says how close two ions may be before their push is weakened, and how many the integrator gave up on, on the cloud's
+  own transmission. Results read the warnings of the one ion the flight time is of. The figures were the run's and what qualifies them was not there (GRD-2). It was found by a mutation that took the
+  warnings of a packet away and failed no test.
+
+- **Advice names a setting as the window lists it.** Nine warnings said to set `"spaceCharge"` or a transport mode, which are keys of the file. They name "ions push on each other", "what is followed" and
+  "density steps" now. A test looks up everything in quotation marks among the settings the window lists.

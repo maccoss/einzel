@@ -1,7 +1,10 @@
 using System.Text.Json.Nodes;
 
 using Einzel.Commands;
+using Einzel.Core.Errors;
 using Einzel.Core.Model;
+using Einzel.Core.Results;
+using Einzel.Io;
 
 using Xunit.Abstractions;
 
@@ -68,6 +71,22 @@ public sealed class ResultsOfEachIonTests(ITestOutputHelper output) : IDisposabl
         }
 
         Assert.Equal(2.0, slow["transitTime"].Value / fast["transitTime"].Value, 0.01);
+
+        // Its interval is how far its own figure moved on the coarser grid, not how far the other's did.
+        var halved = Figures(ResultsCommand.Execute(Tube("slow", model =>
+        {
+            Walked(model);
+            model["transport"]!["mobility"]!["zeroField"] = Of(Mobility / 2.0, "m^2/(V s)");
+        })).Classes);
+
+        foreach (var (name, figure) in halved)
+        {
+            // Nearly, since the faster ion sets the step both are advanced by.
+            var wide = figure.Upper - figure.Lower;
+            output.WriteLine($"{name}: slow {slow[name].Lower:G6} to {slow[name].Upper:G6}, alone {figure.Lower:G6} to {figure.Upper:G6}");
+            Assert.Equal(figure.Lower, slow[name].Lower, Math.Max(0.5 * wide, 0.05 * figure.Value));
+            Assert.Equal(figure.Upper, slow[name].Upper, Math.Max(0.5 * wide, 0.05 * figure.Value));
+        }
     }
 
     /// <summary>A transit is of a packet, so an ion that arrives as a beam has none, whatever the other does.</summary>
@@ -118,6 +137,39 @@ public sealed class ResultsOfEachIonTests(ITestOutputHelper output) : IDisposabl
         Assert.True(among["resolvingPower"].Value < 0.95 * alone["resolvingPower"].Value);
     }
 
+    /// <summary>
+    /// What a run says of a cloud whose ions push on each other is in Results, of one kind of ion as of several: how close two
+    /// may be before the push is weakened. It was said on the ensemble, which Results did not read (GRD-2).
+    /// </summary>
+    [Fact]
+    public void WhatTheCloudEarnedIsSaid()
+    {
+        const string Cloud = """ "cloud": { "ions": 40, "population": 4000, "seed": 5, "temperature": { "value": 300, "unit": "K" }, "transverseSpread": { "value": 0.1, "unit": "mm" }, "longitudinalSpread": { "value": 0.1, "unit": "mm" } }""";
+        var path = Write("cloud", Packet(Cloud, "\"ion\": { \"massToCharge\": { \"value\": 100, \"unit\": \"Da\" } }"));
+        var ensemble = RunCommand.Execute(path, new Project.ProjectLayout(_root), false, DateTimeOffset.UnixEpoch).Run!.Ensemble!;
+        var said = ResultsCommand.Execute(path).Warnings.Select(w => w.Code).ToList();
+
+        Assert.Contains("spacecharge.softening", ensemble.Transmission.Warnings.Select(w => w.Code));
+        Assert.All(ensemble.Transmission.Warnings, w => Assert.Single(said, code => code == w.Code));
+    }
+
+    /// <summary>What one ion's part of a packet earned is on each figure read off that part.</summary>
+    [Fact]
+    public void WhatAPartOfAPacketEarnedIsOnItsFigures()
+    {
+        var model = ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(Write("part", Packet(
+            """ "cloud": { "ions": 20, "transverseSpread": { "value": 0.1, "unit": "mm" }, "longitudinalSpread": { "value": 0.1, "unit": "mm" } }""",
+            "\"ion\": { \"massToCharge\": { \"value\": 100, \"unit\": \"Da\" } }"))))).Model!;
+        ValidityWarning Of(string code) => new(code, "said", WarningSeverity.Qualified);
+
+        using var shared = FiguresOfMerit.ShareFlightsWithin();
+        FiguresOfMerit.ShareTheirPart(model, new CloudFlight(null, [], [new LossChannel("wall", 20)]) { Warnings = [Of("flown.said")], DetectorWarnings = [Of("landed.said")] });
+
+        var codes = FiguresOfMerit.Measure("confined", model)!.Warnings.Select(w => w.Code).ToList();
+        Assert.Contains("flown.said", codes);
+        Assert.Contains("landed.said", codes);
+    }
+
     /// <summary>One ion of each, pushing on the other, has a flight time and nothing of a cloud.</summary>
     [Fact]
     public void ASingleIonOfEachKindHasAFlightTime()
@@ -149,6 +201,7 @@ public sealed class ResultsOfEachIonTests(ITestOutputHelper output) : IDisposabl
         Assert.Equal(["a", "b"], preview.Flown!.Select(ion => ion.Name));
         Assert.Equal(2.0, preview.Flown![1].FlightTime.Value / preview.Flown[0].FlightTime.Value, 6);
         Assert.All(preview.Flown, ion => Assert.Contains(ion.FlightTime.Warnings, w => w.Code == "result.preview-tier"));
+        Assert.Single(preview.FlightTime.Warnings, w => w.Code == "result.preview-tier");
 
         var said = new StringWriter();
         var (before, errors) = (Console.Out, Console.Error);
