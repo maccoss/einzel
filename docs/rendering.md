@@ -1290,7 +1290,7 @@ walls, slowed from 1 keV, and comes down the far side nearer the axis than it we
   axis leaves the xy plane far behind and meets the same potential all the way.
 - **In a driven field the hills move while the ion flies**, and the surface is one instant or the mean.
   `render.ions-over-one-instant` says so on every such picture.
-- **A line over a conductor's plateau is pale.** The ion passes in front of the metal or behind it, or it ended there.
+- **A black line over a conductor's plateau is pale.** The ion passes in front of the metal or behind it, or it ended there.
 - **At most 100 are drawn**, since two thousand flights of one beam are a black wedge. Each species of a mixture has its
   share of them, taken evenly, and at least one: ten ions of a trace among five thousand would otherwise fall
   between two that are taken, and a picture without them says that they are not there. So has each way the ions of a species
@@ -1299,7 +1299,7 @@ walls, slowed from 1 keV, and comes down the far side nearer the axis than it we
   and written into the file, is the viewport's, less the colors that are not on this picture. Its counts are of all the ions flown.
   Energy is not offered: the height the line is at already says it.
 - **A colored line has a white edge.** The surface is painted too: the dark red of a lost ion is close to the red of the mesh on a
-  positive hill, and the dark end of the mass colors vanishes on metal. The edges are all under the colors, whichever is
+  positive hill, and the dark end of the mass colors vanishes on metal. With the edge its color is the same everywhere, so over metal it is not made paler. The edges are all under the colors, whichever is
   nearer (`RasterLayer.Rank`). Compared by depth, on a slope the edge of one line is nearer than the line beside it, and a bundle
   going up a hill came out white, all of it in the view from the top.
 - **A line is over the mesh wherever the two meet**, along its whole length for an ion that flies down a line of the mesh, as one
