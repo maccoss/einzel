@@ -976,7 +976,7 @@ public static class PlotCommand
     private static string By(double change) =>
         (change < 0.0 ? "-" : "+") + Math.Abs(change).ToString("G3", CultureInfo.InvariantCulture);
 
-    private static IEnumerable<WarningJson> Said(IReadOnlyList<ValidityWarning> warnings) => warnings.Select(w => new WarningJson
+    internal static IEnumerable<WarningJson> Said(IReadOnlyList<ValidityWarning> warnings) => warnings.Select(w => new WarningJson
     {
         Code = w.Code,
         Message = w.Message,

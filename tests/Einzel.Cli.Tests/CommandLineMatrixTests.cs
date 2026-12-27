@@ -193,6 +193,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("probe", "line-mm")] = [Model, "--to-mm", "10,0,0"],
         [("probe", "to-mm")] = [Model, "--line-mm", "0,0,0"],
         [("probe", "samples")] = [Model, "--line-mm", "0,0,0", "--to-mm", "10,0,0"],
+        [("probe", "out")] = [Model, "--line-mm", "0,0,0", "--to-mm", "10,0,0", "--dry-run"],
+        [("probe", "of")] = [Model, "--line-mm", "0,0,0", "--to-mm", "10,0,0", "--out", "line.svg", "--dry-run"],
         [("probe", "csv")] = [Model, "--line-mm", "0,0,0", "--to-mm", "10,0,0", "--dry-run"],
         [("run", "progress")] = [Model],
         [("estimate", "project")] = ["{root}/studies/scan.json", "--no-calibrate"],
@@ -245,6 +247,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
     /// <summary>Where a flag's value is written differently in one verb.</summary>
     private static readonly Dictionary<(string Verb, string Flag), (string Good, string? Bad)> Overrides = new()
     {
+        [("probe", "of")] = ("field", "strength"),
         [("export", "out")] = ("{root}/out.obj", "{root}/out.bin"),
         [("render surface", "box-mm")] = ("0,0,10,10", "1,2"),
         [("render surface", "samples")] = ("41x9", "5x"),
@@ -789,7 +792,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
 
         var (_, _, probe) = Run(Words("probe {model} --at-mm 0,0,0 extra"));
 
-        Assert.Contains("a file to write is --csv <file>", probe, StringComparison.Ordinal);
+        Assert.Contains("a file to write is --out <file>", probe, StringComparison.Ordinal);
 
         // Every flag a suggestion names is one the verb reads.
         foreach (var (verb, flags) in VerbFlags.ByVerb.Where(v => v.Key is not ("ext" or "agents")))

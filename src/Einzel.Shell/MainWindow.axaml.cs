@@ -334,6 +334,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         WirePlots();
         WireSurface();
+        WireLine();
         WireText();
         WireStart();
         WireProject();
@@ -344,6 +345,7 @@ public sealed partial class MainWindow : Window, IDisposable
             if (ReferenceEquals(e.Source, this.FindControl<TabControl>("Panels")))
             {
                 ReadIfUnread();
+                ShowLine();
             }
         };
 
@@ -722,6 +724,7 @@ public sealed partial class MainWindow : Window, IDisposable
         AdoptPlots(_session);
         AdoptText(_session);
         ForgetSurface();
+        ForgetLine();
 
         Items("ResultsList", _results.Rows);
         Items("ResultsWarnings", _results.Warnings);
@@ -948,8 +951,9 @@ public sealed partial class MainWindow : Window, IDisposable
         this.FindControl<ComboBox>("ColorIons")!.IsEnabled = outcome is { Trajectories.Count: > 0 };
         ShowBehindMetalKey();
 
-        // The picture under a pointer that has not moved is another one now.
+        // The picture under a pointer that has not moved is another one now, and so is the field a line is drawn from.
         ReadAt(_pointer);
+        LineOf(outcome);
     }
 
     /// <summary>Colors the flights as chosen, and the ions on them, and rewrites the key to match.</summary>

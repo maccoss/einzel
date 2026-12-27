@@ -324,12 +324,14 @@ public static partial class Program
     private const string ProbeUsage =
         "usage: einzel probe <model.json> --at-mm x,y,z [--at-us <t>] [--json]\n"
         + "       einzel probe <model.json> --line-mm x,y,z --to-mm x,y,z [--samples N] [--at-us <t>]\n"
+        + "                                 [--out <file.svg|file.pdf>] [--of potential|field]\n"
         + "                                 [--csv <file>] [--dry-run] [--json]\n"
         + "the potential and electric field of the field a run flies through, at one point or along a\n"
         + "line (both ends included, N >= 2, 21 by default)\n"
         + "  --at-mm / --line-mm / --to-mm  coordinates in millimeters: the unit is in the flag's name\n"
         + "  --at-us  the instant, in microseconds, for a driven or sequenced field (it is the field at\n"
-        + "           t = 0 and says so when not given)\n";
+        + "           t = 0 and says so when not given)\n"
+        + "  --out    draws the line as a graph: the potential, or with --of field its strength\n";
 
     private static int Probe(CommandLine options)
     {
@@ -398,6 +400,23 @@ public static partial class Program
             return (int)ExitCode.ValidationFailure;
         }
 
+        if (options.Has("out") && !hasLine)
+        {
+            Refuse(options, "out", "--out draws what is along a line, and this is one point.", "Give the line's ends: --line-mm x,y,z --to-mm x,y,z.");
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        if (options.Has("of") && !options.Has("out"))
+        {
+            Refuse(options, "of", "--of says what --out draws, and there is no --out.", "Name the file to draw: --out <file.svg>.");
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        if (!TryChoiceFlag(options, "of", ProbeLine.Kinds, out var of))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
         if (!TryNumberFlag(options, "at-us", "a time in microseconds", out var at))
         {
             return (int)ExitCode.ValidationFailure;
@@ -405,10 +424,19 @@ public static partial class Program
 
         // The table's destination before the field is built: a directory, or the model itself, is
         // known without solving anything.
+        var destinations = new List<(string? Flag, string Path)>();
+
         if (options.PathValue(PathOption.Csv) is { } csvFirst)
         {
-            ArtifactFiles.CheckAll([("csv", csvFirst)], options.Positional[0]);
+            destinations.Add(("csv", csvFirst));
         }
+
+        if (options.PathValue(PathOption.Out) is { } outFirst)
+        {
+            destinations.Add(("out", outFirst));
+        }
+
+        ArtifactFiles.CheckAll(destinations, options.Positional[0]);
 
         var outcome = ProbeCommand.Execute(options.Positional[0], new ProbeRequest(from, to, samples, at));
 
@@ -422,6 +450,14 @@ public static partial class Program
             }
 
             Console.Error.WriteLine(options.Has("dry-run") ? $"would write {target}" : $"wrote {target}");
+        }
+
+        if (options.PathValue(PathOption.Out) is { } figure)
+        {
+            var drawn = PlotCommand.Write(
+                ProbeLine.Graph(outcome, of), PlotCommand.ProjectOf(options.Positional[0]), figure, dryRun: options.Has("dry-run"));
+
+            Console.Error.WriteLine((drawn.Written ? "wrote " : "would write ") + drawn.Artifacts[0]);
         }
 
         if (options.Has("json"))
