@@ -591,6 +591,19 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         Assert.DoesNotContain("multipole-guide", offered);
         Assert.DoesNotContain("quadrupole-rf", offered);
         Assert.DoesNotContain("linear-ion-trap", offered);
+
+        // A detector across the axis the cross-section does not have collects none of it, and one along a round one's wall is no end of it.
+        var faced = New("--from-template", "quadrupole");
+        bool With(double x, double y, double z)
+        {
+            var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(faced))!;
+            root["detector"]!["normal"] = new System.Text.Json.Nodes.JsonObject { ["value"] = new System.Text.Json.Nodes.JsonArray(x, y, z) };
+            return OutlineCommand.Execute(faced, root.ToJsonString()).Settings.Any(s => s.Path == mode);
+        }
+
+        Assert.Equal((true, true, false, false), (With(-1, 0, 0), With(0, 1, 0), With(1, 0, 1), With(0, 0, 1)));
+        faced = New("--from-template", "einzel-lens");
+        Assert.Equal((true, false), (With(-1, 0, 0), With(0, 1, 0)));
     }
 
     /// <summary>A model that gives a region and no solved field keeps the choice it was made with.</summary>

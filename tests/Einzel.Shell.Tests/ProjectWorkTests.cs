@@ -262,4 +262,70 @@ public sealed class ProjectWorkTests : IDisposable
         Assert.Equal(In("project", "models", "free.json"), other.FullPath);
         Assert.Single(view.Models, r => r.Open);
     }
+
+    /// <summary>A setting added, tied, freed and taken out, and each of those taken back and put back, is a list of commands that makes the same model.</summary>
+    [Fact]
+    public void EveryStepBackAndForthOfASettingIsACommand()
+    {
+        var session = Project();
+        var tree = new ModelTreeViewModel(session);
+        var copy = In("copy.json");
+        var start = session.Journal.Content;
+        ParameterRow Row(string name) => tree.Parameters.Single(p => p.Name == name);
+
+        Assert.True(tree.Add("spare depth", "3", "mm"), tree.Status);
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row("spareDepth"), "= turningDepth / 2"));
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row("spareDepth"), "4"));
+        Assert.True(tree.Remove(Row("spareDepth")), tree.Status);
+
+        for (var step = 0; step < 4; step++)
+        {
+            Assert.True(tree.Undo(), tree.Status);
+        }
+
+        for (var step = 0; step < 3; step++)
+        {
+            Assert.True(tree.Redo(), tree.Status);
+        }
+
+        foreach (var action in session.Actions.Where(a => a.Entry is not null))
+        {
+            File.WriteAllText(copy, action.Entry!.Before);
+            Assert.StartsWith("einzel parameter ", action.Command, StringComparison.Ordinal);
+            Assert.Equal(0, Replay(action.Command.Replace(session.Journal.ModelPath, copy, StringComparison.Ordinal)));
+            Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(
+                System.Text.Json.Nodes.JsonNode.Parse(Einzel.Io.ModelJson.Write(Einzel.Io.ModelJson.Parse(action.Entry.After))), System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(copy))), action.Command);
+        }
+
+        Assert.Equal(11, session.Actions.Count(a => a.Entry is not null));
+        Assert.NotEqual(start, session.Journal.Content);
+    }
+
+    /// <summary>A redo refused because the file was changed by something else shows what it was changed to.</summary>
+    [Fact]
+    public void ARedoRefusedShowsWhatTheFileHolds()
+    {
+        var session = Project();
+        var tree = new ModelTreeViewModel(session);
+        ParameterRow Depth() => tree.Parameters.Single(p => p.Name == "turningDepth");
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Depth(), "40"));
+        Assert.True(tree.Undo());
+        Assert.Equal(0, Einzel.Cli.Program.Main(["outline", session.Journal.ModelPath, "--set", "turningDepth=33"]));
+
+        Assert.False(tree.Redo());
+        Assert.Contains("nothing to put back", tree.Status, StringComparison.Ordinal);
+        Assert.Equal("33", Depth().Shown);
+    }
+
+    /// <summary>A setting added with a formula is in the list it was added to.</summary>
+    [Fact]
+    public void ASettingAddedWithAFormulaIsListed()
+    {
+        var tree = new ModelTreeViewModel(Project());
+
+        Assert.True(tree.Add("half depth", "= turningDepth / 2", "mm"), tree.Status);
+        Assert.Contains(tree.Listed, p => p.Name == "halfDepth");
+        Assert.StartsWith("Added.", tree.Status, StringComparison.Ordinal);
+    }
 }

@@ -49,7 +49,7 @@ public static partial class Program
         foreach (var choice in outcome.Choices)
         {
             Console.Out.WriteLine($"  {choice.Said}");
-            Console.Out.WriteLine($"    --file {choice.File} --plane \"{choice.Plane}\" --way {choice.Way}");
+            Console.Out.WriteLine($"    --file \"{choice.File}\" --plane \"{choice.Plane}\" --way {choice.Way}");
         }
 
         if (outcome.Choices.Count == 0)

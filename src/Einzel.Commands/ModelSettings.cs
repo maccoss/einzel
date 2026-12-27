@@ -378,7 +378,7 @@ public static partial class ModelSettings
         // It is the mesh of one method.
         Need(path == SpaceCharge && value != "pic" && document.Transport?.SpaceChargeGrid is not null, SpaceChargeGrid, None);
 
-        if (path == SpaceCharge && value is "direct" or "pic" && document.Species is null)
+        if (path == SpaceCharge && value is "direct" or "pic" && document.Species is null && document.Source?.Recorded is null)
         {
             var cloud = document.Source?.Cloud;
 
@@ -611,14 +611,14 @@ public static partial class ModelSettings
                 foreach (var axis in Axes)
                 {
                     yield return new($"/source/recorded/position/{axis}", Ions, "start " + axis, Kind.Component, "mm", null,
-                        $"Where the middle of the recorded ions is put, along {axis}.") { Optional = false };
+                        $"Where the point the recorded ions are turned about is put, along {axis}. It is their middle, unless the file names another.") { Optional = false };
                 }
             }
 
             for (var i = 0; i < (recorded.Rotate?.Count ?? 0); i++)
             {
                 yield return new($"/source/recorded/rotate/{i}/halfTurns", Ions, $"ions turned about {recorded.Rotate![i].About}", Kind.Quantity, "1", null,
-                    "How far the recorded ions and the way they move are turned about their middle, in half turns: 0.5 is 90 degrees.") { Optional = false };
+                    "How far the recorded ions and the way they move are turned about the point that is put at their start, in half turns: 0.5 is 90 degrees.") { Optional = false };
             }
 
             yield return new("/source/recorded/population", Ions, "ions in the packet", Kind.Whole, "1", null,
@@ -768,7 +768,8 @@ public static partial class ModelSettings
             "none flies each ion as though alone; direct adds up every pair, and takes four times as long for twice the ions; "
             + "pic is the quicker way for a thousand ions or more. For a density it is meanField, the push of the whole on each part.")
             {
-                Choices = [None, .. modes.Contains("trajectory") ? ["direct", "pic"] : Array.Empty<string>(), .. modes.Contains(Density) ? ["meanField"] : Array.Empty<string>()],
+                // These fly the packet on one clock, and recorded ions each start when they were recorded.
+                Choices = [None, .. modes.Contains("trajectory") && document.Source?.Recorded is null ? ["direct", "pic"] : Array.Empty<string>(), .. modes.Contains(Density) ? ["meanField"] : Array.Empty<string>()],
             };
         yield return new("/transport/relativeTolerance", Flight, "accuracy of the flight", Kind.Number, "1", null,
             "The error allowed in each step of a flight, as a fraction. Smaller is more exact and slower.") { Minimum = 0, Optional = false };

@@ -382,12 +382,16 @@ public sealed class RecordedIons
         [
             .. rows.GroupBy(row => (row.Plane, row.Way)).Select(group =>
             {
+                var ions = group.Select(row => row.Ion).Distinct().Count();
                 var first = group.Min(row => row.Crossing);
                 var then = group.Where(row => row.Crossing == first).ToList();
 
+                // Where each crossed once there is nothing to pick, and a source takes them all, whichever crossing of its own it was.
+                var taken = ions == group.Count() ? group.ToList() : then;
+
                 return new RecordedCrossings(
-                    group.Key.Plane, group.Key.Way, group.Select(row => row.Ion).Distinct().Count(), group.Count(),
-                    first, then.Count, Mean([.. then.Select(row => row.At)]), Mean([.. then.Select(row => row.Moving)]));
+                    group.Key.Plane, group.Key.Way, ions, group.Count(),
+                    first, then.Count, Mean([.. taken.Select(row => row.At)]), Mean([.. taken.Select(row => row.Moving)]));
             }),
         ];
     }
@@ -524,7 +528,7 @@ public sealed class RecordedIons
 /// <param name="Crossings">How many times they did between them, which is more where an ion came through again.</param>
 /// <param name="First">The number of the first crossing any made this way, counted over both ways.</param>
 /// <param name="IonsAtFirst">How many ions made that one this way.</param>
-/// <param name="MeanPosition">Where those were as they made it, on average, in meters.</param>
-/// <param name="MeanVelocity">How they were moving, on average, in meters per second.</param>
+/// <param name="MeanPosition">Where the ions a source would take were, on average, in meters: all of them where each crossed once, and those that made the first crossing where any did so again.</param>
+/// <param name="MeanVelocity">How the same ones were moving, on average, in meters per second.</param>
 public sealed record RecordedCrossings(
     string Plane, int Way, int Ions, int Crossings, int First, int IonsAtFirst, Vec3 MeanPosition, Vec3 MeanVelocity);

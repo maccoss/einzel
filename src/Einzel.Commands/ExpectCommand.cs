@@ -233,7 +233,8 @@ public static class ExpectCommand
         {
             var test = TestCommand.Read(File.ReadAllText(path));
 
-            return test is { Model: { } of, Expect: [var only] } && only.FigureOfMerit == figure
+            return test is { Model: { } of, Expect: [{ } only] } && only.FigureOfMerit == figure
+                && (only.Unit is not { } unit || (UnitRegistry.TryResolve(unit, out var known) && known?.Dimension == FiguresOfMerit.Describe(figure).Dimension))
                 && ArtifactFiles.Same(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, of)), model)
                 ? test
                 : null;

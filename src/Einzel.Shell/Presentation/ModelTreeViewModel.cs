@@ -479,10 +479,18 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         {
             text = InNames(text);
 
-            return Do(
+            if (!Do(
                 path => ParameterCommand.Add(path, name, of, value: null, formula: text),
                 path => $"einzel parameter add {path} --name {name} --unit \"{of}\" --formula {Formula(text)}",
-                $"Added. {Words.Of(name)} is worked out from the others.");
+                $"Added. {Words.Of(name)} is worked out from the others."))
+            {
+                return false;
+            }
+
+            // Or the one just added would not be in the list.
+            ShowCalculated = true;
+
+            return true;
         }
 
         return Number(text, name, of) is { } value && Do(
@@ -705,12 +713,20 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
 
     private bool Walked(Func<ShellAction> step)
     {
+        var shown = _session.Journal.Content;
+
         try
         {
             step();
         }
         catch (EinzelException nothing)
         {
+            // Looking for the step may have found the file changed by something else, and what is on show is not that.
+            if (_session.Journal.Content != shown)
+            {
+                Refresh();
+            }
+
             Status = nothing.Error.Constraint;
 
             return false;

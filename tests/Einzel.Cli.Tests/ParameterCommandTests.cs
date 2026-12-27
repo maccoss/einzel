@@ -207,4 +207,80 @@ public sealed class ParameterCommandTests : IDisposable
     [InlineData("a_b", "a_b")]
     [InlineData(" - ", "")]
     public void WordsBecomeAName(string words, string name) => Assert.Equal(name, ParameterCommand.NameFrom(words));
+
+    /// <summary>
+    /// A setting a phase holds or ramps cannot be worked out from others: the formula wins, so every phase would hold the one value.
+    /// </summary>
+    /// <param name="how">How the phase has it.</param>
+    [Theory]
+    [InlineData("set")]
+    [InlineData("ramp")]
+    public void ASettingAPhaseChangesIsNotTied(string how)
+    {
+        var path = Model("tims-front-end");
+        var name = ModelJson.Parse(File.ReadAllText(path)).Sequence!.SelectMany(p => (how == "set" ? p.Set : p.Ramp)?.Keys ?? []).First();
+
+        var refused = Assert.Throws<EinzelException>(() => ParameterCommand.Tie(path, name, "1 * " + name)).Error;
+        Assert.Contains($"gives '{name}' a value of its own", refused.Constraint, StringComparison.Ordinal);
+        Assert.Contains("the phase '", refused.Constraint, StringComparison.Ordinal);
+
+        // Written by hand it is refused too, at the phase.
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        var parameter = root["parameters"]![name]!.AsObject();
+        parameter.Remove("value");
+        parameter["expression"] = "rfAmplitude * 1";
+        Assert.Contains(
+            ModelValidator.Validate(ModelJson.Parse(root.ToJsonString()), null, null).Errors,
+            e => e.Path!.EndsWith($"/{how}/{name}", StringComparison.Ordinal) && e.Constraint!.Contains("would never be used", StringComparison.Ordinal));
+    }
+
+    /// <summary>A name is weighed against the names of indexes, and against a setting called "index" too.</summary>
+    [Fact]
+    public void ASettingMayBeCalledIndex()
+    {
+        var path = Model("ion-funnel");
+        File.WriteAllText(path, ParameterCommand.Add(path, "index", "1", 2.0).Text);
+
+        Assert.True(ParameterCommand.Add(path, "another", "1", 2.0).Outcome.Applied);
+        var counts = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!["fields"]![0]!["solve"]!["electrodes"]!.AsArray()
+            .Select(e => (string?)e!["repeat"]?["index"]).First(i => i is not null)!;
+        Assert.Contains("counts the copies", Assert.Throws<EinzelException>(() => ParameterCommand.Add(path, counts, "1", 2.0)).Error.Constraint, StringComparison.Ordinal);
+    }
+
+    /// <summary>Each of these edits, and the taking back of each, is one of them; a change to more than a setting's value is none.</summary>
+    [Fact]
+    public void TheEditBetweenTwoDocumentsIsFound()
+    {
+        var path = Model("einzel-lens");
+        var written = File.ReadAllText(path);
+
+        string Then(Func<string, (string Text, ParameterEditOutcome Outcome)> edit)
+        {
+            var text = edit(path).Text;
+            File.WriteAllText(path, text);
+            return text;
+        }
+
+        var added = Then(p => ParameterCommand.Add(p, "gap2", "mm", 0.1, about: "Another gap"));
+        var tied = Then(p => ParameterCommand.Tie(p, "gap2", "boreRadius / 2"));
+
+        Assert.Equal(("add", "--name gap2 --unit mm --value 0.1 --about Another gap"), Said(written, added));
+        Assert.Equal(("remove", "--name gap2"), Said(added, written));
+        Assert.Equal(("tie", "--name gap2 --formula boreRadius / 2"), Said(added, tied));
+        Assert.Equal(("free", "--name gap2 --value 0.1"), Said(tied, added));
+
+        // A number over a number is outline's, and a bound is nobody's.
+        Assert.Null(ParameterCommand.Between(added, added.Replace("0.1", "0.2", StringComparison.Ordinal)));
+        Assert.Null(ParameterCommand.Between(added, added));
+
+        var root = System.Text.Json.Nodes.JsonNode.Parse(tied)!;
+        root["parameters"]!["gap2"]!["maximum"] = 9.0;
+        Assert.Null(ParameterCommand.Between(added, root.ToJsonString()));
+        root = System.Text.Json.Nodes.JsonNode.Parse(tied)!;
+        root["name"] = "another";
+        Assert.Null(ParameterCommand.Between(added, root.ToJsonString()));
+
+        static (string, string)? Said(string before, string after) =>
+            ParameterCommand.Between(before, after) is var (action, arguments) ? (action, string.Join(' ', arguments)) : null;
+    }
 }

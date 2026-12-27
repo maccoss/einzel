@@ -365,6 +365,17 @@ public sealed class ShellSession
 
         var found = OutlineCommand.SetsBetween(entry.Before, entry.After);
 
+        // What put this document in place of that one before does it again, whoever did it.
+        if (found is null && _actions.LastOrDefault(a => a.Entry is { } earlier && earlier.Before == entry.Before && earlier.After == entry.After && !a.Command.StartsWith('#')) is { } same)
+        {
+            return same.Command;
+        }
+
+        if (found is null && ParameterCommand.Between(entry.Before, entry.After) is var (action, arguments) && !arguments.Any(a => a.Contains('"', StringComparison.Ordinal)))
+        {
+            return $"einzel parameter {action} {path} " + string.Join(' ', arguments.Select(Quoted));
+        }
+
         // The CLI reads --set at its first '=', so a name holding one cannot be addressed;
         // nor can one holding a quote, which a command line has no way to carry here.
         if (found?.Any(s => s.Name.Contains('=', StringComparison.Ordinal) || s.Name.Contains('"', StringComparison.Ordinal)) == true)

@@ -121,6 +121,8 @@ public sealed class ExpectCommandTests : IDisposable
     /// <param name="text">What is in it.</param>
     [Theory]
     [InlineData("not json")]
+    [InlineData("""{ "model": "../models/lens.json", "expect": [null] }""")]
+    [InlineData("""{ "model": "../models/lens.json", "expect": [{ "figureOfMerit": "flightTime", "value": 1, "unit": "usec" }] }""")]
     [InlineData("""{ "model": "../models/reflectron.json", "expect": [{ "figureOfMerit": "flightTime", "value": 1, "unit": "us" }] }""")]
     [InlineData("""{ "model": "../models/lens.json", "expect": [{ "figureOfMerit": "transmission", "value": 1 }] }""")]
     [InlineData("""{ "model": "../models/lens.json", "expect": [{ "figureOfMerit": "flightTime", "value": 1, "unit": "us" }, { "figureOfMerit": "transmission", "value": 1 }] }""")]

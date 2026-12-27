@@ -425,17 +425,12 @@ public sealed partial class MainWindow : Window, IDisposable
         // first, and handles it, so this is the model's undo only where nothing is being typed.
         KeyDown += (_, e) =>
         {
-            if (e.Handled || e.Key is < Key.A or > Key.Z)
+            if (e.Handled)
             {
                 return;
             }
 
-            switch (Shortcuts.For(
-                (char)('A' + (e.Key - Key.A)),
-                e.KeyModifiers.HasFlag(KeyModifiers.Control),
-                e.KeyModifiers.HasFlag(KeyModifiers.Meta),
-                e.KeyModifiers.HasFlag(KeyModifiers.Alt),
-                e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
+            switch (ShortcutOf(e))
             {
                 case Shortcut.Undo when _undo.IsEnabled:
                     Undo();
@@ -1197,16 +1192,18 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
+        var shown = _session?.Journal.Content;
         var undone = step(_tree);
+        var changed = undone || _session?.Journal.Content != shown;
 
-        if (undone)
+        if (changed)
         {
             _current = false;
         }
 
         ShowTree(refused: !undone);
 
-        if (undone)
+        if (changed)
         {
             Changed();
             _ = _redraw.RequestAsync();
@@ -2040,6 +2037,13 @@ public sealed partial class MainWindow : Window, IDisposable
     private void Text(string name, string text) =>
         this.FindControl<TextBlock>(name)!.Text = text;
 
+    private static Shortcut ShortcutOf(KeyEventArgs e) => e.Key is < Key.A or > Key.Z ? Shortcut.None : Shortcuts.For(
+        (char)('A' + (e.Key - Key.A)),
+        e.KeyModifiers.HasFlag(KeyModifiers.Control),
+        e.KeyModifiers.HasFlag(KeyModifiers.Meta),
+        e.KeyModifiers.HasFlag(KeyModifiers.Alt),
+        e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+
     private void OnValueKey(object? sender, KeyEventArgs e)
     {
         if (e.Source is not TextBox box)
@@ -2073,12 +2077,21 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             e.Handled = StepValue(box, e.Key == Key.Up ? 1 : -1);
         }
-        else if (e.Key == Key.Z && (e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
-            && _undo.IsEnabled && box.DataContext is ParameterRow same && box.Text == same.InBox)
+        else if (box.DataContext is ParameterRow same && box.Text == same.InBox
+            && ShortcutOf(e) is var does and (Shortcut.Undo or Shortcut.Redo)
+            && (does is Shortcut.Undo ? _undo : this.FindControl<Button>("RedoButton")!).IsEnabled)
         {
             // Nothing typed to take back, so it is the model's: the cursor stays in the box after a slide,
             // and the slide is what there is to undo.
-            Undo();
+            if (does is Shortcut.Undo)
+            {
+                Undo();
+            }
+            else
+            {
+                Redo();
+            }
+
             GoTo(same.Name);
             e.Handled = true;
         }

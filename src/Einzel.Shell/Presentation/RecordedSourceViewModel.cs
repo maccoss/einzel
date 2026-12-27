@@ -32,7 +32,7 @@ public sealed class RecordedSourceViewModel
     {
         try
         {
-            From = SourceCommand.List(_session.Journal.ModelPath).From is { } now ? $"This model starts from {now}." : string.Empty;
+            From = SourceCommand.Present(_session.Journal.ModelPath) is { } now ? $"This model starts from {now}." : string.Empty;
         }
         catch (Exception unread) when (ElectrodeEditor.Unreadable(unread))
         {

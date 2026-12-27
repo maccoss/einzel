@@ -107,6 +107,14 @@ public static class ParameterCommand
         var edit = new Editing(modelPath);
         var parameter = edit.Find(name);
 
+        if (edit.PhaseHolding(name) is { } phase)
+        {
+            throw Refused(
+                "name",
+                $"{phase} gives '{name}' a value of its own, and a setting worked out from others has none to give",
+                $"have the phase change a setting the formula is over, or take it out of the phase first with 'einzel phase set --hold {name}=none' or --ramp");
+        }
+
         parameter.Remove("value");
         parameter["expression"] = Formula(formula);
         edit.Say($"{name} is worked out as {Formula(formula)}");
@@ -174,6 +182,91 @@ public static class ParameterCommand
         var parts = new string([.. words.Select(c => char.IsLetterOrDigit(c) || c == '_' ? c : ' ')]).Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
         return string.Concat(parts.Select((w, i) => (i == 0 ? char.ToLowerInvariant(w[0]) : char.ToUpperInvariant(w[0])) + w[1..]));
+    }
+
+    /// <summary>The one edit of this command that takes one document to another.</summary>
+    /// <param name="before">The document as it was.</param>
+    /// <param name="after">As it became.</param>
+    /// <returns>What <c>einzel parameter</c> is to be given after the model's path, a flag and its value by turns, or null where no one edit does it.</returns>
+    /// <remarks>
+    /// Undoing one of these edits is another of them, and a list of commands that leaves it out cannot be run to the same model.
+    /// What is returned has been carried out on the first document and compared with the second.
+    /// </remarks>
+    public static (string Action, IReadOnlyList<string> Arguments)? Between(string before, string after)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+
+        JsonObject was;
+        JsonObject now;
+
+        try
+        {
+            was = JsonNode.Parse(ModelJson.Write(ModelJson.Parse(before)))!.AsObject();
+            now = JsonNode.Parse(ModelJson.Write(ModelJson.Parse(after)))!.AsObject();
+        }
+        catch (EinzelException)
+        {
+            return null;
+        }
+
+        var held = was["parameters"] as JsonObject ?? [];
+        var holds = now["parameters"] as JsonObject ?? [];
+        var moved = held.Select(p => p.Key).Union(holds.Select(p => p.Key)).Where(k => !JsonNode.DeepEquals(held[k], holds[k])).ToList();
+
+        if (moved is not [var name] || (held[name] is not null && held[name] is not JsonObject) || (holds[name] is not null && holds[name] is not JsonObject))
+        {
+            return null;
+        }
+
+        var (old, made) = (held[name] as JsonObject, holds[name] as JsonObject);
+        var (value, formula) = (made?["value"], (string?)made?["expression"]);
+        var arguments = new List<string> { "--name", name };
+        JsonObject? would = null;
+
+        if (made is not null)
+        {
+            would = old?.DeepClone().AsObject() ?? new JsonObject { ["unit"] = made["unit"]?.DeepClone() };
+            would.Remove("value");
+            would.Remove("expression");
+
+            if (old is null)
+            {
+                arguments.AddRange(["--unit", (string?)made["unit"] ?? "1"]);
+            }
+
+            if (formula is not null)
+            {
+                would["expression"] = formula;
+                arguments.AddRange(["--formula", formula]);
+            }
+            else if (value is not null)
+            {
+                would["value"] = value.DeepClone();
+                arguments.AddRange(["--value", value.GetValue<double>().ToString("R", CultureInfo.InvariantCulture)]);
+            }
+
+            if (old is null && (string?)made["description"] is { } about)
+            {
+                would["description"] = about;
+                arguments.AddRange(["--about", about]);
+            }
+        }
+
+        var parameters = held.DeepClone().AsObject();
+        parameters.Remove(name);
+
+        if (would is not null)
+        {
+            parameters[name] = would;
+        }
+
+        was["parameters"] = parameters;
+        now["parameters"] = holds.DeepClone();
+
+        return !JsonNode.DeepEquals(was, now) || old?["expression"] is null && made is not null && old is not null && formula is null
+            ? null
+            : (made is null ? "remove" : old is null ? "add" : formula is not null ? "tie" : "free", arguments);
     }
 
     /// <summary>The parameters something in a document is worked out from, or a phase sets.</summary>
@@ -276,7 +369,7 @@ public static class ParameterCommand
             }
 
             // An index counts a repeated electrode's copies, and a setting of the same name would be hidden by it.
-            if (Walk(_root, string.Empty).Any(n => n.Key == "index" && (string?)n.Value == name))
+            if (Walk(_root, string.Empty).Any(n => n.Key == "index" && n.Value is JsonValue index && index.TryGetValue(out string? counts) && counts == name))
             {
                 throw Refused("name", $"'{name}' counts the copies of a repeated electrode", "give this one another name");
             }
@@ -288,6 +381,12 @@ public static class ParameterCommand
                 && OutlineCommand.InDeclaredUnit(resolved.Value.SiValue, (string?)Parameters[name]?["unit"]) is { } value
                 ? double.Parse(value.ToString("G12", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
                 : null;
+
+        /// <summary>The first phase that holds or ramps a parameter, or null.</summary>
+        public string? PhaseHolding(string name) => Walk(_root, string.Empty)
+            .Where(n => n.Key is "set" or "ramp" && n.Value is JsonObject held && held.ContainsKey(name))
+            .Select(n => (string?)n.Value!.Parent!["name"] is { Length: > 0 } called ? $"the phase '{called}'" : $"the phase at {n.Path[..n.Path.LastIndexOf('/')]}")
+            .FirstOrDefault();
 
         /// <summary>Something that uses a parameter, as a person would look for it.</summary>
         public string UserOf(string name)

@@ -42,7 +42,7 @@ public sealed partial class MainWindow
                 _read.Remove("Project");
             }
 
-            Text("ResultsStatus", results.Status);
+            Text("ResultsStatus", results.Status + (!_resultsShown && results.Rows.Count > 0 ? Dated : string.Empty));
         }
         catch (Exception refused)
         {

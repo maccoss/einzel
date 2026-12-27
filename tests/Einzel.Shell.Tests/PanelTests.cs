@@ -639,4 +639,80 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.False(row.Warn);
         Assert.False(row.Good);
     }
+
+    /// <summary>After an edit a figure on show is of the model before it, and it is that figure that is kept.</summary>
+    /// <param name="outside">Whether the edit is somebody else's, in the file.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatIsOnShowIsWhatIsKept(bool outside)
+    {
+        var session = Open("single-stage-reflectron");
+        var results = new ResultsViewModel(session);
+        await results.RefreshAsync(preview: false);
+        var row = Assert.Single(results.Rows.OfType<FigureRow>(), f => f.Name == "flightTime");
+
+        var path = outside ? session.Journal.ModelPath : Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
+        File.WriteAllText(path, session.Journal.Content);
+        Assert.Equal(0, Einzel.Cli.Program.Main(["outline", path, "--set", "turningDepth=40"]));
+
+        if (!outside)
+        {
+            session.Edit("deeper", File.ReadAllText(path));
+            File.Delete(path);
+        }
+
+        Assert.True(await results.ExpectAsync(row), results.Status);
+        Assert.Equal(row.Measured, session.Expected()["flightTime"].Value);
+        Assert.Contains("does not hold", results.Status, StringComparison.Ordinal);
+        Assert.True(row.Holds);
+    }
+
+    /// <summary>A figure that comes to nothing is offered a small amount to be off by, in its unit, and one that does not a percentage.</summary>
+    [Fact]
+    public void WhatComesToNothingIsOfferedAnAmount()
+    {
+        static FigureRow Row(double value) =>
+            new(new ReportedFigure("flightTime", "Class T", string.Empty, new FigureEnvelope(value, "us", value, value, 0.95, "convergence", []), null));
+
+        var nothing = Row(0.0);
+        Assert.Equal(("0", "0.01", "us"), (nothing.ExpectedValue, nothing.ExpectedWithin, nothing.WithinShown));
+        Assert.Null(nothing.Reads(out _, out var tolerance));
+        Assert.Equal(0.01, tolerance);
+
+        var row = Row(12.0);
+        Assert.Equal(("1", "%"), (row.ExpectedWithin, row.WithinShown));
+        row.ExpectedValue = "0.0";
+        Assert.Equal(("0.01", "us"), (row.ExpectedWithin, row.WithinShown));
+        row.ExpectedWithin = "x";
+        Assert.Contains("how far from zero it may be: a number above zero in us", row.Reads(out _, out _), StringComparison.Ordinal);
+
+        // What somebody typed is theirs, whatever it is now of.
+        row.ExpectedWithin = "3";
+        row.ExpectedValue = "11";
+        Assert.Equal(("3", "%"), (row.ExpectedWithin, row.WithinShown));
+    }
+
+    /// <summary>Another figure's test kept or taken away leaves what is typed here, and this one's taken away leaves nothing of it.</summary>
+    [Fact]
+    public async Task WhatIsTypedForAnotherFigureStays()
+    {
+        var session = Open("single-stage-reflectron");
+        var results = new ResultsViewModel(session);
+        await results.RefreshAsync(preview: false);
+
+        var rows = results.Rows.OfType<FigureRow>().ToList();
+        var (row, other) = (rows.Single(f => f.Name == "flightTime"), rows.First(f => f.Name != "flightTime"));
+
+        row.ExpectedValue = "12";
+        Assert.True(await results.ExpectAsync(row), results.Status);
+        row.ExpectedValue = "13";
+        other.ExpectedWithin = "7";
+        Assert.True(await results.ExpectAsync(other), results.Status);
+        Assert.Equal("13", row.ExpectedValue);
+
+        Assert.True(await results.ForgetAsync(row), results.Status);
+        Assert.Equal(("10.1805", "1"), (row.ExpectedValue, row.ExpectedWithin));
+        Assert.Equal("7", other.ExpectedWithin);
+    }
 }
