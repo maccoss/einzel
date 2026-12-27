@@ -381,6 +381,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _parameters.AddHandler(SelectingItemsControl.SelectionChangedEvent, OnWordChosen, RoutingStrategies.Bubble);
         WireSettings();
         WireIonKinds();
+        WireGasFiles();
 
         var groups = this.FindControl<ListBox>("SettingGroups")!;
         var search = this.FindControl<TextBox>("ParameterSearch")!;
@@ -408,6 +409,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 change(tree);
                 this.FindControl<TextBlock>("ParameterCount")!.Text = tree.ListedText;
                 ShowIonKinds();
+                ShowGasFiles();
             }
         }
 
@@ -729,6 +731,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _regime = new RegimeViewModel(_session);
         _sequence = new SequenceViewModel(_session);
         _kinds = new IonKindsViewModel(_session);
+        _gasFiles = new GasFilesViewModel(_session);
         _project = new ProjectViewModel(_session);
         _extensions = new ExtensionsViewModel(_session);
         AdoptPlots(_session);
@@ -745,6 +748,7 @@ public sealed partial class MainWindow : Window, IDisposable
         Items("RegimeWarnings", _regime.Warnings);
         Items("PhaseList", _sequence.Phases);
         Items("IonKinds", _kinds.Kinds);
+        Items("GasFiles", _gasFiles.Rows);
         Text("IonKindsRefused", string.Empty);
         Items("SequenceWarnings", _sequence.Warnings);
         Items("ProjectModels", _project.Models);
@@ -2152,7 +2156,18 @@ public sealed partial class MainWindow : Window, IDisposable
 
         FollowText();
         ShowIonKinds();
+        ShowGasFiles();
         UpdateControls();
+    }
+
+    /// <summary>Shows what follows from an edit that a view model made.</summary>
+    private void Edited()
+    {
+        _current = false;
+        _tree?.Refresh();
+        ShowTree(refused: false);
+        Changed();
+        _ = _redraw.RequestAsync();
     }
 
     private static SolidColorBrush Brush(string hex) => new(Color.Parse(hex));

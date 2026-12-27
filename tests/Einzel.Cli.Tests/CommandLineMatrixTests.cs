@@ -55,6 +55,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["ion add"] = ["{root}/models/lens.json", "--dry-run", "--mz", "600"],
         ["ion rename"] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2", "--name", "heavy"],
         ["ion remove"] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2"],
+        ["gas flow"] = ["{root}/models/gassy.json", "--dry-run", "--file", "{root}/models/gas.vti"],
+        ["gas pressure"] = ["{root}/models/gassy.json", "--dry-run", "--file", "{root}/models/gas.vti", "--unit", "mbar"],
         ["phase list"] = ["{root}/models/front.json"],
         ["phase add"] = ["{root}/models/front.json", "--dry-run", "--duration-us", "5"],
         ["phase set"] = ["{root}/models/front.json", "--dry-run", "--phase", "trap", "--duration-us", "5"],
@@ -188,6 +190,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["drive"] = ("rf", null),
         ["phase"] = ("trap", null),
         ["ion"] = ("1", null),
+        ["file"] = ("{root}/models/gas.vti", null),
+        ["unit"] = ("Pa", null),
+        ["array"] = ("U", null),
         ["mz"] = ("600", "600Da"),
         ["charge"] = ("2", "2+"),
         ["duration-us"] = ("5", "5us"),
@@ -237,6 +242,12 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("electrode resize", "name")] = ["{root}/models/lens.json", "--dry-run", "--face", "high-x", "--grow-mm", "0.1"],
         [("electrode resize", "face")] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--grow-mm", "0.1"],
         [("electrode resize", "grow-mm")] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--face", "high-x"],
+        [("gas flow", "file")] = ["{root}/models/gassy.json", "--dry-run"],
+        [("gas flow", "remove")] = ["{root}/models/gassy.json", "--dry-run"],
+        [("gas pressure", "file")] = ["{root}/models/gassy.json", "--dry-run", "--unit", "mbar"],
+        [("gas pressure", "unit")] = ["{root}/models/gassy.json", "--dry-run", "--file", "{root}/models/gas.vti"],
+        [("gas pressure", "remove")] = ["{root}/models/gassy.json", "--dry-run"],
+        [("gas pressure", "array")] = ["{root}/models/gassy.json", "--dry-run", "--file", "{root}/models/scalar.vti", "--unit", "mbar"],
         [("ion add", "mz")] = ["{root}/models/lens.json", "--dry-run"],
         [("ion rename", "ion")] = ["{root}/models/mixture.json", "--dry-run", "--name", "heavy"],
         [("ion rename", "name")] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2"],
@@ -498,6 +509,15 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "front.json"), "--from-template", "tims-front-end"]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "mixture.json"), "--from-template", "einzel-lens"]));
         Assert.Equal(0, Program.Main(["ion", "add", Path.Combine(_root, "models", "mixture.json"), "--mz", "600"]));
+
+        // One whose gas has a flow and a pressure from a file already, to take out and to put in again.
+        var gassy = Path.Combine(_root, "models", "gassy.json");
+        var gas = Path.Combine(_root, "models", "gas.vti");
+        Assert.Equal(0, Program.Main(["new", gassy, "--from-template", "tims-analyzer"]));
+        File.WriteAllText(gas, GasFieldCommandTests.Vti(("U", 3, 100.0), ("p", 1, 2.0)));
+        File.WriteAllText(Path.Combine(_root, "models", "scalar.vti"), GasFieldCommandTests.Vti(("U", 1, 2.0)));
+        Assert.Equal(0, Program.Main(["gas", "flow", gassy, "--file", gas]));
+        Assert.Equal(0, Program.Main(["gas", "pressure", gassy, "--file", gas, "--unit", "mbar"]));
 
         // A cloud's stored run, for the plots of it.
         var slit = Path.Combine(_root, "models", "slit.json");

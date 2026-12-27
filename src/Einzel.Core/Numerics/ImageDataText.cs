@@ -59,6 +59,26 @@ public sealed record ImageDataArray(
 /// </remarks>
 public static class ImageDataText
 {
+    /// <summary>The arrays an ImageData document holds, without reading their numbers.</summary>
+    /// <param name="text">The file's text.</param>
+    /// <returns>Each array's name and how many numbers it has at a node, in the order written.</returns>
+    /// <remarks>Empty for a document that is not ImageData, which <see cref="Read"/> says.</remarks>
+    public static IReadOnlyList<(string Name, int Components)> Arrays(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return !text.Contains("type=\"ImageData\"", StringComparison.Ordinal)
+            ? []
+            : [.. Regex.Matches(text, "<DataArray([^>]*)>", RegexOptions.None, TimeSpan.FromSeconds(10))
+                .Select(m => (Name: Of(m, "Name"), Components: Of(m, "NumberOfComponents")))
+                .Where(a => a.Name.Length > 0)
+                .Select(a => (a.Name, int.TryParse(a.Components, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 1))
+                .Distinct()];
+
+        static string Of(Match element, string attribute) =>
+            Regex.Match(element.Groups[1].Value, $"\\b{attribute}=\"([^\"]*)\"", RegexOptions.None, TimeSpan.FromSeconds(10)).Groups[1].Value;
+    }
+
     /// <summary>Reads one named array from an ImageData document.</summary>
     /// <param name="text">The file's text.</param>
     /// <param name="array">Which array to read, or null for the first one found.</param>

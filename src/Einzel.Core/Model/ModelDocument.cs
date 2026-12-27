@@ -597,7 +597,7 @@ public sealed record GasPressureFieldDocument
     /// </remarks>
     public string? Array { get; init; }
 
-    /// <summary>The unit the file's numbers are in - "Pa", "mbar", "torr".</summary>
+    /// <summary>The unit the file's numbers are in - "Pa", "mbar", "Torr".</summary>
     /// <remarks>
     /// <para>
     /// <b>Required, and for the reason a scalar's unit is.</b> Section 9 makes

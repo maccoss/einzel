@@ -1102,7 +1102,7 @@ public static partial class ModelValidator
                 errors.Add(Missing(
                     "/transport/gas/pressureField/unit",
                     "a pressure field states what its numbers are in",
-                    "add \"unit\": \"Pa\", or \"mbar\", or \"torr\". A whole array is no less "
+                    "add \"unit\": \"Pa\", or \"mbar\", or \"Torr\". A whole array is no less "
                     + "ambiguous than a single number, and this is the same rule that makes "
                     + "{\"energy\": 4000} a validation error"));
 
@@ -1116,7 +1116,7 @@ public static partial class ModelValidator
                     Code = ErrorCodes.UnitsUnknown,
                     Path = "/transport/gas/pressureField/unit",
                     Constraint = $"'{graded.Unit}' is not a unit this engine knows",
-                    Suggestion = "use 'Pa', 'mbar' or 'torr'",
+                    Suggestion = "use 'Pa', 'mbar' or 'Torr'",
                 });
 
                 return null;
@@ -1129,7 +1129,7 @@ public static partial class ModelValidator
                     Code = ErrorCodes.UnitsIncompatible,
                     Path = "/transport/gas/pressureField/unit",
                     Constraint = $"'{graded.Unit}' is not a pressure",
-                    Suggestion = "use 'Pa', 'mbar' or 'torr'. The field holds pressures, which "
+                    Suggestion = "use 'Pa', 'mbar' or 'Torr'. The field holds pressures, which "
                         + "become number densities through n = p/kT at the declared temperature",
                 });
 
