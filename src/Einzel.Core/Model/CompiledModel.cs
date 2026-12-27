@@ -349,6 +349,13 @@ public sealed record CompiledModel
             };
         }
 
+        // How many ions a species is belongs to the species, so its cloud stands for that many. Left at the
+        // source's it stood for one ion a trajectory, and a packet declared too dense to fly apart said nothing.
+        if (Species[index].DeclaredPopulation is { } ions)
+        {
+            one = one with { Cloud = one.Cloud with { Population = (int)Math.Min(Math.Round(ions), int.MaxValue) } };
+        }
+
         // A recording gives speeds, and the potential that stands for one depends on which
         // ion has it.
         return one.Cloud.Recorded is { } recorded

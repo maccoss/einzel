@@ -313,4 +313,60 @@ public sealed class ResultsOfEachIonTests(ITestOutputHelper output) : IDisposabl
 
         return path;
     }
+
+    /// <summary>
+    /// Ions flown apart that are too many to be are said to be, each by its own number: the cloud's warning was on no ion's
+    /// figures, and was worked out for one ion a trajectory (GRD-2).
+    /// </summary>
+    [Fact]
+    public void WhatEachCloudEarnedIsSaidOfItsIon()
+    {
+        const string Cloud = """ "cloud": { "ions": 20, "seed": 5, "transverseSpread": { "value": 0.1, "unit": "mm" }, "longitudinalSpread": { "value": 0.1, "unit": "mm" } }""";
+        var path = Write("apart", Packet(Cloud, """
+            "species": [ { "name": "many", "massToCharge": { "value": 100, "unit": "Da" }, "population": 50000 },
+                         { "name": "one", "massToCharge": { "value": 400, "unit": "Da" }, "population": 1 } ]
+            """).Replace("\"direct\"", "\"none\"", StringComparison.Ordinal));
+
+        var said = Assert.Single(ResultsCommand.Execute(path).Warnings, w => w.Code == "spacecharge.ignored").Message;
+        output.WriteLine(said);
+        Assert.StartsWith("species 'many': a packet of 50000 ions", said, StringComparison.Ordinal);
+
+        // As that ion's own model says it, and once each where both earn it.
+        var both = Write("both", File.ReadAllText(path).Replace("\"population\": 1 ", "\"population\": 40000 ", StringComparison.Ordinal));
+        Assert.Equal(
+            ["species 'many': a packet of 50000 ", "species 'one': a packet of 40000 "],
+            ResultsCommand.Execute(both).Warnings.Where(w => w.Code == "spacecharge.ignored").Select(w => w.Message[..(w.Message.IndexOf("000 ", StringComparison.Ordinal) + 4)]));
+    }
+
+    /// <summary>
+    /// A preview says of each ion what is of that ion, by name, on the command line too: one that ran out of time was
+    /// covered by one that did not.
+    /// </summary>
+    [Fact]
+    public void APreviewSaysWhichIonItWarnsOf()
+    {
+        var path = Write("late", Packet(string.Empty, """
+            "species": [ { "name": "light", "massToCharge": { "value": 100, "unit": "Da" } },
+                         { "name": "slow", "massToCharge": { "value": 100000, "unit": "Da" } } ]
+            """).Replace("\"direct\"", "\"none\"", StringComparison.Ordinal).Replace("\"value\": 500,", "\"value\": 100,", StringComparison.Ordinal));
+
+        var late = Assert.Single(PreviewCommand.Execute(path).FlightTime.Warnings, w => w.Code == "TRAJECTORY_INCOMPLETE").Message;
+        Assert.StartsWith("species 'slow': ", late, StringComparison.Ordinal);
+        Assert.Contains(ResultsCommand.Execute(path, preview: true).Warnings, w => w.Message == late);
+
+        var errors = Console.Error;
+        var said = new StringWriter();
+
+        try
+        {
+            Console.SetError(said);
+            Assert.Equal(0, Program.Main(["preview", path]));
+        }
+        finally
+        {
+            Console.SetError(errors);
+        }
+
+        Assert.Contains(late, said.ToString(), StringComparison.Ordinal);
+    }
 }

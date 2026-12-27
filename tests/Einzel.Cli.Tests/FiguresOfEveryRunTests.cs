@@ -111,12 +111,13 @@ public sealed class FiguresOfEveryRunTests(ITestOutputHelper output) : IDisposab
         var path = Example("drift-tube-diffusion");
         var shown = Shown(path, out var outcome);
 
-        Assert.Equal(["radialSpread", "transitTime", "transmission"], shown.Keys.Order(StringComparer.Ordinal));
+        // Everything has crossed, so there is no packet left in it to have a width.
+        Assert.Equal(["transitTime", "transmission"], shown.Keys.Order(StringComparer.Ordinal));
 
         // Read off the run, so what is shown is what a test of the project measures.
         foreach (var (name, figure) in shown)
         {
-            var scale = name switch { "transitTime" => 1e6, "radialSpread" => 1e3, _ => 1.0 };
+            var scale = name == "transitTime" ? 1e6 : 1.0;
             Assert.Equal(FiguresOfMerit.Evaluator(name)(Compile(path))!.Value * scale, figure.Value, 9);
             Assert.True(figure.Lower < figure.Value && figure.Value < figure.Upper, name);
         }
@@ -446,5 +447,152 @@ public sealed class FiguresOfEveryRunTests(ITestOutputHelper output) : IDisposab
         {
             FiguresOfMerit.BeforeFlightForTest.Value = null;
         }
+    }
+
+    private string Edited(string example, Action<System.Text.Json.Nodes.JsonNode> edit)
+    {
+        var path = Example(example);
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        edit(document);
+        File.WriteAllText(path, document.ToJsonString());
+
+        return path;
+    }
+
+    /// <summary>A packet stopped on its way has the width it had, as a study reads it, and nothing has arrived to be timed.</summary>
+    [Fact]
+    public void APacketStillOnItsWayHasAWidth()
+    {
+        var path = Edited("drift-tube-diffusion", model => model["transport"]!["maximumFlightTime"]!["value"] = 100);
+        var shown = Shown(path, out _);
+
+        Assert.DoesNotContain("transitTime", shown.Keys);
+        Assert.Equal(FiguresOfMerit.Evaluator("radialSpread")(Compile(path))!.Value * 1e3, shown["radialSpread"].Value, 9);
+        Assert.True(shown["radialSpread"].Lower < shown["radialSpread"].Value);
+    }
+
+    /// <summary>
+    /// A grid that cannot be made coarser along each axis gives its figures no interval, so there are none,
+    /// and why is said: at four by four the second grid was the first, and every figure came back exact.
+    /// </summary>
+    /// <param name="x">Intervals along the tube.</param>
+    /// <param name="y">Intervals across it.</param>
+    /// <param name="compared">Whether a grid half as fine has fewer along each.</param>
+    [Theory]
+    [InlineData(4, 4, false)]
+    [InlineData(64, 4, false)]
+    [InlineData(4, 8, false)]
+    [InlineData(64, 8, true)]
+    public void AGridThatCannotBeHalvedGivesNoFigures(int x, int y, bool compared)
+    {
+        var path = Edited("drift-tube-diffusion", model =>
+        {
+            model["transport"]!["densityGrid"]!["intervalsX"] = x;
+            model["transport"]!["densityGrid"]!["intervalsY"] = y;
+        });
+        var shown = Shown(path, out var outcome);
+        var said = outcome.Warnings.Where(w => w.Code == "density.not-compared").ToList();
+
+        Assert.Equal(compared, shown.ContainsKey("transitTime"));
+        Assert.Equal(compared ? 0 : 1, said.Count);
+        Assert.All(said, w => Assert.Contains("transitTime, transmission", w.Message, StringComparison.Ordinal));
+        Assert.All(shown.Values, figure => Assert.True(figure.Lower < figure.Upper));
+    }
+
+    /// <summary>
+    /// An ion that crossed a gap, or went half way round a magnet, or moved along an axis by the last digit of its
+    /// position, did not oscillate, though each record has a strongest line inside the band.
+    /// </summary>
+    /// <param name="example">The model.</param>
+    /// <param name="figure">The frequency.</param>
+    [Theory]
+    [InlineData("parallel-plate-gap-3d", "oscillationFrequencyY")]
+    [InlineData("parallel-plate-gap-3d", "oscillationFrequencyZ")]
+    [InlineData("magnetic-sector-180", "oscillationFrequencyX")]
+    public void AnIonThatDidNotGoToAndFroHasNoFrequency(string example, string figure)
+    {
+        var model = Compile(Example(example));
+
+        Assert.NotNull(FiguresOfMerit.Evaluator(figure)(model));
+        Assert.Null(FiguresOfMerit.Measure(figure, model));
+    }
+
+    /// <summary>Two cycles are an oscillation and fewer are not, whatever ripple is on them; and none is one that is a rounding of a longer path.</summary>
+    [Fact]
+    public void AnOscillationIsTwoCyclesOrMore()
+    {
+        static bool Seen(double cycles, double amplitude, double ripple = 0.0, double drift = 0.0) => FiguresOfMerit.Oscillated(
+            [.. Enumerable.Range(0, 2001).Select(k => k / 2000.0).Select(t => new Transport.Integration.TrajectorySample(
+                t, new(t, (amplitude * (Math.Cos(2.0 * Math.PI * cycles * t) + (ripple * Math.Cos(2.0 * Math.PI * 97.0 * t)))) + (drift * t), 0.0), default))], 1);
+
+        Assert.True(Seen(2.1, 1e-3));
+        Assert.True(Seen(50.0, 1e-3));
+        Assert.True(Seen(6.0, 1e-3, drift: 2e-3));
+        Assert.False(Seen(1.4, 1e-3));
+        Assert.False(Seen(0.5, 1e-3, ripple: 0.02));
+        Assert.True(Seen(50.0, 1e-9));
+        Assert.False(Seen(50.0, 1e-15));
+        Assert.False(FiguresOfMerit.Oscillated([new(0.0, default, default), new(1.0, default, default)], 1));
+    }
+
+    /// <summary>A frequency read from a record that filled before the flight ended says how much of the flight it is of.</summary>
+    [Fact]
+    public void AFrequencyOfPartOfAFlightSaysSo()
+    {
+        var model = Compile(Example("orbital-trap-frequency"));
+        var whole = FiguresOfMerit.Measure("oscillationFrequencyX", model)!;
+        Assert.DoesNotContain(whole.Warnings, w => w.Code == "spectrum.record-cut");
+
+        var longer = model with { MaximumFlightTimeSi = 6.0 * model.MaximumFlightTimeSi, SampleIntervalSi = 1e-12, RelativeTolerance = 1e-12 };
+        var cut = FiguresOfMerit.Measure("oscillationFrequencyX", longer)!;
+        var said = Assert.Single(cut.Warnings, w => w.Code == "spectrum.record-cut");
+        output.WriteLine(said.Message);
+        Assert.Equal(WarningSeverity.Qualified, said.Severity);
+    }
+
+    /// <summary>
+    /// A small packet nearly at rest has an emittance over the draws of it that have one: a draw of one ion several times
+    /// over, or of ions going across the packet's way, has none, and ended the request.
+    /// </summary>
+    [Fact]
+    public void ADrawWithNoAreaIsLeftOut()
+    {
+        Directory.CreateDirectory(_root);
+        var path = Path.Combine(_root, "slow.json");
+        File.WriteAllText(path, """
+            { "schemaVersion": "0.3", "name": "slow",
+              "ion": { "massToCharge": { "value": 500, "unit": "Da" }, "chargeNumber": 1 },
+              "source": { "position": { "value": [-5, 0, 0], "unit": "mm" }, "direction": { "value": [1, 0, 0] },
+                          "accelerationPotential": { "value": 0.01, "unit": "V" },
+                          "cloud": { "ions": 4, "seed": 20, "temperature": { "value": 300, "unit": "K" }, "transverseSpread": { "value": 1, "unit": "mm" } } },
+              "fields": [ { "type": "fieldFree" } ],
+              "detector": { "planePoint": { "value": [0, 0, 0], "unit": "mm" }, "normal": { "value": [-1, 0, 0] } },
+              "transport": { "mode": "trajectory", "relativeTolerance": 1e-10, "maximumFlightTime": { "value": 1000, "unit": "us" } } }
+            """);
+        var shown = Shown(path, out _);
+
+        Assert.Contains("transmission", shown.Keys);
+        Assert.Contains("emittance", shown.Keys);
+        Assert.Contains("normalizedEmittance", shown.Keys);
+    }
+
+    /// <summary>A turn-around that is nought because the source is cold says that, and not that nothing was compared.</summary>
+    [Fact]
+    public void AnExactFigureSaysWhyItIsExact()
+    {
+        var shown = Shown(Example("single-stage-reflectron"), out _);
+        Assert.Equal(0.0, shown["turnAroundTime"].Value);
+        Assert.Equal("no source temperature, so no thermal turn-around", shown["turnAroundTime"].Basis);
+    }
+
+    /// <summary>A preview of an ion still flying when its time ran out says so, as a run does: the time is the limit and not an arrival.</summary>
+    [Fact]
+    public void APreviewOfAnIonThatNeverArrivedSaysSo()
+    {
+        var held = PreviewCommand.Execute(Example("paul-trap-held"));
+        Assert.Equal("MaximumFlightTimeReached", held.Outcome);
+        Assert.Equal("Qualified", Assert.Single(held.FlightTime.Warnings, w => w.Code == "TRAJECTORY_INCOMPLETE").Severity);
+
+        Assert.DoesNotContain(PreviewCommand.Execute(Example("free-flight")).FlightTime.Warnings, w => w.Code == "TRAJECTORY_INCOMPLETE");
     }
 }

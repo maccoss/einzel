@@ -182,8 +182,8 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel boundary <model.json> --parameter <name> --from <a> --to <b> --figure <figure> --threshold <value>` | Where the figure crosses a value, with no study file to write first. The value is in the figure's own unit; `--inside above\|below` (above) says which side of it is the one wanted |
 | `einzel optimize <study.json>` | Search the declared parameters for a better design |
 | `einzel optimize <model.json> --parameter <name> --from <a> --to <b> --figure <figure>` | Find the best value of one parameter with no study file to write first, as `scan` does: it looks over the whole range, then closes in on the best of what it saw. `--sense minimize\|maximize` where the figure's own is not what is wanted, or `--target <value>` for the parameter that brings the figure to a value, in its own unit; `--look` (15) places first and `--tries` (60) in all. `--also <name>=<a>:<b>` varies another parameter with it, as often as wanted, each adding 60 tries |
-| `einzel preview <model.json>` | A fast, deliberately inexact look, marked as such (GRD-5). Refused for a model that computes a density, which has no flight time to preview. Of several kinds of ion, each one's flight time: `flown` in the JSON, where the model's own is null |
-| `einzel test [dir]` | Run the project's tests |
+| `einzel preview <model.json>` | A fast, deliberately inexact look, marked as such (GRD-5). Refused for a model that computes a density, which has no flight time to preview. Of several kinds of ion, each one's flight time: `flown` in the JSON, where the model's own is null, and what is warned of some of them under their names |
+| `einzel test [dir]` | Run the project's tests. One that asks what cannot be answered, a figure there is none of or a unit that is not of it, fails by itself and says why; the rest still run |
 | `einzel expect <model>` | Write a test of what a figure of a model should be, change it, or take it away |
 | `einzel verify [dir]` | Are the stored results still the answer? (GRD-10) |
 | `einzel report [dir]` | An account of what has been run, as one self-contained page (Amendment 43) |
@@ -703,7 +703,7 @@ and did not draw it.
 An entry is in one of five states, because each calls for something different: it stands, it has
 been superseded, nothing was stored, it was interrupted, or it cannot be read. The last is a defect
 in this surface and not in the project, and a study that reads and has nothing to draw, since no point of it gave a value, is not
-one of those: it says so.
+one of those: it says so, with whatever the study warned of. A file is named by its place in the project, not by where the project is on this machine.
 
 #### What the page does with a number it was given
 

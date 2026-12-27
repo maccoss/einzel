@@ -166,30 +166,9 @@ public static class FlightTimeStudy
 
         foreach (var run in runs)
         {
-            if (run.Outcome != TrajectoryOutcome.StopConditionMet)
+            if (EndedElsewhere(run.Outcome) is { } elsewhere)
             {
-                // The severity says which of two different things happened, because they
-                // were previously the same one. An ion that struck an electrode or was
-                // still held when the declared flight time elapsed is a RESULT - the
-                // integration did what the document asked, and the transmission, the
-                // itemized losses and `confined` say what became of it. An integration
-                // that underflowed its step floor or exhausted its step budget did not
-                // finish, and its numbers stop part way for a numerical reason.
-                var completed = run.Outcome.Completed();
-
-                warnings.Add(new ValidityWarning(
-                    "TRAJECTORY_INCOMPLETE",
-                    completed
-                        ? $"an integration ended as {run.Outcome} rather than reaching the "
-                          + "stopping surface. The run is complete and this is its result: "
-                          + "see the transmission, the itemized losses and, for a trap, the "
-                          + "confined fraction"
-                        : $"an integration ended as {run.Outcome}, which is the integrator "
-                          + "giving up rather than the ion arriving anywhere: the trajectory "
-                          + "stops part way and there is no bound on how far off it is",
-                    completed
-                        ? WarningSeverity.Qualified
-                        : WarningSeverity.ValidityViolation));
+                warnings.Add(elsewhere);
 
                 break;
             }
@@ -257,6 +236,42 @@ public static class FlightTimeStudy
             warnings);
 
         return new FlightTimeStudyResult(measured, runs);
+    }
+
+    /// <summary>What a flight time says where the ion did not reach the stopping surface.</summary>
+    /// <param name="outcome">How the integration ended.</param>
+    /// <returns>The warning, or null where the ion arrived.</returns>
+    /// <remarks>
+    /// The severity says which of two different things happened, because they
+    /// were previously the same one. An ion that struck an electrode or was
+    /// still held when the declared flight time elapsed is a RESULT - the
+    /// integration did what the document asked, and the transmission, the
+    /// itemized losses and `confined` say what became of it. An integration
+    /// that underflowed its step floor or exhausted its step budget did not
+    /// finish, and its numbers stop part way for a numerical reason.
+    /// </remarks>
+    public static ValidityWarning? EndedElsewhere(TrajectoryOutcome outcome)
+    {
+        if (outcome == TrajectoryOutcome.StopConditionMet)
+        {
+            return null;
+        }
+
+        var completed = outcome.Completed();
+
+        return new ValidityWarning(
+            "TRAJECTORY_INCOMPLETE",
+            completed
+                ? $"an integration ended as {outcome} rather than reaching the "
+                  + "stopping surface. The run is complete and this is its result: "
+                  + "see the transmission, the itemized losses and, for a trap, the "
+                  + "confined fraction"
+                : $"an integration ended as {outcome}, which is the integrator "
+                  + "giving up rather than the ion arriving anywhere: the trajectory "
+                  + "stops part way and there is no bound on how far off it is",
+            completed
+                ? WarningSeverity.Qualified
+                : WarningSeverity.ValidityViolation);
     }
 
     /// <summary>The settings a rung of the ladder flies at.</summary>
