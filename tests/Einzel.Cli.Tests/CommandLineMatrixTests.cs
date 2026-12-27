@@ -52,6 +52,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["electrode set"] = ["{root}/models/rods.json", "--dry-run", "--name", "rodXPlus", "--volts", "1"],
         ["electrode remove"] = ["{root}/models/lens.json", "--dry-run", "--name", "center"],
         ["electrode resize"] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--face", "high-x", "--grow-mm", "0.1"],
+        ["ion add"] = ["{root}/models/lens.json", "--dry-run", "--mz", "600"],
+        ["ion rename"] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2", "--name", "heavy"],
+        ["ion remove"] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2"],
         ["phase list"] = ["{root}/models/front.json"],
         ["phase add"] = ["{root}/models/front.json", "--dry-run", "--duration-us", "5"],
         ["phase set"] = ["{root}/models/front.json", "--dry-run", "--phase", "trap", "--duration-us", "5"],
@@ -184,6 +187,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["rf-mhz"] = ("1", "1MHz"),
         ["drive"] = ("rf", null),
         ["phase"] = ("trap", null),
+        ["ion"] = ("1", null),
+        ["mz"] = ("600", "600Da"),
+        ["charge"] = ("2", "2+"),
         ["duration-us"] = ("5", "5us"),
         ["after"] = ("fill", null),
         ["before"] = ("trap", null),
@@ -231,6 +237,10 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("electrode resize", "name")] = ["{root}/models/lens.json", "--dry-run", "--face", "high-x", "--grow-mm", "0.1"],
         [("electrode resize", "face")] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--grow-mm", "0.1"],
         [("electrode resize", "grow-mm")] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--face", "high-x"],
+        [("ion add", "mz")] = ["{root}/models/lens.json", "--dry-run"],
+        [("ion rename", "ion")] = ["{root}/models/mixture.json", "--dry-run", "--name", "heavy"],
+        [("ion rename", "name")] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2"],
+        [("ion remove", "ion")] = ["{root}/models/mixture.json", "--dry-run"],
         [("phase add", "duration-us")] = ["{root}/models/front.json", "--dry-run"],
         [("phase set", "phase")] = ["{root}/models/front.json", "--dry-run", "--duration-us", "5"],
         [("phase set", "duration-us")] = ["{root}/models/front.json", "--dry-run", "--phase", "trap"],
@@ -486,6 +496,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "trap.json"), "--from-template", "linear-ion-trap"]));
 
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "front.json"), "--from-template", "tims-front-end"]));
+        Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "mixture.json"), "--from-template", "einzel-lens"]));
+        Assert.Equal(0, Program.Main(["ion", "add", Path.Combine(_root, "models", "mixture.json"), "--mz", "600"]));
 
         // A cloud's stored run, for the plots of it.
         var slit = Path.Combine(_root, "models", "slit.json");

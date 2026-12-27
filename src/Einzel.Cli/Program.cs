@@ -197,6 +197,7 @@ public static partial class Program
             "outline" => Outline(options),
             "electrode" => Electrode(args, options),
             "phase" => Phase(args, options),
+            "ion" => Ion(args, options),
             "project" => Project(options),
             "estimate" => Estimate(options),
             "solve" => Solve(options),
@@ -903,6 +904,9 @@ public static partial class Program
           electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]
                 --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]
           electrode remove <model.json> --name <name>
+          ion add <model.json> --mz <Da> [--charge <n>] [--name <name>]
+          ion rename <model.json> --ion <ion> --name <name>
+          ion remove <model.json> --ion <ion>
           phase list <model.json>       the phases the instrument is operated through
           phase add <model.json> --duration-us <t> [--name <name>] [--after <phase> | --before <phase>]
           phase set <model.json> --phase <phase> [--duration-us <t>] [--rename <name>]

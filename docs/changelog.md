@@ -10893,3 +10893,6 @@ Two findings from Stage 1 that bear on the spec:
   the electrode's hill stops an ion that has lost its speed to the gas, and the first version of the test asked for some to arrive.
 
   Two refusals the window had been leading people to: it offered a density the two kinds of space charge that only ions have, and a word chosen that was already the default wrote a block no command could write.
+
+- **A second kind of ion is a button, and an edit of three places in the file.** A model of one ion says its mobility under `transport` and its count and rate under `source`; a model of several says them on each. `einzel ion add` moves them
+  onto the first and `remove` moves them back, and on all 28 shipped templates an ion added and removed leaves the document it started from. Written by hand, a mobility left where it was is refused, and the message names one of the three.
