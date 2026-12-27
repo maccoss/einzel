@@ -84,8 +84,8 @@ public sealed class SurfacePicture
     /// <summary>The model's ions laid on it; null where they were not asked for.</summary>
     public SurfaceIons? Ions { get; }
 
-    /// <summary>What qualifies a picture of it, with its ions or without them.</summary>
-    internal IReadOnlyList<ValidityWarning> WarningsWith(bool ions)
+    /// <summary>What qualifies a picture of it, with its ions in these colors or without them.</summary>
+    internal IReadOnlyList<ValidityWarning> WarningsWith(bool ions, FlightColoring? coloredBy = null)
     {
         if (!ions || Ions is not { } over)
         {
@@ -93,19 +93,20 @@ public sealed class SurfacePicture
         }
 
         // What the field and the flights both say is said once.
-        return [.. Warnings, .. over.Warnings.Where(w => !Warnings.Contains(w))];
+        return [.. Warnings, .. over.WarningsOf(coloredBy).Where(w => !Warnings.Contains(w))];
     }
 
     /// <summary>What an outcome of this surface says once its ions are shown or hidden: how many there are, and what qualifies the picture.</summary>
     /// <param name="drawn">An outcome of this surface.</param>
     /// <param name="ions">Whether the ions are on the picture.</param>
+    /// <param name="coloredBy">What they are colored by; null for black.</param>
     /// <returns>The same surface, described as it is then drawn.</returns>
-    public SurfaceOutcome Shown(SurfaceOutcome drawn, bool ions)
+    public SurfaceOutcome Shown(SurfaceOutcome drawn, bool ions, FlightColoring? coloredBy = null)
     {
         ArgumentNullException.ThrowIfNull(drawn);
 
         var over = ions ? Ions : null;
-        var warnings = WarningsWith(ions);
+        var warnings = WarningsWith(ions, coloredBy);
 
         return drawn with
         {
@@ -114,6 +115,8 @@ public sealed class SurfacePicture
             IonsDrawn = over?.Drawn,
             IonsOffPlaneMm = over?.OffPlaneMm,
             IonsHeightGap = over?.HeightGap,
+            IonsColoredBy = over is { Drawn: > 0 } && coloredBy is { } by ? FlightColors.Spelling(by) : null,
+            IonColors = [.. (over?.Key(coloredBy) ?? []).Select(IonColorJson.Of)],
             Warnings =
             [
                 .. warnings.Select(w => new WarningJson
@@ -247,16 +250,17 @@ public sealed class SurfacePicture
     /// <param name="height">Height in pixels, 16 to 8192.</param>
     /// <param name="scale">Whether to draw the scale.</param>
     /// <param name="ions">Whether to draw its ions, where it was taken with them.</param>
+    /// <param name="coloredBy">What they are colored by, mass-to-charge or how they ended; null for black.</param>
     /// <returns>Rows top to bottom, three bytes a pixel: what <c>einzel render surface</c> writes from there.</returns>
     /// <exception cref="ArgumentOutOfRangeException">A size is outside 16 to 8192 pixels.</exception>
-    public byte[] Draw(SurfaceCamera camera, int width, int height, bool scale = true, bool ions = false)
+    public byte[] Draw(SurfaceCamera camera, int width, int height, bool scale = true, bool ions = false, FlightColoring? coloredBy = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 16);
         ArgumentOutOfRangeException.ThrowIfLessThan(height, 16);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(width, 8192);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(height, 8192);
 
-        return Draw(Arrange((camera.Azimuth, camera.Elevation), width, height, scale), ions);
+        return Draw(Arrange((camera.Azimuth, camera.Elevation), width, height, scale), ions, coloredBy);
     }
 
     /// <summary>Fits the frame and the scale to a view.</summary>
@@ -350,7 +354,7 @@ public sealed class SurfacePicture
     }
 
     /// <summary>Rasterizes a layout, marked where the surface is tainted.</summary>
-    internal byte[] Draw(SurfaceLayout laid, bool ions)
+    internal byte[] Draw(SurfaceLayout laid, bool ions, FlightColoring? coloredBy)
     {
         // Now that the frame is settled: the mesh's bias is a number of pixels, and what a pixel
         // is worth in depth is the projection's to say.
@@ -361,7 +365,7 @@ public sealed class SurfacePicture
         if (ions && Ions is { } over)
         {
             // Nearer than the mesh lines, which it crosses, and lies along where the ion flies down one.
-            layers = layers.Append(over.Layer with { DepthBias = 2.0 * bias });
+            layers = layers.Concat(over.Layers(coloredBy).Select(layer => layer with { DepthBias = 2.0 * bias }));
         }
 
         var rgb = Rasterizer.Draw(

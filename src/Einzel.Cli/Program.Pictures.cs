@@ -448,7 +448,8 @@ public static partial class Program
     private const string SurfaceUsage =
         """
         usage: einzel render surface <model.json> [--plane xy|xz|yz] [--offset-mm d]
-               [--box-mm a0,b0,a1,b1] [--samples N|NxM] [--mesh-lines N] [--ions]
+               [--box-mm a0,b0,a1,b1] [--samples N|NxM] [--mesh-lines N]
+               [--ions [--color-ions mz|fate]]
                [--height potential|energy] [--relief F] [--height-mm-per-v X | --height-mm-per-ev X]
                [--at-us t] [--cycle-mean] [--view iso|side|front|top | --camera az,el]
                [--width-px N] [--height-px N] [--out <file.png>] [--csv <file>] [--no-scale] [--dry-run] [--json]
@@ -468,6 +469,7 @@ public static partial class Program
           --camera       the angles to look from, in degrees: a turn about the vertical and a tilt
                          (-90 is straight down); iso is -35,-32
           --ions         fly the model's ions and draw them running over the surface
+          --color-ions   color them by mass-to-charge or by how each flight ended; black without it
           --no-scale     leave the vertical scale off the picture (it is also left off, and
                          reported absent, in --view top and where a small picture has no room)
           --csv          also write the sampled values, one row per node
@@ -510,6 +512,7 @@ public static partial class Program
             || !TryWholeFlag(options, "mesh-lines", SurfaceCommand.DefaultMeshLines, SurfaceCommand.MinimumMeshLines, int.MaxValue, out var meshLines, "a whole number of mesh lines")
             || !TryPictureSize(options, "a surface picture", out var width, out var height)
             || !TryChoiceFlag(options, "height", SurfaceHeight.Spellings, out var heightGiven, exact: true)
+            || !TryChoiceFlag(options, "color-ions", [FlightColors.Spelling(FlightColoring.MassToCharge), FlightColors.Spelling(FlightColoring.Fate)], out var colorIons, exact: true)
             || !TryChoiceFlag(options, "view", SurfaceCommand.Views.Keys, out var named, exact: true))
         {
             return (int)ExitCode.ValidationFailure;
@@ -544,6 +547,12 @@ public static partial class Program
         }
 
         IReadOnlyList<double>? box = null;
+
+        if (colorIons is not null && !options.Has("ions"))
+        {
+            Refuse(options, "color-ions", "--color-ions says what the ions are colored by, and none are drawn: give --ions with it");
+            return (int)ExitCode.ValidationFailure;
+        }
 
         if (options.Value("box-mm") is { } boxText)
         {
@@ -613,7 +622,8 @@ public static partial class Program
             scale: !options.Has("no-scale"),
             csvPath: options.PathValue(PathOption.Csv),
             camera: camera,
-            ions: options.Has("ions"));
+            ions: options.Has("ions"),
+            coloredBy: colorIons is null ? null : (FlightColoring)FlightColors.Spellings.ToList().IndexOf(colorIons));
 
         if (options.Has("json"))
         {
@@ -642,6 +652,11 @@ public static partial class Program
             Console.Out.WriteLine(string.Create(
                 invariant,
                 $"{(ions == outcome.IonsFlown ? $"{ions}" : $"{ions} of {outcome.IonsFlown}")} ion{(outcome.IonsFlown == 1 ? string.Empty : "s")} drawn over it{(outcome.IonsOffPlaneMm is > 0.0 and { } off ? $", up to {off:G4} mm from the plane" : string.Empty)}"));
+
+            if (outcome.IonColorsSaid() is { } colors)
+            {
+                Console.Out.WriteLine("ions colored " + colors);
+            }
         }
 
         if (!outcome.ScaleDrawn && !options.Has("no-scale"))

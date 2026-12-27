@@ -71,6 +71,9 @@ public sealed record PictureLayer(
 
     /// <summary>The width of its lines, in pixels, where the command draws the picture; null for the picture's own.</summary>
     public double? LineWidthPx { get; init; }
+
+    /// <summary>Which layer lying on a surface is seen where two are; see <see cref="Einzel.Render.RasterLayer.Rank"/>.</summary>
+    public int Rank { get; init; }
 }
 
 /// <summary>One color scale, as the picture actually draws it.</summary>
@@ -1355,16 +1358,15 @@ public static class ViewportPicture
     /// <see cref="PathEnd"/> the marks are colored by, so the key and the marks cannot disagree.
     /// </para>
     /// </remarks>
-    public static IReadOnlyList<StopKeyEntry> StopKey(ViewportOutcome? outcome)
-    {
-        if (outcome?.Ends is null)
-        {
-            return [];
-        }
+    public static IReadOnlyList<StopKeyEntry> StopKey(ViewportOutcome? outcome) =>
+        outcome?.Ends is null ? [] : EndKey(outcome.Trajectories);
 
+    /// <summary>What the colors of the ways flights ended mean, for those a bundle has.</summary>
+    internal static IReadOnlyList<StopKeyEntry> EndKey(IReadOnlyList<TrajectoryPath> bundle)
+    {
         var counts = new int[3];
 
-        foreach (var path in outcome.Trajectories)
+        foreach (var path in bundle)
         {
             if (path.PointsMm.Count == 0 || path.PointsMm[^1].Count < 3)
             {

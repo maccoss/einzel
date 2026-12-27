@@ -119,11 +119,25 @@ public sealed record StillOutcome
     public required IReadOnlyList<WarningJson> Warnings { get; init; }
 }
 
-/// <summary>One color of a picture whose flights are colored by mass-to-charge.</summary>
-/// <param name="Label">The mass-to-charge, in daltons per elementary charge, and the names of the ions that have it.</param>
-/// <param name="Color">The color, as <c>#rrggbb</c>; a line is drawn a little darker, as everything lit is.</param>
-/// <param name="Flights">How many drawn flights have it.</param>
-public sealed record IonColorJson(string Label, string Color, int Flights);
+/// <summary>One color the flights of a picture are drawn in, and what it means.</summary>
+/// <param name="Label">
+/// The mass-to-charge, in daltons per elementary charge, and the names of the ions that have it; or how the flights ended.
+/// </param>
+/// <param name="Color">The color, as <c>#rrggbb</c>; a still draws a line a little darker, as everything lit is.</param>
+/// <param name="Flights">How many flights have it, of all that were flown.</param>
+public sealed record IonColorJson(string Label, string Color, int Flights)
+{
+    /// <summary>An entry of a key, as a file carries it.</summary>
+    internal static IonColorJson Of(ViewportPicture.StopKeyEntry entry)
+    {
+        static int Channel(double value) => (int)Math.Clamp(Math.Round(255.0 * value), 0.0, 255.0);
+
+        return new IonColorJson(
+            entry.Label,
+            string.Create(CultureInfo.InvariantCulture, $"#{Channel(entry.R):x2}{Channel(entry.G):x2}{Channel(entry.B):x2}"),
+            entry.Count);
+    }
+}
 
 /// <summary>
 /// Draws a model to a PNG exactly as the interactive viewport draws it, with no window.
@@ -340,10 +354,7 @@ public static class StillCommand
 
         IReadOnlyList<IonColorJson> key =
         [
-            .. FlightColors.Key(outcome, coloredBy).Select(entry => new IonColorJson(
-                entry.Label,
-                string.Create(CultureInfo.InvariantCulture, $"#{Channel(entry.R):x2}{Channel(entry.G):x2}{Channel(entry.B):x2}"),
-                entry.Count)),
+            .. FlightColors.Key(outcome, coloredBy).Select(IonColorJson.Of),
         ];
 
         if (!dryRun)
@@ -417,8 +428,6 @@ public static class StillCommand
         _ => "by kinetic energy",
     };
 
-    private static int Channel(double value) => (int)Math.Clamp(Math.Round(255.0 * value), 0.0, 255.0);
-
     /// <summary>The electrodes asked to be left out, checked against the model before it is solved.</summary>
     private static IReadOnlySet<string> Hidden(string text, string absolute, IReadOnlyList<string> hide)
     {
@@ -444,7 +453,7 @@ public static class StillCommand
             layer.WritesDepth,
             layer.DepthBias,
             layer.Name,
-            layer.Behind) { LineWidthPx = layer.LineWidthPx };
+            layer.Behind) { LineWidthPx = layer.LineWidthPx, Rank = layer.Rank };
 
     /// <summary>The marks where flights stopped and the scale indicator, as the rasterizer draws them: strokes in pixels.</summary>
     /// <remarks>

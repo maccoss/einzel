@@ -23,6 +23,10 @@ public static partial class Words
     /// <summary>What the ions can be colored by, in the order of <see cref="FlightColoring"/>.</summary>
     public static readonly IReadOnlyList<string> Colorings = ["Color ions by energy", "Color ions by m/z", "Color ions by outcome"];
 
+    /// <summary>What the ions over the potential surface can be colored by; the first is black, and the others follow <see cref="FlightColoring"/>.</summary>
+    /// <remarks>Not by energy, which there is what the height says.</remarks>
+    public static readonly IReadOnlyList<string> SurfaceColorings = ["Black", "Color by m/z", "Color by outcome"];
+
     /// <summary>A parameter's or a figure's name, spaced into words.</summary>
     /// <param name="name">The name as the document writes it, such as <c>boreRadius</c>.</param>
     /// <returns>The same words apart: <c>bore radius</c>.</returns>

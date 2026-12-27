@@ -165,6 +165,9 @@ public sealed class SurfaceIonsTests(ITestOutputHelper output) : IDisposable
         Assert.InRange(drawn.IonsDrawn!.Value, 1, SurfaceIons.MostDrawn);
         Assert.True(picture.Ions!.Layer.Lines.Count >= drawn.IonsDrawn);
         Assert.Contains("render.ions-sampled", drawn.WarningCodes);
+
+        // The key counts all of them, and not the hundred drawn.
+        Assert.Equal(2000, picture.Ions.Key(FlightColoring.Fate).Sum(entry => entry.Count));
     }
 
     /// <summary>
@@ -204,6 +207,174 @@ public sealed class SurfaceIonsTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(100, SurfaceIons.Chosen(Flown([.. Enumerable.Repeat(2, 150)])).Select(f => f.Species).Distinct().Count());
     }
 
+    /// <summary>
+    /// The few that were lost of thousands that arrived are among those drawn, and where there are more species, each
+    /// ending in more than one way, than ions to draw, every species still is.
+    /// </summary>
+    [Fact]
+    public void EveryWayTheIonsEndedIsAmongThoseDrawn()
+    {
+        static TrajectoryPath Ending(TrajectoryPath path, int k, int every) => path with { End = k % every == 7 ? PathEnd.Lost : PathEnd.Arrived };
+
+        var few = SurfaceIons.Chosen([.. Flown([5000]).Select((p, k) => Ending(p, k, 2500))]);
+
+        Assert.Equal(SurfaceIons.MostDrawn, few.Count);
+        Assert.Equal(1, few.Count(p => p.End == PathEnd.Lost));
+
+        var many = SurfaceIons.Chosen([.. Flown([.. Enumerable.Repeat(20, 80)]).Select((p, k) => Ending(p, k, 10))]);
+
+        Assert.Equal(SurfaceIons.MostDrawn, many.Count);
+        Assert.Equal(80, many.Select(p => p.Species).Distinct().Count());
+
+        // One of each species was lost, where taking them evenly does not come: some are drawn, for one of their own species.
+        foreach (var (species, ions, drawn) in new[] { (60, 100, 60), (150, 8, 100) })
+        {
+            var rare = SurfaceIons.Chosen([.. Flown([.. Enumerable.Repeat(ions, species)]).Select((p, k) => Ending(p, k, ions))]);
+
+            Assert.Equal(SurfaceIons.MostDrawn, rare.Count);
+            Assert.Equal(drawn, rare.Select(p => p.Species).Distinct().Count());
+            Assert.Equal(1, rare.Count(p => p.End == PathEnd.Lost));
+        }
+    }
+
+    /// <summary>
+    /// Ions that run along one path are drawn in one color from end to end, that of the rarest, and the picture says
+    /// which colors of its key are under it.
+    /// </summary>
+    [Fact]
+    public void ColorsAlongOnePathAreNotMixedAndAreSaid()
+    {
+        var model = Example("einzel-lens");
+
+        // In a static field ions of any mass and one energy follow one path.
+        Mix(model, ("light", 200.0, 1.0, 1.0, 2), ("mid", 500.0, 1.0, 1.0, 1), ("heavy", 1200.0, 1.0, 1.0, 3));
+
+        var (drawn, picture) = Dry(model, coloredBy: FlightColoring.MassToCharge);
+        var said = Assert.Single(drawn.Warnings, w => w.Code == "render.ion-colors-overlap");
+
+        output.WriteLine(said.Message);
+        Assert.Contains("hardly shows 1200 (heavy), 200 (light):", said.Message, StringComparison.Ordinal);
+
+        var rgb = picture.Draw(SurfaceCamera.Of("iso"), 480, 300, ions: true, coloredBy: FlightColoring.MassToCharge);
+        var pixels = rgb.Chunk(3).Select(p => (p[0], p[1], p[2])).CountBy(p => p).ToDictionary();
+        var seen = picture.Ions!.Key(FlightColoring.MassToCharge)
+            .Select(e => pixels.GetValueOrDefault(((byte)Math.Round(255 * e.R), (byte)Math.Round(255 * e.G), (byte)Math.Round(255 * e.B)))).ToList();
+
+        output.WriteLine($"pixels of light, mid, heavy: {string.Join(", ", seen)}");
+        Assert.Equal((0, 0), (seen[0], seen[2]));
+        Assert.True(seen[1] > 50, $"{seen[1]} pixels");
+
+        // Neither in black, nor in colors that do not hide each other.
+        Assert.DoesNotContain("render.ion-colors-overlap", Dry(model).Drawn.WarningCodes);
+        Assert.DoesNotContain("render.ion-colors-overlap", Dry(model, coloredBy: FlightColoring.Fate).Drawn.WarningCodes);
+        File.Delete(model);
+        Assert.DoesNotContain("render.ion-colors-overlap", Dry(Mixture(), coloredBy: FlightColoring.MassToCharge).Drawn.WarningCodes);
+    }
+
+    /// <summary>
+    /// An ion over the surface has the color it has in the viewport, by mass-to-charge and by how it ended, and
+    /// the key is the viewport's, but for the ions that are not on the picture.
+    /// </summary>
+    [Fact]
+    public void AnIonHasTheColorItHasInTheViewport()
+    {
+        var model = Mixture();
+        var scene = ViewportCommand.Execute(model);
+        var ions = SurfacePicture.Of(model, new SurfaceRequest(Samples: 61), ions: true).Ions!;
+
+        Assert.Equal([PathEnd.Arrived, PathEnd.Lost, PathEnd.Arrived], scene.Trajectories.Select(p => p.End));
+
+        foreach (var by in new[] { FlightColoring.MassToCharge, FlightColoring.Fate })
+        {
+            var layers = ions.Layers(by);
+            var colors = FlightColors.Of(scene, by)!;
+
+            // One flight to a line here, none of them leaving the rectangle, and the edges in the order they were flown.
+            var lines = layers.Skip(1).SelectMany(l => l.Lines).ToDictionary(l => l.PointsMm);
+
+            Assert.Equal(colors, layers[0].Lines.Select(l => (lines[l.PointsMm].R, lines[l.PointsMm].G, lines[l.PointsMm].B)));
+            Assert.Equal(by == FlightColoring.Fate ? ViewportPicture.StopKey(scene) : FlightColors.Key(scene, by), ions.Key(by));
+
+            // White under each, wider, and never over a color.
+            Assert.All(layers[0].Lines, l => Assert.Equal((1.0, 1.0, 1.0), (l.R, l.G, l.B)));
+            Assert.All(layers.Skip(1), l => Assert.True(layers[0].LineWidthPx > l.LineWidthPx));
+
+            // Each color over the edges, and over every commoner one.
+            Assert.Equal(Enumerable.Range(1, layers.Count), layers.Select(l => l.Rank));
+            Assert.Equal(ions.Key(by).Count, layers.Count - 1);
+            Assert.Equal(layers.Skip(1).Select(l => l.Lines.Count).OrderDescending(), layers.Skip(1).Select(l => l.Lines.Count));
+        }
+
+        Assert.Same(ions.Layer, Assert.Single(ions.Layers(null)));
+        Assert.Empty(ions.Key(null));
+        Assert.Throws<ArgumentException>(() => ions.Layers(FlightColoring.Energy));
+
+        // The part of the plane one species alone passes over: the key has it, in the color it had, and no other.
+        var beside = SurfacePicture.Of(model, new SurfaceRequest(BoxMm: [-60, 3, -50, 5], Samples: 61), ions: true).Ions!;
+
+        Assert.Equal(ions.Key(FlightColoring.MassToCharge)[^1], Assert.Single(beside.Key(FlightColoring.MassToCharge)));
+    }
+
+    /// <summary>
+    /// The line draws each coloring and says in the result, on the screen and in the file what the colors mean;
+    /// it refuses energy, and a color for ions that are not drawn.
+    /// </summary>
+    [Fact]
+    public void TheLineColorsTheIonsAndSaysWhatTheColorsMean()
+    {
+        var model = Mixture();
+        var pixels = new List<string>();
+
+        foreach (var by in new[] { null, "mz", "fate" })
+        {
+            var file = Path.Combine(_root, (by ?? "black") + ".png");
+            string[] line = ["render", "surface", model, "--samples", "61", "--width-px", "240", "--height-px", "150", "--out", file, "--ions", .. by is null ? Array.Empty<string>() : ["--color-ions", by]];
+            var (code, json) = Cli([.. line, "--json"]);
+            var said = JsonNode.Parse(json)!;
+            var colors = said["ionColors"]!.AsArray().Select(c => (Label: (string)c!["label"]!, Color: (string)c["color"]!, Flights: (int)c["flights"]!)).ToList();
+
+            output.WriteLine($"{by}: {string.Join(", ", colors)}");
+
+            Assert.Equal(0, code);
+            Assert.Equal(by, (string?)said["ionsColoredBy"]);
+            Assert.Equal(by switch { "mz" => ["200 (light)", "501 (slow)", "1200 (heavy)"], "fate" => ["arrived", "lost"], _ => [] }, colors.Select(c => c.Label));
+            Assert.Equal(by is null ? 0 : (int)said["ionsFlown"]!, colors.Sum(c => c.Flights));
+
+            var text = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(file));
+
+            Assert.Equal(by is not null, text.Contains("Ion colors", StringComparison.Ordinal));
+            Assert.All(colors, c => Assert.Contains($"{c.Label} {c.Color} ({c.Flights} flown)", text, StringComparison.Ordinal));
+
+            var (_, plain) = Cli([.. line, "--dry-run"]);
+
+            Assert.Equal(by is not null, plain.Contains("ions colored by", StringComparison.Ordinal));
+            Assert.All(colors, c => Assert.Contains($"{c.Label} {c.Color} ({c.Flights} flown)", plain, StringComparison.Ordinal));
+
+            pixels.Add(text[text.IndexOf("IDAT", StringComparison.Ordinal)..text.IndexOf("IEND", StringComparison.Ordinal)]);
+        }
+
+        Assert.Equal(3, pixels.Distinct(StringComparer.Ordinal).Count());
+
+        foreach (var wrong in new string[][] { ["--color-ions", "mz"], ["--ions", "--color-ions", "energy"] })
+        {
+            var (code, why) = Cli(["render", "surface", model, .. wrong, "--dry-run", "--json"]);
+
+            Assert.Equal(1, code);
+            Assert.Contains("/args/--color-ions", why, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>A color asked for changes nothing where the ions are not drawn.</summary>
+    [Fact]
+    public void AColorIsNothingWithoutTheIons()
+    {
+        var picture = SurfacePicture.Of(Example("einzel-lens"), new SurfaceRequest(Samples: 61), ions: true);
+        var camera = SurfaceCamera.Of("iso");
+
+        Assert.Equal(picture.Draw(camera, 240, 150), picture.Draw(camera, 240, 150, coloredBy: FlightColoring.Fate));
+        Assert.NotEqual(picture.Draw(camera, 240, 150, ions: true), picture.Draw(camera, 240, 150, ions: true, coloredBy: FlightColoring.Fate));
+    }
+
     /// <summary>A trace species that starts in a place of its own is on the picture, and the message counts it.</summary>
     [Fact]
     public void ATraceSpeciesIsOnThePicture()
@@ -211,27 +382,7 @@ public sealed class SurfaceIonsTests(ITestOutputHelper output) : IDisposable
         var model = Example("einzel-lens");
 
         // Six hundred ions a millimeter off the axis, and three of another species three millimeters off it.
-        var document = JsonNode.Parse(File.ReadAllText(model))!.AsObject();
-        var (ion, source) = (document["ion"]!.AsObject(), document["source"]!.AsObject());
-
-        JsonNode Species(string name, double yMm, int ions)
-        {
-            var species = ion.DeepClone().AsObject();
-            var from = source.DeepClone().AsObject();
-
-            species["name"] = name;
-            from["position"]!["value"]![1] = yMm;
-            from["cloud"] = new JsonObject { ["ions"] = ions, ["seed"] = 1 };
-            species["source"] = from;
-
-            return species;
-        }
-
-        document["species"] = new JsonArray(Species("major", 1.0, 600), Species("trace", 3.0, 3));
-        document["schemaVersion"] = "0.33";
-        document.Remove("ion");
-        document.Remove("source");
-        File.WriteAllText(model, document.ToJsonString());
+        Mix(model, ("major", 500.0, 1.0, 1.0, 600), ("trace", 500.0, 3.0, 1.0, 3));
 
         var (drawn, picture) = Dry(model, new SurfaceRequest(Samples: 61));
         var starts = picture.Ions!.Layer.Lines.Select(l => Math.Round(Math.Abs(l.PointsMm[2]), 6)).ToList();
@@ -351,8 +502,66 @@ public sealed class SurfaceIonsTests(ITestOutputHelper output) : IDisposable
     private static List<TrajectoryPath> Flown(IReadOnlyList<int> ions) =>
         [.. ions.SelectMany((n, s) => Enumerable.Range(0, n).Select(k => new TrajectoryPath([[k, s, 0.0]], [1.0], "arrived") { Species = $"s{s}" }))];
 
-    private (SurfaceOutcome Drawn, SurfacePicture Picture) Dry(string model, SurfaceRequest request) =>
-        SurfaceCommand.Take(model, new ProjectLayout(_root), request, width: 240, height: 150, dryRun: true, ions: true);
+    /// <summary>The lens with a light and a heavy ion that cross it, and one too slow for its hill, which comes back and is lost.</summary>
+    private string Mixture()
+    {
+        var model = Example("einzel-lens");
+
+        Mix(model, ("light", 200.0, -1.5, 1.0, 1), ("slow", 501.0, 2.5, 0.42, 1), ("heavy", 1200.0, 3.5, 1.0, 1));
+
+        return model;
+    }
+
+    /// <summary>Gives a model of one ion several species in its place.</summary>
+    private static void Mix(string model, params (string Name, double MassDa, double YMm, double Kilovolts, int Ions)[] of)
+    {
+        var document = JsonNode.Parse(File.ReadAllText(model))!.AsObject();
+        var (ion, source) = (document["ion"]!.AsObject(), document["source"]!.AsObject());
+
+        document["species"] = new JsonArray([.. of.Select(kind =>
+        {
+            var species = ion.DeepClone().AsObject();
+            var from = source.DeepClone().AsObject();
+
+            species["name"] = kind.Name;
+            species["massToCharge"]!["value"] = kind.MassDa;
+            from["position"]!["value"]![1] = kind.YMm;
+            from["accelerationPotential"]!["value"] = kind.Kilovolts;
+            from["cloud"] = new JsonObject { ["ions"] = kind.Ions, ["seed"] = 1 };
+            species["source"] = from;
+
+            return (JsonNode)species;
+        })]);
+        document["schemaVersion"] = "0.33";
+        document.Remove("ion");
+        document.Remove("source");
+        File.WriteAllText(model, document.ToJsonString());
+    }
+
+    private static (int Code, string Out) Cli(params string[] line)
+    {
+        var (was, wrong) = (Console.Out, Console.Error);
+        using var said = new StringWriter();
+        using var error = new StringWriter();
+
+        try
+        {
+            Console.SetOut(said);
+            Console.SetError(error);
+
+            var code = Program.Main(line);
+
+            return (code, said.ToString() is { Length: > 0 } text ? text : error.ToString());
+        }
+        finally
+        {
+            Console.SetOut(was);
+            Console.SetError(wrong);
+        }
+    }
+
+    private (SurfaceOutcome Drawn, SurfacePicture Picture) Dry(string model, SurfaceRequest? request = null, FlightColoring? coloredBy = null) =>
+        SurfaceCommand.Take(model, new ProjectLayout(_root), request ?? new SurfaceRequest(Samples: 61), width: 240, height: 150, dryRun: true, ions: true, coloredBy: coloredBy);
 
     private string Example(string name)
     {

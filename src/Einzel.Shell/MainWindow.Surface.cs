@@ -30,6 +30,9 @@ public sealed partial class MainWindow
     /// <summary>What was asked for to get it, and what the tab says of it.</summary>
     private (SurfaceRequest Request, SurfaceOutcome Drawn)? _surfaceOf;
 
+    /// <summary>The picture and coloring the key on the tab is of; null where none is.</summary>
+    private (SurfacePicture Held, FlightColoring? ColoredBy)? _surfaceKeyOf;
+
     /// <summary>Where the mouse was when the surface was last turned; null when it is not being turned.</summary>
     private Point? _surfaceDrag;
 
@@ -66,6 +69,17 @@ public sealed partial class MainWindow
             _surface.Ions = ((CheckBox)sender!).IsChecked == true;
             RedrawSurface();
         };
+
+        var colors = this.FindControl<ComboBox>("SurfaceIonColors")!;
+
+        colors.ItemsSource = Words.SurfaceColorings;
+        colors.SelectedIndex = 0;
+        colors.SelectionChanged += (_, _) =>
+        {
+            _surface.ColoredBy = colors.SelectedIndex > 0 ? (FlightColoring)colors.SelectedIndex : null;
+            RedrawSurface();
+        };
+
         this.FindControl<Button>("SurfaceDraw")!.Click += (_, _) => _ = DrawSurfaceAsync(asked: null);
         this.FindControl<Button>("SurfaceSave")!.Click += (_, _) => _ = DrawSurfaceAsync(_surfaceOf?.Request);
 
@@ -148,17 +162,18 @@ public sealed partial class MainWindow
             return;
         }
 
-        var (camera, ions) = (_surface.Camera, _surface.Ions);
+        var (camera, ions, coloredBy) = (_surface.Camera, _surface.Ions, _surface.ColoredBy);
         var (width, height) = SurfaceSize(turning: _surfaceDrag is not null);
 
         try
         {
-            var rgb = await Task.Run(() => held.Draw(camera, width, height, ions: ions)).ConfigureAwait(true);
+            var rgb = await Task.Run(() => held.Draw(camera, width, height, ions: ions, coloredBy: coloredBy)).ConfigureAwait(true);
 
             // Another surface was drawn, or another model opened, while this one was.
             if (ReferenceEquals(held, _surfaceHeld))
             {
                 ShowSurface(rgb, width, height);
+                ShowIonKey(held, ions ? coloredBy : null);
             }
         }
         catch (Exception refused)
@@ -206,6 +221,28 @@ public sealed partial class MainWindow
         shown?.Dispose();
     }
 
+    /// <summary>Shows what the colors of the ions mean.</summary>
+    /// <remarks>
+    /// With the picture that has the colors, and not when they are chosen: a surface can be turned and colored while the next
+    /// one is solved, and that one can be refused, and a key kept for either was over a picture in other colors.
+    /// </remarks>
+    /// <param name="held">The surface on the picture.</param>
+    /// <param name="coloredBy">What its ions are colored by; null where they are black or not on it.</param>
+    private void ShowIonKey(SurfacePicture held, FlightColoring? coloredBy)
+    {
+        if (_surfaceKeyOf == (held, coloredBy))
+        {
+            return;
+        }
+
+        var list = this.FindControl<ItemsControl>("SurfaceIonKey")!;
+        var key = StopKeyRow.RowsFor(held.Ions, coloredBy);
+
+        list.ItemsSource = key;
+        list.IsVisible = key.Count > 0;
+        _surfaceKeyOf = (held, coloredBy);
+    }
+
     /// <summary>Says what the picture is of, and lets it be saved where it is not what the file holds.</summary>
     private void SaySurface()
     {
@@ -218,7 +255,7 @@ public sealed partial class MainWindow
         // Taken while the ions were off, so none were flown.
         var unflown = _surface.Ions && held.Ions is null;
 
-        Text("SurfaceStatus", SurfaceViewModel.Said(held.Shown(of.Drawn, _surface.Ions)) + " · "
+        Text("SurfaceStatus", SurfaceViewModel.Said(held.Shown(of.Drawn, _surface.Ions, _surface.ColoredBy)) + " · "
             + (_surface.IsSaved ? of.Drawn.Artifact : _surface.TurnedSaid + (unflown ? ", with its ions, which are not flown yet" : string.Empty)) + (_surfaceDated ? Dated : string.Empty));
         OfferSurfaceSave();
     }
@@ -258,7 +295,7 @@ public sealed partial class MainWindow
 
         var (width, height) = SurfaceSize(turning: false);
         var edits = _surface.Edits;
-        var (camera, ions) = (_surface.Camera, _surface.Ions);
+        var (camera, ions, coloredBy) = (_surface.Camera, _surface.Ions, _surface.ColoredBy);
 
         _surfaceDrawing = true;
         this.FindControl<Button>("SurfaceDraw")!.IsEnabled = false;
@@ -267,7 +304,7 @@ public sealed partial class MainWindow
 
         try
         {
-            var (drawn, picture) = await session.SurfaceAsync(asked, _surface.View, width, height, _surface.Turned, _surfaceHeld, ions).ConfigureAwait(true);
+            var (drawn, picture) = await session.SurfaceAsync(asked, _surface.View, width, height, _surface.Turned, _surfaceHeld, ions, coloredBy).ConfigureAwait(true);
 
             // Another model was opened while this one was drawn: its tab is not this picture's.
             if (!ReferenceEquals(session, _session))
@@ -277,7 +314,7 @@ public sealed partial class MainWindow
 
             _surfaceHeld = picture;
             _surfaceOf = (asked, drawn);
-            _surface.NoteSaved(camera, ions);
+            _surface.NoteSaved(camera, ions, coloredBy);
 
             // An edit made while it was drawn dates it at once.
             _surfaceDated = _surface.EditedSince(edits);
@@ -327,8 +364,9 @@ public sealed partial class MainWindow
         image.Source = null;
         shown?.Dispose();
 
-        (_surfaceHeld, _surfaceOf, _surfaceDrag, _surfaceDated) = (null, null, null, false);
+        (_surfaceHeld, _surfaceOf, _surfaceKeyOf, _surfaceDrag, _surfaceDated) = (null, null, null, null, false);
         this.FindControl<Button>("SurfaceSave")!.IsEnabled = false;
+        this.FindControl<ItemsControl>("SurfaceIonKey")!.IsVisible = false;
         Text("SurfaceStatus", string.Empty);
     }
 }

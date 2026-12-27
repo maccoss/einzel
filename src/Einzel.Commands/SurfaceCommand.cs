@@ -321,6 +321,18 @@ public sealed record SurfaceOutcome
     /// </summary>
     public double? IonsHeightGap { get; init; }
 
+    /// <summary>What the ions are colored by, <c>mz</c> or <c>fate</c>; absent where they are black or none is drawn.</summary>
+    public string? IonsColoredBy { get; init; }
+
+    /// <summary>What each color of the ions on the picture means, with how many of those flown have it; empty where they are black.</summary>
+    public IReadOnlyList<IonColorJson> IonColors { get; init; } = [];
+
+    /// <summary>What the colors of the ions mean, in words; null where they are black or none is drawn.</summary>
+    /// <returns>What they are colored by, and each color with what it stands for and how many of the ions flown have it.</returns>
+    public string? IonColorsSaid() => IonsColoredBy is not { } by ? null
+        : (by == "mz" ? "by m/z: " : "by how each flight ended: ")
+            + string.Join(", ", IonColors.Select(c => string.Create(CultureInfo.InvariantCulture, $"{c.Label} {c.Color} ({c.Flights} flown)")));
+
     /// <summary>The plane, as two axis letters.</summary>
     public required string Plane { get; init; }
 
@@ -1473,6 +1485,7 @@ public static class SurfaceCommand
     /// model's text and of <paramref name="request"/>, and otherwise sampled again.
     /// </param>
     /// <param name="ions">Whether to fly the model's ions and draw them running over the surface.</param>
+    /// <param name="coloredBy">What the ions are colored by, mass-to-charge or how they ended; null for black.</param>
     /// <returns>What was drawn and where it went.</returns>
     /// <exception cref="EinzelException">The model does not validate, or the request is malformed.</exception>
     /// <exception cref="ArgumentException">The view has no such name.</exception>
@@ -1492,8 +1505,9 @@ public static class SurfaceCommand
         int? maxParallelism = null,
         SurfaceCamera? camera = null,
         SurfacePicture? picture = null,
-        bool ions = false) =>
-        Take(modelPath, project, request, view, width, height, outputPath, dryRun, scale, csvPath, modelText, maxParallelism, camera, picture, ions).Drawn;
+        bool ions = false,
+        FlightColoring? coloredBy = null) =>
+        Take(modelPath, project, request, view, width, height, outputPath, dryRun, scale, csvPath, modelText, maxParallelism, camera, picture, ions, coloredBy).Drawn;
 
     /// <summary>Does what <see cref="Execute"/> does, and hands back the surface it drew.</summary>
     /// <returns>
@@ -1520,7 +1534,8 @@ public static class SurfaceCommand
         int? maxParallelism = null,
         SurfaceCamera? camera = null,
         SurfacePicture? picture = null,
-        bool ions = false)
+        bool ions = false,
+        FlightColoring? coloredBy = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(project);
@@ -1565,7 +1580,7 @@ public static class SurfaceCommand
         }
 
         var taken = picture ?? SurfacePicture.Of(absolute, request, text, maxParallelism, ions);
-        var (surface, warnings) = (taken.Surface, taken.WarningsWith(ions));
+        var (surface, warnings) = (taken.Surface, taken.WarningsWith(ions, coloredBy));
         var hash = taken.ModelHash;
         var (mmPerUnit, low, high) = (taken.MmPerUnit, taken.Low, taken.High);
         var laid = taken.Arrange(angles, width, height, scale);
@@ -1573,7 +1588,7 @@ public static class SurfaceCommand
 
         // Under --dry-run nothing is written, so nothing is drawn: every number in the outcome is
         // settled above, and the raster is what costs.
-        var rgb = dryRun ? null : taken.Draw(laid, ions);
+        var rgb = dryRun ? null : taken.Draw(laid, ions, coloredBy);
 
         var outcome = taken.Shown(new SurfaceOutcome
         {
@@ -1617,7 +1632,7 @@ public static class SurfaceCommand
             ScaleKind = laid.ScaleKind,
             Csv = csv,
             Warnings = [],
-        }, ions);
+        }, ions, coloredBy);
 
         if (!dryRun)
         {
@@ -2621,6 +2636,12 @@ public static class SurfaceCommand
                 invariant,
                 $"height {outcome.HeightMmPerUnit:G6} mm per {outcome.Unit} ({outcome.UnitsPerMm:G6} {outcome.Unit} per drawn mm), ground at the plane; drawn values from {outcome.Lowest:G6} to {outcome.Highest:G6} {outcome.Unit}")),
         };
+
+        // A color with no meaning beside it says nothing to somebody handed the file.
+        if (outcome.IonColorsSaid() is { } colors)
+        {
+            text.Add(("Ion colors", colors));
+        }
 
         // Numbered keywords, with the conductor's name in the text: a PNG keyword is at most 79
         // characters of printable Latin-1 and a name is whatever the model's author wrote -

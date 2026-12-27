@@ -908,12 +908,19 @@
                           ToolTip.Tip="potential: volts; energy: the potential energy of the model's ion, in eV" />
                 <CheckBox x:Name="SurfaceCycleMean" Content="cycle mean" FontSize="12"
                           ToolTip.Tip="The potential averaged over one drive cycle - for a sinusoidal drive, the DC part. Refused for a field with no drive." />
-                <CheckBox x:Name="SurfaceIons" Content="ions" FontSize="12" IsChecked="True"
+              </StackPanel>
+
+              <TextBlock Grid.Row="2" Text="Ions" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                <ComboBox x:Name="SurfaceIonColors" MinWidth="110" MinHeight="28" FontSize="12" Padding="8,2"
+                          AutomationProperties.Name="What the ions on the surface are colored by"
+                          ToolTip.Tip="Black, or a color for each mass-to-charge, or for how each ion ended. The key above the picture says which color is which." />
+                <CheckBox x:Name="SurfaceIons" Content="drawn over it" FontSize="12" IsChecked="True"
                           ToolTip.Tip="The model's ions, drawn running over the surface: each at the point of it the ion is over" />
               </StackPanel>
 
-              <TextBlock Grid.Row="2" Text="View" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
-              <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+              <TextBlock Grid.Row="3" Text="View" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
                 <ComboBox x:Name="SurfaceView" MinWidth="110" MinHeight="28" FontSize="12" Padding="8,2"
                           AutomationProperties.Name="View to draw the surface from" />
                 <Button x:Name="SurfaceDraw" Content="Draw" FontSize="12"
@@ -925,6 +932,23 @@
 
             <SelectableTextBlock DockPanel.Dock="Top" x:Name="SurfaceStatus" FontSize="11"
                                  Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
+
+            <!-- Which color is which ion, or which end, with how many of the ions flown it is (SurfaceIons.Key). -->
+            <ItemsControl x:Name="SurfaceIonKey" DockPanel.Dock="Top" Margin="0,0,0,6" IsVisible="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="shell:StopKeyRow">
+                  <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,14,0">
+                    <Border Width="22" Height="7" BorderBrush="White" BorderThickness="0,2" Background="{Binding Swatch}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Text}" FontSize="11" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
             <Image x:Name="SurfacePicture" Stretch="Uniform" VerticalAlignment="Top" Cursor="SizeAll"
                    AutomationProperties.Name="The potential as height; drag to turn it" />

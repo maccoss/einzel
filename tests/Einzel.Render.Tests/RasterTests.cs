@@ -353,6 +353,34 @@ public sealed class RasterTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// Of two marks a surface does not hide the one of the greater rank is seen, however far in front of it
+    /// the other is and whichever is listed first; and the surface hides either.
+    /// </summary>
+    [Fact]
+    public void TheHigherRankedOfTwoMarksIsSeenFromBehindTheOther()
+    {
+        const double Bias = 0.1; // a millimeter
+
+        var surface = Layer(Square(z: 0.0, 0.5, 0.5, 0.5));
+        var color = Mark(0.0, 1.0, 0.0, 0.0) with { Rank = 2 };
+        var edge = Mark(5.0, 1.0, 1.0, 1.0) with { Rank = 1 };
+        var mesh = Mark(7.0, 0.0, 0.0, 1.0);
+
+        byte[] Of(params RasterLayer[] layers) => Rasterizer.Draw(layers, Scale(10.0), Flat, White, 101, 101);
+
+        Assert.NotEqual(Of(surface, color), Of(surface, edge));
+        Assert.Equal(Of(surface, color), Of(surface, mesh, edge, color));
+        Assert.Equal(Of(surface, color), Of(color, edge, surface, mesh));
+        Assert.Equal(Of(surface, edge), Of(surface, edge, mesh));
+
+        // Three millimeters under the surface, with a bias of one.
+        Assert.Equal(Of(surface, edge), Of(surface, edge, Mark(-3.0, 1.0, 0.0, 0.0) with { Rank = 2 }));
+
+        static RasterLayer Mark(double z, double r, double g, double b) =>
+            new([], [new RasterLine([-8.0, 1.0, z, 8.0, 1.0, z], r, g, b)], 1.0, WritesDepth: false, DepthBias: Bias);
+    }
+
+    /// <summary>
     /// A translucent biased layer is refused by name: biased layers are resolved one fragment a
     /// sample, which is right for an opaque mark on a surface and would let a translucent one hide
     /// another biased layer behind it completely.

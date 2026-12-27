@@ -96,6 +96,13 @@ public sealed record RasterLayer(
 {
     /// <summary>The width of the layer's lines, in output pixels; null for the picture's own.</summary>
     public double? LineWidthPx { get; init; }
+
+    /// <summary>
+    /// Which of the biased layers is seen where the marks of two are, neither hidden by an opaque layer: the one
+    /// of the greater rank, however far behind the other it is. Within a rank it is the nearer, as <see cref="DepthBias"/> says.
+    /// </summary>
+    /// <remarks>For an edge under a line: on a slope the edge of one line is nearer than the line beside it, and would cover it.</remarks>
+    public int Rank { get; init; }
 }
 
 /// <summary>A flat polyline drawn over the picture, in output pixels.</summary>
@@ -328,12 +335,14 @@ public static class Rasterizer
             foreach (var line in layer.Lines)
             {
                 on.Behind = layer.Behind;
+                on.Rank = layer.Rank;
                 on.Polyline(line, layer.Alpha, layer.WritesDepth, lighting.Line, (layer.LineWidthPx ?? lineWidth) * supersample, layer.DepthBias);
             }
 
             foreach (var mesh in layer.Meshes)
             {
                 on.Behind = layer.Behind;
+                on.Rank = layer.Rank;
                 on.Mesh(mesh, layer.Alpha, layer.WritesDepth, lighting.Surface, layer.DepthBias);
             }
         }
@@ -482,6 +491,7 @@ public static class Rasterizer
         // only when a picture has a biased layer at all.
         private readonly double[]? _biased;
         private readonly double[]? _biasedBy;
+        private readonly int[]? _biasedRank;
         private readonly double[]? _biasedColor;
         private readonly bool[]? _biasedWrites;
         private readonly IReadOnlyList<double> _m;
@@ -504,6 +514,7 @@ public static class Rasterizer
             _depth = new double[width * capacity];
             _biased = biased ? new double[width * capacity] : null;
             _biasedBy = biased ? new double[width * capacity] : null;
+            _biasedRank = biased ? new int[width * capacity] : null;
             _biasedColor = biased ? new double[3 * width * capacity] : null;
             _biasedWrites = biased ? new bool[width * capacity] : null;
         }
@@ -582,6 +593,9 @@ public static class Rasterizer
         /// <summary>Whether what is drawn next is drawn only behind what is there.</summary>
         public bool Behind { get; set; }
 
+        /// <summary>The rank of the layer being drawn, among the biased ones.</summary>
+        public int Rank { get; set; }
+
         /// <summary>Whether a fragment of a layer is drawn, or kept as its sample's biased fragment.</summary>
         /// <remarks>
         /// <para>
@@ -604,7 +618,9 @@ public static class Rasterizer
         private bool Passes(int index, double depth, double bias) =>
             Behind ? depth > _depth[index]
             : bias > 0.0
-                ? depth - bias < _depth[index] && depth - _biased![index] < bias - _biasedBy![index]
+                ? depth - bias < _depth[index]
+                    && (double.IsPositiveInfinity(_biased![index]) || Rank > _biasedRank![index]
+                        || (Rank == _biasedRank[index] && depth - _biased[index] < bias - _biasedBy![index]))
                 : depth < _depth[index];
 
         // A fragment that passed: kept as the sample's biased fragment, or drawn and its depth
@@ -615,6 +631,7 @@ public static class Rasterizer
             {
                 _biased![index] = depth;
                 _biasedBy![index] = bias;
+                _biasedRank![index] = Rank;
                 _biasedColor![3 * index] = r;
                 _biasedColor[(3 * index) + 1] = g;
                 _biasedColor[(3 * index) + 2] = b;

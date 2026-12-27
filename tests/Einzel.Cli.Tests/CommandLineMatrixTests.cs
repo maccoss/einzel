@@ -219,6 +219,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("render film", "cut-keeps")] = ["{root}/models/lens.json", "--dry-run", "--cut", "xy"],
         [("render film", "cut-tilt")] = ["{root}/models/lens.json", "--dry-run", "--cut", "xy"],
         [("render film", "cut-lines")] = ["{root}/models/lens.json", "--dry-run", "--cut", "xy"],
+        [("render surface", "color-ions")] = ["{root}/models/lens.json", "--dry-run", "--ions"],
         [("render film", "cut-color")] = ["{root}/models/lens.json", "--dry-run", "--cut", "xy"],
         [("render surface", "height-mm-per-ev")] = [Model, "--dry-run", "--box-mm", "0,0,10,10", "--height", "energy"],
     };
