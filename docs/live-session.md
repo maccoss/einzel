@@ -162,6 +162,7 @@ attribution for none at all.
 | `model_read` | the document as it stands, and the journal so far |
 | `model_edit` | replace it, attributed, refused if it does not validate |
 | `model_undo` | reverse the most recent edit that still stands |
+| `model_redo` | put back the edit undone last, until the model is changed again |
 | `session_journal` | who did what, in order |
 | `model_validate` | units, bounds, expressions, geometry, regime |
 | `model_preview` | AGT-5's cheap tier, permanently labeled |
