@@ -75,8 +75,8 @@ with the installer and has met a stub feed only. No version has been published, 
 updated from one release to another, and GRD-11's defect taint has no published floor to
 compare against. The `UPD-*` and `DST-1` rows below were brought up to date against it on
 2026-12-19. The shell exists with ten of
-§16's eleven views built and one partly built - the sequence editor shows a timeline
-without editing it - and the update notice is
+§16's eleven views built, one of them in part - the sequence editor shows a timeline
+without editing it. The eleventh is the figure composer, and the update notice is
 one of the ten (see [the shell section](#the-shell-and-the-rest-of-16)).
 
 The shell is a **deliverable rather than a permission**, and the Windows GUI capability was

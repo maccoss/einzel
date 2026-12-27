@@ -2,7 +2,7 @@
 
 Avalonia, plain `net10.0` with an OpenGL viewport, and §16's eleven views. **Ten exist**:
 the model tree, the journal, the 3-D viewport, results by accuracy class, the regime
-inspector, the ions played along their paths, the project view, the extension manager, density clouds, and the update
+inspector, the sequence editor, the ions played along their paths, the project view, the extension manager, and the update
 notice, which arrived with `Einzel.Update`. It runs where the engine runs - the test CI
 builds and runs it on Windows and Linux; macOS is supported by the toolkit and not covered
 by those tests, so treat it as untested. Parameters are edited through the session journal

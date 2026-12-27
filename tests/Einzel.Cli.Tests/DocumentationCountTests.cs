@@ -616,8 +616,8 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
 
     /// <summary>The shell page counts the views the window has.</summary>
     /// <remarks>
-    /// A view is a tab beside the viewport, or one of the three that are not tabs: the model
-    /// tree, the viewport itself and the update notice, each of which is a file whose presence
+    /// A view is a tab beside the viewport, or one of the four that are not tabs: the model
+    /// tree, the viewport itself, the playing of the ions and the update notice, each of which is a file whose presence
     /// is checked. Section 16's own total of eleven is the specification's and is not counted
     /// here. A tab that section does not ask for is not one of its views, and the page has to
     /// say that it is an addition.
@@ -861,11 +861,12 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
     public void ASentenceAboutTheWpfShellIsCaughtUnlessItIsHistory(string sentence, bool caught) =>
         Assert.Equal(caught, WindowsShellTerm().IsMatch(sentence) && !PastOrDenied().IsMatch(sentence));
 
-    /// <summary>The model tree, the viewport and the update notice: views with no tab.</summary>
+    /// <summary>The model tree, the viewport, the playing of the ions and the update notice: views with no tab.</summary>
     private static readonly string[] ViewsThatAreNotTabs =
     [
         "src/Einzel.Shell/Presentation/ModelTreeViewModel.cs",
         "src/Einzel.Shell/SceneView.cs",
+        "src/Einzel.Shell/MainWindow.Playback.cs",
         "src/Einzel.Shell/UpdateNoticeBar.cs",
     ];
 
