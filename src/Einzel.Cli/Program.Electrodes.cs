@@ -261,13 +261,14 @@ public static partial class Program
     /// <summary>Writes the model an edit made, unless it was refused or only asked about, and reports it.</summary>
     private static int Written<T>(
         CommandLine options, string text, T outcome, string path, bool applied,
-        IReadOnlyList<string> changed, IReadOnlyList<string> notes, IReadOnlyList<EinzelError> errors)
+        IReadOnlyList<string> changed, IReadOnlyList<string> notes, IReadOnlyList<EinzelError> errors,
+        Func<T, IReadOnlyList<(string? Flag, string Path, byte[] Content)>>? beside = null)
     {
         var dry = options.Has("dry-run");
 
         if (applied && !dry)
         {
-            ArtifactFiles.WriteAll([(null, path, new System.Text.UTF8Encoding(false).GetBytes(text))]);
+            ArtifactFiles.WriteAll([.. beside?.Invoke(outcome) ?? [], (null, path, new System.Text.UTF8Encoding(false).GetBytes(text))]);
         }
 
         if (options.Has("json"))

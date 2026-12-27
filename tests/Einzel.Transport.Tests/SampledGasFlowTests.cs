@@ -148,4 +148,20 @@ public sealed class SampledGasFlowTests(ITestOutputHelper output)
 
         Assert.Contains("27", failure.Message, StringComparison.Ordinal);
     }
+
+    /// <summary>A flow calculation writes NaN inside a wall, and an ion flown through one takes steps that are never accepted.</summary>
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void AVelocityThatIsNoNumberIsRefused(double velocity)
+    {
+        var values = new double[3 * 4];
+        values[7] = velocity;
+
+        var refused = Assert.Throws<Einzel.Core.Errors.EinzelException>(() => new SampledGasFlow(
+            2, 2, 1, Vec3.Zero, new Vec3(0.01, 0.01, 0.0), values));
+
+        Assert.Equal("/transport/gas/velocityField", refused.Error.Path);
+        Assert.Contains("place 2", refused.Error.Constraint, StringComparison.Ordinal);
+    }
 }

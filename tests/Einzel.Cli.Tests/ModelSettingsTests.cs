@@ -202,8 +202,8 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         var path = New("--from-template", "empty-flat-box");
         var y = at.ToString("R", CultureInfo.InvariantCulture);
         var text = Sets(
-            File.ReadAllText(path),
-            ("detector/normal/y", faces), ("detector/normal/x", "0"), ("detector/planePoint/x", "50"), ("detector/planePoint/y", y));
+            ParameterCommand.Free(path, "detectorX", 50).Text,
+            ("detector/normal/y", faces), ("detector/normal/x", "0"), ("detector/planePoint/y", y));
 
         Assert.DoesNotContain(OutlineCommand.Execute(path, text).Settings, s => s.Path.StartsWith("transport/densityGrid", StringComparison.Ordinal));
 
@@ -593,7 +593,7 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         Assert.DoesNotContain("linear-ion-trap", offered);
 
         // A detector across the axis the cross-section does not have collects none of it, and one along a round one's wall is no end of it.
-        var faced = New("--from-template", "quadrupole");
+        var faced = Path.Combine(_root, "quadrupole.json");
         bool With(double x, double y, double z)
         {
             var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(faced))!;
@@ -602,7 +602,7 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         }
 
         Assert.Equal((true, true, false, false), (With(-1, 0, 0), With(0, 1, 0), With(1, 0, 1), With(0, 0, 1)));
-        faced = New("--from-template", "einzel-lens");
+        faced = Path.Combine(_root, "einzel-lens.json");
         Assert.Equal((true, false), (With(-1, 0, 0), With(0, 1, 0)));
     }
 
@@ -669,6 +669,25 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         foreach (var (from, to) in new[] { (density, shortSteps), (shortSteps, density), (hard, soft), (soft, hard) })
         {
             Assert.Equal(to, ModelSettings.Between(from, to).Aggregate(from, (t, s) => ModelSettings.With(t, s.Name, s.Value)));
+        }
+    }
+
+    /// <summary>The detector of an empty box goes with its far end, where it was left behind in a longer one.</summary>
+    [Theory]
+    [InlineData("empty-round-box")]
+    [InlineData("empty-flat-box")]
+    [InlineData("empty-3d-box")]
+    public void TheDetectorOfAnEmptyBoxFollowsItsLength(string template)
+    {
+        var path = New("--from-template", template);
+
+        foreach (var (length, at) in new[] { (100.0, 95.0), (200.0, 190.0) })
+        {
+            var root = JsonNode.Parse(File.ReadAllText(path))!;
+            root["parameters"]!["boxLength"]!["value"] = length;
+            File.WriteAllText(path, root.ToJsonString());
+
+            Assert.Equal(at, ModelFile.Compiled(path).DetectorPoint.X * 1000.0, 1e-9);
         }
     }
 }

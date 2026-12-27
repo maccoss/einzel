@@ -17,7 +17,7 @@ public enum PathOption
     /// <summary><c>--project</c>, the project folder.</summary>
     Project,
 
-    /// <summary><c>--from-model</c>, a model to copy.</summary>
+    /// <summary><c>--from-model</c>, a model to copy, or to try an extension on or make one for.</summary>
     FromModel,
 }
 
@@ -292,7 +292,7 @@ public sealed record VerbFlags(
         ["ext"] = Of([], ["project"], 0),
         ["ext list"] = Of([], ["project"], 1, required: 1),
         ["ext test"] = Of([], ["from-model", "input", "project"], 2, required: 2),
-        ["ext register"] = Of(["dry-run"], ["kind", "project"], 2, required: 2),
+        ["ext register"] = Of(["dry-run"], ["from-model", "kind", "project"], 2, required: 2),
         ["render section"] = Of(
             ["dry-run", "no-trajectory"],
             ["at-us", "caption", "equipotentials", "format", "offset-mm", "out", "plane", "project", "width-mm"],

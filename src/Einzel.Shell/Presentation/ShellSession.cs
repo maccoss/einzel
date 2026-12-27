@@ -1402,6 +1402,18 @@ public sealed class ShellSession
     public IReadOnlyList<string> NewExtension(string name)
     {
         var layout = ProjectForExtensions();
+        var path = Journal.ModelPath;
+
+        // It starts from a figure this model has. One with a mistake in it is no reason to refuse to make one.
+        if (OutlineCommand.Execute(path).Valid)
+        {
+            var fitting = ExtensionCommand.Register(layout, name, modelPath: path);
+
+            Record($"einzel ext register {Quoted(name)} --from-model {Quoted(path)} --project {Quoted(layout.Root)}", entry: null);
+
+            return fitting;
+        }
+
         var made = ExtensionCommand.Register(layout, name);
 
         Record($"einzel ext register {Quoted(name)} --project {Quoted(layout.Root)}", entry: null);

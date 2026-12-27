@@ -1757,7 +1757,8 @@ the model's fields and not its parameters, and what one is worked out from is st
 ImageData. It is read before the model changes, and the line under it says what it holds: which array, from how much to how much, over which place,
 so a box in millimeters taken for meters is seen. **What the file does not say is asked, and nothing is chosen beforehand**: which array where
 several could be it, and always the unit of a pressure, because millibars read as pascals are a gas a hundred times too thin that looks like any
-other. A file outside the project is copied to beside the model, which is said. **Remove** has the gas be the same everywhere again and leaves the
+other. A file outside the project is copied to beside the model, which is said, and is not left there where the change is not made. A large file is read
+while the window goes on answering. **Remove** has the gas be the same everywhere again, or still where the model gives it no velocity, and leaves the
 file. Each is `einzel gas` (`docs/cli.md`), journaled as that line (`GasFilesViewModel`, `GasFilesTests`).
 
 ### The model's text can be edited in the window
@@ -2236,7 +2237,7 @@ Everything the command line does with a finished model, the window does too:
 | Ask which stored results still stand | Project tab | `einzel verify` |
 | Write a page of what was run, and open it | Project tab | `einzel report` |
 | Ask whether this computer has what Einzel uses, and whether its graphics card can be used | **Check this computer**, Project tab | `einzel doctor --check-card` |
-| Make a figure of one's own | **Make**, Extensions tab | `einzel ext register` |
+| Make a figure of one's own | **Make**, Extensions tab | `einzel ext register --from-model` |
 | Try it on the open model | **Try on this model**, Extensions tab | `einzel ext test --from-model` |
 | Ask whether the field settled, and how fine its mesh is | **Check field**, Results tab | `einzel solve` |
 

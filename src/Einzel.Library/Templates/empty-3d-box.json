@@ -10,6 +10,11 @@
       "maximum": 2000,
       "description": "How long the box is, along x. Its walls are grounded."
     },
+    "detectorX": {
+      "expression": "0.95 * boxLength",
+      "unit": "mm",
+      "description": "Where the detector is along the beam: near the far end of the box, however long that is."
+    },
     "boxHeight": {
       "value": 40,
       "unit": "mm",
@@ -136,7 +141,7 @@
     }
   ],
   "detector": {
-    "planePoint": { "value": [95, 0, 0], "unit": "mm" },
+    "planePoint": { "expression": ["detectorX", "0", "0"], "unit": "mm" },
     "normal": { "value": [-1, 0, 0] }
   },
   "transport": {

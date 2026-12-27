@@ -146,6 +146,7 @@ public sealed partial class MainWindow
         }
 
         _status.Text = doing;
+        var said = this.FindControl<TextBlock>("ProjectStatus")!.Text;
 
         try
         {
@@ -154,6 +155,10 @@ public sealed partial class MainWindow
         catch (Exception refused)
         {
             _status.Text = "Could not save it: " + Reason(refused);
+        }
+        finally
+        {
+            TakeBackStopping("ProjectStatus", said);
         }
 
         _tree?.RefreshHistory();
@@ -181,10 +186,19 @@ public sealed partial class MainWindow
 
             Text("ProjectStatus", project.Status);
             this.FindControl<ScrollViewer>("ProjectChecksPart")!.IsVisible = project.Checks.Count > 0;
+
+            if (project.Stopped)
+            {
+                _status.Text = project.Status;
+            }
         }
         catch (Exception refused)
         {
             Text("ProjectStatus", "Could not check the project: " + Reason(refused));
+        }
+        finally
+        {
+            HeardTooLate(project.Stopped);
         }
 
         _tree?.RefreshHistory();

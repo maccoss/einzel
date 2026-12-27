@@ -189,4 +189,78 @@ public sealed class VtkImageDataTests(ITestOutputHelper output)
 
         Assert.Contains("ImageData", failure.Error.Constraint, StringComparison.Ordinal);
     }
+
+    private const string Scalar = "type=\"Float64\" Name=\"p\" format=\"ascii\"";
+
+    /// <summary>VTK writes what it knows of an array, such as its range, inside it. Those numbers are not the array's.</summary>
+    [Fact]
+    public void WhatIsKnownOfAnArrayIsNotPartOfIt()
+    {
+        var array = VtkImageData.Read(Document(Scalar, """
+            <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+              <Value index="0">
+                1
+              </Value>
+              <Value index="1">4</Value>
+            </InformationKey>
+            <!-- 9 > 8 -->
+            1 2 3 4
+            """));
+
+        Assert.Equal([1.0, 2.0, 3.0, 4.0], array.Values.ToArray());
+    }
+
+    /// <summary>An appended array has nothing in its element, and is refused for that and not for the numbers of the one after it.</summary>
+    [Fact]
+    public void AnAppendedArrayIsRefusedAsOne()
+    {
+        var text = Document(Scalar, "1 2 3 4").Replace(
+            "<DataArray", "<DataArray type=\"Float64\" Name=\"U\" NumberOfComponents=\"3\" format=\"appended\" offset=\"0\" /><DataArray", StringComparison.Ordinal);
+
+        Assert.Contains("'appended'", Assert.Throws<EinzelException>(() => VtkImageData.Read(text, "U")).Error.Constraint, StringComparison.Ordinal);
+        Assert.Contains("'appended'", Assert.Throws<EinzelException>(() => VtkImageData.Read(text)).Error.Constraint, StringComparison.Ordinal);
+        Assert.Equal(4, VtkImageData.Read(text, "p").Values.Length);
+
+        var empty = text.Replace("format=\"appended\" offset=\"0\"", "format=\"ascii\"", StringComparison.Ordinal);
+        Assert.Contains("holds 0 numbers", Assert.Throws<EinzelException>(() => VtkImageData.Read(empty, "U")).Error.Constraint, StringComparison.Ordinal);
+
+        var last = text[..text.LastIndexOf("<DataArray type=\"Float64\" Name=\"p\"", StringComparison.Ordinal)];
+        Assert.Contains("'appended'", Assert.Throws<EinzelException>(() => VtkImageData.Read(last, "U")).Error.Constraint, StringComparison.Ordinal);
+        last = last.Replace("format=\"appended\" offset=\"0\"", "format=\"ascii\"", StringComparison.Ordinal);
+        Assert.Contains("holds 0 numbers", Assert.Throws<EinzelException>(() => VtkImageData.Read(last, "U")).Error.Constraint, StringComparison.Ordinal);
+    }
+
+    /// <summary>Whatever is wrong with a file is a refusal that says so.</summary>
+    [Theory]
+    [InlineData("Origin=\"1 2 3\"", "Origin=\"1 2 x\"", "Origin has 'x'")]
+    [InlineData("Spacing=\"0.5 0.25 1\"", "Spacing=\"0.5 NaN 1\"", "Spacing has 'NaN'")]
+    [InlineData("WholeExtent=\"0 1 0 1 0 0\"", "WholeExtent=\"0 1 0 1 0 -1\"", "along z")]
+    [InlineData("WholeExtent=\"0 1 0 1 0 0\"", "WholeExtent=\"0 1 0 1 0 9999999999\"", "along z")]
+    [InlineData("WholeExtent=\"0 1 0 1 0 0\"", "WholeExtent=\"0 2147483646 0 2147483646 0 2147483646\"", "and the extent")]
+    [InlineData("Name=\"p\"", "Name=\"p\" NumberOfComponents=\"0\"", "'0' components")]
+    [InlineData("Name=\"p\"", "Name=\"p\" NumberOfComponents=\"three\"", "'three' components")]
+    [InlineData("1 2 3 4", "1 2 x 4", "'x' in array 'p'")]
+    [InlineData("1 2 3 4", "1 2 3", "holds 3 numbers")]
+    [InlineData("</DataArray>", "", "does not end")]
+    [InlineData("<ImageData", "<Image", "no <ImageData>")]
+    public void WhatIsWrongWithAFileIsSaid(string was, string isNow, string said)
+    {
+        var text = Document(Scalar, "1 2 3 4");
+        Assert.Contains(was, text, StringComparison.Ordinal);
+
+        var refused = Assert.Throws<EinzelException>(() => VtkImageData.Read(text.Replace(was, isNow, StringComparison.Ordinal)));
+
+        Assert.Contains(said, refused.Error.Constraint, StringComparison.Ordinal);
+    }
+
+    /// <summary>A large file is read in the time its numbers take, where one pattern over the whole of it ran out of the time it was given.</summary>
+    [Fact]
+    public void ALargeFileIsRead()
+    {
+        var numbers = string.Join(' ', Enumerable.Range(0, 200 * 200 * 100).Select(i => i % 7 == 0 ? "1.2345678901234567e-05" : "101325.00000000001"));
+        var array = VtkImageData.Read(Document(Scalar, numbers, "0 199 0 199 0 99"), "p");
+
+        Assert.Equal((200, 200, 100), (array.CountX, array.CountY, array.CountZ));
+        Assert.Equal(1.2345678901234567e-05, array.Values[7]);
+    }
 }

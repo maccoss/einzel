@@ -291,6 +291,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("ext list", "project")] = [],
         [("ext test", "project")] = ["made"],
         [("ext register", "project")] = ["made", "--dry-run"],
+        [("ext register", "from-model")] = ["made", "--project", "{root}", "--dry-run"],
         [("test", "project")] = [],
         [("verify", "project")] = [],
         [("report", "project")] = ["--dry-run"],

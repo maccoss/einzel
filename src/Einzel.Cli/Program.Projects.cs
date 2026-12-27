@@ -805,7 +805,7 @@ public static partial class Program
         {
             Console.Error.WriteLine(
                 "usage: einzel ext register <name> [--kind objective|analysis|geometry|"
-                + "sequence|interchange] [--project <dir>] [--dry-run] [--json]");
+                + "sequence|interchange] [--from-model <model.json>] [--project <dir>] [--dry-run] [--json]");
             return (int)ExitCode.ValidationFailure;
         }
 
@@ -820,7 +820,7 @@ public static partial class Program
             ? Einzel.Extensions.ExtensionKind.Objective
             : kinds.First(k => string.Equals(k.ToString(), kindName, StringComparison.OrdinalIgnoreCase));
 
-        var created = ExtensionCommand.Register(project, rest[0], kind, options.Has("dry-run"));
+        var created = ExtensionCommand.Register(project, rest[0], kind, options.Has("dry-run"), options.PathValue(PathOption.FromModel));
 
         foreach (var file in created)
         {

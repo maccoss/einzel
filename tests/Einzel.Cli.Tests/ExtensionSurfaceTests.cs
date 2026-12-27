@@ -292,4 +292,133 @@ public sealed class ExtensionSurfaceTests : IDisposable
         Assert.Equal("ext:shortest", root.GetProperty("figureOfMerit").GetProperty("name").GetString());
         Assert.True(root.GetProperty("evaluations").GetInt32() > 0);
     }
+
+    /// <summary>What the engine's own figures earn on their way to an extension is reported with its answer, by a trial and by a study.</summary>
+    [Fact]
+    public void WhatTheFiguresEarnedIsReported()
+    {
+        Project();
+        Assert.Equal(0, Run("ext", "register", "shortest", "--project", _root).ExitCode);
+        ExtensionRoom.Give(_root, "shortest");
+
+        var model = Path.Combine(_root, "models", "reflectron.json");
+        string[] scan = ["scan", model, "--parameter", "capPotential", "--from", "4", "--to", "4.1", "--points", "2", "--project", _root, "--json", "--figure"];
+        var own = Codes(Run([.. scan, "resolvingPower"]).Stdout);
+        var extended = Codes(Run([.. scan, "ext:shortest"]).Stdout);
+
+        Assert.Contains("ENSEMBLE_SMALL", own);
+        Assert.Subset(extended.ToHashSet(), own.ToHashSet());
+
+        // Each of two figures earns it, and it is said once.
+        var path = Path.Combine(_root, "extensions", "shortest", "extension.json");
+        var manifest = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        manifest["figures"] = new System.Text.Json.Nodes.JsonArray("resolvingPower", "resolvingPower");
+        File.WriteAllText(path, manifest.ToJsonString());
+        var tried = Codes(Run("ext", "test", "shortest", "--project", _root, "--from-model", model, "--json").Stdout);
+
+        Assert.Single(tried, c => c == "ENSEMBLE_SMALL");
+        Assert.Contains("extension.attributed", tried);
+
+        static List<string> Codes(string json) =>
+            [.. JsonDocument.Parse(json).RootElement.GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("code").GetString()!)];
+    }
+
+    /// <summary>A Python file somebody wrote is not replaced, whether or not there is a manifest beside it.</summary>
+    [Fact]
+    public void AFileThatIsThereIsNotReplaced()
+    {
+        Project();
+        var written = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, "extensions", "mine")).FullName, "extension.py");
+        File.WriteAllText(written, "# a day's work");
+
+        var refused = Run("ext", "register", "mine", "--project", _root);
+
+        Assert.NotEqual(0, refused.ExitCode);
+        Assert.Contains("extension.py already exists", refused.Stderr, StringComparison.Ordinal);
+        Assert.Equal("# a day's work", File.ReadAllText(written));
+        Assert.False(File.Exists(Path.Combine(_root, "extensions", "mine", "extension.json")));
+    }
+
+    /// <summary>
+    /// One made for a model that steps a density starts from a figure a density has, and runs on it. One that asks for a figure the model
+    /// has none of is refused by naming where it asks.
+    /// </summary>
+    [Fact]
+    public void OneIsMadeForTheModelItIsToBeTriedOn()
+    {
+        Project();
+        var tube = Path.Combine(_root, "models", "tube.json");
+        Assert.Equal(0, Run("new", tube, "--from-example", "drift-tube-diffusion").ExitCode);
+        Assert.Equal(0, Run("ext", "register", "arriving", "--from-model", tube, "--project", _root).ExitCode);
+        Assert.Equal(0, Run("ext", "register", "sharpest", "--project", _root).ExitCode);
+        Assert.Equal(0, Run("ext", "register", "flown", "--from-model", Path.Combine(_root, "models", "reflectron.json"), "--project", _root).ExitCode);
+        ExtensionRoom.Give(_root, "arriving");
+        ExtensionRoom.Give(_root, "sharpest");
+
+        Assert.Equal(["transmission"], Figures("arriving"));
+        Assert.Equal(["resolvingPower", "flightTime"], Figures("sharpest"));
+        Assert.Equal(["resolvingPower", "flightTime"], Figures("flown"));
+
+        var (exit, stdout, stderr) = Run("ext", "test", "arriving", "--from-model", tube, "--project", _root, "--json");
+        Assert.True(exit == 0, stderr);
+        var told = JsonDocument.Parse(stdout).RootElement;
+        var transmission = told.GetProperty("input").GetProperty("figures").GetProperty("transmission").GetDouble();
+        Assert.True(transmission > 0.0);
+        Assert.Equal(-transmission, told.GetProperty("output").GetProperty("value").GetDouble(), 1e-12);
+
+        var refused = Run("ext", "test", "sharpest", "--from-model", tube, "--project", _root);
+        Assert.Equal(1, refused.ExitCode);
+        Assert.Contains("'sharpest' asks for it, in the \"figures\" of its extension.json", refused.Stderr, StringComparison.Ordinal);
+
+        IEnumerable<string> Figures(string name) => JsonDocument.Parse(File.ReadAllText(Path.Combine(_root, "extensions", name, "extension.json")))
+            .RootElement.GetProperty("figures").EnumerateArray().Select(f => f.GetString()!);
+    }
+
+    /// <summary>A manifest that writes null for what it has none of is one that asks for nothing.</summary>
+    [Fact]
+    public void ANullInAManifestIsNothingAskedFor()
+    {
+        Project();
+        Assert.Equal(0, Run("ext", "register", "bare", "--project", _root).ExitCode);
+        var path = Path.Combine(_root, "extensions", "bare", "extension.json");
+        var manifest = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        manifest["figures"] = null;
+        manifest["resources"] = null;
+        File.WriteAllText(path, manifest.ToJsonString());
+
+        var read = Einzel.Extensions.ExtensionCatalog.Discover(Path.Combine(_root, "extensions")).Single().Manifest;
+
+        Assert.Empty(read.Figures);
+        Assert.Equal(new Einzel.Extensions.ExtensionResources().TimeoutMs, read.Resources.TimeoutMs);
+    }
+
+    /// <summary>What an extension prints as it runs is said to whoever tried it.</summary>
+    [Fact]
+    public void WhatItWroteIsSaid()
+    {
+        Project();
+        Assert.Equal(0, Run("ext", "register", "chatty", "--project", _root).ExitCode);
+        ExtensionRoom.Give(_root, "chatty");
+        File.WriteAllText(
+            Path.Combine(_root, "extensions", "chatty", "extension.py"),
+            "import sys\ndef run(payload):\n    print('it got here', file=sys.stderr)\n    return {'value': 1.0}\n");
+
+        var outcome = Einzel.Commands.ExtensionCommand.Test(new Einzel.Project.ProjectLayout(_root), "chatty", null);
+
+        Assert.Contains("It wrote: it got here", Einzel.Commands.ExtensionCommand.Say(outcome));
+    }
+
+    /// <summary>A manifest that another program holds open leaves the figures there are to choose from.</summary>
+    [Fact]
+    public void AManifestThatCannotBeOpenedKeepsNoFigureBack()
+    {
+        Project();
+        var folder = Path.Combine(_root, "extensions");
+        Assert.Equal(0, Run("ext", "register", "held", "--project", _root).ExitCode);
+        Assert.Single(Einzel.Commands.ExtensionObjective.Offered(folder));
+
+        using var held = new FileStream(Path.Combine(folder, "held", "extension.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        Assert.Empty(Einzel.Commands.ExtensionObjective.Offered(folder));
+    }
 }

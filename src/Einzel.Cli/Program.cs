@@ -968,6 +968,7 @@ public static partial class Program
                 --of arrivals|landing|scan|spread [--bins N] [--csv <f>] [--format svg|pdf]
           ext list | test | register    the extension authoring loop
           ext test <name>               try one: --from-model <model.json> hands it what a study would
+          ext register <name>           make one: --from-model <model.json> starts it from a figure that model has
           agents-md [dir]               regenerate the platform layer of AGENTS.md
 
         release tooling:

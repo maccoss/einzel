@@ -491,15 +491,15 @@ public static partial class StudyCommand
         }
         else
         {
-            var extension = ExtensionObjective.Evaluator(
+            var extension = ExtensionObjective.Reporting(
                 name, project.Extensions, Path.Combine(project.Scratch, "ext"),
                 out var used, energySpread, ions);
 
             provenance = used;
 
-            // An extension reports nothing to the ledger, so it needs no sink and is
-            // built once - it launches a process, which is not free to reconstruct.
-            build = _ => extension;
+            // Built once, since it looks for an interpreter. What it is handed are the engine's own
+            // figures, and what those earn is this evaluation's (GRD-2).
+            build = evaluation => model => extension(model, evaluation.Add);
         }
 
         // One evaluation is one draw however many warnings it emitted, and the

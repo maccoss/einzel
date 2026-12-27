@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.ExceptionServices;
 
 using Einzel.Commands;
 
@@ -9,7 +10,8 @@ namespace Einzel.Shell.Presentation;
 /// <param name="File">The file, as the model names it, or empty where the gas is the same everywhere.</param>
 /// <param name="Array">Which of the file's arrays, or empty.</param>
 /// <param name="Unit">What a pressure's numbers are in, or empty.</param>
-public sealed record GasFileRow(GasField Field, string File, string Array, string Unit)
+/// <param name="Moves">Whether the model gives the gas one velocity everywhere.</param>
+public sealed record GasFileRow(GasField Field, string File, string Array, string Unit, bool Moves = false)
 {
     /// <summary>What it is called.</summary>
     public string Label => Field == GasField.Pressure ? "pressure from place to place" : "flow of the gas";
@@ -19,7 +21,7 @@ public sealed record GasFileRow(GasField Field, string File, string Array, strin
 
     /// <summary>What it is, in words.</summary>
     public string Says => !Given
-        ? Field == GasField.Pressure ? "the same everywhere" : "still"
+        ? Field == GasField.Pressure || Moves ? "the same everywhere" : "still"
         : File + (Array.Length > 0 ? $", {Array}" : string.Empty) + (Unit.Length > 0 ? $" in {Unit}" : string.Empty);
 
     /// <summary>What the first button does, for a reader that cannot see where it is.</summary>
@@ -91,9 +93,11 @@ public sealed class GasFilesViewModel
 
             if (GasFieldCommand.HasGas(model))
             {
+                var moves = GasFieldCommand.Moves(model);
+
                 rows = [.. new[] { GasField.Flow, GasField.Pressure }.Select(f => GasFieldCommand.Of(model, f) is var (file, array, unit)
                     ? new GasFileRow(f, file, array ?? string.Empty, unit ?? string.Empty)
-                    : new GasFileRow(f, string.Empty, string.Empty, string.Empty))];
+                    : new GasFileRow(f, string.Empty, string.Empty, string.Empty, f == GasField.Flow && moves))];
             }
         }
         catch (Exception unread) when (ElectrodeEditor.Unreadable(unread))
@@ -123,37 +127,42 @@ public sealed class GasFilesViewModel
     /// <param name="field">What it is to be.</param>
     /// <param name="file">The file.</param>
     /// <returns>Whether the model changed.</returns>
-    public bool Offer(GasField field, string file)
+    /// <remarks>
+    /// The file is read away from the thread that asks, since a flow calculation's may be hundreds of megabytes. The model is changed on it.
+    /// </remarks>
+    public async Task<bool> OfferAsync(GasField field, string file)
     {
-        (Asked, Status, Refused) = (null, string.Empty, false);
+        (Asked, Status, Refused) = (null, $"Reading {Path.GetFileName(file)}...", false);
 
-        IReadOnlyList<string> arrays = [];
-
-        try
+        var arrays = await Task.Run<IReadOnlyList<string>>(() =>
         {
-            arrays = GasFieldCommand.Arrays(field, file);
-        }
-        catch (Exception unread) when (ElectrodeEditor.Unreadable(unread))
-        {
-            // Taking it says why.
-        }
+            try
+            {
+                return GasFieldCommand.Arrays(field, file);
+            }
+            catch (Exception unread) when (ElectrodeEditor.Unreadable(unread))
+            {
+                // Taking it says why.
+                return [];
+            }
+        }).ConfigureAwait(true);
 
         if (arrays.Count > 1 || (arrays.Count == 1 && field == GasField.Pressure))
         {
-            Asked = new(field, file, arrays);
+            (Asked, Status) = (new(field, file, arrays), string.Empty);
 
             return false;
         }
 
         // A file with nothing in it that this could be is refused for that, and not for a unit nobody was asked for.
-        return Take(field, file, arrays.Count == 1 ? arrays[0] : null, field == GasField.Pressure ? Units[0] : null);
+        return await TakeAsync(field, file, arrays.Count == 1 ? arrays[0] : null, field == GasField.Pressure ? Units[0] : null).ConfigureAwait(true);
     }
 
     /// <summary>Takes the file that was asked about.</summary>
     /// <param name="array">Which of the arrays asked about, or less than zero where none was chosen.</param>
     /// <param name="unit">Which of <see cref="Units"/>, or less than zero.</param>
     /// <returns>Whether the model changed.</returns>
-    public bool Answer(int array, int unit)
+    public async Task<bool> AnswerAsync(int array, int unit)
     {
         if (Asked is not { } asked)
         {
@@ -167,7 +176,7 @@ public sealed class GasFilesViewModel
             return false;
         }
 
-        return Take(asked.Field, asked.File, asked.Arrays[asked.AsksArray ? array : 0], asked.AsksUnit ? Units[unit] : null);
+        return await TakeAsync(asked.Field, asked.File, asked.Arrays[asked.AsksArray ? array : 0], asked.AsksUnit ? Units[unit] : null).ConfigureAwait(true);
     }
 
     /// <summary>Forgets the file that was asked about.</summary>
@@ -185,18 +194,64 @@ public sealed class GasFilesViewModel
             path => row.Field == GasField.Pressure ? $"einzel gas pressure {path} --remove" : $"einzel gas flow {path} --remove");
     }
 
-    private bool Take(GasField field, string file, string? array, string? unit)
+    private async Task<bool> TakeAsync(GasField field, string file, string? array, string? unit)
     {
-        var copy = GasFieldCommand.Outside(_session.Journal.ModelPath, file);
+        var model = _session.Journal.ModelPath;
+        var entries = _session.Journal.Entries.Count;
+        var copy = false;
 
-        return Do(
-            path => GasFieldCommand.Import(path, field, file, array, unit, copy),
+        (Status, Refused) = ($"Reading {Path.GetFileName(file)}...", false);
+
+        (string Text, GasFieldOutcome Outcome)? made = null;
+        ExceptionDispatchInfo? unread = null;
+
+        await Task.Run(() =>
+        {
+            try
+            {
+                copy = GasFieldCommand.Outside(model, file);
+
+                var import = GasFieldCommand.Import(model, field, file, array, unit, copy);
+
+                GasFieldCommand.Place(import.Outcome);
+                made = import;
+            }
+            catch (Exception refused) when (ElectrodeEditor.Unreadable(refused))
+            {
+                unread = ExceptionDispatchInfo.Capture(refused);
+            }
+        }).ConfigureAwait(true);
+
+        var did = Do(
+            _ =>
+            {
+                unread?.Throw();
+
+                // It was made of the model as it was when the reading began, and would undo what has been done since.
+                return _session.Journal.Entries.Count == entries
+                    ? made!.Value
+                    : throw new IOException("the model was changed while the file was read. Choose the file again");
+            },
             path => (field == GasField.Pressure
                     ? $"einzel gas pressure {path} --file {ShellSession.Quoted(file)}"
                     : $"einzel gas flow {path} --file {ShellSession.Quoted(file)}")
                 + (array is null ? string.Empty : $" --array {ShellSession.Quoted(array)}")
                 + (unit is null ? string.Empty : $" --unit {unit}")
                 + (copy ? " --copy" : string.Empty));
+
+        if (!did && made is var (_, outcome))
+        {
+            try
+            {
+                GasFieldCommand.TakeBack(outcome);
+            }
+            catch (Exception kept) when (ElectrodeEditor.Unreadable(kept))
+            {
+                Status += $" {Path.GetFileName(outcome.Copy!.To)} was copied to beside the model, and could not be taken away again.";
+            }
+        }
+
+        return did;
     }
 
     private bool Do(Func<string, (string Text, GasFieldOutcome Outcome)> change, Func<string, string> command)
@@ -209,7 +264,6 @@ public sealed class GasFilesViewModel
             {
                 var (text, outcome) = change(path);
 
-                GasFieldCommand.Place(outcome);
                 did = outcome.Changed;
 
                 return new(text, did.Count > 0 ? did[0] : string.Empty, outcome.Applied, outcome.Errors);
