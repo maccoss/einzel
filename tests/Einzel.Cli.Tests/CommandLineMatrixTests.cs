@@ -58,6 +58,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["plane add"] = ["{root}/models/lens.json", "--dry-run"],
         ["plane rename"] = ["{root}/models/planes.json", "--dry-run", "--plane", "1", "--name", "exit"],
         ["plane remove"] = ["{root}/models/planes.json", "--dry-run", "--plane", "1"],
+        ["source list"] = [Model],
+        ["source from"] = [Model, "--dry-run", "--file", "{root}/results/other.crossings.csv"],
+        ["source reset"] = ["{root}/models/recorded.json", "--dry-run"],
         ["parameter add"] = ["{root}/models/lens.json", "--dry-run", "--name", "spare", "--unit", "mm", "--value", "2"],
         ["parameter tie"] = ["{root}/models/lens.json", "--dry-run", "--name", "gap", "--formula", "boreRadius"],
         ["parameter free"] = ["{root}/models/tied.json", "--dry-run", "--name", "gap"],
@@ -207,6 +210,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["array"] = ("U", null),
         ["mz"] = ("600", "600Da"),
         ["facing"] = ("1,0,0", "1,0"),
+        ["way"] = ("through", "sideways"),
         ["charge"] = ("2", "2+"),
         ["duration-us"] = ("5", "5us"),
         ["after"] = ("fill", null),
@@ -265,6 +269,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("ion rename", "ion")] = ["{root}/models/mixture.json", "--dry-run", "--name", "heavy"],
         [("ion rename", "name")] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2"],
         [("ion remove", "ion")] = ["{root}/models/mixture.json", "--dry-run"],
+        [("source from", "file")] = [Model, "--dry-run"],
         [("plane rename", "plane")] = ["{root}/models/planes.json", "--dry-run", "--name", "exit"],
         [("plane rename", "name")] = ["{root}/models/planes.json", "--dry-run", "--plane", "1"],
         [("plane remove", "plane")] = ["{root}/models/planes.json", "--dry-run"],
@@ -545,6 +550,13 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(0, Program.Main(["ion", "add", Path.Combine(_root, "models", "mixture.json"), "--mz", "600"]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "planes.json"), "--from-template", "einzel-lens"]));
         Assert.Equal(0, Program.Main(["plane", "add", Path.Combine(_root, "models", "planes.json"), "--name", "xy"]));
+
+        // One another model's run wrote, and a model that starts from it.
+        Directory.CreateDirectory(Path.Combine(_root, "results"));
+        File.WriteAllText(Path.Combine(_root, "results", "other.crossings.csv"),
+            "plane,ion,crossing,direction,time_us,x_mm,y_mm,z_mm,vx_m_per_s,vy_m_per_s,vz_m_per_s\nxy,0,1,1,2,10,0,0,20000,0,0\n");
+        Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "recorded.json"), "--from-template", "einzel-lens"]));
+        Assert.Equal(0, Program.Main(["source", "from", Path.Combine(_root, "models", "recorded.json"), "--file", Path.Combine(_root, "results", "other.crossings.csv")]));
         var tied = Path.Combine(_root, "models", "tied.json");
         Assert.Equal(0, Program.Main(["new", tied, "--from-template", "einzel-lens"]));
         Assert.Equal(0, Program.Main(["parameter", "add", tied, "--name", "spare", "--unit", "mm", "--value", "2"]));

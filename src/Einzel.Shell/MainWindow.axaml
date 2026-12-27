@@ -347,6 +347,33 @@
                     ToolTip.Tip="Fly one more beside what there is, a fifth heavier until its m/z is changed below" />
             <TextBlock x:Name="IonKindsRefused" FontSize="11" Foreground="#F2A07A" TextWrapping="Wrap" IsVisible="False" />
           </StackPanel>
+          <!-- Ions another model's run recorded, in place of a source described. -->
+          <StackPanel x:Name="RecordedPart" Margin="8,2" Spacing="3" IsVisible="False">
+            <TextBlock x:Name="RecordedFrom" FontSize="12" Foreground="#C8D8E8" TextWrapping="Wrap" IsVisible="False" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Button x:Name="RecordedStart" Content="Start from recorded ions..." FontSize="11" MinHeight="24" Padding="8,2"
+                      ToolTip.Tip="Fly on the ions another model's run recorded at a plane, each with its own place, speed and time" />
+              <Button x:Name="RecordedReset" Content="Describe them again" FontSize="11" MinHeight="24" Padding="8,2" IsVisible="False"
+                      ToolTip.Tip="Start a cloud with the place, speed and widths of those recorded, and have settings for each" />
+            </StackPanel>
+            <Border x:Name="RecordedAsk" Background="#1F2A35" Padding="8,6" IsVisible="False">
+              <StackPanel Spacing="4">
+                <StackPanel x:Name="RecordedWhich" Spacing="4">
+                  <TextBlock Text="Which ions?" FontSize="11" Foreground="#C8D8E8" />
+                  <ComboBox x:Name="RecordedChoices" AutomationProperties.Name="Recorded ions" FontSize="12" MinHeight="24" Padding="6,2" HorizontalAlignment="Stretch" />
+                  <CheckBox x:Name="RecordedInPlace" Content="Leave them where they were recorded" FontSize="11"
+                            ToolTip.Tip="For a model that has the first one's coordinates. Otherwise they are put where this model's ions start, and set off the way those do" />
+                </StackPanel>
+                <WrapPanel>
+                  <Button x:Name="RecordedUse" Content="Use them" FontSize="11" MinHeight="24" Padding="8,2" Margin="0,0,6,0" />
+                  <Button x:Name="RecordedFile" Content="From a file..." FontSize="11" MinHeight="24" Padding="8,2" Margin="0,0,6,0"
+                          ToolTip.Tip="A recording outside this project: results/&lt;model&gt;.crossings.csv" />
+                  <Button x:Name="RecordedCancel" Content="Cancel" FontSize="11" MinHeight="24" Padding="8,2" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+            <TextBlock x:Name="RecordedStatus" FontSize="11" Foreground="#F2A07A" TextWrapping="Wrap" IsVisible="False" />
+          </StackPanel>
           <!-- The planes ions are recorded at, over the flight's settings. -->
           <StackPanel x:Name="PlanesPart" Margin="8,2" Spacing="3" IsVisible="False">
             <ItemsControl x:Name="Planes">

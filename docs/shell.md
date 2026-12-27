@@ -1722,6 +1722,12 @@ followed; how long a flight is followed, whether the ions push on each other, an
 
 **Checked in a live window** on the einzel lens: an m/z tried and kept, 25 ions with a width, a gas chosen and undone, space charge turned on.
 
+**One model starts where another ended.** In Ions, over the settings, **Start from recorded ions...** lists what the project's other runs have recorded,
+as "the 40 ions going through exit in trap", and **Use them** starts this model's ions from those chosen. They are put where the model's ions started and
+turned to set off as those did, unless **Leave them where they were recorded** is ticked. The settings listed are then those a recording has: where its
+middle is put, how far it is turned, how many ions it stands for and when its clock starts. **Describe them again** goes back to a cloud of the same mean and
+widths. Where nothing is recorded it says how to record some. It is `einzel source` (`docs/cli.md`), journaled as that line.
+
 **Recording ions on their way is a button.** In Flight, over the settings, **Record ions at a plane** adds a plane half way to the detector, drawn as an
 open square with an arrow the way through it. Its name is typed beside it, and its place and the way through it are settings below, so it moves on the
 picture as they are changed. After a **Run**, Results says of each plane how many ions went through it and how many came back, when, where and with what

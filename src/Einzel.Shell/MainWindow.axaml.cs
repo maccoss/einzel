@@ -382,6 +382,7 @@ public sealed partial class MainWindow : Window, IDisposable
         WireSettings();
         WireIonKinds();
         WirePlanes();
+        WireRecorded();
         WireNewSetting();
         WireExpected();
         WireGasFiles();
@@ -413,6 +414,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 this.FindControl<TextBlock>("ParameterCount")!.Text = tree.ListedText;
                 ShowIonKinds();
                 ShowPlanes();
+                ShowRecorded();
                 ShowGasFiles();
                 ShowNewSetting();
             }
@@ -737,6 +739,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _sequence = new SequenceViewModel(_session);
         _kinds = new IonKindsViewModel(_session);
         _planes = new PlanesViewModel(_session);
+        _recorded = new RecordedSourceViewModel(_session);
         _gasFiles = new GasFilesViewModel(_session);
         _project = new ProjectViewModel(_session);
         _extensions = new ExtensionsViewModel(_session);
@@ -2169,6 +2172,7 @@ public sealed partial class MainWindow : Window, IDisposable
         FollowText();
         ShowIonKinds();
         ShowPlanes();
+        ShowRecorded();
         ShowGasFiles();
         ShowNewSetting();
         UpdateControls();

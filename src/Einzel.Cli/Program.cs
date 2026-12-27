@@ -199,6 +199,7 @@ public static partial class Program
             "phase" => Phase(args, options),
             "ion" => Ion(args, options),
             "plane" => Plane(args, options),
+            "source" => Source(args, options),
             "parameter" => Parameter(args, options),
             "gas" => GasField(args, options),
             "project" => Project(options),
@@ -915,6 +916,10 @@ public static partial class Program
                 record each ion that crosses a plane, and let it fly on
           plane rename <model.json> --plane <plane> --name <name>
           plane remove <model.json> --plane <plane>
+          source list <model.json>      what recorded ions the model could start from
+          source from <model.json> --file <recording.csv> [--plane <plane>] [--way through|back] [--in-place]
+                start its ions as another model's run recorded them
+          source reset <model.json>     describe them again, as a cloud like the one recorded
           parameter add <model.json> --name <name> --unit <unit> --value <v> | --formula <formula>
           parameter tie <model.json> --name <name> --formula <formula>
           parameter free <model.json> --name <name> [--value <v>]
