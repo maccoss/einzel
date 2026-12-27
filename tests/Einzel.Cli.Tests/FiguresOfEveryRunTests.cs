@@ -366,6 +366,24 @@ public sealed class FiguresOfEveryRunTests(ITestOutputHelper output) : IDisposab
         Assert.DoesNotContain(outcome.Warnings, w => w.Code == "results.no-cloud");
     }
 
+    /// <summary>
+    /// A packet with nothing to move it does not arrive. The leading edge of what diffuses is a vanishing part of an ion at the detector, and
+    /// the mean of when that came is not a transit time.
+    /// </summary>
+    [Fact]
+    public void APacketThatStaysHasNoTransitTime()
+    {
+        var path = Example("drift-tube-diffusion");
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        document["fields"]![0]!["field"]!["value"] = System.Text.Json.Nodes.JsonNode.Parse("[0, 0, 0]");
+        File.WriteAllText(path, document.ToJsonString());
+
+        var shown = Shown(path, out _);
+        output.WriteLine($"{shown["transmission"].Value:G3}");
+        Assert.InRange(shown["transmission"].Value, double.Epsilon, 1e-6);
+        Assert.DoesNotContain("transitTime", shown.Keys);
+    }
+
     private static CompiledModel InAGas(string path, string? flow, double mbar)
     {
         var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
