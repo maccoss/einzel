@@ -62,6 +62,10 @@ public sealed record RenderOutcome
 
     /// <summary>Warnings carried onto the figure, per GRD-2.</summary>
     public required IReadOnlyList<WarningJson> Warnings { get; init; }
+
+    /// <summary>The codes of <see cref="Warnings"/>, for a caller that has its own words for them.</summary>
+    /// <returns>One for each, in the same order.</returns>
+    public IReadOnlyList<string> WarningCodes() => [.. Warnings.Select(w => w.Code)];
 }
 
 /// <summary>
@@ -144,6 +148,34 @@ public static class RenderCommand
         double[] Unit(int along) => [along == 0 ? 1.0 : 0.0, along == 1 ? 1.0 : 0.0, along == 2 ? 1.0 : 0.0];
 
         return new PlaneSpec(Unit(axis), offsetMm, Unit(across));
+    }
+
+    /// <summary>Renders a section of a model to a file whose name says the format.</summary>
+    /// <param name="modelPath">Path to the model file.</param>
+    /// <param name="project">The project the output belongs to.</param>
+    /// <param name="outputPath">Where to write: a PDF where the name ends in <c>.pdf</c>, and an SVG otherwise.</param>
+    /// <param name="plane">One of <see cref="Planes"/> to cut on, or null for the model's own.</param>
+    /// <param name="offsetMm">Where along its normal that plane is, in millimeters.</param>
+    /// <returns>The outcome.</returns>
+    /// <remarks>For the window, which asks for a file and knows nothing of what a drawing is made of.</remarks>
+    public static RenderOutcome SectionTo(
+        string modelPath, ProjectLayout project, string outputPath, string? plane = null, double offsetMm = 0.0)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
+
+        var spec = new RenderSpec { Model = modelPath, Format = IsPdf(outputPath) ? FigureFormat.Pdf : FigureFormat.Svg };
+
+        return Section(modelPath, project, spec, outputPath, plane: plane, offsetMm: offsetMm);
+    }
+
+    /// <summary>Whether a drawing's file name asks for a PDF.</summary>
+    /// <param name="outputPath">The file name.</param>
+    /// <returns>True where it ends in <c>.pdf</c>.</returns>
+    public static bool IsPdf(string outputPath)
+    {
+        ArgumentNullException.ThrowIfNull(outputPath);
+
+        return outputPath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Renders a section of a model.</summary>

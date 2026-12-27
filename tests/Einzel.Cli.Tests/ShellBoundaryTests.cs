@@ -394,8 +394,12 @@ public sealed class ShellBoundaryTests(ITestOutputHelper output)
 
             if (Directory.Exists(candidate))
             {
+                // Built as these tests were: another configuration's is whatever was last built there.
+                var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent?.Name ?? string.Empty;
+
                 return Directory
                     .EnumerateFiles(candidate, assembly + ".dll", SearchOption.AllDirectories)
+                    .OrderByDescending(f => f.Contains(Path.DirectorySeparatorChar + configuration + Path.DirectorySeparatorChar, StringComparison.Ordinal))
                     .FirstOrDefault();
             }
         }

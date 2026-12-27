@@ -87,7 +87,7 @@ public sealed partial class MainWindow
             {
                 var drawn = await session.SaveSectionAsync(cut, path).ConfigureAwait(true);
 
-                return Saved(path, drawn.Warnings.Select(w => w.Code));
+                return Saved(path, drawn.WarningCodes());
             }).ConfigureAwait(true);
         }
     }

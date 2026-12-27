@@ -1020,22 +1020,16 @@ public sealed class ShellSession
 
         Journal.Reconcile();
 
-        var pdf = destination.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
         var path = Journal.ModelPath;
 
         Record($"einzel render section {Quoted(path)}"
             + (cut is null ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" --plane {cut.Plane} --offset-mm {cut.OffsetMm:R}"))
-            + (pdf ? " --format pdf" : string.Empty)
+            + (RenderCommand.IsPdf(destination) ? " --format pdf" : string.Empty)
             + " --out " + Quoted(destination),
             entry: null);
 
-        return Task.Run(() => RenderCommand.Section(
-            path,
-            PlotCommand.ProjectOf(path),
-            new Einzel.Render.RenderSpec { Model = path, Format = pdf ? Einzel.Render.FigureFormat.Pdf : Einzel.Render.FigureFormat.Svg },
-            destination,
-            plane: cut?.Plane,
-            offsetMm: cut?.OffsetMm ?? 0.0));
+        return Task.Run(() => RenderCommand.SectionTo(
+            path, PlotCommand.ProjectOf(path), destination, cut?.Plane, cut?.OffsetMm ?? 0.0));
     }
 
     /// <summary>Writes the instrument for another program to read, as <c>einzel export</c> does.</summary>
