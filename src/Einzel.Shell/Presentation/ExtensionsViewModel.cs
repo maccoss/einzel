@@ -153,8 +153,7 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
         {
             Clear();
 
-            Status = refusal.Error.Constraint
-                + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
+            Status = Refused(refusal);
 
             return false;
         }
@@ -187,7 +186,7 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
 
         if (Extensions.Count == 0)
         {
-            Status = "no extensions installed - einzel ext register scaffolds one that runs";
+            Status = "no extensions yet - name one and press Make for one that runs";
             return false;
         }
 
@@ -205,6 +204,65 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
 
         return true;
     }
+
+    /// <summary>What the last extension tried came to, or empty.</summary>
+    public string Tried { get; private set; } = string.Empty;
+
+    /// <summary>Makes an extension of a name, which runs as it is made.</summary>
+    /// <param name="name">What to call it.</param>
+    /// <returns>True where it was made, and it is in the list.</returns>
+    public bool Make(string? name)
+    {
+        var wanted = name?.Trim() ?? string.Empty;
+
+        if (wanted.Length == 0)
+        {
+            Status = "give it a name first";
+            return false;
+        }
+
+        try
+        {
+            _ = _session.NewExtension(wanted);
+        }
+        catch (EinzelException refusal)
+        {
+            Status = Refused(refusal);
+            return false;
+        }
+
+        _ = Refresh();
+        Status = $"made {wanted}. Edit extension.py in its folder to say what it works out; Scan offers it as ext:{wanted}.";
+
+        return true;
+    }
+
+    /// <summary>Tries an extension on the model that is open.</summary>
+    /// <param name="row">The extension.</param>
+    /// <returns>True where it answered with a number.</returns>
+    public async Task<bool> TryAsync(ExtensionRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        try
+        {
+            var outcome = await _session.TryExtensionAsync(row.Name).ConfigureAwait(true);
+
+            Tried = string.Join(" ", ExtensionCommand.Say(outcome));
+
+            return ExtensionCommand.NumberIn(outcome.Output) is not null;
+        }
+        catch (EinzelException refusal)
+        {
+            // The extension's own traceback is in here, which is what its author needs.
+            Tried = Refused(refusal);
+
+            return false;
+        }
+    }
+
+    private static string Refused(EinzelException refusal) =>
+        refusal.Error.Constraint + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
 
     private void Clear()
     {

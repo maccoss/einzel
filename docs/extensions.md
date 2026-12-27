@@ -9,7 +9,8 @@ in-process.
 
 ```
 einzel ext register shortest        # scaffolds a working extension
-einzel ext test shortest --input payload.json
+einzel ext test shortest --from-model models/reflectron.json   # hand it what a study would
+einzel ext test shortest --input payload.json                  # or a payload of your own
 einzel ext list                     # what is installed, and what this build cannot contain
 ```
 
@@ -17,6 +18,9 @@ einzel ext list                     # what is installed, and what this build can
 `einzel init` writes a model that runs: an agent with a template that works can
 change one thing and see what happens, where an agent with a stub has to fix
 somebody else's code before it can start.
+
+Tried with neither, it is handed no settings and every figure it declares as null, which is what a study hands it for a design that lost its beam. The shell's Extensions tab does the
+same three things with buttons, and its Scan tab lists each objective as `ext:name`.
 
 An extension is a folder under `extensions/` with a manifest and a Python file.
 Nothing has to be told about it — copying a folder in is a complete install,

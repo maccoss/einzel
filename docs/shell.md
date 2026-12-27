@@ -1142,8 +1142,13 @@ off. The four view-model tests passed throughout. Driving the window and reading
 screenshot is what found it, as it was for the camera that opened in the wrong view; it is
 now a stacked template, and the containment lines wrap rather than clipping mid-word.
 
+**A figure of one's own is made and tried here.** Name one and press **Make**, and it is in the project, running, and in Scan's list of figures as `ext:name`. **Try on this
+model** hands it what a study would - this model's settings and the figures it asks for - and shows its answer and what it was given, or its own error. **Open its folder** opens
+the folder and not `extension.py`, because Windows runs a Python file that is opened. Python is not part of Einzel: the pane says which interpreter was found, or that none was.
+Made here, an extension is an objective, the kind a study reads; the other kinds have nothing in this build that calls them.
+
 **No extensions and nowhere to put them read differently.** A project with an empty
-`extensions/` folder says so and names `ext register`; a model sitting outside any project
+`extensions/` folder says so and points at Make; a model sitting outside any project
 says there is no extensions folder to read. Both show no rows, and only one of them means
 something is missing. An earlier version of that test put the loose model at the project
 root and reported the two states as identical - which they were, because the layout is found
@@ -2141,6 +2146,8 @@ Everything the command line does with a finished model, the window does too:
 | Ask which stored results still stand | Project tab | `einzel verify` |
 | Write a page of what was run, and open it | Project tab | `einzel report` |
 | Ask whether this computer has what Einzel uses, and whether its graphics card can be used | **Check this computer**, Project tab | `einzel doctor --check-card` |
+| Make a figure of one's own | **Make**, Extensions tab | `einzel ext register` |
+| Try it on the open model | **Try on this model**, Extensions tab | `einzel ext test --from-model` |
 | Ask whether the field settled, and how fine its mesh is | **Check field**, Results tab | `einzel solve` |
 
 **Save... does not save the model**, because every edit is written as it is made, and its tip says so. The drawing is on

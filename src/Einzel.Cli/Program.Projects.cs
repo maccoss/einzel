@@ -732,14 +732,22 @@ public static partial class Program
         if (rest.Count == 0)
         {
             Console.Error.WriteLine(
-                "usage: einzel ext test <name> [--input <file.json>] [--project <dir>] [--json]");
+                "usage: einzel ext test <name> [--from-model <model.json> | --input <file.json>] [--project <dir>] [--json]");
             return (int)ExitCode.ValidationFailure;
         }
 
-        System.Text.Json.Nodes.JsonNode? payload = new System.Text.Json.Nodes.JsonObject();
+        var given = options.PathValue(PathOption.FromModel);
+        ExtensionTestOutcome outcome;
 
         if (options.PathValue(PathOption.Input) is { } file)
         {
+            if (given is not null)
+            {
+                Refuse(options, "from-model", "--input gives what to hand the extension, and --from-model works it out from a model: give one of them");
+                return (int)ExitCode.ValidationFailure;
+            }
+
+            System.Text.Json.Nodes.JsonNode? payload;
             var text = File.ReadAllText(Path.GetFullPath(file));
 
             try
@@ -752,9 +760,13 @@ public static partial class Program
                 Refuse(options, "input", $"--input takes a JSON file, and '{file}' does not read as JSON: {malformed.Message}");
                 return (int)ExitCode.ValidationFailure;
             }
-        }
 
-        var outcome = ExtensionCommand.Test(project, rest[0], payload);
+            outcome = ExtensionCommand.Test(project, rest[0], payload);
+        }
+        else
+        {
+            outcome = ExtensionCommand.TestOnModel(project, rest[0], given);
+        }
 
         if (options.Has("json"))
         {
@@ -765,6 +777,11 @@ public static partial class Program
             $"{outcome.Name} {outcome.Version} returned in {outcome.ElapsedMs:F0} ms:");
 
         Console.Out.WriteLine(outcome.Output?.ToJsonString() ?? "null");
+
+        if (given is null && !options.Has("input"))
+        {
+            Console.Error.WriteLine("it was handed no settings and no figures; --from-model <model.json> hands it a model's, as a study does");
+        }
 
         if (outcome.Diagnostics is { } diagnostics)
         {

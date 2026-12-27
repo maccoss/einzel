@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Einzel.Core.Errors;
 using Einzel.Extensions;
@@ -135,7 +136,66 @@ public static class ExtensionCommand
     /// <exception cref="ArgumentNullException"><paramref name="project"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="name"/> is null or blank.</exception>
     /// <exception cref="EinzelException">It is not installed, or the call failed.</exception>
-    public static ExtensionTestOutcome Test(ProjectLayout project, string name, JsonNode? input)
+    public static ExtensionTestOutcome Test(ProjectLayout project, string name, JsonNode? input) =>
+        Test(project, name, _ => input);
+
+    /// <summary>Runs one extension on what a study would hand it for a model: its settings, and the figures the extension asks for.</summary>
+    /// <param name="project">The project.</param>
+    /// <param name="name">The extension.</param>
+    /// <param name="modelPath">
+    /// The model, whose figures are worked out as a study works them out; null for a design nothing is known of, with no settings and
+    /// every figure null.
+    /// </param>
+    /// <returns>What it returned.</returns>
+    /// <exception cref="EinzelException">There is no such extension, the model does not validate, or the extension failed.</exception>
+    public static ExtensionTestOutcome TestOnModel(ProjectLayout project, string name, string? modelPath) =>
+        Test(project, name, manifest =>
+        {
+            if (modelPath is not null)
+            {
+                return ExtensionObjective.Payload(ModelFile.Compiled(Path.GetFullPath(modelPath)), manifest);
+            }
+
+            return new JsonObject
+            {
+                ["engineVersion"] = EngineBuild.Version,
+                ["parameters"] = new JsonObject(),
+                ["figures"] = new JsonObject(manifest.Figures.Select(f => KeyValuePair.Create<string, JsonNode?>(f, null))),
+            };
+        });
+
+    /// <summary>What a trial of an extension came to, in words.</summary>
+    /// <param name="outcome">The trial.</param>
+    /// <returns>A sentence for what it answered, one for what it was given, and one for each warning.</returns>
+    public static IReadOnlyList<string> Say(ExtensionTestOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        var culture = CultureInfo.InvariantCulture;
+        var given = (outcome.Input as JsonObject)?["figures"] as JsonObject;
+
+        return
+        [
+            NumberIn(outcome.Output) is { } value
+                ? string.Create(culture, $"{outcome.Name} answered {value:G6}, in {outcome.ElapsedMs:F0} ms.")
+                : string.Create(culture, $"{outcome.Name} ran, in {outcome.ElapsedMs:F0} ms, and gave no number called 'value', which is what a study reads: {outcome.Output?.ToJsonString() ?? "nothing"}."),
+            .. given is { Count: > 0 }
+                ? new[] { "It was given " + string.Join(", ", given.Select(f => f.Value is null ? $"no {f.Key}" : string.Create(culture, $"{f.Key} {f.Value.GetValue<double>():G6}"))) + ", in SI units." }
+                : [],
+            .. outcome.Warnings.Select(w => WarningWords.Of(w.Code, w.Severity == nameof(Core.Results.WarningSeverity.ValidityViolation))?.Text ?? w.Message),
+        ];
+    }
+
+    /// <summary>The number a study reads from an extension's answer, or null where there is none.</summary>
+    /// <param name="answer">What the extension returned.</param>
+    /// <returns>The number.</returns>
+    public static double? NumberIn(JsonNode? answer) =>
+        answer is JsonObject document && document.TryGetPropertyValue("value", out var value)
+            && value is JsonValue scalar && scalar.TryGetValue<double>(out var number) && double.IsFinite(number)
+                ? number
+                : null;
+
+    private static ExtensionTestOutcome Test(ProjectLayout project, string name, Func<ExtensionManifest, JsonNode?> hand)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -160,6 +220,8 @@ public static class ExtensionCommand
                 Suggestion = "EXT-6 wants a vendored interpreter and this build discovers one "
                     + "instead, so extensions need python3 on the path",
             });
+
+        var input = hand(installed.Manifest);
 
         // The declared input schema is checked before the call rather than after, so
         // a payload that was never going to work fails here with a path into the
@@ -206,10 +268,22 @@ public static class ExtensionCommand
     /// template that does not has to fix somebody else's code before it can start.
     /// </remarks>
     public static IReadOnlyList<string> Register(
-        ProjectLayout project, string name, ExtensionKind kind, bool dryRun)
+        ProjectLayout project, string name, ExtensionKind kind = ExtensionKind.Objective, bool dryRun = false)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        // The name is a folder's, a study's after 'ext:' and a word on a command line.
+        if (!name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') || !char.IsAsciiLetterOrDigit(name[0]))
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/name",
+                Constraint = $"'{name}' cannot be an extension's name: letters, digits, - and _ can be in one, and it starts with a letter or a digit",
+                Suggestion = "name it for what it works out, such as sharpness",
+            });
+        }
 
         var folder = Path.Combine(project.Extensions, name);
         var manifestPath = Path.Combine(folder, ExtensionCatalog.ManifestName);

@@ -430,7 +430,7 @@ public static partial class StudyCommand
     /// extension returns a bare number, and inventing a unit for it here would be
     /// the platform asserting something only the extension author knows.
     /// </remarks>
-    private static FigureOfMeritInfo Figure(string name) =>
+    internal static FigureOfMeritInfo Figure(string name) =>
         ExtensionObjective.Names(name)
             ? new FigureOfMeritInfo(
                 name,
@@ -1068,7 +1068,7 @@ public static partial class StudyCommand
 
         return new ScanChoices(
             [.. Varied(outline).Select(Offered)],
-            FiguresOfMerit.All,
+            [.. FiguresOfMerit.All, .. ExtensionObjective.Offered(full)],
             model.Modes.Contains("diffusion") ? "transitTime" : model.Cloud.IsCloud ? "transmission" : "flightTime");
     }
 

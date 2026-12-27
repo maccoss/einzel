@@ -41,4 +41,8 @@
     <ProjectReference Include="..\..\src\Einzel.Cli\Einzel.Cli.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Einzel.Cli.Tests/ExtensionRoom.cs" Link="ExtensionRoom.cs" />
+  </ItemGroup>
+
 </Project>

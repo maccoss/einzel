@@ -47,6 +47,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   and `einzel scan model.json --parameter ion/massToCharge` takes them by the names `einzel outline` lists.
 - **A Line tab draws the potential or the field strength along a line**, starting with the one your ions set off along. It follows the picture as you drag an electrode or slide a
   setting. `einzel probe model.json --line-mm 0,0,0 --to-mm 100,0,0 --out axis.svg` draws the same graph.
+- **The Extensions tab makes a figure of your own**, in Python, tries it on the open model, and Scan offers it. It needs Python on the computer. `einzel ext test --from-model <model.json>` does the same trial.
 - **Check field on the Results tab says whether the field can be relied on** and how fine its mesh is, and **Check this computer on the Project tab** says whether anything Einzel uses is missing and whether
   the graphics card can be used.
 - **How long? on the Results tab says what a run would take** before you start it, and **Compare on the Regime tab** works a model out as single ions and as a spreading density and says how far apart they are.

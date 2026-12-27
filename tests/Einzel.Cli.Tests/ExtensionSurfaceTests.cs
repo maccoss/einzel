@@ -85,6 +85,60 @@ public sealed class ExtensionSurfaceTests : IDisposable
         Assert.Empty(testErr);
     }
 
+    /// <summary>
+    /// An extension is tried on a model as a study would call it: its settings in SI and the figures it asks for. With no model
+    /// every figure is null, which is what it is handed for a design that lost its beam, and it runs.
+    /// </summary>
+    [Fact]
+    public void AnExtensionIsTriedOnAModel()
+    {
+        Project();
+        Assert.Equal(0, Run("ext", "register", "shortest", "--project", _root).ExitCode);
+        ExtensionRoom.Give(_root, "shortest");
+
+        var model = Path.Combine(_root, "models", "reflectron.json");
+        var (exit, stdout, stderr) = Run("ext", "test", "shortest", "--project", _root, "--from-model", model, "--json");
+
+        Assert.Equal((0, string.Empty), (exit, stderr));
+
+        var told = JsonDocument.Parse(stdout).RootElement;
+        var figures = told.GetProperty("input").GetProperty("figures");
+
+        Assert.Equal(0.05, told.GetProperty("input").GetProperty("parameters").GetProperty("turningDepth").GetDouble(), 1e-12);
+        Assert.Equal(1.01805e-5, figures.GetProperty("flightTime").GetDouble(), 1e-9);
+        Assert.Equal(-figures.GetProperty("resolvingPower").GetDouble(), told.GetProperty("output").GetProperty("value").GetDouble());
+
+        // A study of one point is handed the same.
+        var (_, scanned, _) = Run("scan", model, "--parameter", "capPotential", "--from", "4", "--to", "4.4", "--points", "2", "--figure", "ext:shortest", "--project", _root, "--json");
+        Assert.Equal(told.GetProperty("output").GetProperty("value").GetDouble(), JsonDocument.Parse(scanned).RootElement.GetProperty("points")[0].GetProperty("figureOfMerit").GetDouble());
+
+        var (blankExit, blank, said) = Run("ext", "test", "shortest", "--project", _root);
+        Assert.Equal(0, blankExit);
+        Assert.Contains("no ions arrived", blank, StringComparison.Ordinal);
+        Assert.Contains("--from-model", said, StringComparison.Ordinal);
+
+        var both = Run("ext", "test", "shortest", "--project", _root, "--from-model", model, "--input", model);
+        Assert.Equal(1, both.ExitCode);
+        Assert.Contains("give one of them", both.Stderr, StringComparison.Ordinal);
+    }
+
+    /// <summary>A name that is no folder's, or cannot follow <c>ext:</c>, makes nothing anywhere.</summary>
+    [Theory]
+    [InlineData("../outside")]
+    [InlineData("two words")]
+    [InlineData("-dash")]
+    [InlineData("a/b")]
+    public void ANameThatCannotBeOneMakesNothing(string name)
+    {
+        Project();
+
+        var refused = Assert.Throws<Einzel.Core.Errors.EinzelException>(() => Einzel.Commands.ExtensionCommand.Register(new Einzel.Project.ProjectLayout(_root), name));
+
+        Assert.Equal("/name", refused.Error.Path);
+        Assert.False(Directory.Exists(Path.Combine(_root, "outside")));
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(_root, "extensions"), "extension.json", SearchOption.AllDirectories));
+    }
+
     [Fact]
     public void AnExtensionResultCannotPassAsFirstParty()
     {

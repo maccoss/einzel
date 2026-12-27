@@ -1390,7 +1390,7 @@ command line and a sample.
 | `agents score` | - | - | 3 |
 | `doctor` | `--check-card` | `--project` | 1 |
 | `ext`, `ext list` | - | `--project` | 0, 1 |
-| `ext test` | - | `--input`, `--project` | 2 |
+| `ext test` | - | `--from-model`, `--input`, `--project` | 2 |
 | `ext register` | `--dry-run` | `--kind`, `--project` | 2 |
 | `render section` | `--dry-run`, `--no-trajectory` | `--at-us`, `--caption`, `--equipotentials`, `--format`, `--offset-mm`, `--out`, `--plane`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 | `render still` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--color-ions`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--height-px`, `--hide` (repeatable), `--ions-at-us`, `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
