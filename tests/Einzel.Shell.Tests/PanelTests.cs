@@ -156,6 +156,13 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("10.18", row.ExpectedValue);
         Assert.Equal("as tested: should be 10180 ns within 0.1%", row.Tested);
 
+        // Only how far off it may be is changed: the number stays the test's, to every digit, though the one measured looks the same.
+        row.Take(new ExpectationDocument { FigureOfMerit = "flightTime", Value = 10.18050001, Unit = "us", Tolerance = 0.01 });
+        Assert.Equal("10.1805", row.ExpectedValue);
+        row.ExpectedWithin = "2";
+        Assert.True(await results.ExpectAsync(row), results.Status);
+        Assert.Equal((10.18050001, 0.02), (session.Expected()["flightTime"].Value, session.Expected()["flightTime"].Tolerance));
+
         Assert.True(await results.ForgetAsync(row), results.Status);
         Assert.Equal("flight time is no longer tested.", results.Status);
         Assert.True(row is { HasTest: false, Holds: false, Misses: false });

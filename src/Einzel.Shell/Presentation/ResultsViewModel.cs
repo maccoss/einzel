@@ -102,6 +102,9 @@ public sealed class FigureRow : INotifyPropertyChanged
     /// <summary>What it should be, as typed: the value measured, until somebody types another.</summary>
     public string ExpectedValue { get; set; }
 
+    // What the box was filled in with from the project's test.
+    private string? _held;
+
     /// <summary>How far off it may be, as typed: a percentage, or of a value of zero the difference itself.</summary>
     public string ExpectedWithin { get; set; } = (100.0 * ExpectCommand.DefaultTolerance).ToString("G6", CultureInfo.InvariantCulture);
 
@@ -135,7 +138,7 @@ public sealed class FigureRow : INotifyPropertyChanged
 
         if (expected is not null)
         {
-            ExpectedValue = Number(ExpectCommand.In(expected, _unit));
+            ExpectedValue = _held = Number(ExpectCommand.In(expected, _unit));
             ExpectedWithin = (expected.Value == 0.0 ? expected.Tolerance : 100.0 * expected.Tolerance).ToString("G6", CultureInfo.InvariantCulture);
         }
 
@@ -160,8 +163,11 @@ public sealed class FigureRow : INotifyPropertyChanged
             return $"'{ExpectedWithin}' is not how far off it may be: a percentage above zero, such as 1";
         }
 
-        // The number as it was shown is the one measured, which has more digits than were shown.
-        value = ExpectedValue.Trim() == Number(_measured) ? null : typed;
+        // Left as it was filled in, it is the test's own number, which has more digits than were shown; and as the measured
+        // one is shown, it is the one measured. The test's comes first: where the two look the same they are still not the same.
+        value = _expected is { } expected && ExpectedValue.Trim() == _held ? ExpectCommand.In(expected, _unit)
+            : ExpectedValue.Trim() == Number(_measured) ? null
+            : typed;
         tolerance = typed == 0.0 ? within : within / 100.0;
 
         return null;
