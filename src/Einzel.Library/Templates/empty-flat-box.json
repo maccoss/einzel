@@ -1,0 +1,116 @@
+{
+  "schemaVersion": "0.36",
+  "name": "empty-flat-box",
+  "description": "An empty flat box with one plate in it, to build a cross-section of rods, plates or a mirror: anything that is long in the direction it is not drawn in. The box is grounded and is solved in x and y, with every electrode taken to run on for ever in z, so a circle is a rod. Move or remove the plate and add electrodes of your own. The ion starts near one end with 100 eV and is counted at the other, and the box, the mesh and everything the plate is made of are settings.",
+  "parameters": {
+    "boxLength": {
+      "value": 100,
+      "unit": "mm",
+      "minimum": 1,
+      "maximum": 2000,
+      "description": "How long the box is, along x. Its walls are grounded."
+    },
+    "boxHeight": {
+      "value": 40,
+      "unit": "mm",
+      "minimum": 1,
+      "maximum": 2000,
+      "description": "How high the box is, along y, half of it on each side of the beam."
+    },
+    "cellSize": {
+      "value": 0.5,
+      "unit": "mm",
+      "minimum": 0.01,
+      "maximum": 20,
+      "description": "How fine the mesh is that the field is solved on. The smallest gap should be several cells across, and the figures should hardly move when it is halved."
+    },
+    "plateCenterX": {
+      "value": 50,
+      "unit": "mm",
+      "minimum": -1000,
+      "maximum": 2000,
+      "description": "Where the middle of the plate is along the beam."
+    },
+    "plateSizeX": {
+      "value": 30,
+      "unit": "mm",
+      "minimum": 0.1,
+      "maximum": 1000,
+      "description": "How long the plate is, along the beam."
+    },
+    "plateCenterY": {
+      "value": 11,
+      "unit": "mm",
+      "minimum": -1000,
+      "maximum": 2000,
+      "description": "How far above the beam the middle of the plate is."
+    },
+    "plateSizeY": {
+      "value": 4,
+      "unit": "mm",
+      "minimum": 0.1,
+      "maximum": 1000,
+      "description": "How thick the plate is."
+    },
+    "platePotential": {
+      "value": 20,
+      "unit": "V",
+      "minimum": -20000,
+      "maximum": 20000,
+      "description": "The voltage on the plate."
+    }
+  },
+  "ion": {
+    "massToCharge": { "value": 500, "unit": "Da" },
+    "chargeNumber": 1
+  },
+  "source": {
+    "position": { "value": [5, 0, 0], "unit": "mm" },
+    "direction": { "value": [1, 0, 0] },
+    "accelerationPotential": { "value": 100, "unit": "V" }
+  },
+  "fields": [
+    {
+      "type": "solved2d",
+      "solve": {
+        "minX": { "value": 0, "unit": "mm" },
+        "minY": {
+          "unit": "mm",
+          "expression": "-boxHeight / 2"
+        },
+        "maxX": {
+          "unit": "mm",
+          "expression": "boxLength"
+        },
+        "maxY": {
+          "unit": "mm",
+          "expression": "boxHeight / 2"
+        },
+        "cellSize": {
+          "unit": "mm",
+          "expression": "cellSize"
+        },
+        "electrodes": [
+          {
+            "name": "plate",
+            "shape": "rectangle",
+            "minX": { "expression": "plateCenterX - plateSizeX / 2" },
+            "minY": { "expression": "plateCenterY - plateSizeY / 2" },
+            "maxX": { "expression": "plateCenterX + plateSizeX / 2" },
+            "maxY": { "expression": "plateCenterY + plateSizeY / 2" },
+            "potential": { "expression": "platePotential" }
+          }
+        ]
+      }
+    }
+  ],
+  "detector": {
+    "planePoint": { "value": [95, 0, 0], "unit": "mm" },
+    "normal": { "value": [-1, 0, 0] }
+  },
+  "transport": {
+    "mode": "trajectory",
+    "relativeTolerance": 1e-10,
+    "maximumFlightTime": { "value": 1000, "unit": "us" }
+  }
+}

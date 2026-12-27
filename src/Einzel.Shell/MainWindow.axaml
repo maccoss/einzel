@@ -578,7 +578,7 @@
         <Border x:Name="StartPanel" IsVisible="False" Background="White">
           <ScrollViewer>
             <StackPanel Margin="32,26" Spacing="10" MaxWidth="760">
-              <TextBlock Text="Open a model, or start from an instrument" FontSize="21" FontWeight="SemiBold" Foreground="#202830" />
+              <TextBlock Text="Open a model, build one, or start from an instrument" FontSize="21" FontWeight="SemiBold" Foreground="#202830" />
               <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,6">
                 <Button x:Name="StartOpen" Content="Open a model..." />
                 <Button x:Name="StartProject" Content="Make a project..."
@@ -601,6 +601,28 @@
               </ItemsControl.ItemTemplate>
                 </ItemsControl>
               </StackPanel>
+
+              <TextBlock Text="Build one of your own" FontSize="14" FontWeight="SemiBold" Foreground="#303840" Margin="0,6,0,0" />
+              <TextBlock Text="A grounded box with one electrode in it, ready to run. Add yours with Add electrode, and drag them, or type their sizes."
+                         FontSize="12" Foreground="#505860" TextWrapping="Wrap" />
+              <ItemsControl x:Name="StartBoxes">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <UniformGrid Columns="3" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="presentation:StartEntry">
+                  <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" VerticalContentAlignment="Top"
+                          Margin="0,0,8,8" VerticalAlignment="Stretch" Background="#F1F4F7" Padding="12,9">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="#202830" />
+                      <TextBlock Text="{Binding What}" FontSize="11" Foreground="#505860" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+              </ItemsControl>
 
               <TextBlock Text="Start from an instrument" FontSize="14" FontWeight="SemiBold" Foreground="#303840" Margin="0,6,0,0" />
               <TextBlock Text="Each is a complete working model. You choose where to save your copy, and can then change any of its settings."

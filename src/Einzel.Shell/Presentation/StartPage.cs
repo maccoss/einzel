@@ -19,11 +19,28 @@ public static class StartPage
     /// <summary>The shipped instruments, each with the first sentence of what it is.</summary>
     /// <param name="templates">The catalog's templates.</param>
     /// <returns>One entry each, in the catalog's order.</returns>
-    public static IReadOnlyList<StartEntry> Instruments(IEnumerable<CatalogEntry> templates)
+    public static IReadOnlyList<StartEntry> Instruments(IEnumerable<CatalogEntry> templates) => Entries(templates, empty: false);
+
+    /// <summary>The boxes an instrument of one's own is built in, each with the first sentence of what it is for.</summary>
+    /// <param name="templates">The catalog's templates.</param>
+    /// <returns>One entry each, in the catalog's order.</returns>
+    public static IReadOnlyList<StartEntry> Boxes(IEnumerable<CatalogEntry> templates) => Entries(templates, empty: true);
+
+    /// <summary>Whether a template is a box to build in and not an instrument, which its name says.</summary>
+    /// <param name="template">The template's name.</param>
+    /// <returns>True for a box.</returns>
+    public static bool IsBox(string template)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+
+        return template.StartsWith("empty-", StringComparison.Ordinal);
+    }
+
+    private static List<StartEntry> Entries(IEnumerable<CatalogEntry> templates, bool empty)
     {
         ArgumentNullException.ThrowIfNull(templates);
 
-        return [.. templates.Select(t => new StartEntry(
+        return [.. templates.Where(t => IsBox(t.Name) == empty).Select(t => new StartEntry(
             t.Name.Replace('-', ' '), FirstSentence(t.Description ?? string.Empty), t.Name))];
     }
 
