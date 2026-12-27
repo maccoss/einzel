@@ -3974,6 +3974,9 @@ row in the Scan tab. A flight time read at nine pairs of mass and voltage goes a
 underneath. Every calculated value of every shipped device is freed and tied again: freed, no parameter moves by 1e-10 of itself; tied, the document is the one it was.
 **A figure is made a test of the project in the window, 2026-12-27** (`ExpectCommandTests`, `PanelTests`), with `einzel expect` underneath. What Results shows is what the test
 measures, for every figure of four example models. PRJ-7's assertions could be run in the window and written only by hand.
+**Results and a preview work for a model of several kinds of ion, 2026-12-27** (`ResultsOfEachIonTests`, `TrajectoryMixtureTests.ResultsAreThoseOfEachIonAlone`): each ion has its figures under its own name, equal to the last
+bit to those of that ion's own model where they fly apart, to the run's own ensemble where they are one packet, and to 1e-9 to the single-ion density run. Not done: a project test of one, as a test names no ion.
+
 **What a model gives about its field can be set, scanned and undone in the window, 2026-12-27** (`FieldSettingsTests`): 375 numbers in the fields of the shipped models each have
 a row. A mesh cell size is among them, so that an answer can be shown not to be the mesh's without opening the file.
 
@@ -4117,7 +4120,8 @@ each as the single-ion run of that ion, reported under `flown`. Evidence,
 ratios 1 : 2 : 1.5 to 12 figures in no field and to 9 from rest through a uniform field; a
 species' flight time, 60-ion cloud and crossings file identical to the run of that ion
 alone. Every single-ion consumer refuses such a model by name. **Not done**: species that
-act on one another as trajectories; pictures, a preview and figures of merit of a mixture;
+act on one another as trajectories; pictures and a study's figures of merit of a mixture
+(a preview and the results view give each ion its own since 2026-12-27);
 one combined spectrum file; the mesh companion is solved once a species.
 **A cross section may fall with the speed of the meeting (2026-12-24, schema 0.36).**
 `gas.crossSectionSpeedExponent`, the variable hard sphere, normalized so that the declared

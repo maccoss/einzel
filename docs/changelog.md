@@ -10972,3 +10972,16 @@ Two findings from Stage 1 that bear on the spec:
   half-space model crashed. The argument is required now. Two directions by formula also compared equal whatever the formulas were.
 
   The test that varying a setting is editing it compared the number of fields and not the fields, so it could not see one of these settings do anything. It compares all of them.
+
+- **Results has figures for a model of several kinds of ion.** The window could add a second ion, and then neither **Run** nor **Preview** would show anything: both refused the model by name, so the way to its answer was
+  the command line. The refusal was right when it was written, as no figure is of two ions. What was missing was somewhere to put two of each.
+
+  Each ion is asked as the model of that ion alone, which the run already did for its flight time. A test holds all 24 figures of three ions to three runs of one ion, to the last bit.
+
+  **Ions that push on each other are the case that would have been wrong and looked right.** The same question asked of one of them flies it alone, and a turn-around time in the middle of the list replaced the
+  shared flight with a cloud of its own, so what was read after it was of an ion with no neighbors. The packet's own flight is kept apart from the flight the figures share. At 4000 ions each of m/z 100 and
+  101 the resolving power is 7.65 among the others and 8.22 alone.
+
+  A density's figures come off the run they share, with one coarser run between them for the intervals: 212.933 us for one ion and 425.865 for one of half its mobility.
+
+  **Not done**: a project test of one ion's figure. A test names a figure and a model; it has nowhere to name an ion, so the button is not offered.
