@@ -919,7 +919,7 @@
                     </StackPanel>
                   </DataTemplate>
                   <DataTemplate x:DataType="presentation:FigureRow">
-                    <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="6,2,2,6">
+                    <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="6,2,2,6">
                       <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding Label}" FontSize="11"
                                  FontWeight="Bold" Foreground="#E0E0E0" TextWrapping="Wrap"
                                  ToolTip.Tip="{Binding About}" />
@@ -935,6 +935,26 @@
                       <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Warnings}" ToolTip.Tip="{Binding WarnedInFull}"
                                  FontSize="10" Foreground="#E08A70" TextWrapping="Wrap"
                                  IsVisible="{Binding Warnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <!-- What the project's tests hold it to, and the way to say so. -->
+                      <StackPanel Grid.Row="4" Grid.Column="1" Spacing="3">
+                        <TextBlock Text="{Binding Tested}" FontSize="10" Foreground="#8FB98F" TextWrapping="Wrap"
+                                   IsVisible="{Binding Holds}" />
+                        <TextBlock Text="{Binding Tested}" FontSize="10" Foreground="#E08A70" TextWrapping="Wrap"
+                                   IsVisible="{Binding Misses}" />
+                        <ToggleButton Content="{Binding Asks}" IsChecked="{Binding Expecting}" AutomationProperties.Name="{Binding AsksOf}"
+                                      ToolTip.Tip="Say what this should be, and the project's tests check it" FontSize="10" MinHeight="18" Padding="6,0" />
+                        <WrapPanel IsVisible="{Binding Expecting}">
+                          <TextBlock Text="should be" FontSize="11" Foreground="#C8C8C8" VerticalAlignment="Center" Margin="0,0,4,0" />
+                          <TextBox Text="{Binding ExpectedValue}" AutomationProperties.Name="What it should be" FontSize="11" MinHeight="22" MinWidth="0" Width="74" Padding="6,1" />
+                          <TextBlock Text="{Binding UnitShown}" FontSize="11" Foreground="#9A9A9A" VerticalAlignment="Center" Margin="4,0" />
+                          <TextBlock Text="within" FontSize="11" Foreground="#C8C8C8" VerticalAlignment="Center" Margin="0,0,4,0" />
+                          <TextBox Text="{Binding ExpectedWithin}" AutomationProperties.Name="How far off it may be, in percent"
+                                   ToolTip.Tip="In percent of the value. Where the value is 0, the difference itself" FontSize="11" MinHeight="22" MinWidth="0" Width="36" Padding="6,1" />
+                          <TextBlock Text="%" FontSize="11" Foreground="#9A9A9A" VerticalAlignment="Center" Margin="4,0,8,0" />
+                          <Button Content="Keep test" Tag="keep" FontSize="11" MinHeight="22" Padding="8,1" Margin="0,0,4,0" />
+                          <Button Content="Remove test" Tag="remove" IsVisible="{Binding HasTest}" FontSize="11" MinHeight="22" Padding="8,1" />
+                        </WrapPanel>
+                      </StackPanel>
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.DataTemplates>

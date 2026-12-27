@@ -15,8 +15,13 @@ namespace Einzel.Shell.Presentation;
 /// somebody who has not read §4 — a value is small and an envelope is bulky, and putting
 /// the bulk behind a chevron is the natural thing to do and the wrong one.
 /// </remarks>
-public sealed class FigureRow
+public sealed class FigureRow : INotifyPropertyChanged
 {
+    private readonly double _measured;
+    private readonly string _unit;
+    private ExpectationDocument? _expected;
+    private bool _expecting;
+
     /// <summary>Creates a row from what the command reported.</summary>
     /// <param name="figure">The figure, which has a value.</param>
     /// <exception cref="ArgumentNullException"><paramref name="figure"/> is null.</exception>
@@ -31,7 +36,9 @@ public sealed class FigureRow
         var measured = figure.Measured
             ?? throw new ArgumentException("a row is of a figure that was measured; the others share a line a reason", nameof(figure));
 
+        (_measured, _unit) = (measured.Value, measured.Unit);
         Value = Words.WithUnit(Number(measured.Value), measured.Unit);
+        ExpectedValue = Number(measured.Value);
 
         Uncertainty = string.Create(
             CultureInfo.InvariantCulture,
@@ -72,6 +79,94 @@ public sealed class FigureRow
 
     /// <summary>What it measures.</summary>
     public string Description { get; }
+
+    /// <inheritdoc/>
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Whether what it should be is being asked for.</summary>
+    public bool Expecting
+    {
+        get => _expecting;
+        set
+        {
+            _expecting = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Expecting)));
+        }
+    }
+
+    /// <summary>What it should be, as typed: the value measured, until somebody types another.</summary>
+    public string ExpectedValue { get; set; }
+
+    // What the box was filled in with from the project's test.
+    private string? _held;
+
+    /// <summary>How far off it may be, as typed: a percentage, or of a value of zero the difference itself.</summary>
+    public string ExpectedWithin { get; set; } = (100.0 * ExpectCommand.DefaultTolerance).ToString("G6", CultureInfo.InvariantCulture);
+
+    /// <summary>The unit, or nothing for a plain number.</summary>
+    public string UnitShown => _unit == "1" ? string.Empty : _unit;
+
+    /// <summary>What the project's test of it expects, and whether what is shown is that, or nothing where there is none.</summary>
+    public string Tested => _expected is not { } expected ? string.Empty
+        : $"{(Holds ? "as tested" : "not as tested")}: should be {ExpectCommand.Within(expected.Value, expected.Unit ?? _unit, expected.Tolerance)}";
+
+    /// <summary>Whether what is shown is what the test expects.</summary>
+    public bool Holds => _expected is { } expected && ExpectCommand.Holds(expected, _measured, _unit);
+
+    /// <summary>Whether there is a test and what is shown is not what it expects.</summary>
+    public bool Misses => HasTest && !Holds;
+
+    /// <summary>Whether the project has a test of it.</summary>
+    public bool HasTest => _expected is not null;
+
+    /// <summary>What the button that asks says.</summary>
+    public string Asks => HasTest ? "Change the test" : "Make it a test";
+
+    /// <summary>The same for a reader that cannot see which figure it is beside.</summary>
+    public string AsksOf => $"{Asks}: {Label}";
+
+    /// <summary>Takes in what the project's test of it expects.</summary>
+    /// <param name="expected">The expectation, or null where there is no test.</param>
+    public void Take(ExpectationDocument? expected)
+    {
+        _expected = expected;
+
+        if (expected is not null)
+        {
+            ExpectedValue = _held = Number(ExpectCommand.In(expected, _unit));
+            ExpectedWithin = (expected.Value == 0.0 ? expected.Tolerance : 100.0 * expected.Tolerance).ToString("G6", CultureInfo.InvariantCulture);
+        }
+
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+    }
+
+    /// <summary>Reads what was typed into what is asked for.</summary>
+    /// <param name="value">What it should be, or null for what the model gives.</param>
+    /// <param name="tolerance">How far off, as a test holds it.</param>
+    /// <returns>What is wrong with it, or null.</returns>
+    public string? Reads(out double? value, out double tolerance)
+    {
+        (value, tolerance) = (null, 0.0);
+
+        if (!double.TryParse(ExpectedValue.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var typed) || !double.IsFinite(typed))
+        {
+            return $"'{ExpectedValue}' is not a number: say what {Label} should be{(UnitShown.Length > 0 ? " in " + UnitShown : string.Empty)}";
+        }
+
+        if (!double.TryParse(ExpectedWithin.Trim().TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out var within) || !(within > 0.0 && double.IsFinite(within)))
+        {
+            return $"'{ExpectedWithin}' is not how far off it may be: a percentage above zero, such as 1";
+        }
+
+        // Left as it was filled in, it is the test's own number, which has more digits than were shown; and as the measured
+        // one is shown, it is the one measured. The test's comes first: where the two look the same they are still not the same.
+        value = _expected is { } expected && ExpectedValue.Trim() == _held ? ExpectCommand.In(expected, _unit)
+            : ExpectedValue.Trim() == Number(_measured) ? null
+            : typed;
+        tolerance = typed == 0.0 ? within : within / 100.0;
+
+        return null;
+    }
 
     /// <summary>A magnitude in as few characters as carry it.</summary>
     private static string Number(double value) =>
@@ -165,6 +260,62 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         {
             _status = value;
             Changed(nameof(Status));
+        }
+    }
+
+    /// <summary>Writes a project test of a figure, as was typed beside it.</summary>
+    /// <param name="row">The figure.</param>
+    /// <returns>Whether there is now a test; <see cref="Status"/> says what of, or why not.</returns>
+    public async Task<bool> ExpectAsync(FigureRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        if (row.Reads(out var value, out var tolerance) is { } wrong)
+        {
+            Status = wrong;
+            return false;
+        }
+
+        return await TestedAsync(() => _session.ExpectAsync(row.Name, value, tolerance)).ConfigureAwait(true);
+    }
+
+    /// <summary>Takes away the project's test of a figure.</summary>
+    /// <param name="row">The figure.</param>
+    /// <returns>Whether it went.</returns>
+    public Task<bool> ForgetAsync(FigureRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        return TestedAsync(() => _session.ForgetExpectedAsync(row.Name));
+    }
+
+    private async Task<bool> TestedAsync(Func<Task<ExpectOutcome>> change)
+    {
+        try
+        {
+            var outcome = await change().ConfigureAwait(true);
+
+            Status = $"{Words.Of(outcome.FigureOfMerit)}{ExpectCommand.Says(outcome)[outcome.FigureOfMerit.Length..]}."
+                + (outcome.Found is null ? string.Empty : " Run tests, on the Project tab, asks again.");
+            Expect();
+
+            return true;
+        }
+        catch (EinzelException refusal)
+        {
+            Status = refusal.Error.Constraint + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
+            return false;
+        }
+    }
+
+    /// <summary>Says beside each figure what the project's test of it expects.</summary>
+    private void Expect()
+    {
+        var held = _session.Expected();
+
+        foreach (var row in Rows.OfType<FigureRow>())
+        {
+            row.Take(held.GetValueOrDefault(row.Name));
         }
     }
 
@@ -324,6 +475,7 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
             CultureInfo.InvariantCulture, $"{reported} of {total} figures reported{tier}");
 
         _shown = Status;
+        Expect();
 
         return reported > 0;
     }

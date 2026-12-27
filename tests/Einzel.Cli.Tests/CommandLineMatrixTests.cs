@@ -59,6 +59,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["parameter tie"] = ["{root}/models/lens.json", "--dry-run", "--name", "gap", "--formula", "boreRadius"],
         ["parameter free"] = ["{root}/models/tied.json", "--dry-run", "--name", "gap"],
         ["parameter remove"] = ["{root}/models/tied.json", "--dry-run", "--name", "spare"],
+        ["expect"] = ["{root}/models/lens.json", "--dry-run", "--figure", "flightTime"],
         ["gas flow"] = ["{root}/models/gassy.json", "--dry-run", "--file", "{root}/models/gas.vti"],
         ["gas pressure"] = ["{root}/models/gassy.json", "--dry-run", "--file", "{root}/models/gas.vti", "--unit", "mbar"],
         ["phase list"] = ["{root}/models/front.json"],
@@ -268,6 +269,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("parameter tie", "formula")] = ["{root}/models/lens.json", "--dry-run", "--name", "gap"],
         [("parameter free", "name")] = ["{root}/models/tied.json", "--dry-run"],
         [("parameter remove", "name")] = ["{root}/models/tied.json", "--dry-run"],
+        [("expect", "figure")] = ["{root}/models/lens.json", "--dry-run"],
+        [("expect", "unit")] = ["{root}/models/lens.json", "--dry-run", "--figure", "flightTime", "--value", "8.4"],
         [("phase add", "duration-us")] = ["{root}/models/front.json", "--dry-run"],
         [("phase set", "phase")] = ["{root}/models/front.json", "--dry-run", "--duration-us", "5"],
         [("phase set", "duration-us")] = ["{root}/models/front.json", "--dry-run", "--phase", "trap"],
@@ -314,6 +317,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("parameter add", "name")] = ("spare", null),
         [("parameter add", "unit")] = ("mm", "furlong"),
         [("parameter tie", "name")] = ("gap", null),
+        [("expect", "unit")] = ("us", "mm"),
+        [("expect", "value")] = ("8.4", "8.4us"),
+        [("expect", "tolerance")] = ("0.01", "1%"),
         [("parameter free", "name")] = ("gap", null),
         [("parameter remove", "name")] = ("spare", null),
     };
@@ -534,6 +540,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(0, Program.Main(["new", tied, "--from-template", "einzel-lens"]));
         Assert.Equal(0, Program.Main(["parameter", "add", tied, "--name", "spare", "--unit", "mm", "--value", "2"]));
         Assert.Equal(0, Program.Main(["parameter", "tie", tied, "--name", "gap", "--formula", "boreRadius"]));
+        Assert.Equal(0, Program.Main(["expect", Path.Combine(_root, "models", "lens.json"), "--figure", "flightTime"]));
 
         // One whose gas has a flow and a pressure from a file already, to take out and to put in again.
         var gassy = Path.Combine(_root, "models", "gassy.json");

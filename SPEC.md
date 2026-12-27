@@ -2767,7 +2767,7 @@ in a table.
 | `PRJ-4` | A plain folder is the default and fully supported. Every feature, guardrail, and agent workflow works in a directory with no repository. Requiring one ... | **Met** | A plain folder is the default. `--vcs git` writes an ignore file and changes no behavior anywhere else. |
 | `PRJ-5` | Version control, where wanted, is scaffolded. einzel init --vcs git writes an ignore file excluding .einzel/ , an AGENTS.md , and a starter layout. | **Met** | `einzel init --vcs git`. |
 | `PRJ-6` | Nothing depends on a hosting provider. Agent instructions in the project An agent needs two distinct things: how to use Einzel (platform knowledge, ... | **Met** | Nothing depends on a hosting provider; the whole loop is files and commands. |
-| `PRJ-7` | A project may declare assertions — expected resolving power, transmission floors, envelope constraints — runnable as einzel test . An agent that edits a ... | **Met** | A test is a file in `tests/` naming a model and a figure of merit with a relative tolerance. `init` ships one whose expectation is a closed form. |
+| `PRJ-7` | A project may declare assertions — expected resolving power, transmission floors, envelope constraints — runnable as einzel test . An agent that edits a ... | **Met** | A test is a file in `tests/` naming a model and a figure of merit with a relative tolerance. `init` ships one whose expectation is a closed form. `einzel expect`, and **Make it a test** in the window, write one from a figure (`ExpectCommandTests`). |
 
 ### Regime (§11)
 
@@ -3972,6 +3972,8 @@ reads the file before the model changes. The unit of a pressure is asked and nev
 row in the Scan tab. A flight time read at nine pairs of mass and voltage goes as the root of their ratio to 1e-6 us at each.
 **A setting is added, worked out from others, set by hand again and removed in the window, 2026-12-27** (`ParameterCommandTests`, `ModelTreeViewModelTests`), with `einzel parameter`
 underneath. Every calculated value of every shipped device is freed and tied again: freed, no parameter moves by 1e-10 of itself; tied, the document is the one it was.
+**A figure is made a test of the project in the window, 2026-12-27** (`ExpectCommandTests`, `PanelTests`), with `einzel expect` underneath. What Results shows is what the test
+measures, for every figure of four example models. PRJ-7's assertions could be run in the window and written only by hand.
 
 **R5. Interactive speed.** Every edit re-validates, re-solves, re-extracts and re-flies, where
 basis superposition makes a voltage change a re-weighting. When this was written the smoother and the

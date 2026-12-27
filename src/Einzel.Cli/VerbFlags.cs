@@ -269,6 +269,7 @@ public sealed record VerbFlags(
         ["boundary"] = Of(["dry-run"], ["figure", "from", "inside", "ions", "parameter", "project", "threshold", "to"], 1, required: 1),
         ["preview"] = Of([], [], 1, required: 1),
         ["test"] = Of([], ["project"], 1),
+        ["expect"] = Of(["dry-run", "remove"], ["about", "figure", "project", "tolerance", "unit", "value"], 1, required: 1),
         ["verify"] = Of([], ["project"], 1),
         ["report"] = Of(["dry-run"], ["out", "project"], 1),
         ["export"] = Of(["composite", "dry-run", "mesh"], ["at-us", "box-mm", "out", "project", "step-mm"], 1, required: 1),

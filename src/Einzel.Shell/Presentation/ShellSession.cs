@@ -1133,6 +1133,43 @@ public sealed class ShellSession
         return Task.Run(() => TestCommand.Execute(root, reached, stopping), stopping);
     }
 
+    /// <summary>Writes a test of one of the model's figures into its project, as <c>einzel expect</c> does.</summary>
+    /// <param name="figure">The figure.</param>
+    /// <param name="value">What it should be in the figure's unit, or null for what the model gives now.</param>
+    /// <param name="tolerance">How far off it may be, as a fraction.</param>
+    /// <returns>The test, and whether it holds.</returns>
+    public Task<ExpectOutcome> ExpectAsync(string figure, double? value, double tolerance)
+    {
+        Journal.Reconcile();
+
+        var path = Journal.ModelPath;
+
+        Record(
+            $"einzel expect {Quoted(path)} --figure {figure}"
+                + (value is { } given ? string.Create(CultureInfo.InvariantCulture, $" --value {given:R}") : string.Empty)
+                + string.Create(CultureInfo.InvariantCulture, $" --tolerance {tolerance:R}"),
+            entry: null);
+
+        return Task.Run(() => ExpectCommand.Execute(path, figure, value, tolerance, PlotCommand.ProjectOf(path)));
+    }
+
+    /// <summary>Takes away the test of a figure, as <c>einzel expect --remove</c> does.</summary>
+    /// <param name="figure">The figure.</param>
+    /// <returns>Which file went.</returns>
+    public Task<ExpectOutcome> ForgetExpectedAsync(string figure)
+    {
+        var path = Journal.ModelPath;
+
+        Record($"einzel expect {Quoted(path)} --figure {figure} --remove", entry: null);
+
+        return Task.Run(() => ExpectCommand.Remove(path, figure, PlotCommand.ProjectOf(path)));
+    }
+
+    /// <summary>What the project's tests expect of this model, by figure.</summary>
+    /// <returns>Those written from a figure; one written by hand is on the Project tab only.</returns>
+    public IReadOnlyDictionary<string, ExpectationDocument> Expected() =>
+        ExpectCommand.Of(Journal.ModelPath, PlotCommand.ProjectOf(Journal.ModelPath));
+
     /// <summary>Asks whether each stored result is still the answer, as <c>einzel verify</c> does.</summary>
     /// <returns>Every stored result and what has moved under it.</returns>
     public Task<VerifyOutcome> VerifyAsync()

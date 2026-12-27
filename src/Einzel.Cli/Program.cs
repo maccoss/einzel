@@ -211,6 +211,7 @@ public static partial class Program
             "boundary" => Boundary(options),
             "preview" => Preview(options),
             "test" => Test(options),
+            "expect" => Expect(options),
             "verify" => Verify(options),
             "report" => Report(options),
             "export" => Export(options),
@@ -927,6 +928,8 @@ public static partial class Program
           run <model.json> [--vtu]      run a model; --vtu also writes a ParaView trajectory
           preview <model.json>          a fast, deliberately inexact look
           test [dir]                    run the project's tests
+          expect <model.json> --figure <name> [--value <v>] [--tolerance <fraction>]
+          expect <model.json> --figure <name> --remove
           verify [dir]                  are the stored results still the answer?
           project [dir]                 what the project holds, and the state of each model
           report [dir] [--out <f>]      an account of what has been run, as one HTML page
