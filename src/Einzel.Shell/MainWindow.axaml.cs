@@ -2025,7 +2025,8 @@ public sealed partial class MainWindow : Window, IDisposable
 
         if (e.Key == Key.Enter)
         {
-            Commit(box);
+            // A formula with a slip in it stays to be put right, until the box is left.
+            Commit(box, stay: box.Text?.TrimStart().StartsWith('=') == true);
 
             // An edit taken rebuilds the rows, and the box typed in goes with its row. Focus is
             // let go of rather than left with a box that is no longer there, so the next key -
@@ -2089,7 +2090,9 @@ public sealed partial class MainWindow : Window, IDisposable
     /// with nothing saying which is real, is what a model tree exists to prevent.
     /// </para>
     /// </remarks>
-    private void Commit(TextBox box)
+    /// <param name="box">The box.</param>
+    /// <param name="stay">Whether what was typed stays in the box where it is refused.</param>
+    private void Commit(TextBox box, bool stay = false)
     {
         if (_tree is null
             || _gate.Busy
@@ -2099,7 +2102,7 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
-        Committed(_tree.Commit(row, box.Text), () => box.Text = row.InBox);
+        Committed(_tree.Commit(row, box.Text), () => box.Text = stay ? box.Text : row.InBox);
     }
 
     /// <summary>What the window does once the tree has taken a value, or turned it down.</summary>
