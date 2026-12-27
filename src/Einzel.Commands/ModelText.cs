@@ -74,7 +74,7 @@ public static class ModelText
         }
         catch (EinzelException refused)
         {
-            return new TextCheck(Reads: false, [new TextProblem(Stopped(text, refused), Plain(refused.Error, text))]);
+            return new TextCheck(Reads: false, [new TextProblem(Stopped(text, refused), Plain(refused.Error))]);
         }
 
         var errors = ModelValidator.Validate(document, null, Path.GetDirectoryName(Path.GetFullPath(modelPath))).Errors;
@@ -361,7 +361,7 @@ public static class ModelText
     {
         // The reader counts to where it stopped, which for a name or a value it could not take is some way into it: there
         // the path is the better answer. In text that is not JSON the count is all there is.
-        if (IsJson(text) || refused.InnerException is not JsonException { LineNumber: { } line, BytePositionInLine: { } into })
+        if (refused.InnerException is not JsonException { LineNumber: { } line, BytePositionInLine: { } into } failure || !ModelJson.IsNotJson(failure))
         {
             return Find(text, refused.Error.Path);
         }
@@ -381,28 +381,9 @@ public static class ModelText
         return Place(text, start + Encoding.UTF8.GetCharCount(bytes, 0, (int)Math.Min(into, bytes.Length)), 1);
     }
 
-    private static bool IsJson(string text)
-    {
-        try
-        {
-            using var read = JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
-
-            return true;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-    }
-
     /// <summary>The reader's own words without the path and count it ends them with, which the place says better.</summary>
-    private static EinzelError Plain(EinzelError error, string text)
+    private static EinzelError Plain(EinzelError error)
     {
-        if (!IsJson(text))
-        {
-            error = error with { Suggestion = "a comma, a quote or a bracket is missing or left over here, or just before" };
-        }
-
         var cut = error.Constraint.IndexOf(" Path: ", StringComparison.Ordinal);
 
         return cut > 0 ? error with { Constraint = error.Constraint[..cut] } : error;

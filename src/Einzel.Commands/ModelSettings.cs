@@ -886,11 +886,28 @@ public static class ModelSettings
     private static void PutComponent(JsonObject root, Definition d, SettingOutline now, double number)
     {
         var axis = Array.IndexOf(Axes, d.Path[^1..]);
-        var place = (JsonObject)Find(root, d.Path[..^2])!;
+
+        if (Find(root, d.Path[..^2]) is not JsonObject place)
+        {
+            Put(root, d.Path[..^2], place = new JsonObject { ["value"] = new JsonArray(0.0, 0.0, 0.0), ["unit"] = now.Unit });
+        }
+
+        // Fewer than three do not validate, and one more being set is how they come to be three.
+        var given = place["expression"] as JsonArray ?? place["value"] as JsonArray;
+
+        if (given is null)
+        {
+            place["value"] = given = [];
+        }
+
+        while (given.Count <= axis)
+        {
+            given.Add(place["expression"] is JsonArray ? "0" : (JsonNode)0.0);
+        }
 
         if (place["expression"] is not JsonArray formulas)
         {
-            place["value"]!.AsArray()[axis] = number;
+            given[axis] = number;
             return;
         }
 
