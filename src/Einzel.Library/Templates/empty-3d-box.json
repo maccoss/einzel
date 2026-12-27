@@ -67,7 +67,7 @@
       "description": "Where the middle of the plate is across the beam."
     },
     "plateSizeZ": {
-      "value": 20,
+      "value": 18,
       "unit": "mm",
       "minimum": 0.1,
       "maximum": 1000,
