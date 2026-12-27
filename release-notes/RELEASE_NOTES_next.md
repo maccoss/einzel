@@ -4,6 +4,11 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 
 ## New Features
 
+- **The field can be changed in the window.** A Field group beside Ions, Gas and Flight has how strong a uniform field is, the frequency and
+  waveform of each RF generator, and the box and mesh cell size a solved field is worked out with, each of which can be scanned. Halve the mesh
+  to see whether an answer is the mesh's. How fast the gas moves is under Gas. On the command line:
+  `einzel outline model.json --set fields/0/solve/cellSize=0.25`.
+
 - **The ion, the gas and the flight can be changed in the window.** Above the settings are four groups, Instrument, Ions, Gas and
   Flight: the m/z and charge, how many ions and how spread, the gas and its pressure, whether the ions push on each other. Before,
   only what a model's author had declared as a setting could be changed, and in most shipped instruments that leaves out the

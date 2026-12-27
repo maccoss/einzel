@@ -1691,9 +1691,9 @@ Every edit is `einzel phase` (`docs/cli.md`), journaled as that line, and undone
 and says why above the phases. `SequenceTabTests` makes eleven changes, runs the eleven journaled lines on the model as it was opened, and
 compares the two files. Checked in a live window on `tims-front-end` and the einzel lens, by events raised inside it.
 
-### The ions, the gas and the flight are settings too
+### The ions, the gas, the flight and the field are settings too
 
-**Above the list of settings are four groups: Instrument, Ions, Gas and Flight.** Instrument is what the author of the model declared to be
+**Above the list of settings are five groups: Instrument, Ions, Gas, Flight and Field.** Instrument is what the author of the model declared to be
 changed, and was all there was. In twenty of the twenty-five shipped instruments that does not include the ion's m/z, so what another
 ion does could not be asked without a text editor. The others are what every model gives (`ModelSettings`): m/z, charge, energy, where the
 ions start and which way they head, how many and how spread; the gas, its pressure and molecule, and the mobility where a density is
@@ -1707,6 +1707,12 @@ followed; how long a flight is followed, whether the ions push on each other, an
   region over the solved cross-section that ends at the detector, a packet a few cells wide where it had no width, and long steps. With the short
   ones, which are the format's default, the einzel lens was estimated at 9 hours. Each is a setting to change, and choosing "each ion" again
   leaves the gas and the region. A model solved only as a volume does not offer it.
+- **Field** is what a model gives about its field and its author did not make a setting: how strong a uniform one is, electric or magnetic; an
+  ideal mirror's or quadrupole's voltages and sizes; the frequency and the waveform of each generator, and a square wave's share of the cycle; and the
+  box a solved field is worked out in, with **the mesh cell size**. Setting that to half, and seeing whether the answer moves, is how an answer is shown
+  not to be the mesh's, and Scan offers it by name. What the metal holds is not here: an electrode is clicked in the picture, and a timed state is on
+  the Sequence tab. In Gas, **gas flow** is how fast the gas itself moves. `FieldSettingsTests` holds that every number a shipped model writes in its
+  field has a row, except those of its metal, its timed states, how far a solve is taken, a tilt of the whole cross-section and the axis a radius starts at.
 - **A value worked out from the instrument's settings** is listed with its formula and "under Instrument", where it is changed.
 - **An emptied box** takes a value out of the model where it may do without: a detector with no radius has no edge.
 - A model that declares no parameters opens on Ions, not on an empty list.
@@ -1725,7 +1731,7 @@ sets it by hand again. The calculated values a model came with have the same box
 your own from a name in words, a value and a unit, for the formulas of others to use, and one that nothing uses has a **Remove**. Each is
 `einzel parameter` (`docs/cli.md`), journaled as that line. One that does not work out is not made and says why (`ModelTreeViewModel`).
 
-Tying a setting turns **show calculated** on, or the row just typed in would vanish from the list. The settings under Ions, Gas and Flight take numbers only: they are
+Tying a setting turns **show calculated** on, or the row just typed in would vanish from the list. The settings under Ions, Gas, Flight and Field take numbers only: they are
 the model's fields and not its parameters, and what one is worked out from is still changed under Instrument or in the Text tab.
 
 **What a flow calculation gave is a button too.** In Gas, over the settings, the flow and the pressure each have **From a file...**, which takes VTK

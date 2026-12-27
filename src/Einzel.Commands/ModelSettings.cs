@@ -64,7 +64,7 @@ public sealed record SettingOutline(
 /// takes an argument that starts with one for a file and hands the program <c>C:/Program Files/Git/ion/massToCharge</c>.
 /// </para>
 /// </remarks>
-public static class ModelSettings
+public static partial class ModelSettings
 {
     /// <summary>What a setting is given to take it out of the model again.</summary>
     public const string None = "none";
@@ -89,7 +89,7 @@ public static class ModelSettings
     private static readonly string[] Axes = ["x", "y", "z"];
 
     // The blocks a model may leave out whole, which --set <block>=none puts back.
-    private static readonly string[] Blocks = ["/source/cloud", "/transport/gas", "/transport/mobility", "/transport/densityGrid", "/transport/densityStep"];
+    private static readonly string[] Blocks = ["/source/cloud", "/transport/gas", "/transport/mobility", "/transport/densityGrid", "/transport/densityStep", DriftVelocity];
 
     private enum Kind
     {
@@ -428,6 +428,9 @@ public static class ModelSettings
             .Select(b => (Name: b, Value: None))
             .ToList();
 
+        // One inside another goes with it.
+        sets.RemoveAll(s => sets.Exists(o => s.Name.StartsWith(o.Name + "/", StringComparison.Ordinal)));
+
         // Listed for the document as it becomes: a gas chosen has a pressure, and one taken out has none.
         foreach (var definition in Definitions(now))
         {
@@ -459,7 +462,9 @@ public static class ModelSettings
         return [.. sets.Select(s => (Named(s.Name), s.Value))];
     }
 
-    private static IEnumerable<Definition> Definitions(ModelDocument document)
+    private static IEnumerable<Definition> Definitions(ModelDocument document) => InstrumentSettings(document).Concat(FieldSettings(document));
+
+    private static IEnumerable<Definition> InstrumentSettings(ModelDocument document)
     {
         if (document.Species is { Count: > 0 } species)
         {
@@ -568,6 +573,16 @@ public static class ModelSettings
         if (document.Species is null && (document.Transport?.Mobility is not null || document.Transport?.Mode == "diffusion"))
         {
             yield return Mobility("/transport", string.Empty);
+        }
+
+        // A velocity read from a file is the one used, so one typed beside it would do nothing.
+        if (document.Transport?.Gas is { Model: not None, VelocityField: null })
+        {
+            foreach (var axis in Axes)
+            {
+                yield return new($"{DriftVelocity}/{axis}", Gas, "gas flow " + axis, Kind.Component, "m/s", 0,
+                    $"How fast the gas itself moves along {axis}, everywhere alike. Left alone, it stands still.") { Optional = false };
+            }
         }
 
         if (document.Detector is { PlanePoint: not null })
@@ -741,8 +756,16 @@ public static class ModelSettings
             // One left out can be varied from what a run takes for it, where the block it belongs in is there. A block
             // made to hold it would change the model: a cloud, where there was one ion.
             Variable = d.Kind is Kind.Quantity or Kind.Component && formula is null && (value ?? d.Default) is not null
-                && (node is not null || Find(root, d.Path[..d.Path.LastIndexOf('/')]) is not null),
+                && (node is not null || Find(root, Block(d)) is not null),
         };
+    }
+
+    // What a setting is a member of. A component is of a place, and the place of something.
+    private static string Block(Definition d)
+    {
+        var whole = d.Kind == Kind.Component ? d.Path[..^2] : d.Path;
+
+        return whole[..whole.LastIndexOf('/')];
     }
 
     /// <summary>What a setting is called, from its name alone.</summary>
@@ -763,7 +786,7 @@ public static class ModelSettings
         return steps is ["species", var which, ..] && int.TryParse(which, NumberStyles.None, CultureInfo.InvariantCulture, out var i)
             ? Species("/species/" + which, string.Create(CultureInfo.InvariantCulture, $"ion {i + 1}"), mobility: true)
                 .FirstOrDefault(d => d.Path == Pointer(name))?.Label ?? name
-            : Labels.Value.GetValueOrDefault(Pointer(name), name);
+            : FieldLabel(name) ?? Labels.Value.GetValueOrDefault(Pointer(name), name);
     }
 
     // Of a model with every block there is.
@@ -826,7 +849,7 @@ public static class ModelSettings
 
             if (definition.Kind == Kind.Component)
             {
-                Loosen(root, parameters, definition.Path[..^2]);
+                Loosen(root, parameters, definition.Path[..^2], definition.Unit);
                 ((JsonArray)((JsonObject)Find(root, definition.Path[..^2])!)["expression"]!)[Array.IndexOf(Axes, definition.Path[^1..])] = name;
             }
             else
@@ -841,9 +864,12 @@ public static class ModelSettings
     }
 
     // A place given as three numbers, as three formulas: each number a parameter of its own.
-    private static void Loosen(JsonObject root, JsonObject parameters, string path)
+    private static void Loosen(JsonObject root, JsonObject parameters, string path, string ofNone)
     {
-        if (Find(root, path) is not JsonObject { } place || place["expression"] is not null)
+        // One left out is nothing along each axis, in the unit it would be listed in.
+        var place = Find(root, path) as JsonObject ?? new JsonObject { ["unit"] = ofNone };
+
+        if (place["expression"] is not null)
         {
             return;
         }
@@ -892,6 +918,12 @@ public static class ModelSettings
 
         if (Find(root, d.Path[..^2]) is not JsonObject place)
         {
+            // What a run does where the model says nothing needs no vector of nothing to say so.
+            if (number == 0.0)
+            {
+                return;
+            }
+
             Put(root, d.Path[..^2], place = new JsonObject { ["value"] = new JsonArray(0.0, 0.0, 0.0), ["unit"] = now.Unit });
         }
 
@@ -930,7 +962,8 @@ public static class ModelSettings
             "/detector/planePoint" => "detector",
             "/detector/normal" => "detectorFaces",
             "/source/direction" => "heading",
-            _ => "source",
+            "/source/position" => "source",
+            var other => other[(other.LastIndexOf('/') + 1)..],
         } + d.Path[^1..].ToUpperInvariant();
         var name = stem;
 

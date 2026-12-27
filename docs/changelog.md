@@ -10963,3 +10963,23 @@ Two findings from Stage 1 that bear on the spec:
 
   **The pane had no room for them.** With a plot above and the notes below, a drift tube's three figures were in a strip 150 pixels high, which was seen by looking and by no test. The plot scrolls with them. "Convergence"
   and "ensemble" beside an interval are the format's words and told a reader nothing; it says what was flown or what was compared.
+
+- **The field has settings.** A drift tube's 2000 V/m, a lens's mesh, an RF generator's frequency and waveform could be changed only in the file unless the author had made each a parameter:
+  the window's groups were the ions, the gas and the flight, and nobody had asked what was left. A scan of every shipped model for numbers with no row found the whole of `fields`.
+
+  | | As shipped | Doubled |
+  | --- | --- | --- |
+  | Drift tube, 2000 V/m: transit | 212.933 us | 106.467 us |
+  | Einzel lens, 0.5 mm cell: focus | 71.026 mm | 71.097 mm |
+
+  **The test is that scan**: 375 numbers over the examples and templates, each of which must have a row or be on a stated list. It found two more after the group was thought complete, a mirrored solve's plane and
+  a region's soft edge.
+
+  A gas's flow is a vector that is usually absent, which no other setting was: it is listed as nothing along each axis, setting one writes the vector, and setting nothing on nothing writes nothing.
+  An undo that takes out a block with a block inside it had asked for both by name, and the second was no longer there.
+
+  **Listing them found a direction that could not be a formula.** `TryDirection` took the model's parameters as an argument that could be left out, and the one call that left it out was a mirror's
+  `inwardNormal`: a formula there was refused as having "not exactly three components". It mattered at once, since a study makes a parameter of every setting it might vary, and so any scan of a
+  half-space model crashed. The argument is required now. Two directions by formula also compared equal whatever the formulas were.
+
+  The test that varying a setting is editing it compared the number of fields and not the fields, so it could not see one of these settings do anything. It compares all of them.
