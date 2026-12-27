@@ -101,7 +101,7 @@ public sealed class ParameterRowTests
 
         Assert.Equal("12", row.Calculated);
         Assert.Equal("mm", row.UnitShown);
-        Assert.Equal("= boreRadius + wallThickness", row.Detail);
+        Assert.Equal(("= boreRadius + wallThickness", string.Empty), (row.InBox, row.Detail));
         Assert.Equal("outerRadius - The outside.", row.About);
     }
 

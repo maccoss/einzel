@@ -36,6 +36,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   `einzel phase list`, `add`, `set` and `remove` do the same.
 - **Use a flow calculation's result from the window.** In the Gas settings, choose the file the gas's velocity or pressure is read from. Einzel says what it holds, asks
   what the file does not say, and copies it into the project. `einzel gas flow` and `einzel gas pressure` do the same.
+- **Tie one setting to others in the window.** Type a formula in its box, such as `= bore radius / 2`, and it follows them; type a number over the formula to set it by hand again. Add settings of your own
+  for formulas to use, and remove those nothing uses. `einzel parameter add`, `tie`, `free` and `remove` do the same.
 - **Fly several kinds of ion from the window.** Add another in the Ions settings, name it, set its m/z and charge, or remove it. `einzel ion add`, `rename` and `remove` do the same.
 - A project's report (Report..., `einzel report`) draws the scans, searches and tolerance checks in it, where it had listed them.
 - **Point at the picture to read it.** The foot of the window has the position in millimeters with the potential and field strength there, or the
