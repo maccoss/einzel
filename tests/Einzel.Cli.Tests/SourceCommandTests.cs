@@ -275,6 +275,41 @@ public sealed class SourceCommandTests : IDisposable
         Assert.Equal(0.0, (recorded.SourcePosition - Compiled(second).SourcePosition).Length, 1e-8);
     }
 
+    /// <summary>
+    /// How many ions the packet really holds goes with it both ways, and what the first instant is stays for as long as the
+    /// recording is the same one.
+    /// </summary>
+    [Fact]
+    public void ThePacketHoldsAsManyIonsAsItDid()
+    {
+        var second = Second();
+        Edit(second, root => root["source"]!["cloud"] = JsonNode.Parse(
+            """{ "ions": 10, "population": 5000, "transverseSpread": { "value": 0.1, "unit": "mm" } }"""));
+
+        File.WriteAllText(second, SourceCommand.From(second, Recording).Text);
+        Assert.Equal((40, 5000), (Compiled(second).Cloud.Ions, Compiled(second).Cloud.Population));
+
+        Edit(second, root => root["source"]!["recorded"]!["timeZero"] = JsonNode.Parse("""{ "value": 1, "unit": "us" }"""));
+        var again = SourceCommand.From(second, Recording);
+        Assert.Equal(1.0, ModelJson.Parse(again.Text).Source!.Recorded!.TimeZero!.Value);
+        Assert.DoesNotContain("zero of time", Assert.Single(again.Outcome.Changed), StringComparison.Ordinal);
+
+        var other = Path.Combine(_root, "results", "other.crossings.csv");
+        File.Copy(Recording, other);
+        var another = SourceCommand.From(second, other);
+        Assert.Null(ModelJson.Parse(another.Text).Source!.Recorded!.TimeZero);
+        Assert.Equal(5000, ModelJson.Parse(another.Text).Source!.Recorded!.Population);
+        Assert.Contains("zero of time", Assert.Single(another.Outcome.Changed), StringComparison.Ordinal);
+
+        var without = File.ReadAllText(second);
+        File.WriteAllText(second, without.Replace("first.crossings", "gone.crossings", StringComparison.Ordinal));
+        Assert.Contains("the packet's 5000", Assert.Single(SourceCommand.Reset(second).Outcome.Changed), StringComparison.Ordinal);
+        File.WriteAllText(second, without);
+
+        File.WriteAllText(second, SourceCommand.Reset(second).Text);
+        Assert.Equal((40, 5000), (Compiled(second).Cloud.Ions, Compiled(second).Cloud.Population));
+    }
+
     private string Second()
     {
         var path = Path.Combine(_root, "models", "second.json");
