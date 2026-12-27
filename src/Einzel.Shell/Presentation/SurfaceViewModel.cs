@@ -74,6 +74,12 @@ public sealed class SurfaceViewModel
     /// <summary>Whether the file last written is of the surface as it is looked at now.</summary>
     public bool IsSaved => _saved == Camera;
 
+    /// <summary>Whether the view shown can be saved: there is a surface, of the model as it is, that its file is not of.</summary>
+    /// <param name="held">Whether a surface is on the tab.</param>
+    /// <param name="dated">Whether the model was edited since it was taken.</param>
+    /// <returns>True where <b>Save view</b> has something to write, after a save that failed too.</returns>
+    public bool CanSave(bool held, bool dated) => held && !dated && !IsSaved;
+
     /// <summary>Notes where the picture last written was drawn from.</summary>
     /// <param name="camera">Its angles.</param>
     public void NoteSaved(SurfaceCamera camera) => _saved = camera;

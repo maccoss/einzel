@@ -929,15 +929,8 @@ public sealed class ShellSession
 
         var path = Journal.ModelPath;
 
-        return Task.Run(() =>
-        {
-            // One read, so what is held and what is written are of the same document.
-            var text = File.ReadAllText(path);
-            var picture = held is not null && held.IsOf(text, request) ? held : SurfacePicture.Of(path, request, text);
-
-            return (SurfaceCommand.Execute(
-                path, PlotCommand.ProjectOf(path), request, view, width, height, modelText: text, camera: camera, picture: picture), picture);
-        });
+        return Task.Run(() => SurfaceCommand.Take(
+            path, PlotCommand.ProjectOf(path), request, view, width, height, camera: camera, picture: held));
     }
 
     /// <summary>What the status line says once a picture is saved.</summary>

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 using Einzel.Io;
@@ -37,11 +38,11 @@ public sealed class SurfacePicture
     private readonly SurfaceRequest _request;
     private readonly IReadOnlyList<PictureLayer> _layers;
     private readonly string _modelPath;
-    private readonly IReadOnlyList<(string Path, string? Hash)> _inputs;
+    private readonly IReadOnlyList<(string Path, string? Hash)>? _inputs;
 
     private SurfacePicture(
         string modelPath,
-        IReadOnlyList<(string Path, string? Hash)> inputs,
+        IReadOnlyList<(string Path, string? Hash)>? inputs,
         SurfaceRequest request,
         PotentialSurface surface,
         FieldProbe probe,
@@ -156,19 +157,35 @@ public sealed class SurfacePicture
     public bool IsOf(string modelText, SurfaceRequest request) =>
         _request == request
         && string.Equals(Commands.ModelHash.Of(modelText), ModelHash, StringComparison.Ordinal)
-        && Inputs(_modelPath, modelText).SequenceEqual(_inputs);
+        && _inputs is not null
+        && Inputs(_modelPath, modelText) is { } now
+        && now.SequenceEqual(_inputs);
 
     /// <summary>The files a model reads - parts, field maps, gas - each with a hash of what is in it now.</summary>
-    private static List<(string Path, string? Hash)> Inputs(string modelPath, string modelText)
+    /// <returns>The files, or null where they cannot be told; a surface with none is never drawn again as another's.</returns>
+    /// <remarks>
+    /// <b>It refuses nothing.</b> It is asked before the model is validated, and what is wrong with a
+    /// model or a file it names is the validator's to say, with the place in the document. A part
+    /// another program held open used to be refused here by the system's bare message.
+    /// </remarks>
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "The model is not validated yet, so anything may be wrong with it, and the validator is about to say what.")]
+    private static List<(string Path, string? Hash)>? Inputs(string modelPath, string modelText)
     {
         var folder = Path.GetDirectoryName(modelPath)!;
 
-        return [.. RunInputs.ImportedPaths(ModelJson.Parse(modelText)).Select(named =>
+        try
         {
-            var path = Path.GetFullPath(named, folder);
+            return [.. RunInputs.ImportedPaths(ModelJson.Parse(modelText)).Select(named =>
+            {
+                var path = Path.GetFullPath(named, folder);
 
-            return (path, File.Exists(path) ? ContentHash.OfInputFile(path) : null);
-        })];
+                return (path, File.Exists(path) ? ContentHash.OfInputFile(path) : null);
+            })];
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     /// <summary>Draws the surface as seen from an angle.</summary>

@@ -1475,6 +1475,33 @@ public static class SurfaceCommand
         string? modelText = null,
         int? maxParallelism = null,
         SurfaceCamera? camera = null,
+        SurfacePicture? picture = null) =>
+        Take(modelPath, project, request, view, width, height, outputPath, dryRun, scale, csvPath, modelText, maxParallelism, camera, picture).Drawn;
+
+    /// <summary>Does what <see cref="Execute"/> does, and hands back the surface it drew.</summary>
+    /// <returns>
+    /// The outcome, and the very surface it is of: the one given where that was still of the model
+    /// and the request, and otherwise the one sampled in its place.
+    /// </returns>
+    /// <remarks>
+    /// For a caller that goes on drawing it, as the window does. One that sampled its own first would
+    /// solve before the destination is looked at, and could be left holding another than was written.
+    /// </remarks>
+    /// <inheritdoc cref="Execute"/>
+    public static (SurfaceOutcome Drawn, SurfacePicture Picture) Take(
+        string modelPath,
+        ProjectLayout project,
+        SurfaceRequest request,
+        string view = "iso",
+        int width = 1600,
+        int height = 1000,
+        string? outputPath = null,
+        bool dryRun = false,
+        bool scale = true,
+        string? csvPath = null,
+        string? modelText = null,
+        int? maxParallelism = null,
+        SurfaceCamera? camera = null,
         SurfacePicture? picture = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
@@ -1599,7 +1626,7 @@ public static class SurfaceCommand
             ArtifactFiles.WriteAll(files, absolute);
         }
 
-        return outcome;
+        return (outcome, taken);
     }
 
     /// <summary>The sampled surface as CSV: one row per node, the unit in each column's name.</summary>

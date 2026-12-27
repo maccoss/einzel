@@ -213,8 +213,12 @@ public sealed partial class MainWindow
         var saved = _surface.IsSaved;
 
         Text("SurfaceStatus", SurfaceViewModel.Said(of.Drawn) + " · " + (saved ? of.Drawn.Artifact : _surface.TurnedSaid) + (_surfaceDated ? Dated : string.Empty));
-        this.FindControl<Button>("SurfaceSave")!.IsEnabled = !saved && !_surfaceDated;
+        OfferSurfaceSave();
     }
+
+    /// <summary>Lets the view be saved where there is something to save.</summary>
+    private void OfferSurfaceSave() =>
+        this.FindControl<Button>("SurfaceSave")!.IsEnabled = _surface.CanSave(_surfaceHeld is not null, _surfaceDated);
 
     /// <summary>Draws a surface to its file, and shows it.</summary>
     /// <param name="asked">The surface to draw; null for the one the controls describe.</param>
@@ -284,6 +288,9 @@ public sealed partial class MainWindow
         {
             _surfaceDrawing = false;
             this.FindControl<Button>("SurfaceDraw")!.IsEnabled = true;
+
+            // After a refusal too, or a save that failed could not be tried again.
+            OfferSurfaceSave();
             _tree?.RefreshHistory();
         }
 
