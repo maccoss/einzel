@@ -1566,7 +1566,6 @@ public static class SurfaceCommand
 
         var taken = picture ?? SurfacePicture.Of(absolute, request, text, maxParallelism, ions);
         var (surface, warnings) = (taken.Surface, taken.WarningsWith(ions));
-        var over = ions ? taken.Ions : null;
         var hash = taken.ModelHash;
         var (mmPerUnit, low, high) = (taken.MmPerUnit, taken.Low, taken.High);
         var laid = taken.Arrange(angles, width, height, scale);
@@ -1576,15 +1575,7 @@ public static class SurfaceCommand
         // settled above, and the raster is what costs.
         var rgb = dryRun ? null : taken.Draw(laid, ions);
 
-        var warningJson = warnings.Select(w => new WarningJson
-        {
-            Code = w.Code,
-            Message = w.Message,
-            Severity = w.Severity.ToString(),
-            Suppressible = w.IsSuppressible,
-        }).ToList();
-
-        var outcome = new SurfaceOutcome
+        var outcome = taken.Shown(new SurfaceOutcome
         {
             ModelPath = absolute,
             ModelHash = hash,
@@ -1621,16 +1612,12 @@ public static class SurfaceCommand
             CycleMean = cycleMean,
             CycleMeanWindowUs = taken.CycleMeanWindowUs,
             Plateaus = surface.Plateaus,
-            Tainted = SurfacePicture.IsTainted(warnings),
-            IonsFlown = over?.Flown,
-            IonsDrawn = over?.Drawn,
-            IonsOffPlaneMm = over?.OffPlaneMm,
-            IonsHeightGap = over?.HeightGap,
+            Tainted = taken.Tainted,
             ScaleDrawn = laid.Overlay is not null,
             ScaleKind = laid.ScaleKind,
             Csv = csv,
-            Warnings = warningJson,
-        };
+            Warnings = [],
+        }, ions);
 
         if (!dryRun)
         {

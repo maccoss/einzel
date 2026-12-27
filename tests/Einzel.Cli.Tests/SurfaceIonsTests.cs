@@ -103,6 +103,10 @@ public sealed class SurfaceIonsTests(ITestOutputHelper output) : IDisposable
         Assert.Same(with.Picture, again.Picture);
         Assert.Null(again.Drawn.IonsDrawn);
         Assert.Equal(bare.Drawn.Warnings, again.Drawn.Warnings);
+
+        // Shown and hidden without another draw, what is said is what a draw would say.
+        Assert.Equal(1, with.Picture.Shown(again.Drawn, ions: true).IonsDrawn);
+        Assert.Null(with.Picture.Shown(with.Drawn, ions: false).IonsDrawn);
     }
 
     /// <summary>

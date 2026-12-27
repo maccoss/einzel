@@ -210,15 +210,15 @@ public sealed partial class MainWindow
     private void SaySurface()
     {
         // While one is being drawn the line says so; what is said next is of the one that comes.
-        if (_surfaceOf is not { } of || _surfaceDrawing)
+        if (_surfaceOf is not { } of || _surfaceHeld is not { } held || _surfaceDrawing)
         {
             return;
         }
 
         // Taken while the ions were off, so none were flown.
-        var unflown = _surface.Ions && _surfaceHeld is { Ions: null };
+        var unflown = _surface.Ions && held.Ions is null;
 
-        Text("SurfaceStatus", SurfaceViewModel.Said(of.Drawn) + " · "
+        Text("SurfaceStatus", SurfaceViewModel.Said(held.Shown(of.Drawn, _surface.Ions)) + " · "
             + (_surface.IsSaved ? of.Drawn.Artifact : _surface.TurnedSaid + (unflown ? ", with its ions, which are not flown yet" : string.Empty)) + (_surfaceDated ? Dated : string.Empty));
         OfferSurfaceSave();
     }

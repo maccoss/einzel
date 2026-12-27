@@ -96,6 +96,37 @@ public sealed class SurfacePicture
         return [.. Warnings, .. over.Warnings.Where(w => !Warnings.Contains(w))];
     }
 
+    /// <summary>What an outcome of this surface says once its ions are shown or hidden: how many there are, and what qualifies the picture.</summary>
+    /// <param name="drawn">An outcome of this surface.</param>
+    /// <param name="ions">Whether the ions are on the picture.</param>
+    /// <returns>The same surface, described as it is then drawn.</returns>
+    public SurfaceOutcome Shown(SurfaceOutcome drawn, bool ions)
+    {
+        ArgumentNullException.ThrowIfNull(drawn);
+
+        var over = ions ? Ions : null;
+        var warnings = WarningsWith(ions);
+
+        return drawn with
+        {
+            Tainted = IsTainted(warnings),
+            IonsFlown = over?.Flown,
+            IonsDrawn = over?.Drawn,
+            IonsOffPlaneMm = over?.OffPlaneMm,
+            IonsHeightGap = over?.HeightGap,
+            Warnings =
+            [
+                .. warnings.Select(w => new WarningJson
+                {
+                    Code = w.Code,
+                    Message = w.Message,
+                    Severity = w.Severity.ToString(),
+                    Suppressible = w.IsSuppressible,
+                }),
+            ],
+        };
+    }
+
     internal static bool IsTainted(IReadOnlyList<ValidityWarning> warnings) =>
         warnings.Any(w => w.Severity == WarningSeverity.ValidityViolation);
 
