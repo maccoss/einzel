@@ -1451,8 +1451,13 @@ slit to see what an edit does to it stays on the slit.
 
 **Two things the live window settled that a test could not.** Dragging right first turned the
 instrument the wrong way: measured on the near corner of a plate, a 25-pixel drag right moved
-it 53 pixels left. The point under the cursor now follows it both ways (the same drag moves the
-corner 56 pixels right, and Iso puts it back to the pixel). And the orbit's first version
+it 53 pixels left. **That was a mistake, and it was corrected on 2026-12-26**: iso then looked up from
+underneath, where a plate's lowest corner is its far one, so the direction had been right and was
+turned round on the word of the far corner. When iso was made to look down, on 2026-12-22, the drag was
+left as it was. The near side now follows the mouse both ways, in the viewport and on the Surface tab
+(`ViewportGestures.TurnFor`), and `TurnDirectionTests` asks the rasterizer which of two points hides
+the other and never where a corner is on the screen. Quick strokes from one spot no longer count as a
+double click either (`DoubleClicks`). And the orbit's first version
 widened the depth to the scene's reach from the center, so nothing would be clipped at a new
 angle; breaking that changed no test, and the reason is that it was redundant - the frame's
 depth is already twice its largest half-extent, and a box fits in a sphere of the square root
@@ -1850,8 +1855,8 @@ mean of a driven field, and the view are chosen in the tab; **Draw** asks for it
 
 **The picture is the command's.** `ShellSession.SurfaceAsync` runs `SurfaceCommand.Execute`, which
 composes, rasterizes and writes the PNG where the command line writes one by default - the
-project's `figures/<model>.surface.png` - and the tab shows that file, read into memory so it holds
-no lock on it. The journal keeps the line with no `--out`, and running it again writes the same file
+project's `figures/<model>.surface.png` - and the tab draws what it shows with the same
+`SurfacePicture`. The journal keeps the line with no `--out`, and running it again writes the same file
 byte for byte (`SurfaceTabTests`). What a person types is checked in `SurfaceViewModel`: an offset is
 a number of millimeters or nothing, and a refusal says what was typed. The height's two words are
 the command line's own (`SurfaceHeight.Spellings`). The line under the picture gives the plane, the
@@ -1861,10 +1866,20 @@ since the tree stays open during a draw: the tab counts edits and a draw asks, w
 any came since it started (`SurfaceViewModel.EditedSince`). Opening another model clears the tab,
 and a draw of the last model that ends after that is not shown.
 
-**A drawing, not a turning view.** The view is chosen from the four the command names and drawn,
-at twice the tab's width in device pixels so it stays sharp when the panel is widened. A surface
-that turns under the mouse would need the window's own viewport to draw a picture that is not an
-instrument, which it does not do. Looked at in a live window on the einzel lens.
+**It turns with the mouse, drawn by the command.** Solving the field, sampling the plane and
+composing the mesh do not depend on where the surface is looked at from, so they are done once
+(`SurfacePicture.Of`) and a view is a projection and a raster of what is held: 14 to 30 ms for the
+einzel lens and 26 to 82 ms for a driven quadrupole at 400 and 800 pixels across. This section used to say a turning surface would
+need the viewport to draw it; it needs no second drawing at all, and so has none that could differ
+from the file. While it is dragged it is drawn at most 640 pixels across, and when the button is let
+go at twice the tab's width in device pixels. A view chosen from the list is drawn at once, and a
+double click goes back to it.
+
+**Save view** writes the file as the surface is turned, and the journal's line has the angles as
+`--camera az,el`, which running writes the same file (`SurfaceTabTests`). The field is not solved
+again for it, unless the model, a file it reads or what was asked for has changed since
+(`SurfacePicture.IsOf`). The field itself is not kept: a volume's is hundreds of megabytes. In a live
+window on the einzel lens a drag of 60 steps over 1.9 seconds drew 60 frames.
 
 ### The window in the words of somebody looking at an instrument
 

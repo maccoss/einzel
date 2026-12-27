@@ -97,6 +97,36 @@ public sealed class SurfacePictureTests : IDisposable
         Assert.Equal(ModelHash.Of(File.ReadAllText(model)), drawn.ModelHash);
     }
 
+    /// <summary>
+    /// A surface whose field cannot be trusted wears the hatched band from every angle, along the
+    /// bottom of the picture, where a good one is blank.
+    /// </summary>
+    [Fact]
+    public void ATaintedSurfaceIsHatchedFromEveryAngle()
+    {
+        var model = Lens();
+        var request = new SurfaceRequest(Samples: 61);
+        var good = SurfacePicture.Of(model, request);
+        var document = JsonNode.Parse(File.ReadAllText(model))!;
+
+        // No solve reaches this, so it stops short and says so.
+        document["fields"]![0]!["solve"]!["tolerance"] = 1e-30;
+        File.WriteAllText(model, document.ToJsonString());
+
+        var tainted = SurfacePicture.Of(model, request);
+
+        Assert.False(good.Tainted);
+        Assert.True(tainted.Tainted);
+
+        static int Inked(byte[] rgb) => rgb.AsSpan(3 * 240 * 148).ToArray().Count(b => b != 255);
+
+        foreach (var camera in new[] { SurfaceCamera.Of("iso"), SurfaceCamera.Of("top"), new SurfaceCamera(120, -40) })
+        {
+            Assert.Equal(0, Inked(good.Draw(camera, 240, 150)));
+            Assert.True(Inked(tainted.Draw(camera, 240, 150)) > 100);
+        }
+    }
+
     /// <summary>A camera turned stops at straight down and straight up, and goes round.</summary>
     [Fact]
     public void ATurnStopsAtStraightDownAndGoesRound()

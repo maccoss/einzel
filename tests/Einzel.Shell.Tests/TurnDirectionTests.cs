@@ -58,6 +58,24 @@ public sealed class TurnDirectionTests
         Assert.True(Moved(0, -10).Down < 0.0);
     }
 
+    /// <summary>Two strokes from one spot are not a double click; two clicks are, straight after a stroke too.</summary>
+    [Fact]
+    public void TwoStrokesAreNotADoubleClick()
+    {
+        var clicks = new DoubleClicks();
+
+        clicks.Press();
+        Assert.True(clicks.Possible);
+
+        clicks.Drag();
+        clicks.Press();
+        Assert.False(clicks.Possible);
+        Assert.False(clicks.Dragged);
+
+        clicks.Press();
+        Assert.True(clicks.Possible);
+    }
+
     /// <summary>Whether a speck at one place is drawn over a speck at another, by the picture's own rasterizer.</summary>
     private static bool Hides(double[] matrix, (double X, double Y, double Z) red, (double X, double Y, double Z) blue)
     {

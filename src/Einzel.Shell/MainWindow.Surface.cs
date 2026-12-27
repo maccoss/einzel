@@ -33,6 +33,11 @@ public sealed partial class MainWindow
     /// <summary>Where the mouse was when the surface was last turned; null when it is not being turned.</summary>
     private Point? _surfaceDrag;
 
+    /// <summary>Where the mouse was last pressed on the surface.</summary>
+    private Point _surfacePressed;
+
+    private readonly DoubleClicks _surfaceClicks = new();
+
     /// <summary>Whether the model has been edited since the surface shown was taken.</summary>
     private bool _surfaceDated;
 
@@ -66,13 +71,8 @@ public sealed partial class MainWindow
                 return;
             }
 
-            if (e.ClickCount == 2)
-            {
-                LookAtSurface();
-                return;
-            }
-
-            _surfaceDrag = e.GetPosition(image);
+            _surfaceClicks.Press();
+            _surfaceDrag = _surfacePressed = e.GetPosition(image);
             e.Pointer.Capture(image);
             e.Handled = true;
         };
@@ -86,11 +86,23 @@ public sealed partial class MainWindow
 
             var at = e.GetPosition(image);
 
-            if (at != from)
+            // A hand is not quite still during a click, and a click must not turn the picture.
+            if (!_surfaceClicks.Dragged && ViewportGestures.IsClick(_surfacePressed.X, _surfacePressed.Y, at.X, at.Y))
             {
-                _surface.Drag(at.X - from.X, at.Y - from.Y);
-                _surfaceDrag = at;
-                RedrawSurface();
+                return;
+            }
+
+            _surfaceClicks.Drag();
+            _surface.Drag(at.X - from.X, at.Y - from.Y);
+            _surfaceDrag = at;
+            RedrawSurface();
+        };
+
+        image.DoubleTapped += (_, _) =>
+        {
+            if (_surfaceClicks.Possible)
+            {
+                LookAtSurface();
             }
         };
 

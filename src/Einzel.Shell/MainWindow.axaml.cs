@@ -1400,8 +1400,12 @@ public sealed partial class MainWindow : Window, IDisposable
         DateSurface();
     }
 
+    private readonly DoubleClicks _clicks = new();
+
     private void OnViewportPressed(object? sender, PointerPressedEventArgs e)
     {
+        _clicks.Press();
+
         if (_view is not { } view)
         {
             return;
@@ -1471,6 +1475,7 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         _dragging = true;
+        _clicks.Drag();
 
         switch (_drag)
         {
@@ -1579,7 +1584,7 @@ public sealed partial class MainWindow : Window, IDisposable
     /// </summary>
     private void OnViewportDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (_view is not { } view)
+        if (_view is not { } view || !_clicks.Possible)
         {
             return;
         }
