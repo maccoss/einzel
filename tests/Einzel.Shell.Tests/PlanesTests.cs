@@ -32,6 +32,11 @@ public sealed class PlanesTests : IDisposable
         Assert.True(planes.Rename(planes.Planes[1], " after the lens "), planes.Refused);
         Assert.True(planes.Remove(planes.Planes[0]), planes.Refused);
         Assert.Equal([new PlaneRow(1, "after the lens")], planes.Planes);
+
+        // Leaving a box with the name it had is no change, and nothing to undo.
+        var done = session.Actions.Count;
+        Assert.False(planes.Rename(planes.Planes[0], "after the lens"));
+        Assert.Equal(done, session.Actions.Count);
         Assert.Contains(new ModelTreeViewModel(session).Parameters, p => p.Label == "position x of after the lens");
 
         // A name taken already is not given again, and the reason is said.
@@ -86,5 +91,9 @@ public sealed class PlanesTests : IDisposable
         });
         Assert.Equal("4 ions coming back, 9 crossings in all", many.Crossed);
         Assert.Equal("at 12.3457 \u00B1 0.0123 us, 1000 \u00B1 0.5 eV, around (1, 2.5, 0) mm, 0.25 mm wide", many.Said);
+
+        Assert.Null(CrossingRow.Cut(0));
+        Assert.StartsWith("1 ion crossed so often that only its", CrossingRow.Cut(1)!.Crossed, StringComparison.Ordinal);
+        Assert.StartsWith("3 ions crossed so often that only their", CrossingRow.Cut(3)!.Crossed, StringComparison.Ordinal);
     }
 }

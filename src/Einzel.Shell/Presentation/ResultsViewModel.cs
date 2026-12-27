@@ -484,10 +484,9 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
             }
         }
 
-        if (planes[0].TruncatedIons is > 0 and var cut)
+        if (CrossingRow.Cut(planes[0].TruncatedIons) is { } cut)
         {
-            Rows.Add(new CrossingRow(
-                string.Empty, string.Create(CultureInfo.InvariantCulture, $"{cut} ions crossed so often that only their first crossings are counted"), string.Empty));
+            Rows.Add(cut);
         }
     }
 
@@ -544,6 +543,16 @@ public sealed record AbsentFigures(string Why, string Which);
 /// <param name="Said">When, where and how fast, each with its spread where more than one crossed.</param>
 public sealed record CrossingRow(string Plane, string Crossed, string Said)
 {
+    /// <summary>The row saying that some ions crossed more often than was recorded.</summary>
+    /// <param name="ions">How many did.</param>
+    /// <returns>The row, or null where none did.</returns>
+    public static CrossingRow? Cut(int ions) => ions <= 0 ? null : new CrossingRow(
+        string.Empty,
+        ions == 1
+            ? "1 ion crossed so often that only its first crossings are counted"
+            : string.Create(CultureInfo.InvariantCulture, $"{ions} ions crossed so often that only their first crossings are counted"),
+        string.Empty);
+
     /// <summary>The row of one way through a plane.</summary>
     /// <param name="plane">The plane's name.</param>
     /// <param name="way">Which way, in words that follow a number of ions.</param>
