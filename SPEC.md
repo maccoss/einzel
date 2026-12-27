@@ -3953,6 +3953,8 @@ from scripts. A one-parameter scan can be described in the window or on one comm
 boundary search's threshold is read in the figure's own unit; it had been compared in SI.
 **The cost of a run and REG-3's comparison are in the window, 2026-12-27** (`CompareTabTests`): "How long?" on the Results tab (GRD-8) and Compare on the
 Regime tab, which can be stopped. `einzel solve` and `einzel doctor` followed as Check field on the Results tab and Check this computer on the Project tab.
+**An extension is made, tried on the open model and scanned over from the window, 2026-12-27** (`ExtensionsViewModelTests`, `ExtensionSurfaceTests`): §15's authoring loop, with
+`ext test --from-model` handing it what a study would.
 **The field along a line is in the window and is drawn by the command line, 2026-12-27** (`ProbeLineTests`, `LineTabTests`): the Line tab and
 `einzel probe --out`, the potential or the field's strength.
 **A project, a copy, a section, an export, the tests, the check of stored results and the report are in the window, 2026-12-27**

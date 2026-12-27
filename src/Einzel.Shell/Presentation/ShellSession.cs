@@ -1341,10 +1341,54 @@ public sealed class ShellSession
 
         var outcome = ExtensionCommand.List(layout);
 
-        Record("einzel ext list", entry: null);
+        Record($"einzel ext list --project {Quoted(layout.Root)}", entry: null);
 
         return outcome;
     }
+
+    /// <summary>Makes an extension that gives a study a number, as <c>einzel ext register</c> does.</summary>
+    /// <param name="name">What to call it.</param>
+    /// <returns>The files made.</returns>
+    /// <exception cref="Einzel.Core.Errors.EinzelException">The model is in no project, the name cannot be one, or it is taken.</exception>
+    public IReadOnlyList<string> NewExtension(string name)
+    {
+        var layout = ProjectForExtensions();
+        var made = ExtensionCommand.Register(layout, name);
+
+        Record($"einzel ext register {Quoted(name)} --project {Quoted(layout.Root)}", entry: null);
+
+        return made;
+    }
+
+    /// <summary>Tries an extension on this model, as <c>einzel ext test</c> does.</summary>
+    /// <param name="name">The extension.</param>
+    /// <returns>What it answered.</returns>
+    public Task<ExtensionTestOutcome> TryExtensionAsync(string name)
+    {
+        Journal.Reconcile();
+
+        var layout = ProjectForExtensions();
+        var path = Journal.ModelPath;
+
+        Record($"einzel ext test {Quoted(name)} --from-model {Quoted(path)} --project {Quoted(layout.Root)}", entry: null);
+
+        return Task.Run(() => ExtensionCommand.TestOnModel(layout, name, path));
+    }
+
+    /// <summary>Where the project keeps its extensions.</summary>
+    /// <param name="directory">An extension's folder as it is listed, in the project.</param>
+    /// <returns>The folder.</returns>
+    public string ExtensionFolder(string directory) => System.IO.Path.Combine(ProjectForExtensions().Root, directory);
+
+    private Einzel.Project.ProjectLayout ProjectForExtensions() =>
+        Einzel.Project.ProjectLayout.Find(Journal.ModelPath)
+        ?? throw new Einzel.Core.Errors.EinzelException(new Einzel.Core.Errors.EinzelError
+        {
+            Code = Einzel.Core.Errors.ErrorCodes.SchemaInvalid,
+            Path = "/",
+            Constraint = "this model is not in a project, and an extension belongs to one",
+            Suggestion = "make a project with New..., and save a copy of the model in its models folder",
+        });
 
     private ShellAction Record(string command, JournalEntry? entry)
     {

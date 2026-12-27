@@ -61,6 +61,31 @@ public static class ExtensionObjective
         return installed.Manifest.Figures;
     }
 
+    /// <summary>The figures a study of a model can ask the project's extensions for.</summary>
+    /// <param name="modelPath">The model.</param>
+    /// <returns>One figure for each extension that gives a number and runs with this engine, by name.</returns>
+    /// <remarks>
+    /// A folder of extensions with one that cannot be read offers none rather than keeping a model from being scanned at all:
+    /// <c>ext list</c>, which is asked about them, says what is wrong.
+    /// </remarks>
+    internal static IReadOnlyList<FigureOfMeritInfo> Offered(string modelPath)
+    {
+        if (ProjectLayout.Find(modelPath) is not { } project)
+        {
+            return [];
+        }
+
+        try
+        {
+            return [.. ExtensionCatalog.Discover(project.Extensions).Select(e => e.Manifest).Where(m => m.Kind is ExtensionKind.Objective or ExtensionKind.Analysis
+                && ExtensionCatalog.Incompatibility(m, EngineBuild.Version) is null).Select(m => StudyCommand.Figure(Prefix + m.Name))];
+        }
+        catch (EinzelException)
+        {
+            return [];
+        }
+    }
+
     /// <summary>
     /// What an extension contributed to a run, for the manifest.
     /// </summary>
@@ -177,13 +202,7 @@ public static class ExtensionObjective
             var payload = Payload(model, installed.Manifest, energySpread, ions);
             var result = runner.Run(installed.Manifest, installed.Directory, payload, scratch);
 
-            return result.Output is JsonObject document
-                && document.TryGetPropertyValue("value", out var value)
-                && value is JsonValue scalar
-                && scalar.TryGetValue<double>(out var number)
-                && double.IsFinite(number)
-                    ? number
-                    : null;
+            return ExtensionCommand.NumberIn(result.Output);
         };
     }
 
@@ -195,8 +214,11 @@ public static class ExtensionObjective
     /// extension can tell "this design loses its beam" from "you did not ask for
     /// that figure".
     /// </remarks>
-    private static JsonObject Payload(
-        CompiledModel model, ExtensionManifest manifest, double energySpread, int ions)
+    internal static JsonObject Payload(
+        CompiledModel model,
+        ExtensionManifest manifest,
+        double energySpread = FiguresOfMerit.DefaultEnergySpread,
+        int ions = FiguresOfMerit.DefaultIons)
     {
         var parameters = new JsonObject();
 

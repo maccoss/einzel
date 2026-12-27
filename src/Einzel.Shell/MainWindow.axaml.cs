@@ -341,6 +341,7 @@ public sealed partial class MainWindow : Window, IDisposable
         WireSurface();
         WireLine();
         WireCompare();
+        WireExtensions();
         WireText();
         WireStart();
         WireProject();
@@ -755,6 +756,7 @@ public sealed partial class MainWindow : Window, IDisposable
         Text("ProjectStatus", _project.Status);
         Text("ExtensionStatus", _extensions.Status);
         Text("ExtensionInterpreter", string.Empty);
+        SayTried(string.Empty);
 
         ShowTree(refused: false);
         ReadIfUnread();

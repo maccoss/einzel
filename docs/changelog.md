@@ -10869,3 +10869,9 @@ Two findings from Stage 1 that bear on the spec:
 
 - **The mutation check of the phases, the report and the first generator** found six lines nothing tested. Four were about phases: one called by a number is found by its name first, a time keeps the unit it was
   written in, a setting that is the ion's as well as a voltage's is not offered, and nor is a constant whose range is one value. A formula's value cannot be held, and rings whose potentials differ can still be given RF.
+
+- **A new extension runs the first time it is tried.** The pages said `ext register` scaffolds one that runs immediately, and `ext test` on a new one answered `KeyError: 'figures'`: it handed over an empty
+  payload unless a file was given, and nothing said what belonged in the file. The one test of the promise wrote that file itself. `ext test --from-model` hands it what a study would, and with neither flag it is
+  handed every figure it declares as null. The Extensions tab makes one and tries it, and Scan lists it, which it did not for any extension.
+
+- **An extension's name was any text at all**, so `ext register ../x` wrote outside the project's folder and `a/b` made one that `ext list` never found. Letters, digits, `-` and `_`.

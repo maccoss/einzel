@@ -942,6 +942,7 @@ public static partial class Program
           render plot <result or scan>  a stored result as a graph: arrival times, landing, a study
                 --of arrivals|landing|scan|spread [--bins N] [--csv <f>] [--format svg|pdf]
           ext list | test | register    the extension authoring loop
+          ext test <name>               try one: --from-model <model.json> hands it what a study would
           agents-md [dir]               regenerate the platform layer of AGENTS.md
 
         release tooling:

@@ -275,7 +275,7 @@ public sealed record VerbFlags(
         ["doctor"] = Of(["check-card"], ["project"], 1),
         ["ext"] = Of([], ["project"], 0),
         ["ext list"] = Of([], ["project"], 1, required: 1),
-        ["ext test"] = Of([], ["input", "project"], 2, required: 2),
+        ["ext test"] = Of([], ["from-model", "input", "project"], 2, required: 2),
         ["ext register"] = Of(["dry-run"], ["kind", "project"], 2, required: 2),
         ["render section"] = Of(
             ["dry-run", "no-trajectory"],

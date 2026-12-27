@@ -160,8 +160,8 @@ public sealed class ExtensionsViewModelTests(ITestOutputHelper output) : IDispos
         output.WriteLine($"empty project: {empty.Status}");
 
         Assert.Empty(empty.Extensions);
-        Assert.Contains("no extensions installed", empty.Status, StringComparison.Ordinal);
-        Assert.Contains("ext register", empty.Status, StringComparison.Ordinal);
+        Assert.Contains("no extensions yet", empty.Status, StringComparison.Ordinal);
+        Assert.Contains("press Make", empty.Status, StringComparison.Ordinal);
 
         // The same model copied out of the project - genuinely out, not merely out of the
         // models folder: the layout is found by walking up, so a copy at the project root
@@ -196,6 +196,63 @@ public sealed class ExtensionsViewModelTests(ITestOutputHelper output) : IDispos
         var commands = session.Actions.Select(a => a.Command).ToList();
         output.WriteLine(string.Join("\n", commands));
 
-        Assert.Contains("einzel ext list", commands);
+        Assert.Contains($"einzel ext list --project {_root}", commands);
+    }
+
+    /// <summary>
+    /// An extension is made, tried on the open model and offered to a scan, each journaled as the command that does it. Its own
+    /// error reaches the reader.
+    /// </summary>
+    [Fact]
+    public async Task AFigureOfOnesOwnIsMadeTriedAndScanned()
+    {
+        var session = Session();
+        var view = new ExtensionsViewModel(session);
+
+        Assert.False(view.Make("  "));
+        Assert.False(view.Make("two words"));
+        Assert.Contains("cannot be an extension's name", view.Status, StringComparison.Ordinal);
+        Assert.Empty(view.Extensions);
+
+        Assert.True(view.Make(" sharpness "), view.Status);
+        Assert.Contains("Scan offers it as ext:sharpness", view.Status, StringComparison.Ordinal);
+        Assert.Contains($"einzel ext register sharpness --project {_root}", session.Actions.Select(a => a.Command));
+
+        Assert.False(view.Make("sharpness"));
+        Assert.Contains("already exists", view.Status, StringComparison.Ordinal);
+
+        Einzel.Cli.Tests.ExtensionRoom.Give(_root, "sharpness");
+
+        var row = Assert.Single(view.Extensions);
+        Assert.True(await view.TryAsync(row), view.Tried);
+        output.WriteLine(view.Tried);
+        Assert.StartsWith("sharpness answered -8", view.Tried, StringComparison.Ordinal);
+        Assert.Contains("It was given resolvingPower 8", view.Tried, StringComparison.Ordinal);
+        Assert.Contains(", flightTime 1.01805E-05, in SI units.", view.Tried, StringComparison.Ordinal);
+        Assert.Equal($"einzel ext test sharpness --from-model {session.Journal.ModelPath} --project {_root}", session.Actions[^1].Command);
+
+        var scan = new ScanViewModel(session);
+        scan.Refresh();
+        Assert.Equal("Computed by extension 'sharpness', not by the engine.", scan.Figures.Single(f => f.Name == "ext:sharpness").Description);
+
+        // What it answers is read as a study reads it, and what it says when it fails is its author's to see.
+        var file = Path.Combine(session.ExtensionFolder(row.Directory), "extension.py");
+        await File.WriteAllTextAsync(file, "def run(payload):\n    return {'answer': 1}\n");
+        Assert.False(await view.TryAsync(row));
+        output.WriteLine(view.Tried);
+        Assert.Contains("value", view.Tried, StringComparison.Ordinal);
+
+        await File.WriteAllTextAsync(file, "def run(payload):\n    raise ValueError('not yet written')\n");
+        Assert.False(await view.TryAsync(row));
+        Assert.Contains("not yet written", view.Tried, StringComparison.Ordinal);
+
+        // One of a kind that gives no number is not offered as a figure, and a manifest that cannot be read keeps no model from being scanned.
+        Assert.Equal(0, Einzel.Cli.Program.Main(["ext", "register", "shape", "--kind", "geometry", "--project", _root]));
+        scan.Refresh();
+        Assert.Equal(["ext:sharpness"], scan.Figures.Where(f => f.Name.StartsWith("ext:", StringComparison.Ordinal)).Select(f => f.Name));
+
+        await File.WriteAllTextAsync(Path.Combine(_root, "extensions", "shape", "extension.json"), "{");
+        scan.Refresh();
+        Assert.Contains(scan.Figures, f => f.Name == "flightTime");
     }
 }
