@@ -133,6 +133,13 @@ public sealed class UpdateWorkflow
     /// <summary>Whether a restart was asked for and refused because a run was active.</summary>
     public bool RestartDeferred { get; private set; }
 
+    /// <summary>Asked before a restart for anything else that would be lost by one: a sentence's end saying what, or null.</summary>
+    /// <remarks>Applying ends the process without the window being asked to close, so what closing would warn of is asked for here.</remarks>
+    public Func<string?>? Holds { get; set; }
+
+    /// <summary>What <see cref="Holds"/> answered when it stopped the last restart, or null.</summary>
+    public string? HeldBy { get; private set; }
+
     /// <summary>
     /// The other processes running from the install that stopped the last restart, or empty.
     /// </summary>
@@ -160,6 +167,8 @@ public sealed class UpdateWorkflow
         UpdateStage.DownloadFailed => $"Einzel {AvailableVersion} could not be downloaded: {Error}",
         UpdateStage.Ready when RestartDeferred =>
             $"Einzel {AvailableVersion} is downloaded. A run is in progress, so it was not applied: restart when the run ends.",
+        UpdateStage.Ready when HeldBy is not null =>
+            $"Einzel {AvailableVersion} is downloaded and was not applied: {HeldBy}.",
         UpdateStage.Ready when BlockingProcesses.Count > 0 =>
             $"Einzel {AvailableVersion} is downloaded and was not applied: applying it would end {string.Join(", ", BlockingProcesses)}, running from this install. Restart once they have exited.",
         UpdateStage.Ready =>
@@ -293,6 +302,8 @@ public sealed class UpdateWorkflow
             return false;
         }
 
+        HeldBy = null;
+
         if (runActive())
         {
             RestartDeferred = true;
@@ -303,6 +314,15 @@ public sealed class UpdateWorkflow
         }
 
         RestartDeferred = false;
+
+        if (Holds?.Invoke() is { } held)
+        {
+            HeldBy = held;
+            BlockingProcesses = [];
+            Changed?.Invoke(this, EventArgs.Empty);
+
+            return false;
+        }
 
         IReadOnlyList<RunningProcess> others;
 

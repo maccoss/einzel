@@ -77,17 +77,19 @@ public sealed class UpdateNoticeBar : Border
     /// <summary>Attaches the workflow and starts its one launch-time check in the background.</summary>
     /// <param name="workflow">The workflow for this copy.</param>
     /// <param name="runActive">Whether the window has a run in flight (UPD-6).</param>
+    /// <param name="holds">What else a restart would lose, or null for nothing.</param>
     /// <remarks>
     /// The check is not awaited: the window opens and works whether or not the feed answers,
     /// and the workflow never throws.
     /// </remarks>
-    public void Attach(UpdateWorkflow workflow, Func<bool> runActive)
+    public void Attach(UpdateWorkflow workflow, Func<bool> runActive, Func<string?> holds)
     {
         ArgumentNullException.ThrowIfNull(workflow);
         ArgumentNullException.ThrowIfNull(runActive);
 
         _workflow = workflow;
         _runActive = runActive;
+        workflow.Holds = holds;
         workflow.Changed += (_, _) => Dispatcher.UIThread.Post(Refresh);
 
         _ = Task.Run(() => workflow.CheckAtLaunchAsync());
