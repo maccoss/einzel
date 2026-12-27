@@ -546,19 +546,17 @@ The rule that generalizes is the one the stem already follows: **the answer sits
 manifest under the manifest's own stem**, as `.result.json` for a run and as `.json` for a
 study. No list of study kinds is needed and a fifth kind would be found the same way.
 
-**Named rather than drawn**, and the two are separate states on the page. Reading four more
-record types to render a distribution or a bisection bracket is a real extension of this
-report, not a line of plumbing, so what the page says is that the answer is there and it
-does not draw that kind yet - which is a different statement from an answer that was never
-stored, and calls for something different from the reader. There are five states for that
-reason: nothing to do, re-run it, run it to store an answer, read it another way, and report
-a defect.
+**A study is drawn**: its graph, what it found in a sentence or two, and its caveats. The graph and the
+sentences are the ones `einzel render plot` and the window's Scan tab give, read by the same
+function, so the page cannot say something else of the same study. The graph is an SVG inside the
+page, which stays one file. In `--json` a study's entry has `study`, with its `kind`, `document` and
+what it `says`; the points are in the document. Until 2026-12-27 the page said the answer was there
+and did not draw it.
 
-Three of them look alike from a list of numbers and all three are empty, so they are fields
-rather than inferences: `result` absent means nothing was stored; `notRendered` means a
-study's answer is there; `unreadable` means a document is there and this build cannot load
-it, which is a defect in the surface rather than in the project. The first version counted
-the first and the third together, and told the reader the wrong one.
+An entry is in one of five states, because each calls for something different: it stands, it has
+been superseded, nothing was stored, it was interrupted, or it cannot be read. The last is a defect
+in this surface and not in the project, and a study that reads and has nothing to draw, since no point of it gave a value, is not
+one of those: it says so.
 
 #### What the page does with a number it was given
 

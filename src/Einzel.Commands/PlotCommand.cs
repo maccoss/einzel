@@ -441,6 +441,11 @@ public static class PlotCommand
         return Write(plot, project, destination);
     }
 
+    /// <summary>A plot as an SVG document, for a page that carries it.</summary>
+    /// <param name="plot">The plot.</param>
+    /// <returns>The document <see cref="Write"/> would write.</returns>
+    internal static string Svg(PlotOutcome plot) => SvgWriter.Write(Scene(plot, DefaultWidthMm));
+
     /// <summary>A plot's values as a table, one row per value.</summary>
     /// <param name="plot">The plot.</param>
     /// <returns>CSV, with what the columns are and the caveats in comment lines above.</returns>
@@ -555,7 +560,14 @@ public static class PlotCommand
         }
         catch (Exception failure) when (failure is JsonException or NotSupportedException)
         {
-            throw Nothing(path, "it does not read as a stored result: " + failure.Message, "run it again with this version");
+            // A different thing from a document that reads and has nothing in it to draw, and coded as one.
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/plot",
+                Constraint = $"{path} does not read as a stored result: {failure.Message}",
+                Suggestion = "run it again with this version",
+            });
         }
     }
 

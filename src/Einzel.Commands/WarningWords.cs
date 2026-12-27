@@ -303,7 +303,6 @@ public static class WarningWords
         ["report.nothing-run"] = new("There are no stored runs to report.", "Run a model."),
         ["report.result-unreadable"] = new("A stored result cannot be read.", "Run it again, and please report it."),
         ["report.run-interrupted"] = new("A run stopped before it finished.", "Run it again, with a coarser mesh if it takes too long."),
-        ["report.study-not-rendered"] = new("This page does not draw the answers of scans and other studies."),
         ["result.preview-tier"] = new("This is a quick, rough answer.", "Do a full run before you use the number."),
     };
 }

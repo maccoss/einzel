@@ -10862,3 +10862,7 @@ Two findings from Stage 1 that bear on the spec:
 
 - **A mutation check of the last three changes found five lines nothing tested**, among them the least value a setting keeps in a study and a line's end that rounds to a place outside what was solved.
   Three of its nine groups had proved nothing: the mutant did not compile, and the tests ran the build before it.
+
+- **A project's report draws its studies.** A scan, a search, an edge and a tolerance check each had a line saying that the answer was there and the page did not draw it, which for somebody working in the
+  window was most of what they had done. They are the graphs the Scan tab and `einzel render plot` make, with the same sentences. `report.study-not-rendered` is gone, and a study that cannot be read is
+  now told from one that has nothing to draw: both had been `IO_REFUSED`.

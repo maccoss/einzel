@@ -1031,7 +1031,8 @@ manifests and results, with `--json` carrying the same account so `AGT-2` holds.
 `einzel verify` for drift rather than recomputing it, holds no state, and is guarded by the two
 tests that make "view" a property rather than a claim: nothing is added to `results/`, and two
 reports over the same runs are the same page but for the instant each was rendered at - a
-recorder passes the first and fails the second.
+recorder passes the first and fails the second. Studies are drawn on it since 2026-12-27, from the
+one reading `einzel render plot` and the window use.
 
 **And building it found two defects, because it is the first thing here that ever read a result
 document back.** `verify` walks the manifests and never opens a result; `test` re-flies the

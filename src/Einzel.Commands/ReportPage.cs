@@ -149,15 +149,14 @@ public static class ReportPage
 
     private static void Run(StringBuilder page, ReportedRun run)
     {
-        // The state a reader wants first, and there are six because they call for six
+        // The state a reader wants first, and there are five because they call for five
         // different things: nothing to do, re-run it, run it again to store an answer,
-        // give it longer or a coarser mesh, read it another way, and report a defect.
-        // Collapsing any pair would tell a reader to do the wrong one - a study whose
-        // answer this page does not draw is not broken, a document this build cannot load
-        // is not a project that has moved on, and a run that was interrupted after six
-        // hours is not one that was never started.
+        // give it longer or a coarser mesh, and report a defect. Collapsing any pair would
+        // tell a reader to do the wrong one: a document this build cannot load is not a
+        // project that has moved on, and a run that was interrupted after six hours is not
+        // one that was never started. A study says which kind it is as well.
         var (state, label) = run.Unreadable is not null ? ("broken", "unreadable")
-            : run.NotRendered is not null ? ("study", "a study's answer")
+            : run.Study is { } kind ? (run.Current ? "study" : "drifted", run.Current ? kind.Kind : kind.Kind + ", superseded")
             : run.Unfinished is not null ? ("unfinished", "interrupted")
             : run.Result is null ? ("noanswer", "no result stored")
             : !run.Current ? ("drifted", "superseded")
@@ -191,15 +190,6 @@ public static class ReportPage
             return;
         }
 
-        if (run.NotRendered is { } notRendered)
-        {
-            // A gap, said as one. The provenance above is still worth having: it names the
-            // model and the engine that produced the answer sitting next to it.
-            page.Append(CultureInfo.InvariantCulture,
-                $"<p class=\"study\">{Escape(notRendered)}</p>\n</article>\n");
-            return;
-        }
-
         if (run.Outcome is { } outcome)
         {
             page.Append(CultureInfo.InvariantCulture,
@@ -208,7 +198,11 @@ public static class ReportPage
                     : ", and the engine did not finish")}.</p>\n");
         }
 
-        if (run.Result is null && run.Unfinished is { } unfinished)
+        if (run.Study is { } study)
+        {
+            Study(page, study);
+        }
+        else if (run.Result is null && run.Unfinished is { } unfinished)
         {
             // A RUN THAT DID NOT FINISH IS A DIFFERENT STATEMENT from one that has no
             // answer stored, and only one of them is worth acting on the same way. Both
@@ -358,6 +352,32 @@ public static class ReportPage
         }
 
         page.Append("</article>\n");
+    }
+
+    /// <summary>What a study found: its graph, and the sentences that go with it.</summary>
+    /// <remarks>
+    /// The graph is an image holding its own SVG, so the page stays one file and two graphs on it
+    /// cannot share an element's name.
+    /// </remarks>
+    private static void Study(StringBuilder page, ReportedStudy study)
+    {
+        if (study.Plot is { } plot)
+        {
+            // Without its sentences, which are the list below it. The caveats stay in it: an image gets copied out.
+            var drawn = Convert.ToBase64String(Encoding.UTF8.GetBytes(PlotCommand.Svg(plot with { Notes = [] })));
+
+            page.Append(CultureInfo.InvariantCulture,
+                $"<img class=\"graph\" alt=\"{Escape(plot.Title)}\" src=\"data:image/svg+xml;base64,{drawn}\">\n");
+        }
+
+        page.Append("<ul class=\"found\">\n");
+
+        foreach (var said in study.Says)
+        {
+            page.Append(CultureInfo.InvariantCulture, $"<li>{Escape(said)}</li>\n");
+        }
+
+        page.Append("</ul>\n");
     }
 
     /// <summary>One warning, marked by which of the four severities it carries.</summary>
@@ -606,7 +626,7 @@ public static class ReportPage
           font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:11.5px;
           color:var(--ink2);
         }
-        .titleblock div{padding:9px 12px 10px;border-right:1px solid var(--hair)}
+        .titleblock div{padding:9px 12px 10px;border-right:1px solid var(--hair);overflow-wrap:anywhere;min-width:0}
         .titleblock div:last-child{border-right:none}
         .titleblock span{
           display:block;color:var(--ink3);font-size:9.5px;letter-spacing:.13em;
@@ -614,7 +634,8 @@ public static class ReportPage
         }
         .outcome{margin:16px 0 0;font-size:14.5px;color:var(--ink2)}
         p.noanswer{margin:16px 0 0;font-size:14.5px;color:var(--plum);max-width:70ch}
-        p.study{margin:16px 0 0;font-size:14.5px;color:var(--ink2);max-width:70ch}
+        .graph{display:block;width:100%;max-width:640px;height:auto;margin:18px 0 0;border:1px solid var(--hair)}
+        ul.found{margin:14px 0 0;padding-left:18px;font-size:14.5px;color:var(--ink2);max-width:70ch}
         p.broken{margin:16px 0 0;font-size:14.5px;color:#8A2B2B;max-width:70ch}
 
         /* Wide content scrolls in its own box; the page body never does. */

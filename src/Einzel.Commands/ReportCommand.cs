@@ -99,13 +99,7 @@ public sealed record ReportedPhase(
 /// and "this run has not been run" and "this run ran for six hours and was killed in its
 /// fifth phase" call for entirely different things from the reader.
 /// </param>
-/// <param name="NotRendered">
-/// Why this page shows no numbers although an answer is stored - which is a study's
-/// result, whose record shape is not a run's. Kept apart from <paramref name="Unreadable"/>
-/// deliberately: one is a document this build cannot load, which is a defect, and the other
-/// is a document that is complete and that this page does not draw yet, which is a stated
-/// gap. Filing them together would report every study in a project as broken.
-/// </param>
+/// <param name="Study">What a study found, where that is what is stored rather than a run's answer.</param>
 public sealed record ReportedRun(
     string Manifest,
     string? Result,
@@ -127,8 +121,23 @@ public sealed record ReportedRun(
     IReadOnlyList<string> Drift,
     IReadOnlyList<string> Notes,
     string? Unreadable,
-    string? NotRendered,
+    ReportedStudy? Study,
     string? Unfinished);
+
+/// <summary>What a scan, a search, an edge or a tolerance check found.</summary>
+/// <param name="Kind">Which, in a word or two.</param>
+/// <param name="Document">The stored document, relative to the project root.</param>
+/// <param name="Says">What it found, a sentence each.</param>
+/// <remarks>
+/// The sentences and the graph are <see cref="PlotCommand"/>'s, which the window's Scan tab and
+/// <c>einzel render plot</c> show too, so the three cannot differ about one study.
+/// </remarks>
+public sealed record ReportedStudy(string Kind, string Document, IReadOnlyList<string> Says)
+{
+    /// <summary>Its graph, or null where the document keeps nothing to draw. Not in the JSON: the document has it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public PlotOutcome? Plot { get; init; }
+}
 
 /// <summary>An account of what a project has run.</summary>
 /// <param name="Root">The project root, absolute.</param>
@@ -156,8 +165,8 @@ public sealed record ReportOutcome(
     /// </remarks>
     public int WithoutResult => Runs.Count(StoredNothing);
 
-    /// <summary>How many stored an answer this page does not draw - a study's.</summary>
-    public int NotRendered => Runs.Count(StoredAStudysAnswer);
+    /// <summary>How many are a study's answer: a scan's, a search's, an edge's or a tolerance check's.</summary>
+    public int Studies => Runs.Count(StoredAStudysAnswer);
 
     /// <summary>How many stored a result this build cannot read.</summary>
     public int Unreadable => Runs.Count(StoredSomethingUnreadable);
@@ -179,7 +188,7 @@ public sealed record ReportOutcome(
     public static bool StoredNothing(ReportedRun run) => run is not null
         && run.Result is null
         && run.Unreadable is null
-        && run.NotRendered is null
+        && run.Study is null
         && run.Unfinished is null;
 
     /// <summary>Whether a run was interrupted before it could store an answer.</summary>
@@ -197,11 +206,11 @@ public sealed record ReportOutcome(
     public static bool WasInterrupted(ReportedRun run)
         => run is not null && run.Unfinished is not null;
 
-    /// <summary>Whether a run stored an answer of a kind this page does not draw.</summary>
+    /// <summary>Whether what is stored is a study's answer rather than a run's.</summary>
     /// <param name="run">The run.</param>
     /// <returns>Whether its answer is a study's.</returns>
     public static bool StoredAStudysAnswer(ReportedRun run)
-        => run is not null && run.NotRendered is not null;
+        => run is not null && run.Study is not null;
 
     /// <summary>Whether a run stored an answer this build cannot load.</summary>
     /// <param name="run">The run.</param>
@@ -387,26 +396,10 @@ public static class ReportCommand
             // re-running the model fixes the first and not this.
             warnings.Add(new ValidityWarning(
                 "report.result-unreadable",
-                $"{unreadable} stored result(s) here do not read back as a run result, so "
+                $"{unreadable} stored result(s) here do not read back, so "
                 + "their numbers cannot be shown. That is a defect in this surface rather "
                 + "than in the project - the reason is given on each run",
                 WarningSeverity.ValidityViolation));
-        }
-
-        var notDrawn = runs.Count(ReportOutcome.StoredAStudysAnswer);
-
-        if (notDrawn > 0)
-        {
-            // A stated gap rather than a fault, and it is said once at the top so a reader
-            // does not go looking for a defect. Advisory, since nothing about the project
-            // or the stored answers is wrong - this page simply draws one of the two kinds.
-            warnings.Add(new ValidityWarning(
-                "report.study-not-rendered",
-                $"{notDrawn} stored answer(s) here belong to studies rather than runs - a "
-                + "sweep, scan, optimization or boundary search - and this report does not "
-                + "draw that kind yet. They are complete, and readable through the study "
-                + "verbs' own `--json`",
-                WarningSeverity.Advisory));
         }
 
         return new ReportOutcome(layout.Root, runs, [.. Figures(layout)], warnings);
@@ -496,7 +489,8 @@ public static class ReportCommand
 
         RunOutcome? stored = null;
         string? unreadable = null;
-        string? notRendered = null;
+        ReportedStudy? study = null;
+        IReadOnlyList<ValidityWarning> qualified = [];
         string? unfinished = null;
         IReadOnlyList<ReportedPhase> phases = [];
 
@@ -542,22 +536,24 @@ public static class ReportCommand
             // the warning about it - the same "wired into N-1 of N" mistake this command
             // was written to expose, made in the command itself, and it would have been
             // loudest on the projects with the most work in them.
-            //
-            // Named rather than rendered. Reading four more record types to show a
-            // distribution or a bisection bracket is a real extension of this report and
-            // not a line of plumbing, so what it says is that the answer is there and this
-            // page does not draw it yet - which is a different statement from an answer
-            // that was never stored.
-            notRendered =
-                $"'{stem}.json' is a study's answer rather than a run's - a sweep, scan, "
-                + "optimization or boundary search - and this report does not draw one yet. "
-                + "The document is there and complete; `einzel sweep|scan|optimize|boundary "
-                + "--json` reads it";
+            var document = stem + ".json";
+
+            try
+            {
+                (study, qualified) = Found(layout, document);
+            }
+            catch (Exception exception)
+                when (exception is EinzelException or System.Text.Json.JsonException or NotSupportedException
+                    or IOException or UnauthorizedAccessException)
+            {
+                unreadable = $"'{document}' is there and does not read back as what a study found: "
+                    + ((exception as EinzelException)?.Error.Constraint ?? exception.Message);
+            }
         }
 
         return new ReportedRun(
             verified.Manifest,
-            stored is null ? null : resultRelative,
+            study?.Document ?? (stored is null ? null : resultRelative),
             verified.Model,
             verified.RecordedModel,
             manifest.ModelHash,
@@ -570,7 +566,7 @@ public static class ReportCommand
             stored?.Completed,
             stored is null ? [] : [.. Numbers(stored)],
             stored is null ? phases : Phases(stored),
-            stored is null ? [] : [.. Warnings(stored)],
+            stored is null ? qualified : [.. Restored(Gather(stored))],
             // THE RESULT DOCUMENT IS ADDED IF THE STORED LIST OMITS IT, AND IT ALWAYS DOES.
             // A run appends the result path to its artifacts *after* serializing, because a
             // document cannot list itself before it exists - so the stored list is complete
@@ -579,7 +575,7 @@ public static class ReportCommand
             // report reading the file would otherwise say a run wrote no result while
             // quoting numbers out of it.
             stored is null
-                ? []
+                ? study is null ? [] : [study.Document]
                 : [.. stored.Artifacts.Contains(resultRelative, StringComparer.OrdinalIgnoreCase)
                     ? stored.Artifacts
                     : [.. stored.Artifacts, resultRelative]],
@@ -587,8 +583,45 @@ public static class ReportCommand
             verified.Drift,
             verified.Notes,
             unreadable,
-            notRendered,
+            study,
             unfinished);
+    }
+
+    /// <summary>What a study's document says it found.</summary>
+    private static (ReportedStudy Study, IReadOnlyList<ValidityWarning> Warnings) Found(ProjectLayout layout, string document)
+    {
+        var path = Path.Combine(layout.Root, document);
+        var name = Path.GetFileNameWithoutExtension(document);
+
+        var kind = Path.GetExtension(name) switch
+        {
+            ".scan" => "scan",
+            ".optimize" => "search for the best",
+            ".boundary" => "search for an edge",
+            ".sweep" => "tolerance check",
+            var other => throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/",
+                Constraint = $"'{other}' is no kind of study this build knows",
+                Severity = ErrorSeverity.Error,
+            }),
+        };
+
+        try
+        {
+            var plot = PlotCommand.Read(path);
+
+            // The model having changed is said of every entry on the page alike, by verify.
+            return (
+                new ReportedStudy(kind, document, plot.Notes) { Plot = plot },
+                [.. Restored(plot.Warnings.Where(w => w.Code != PlotCommand.ModelChangedCode))]);
+        }
+        catch (EinzelException nothing) when (nothing.Error.Code == ErrorCodes.IoRefused)
+        {
+            // It reads, and nothing in it can be drawn: no point gave a value, or it is from before each was kept.
+            return (new ReportedStudy(kind, document, [$"nothing to draw: {nothing.Error.Constraint}"]), []);
+        }
     }
 
     /// <summary>Runs that left a checkpoint and no manifest, because they were killed.</summary>
@@ -1098,11 +1131,11 @@ public static class ReportCommand
     /// housekeeping note in a page somebody reads top to bottom.
     /// </para>
     /// </remarks>
-    private static IEnumerable<ValidityWarning> Warnings(RunOutcome run)
+    private static IEnumerable<ValidityWarning> Restored(IEnumerable<Io.WarningJson> warnings)
     {
         var seen = new Dictionary<string, ValidityWarning>(StringComparer.Ordinal);
 
-        foreach (var warning in Gather(run))
+        foreach (var warning in warnings)
         {
             var restored = new ValidityWarning(
                 warning.Code,
