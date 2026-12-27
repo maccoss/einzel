@@ -139,6 +139,19 @@ public sealed class ModelTextTests : IDisposable
         Assert.InRange(stopped.Place!.Line, after + 1, after + 3);
         Assert.DoesNotContain("BytePositionInLine", stopped.Error.Constraint, StringComparison.Ordinal);
 
+        // A comma left over is refused, and it is the comma that is said and not how a quantity is written.
+        var last = Array.FindIndex(lines, ion, l => l.StartsWith("  }", StringComparison.Ordinal));
+        var over = text.Split('\n');
+
+        over[last - 1] += ",";
+
+        var left = ModelText.Check(path, string.Join('\n', over));
+        var comma = Assert.Single(left.Problems);
+
+        Assert.False(left.Reads);
+        Assert.InRange(comma.Place!.Line, last, last + 1);
+        Assert.StartsWith("a comma", comma.Error.Suggestion, StringComparison.Ordinal);
+
         // A name the format does not have.
         var misspelled = ModelText.Check(path, text.Replace("\"massToCharge\"", "\"massToChange\"", StringComparison.Ordinal));
 
@@ -156,6 +169,29 @@ public sealed class ModelTextTests : IDisposable
 
         Assert.True(unit.Reads);
         Assert.Contains(unit.Problems, p => p.Place!.Line == LineOf("\"massToCharge\""));
+    }
+
+    /// <summary>An entry of a list or a map that is null is said where it is, wherever the format has one, and a field that is null is left out.</summary>
+    [Theory]
+    [InlineData("{ \"parameters\": { \"a/b\": null } }", "/parameters/a~1b")]
+    [InlineData("{ \"species\": [null] }", "/species/0")]
+    [InlineData("{ \"fields\": [{ \"type\": \"solved2d\", \"solve\": { \"electrodes\": [null] } }] }", "/fields/0/solve/electrodes/0")]
+    [InlineData("{ \"sequence\": [{ \"name\": \"a\", \"set\": { \"v\": null } }] }", "/sequence/0/set/v")]
+    [InlineData("{ \"species\": null, \"source\": null }", null)]
+    public void ANullEntryIsRefusedWhereItIs(string text, string? at)
+    {
+        var check = ModelText.Check(Path.Combine(_root, "a.json"), text);
+
+        Assert.Equal(at is null, check.Reads);
+
+        if (at is not null)
+        {
+            var (place, error) = Assert.Single(check.Problems);
+
+            Assert.Equal(at, error.Path);
+            Assert.Equal("null", text.Substring(text.IndexOf("null", StringComparison.Ordinal), 4));
+            Assert.NotNull(place);
+        }
     }
 
     [Fact]
