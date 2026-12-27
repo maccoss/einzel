@@ -441,7 +441,8 @@ public sealed partial class DetectorPlanesTests(ITestOutputHelper output) : IDis
     /// kept its own copy would now fly straight through a further plane and say nothing, so
     /// the normal is read only where it has to be: where it is compiled and validated,
     /// where the surface is made, where arrivals are told apart, where the density's
-    /// collecting face is found, and where the plane is handed to a drawing and drawn.
+    /// collecting face is found, where a density is given a region that ends at that face,
+    /// and where the plane is handed to a drawing and drawn.
     /// </remarks>
     [Fact]
     public void NoFlightBuildsItsOwnDetectorSurface()
@@ -449,7 +450,7 @@ public sealed partial class DetectorPlanesTests(ITestOutputHelper output) : IDis
         var allowed = new HashSet<string>(StringComparer.Ordinal)
         {
             "CompiledModel.cs", "ModelValidator.cs", "DetectorSurface.cs", "DetectorTally.cs",
-            "DiffusionRun.cs", "ViewportCommand.cs", "ViewportPicture.cs",
+            "DiffusionRun.cs", "ModelSettings.cs", "ViewportCommand.cs", "ViewportPicture.cs",
         };
 
         var root = RepositoryRoot();

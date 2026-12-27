@@ -1534,9 +1534,9 @@ independent of integration steps — though only in one direction: the stream ca
 be coarser than the steps, never finer, because there is no dense output to
 interpolate within a step.
 
-`statisticalDiffusion` is a declared peer mode that this build does not implement.
-Asking for it is a regime violation with a distinct exit code, not a silent
-substitution.
+`mode` is `trajectory`, which flies each ion and is right below about 1e-2 mbar, or `diffusion`, which follows a density of
+ions through a gas and is right above that. Either outside the pressure it is for is a regime violation with an exit code of
+its own.
 
 ### How the density is stepped
 

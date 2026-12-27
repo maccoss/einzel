@@ -1681,12 +1681,16 @@ followed; how long a flight is followed, whether the ions push on each other, an
   pressure that kind of collision is for, in the same edit, and the line under the list says so. Alone it would be a model that
   does not validate. The same goes for ions that push on each other, which have to be several and take up some room. The
   command line sets only what it is told.
+- **Following a density in place of each ion is a choice in Gas**, "what is followed". It comes with what it needs: a gas at 1 mbar where there was none, a
+  region over the solved cross-section that ends at the detector, a packet a few cells wide where it had no width, and long steps. With the short
+  ones, which are the format's default, the einzel lens was estimated at 9 hours. Each is a setting to change, and choosing "each ion" again
+  leaves the gas and the region. A model solved only as a volume does not offer it.
 - **A value worked out from the instrument's settings** is listed with its formula and "under Instrument", where it is changed.
 - **An emptied box** takes a value out of the model where it may do without: a detector with no radius has no edge.
 - A model that declares no parameters opens on Ions, not on an empty list.
 
 **Checked in a live window** on the einzel lens: an m/z tried and kept, 25 ions with a width, a gas chosen and undone, space charge turned on.
-**Not done**: scanning one of these over a range, the several kinds of ion of one model being added or removed, and an imported flow or pressure field.
+**Not done**: the several kinds of ion of one model being added or removed, and an imported flow or pressure field.
 
 ### The model's text can be edited in the window
 

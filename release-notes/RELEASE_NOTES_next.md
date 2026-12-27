@@ -48,6 +48,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   and `einzel scan model.json --parameter ion/massToCharge` takes them by the names `einzel outline` lists.
 - **A Line tab draws the potential or the field strength along a line**, starting with the one your ions set off along. It follows the picture as you drag an electrode or slide a
   setting. `einzel probe model.json --line-mm 0,0,0 --to-mm 100,0,0 --out axis.svg` draws the same graph.
+- **Follow a density of ions through a gas, chosen in the window.** "What is followed" in the Gas group switches between each ion and a density, and
+  sets the gas, the region and the step a density needs. They are settings afterwards, and `einzel outline --set transport/mode=diffusion` is the same choice.
 - **Start an instrument of your own from an empty box**, round, flat or in three dimensions, on the start page and first under New... Each has one electrode and runs as it is.
 - **The Extensions tab makes a figure of your own**, in Python, tries it on the open model, and Scan offers it. It needs Python on the computer. `einzel ext test --from-model <model.json>` does the same trial.
 - **Check field on the Results tab says whether the field can be relied on** and how fine its mesh is, and **Check this computer on the Project tab** says whether anything Einzel uses is missing and whether
