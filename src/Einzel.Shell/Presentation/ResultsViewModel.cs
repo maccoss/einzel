@@ -39,6 +39,7 @@ public sealed class FigureRow : INotifyPropertyChanged
         (_measured, _unit) = (measured.Value, measured.Unit);
         Value = Words.WithUnit(Number(measured.Value), measured.Unit);
         ExpectedValue = Number(measured.Value);
+        ExpectedWithin = Usual;
 
         Uncertainty = string.Create(
             CultureInfo.InvariantCulture,
@@ -100,13 +101,43 @@ public sealed class FigureRow : INotifyPropertyChanged
     }
 
     /// <summary>What it should be, as typed: the value measured, until somebody types another.</summary>
-    public string ExpectedValue { get; set; }
+    public string ExpectedValue
+    {
+        get => _expectedValue;
+        set
+        {
+            var usual = Usual;
+            _expectedValue = value;
+
+            // One percent of a value and one of its unit are not the same offer, and only what was typed is anybody's choice.
+            if (ExpectedWithin == usual)
+            {
+                ExpectedWithin = Usual;
+            }
+
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ExpectedWithin)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(WithinShown)));
+        }
+    }
+
+    private string _expectedValue = string.Empty;
+
+    /// <summary>The figure as it was measured, in the unit it is shown in.</summary>
+    public double Measured => _measured;
+
+    private bool OfNothing => double.TryParse(ExpectedValue.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var typed) && typed == 0.0;
+
+    // How far off a test allows unless somebody says: a hundredth of the value, or of a value of zero a hundredth of its unit.
+    private string Usual => ((OfNothing ? 1.0 : 100.0) * ExpectCommand.DefaultTolerance).ToString("G6", CultureInfo.InvariantCulture);
+
+    /// <summary>What the amount it may be off by is in: percent, or of a value of zero the unit, as there is no part of nothing.</summary>
+    public string WithinShown => OfNothing ? UnitShown : "%";
 
     // What the box was filled in with from the project's test.
     private string? _held;
 
     /// <summary>How far off it may be, as typed: a percentage, or of a value of zero the difference itself.</summary>
-    public string ExpectedWithin { get; set; } = (100.0 * ExpectCommand.DefaultTolerance).ToString("G6", CultureInfo.InvariantCulture);
+    public string ExpectedWithin { get; set; } = string.Empty;
 
     /// <summary>The unit, or nothing for a plain number.</summary>
     public string UnitShown => _unit == "1" ? string.Empty : _unit;
@@ -134,9 +165,21 @@ public sealed class FigureRow : INotifyPropertyChanged
     /// <param name="expected">The expectation, or null where there is no test.</param>
     public void Take(ExpectationDocument? expected)
     {
+        // Keeping another figure's test says nothing of this one, whose boxes may have been typed in.
+        if (expected == _expected)
+        {
+            return;
+        }
+
         _expected = expected;
 
-        if (expected is not null)
+        if (expected is null)
+        {
+            _held = null;
+            ExpectedValue = Number(_measured);
+            ExpectedWithin = Usual;
+        }
+        else
         {
             ExpectedValue = _held = Number(ExpectCommand.In(expected, _unit));
             ExpectedWithin = (expected.Value == 0.0 ? expected.Tolerance : 100.0 * expected.Tolerance).ToString("G6", CultureInfo.InvariantCulture);
@@ -160,7 +203,9 @@ public sealed class FigureRow : INotifyPropertyChanged
 
         if (!double.TryParse(ExpectedWithin.Trim().TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out var within) || !(within > 0.0 && double.IsFinite(within)))
         {
-            return $"'{ExpectedWithin}' is not how far off it may be: a percentage above zero, such as 1";
+            return typed == 0.0
+                ? $"'{ExpectedWithin}' is not how far from zero it may be: a number above zero{(UnitShown.Length > 0 ? " in " + UnitShown : string.Empty)}, such as {Usual}"
+                : $"'{ExpectedWithin}' is not how far off it may be: a percentage above zero, such as 1";
         }
 
         // Left as it was filled in, it is the test's own number, which has more digits than were shown; and as the measured
@@ -206,6 +251,9 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
     // there are none. Kept apart from the status so a stopped refresh can say what is still
     // being shown after the status line has moved on to saying it was stopped.
     private string? _shown;
+
+    // The model they are of, as it was written.
+    private string? _of;
 
     /// <summary>Opens the results view over a session.</summary>
     /// <param name="session">The session, which owns the model.</param>
@@ -281,7 +329,13 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
             return false;
         }
 
-        return await TestedAsync(() => _session.ExpectAsync(row.Name, value, tolerance)).ConfigureAwait(true);
+        return await TestedAsync(() =>
+        {
+            _session.Journal.Reconcile();
+
+            // Left as shown, it is what is on show that is to be held to, and the model gives something else by now.
+            return _session.ExpectAsync(row.Name, value ?? (_session.Journal.Content == _of ? null : row.Measured), tolerance);
+        }).ConfigureAwait(true);
     }
 
     /// <summary>Takes away the project's test of a figure.</summary>
@@ -301,7 +355,8 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
             var outcome = await change().ConfigureAwait(true);
 
             Status = $"{Words.Of(outcome.FigureOfMerit)}{ExpectCommand.Says(outcome)[outcome.FigureOfMerit.Length..]}."
-                + (outcome.Found is null ? string.Empty : " Run tests, on the Project tab, asks again.");
+                + (outcome.Found is null ? string.Empty : " Run tests, on the Project tab, asks again.")
+                + (WarningNote.Worst(outcome.Found?.Warnings ?? []) is { Length: > 0 } warned ? " " + warned : string.Empty);
             Expect();
 
             return true;
@@ -426,6 +481,7 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
 
     private bool Show(ResultsOutcome outcome)
     {
+        _of = _session.Journal.Content;
         Rows.Clear();
 
         foreach (var ion in outcome.Ions)

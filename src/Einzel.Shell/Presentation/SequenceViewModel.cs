@@ -226,6 +226,12 @@ public sealed class SequenceViewModel : INotifyPropertyChanged
     {
         ArgumentNullException.ThrowIfNull(box);
 
+        // As it was shown, spaces and all.
+        if ((typed ?? string.Empty) == box.Shown)
+        {
+            return false;
+        }
+
         typed = typed?.Trim() ?? string.Empty;
 
         // A box of a row since replaced, leaving with what has been applied already.
@@ -329,12 +335,34 @@ public sealed class SequenceViewModel : INotifyPropertyChanged
             path => $"einzel phase remove {path} --phase {ShellSession.Quoted(Which(row.Place))}");
     }
 
+    /// <summary>The phase a row was of, as it is now that an edit has made the rows again.</summary>
+    /// <param name="row">The row as it was.</param>
+    /// <returns>The row there is, or null where there is none.</returns>
+    public PhaseRow? Now(PhaseRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        return Phases.Contains(row) ? row : Phases.FirstOrDefault(p => p.Place == row.Place);
+    }
+
+    /// <summary>The setting of a phase a row was of, likewise.</summary>
+    /// <param name="setting">The row as it was.</param>
+    /// <returns>The row there is, or null where the phase no longer changes it.</returns>
+    public PhaseSettingRow? Now(PhaseSettingRow setting)
+    {
+        ArgumentNullException.ThrowIfNull(setting);
+
+        return Phases.FirstOrDefault(p => p.Place == setting.Phase)?.Settings.FirstOrDefault(s => s.Name == setting.Name);
+    }
+
     // By its name, which is what the journal is read by, or by its number where the name would not do.
     private string Which(int place)
     {
         var name = Phases[place - 1].Name;
 
-        return Phases.Count(p => p.Name == name) == 1 && !name.Contains('"', StringComparison.Ordinal) ? name : place.ToString(CultureInfo.InvariantCulture);
+        return Phases.Count(p => p.Name == name) == 1 && !name.Contains('"', StringComparison.Ordinal) && !name.StartsWith('#')
+            ? name
+            : string.Create(CultureInfo.InvariantCulture, $"#{place}");
     }
 
     private bool Stands(PhaseBox box) => Phases.Any(p =>

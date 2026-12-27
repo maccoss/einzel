@@ -183,7 +183,7 @@ public sealed class SourceCommandTests : IDisposable
 
         Assert.Null(there.From);
         Assert.Equal(
-            ["the 40 ions going through middle in first", "the 2 ions going through gate in trap, the first time each did", "the ion coming back through gate in trap"],
+            ["the 40 ions going through middle in first", "the 2 ions going through gate in trap, the first time any did", "the ion coming back through gate in trap"],
             there.Choices.Select(choice => choice.Said));
         Assert.Contains("torn.crossings.csv", Assert.Single(there.Unread), StringComparison.Ordinal);
         Assert.Equal(["trap", "trap"], SourceCommand.List(First).Choices.Select(c => Path.GetFileName(c.File).Split('.')[0]));
@@ -193,7 +193,7 @@ public sealed class SourceCommandTests : IDisposable
             + "gate,0,1,1,2,-40,0,0,20000,0,0\ngate,0,2,-1,3,-40,1,0,-20000,0,0\ngate,0,3,1,4,-30,0,0,20000,0,0\n"
             + "gate,1,1,-1,2,-40,0,0,-20000,0,0\ngate,1,2,1,3,-40,0,0,20000,0,0\n");
         Assert.Equal(
-            ["the ion going through gate in torn, the first time each did; 1 more that did so only later is left out", "the 2 ions coming back through gate in torn"],
+            ["the ion going through gate in torn, the first time any did; 1 more that did so only later is left out", "the 2 ions coming back through gate in torn"],
             SourceCommand.List(second).Choices.Where(c => c.File.Contains("torn", StringComparison.Ordinal)).Select(c => c.Said));
 
         // The first time, and not the time after.
@@ -334,5 +334,91 @@ public sealed class SourceCommandTests : IDisposable
         var root = JsonNode.Parse(File.ReadAllText(path))!;
         edit(root);
         File.WriteAllText(path, root.ToJsonString());
+    }
+
+    /// <summary>Where each ion crossed once they are all taken, whichever crossing of its own it was, and so it is all of them whose middle is put.</summary>
+    [Fact]
+    public void TheMiddleIsOfTheIonsTaken()
+    {
+        var second = Second();
+        var file = Path.Combine(_root, "results", "both.crossings.csv");
+
+        File.WriteAllText(file, Header + "gate,0,1,1,2,-40,0,0,20000,0,0\ngate,1,1,-1,2,-20,0,0,-20000,0,0\ngate,1,2,1,3,-20,0,0,20000,0,0\n");
+        File.WriteAllText(second, SourceCommand.From(second, file, way: "through").Text);
+
+        var made = ModelJson.Parse(File.ReadAllText(second)).Source!.Recorded!;
+        Assert.Null(made.Crossing);
+        Assert.Equal(-30.0, made.Pivot!.Value[0]);
+        Assert.Equal(2, Compiled(second).Cloud.Ions);
+        Assert.Equal(-1.0, Compiled(second).SourcePosition.X, 1e-9);
+    }
+
+    /// <summary>A few degrees either side of a heading, most often the packet's own noise, are not a reason to turn it over about that heading.</summary>
+    [Fact]
+    public void AFewDegreesAreNotWorthATurn()
+    {
+        var second = Second();
+        Edit(second, root => root["source"]!["direction"]!["value"] = new JsonArray(1.0, 0.0, -0.05));
+        var file = Path.Combine(_root, "results", "hair.crossings.csv");
+        File.WriteAllText(file, Header + "gate,0,1,1,2,10,0,0,20000,0,1000\n");
+
+        Assert.Null(ModelJson.Parse(SourceCommand.From(second, file).Text).Source!.Recorded!.Rotate);
+    }
+
+    /// <summary>Where the recording a model starts from is gone, which way its ions set off is not known: a turn it had is kept, and that is said.</summary>
+    [Fact]
+    public void ATurnIsKeptWhereTheLastRecordingIsGone()
+    {
+        var second = Second();
+        Edit(second, root => root["source"]!["direction"]!["value"] = new JsonArray(0.0, 1.0, 0.0));
+        var gone = Path.Combine(_root, "results", "gone.crossings.csv");
+        File.Copy(Recording, gone);
+        File.WriteAllText(second, SourceCommand.From(second, gone).Text);
+        File.Delete(gone);
+
+        var (text, outcome) = SourceCommand.From(second, Recording);
+        var made = ModelJson.Parse(text).Source!.Recorded!;
+        Assert.Equal(("z", 0.5), (made.Rotate!.Single().About, made.Rotate!.Single().HalfTurns!.Value));
+        Assert.Contains("turned as the recording before was", Assert.Single(outcome.Changed), StringComparison.Ordinal);
+        Assert.Null(ModelJson.Parse(SourceCommand.From(second, Recording, inPlace: true).Text).Source!.Recorded!.Rotate);
+
+        Edit(second, root => ((JsonObject)root["source"]!["recorded"]!).Remove("rotate"));
+        Assert.Contains("not turned", Assert.Single(SourceCommand.From(second, Recording).Outcome.Changed), StringComparison.Ordinal);
+    }
+
+    /// <summary>What a run wrote of planes its model no longer has is not offered as what that model records, and what is there is said.</summary>
+    [Fact]
+    public void WhatAModelNoLongerRecordsIsNotOffered()
+    {
+        var second = Second();
+        File.Copy(Recording, Path.Combine(_root, "results", "first.heavy.crossings.csv"));
+        Assert.Equal(2, SourceCommand.List(second).Choices.Count);
+
+        Edit(First, root => ((JsonObject)root).Remove("record"));
+        var there = SourceCommand.List(second);
+        Assert.Empty(there.Choices);
+        Assert.Equal(2, there.Unread.Count);
+        Assert.All(there.Unread, u => Assert.Contains("first records its ions at no plane now", u, StringComparison.Ordinal));
+
+        // One nobody here made is still somebody's.
+        File.Move(Recording, Path.Combine(_root, "results", "brought.crossings.csv"));
+        Assert.Single(SourceCommand.List(second).Choices);
+    }
+
+    /// <summary>
+    /// Recorded ions are not offered a push that flies them on one clock, which is refused of ions that start at different times, and asking
+    /// for it all the same brings no cloud with it.
+    /// </summary>
+    [Fact]
+    public void RecordedIonsAreNotOfferedOneClock()
+    {
+        var second = Second();
+        IReadOnlyList<string> Offered() => OutlineCommand.Execute(second).Settings.Single(s => s.Path == "transport/spaceCharge").Choices!;
+
+        Assert.Equal(["none", "direct", "pic"], Offered());
+        File.WriteAllText(second, SourceCommand.From(second, Recording).Text);
+
+        Assert.Equal(["none"], Offered());
+        Assert.Empty(ModelSettings.ToGoWith(File.ReadAllText(second), "transport/spaceCharge", "direct"));
     }
 }

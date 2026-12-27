@@ -675,4 +675,69 @@ public sealed class SubprocessRunnerTests(ITestOutputHelper output) : IDisposabl
 
         return best;
     }
+
+    /// <summary>What an extension answers is read however busy the process that asked is.</summary>
+    /// <remarks>
+    /// Read by a task from the pool, it was waited for two seconds after the child was gone, and with every thread of the pool
+    /// at work the task had not begun: an extension that had answered was refused for having returned nothing.
+    /// </remarks>
+    [Fact]
+    public async Task AnAnswerIsReadThoughThePoolIsBusy()
+    {
+        RequireInterpreter();
+
+        var folder = Install(
+            "busy",
+            """{ "name": "busy", "version": "0.1.0", "kind": "objective", "resources": { "timeoutMs": 180000 }, "entry": "extension.py" }""",
+            """
+            def run(payload):
+                return {"value": 3.0}
+            """);
+
+        // Asleep rather than waiting on an event: the pool makes up at once for a thread it knows to be waiting.
+        var done = false;
+        var work = Enumerable.Range(0, 64 * Environment.ProcessorCount).Select(_ => Task.Factory.StartNew(() =>
+        {
+            while (!Volatile.Read(ref done))
+            {
+                Thread.Sleep(10);
+            }
+        }, CancellationToken.None, TaskCreationOptions.PreferFairness, TaskScheduler.Default)).ToArray();
+
+        try
+        {
+            // Asked from a thread that is not the pool's, as the command line asks. One of the pool's keeps what it starts in
+            // a queue of its own and runs it as soon as it waits, so from there nothing is ever late.
+            var answered = new TaskCompletionSource<double>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var asking = new Thread(() =>
+            {
+                try
+                {
+                    answered.SetResult(Run(folder, new JsonObject()).Output!["value"]!.GetValue<double>());
+                }
+                catch (EinzelException refused)
+                {
+                    answered.SetException(refused);
+                }
+            });
+
+            asking.Start();
+            asking.Join();
+            Volatile.Write(ref done, true);
+            Assert.Equal(3.0, await answered.Task);
+        }
+        finally
+        {
+            Volatile.Write(ref done, true);
+            await Task.WhenAll(work);
+        }
+    }
+
+    /// <summary>The script an extension is started by is this process's own: another writing its copy emptied the one a child was reading.</summary>
+    [Fact]
+    public void TheHostScriptIsNotSharedWithAnotherProcess()
+    {
+        Assert.True(File.Exists(SubprocessRunner.Host));
+        Assert.StartsWith("einzel-ext-", Path.GetFileName(Path.GetDirectoryName(SubprocessRunner.Host)), StringComparison.Ordinal);
+    }
 }

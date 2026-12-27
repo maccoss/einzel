@@ -710,7 +710,9 @@ The plot of the stored run scrolls with the figures. It was held above them with
 
 **A density's figures are read off the run, and nothing is flown to get them.** The pane used to list focusing coefficients and a turn-around time for a
 drift tube, from an ion flown through a field the run had never flown one in, and to leave out when its ions arrived. The second, coarser run costs about an
-eighth of the first or less, is announced, and is heard by **Stop**.
+eighth of the first or less, is announced, and hears **Stop** as it steps. A radial spread is of the ions still inside, so it is left out once they have all
+left. A grid with four intervals along an axis cannot be made coarser there: its figures are left out and `density.not-compared` says so, where they used to come
+back as exact. What was found of a figure that is left out, such as a peak that came after the ramp, is said among the notes.
 
 **A model of several kinds of ion has each ion's figures under its own name**, "heavy, m/z 2000", and none of the model's: a flight time is of an ion. Flown apart, they are the figures of
 that ion's own model. Where the ions push on each other they are of the packet the run flew, read off that flight and not flown again. Densities are read off the one run they share, with one coarser run for all of them.
@@ -718,7 +720,8 @@ that ion's own model. Where the ions push on each other they are of the packet t
 
 A figure that is not of this model is left out, and `results.no-envelope` names it. A crossing is left out where the ion met the gas, which takes it off
 the plane it was launched in, and is quoted as in a vacuum where it met nothing. A frequency is left out where the
-strongest line is at the end of the band, which is what a drift from one end to the other looks like.
+strongest line is at the end of the band, which is what a drift from one end to the other looks like, and where the ion did not go to and fro at least
+twice along that axis: one crossing a gap, or going half way round a magnet, has a strongest line and no frequency. Nor has one that moved by the last digit of its position.
 
 ## The regime inspector
 
@@ -1757,7 +1760,8 @@ the model's fields and not its parameters, and what one is worked out from is st
 ImageData. It is read before the model changes, and the line under it says what it holds: which array, from how much to how much, over which place,
 so a box in millimeters taken for meters is seen. **What the file does not say is asked, and nothing is chosen beforehand**: which array where
 several could be it, and always the unit of a pressure, because millibars read as pascals are a gas a hundred times too thin that looks like any
-other. A file outside the project is copied to beside the model, which is said. **Remove** has the gas be the same everywhere again and leaves the
+other. A file outside the project is copied to beside the model, which is said, and is not left there where the change is not made. A large file is read
+while the window goes on answering. **Remove** has the gas be the same everywhere again, or still where the model gives it no velocity, and leaves the
 file. Each is `einzel gas` (`docs/cli.md`), journaled as that line (`GasFilesViewModel`, `GasFilesTests`).
 
 ### The model's text can be edited in the window
@@ -2159,7 +2163,8 @@ the instrument is that way. Typing in an end makes it the typed line. **Show** c
 changes with time has a box for when.
 
 **It reads the field the picture was drawn from** (`ProbeLine.Along`), so nothing is solved for it and it follows an electrode being dragged and a
-setting being slid. It is read only while the tab is open. **Save figure...** writes what `einzel probe --out` writes, from the model on disk, and
+setting being slid. A frame of a watched run has no field, so the line stays the one of the picture before it. It is read only while the tab is
+open, and never fills a box somebody is typing in. **Save figure...** writes what `einzel probe --out` writes, from the model on disk, and
 the journal keeps that line.
 
 **Checked in a live window** on the lens and the quadrupole, whose field strength runs straight from nothing at the axis to 250 V/mm at the rods, 2V/r0.
@@ -2168,14 +2173,16 @@ the journal keeps that line.
 ### What a run would cost, and a model worked out both ways
 
 **How long?** on the Results tab is `einzel estimate` in a sentence: how long a run takes on this computer, how much memory, and whether the field or
-the ions take the time. A trial flight that did not get far enough to time is said to be one. An edit takes the sentence down.
+the ions take the time. A trial flight that did not get far enough to time is said to be one, how far apart the same work timed twice
+came is said where it was, and a density being followed is named as that. An edit takes the sentence down.
 
 **Check field**, beside it, is `einzel solve` in sentences: whether the field settled and stays within what the electrodes hold, and how fine its mesh is. A good answer is about the
 equations on that mesh and not about whether the mesh is fine enough, so it says that too, and how to find out.
 
 **Compare** on the Regime tab is `einzel compare`: the model as single ions and as a spreading density, with the time and the share that arrived for
 each, how far apart they are, and whether the number of ions flown explains it. It can be stopped between two ions and at any step of the density. The
-sentences are the command layer's (`EstimateCommand.Say`, `ModeComparison.Say`), so the window decides nothing about what agreement is. `CompareTabTests`
+sentences are the command layer's (`EstimateCommand.Say`, `ModeComparison.Say`), so the window decides nothing about what agreement is. An edit
+leaves the comparison up and says beside it that it is of the model before. `CompareTabTests`
 holds them, and both were used in a live window on the drift tube and the TIMS analyzer, whose comparison stopped in 0.4 s.
 
 ### A figure is made a test where it is read
@@ -2236,7 +2243,7 @@ Everything the command line does with a finished model, the window does too:
 | Ask which stored results still stand | Project tab | `einzel verify` |
 | Write a page of what was run, and open it | Project tab | `einzel report` |
 | Ask whether this computer has what Einzel uses, and whether its graphics card can be used | **Check this computer**, Project tab | `einzel doctor --check-card` |
-| Make a figure of one's own | **Make**, Extensions tab | `einzel ext register` |
+| Make a figure of one's own | **Make**, Extensions tab | `einzel ext register --from-model` |
 | Try it on the open model | **Try on this model**, Extensions tab | `einzel ext test --from-model` |
 | Ask whether the field settled, and how fine its mesh is | **Check field**, Results tab | `einzel solve` |
 

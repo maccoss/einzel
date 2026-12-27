@@ -270,11 +270,16 @@ public static class PhaseCommand
         {
             ArgumentNullException.ThrowIfNull(phase);
 
+            if (ByNumber.Find(phase, Phases.Count, marked: true) is { } said)
+            {
+                return said;
+            }
+
             var named = Enumerable.Range(0, Phases.Count).Where(i => NameOf(i) == phase).ToList();
 
-            if (named.Count == 0 && int.TryParse(phase, NumberStyles.None, CultureInfo.InvariantCulture, out var place) && place >= 1 && place <= Phases.Count)
+            if (named.Count == 0 && ByNumber.Find(phase, Phases.Count, marked: false) is { } place)
             {
-                return place - 1;
+                return place;
             }
 
             Require(
@@ -282,7 +287,7 @@ public static class PhaseCommand
                 Phases.Count == 0 ? "it has none: add one with 'einzel phase add'" : "it has " + string.Join(", ", Enumerable.Range(0, Phases.Count).Select(NameOf)));
             Require(
                 named.Count == 1, flag, $"{named.Count} phases are called '{phase}'",
-                "say which by its number: " + string.Join(" or ", named.Select(i => i + 1)));
+                "say which by its number: " + string.Join(" or ", named.Select(i => string.Create(CultureInfo.InvariantCulture, $"#{i + 1}"))));
 
             return named[0];
         }
@@ -292,6 +297,7 @@ public static class PhaseCommand
             name ??= Enumerable.Range(Phases.Count + 1, Phases.Count + 1)
                 .Select(n => string.Create(CultureInfo.InvariantCulture, $"phase {n}")).First(n => !Taken(n));
 
+            Require(!string.IsNullOrWhiteSpace(name), "name", "a phase's name has something in it", "say what it is for, as in 'fill'");
             Require(!Taken(name), "name", $"the model has a phase called '{name}' already", "give this one another name");
 
             var made = new JsonObject { ["name"] = name };
@@ -341,8 +347,10 @@ public static class PhaseCommand
             {
                 Require(double.IsFinite(duration) && duration > 0.0, "duration-us", "a phase lasts a time greater than zero", "give it in microseconds");
 
-                var unit = (string?)phase["duration"]?["unit"] ?? "us";
                 var was = In(phase["duration"], "us");
+
+                // One given in something that is no time is put right by this.
+                var unit = was is null ? "us" : (string?)phase["duration"]?["unit"] ?? "us";
 
                 phase["duration"] = new JsonObject { ["value"] = Tidy(Quantity.From(duration, "us").In(unit)), ["unit"] = unit };
                 _changed.Add($"{NameOf(at)} lasts {Said(duration)} us" + (was is { } before ? $", from {Said(before)}" : string.Empty));
@@ -401,6 +409,12 @@ public static class PhaseCommand
             Require(
                 declared["expression"] is null, flag, $"'{setting}' is worked out as '{(string?)declared["expression"]}', so its value is the formula's",
                 "a phase can change " + string.Join(", ", settable));
+            Require(
+                settable.Contains(setting), flag,
+                Reached().Places.Contains(setting)
+                    ? $"'{setting}' says something that stays as it is for the whole run - where an electrode is, how the field is driven, the ions or the gas - and a phase would change only the rest"
+                    : $"nothing an electrode holds follows from '{setting}', so the phase would change nothing",
+                "a phase can change " + string.Join(", ", settable));
             Require(double.IsFinite(to), flag, "a setting is a finite number", "give the magnitude in the parameter's own unit");
 
             var unit = (string?)declared["unit"] ?? string.Empty;
@@ -416,6 +430,22 @@ public static class PhaseCommand
 
         /// <summary>The free parameters that say what an electrode holds, and nothing about where one is, the ions or the gas.</summary>
         public IReadOnlyList<string> Settable()
+        {
+            var (holds, places) = Reached();
+
+            return
+            [
+                .. Parameters.Where(p => p.Value is JsonObject d && d["expression"] is null && !Pinned(d) && holds.Contains(p.Key) && !places.Contains(p.Key))
+                    .Select(p => p.Key),
+            ];
+
+            // A constant of nature, or of the model, given a range of one value.
+            static bool Pinned(JsonObject declared) =>
+                declared["minimum"] is { } low && declared["maximum"] is { } high && (double)low == (double)high;
+        }
+
+        // What an electrode holds comes from, and what says where one is, how the field is driven, the ions or the gas.
+        private (HashSet<string> Holds, HashSet<string> Places) Reached()
         {
             var (holds, places) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
 
@@ -445,15 +475,7 @@ public static class PhaseCommand
                 Reach(value, places);
             }
 
-            return
-            [
-                .. Parameters.Where(p => p.Value is JsonObject d && d["expression"] is null && !Pinned(d) && holds.Contains(p.Key) && !places.Contains(p.Key))
-                    .Select(p => p.Key),
-            ];
-
-            // A constant of nature, or of the model, given a range of one value.
-            static bool Pinned(JsonObject declared) =>
-                declared["minimum"] is { } low && declared["maximum"] is { } high && (double)low == (double)high;
+            return (holds, places);
         }
 
         // Every parameter a part of the document comes from, directly or through others.

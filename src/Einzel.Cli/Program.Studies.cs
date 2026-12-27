@@ -130,6 +130,7 @@ public static partial class Program
             Console.Error.WriteLine("              [--also <name>=<from>:<to>] [--points N] [--log] [--ions N] [--project <dir>] [--dry-run] [--json]");
             Console.Error.WriteLine("  --from, --to  in the parameter's own declared unit, as 'einzel outline' lists it");
             Console.Error.WriteLine("  --also        a second parameter: the figure at every pair of the two, --points of each, as a map");
+            Console.Error.WriteLine("  --log         points spaced by ratio, those of --parameter; a second is spaced evenly");
             Console.Error.WriteLine("run 'einzel schema --study' for the shape of a study file");
             return (int)ExitCode.ValidationFailure;
         }

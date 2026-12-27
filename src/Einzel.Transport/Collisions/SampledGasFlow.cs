@@ -1,3 +1,6 @@
+using System.Globalization;
+
+using Einzel.Core.Errors;
 using Einzel.Core.Geometry;
 
 namespace Einzel.Transport.Collisions;
@@ -55,6 +58,7 @@ public sealed class SampledGasFlow : IGasFlow
     /// <exception cref="ArgumentNullException"><paramref name="values"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A count is not positive.</exception>
     /// <exception cref="ArgumentException">The sample count does not match the extent.</exception>
+    /// <exception cref="EinzelException">A sample is not a finite number.</exception>
     public SampledGasFlow(
         int countX, int countY, int countZ, Vec3 originSi, Vec3 spacingSi, double[] values)
         : this(new SampledGrid(3, countX, countY, countZ, originSi, spacingSi, values))
@@ -65,6 +69,7 @@ public sealed class SampledGasFlow : IGasFlow
     /// <param name="grid">The samples.</param>
     /// <exception cref="ArgumentNullException"><paramref name="grid"/> is null.</exception>
     /// <exception cref="ArgumentException">The grid does not carry three components.</exception>
+    /// <exception cref="EinzelException">A sample is not a finite number.</exception>
     public SampledGasFlow(SampledGrid grid)
     {
         ArgumentNullException.ThrowIfNull(grid);
@@ -88,6 +93,22 @@ public sealed class SampledGasFlow : IGasFlow
                 (values[i] * values[i])
                 + (values[i + 1] * values[i + 1])
                 + (values[i + 2] * values[i + 2]));
+
+            // A solver writes NaN where it has no answer, inside a wall for one. Flown through, it is a
+            // step that is never accepted.
+            if (!double.IsFinite(speed))
+            {
+                throw new EinzelException(new EinzelError
+                {
+                    Code = ErrorCodes.SchemaInvalid,
+                    Path = "/transport/gas/velocityField",
+                    Constraint = string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"the velocity at place {i / 3} is ({values[i]:G6}, {values[i + 1]:G6}, {values[i + 2]:G6}), and a gas moves at a finite speed"),
+                    Suggestion = "a flow calculation writes NaN where it has no answer, such as inside a wall. "
+                        + "Export the field with those places set to zero",
+                });
+            }
 
             fastest = Math.Max(fastest, speed);
             moving |= speed > 0.0;

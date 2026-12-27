@@ -83,6 +83,9 @@ public sealed partial class MainWindow
             choices.Tag = given;
             choices.ItemsSource = given.Select(choice => char.ToUpperInvariant(choice.Said[0]) + choice.Said[1..]).ToList();
             choices.SelectedIndex = given.Count == 1 ? 0 : -1;
+
+            // An answer to the last question, and ticked it would leave these where the other instrument's coordinates have them.
+            this.FindControl<CheckBox>("RecordedInPlace")!.IsChecked = false;
         }
 
         this.FindControl<TextBlock>("RecordedFrom")!.IsVisible = source.From.Length > 0;

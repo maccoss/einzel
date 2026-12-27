@@ -396,6 +396,23 @@ public sealed partial class ElectrodeEditor
         }
     }
 
+    // An electrode's potential is often another setting's: the bounds are that one's, and are not of the number typed.
+    private static string Of(EinzelError why)
+    {
+        const string parameters = "/parameters/";
+
+        if (!why.Path.StartsWith(parameters, StringComparison.Ordinal))
+        {
+            return why.Constraint;
+        }
+
+        var name = Words.Of(why.Path[parameters.Length..].Split('/')[0]);
+
+        return why.Observed is { } was
+            ? string.Create(CultureInfo.InvariantCulture, $"{name} would be {was.Value:G6} {was.Unit}, and {why.Constraint}")
+            : $"for {name}, {why.Constraint}";
+    }
+
     private bool Do(Func<(string Text, ElectrodeEditOutcome Outcome)> change, Func<string, string> command)
     {
         _noted = null;
@@ -407,7 +424,7 @@ public sealed partial class ElectrodeEditor
             if (!outcome.Applied)
             {
                 var why = outcome.Errors[0];
-                Status = $"Not done, because then {why.Constraint}.";
+                Status = $"Not done, because then {Of(why)}.";
                 return false;
             }
 

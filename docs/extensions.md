@@ -9,6 +9,7 @@ in-process.
 
 ```
 einzel ext register shortest        # scaffolds a working extension
+einzel ext register shortest --from-model models/funnel.json   # for a model that steps a density
 einzel ext test shortest --from-model models/reflectron.json   # hand it what a study would
 einzel ext test shortest --input payload.json                  # or a payload of your own
 einzel ext list                     # what is installed, and what this build cannot contain
@@ -17,10 +18,13 @@ einzel ext list                     # what is installed, and what this build can
 `register` writes an extension that **runs immediately**, for the same reason
 `einzel init` writes a model that runs: an agent with a template that works can
 change one thing and see what happens, where an agent with a stub has to fix
-somebody else's code before it can start.
+somebody else's code before it can start. It starts from the resolving power, which a model
+that steps a density has none of: `--from-model` starts one for such a model from its
+transmission. It replaces neither file where one of the two is there already.
 
-Tried with neither, it is handed no settings and every figure it declares as null, which is what a study hands it for a design that lost its beam. The shell's Extensions tab does the
-same three things with buttons, and its Scan tab lists each objective as `ext:name`.
+Tried with neither, it is handed no settings and every figure it declares as null, which is what a study hands it for a design that lost its beam. What the
+engine's own figures earned on the way to the extension is reported with its answer, by a trial and by a study (GRD-2). What it writes on stderr is said by a trial. The shell's Extensions tab does the
+same three things with buttons, making one for the model that is open, and its Scan tab lists each objective as `ext:name`.
 
 An extension is a folder under `extensions/` with a manifest and a Python file.
 Nothing has to be told about it — copying a folder in is a complete install,

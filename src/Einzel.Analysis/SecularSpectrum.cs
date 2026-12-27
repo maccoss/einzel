@@ -157,12 +157,14 @@ public sealed record SecularSpectrum
         var record = times[^1] - times[0];
         var lines = new SpectralLine[steps];
 
-        for (var s = 0; s < steps; s++)
+        // Across the cores, since each trial frequency goes over the whole record and none depends on another: the
+        // lines are the same whichever core makes them. One after another, 3 ms in a trap took nine seconds an axis.
+        Parallel.For(0, steps, s =>
         {
             var frequency = lowHz + ((highHz - lowHz) * s / (steps - 1.0));
 
             lines[s] = new SpectralLine(frequency, Power(times, values, variance, frequency));
-        }
+        });
 
         return new SecularSpectrum(lines, samples.Count, record, 1.0 / record);
     }

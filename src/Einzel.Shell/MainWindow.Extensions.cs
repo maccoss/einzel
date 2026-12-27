@@ -71,6 +71,7 @@ public sealed partial class MainWindow
             return;
         }
 
+        var said = this.FindControl<TextBlock>("ProjectStatus")!.Text;
         SayTried("trying " + row.Name + "...");
 
         try
@@ -81,6 +82,11 @@ public sealed partial class MainWindow
         catch (Exception refused)
         {
             SayTried("Could not try it: " + Reason(refused));
+        }
+        finally
+        {
+            TakeBackStopping("ProjectStatus", said);
+            HeardTooLate(stopped: false);
         }
 
         _tree?.RefreshHistory();

@@ -164,10 +164,18 @@ public sealed record ExtensionManifest
     /// envelope needs both computed for it. Declared rather than inferred, because
     /// each ensemble figure flies a cloud, and computing all of them for every draw
     /// of a thousand-draw study would spend most of the study on numbers nobody
-    /// asked for.
+    /// asked for. A manifest that writes <c>null</c> asks for none.
     /// </remarks>
-    public IReadOnlyList<string> Figures { get; init; } = [];
+    public IReadOnlyList<string> Figures
+    {
+        get;
+        init => field = value ?? [];
+    } = [];
 
-    /// <summary>What it needs to run.</summary>
-    public ExtensionResources Resources { get; init; } = new();
+    /// <summary>What it needs to run, which is the defaults where a manifest writes <c>null</c>.</summary>
+    public ExtensionResources Resources
+    {
+        get;
+        init => field = value ?? new();
+    } = new();
 }

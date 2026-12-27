@@ -177,13 +177,13 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel sweep <study.json>` | Tolerance Monte Carlo, and which parameter binds first |
 | `einzel sweep <model.json> --tolerance <name>=<x> --figure <figure>` | The same with no study file to write first. `--tolerance` once for each parameter that is not held exactly, with the most it is off by in its own unit; `--draws` (200) instruments, `--seed` (1), and `--normal` where a tolerance is one standard deviation and not a limit |
 | `einzel scan <study.json>` | One parameter across a range: one row per point, and a curve |
-| `einzel scan <model.json> --parameter <name> --from <a> --to <b> --figure <figure>` | The same scan with no study file to write first: it writes one into `studies/` and runs it. `--points` (11), `--log` for points spaced by ratio, `--also <name>=<a>:<b>` for a second parameter, read at every pair with the first and drawn as a map, `--ions` for a cloud figure |
+| `einzel scan <model.json> --parameter <name> --from <a> --to <b> --figure <figure>` | The same scan with no study file to write first: it writes one into `studies/` and runs it. `--points` (11), `--log` for points spaced by ratio (the first parameter's; the second's are spaced evenly), `--also <name>=<a>:<b>` for a second parameter, read at every pair with the first and drawn as a map, `--ions` for a cloud figure |
 | `einzel boundary <study.json>` | Bisect onto a stability boundary, to ACC-6 (Class B) |
 | `einzel boundary <model.json> --parameter <name> --from <a> --to <b> --figure <figure> --threshold <value>` | Where the figure crosses a value, with no study file to write first. The value is in the figure's own unit; `--inside above\|below` (above) says which side of it is the one wanted |
 | `einzel optimize <study.json>` | Search the declared parameters for a better design |
 | `einzel optimize <model.json> --parameter <name> --from <a> --to <b> --figure <figure>` | Find the best value of one parameter with no study file to write first, as `scan` does: it looks over the whole range, then closes in on the best of what it saw. `--sense minimize\|maximize` where the figure's own is not what is wanted, or `--target <value>` for the parameter that brings the figure to a value, in its own unit; `--look` (15) places first and `--tries` (60) in all. `--also <name>=<a>:<b>` varies another parameter with it, as often as wanted, each adding 60 tries |
-| `einzel preview <model.json>` | A fast, deliberately inexact look, marked as such (GRD-5). Refused for a model that computes a density, which has no flight time to preview. Of several kinds of ion, each one's flight time: `flown` in the JSON, where the model's own is null |
-| `einzel test [dir]` | Run the project's tests |
+| `einzel preview <model.json>` | A fast, deliberately inexact look, marked as such (GRD-5). Refused for a model that computes a density, which has no flight time to preview. Of several kinds of ion, each one's flight time: `flown` in the JSON, where the model's own is null, and what is warned of some of them under their names |
+| `einzel test [dir]` | Run the project's tests. One that asks what cannot be answered, a figure there is none of or a unit that is not of it, fails by itself and says why; the rest still run |
 | `einzel expect <model>` | Write a test of what a figure of a model should be, change it, or take it away |
 | `einzel verify [dir]` | Are the stored results still the answer? (GRD-10) |
 | `einzel report [dir]` | An account of what has been run, as one self-contained page (Amendment 43) |
@@ -207,7 +207,8 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `--vtu` | `run` only: write the trajectory for ParaView, or the density for a diffusive model - including a sequenced run that ends in the diffusive description |
 | `--at-us <t>` | `render section` and `render surface`: the instant to draw a driven field (or, for a section, a diffusive density) at |
 | `--cycle-mean` | `render surface` only: draw the potential averaged over one drive cycle - for a sinusoidal drive, the DC part - instead of an instant. Refused for a field with no drive (static, or a sequence of static states) |
-| `--plane xy\|xz\|yz`, `--offset-mm d`, `--box-mm a0,b0,a1,b1` | `render surface` only: the plane, its offset along the normal, and the rectangle sampled in the plane's own axis order |
+| `--plane xy\|xz\|yz`, `--offset-mm d` | `render section` and `render surface`: the plane, and its offset along the normal |
+| `--box-mm a0,b0,a1,b1` | `render surface`: the rectangle sampled, in the plane's own axis order |
 | `--height potential\|energy` | `render surface` only: volts, or q·phi for the model's ion in electronvolts |
 | `--view iso\|side\|top\|front` | `render still` only: the named view, along fixed axes: `side` looks along z, `front` along x, `top` straight down y, and `iso` from above and to one side. The window's buttons turn to the way the instrument runs, so its Side is `front`'s axis on one built along z |
 | `--camera az,el` | `render surface`, in place of `--view`: the azimuth and elevation to look from, in degrees; -90 is straight down, and `iso` is -35,-32. The window's **Save view** writes it for a surface turned with the mouse |
@@ -220,7 +221,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `--through-metal` | `render still` only: draw the part of a flight that metal hides, as a pale line over the metal, as the window does from the start; with `--color-ions mz` or `fate`, a paler form of the flight's own color |
 | `--color-ions energy\|mz\|fate` | `render still`, `render film` and, with `--ions` and not `energy`, `render surface`: what the flights and the ions on them are colored by. `energy` is the default; `mz` gives each mass-to-charge in the picture a color, which the output lists with the ion's name; `fate` is green arrived, dark red lost, amber unfinished |
 | `--cut xy\|xz\|yz` | `render still` only: take away the metal in front of a plane and color the plane by the potential on it, on the electrodes' scale |
-| `--offset-mm <d>` | With `--cut`: where along the plane's normal it is; without it, through zero where the instrument is built round zero, else its middle |
+| `--offset-mm <d>` | With `render still --cut`: where along the plane's normal it is; without it, through zero where the instrument is built round zero, else its middle |
 | `--cut-tilt <a>,<b>` | With `--cut`: turn the plane by so many degrees about its first axis (x for `xy` and `xz`, y for `yz`) and then about its second, up to 85 either way, about the middle of what it cuts. `--cut xz --cut-tilt 0,45` is the plane between the rods of a quadrupole along z |
 | `--cut-color potential\|field` | With `--cut`: color the plane by the potential (the default) or by the strength of the electric field, on a logarithmic scale of three decades topped at the 99th percentile of the plane's field, so the spike at a sharp edge does not wash out the rest |
 | `--cut-keeps positive\|negative` | With `--cut`: which side of the plane keeps its metal - the side the plane's normal points to, or the other. Without it, the side away from the viewer, so the plane faces them; the window's **Other side** is the other |
@@ -259,7 +260,7 @@ einzel ion remove lens.json --ion dimer
   `source` for one ion, and on each ion for several. They are moved, both ways, so an ion added and removed leaves the document as it was.
 - **An ion added is the last one with another m/z**: its charge unless `--charge` says, its count and its source. Its mobility is worked out from
   the gas's cross section, and is a copy only where the gas has none, which the command says.
-- **An ion is named by its name, or by its number from 1.** `ion 1` is what the one there was is called.
+- **An ion is named by its name, or by its number from 1.** Where a name is itself a number, or two have the same one, `"#2"` is the second. `ion 1` is what the one there was is called.
 - One that would leave a valid model invalid is refused with the reason, and the file is as it was.
 
 ### Recording ions on their way
@@ -278,7 +279,7 @@ einzel plane remove lens.json --plane exit
 - **With neither `--at-mm` nor `--facing`** it is half way from the source to the detector and parallel to it, and past the planes already on that way. Where the
   two are one place it is 10 mm ahead of the source the way the ions set off.
 - **`--facing` is which way counts as through it.** Ions crossing the other way are recorded too, and counted apart.
-- **A plane is named by its name, or by its number from 1.** Where it is and the way through it are settings, so `einzel scan` takes them.
+- **A plane is named by its name, or by its number from 1.** Where a name is itself a number, or two have the same one, `"#2"` is the second. Where it is and the way through it are settings, so `einzel scan` takes them.
 - A model that follows a density, or whose ions push on each other, has no single ion to record. It is refused with that reason, and the file is as it was.
 
 ### Starting one model where another ended
@@ -337,7 +338,9 @@ einzel gas flow funnel.json --remove
 - **`--array` is needed only where more than one could be meant.** A velocity has three numbers at each place and a pressure one, and with several of
   the right kind the refusal lists them.
 - **`--unit` is always needed for a pressure**: `Pa`, `mbar` or `Torr`. A flow is in meters per second.
-- **`--copy` puts a file that is outside the project beside the model**, and does not replace another file of that name. Without it the model names the
+- **A flow from a file takes the place of one velocity everywhere** (`driftVelocity`). The model keeps both, a run uses the file, and the command says so.
+- **A flow with a place where the calculation had no answer (NaN) is refused.** Export the field with those places set to zero.
+- **`--copy` puts a file that is outside the project beside the model**, or writes neither, and does not replace another file of that name. Without it the model names the
   file where it is, which the command says. A file on another drive has to be copied.
 - `--remove` leaves the file.
 
@@ -357,7 +360,7 @@ einzel phase set trap.json --phase trap --duration-us 450
 - **A phase added starts as the one before it ends.** It copies what that one sets, with its ramps at their ends, and its `--mode`. The format gives
   a parameter a phase does not name its value outside the sequence, so an empty phase after a ramp would jump back to where the ramp began.
   `--after` and `--before` put it anywhere else than last.
-- **A phase is named by its name, or by its number from 1.**
+- **A phase is named by its name, or by its number from 1.** Where a name is itself a number, or two have the same one, `"#2"` is the second.
 - **`--mode`** is how its ions are followed: `trajectory`, `diffusion`, or `model` for the model's own way.
 - **`einzel phase list` ends with what a phase can change**: the free parameters that say what an electrode holds and nothing about where metal,
   the ions or the gas are. A change that would leave a valid model invalid is refused, with the reason, and the file is as it was.
@@ -701,7 +704,7 @@ and did not draw it.
 An entry is in one of five states, because each calls for something different: it stands, it has
 been superseded, nothing was stored, it was interrupted, or it cannot be read. The last is a defect
 in this surface and not in the project, and a study that reads and has nothing to draw, since no point of it gave a value, is not
-one of those: it says so.
+one of those: it says so, with whatever the study warned of. A file is named by its place in the project, not by where the project is on this machine.
 
 #### What the page does with a number it was given
 
@@ -1207,8 +1210,8 @@ tilts and the axisymmetric mapping are all honored and the assembly's warnings (
 - **Every number carries its unit in its name**: `potentialV`, `fieldVPerM`, `positionMm`. `--csv` writes
   the same table with the unit in each column.
 - **`--out` draws the line**, as SVG, or as PDF where the name ends in `.pdf`: the potential, or with `--of field` the strength of the
-  field. A line along an axis is drawn against that coordinate, and any other against the distance from its start. **Inside metal and outside
-  what was solved nothing is drawn**, and the graph says so: the number in the table there is the interpolant carried on, which drawn
+  field. A line along an axis is drawn against that coordinate, and any other against the distance from its start. **Inside metal, outside
+  what was solved and where the field has no value nothing is drawn**, and the graph says which: the number in the table there is the interpolant carried on, which drawn
   is a smooth curve through an electrode.
 - **A magnet is reported, not left out.** A `uniformMagnetic` element adds no potential and no electric
   field, so a probe that printed only those would read 0 V and 0 V/m inside a 0.5 T sector with status `ok`.
@@ -1535,7 +1538,7 @@ command line and a sample.
 | `doctor` | `--check-card` | `--project` | 1 |
 | `ext`, `ext list` | - | `--project` | 0, 1 |
 | `ext test` | - | `--from-model`, `--input`, `--project` | 2 |
-| `ext register` | `--dry-run` | `--kind`, `--project` | 2 |
+| `ext register` | `--dry-run` | `--from-model`, `--kind`, `--project` | 2 |
 | `render section` | `--dry-run`, `--no-trajectory` | `--at-us`, `--caption`, `--equipotentials`, `--format`, `--offset-mm`, `--out`, `--plane`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 | `render still` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--color-ions`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--height-px`, `--hide` (repeatable), `--ions-at-us`, `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
 | `render film` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--color-ions`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--fps`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--speed`, `--view`, `--width-px` | 2 |
@@ -1570,7 +1573,11 @@ validate can still be copied.
 `.vti`. Without either flag there is a file for each part of the field, so `--out` is refused.
 
 `render section --plane xy|xz|yz [--offset-mm <d>]` cuts on that plane, moved along its normal, with the longer side across the
-page. Without it the plane is the render spec's, or the model's own. A cross-section model has only xy.
+page. Without it the plane is the render spec's, or the model's own. A cross-section model has only xy. One solved round an axis is
+round on every plane: across the axis its rings are rings.
+
+`render section`, `render plot` and `probe` write the format `--out`'s name ends in, `.svg` or `.pdf`, where no `--format` says. A name
+that ends in neither, or in the other one, is refused (`IO_REFUSED` at `/args/--out`).
 
 ### `einzel export --composite`
 

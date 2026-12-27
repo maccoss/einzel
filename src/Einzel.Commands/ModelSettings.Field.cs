@@ -118,7 +118,7 @@ public static partial class ModelSettings
             if (region.Fringe is not null)
             {
                 yield return Amount("region/fringe", "soft edge", "mm", 0,
-                    "How far inside the box the field takes to come up to its full strength, as it does over about a bore's radius at a real electrode's end.");
+                    "How far inside the box the field takes to come up to its full strength, as it does over about a bore's radius at a real electrode's end.") with { Optional = true };
             }
         }
 
@@ -138,7 +138,7 @@ public static partial class ModelSettings
             if (flat.ReflectAboutX is not null)
             {
                 yield return Amount("solve/reflectAboutX", "mirrored about x", "mm", null,
-                    "The plane the field is repeated beyond as its own mirror image, so that one half is worked out and both are there.");
+                    "The plane the field is repeated beyond as its own mirror image, so that one half is worked out and both are there.") with { Optional = true };
             }
 
             yield return Cell("solve");
@@ -212,13 +212,13 @@ public static partial class ModelSettings
 
             yield return new($"{at}/{drive}/waveform", Field, (called.Length > 0 ? "waveform" : "RF waveform") + called + of, Kind.Word, "1", null,
                 "sinusoid is what a coil gives; rectangular switches between two voltages, and holds ions over a different range.")
-                { Choices = ["sinusoid", "rectangular"], Word = "sinusoid", Optional = false };
+                { Choices = ["sinusoid", "rectangular"], Word = "sinusoid" };
 
-            if (given.Waveform == "rectangular")
+            if (given.Waveform == "rectangular" || given.DutyCycle is not null)
             {
                 yield return new($"{at}/{drive}/dutyCycle", Field, "part of the cycle at the higher voltage" + called + of, Kind.Number, "1", 0.5,
                     "0.5 is as long at one voltage as at the other. Away from it the RF acts as though a steady voltage were added.")
-                    { Minimum = 0, Optional = false };
+                    { Minimum = 0 };
             }
         }
     }

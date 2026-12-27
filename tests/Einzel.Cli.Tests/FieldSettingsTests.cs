@@ -300,4 +300,22 @@ public sealed class FieldSettingsTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("fields/0/nothing", ModelSettings.LabelOf("fields/0/nothing"));
         Assert.Throws<EinzelException>(() => ModelSettings.With(square, "fields/7/field/x", "1"));
     }
+
+    /// <summary>What a field may do without can be taken out again, so an edit that puts it in has a line that undoes it.</summary>
+    [Fact]
+    public void WhatAFieldMayDoWithoutCanBeTakenOut()
+    {
+        var text = CatalogCommand.Read("template", "quadrupole-rf");
+        var switched = ModelSettings.With(ModelSettings.With(text, "fields/0/solve/drive/waveform", "rectangular"), "fields/0/solve/drive/dutyCycle", "0.4");
+
+        Assert.Equal(
+            ModelJson.Write(ModelJson.Parse(switched)).Replace("0.4", "x", StringComparison.Ordinal).Length > 0,
+            ModelSettings.Of(ModelJson.Parse(switched), null).Any(s => s.Path == "fields/0/solve/drive/dutyCycle"));
+
+        // Back at a sinusoid the part of the cycle does nothing, and is still listed to be taken out.
+        var back = ModelSettings.With(switched, "fields/0/solve/drive/waveform", "sinusoid");
+        Assert.Contains(ModelSettings.Of(ModelJson.Parse(back), null), s => s.Path == "fields/0/solve/drive/dutyCycle");
+        Assert.DoesNotContain("dutyCycle", ModelSettings.With(back, "fields/0/solve/drive/dutyCycle", "none"), StringComparison.Ordinal);
+        Assert.DoesNotContain("\"waveform\"", ModelSettings.With(back, "fields/0/solve/drive/waveform", "none"), StringComparison.Ordinal);
+    }
 }

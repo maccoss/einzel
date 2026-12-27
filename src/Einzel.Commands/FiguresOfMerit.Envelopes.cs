@@ -205,6 +205,9 @@ public static partial class FiguresOfMerit
                 "how far it moves when flown more carefully and on a mesh twice as coarse",
             { Kind: "convergence", Residual: not null } => "how far it moves when flown more carefully",
 
+            // An exact answer is compared with nothing because there is nothing to compare: it follows from what is declared.
+            { Kind: "analytic", Reference: { Length: > 0 } reference } => reference,
+
             _ => "nothing has been compared to find how far off it is",
         };
     }
@@ -285,16 +288,102 @@ public static partial class FiguresOfMerit
 
     /// <summary>
     /// A frequency of the motion with the width the record can locate it to, or null where the
-    /// strongest line sits at the end of the band.
+    /// strongest line is not of an ion going to and fro.
     /// </summary>
     /// <remarks>
-    /// An ion flying from one end of an instrument to the other has a strongest "line" too: the
-    /// lowest frequency looked at, since a drift is best fitted by the slowest wave offered. That
+    /// Every record has a strongest "line". An ion flying from one end of an instrument to the other
+    /// is best fitted by the slowest wave offered, and one speeding up across a gap, or going half
+    /// way round a magnet, by a wave inside the band that it never completes. That
     /// is reported to a study with its warning; a list of what a run produced leaves it out,
-    /// because the ion did not oscillate.
+    /// because the ion did not oscillate (<see cref="Oscillated"/>).
     /// </remarks>
-    private static Measured? Frequency(Measured? line) =>
-        line is null || line.Warnings.Any(w => w.Code == "spectrum.peak-at-band-edge") ? null : line;
+    private static Measured? Frequency(SpectralPeak? line, int axis) =>
+        line is not { } found
+            || found.Peak.Warnings.Any(w => w.Code == "spectrum.peak-at-band-edge")
+            || !Oscillated(found.Samples, axis)
+            ? null
+            : found.Peak;
+
+    /// <summary>The strongest line of a motion, and the record it was read from.</summary>
+    /// <param name="Peak">The line.</param>
+    /// <param name="Samples">Where the ion was.</param>
+    private readonly record struct SpectralPeak(Measured Peak, IReadOnlyList<TrajectorySample> Samples);
+
+    /// <summary>A line with the record behind it, which says so where the record was cut short.</summary>
+    private static SpectralPeak? Of(Measured? line, TrajectoryRecorder recorder) => line is null
+        ? null
+        : new SpectralPeak(
+            recorder.Truncated
+                ? line.WithWarning(new ValidityWarning(
+                    "spectrum.record-cut",
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"the frequency is of the first {(recorder.Samples[^1].TimeSeconds - recorder.Samples[0].TimeSeconds) * 1e6:G4} us "
+                        + $"of the flight. The record holds {recorder.Capacity:N0} points and was full before the flight ended, so what the ion "
+                        + $"did after that is not in it"),
+                    WarningSeverity.Qualified))
+                : line,
+            recorder.Samples);
+
+    /// <summary>The least of its path an ion moves along an axis for that to be motion and not the last digit of its position.</summary>
+    private const double LeastMotion = 1e-10;
+
+    /// <summary>How far back an ion goes, of the whole distance it covers along an axis, for that to be a turn.</summary>
+    private const double LeastReturn = 0.05;
+
+    /// <summary>How many times an ion turns round in two whole cycles, begun where one turn is.</summary>
+    private const int LeastTurns = 3;
+
+    /// <summary>Whether an ion went to and fro along an axis, for two cycles or more.</summary>
+    /// <param name="samples">Where it was.</param>
+    /// <param name="axis">Along which axis: 0, 1 or 2.</param>
+    /// <returns>True where it did.</returns>
+    /// <remarks>
+    /// Two cycles is what the band searched begins at, since a record holding one cannot tell an oscillation from
+    /// a drift. A turn is counted once the ion has come back by a twentieth of all the ground it covers on that axis,
+    /// so that the ripple a drive puts on a drift is none.
+    /// </remarks>
+    internal static bool Oscillated(IReadOnlyList<TrajectorySample> samples, int axis)
+    {
+        double At(int k) => axis switch { 0 => samples[k].Position.X, 1 => samples[k].Position.Y, _ => samples[k].Position.Z };
+
+        var (low, high, path) = (double.PositiveInfinity, double.NegativeInfinity, 0.0);
+
+        for (var k = 0; k < samples.Count; k++)
+        {
+            (low, high) = (Math.Min(low, At(k)), Math.Max(high, At(k)));
+            path += k == 0 ? 0.0 : (samples[k].Position - samples[k - 1].Position).Length;
+        }
+
+        if (!(high - low > LeastMotion * path))
+        {
+            return false;
+        }
+
+        var back = LeastReturn * (high - low);
+        var (turns, going, furthest) = (0, 0, At(0));
+
+        for (var k = 1; k < samples.Count && turns < LeastTurns; k++)
+        {
+            var here = At(k);
+
+            if (going == 0)
+            {
+                going = here - furthest > back ? 1 : furthest - here > back ? -1 : 0;
+                furthest = going == 0 ? furthest : here;
+            }
+            else if ((here - furthest) * going > 0.0)
+            {
+                furthest = here;
+            }
+            else if ((furthest - here) * going > back)
+            {
+                (turns, going, furthest) = (turns + 1, -going, here);
+            }
+        }
+
+        return turns >= LeastTurns;
+    }
 
     /// <summary>Whether the model's field is driven, so that its motion has a secular line.</summary>
     private static bool IsDriven(CompiledModel model, Action<ValidityWarning> report) =>
@@ -310,6 +399,26 @@ public static partial class FiguresOfMerit
         model.Cloud.IsCloud && ions(SharedCloud(model, report)) is { Count: >= 2 } several
             ? Bootstrap.Measure(several, statistic, siUnit)
             : null;
+
+    // Null for ions that have no area of their own: fewer than three, or fewer than two of them moving along the
+    // packet's way. A draw of a small packet can be of one ion over and over, and it is left out of the
+    // interval, where it used to end the request.
+    private static double? Occupied(IReadOnlyList<PhaseState> ions, Func<Emittance, double> area)
+    {
+        if (ions.Count < 3)
+        {
+            return null;
+        }
+
+        try
+        {
+            return area(Emittance.FromPacket(ions).Wider);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>The fraction of a declared cloud still inside at the end, with its binomial error.</summary>
     private static Measured? ConfinedMeasured(CompiledModel model, Action<ValidityWarning> report)
@@ -344,8 +453,11 @@ public static partial class FiguresOfMerit
     /// </summary>
     /// <param name="model">The model, whose run steps a density throughout.</param>
     /// <param name="runs">What the run gave, for each kind of ion in the order declared.</param>
-    /// <param name="announce">Told before the second run is made, or null.</param>
-    /// <returns>The figures each kind has, by name.</returns>
+    /// <param name="progress">Told before the second run is made and as it steps, or null.</param>
+    /// <returns>
+    /// The figures each kind has, by name, and what was found of those that are left out: a figure carries
+    /// its own warnings, and one with no value has nothing to carry them on (GRD-2).
+    /// </returns>
     /// <remarks>
     /// <para>
     /// The step a density takes follows its cells, so running again on half as many each way
@@ -357,29 +469,61 @@ public static partial class FiguresOfMerit
     /// is reported is what a project test measures.
     /// </para>
     /// </remarks>
-    internal static IReadOnlyList<IReadOnlyDictionary<string, Measured>> MeasureDensity(
-        CompiledModel model, IReadOnlyList<DiffusiveArrivals> runs, Action<string>? announce = null)
+    internal static (IReadOnlyList<IReadOnlyDictionary<string, Measured>> Figures, IReadOnlyList<ValidityWarning> Unplaced) MeasureDensity(
+        CompiledModel model, IReadOnlyList<DiffusiveArrivals> runs, RunProgress? progress = null)
     {
+        var unplaced = new List<ValidityWarning>();
         List<Dictionary<string, Measured>> figures = [.. runs.Select(_ => new Dictionary<string, Measured>(StringComparer.Ordinal))];
 
-        var found = Enumerable.Range(0, runs.Count)
+        var read = Enumerable.Range(0, runs.Count)
             .SelectMany(ion => OfADensity.Select(name => (Ion: ion, Name: name, Read: ReadOff(name, OfOneIon(model, ion), runs[ion]))))
-            .Where(figure => figure.Read.Value is not null)
             .ToList();
+
+        foreach (var (ion, _, (_, earned)) in read.Where(figure => figure.Read.Value is null))
+        {
+            LeftOut(ion, earned);
+        }
+
+        var found = read.Where(figure => figure.Read.Value is not null).ToList();
 
         if (found.Count == 0)
         {
-            return figures;
+            return (figures, unplaced);
         }
 
-        announce?.Invoke("  stepping the density again on half as many cells each way, to see how far the figures move");
+        var coarse = OnHalfTheGrid(model);
 
-        var (coarse, coarseRuns) = OnHalfTheGrid(model);
+        if (coarse is null)
+        {
+            Uncompared("the density's grid has only four intervals along an axis, which is the fewest a density is stepped on");
+        }
+        else
+        {
+            progress?.Announce?.Invoke("  stepping the density again on half as many cells each way, to see how far the figures move");
+        }
+
+        var coarseRuns = coarse is null ? null : SteppedAgain(coarse, progress);
+
+        if (coarse is null || coarseRuns is null)
+        {
+            if (coarse is not null)
+            {
+                Uncompared("the density could not be stepped on a grid half as fine");
+            }
+
+            foreach (var (ion, _, (_, earned)) in found)
+            {
+                LeftOut(ion, earned);
+            }
+
+            return (figures, unplaced);
+        }
 
         foreach (var (ion, name, (value, earned)) in found)
         {
-            if (value is not { } si || coarseRuns is null || ReadOff(name, OfOneIon(coarse, ion), coarseRuns[ion]).Value is not { } other)
+            if (value is not { } si || ReadOff(name, OfOneIon(coarse, ion), coarseRuns[ion]).Value is not { } other)
             {
+                LeftOut(ion, earned);
                 continue;
             }
 
@@ -398,8 +542,31 @@ public static partial class FiguresOfMerit
                 [.. earned, .. MeshUncertainty.DensityNote(model) is { } left ? new[] { left } : []]);
         }
 
-        return figures;
+        return (figures, unplaced);
+
+        void LeftOut(int ion, IReadOnlyList<ValidityWarning> earned)
+        {
+            foreach (var warning in earned)
+            {
+                var said = model.IsMixture ? warning with { Message = $"'{model.Species[ion].Name}': {warning.Message}" } : warning;
+
+                if (!unplaced.Contains(said))
+                {
+                    unplaced.Add(said);
+                }
+            }
+        }
+
+        void Uncompared(string because) => unplaced.Add(new ValidityWarning(
+            DensityUncomparedCode,
+            $"{because}, so there is nothing to say how far off the figures read from it are, and they are left out: "
+            + string.Join(", ", found.Select(figure => figure.Name).Distinct(StringComparer.Ordinal))
+            + ". Give \"densityGrid\" eight intervals or more along each axis",
+            WarningSeverity.Qualified));
     }
+
+    /// <summary>A density's figures have no interval, because no second grid could be compared with the first.</summary>
+    internal const string DensityUncomparedCode = "density.not-compared";
 
     // The model a figure of one kind of ion is asked of. A beam is said on the ion where there are several, and a
     // figure looks for it on the cloud.
@@ -426,6 +593,12 @@ public static partial class FiguresOfMerit
             return (null, []);
         }
 
+        // Nor is what an emptied tube still holds a packet with a width: the same floor, on what is left.
+        if (name == "radialSpread" && run.Final is { } left && !RunCommand.Eluted(left.Population(), run.Launched))
+        {
+            return (null, []);
+        }
+
         var earned = new List<ValidityWarning>();
         Given.Value = (model, run);
 
@@ -447,7 +620,10 @@ public static partial class FiguresOfMerit
         }
     }
 
-    private static (CompiledModel Model, IReadOnlyList<DiffusiveArrivals>? Runs) OnHalfTheGrid(CompiledModel model)
+    // Null where an axis is already at the fewest intervals a density has. Its count is rounded up to
+    // that many, so the second grid would share the axis with the first and the difference between them
+    // would leave it out: at four by four they are one grid, and every figure came back exact.
+    private static CompiledModel? OnHalfTheGrid(CompiledModel model)
     {
         var grid = DiffusionRun.GridFor(model);
         var coarse = model with
@@ -461,13 +637,22 @@ public static partial class FiguresOfMerit
                 Math.Max(2, (grid.CountY - 1) / 2)),
         };
 
+        var half = DiffusionRun.GridFor(coarse);
+
+        return half.CountX == grid.CountX || half.CountY == grid.CountY ? null : coarse;
+    }
+
+    // Watched as the first run is, which is also how a request to stop reaches it: that is thrown out of
+    // the listener as a cancellation, which is none of the refusals caught here.
+    private static IReadOnlyList<DiffusiveArrivals>? SteppedAgain(CompiledModel coarse, RunProgress? progress)
+    {
         try
         {
-            return (coarse, DiffusiveRuns(coarse, Unheard));
+            return DiffusiveRuns(coarse, Unheard, progress is { IntervalSeconds: > 0.0 } ? RunCheckpointWriter.Announcing(progress) : null);
         }
         catch (Exception refusal) when (refusal is EinzelException or ArgumentException or InvalidOperationException)
         {
-            return (coarse, null);
+            return null;
         }
     }
 

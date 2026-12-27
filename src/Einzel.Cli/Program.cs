@@ -904,7 +904,7 @@ public static partial class Program
           electrode list <model.json>   the electrodes, where each is and which way it can move
           electrode move <model.json> --name <name> --by-mm x,y[,z]
           electrode resize <model.json> --name <name> --face <face> --grow-mm <d>
-          electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator>]]
+          electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator> | --rf-mhz <f>]]
           electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]
           electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]
                 --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]
@@ -968,6 +968,7 @@ public static partial class Program
                 --of arrivals|landing|scan|spread [--bins N] [--csv <f>] [--format svg|pdf]
           ext list | test | register    the extension authoring loop
           ext test <name>               try one: --from-model <model.json> hands it what a study would
+          ext register <name>           make one: --from-model <model.json> starts it from a figure that model has
           agents-md [dir]               regenerate the platform layer of AGENTS.md
 
         release tooling:

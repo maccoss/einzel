@@ -333,6 +333,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _resultsPreview.Click += (_, _) => _ = ResultsAsync(preview: true);
         _regimeInspect.Click += (_, _) => _ = RegimeAsync();
         this.FindControl<Button>("SequenceRead")!.Click += (_, _) => Read("Sequence");
+        WireLeavingRelease();
         WireSequence();
         this.FindControl<Button>("ProjectRead")!.Click += (_, _) => Read("Project");
         this.FindControl<Button>("ExtensionsRead")!.Click += (_, _) => Read("Extensions");
@@ -424,17 +425,12 @@ public sealed partial class MainWindow : Window, IDisposable
         // first, and handles it, so this is the model's undo only where nothing is being typed.
         KeyDown += (_, e) =>
         {
-            if (e.Handled || e.Key is < Key.A or > Key.Z)
+            if (e.Handled)
             {
                 return;
             }
 
-            switch (Shortcuts.For(
-                (char)('A' + (e.Key - Key.A)),
-                e.KeyModifiers.HasFlag(KeyModifiers.Control),
-                e.KeyModifiers.HasFlag(KeyModifiers.Meta),
-                e.KeyModifiers.HasFlag(KeyModifiers.Alt),
-                e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
+            switch (ShortcutOf(e))
             {
                 case Shortcut.Undo when _undo.IsEnabled:
                     Undo();
@@ -761,6 +757,9 @@ public sealed partial class MainWindow : Window, IDisposable
         Items("GasFiles", _gasFiles.Rows);
         Text("IonKindsRefused", string.Empty);
         Text("PlanesRefused", string.Empty);
+        Text("SequenceRefused", string.Empty);
+        this.FindControl<TextBlock>("SequenceRefused")!.IsVisible = false;
+        _left = null;
         Items("SequenceWarnings", _sequence.Warnings);
         Items("ProjectModels", _project.Models);
         Items("ProjectContents", _project.Contents);
@@ -1175,6 +1174,7 @@ public sealed partial class MainWindow : Window, IDisposable
         this.FindControl<MenuItem>("SaveCopy")!.IsEnabled = this.FindControl<MenuItem>("SaveSection")!.IsEnabled =
             this.FindControl<MenuItem>("ExportField")!.IsEnabled = this.FindControl<MenuItem>("ExportMesh")!.IsEnabled =
             this.FindControl<Button>("ProjectTest")!.IsEnabled = this.FindControl<Button>("ProjectVerify")!.IsEnabled =
+            this.FindControl<Button>("ProjectDoctor")!.IsEnabled = this.FindControl<ItemsControl>("ExtensionGrid")!.IsEnabled =
             this.FindControl<Button>("ProjectReport")!.IsEnabled = this.FindControl<ItemsControl>("ProjectModels")!.IsEnabled =
             _session is not null && idle;
         ShowTextState();
@@ -1193,16 +1193,18 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
+        var shown = _session?.Journal.Content;
         var undone = step(_tree);
+        var changed = undone || _session?.Journal.Content != shown;
 
-        if (undone)
+        if (changed)
         {
             _current = false;
         }
 
         ShowTree(refused: !undone);
 
-        if (undone)
+        if (changed)
         {
             Changed();
             _ = _redraw.RequestAsync();
@@ -1509,12 +1511,19 @@ public sealed partial class MainWindow : Window, IDisposable
             Text("RegimeStatus", _regime.Status + Dated);
         }
 
-        // What a run costs is of the model it was worked out for, and is quick to ask again.
+        // What a run costs is of the model it was worked out for, and is quick to ask again, as an extension is to try.
         Text("ResultsCostSays", string.Empty);
 
-        if (_compare.Rows.Count > 0 && _gate.Running != HeavyRun.Compare)
+        if (_gate.Running != HeavyRun.Project)
         {
-            Text("CompareStatus", _compare.Status + Dated);
+            SayTried(string.Empty);
+        }
+
+        _compare.Edited();
+
+        if (_compare.IsDated && _gate.Running != HeavyRun.Compare)
+        {
+            SayCompared(_compare.Status);
         }
 
         DateSurface();
@@ -2036,6 +2045,13 @@ public sealed partial class MainWindow : Window, IDisposable
     private void Text(string name, string text) =>
         this.FindControl<TextBlock>(name)!.Text = text;
 
+    private static Shortcut ShortcutOf(KeyEventArgs e) => e.Key is < Key.A or > Key.Z ? Shortcut.None : Shortcuts.For(
+        (char)('A' + (e.Key - Key.A)),
+        e.KeyModifiers.HasFlag(KeyModifiers.Control),
+        e.KeyModifiers.HasFlag(KeyModifiers.Meta),
+        e.KeyModifiers.HasFlag(KeyModifiers.Alt),
+        e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+
     private void OnValueKey(object? sender, KeyEventArgs e)
     {
         if (e.Source is not TextBox box)
@@ -2069,12 +2085,21 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             e.Handled = StepValue(box, e.Key == Key.Up ? 1 : -1);
         }
-        else if (e.Key == Key.Z && (e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
-            && _undo.IsEnabled && box.DataContext is ParameterRow same && box.Text == same.InBox)
+        else if (box.DataContext is ParameterRow same && box.Text == same.InBox
+            && ShortcutOf(e) is var does and (Shortcut.Undo or Shortcut.Redo)
+            && (does is Shortcut.Undo ? _undo : this.FindControl<Button>("RedoButton")!).IsEnabled)
         {
             // Nothing typed to take back, so it is the model's: the cursor stays in the box after a slide,
             // and the slide is what there is to undo.
-            Undo();
+            if (does is Shortcut.Undo)
+            {
+                Undo();
+            }
+            else
+            {
+                Redo();
+            }
+
             GoTo(same.Name);
             e.Handled = true;
         }

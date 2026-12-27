@@ -246,4 +246,50 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
                 s => Assert.True(s.Path != ModelSettings.LabelOf(s.Path), s.Path));
         }
     }
+
+    /// <summary>
+    /// A setting nothing reads may be past the least it is listed with, and a study of something else is not refused for it
+    /// - nor is it for being varied itself, which is where the least is held to.
+    /// </summary>
+    [Fact]
+    public void ASettingNothingReadsStopsNoStudy()
+    {
+        var model = Model();
+        File.WriteAllText(model, File.ReadAllText(model).Replace(
+            "\"transport\": {",
+            """
+            "transport": { "gas": { "model": "langevin", "mass": { "value": 28, "unit": "Da" }, "temperature": { "value": 300, "unit": "K" },
+              "pressure": { "value": 1e-6, "unit": "mbar" }, "polarizability": { "value": 1.74, "unit": "angstrom^3" }, "crossSection": { "value": -250, "unit": "angstrom^2" } },
+            """,
+            StringComparison.Ordinal));
+
+        Assert.Equal(0, Program.Main(["validate", model]));
+
+        var layout = new ProjectLayout(_root);
+        Assert.Empty(StudyCommand.Scan(model, new ScanRequest("ion/massToCharge", 400, 600, "flightTime", 3), layout, dryRun: true).Points);
+        Assert.Empty(StudyCommand.Sweep(model, new SweepRequest([new ParameterTolerance("transport/gas/temperature", 1)], "flightTime", 5), layout, dryRun: true).Drawn);
+
+        var refused = Assert.Throws<EinzelException>(
+            () => StudyCommand.Scan(model, new ScanRequest("transport/gas/crossSection", 100, 200, "flightTime", 3), layout, dryRun: true)).Error;
+        Assert.Contains("crossSection", refused.Path, StringComparison.Ordinal);
+    }
+
+    /// <summary>A setting has one name, whichever of its two spellings it is asked for by, in a command and in a study file.</summary>
+    [Fact]
+    public void ASlashBeforeASettingIsNotAnotherSetting()
+    {
+        var model = Model();
+        Assert.Equal(0, Program.Main(["sweep", model, "--tolerance", "/ion/massToCharge=0.1", "--figure", "flightTime", "--draws", "4", "--dry-run"]));
+        Assert.Equal(1, Program.Main(["sweep", model, "--tolerance", "/ion/massToCharge=0.1", "--tolerance", "ion/massToCharge=0.2", "--figure", "flightTime", "--draws", "4", "--dry-run"]));
+
+        var study = Path.Combine(_root, "studies", "twice.json");
+        File.WriteAllText(
+            study,
+            """
+            { "schemaVersion": "0.1", "name": "one setting twice", "model": "../models/reflectron.json", "figureOfMerit": "flightTime",
+              "scan": { "parameter": "/ion/massToCharge", "from": 400, "to": 600, "unit": "Da", "points": 3,
+                        "against": { "parameter": "ion/massToCharge", "from": 400, "to": 600, "unit": "Da", "points": 3 } } }
+            """);
+        Assert.Equal("/scan/against/parameter", Assert.Throws<EinzelException>(() => StudyCommand.Scan(study, new ProjectLayout(_root), dryRun: true)).Error.Path);
+    }
 }

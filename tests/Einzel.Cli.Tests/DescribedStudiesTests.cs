@@ -178,6 +178,8 @@ public sealed class DescribedStudiesTests : IDisposable
     [InlineData("/args/--figure", "boundary", "--parameter", "turningDepth", "--from", "45", "--to", "75", "--figure", "noSuch", "--threshold", "11")]
     [InlineData("/args/--inside", "boundary", "--parameter", "turningDepth", "--from", "45", "--to", "75", "--figure", "flightTime", "--threshold", "11", "--inside", "within")]
     [InlineData("/args/--tolerance", "sweep", "--figure", "flightTime")]
+    [InlineData("/args/--from", "scan", "--parameter", "turningDepth", "--from", "-1e400", "--to", "75", "--figure", "flightTime")]
+    [InlineData("/args/--also", "scan", "--parameter", "turningDepth", "--from", "45", "--to", "75", "--figure", "flightTime", "--also", "noSuch=1:2")]
     [InlineData("/args/--figure", "sweep", "--tolerance", "turningDepth=1")]
     [InlineData("/args/--tolerance", "sweep", "--figure", "flightTime", "--tolerance", "turningDepth")]
     [InlineData("/args/--tolerance", "sweep", "--figure", "flightTime", "--tolerance", "turningDepth=-1")]
@@ -222,5 +224,88 @@ public sealed class DescribedStudiesTests : IDisposable
         var study = Study("reflectron-tolerances-flightTime.json");
         File.WriteAllText(study, File.ReadAllText(study).Replace("Written by", "Kept from", StringComparison.Ordinal));
         Assert.Equal(ErrorCodes.IoRefused, Assert.Throws<EinzelException>(() => StudyCommand.Sweep(model, request, layout, dryRun: true)).Error.Code);
+    }
+
+    /// <summary>What somebody set in a study this wrote is theirs, though the study is for the same question.</summary>
+    [Fact]
+    public void WhatWasSetByHandIsNotWrittenOver()
+    {
+        var model = Model();
+        var layout = new ProjectLayout(_root);
+        var edge = new BoundaryRequest("turningDepth", 45, 75, "flightTime", 11);
+        StudyCommand.Boundary(model, edge, layout);
+
+        var study = Study("reflectron-edge-turningDepth-flightTime.json");
+        var written = File.ReadAllText(study);
+        StudyCommand.Boundary(model, edge with { To = 74 }, layout, dryRun: true);
+
+        File.WriteAllText(study, written.Replace("\"maximumEvaluations\": 60", "\"maximumEvaluations\": 90", StringComparison.Ordinal));
+        Assert.NotEqual(written, File.ReadAllText(study));
+        Assert.Equal(ErrorCodes.IoRefused, Assert.Throws<EinzelException>(() => StudyCommand.Boundary(model, edge, layout, dryRun: true)).Error.Code);
+
+        var sweep = new SweepRequest([new ParameterTolerance("turningDepth", 0.5), new ParameterTolerance("capPotential", 0.01)], "flightTime", 3);
+        StudyCommand.Sweep(model, sweep, layout);
+        StudyCommand.Sweep(model, sweep with { Normal = true }, layout, dryRun: true);
+
+        study = Study("reflectron-tolerances-flightTime.json");
+        written = File.ReadAllText(study);
+        var at = written.IndexOf("uniform", StringComparison.Ordinal);
+        File.WriteAllText(study, written[..at] + "normal" + written[(at + 7)..]);
+        Assert.Equal(ErrorCodes.IoRefused, Assert.Throws<EinzelException>(() => StudyCommand.Sweep(model, sweep, layout, dryRun: true)).Error.Code);
+    }
+
+    /// <summary>A study of many settings has a name a file can have, and two of them have two.</summary>
+    [Fact]
+    public void ALongNameIsCutAndStillItsOwn()
+    {
+        var model = Model();
+        string[] settings = ["source/position/x", "source/position/y", "source/position/z", "source/direction/y", "source/direction/z", "detector/planePoint/y", "detector/planePoint/z", "fields/0/planePoint/y"];
+
+        string Name(double last) => Path.GetFileName(StudyCommand.Optimize(
+            model,
+            new OptimizeRequest("ion/massToCharge", 400, 600, "flightTime") { Also = [.. settings.Select(s => new SearchedParameter(s, 1, 2)), new SearchedParameter(last > 0 ? "turningDepth" : "capPotential", 1, 2)] },
+            new ProjectLayout(_root),
+            dryRun: true).StudyPath);
+
+        Assert.InRange(Name(1).Length, 100, 170);
+        Assert.NotEqual(Name(1), Name(-1));
+    }
+
+    /// <summary>One parameter in a study twice is refused where it is, in a sweep and in a search.</summary>
+    [Fact]
+    public void AParameterIsInAStudyOnce()
+    {
+        Model();
+        var study = Study("twice.json");
+
+        File.WriteAllText(study, """
+            { "schemaVersion": "0.1", "name": "twice", "model": "../models/reflectron.json", "figureOfMerit": "flightTime", "draws": 3,
+              "channels": [ { "parameter": "turningDepth", "halfWidth": 1, "unit": "mm" }, { "parameter": "turningDepth", "halfWidth": 2, "unit": "mm" } ] }
+            """);
+        Assert.Equal("/channels/1/parameter", Assert.Throws<EinzelException>(() => StudyCommand.Sweep(study, new ProjectLayout(_root))).Error.Path);
+
+        File.WriteAllText(study, """
+            { "schemaVersion": "0.1", "name": "twice", "model": "../models/reflectron.json", "figureOfMerit": "flightTime",
+              "variables": [ { "parameter": "turningDepth", "minimum": 45, "maximum": 55, "unit": "mm" }, { "parameter": "turningDepth", "minimum": 45, "maximum": 55, "unit": "mm" } ] }
+            """);
+        Assert.Equal("/variables/1/parameter", Assert.Throws<EinzelException>(() => StudyCommand.Optimize(study, new ProjectLayout(_root))).Error.Path);
+    }
+
+    /// <summary>A figure at its best is only made worse, and what is said of it does not promise better.</summary>
+    [Fact]
+    public void ALopsidedSpreadIsCountedAndNotModeled()
+    {
+        var model = Model();
+        var sweep = StudyCommand.Sweep(model, new SweepRequest([new ParameterTolerance("turningDepth", 0.5)], "flightTime", 5), new ProjectLayout(_root));
+
+        // 101 instruments, none below the one built exactly and most of them near it.
+        var lopsided = sweep with
+        {
+            Nominal = 10.0, Draws = 101, Succeeded = 101,
+            Drawn = [.. Enumerable.Range(0, 101).Select(i => sweep.Drawn[0] with { FigureOfMerit = 10.0 + Math.Pow(i / 100.0, 2.0) })],
+        };
+
+        // The third and the ninety-eighth of 101, half way on to the next: 2.5 and 97.5 in a hundred.
+        Assert.Contains("come within +0.00065 and +0.951 us of that", PlotCommand.SaidSpread(lopsided), StringComparison.Ordinal);
     }
 }

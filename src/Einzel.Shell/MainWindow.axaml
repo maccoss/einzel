@@ -1010,9 +1010,9 @@
                           <TextBox Text="{Binding ExpectedValue}" AutomationProperties.Name="What it should be" FontSize="11" MinHeight="22" MinWidth="0" Width="74" Padding="6,1" />
                           <TextBlock Text="{Binding UnitShown}" FontSize="11" Foreground="#9A9A9A" VerticalAlignment="Center" Margin="4,0" />
                           <TextBlock Text="within" FontSize="11" Foreground="#C8C8C8" VerticalAlignment="Center" Margin="0,0,4,0" />
-                          <TextBox Text="{Binding ExpectedWithin}" AutomationProperties.Name="How far off it may be, in percent"
+                          <TextBox Text="{Binding ExpectedWithin}" AutomationProperties.Name="How far off it may be, in percent, or in its unit where it should be 0"
                                    ToolTip.Tip="In percent of the value. Where the value is 0, the difference itself" FontSize="11" MinHeight="22" MinWidth="0" Width="36" Padding="6,1" />
-                          <TextBlock Text="%" FontSize="11" Foreground="#9A9A9A" VerticalAlignment="Center" Margin="4,0,8,0" />
+                          <TextBlock Text="{Binding WithinShown}" FontSize="11" Foreground="#9A9A9A" VerticalAlignment="Center" Margin="4,0,8,0" />
                           <Button Content="Keep test" Tag="keep" FontSize="11" MinHeight="22" Padding="8,1" Margin="0,0,4,0" />
                           <Button Content="Remove test" Tag="remove" IsVisible="{Binding HasTest}" FontSize="11" MinHeight="22" Padding="8,1" />
                         </WrapPanel>

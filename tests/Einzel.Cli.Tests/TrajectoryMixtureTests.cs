@@ -124,7 +124,9 @@ public sealed class TrajectoryMixtureTests(ITestOutputHelper output) : IDisposab
         for (var i = 0; i < alone.Length; i++)
         {
             var (name, ion) = alone[i];
-            var single = Run(Write(Beam(null, Cloud, Record, ion), "alone" + i));
+            // As many of it as the mixture declares, which its transmission's warnings are of.
+            var packet = name == "heavy" ? Cloud.Replace("\"ions\": 60,", "\"ions\": 60, \"population\": 5000,", StringComparison.Ordinal) : Cloud;
+            var single = Run(Write(Beam(null, packet, Record, ion), "alone" + i));
 
             Assert.Equal(
                 single.GetProperty("flightTime").GetProperty("value").GetDouble(),

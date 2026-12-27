@@ -256,9 +256,21 @@ public static class TestCommand
         // Every expectation of a test is of the one model.
         using var once = Fields.FieldAssembly.ShareWithin();
 
-        foreach (var expectation in test.Expect)
+        try
         {
-            assertions.Add(Check(model, expectation));
+            foreach (var expectation in test.Expect)
+            {
+                assertions.Add(Check(model, expectation));
+            }
+        }
+        catch (EinzelException failure)
+        {
+            // This file's fault, or its model's: a figure there is none of, a unit that is not of it, a field that is
+            // wrong. Thrown on, it took with it what every other test of the project had found.
+            var found = $"expectation {assertions.Count + 1} could not be checked: {failure.Error}";
+
+            return Broken(relative, test.Name ?? name, found)
+                with { Assertions = assertions };
         }
 
         return new TestResult

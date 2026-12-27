@@ -139,7 +139,7 @@ public sealed class PlotDrawing
         // A map's color is measured beside it, by a key as an axis measures a height.
         var depths = plot.Map?.Values.OfType<double>().ToList() ?? [];
         var (least, most) = Range(depths, logarithmic: false, 0.0);
-        var keyTicks = depths.Count > 0 ? Ticks(least, most, logarithmic: false, 4) : [];
+        var keyTicks = depths.Count > 0 ? Ticks(least, most, logarithmic: false, 5) : [];
         var keyText = keyTicks.Select(t => Tick(t, keyTicks, logarithmic: false)).ToList();
         var key = depths.Count > 0 ? (2.6 * size) + keyText.Select(t => TextWidth(t, size)).DefaultIfEmpty(0.0).Max() : 0.0;
 

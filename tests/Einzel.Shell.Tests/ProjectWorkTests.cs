@@ -183,7 +183,7 @@ public sealed class ProjectWorkTests : IDisposable
 
         using var stop = new CancellationTokenSource();
         Assert.False(await view.TestAsync(_ => stop.Cancel(), stop.Token));
-        Assert.Equal("the tests were stopped", view.Status);
+        Assert.Equal(("the tests were stopped", true), (view.Status, view.Stopped));
         Assert.Equal(2, view.Checks.Count);
 
         foreach (var file in Directory.GetFiles(In("project", "tests")))
@@ -193,6 +193,7 @@ public sealed class ProjectWorkTests : IDisposable
 
         Assert.False(await view.TestAsync(null, CancellationToken.None));
         Assert.Contains("no tests", view.Status, StringComparison.Ordinal);
+        Assert.False(view.Stopped);
         Assert.Empty(view.Checks);
     }
 
@@ -261,5 +262,131 @@ public sealed class ProjectWorkTests : IDisposable
         var other = Assert.Single(view.Models, r => r.CanOpen);
         Assert.Equal(In("project", "models", "free.json"), other.FullPath);
         Assert.Single(view.Models, r => r.Open);
+    }
+
+    /// <summary>A setting added, tied, freed and taken out, and each of those taken back and put back, is a list of commands that makes the same model.</summary>
+    [Fact]
+    public void EveryStepBackAndForthOfASettingIsACommand()
+    {
+        var session = Project();
+        var tree = new ModelTreeViewModel(session);
+        var copy = In("copy.json");
+        var start = session.Journal.Content;
+        ParameterRow Row(string name) => tree.Parameters.Single(p => p.Name == name);
+
+        Assert.True(tree.Add("spare depth", "3", "mm"), tree.Status);
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row("spareDepth"), "= turningDepth / 2"));
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row("spareDepth"), "4"));
+        Assert.True(tree.Remove(Row("spareDepth")), tree.Status);
+
+        for (var step = 0; step < 4; step++)
+        {
+            Assert.True(tree.Undo(), tree.Status);
+        }
+
+        for (var step = 0; step < 3; step++)
+        {
+            Assert.True(tree.Redo(), tree.Status);
+        }
+
+        foreach (var action in session.Actions.Where(a => a.Entry is not null))
+        {
+            File.WriteAllText(copy, action.Entry!.Before);
+            Assert.StartsWith("einzel parameter ", action.Command, StringComparison.Ordinal);
+            Assert.Equal(0, Replay(action.Command.Replace(session.Journal.ModelPath, copy, StringComparison.Ordinal)));
+            Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(
+                System.Text.Json.Nodes.JsonNode.Parse(Einzel.Io.ModelJson.Write(Einzel.Io.ModelJson.Parse(action.Entry.After))), System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(copy))), action.Command);
+        }
+
+        Assert.Equal(11, session.Actions.Count(a => a.Entry is not null));
+        Assert.NotEqual(start, session.Journal.Content);
+    }
+
+    /// <summary>A redo refused because the file was changed by something else shows what it was changed to.</summary>
+    [Fact]
+    public void ARedoRefusedShowsWhatTheFileHolds()
+    {
+        var session = Project();
+        var tree = new ModelTreeViewModel(session);
+        ParameterRow Depth() => tree.Parameters.Single(p => p.Name == "turningDepth");
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Depth(), "40"));
+        Assert.True(tree.Undo());
+        Assert.Equal(0, Einzel.Cli.Program.Main(["outline", session.Journal.ModelPath, "--set", "turningDepth=33"]));
+
+        Assert.False(tree.Redo());
+        Assert.Contains("nothing to put back", tree.Status, StringComparison.Ordinal);
+        Assert.Equal("33", Depth().Shown);
+    }
+
+    /// <summary>A setting added with a formula is in the list it was added to.</summary>
+    [Fact]
+    public void ASettingAddedWithAFormulaIsListed()
+    {
+        var tree = new ModelTreeViewModel(Project());
+
+        Assert.True(tree.Add("half depth", "= turningDepth / 2", "mm"), tree.Status);
+        Assert.Contains(tree.Listed, p => p.Name == "halfDepth");
+        Assert.StartsWith("Added.", tree.Status, StringComparison.Ordinal);
+    }
+
+    /// <summary>A file a model names in two ways is one file, and is copied once.</summary>
+    [Fact]
+    public void AFileNamedTwoWaysIsCopiedOnce()
+    {
+        var from = In("from", "cad.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", from, "--from-example", "segmented-quad-cad"]));
+
+        var text = File.ReadAllText(from);
+        var named = System.Text.RegularExpressions.Regex.Match(text, "\"file\": *\"([^\"]+)\"");
+        Assert.True(named.Success);
+
+        var file = named.Groups[1].Value;
+        var second = text.IndexOf(named.Value, named.Index + named.Length, StringComparison.Ordinal);
+        Assert.True(second > 0);
+        File.WriteAllText(from, text[..second] + named.Value.Replace(file, "./" + file, StringComparison.Ordinal) + text[(second + named.Length)..]);
+
+        var made = ProjectCommands.New(In("to", "cad.json"), "model", from);
+
+        Assert.Single(made.Companions, c => Path.GetFileName(c) == Path.GetFileName(file));
+        Assert.Equal(File.ReadAllBytes(In("from", file)), File.ReadAllBytes(In("to", file)));
+    }
+
+    /// <summary>A copy that could not be finished takes back what it had made, a read-only file too, and says what stopped it.</summary>
+    [Fact]
+    public void AHalfMadeCopyIsTakenBack()
+    {
+        var from = In("from", "tube.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", from, "--from-example", "drift-tube-gas-flow"]));
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(from))!;
+        document["transport"]!["gas"]!["velocityField"] = new System.Text.Json.Nodes.JsonObject { ["path"] = "flow.vti" };
+        document["transport"]!["gas"]!["pressureField"] = new System.Text.Json.Nodes.JsonObject { ["path"] = "pressure.vti", ["unit"] = "Pa" };
+        File.WriteAllText(from, document.ToJsonString());
+        File.WriteAllText(In("from", "flow.vti"), "the gas");
+        File.WriteAllText(In("from", "pressure.vti"), "how much of it");
+        File.SetAttributes(In("from", "flow.vti"), FileAttributes.ReadOnly);
+
+        try
+        {
+            using (new FileStream(In("from", "pressure.vti"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                var refused = Assert.Throws<EinzelException>(() => ProjectCommands.New(In("to", "tube.json"), "model", from));
+                Assert.Contains("pressure.vti", refused.Error.Constraint, StringComparison.Ordinal);
+            }
+
+            Assert.Empty(Directory.GetFiles(In("to")));
+
+            // The window takes back a whole copy it could not open in the same way.
+            Assert.Throws<InvalidOperationException>(() => ShellSession.New<ShellSession>(
+                In("to", "tube.json"), ModelSource.Model, from, Person, _ => throw new InvalidOperationException("no")));
+            Assert.Empty(Directory.GetFiles(In("to")));
+        }
+        finally
+        {
+            foreach (var path in Directory.GetFiles(_root, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(path, FileAttributes.Normal);
+            }
+        }
     }
 }

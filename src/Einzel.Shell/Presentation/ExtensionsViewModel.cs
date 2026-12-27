@@ -149,7 +149,7 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
         {
             outcome = _session.Extensions();
         }
-        catch (EinzelException refusal)
+        catch (Exception refusal) when (ElectrodeEditor.Unreadable(refusal))
         {
             Clear();
 
@@ -210,7 +210,7 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
 
     /// <summary>Makes an extension of a name, which runs as it is made.</summary>
     /// <param name="name">What to call it.</param>
-    /// <returns>True where it was made, and it is in the list.</returns>
+    /// <returns>True where it was made. It is in the list unless the status says why there is none.</returns>
     public bool Make(string? name)
     {
         var wanted = name?.Trim() ?? string.Empty;
@@ -225,13 +225,19 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
         {
             _ = _session.NewExtension(wanted);
         }
-        catch (EinzelException refusal)
+        catch (Exception refusal) when (ElectrodeEditor.Unreadable(refusal))
         {
             Status = Refused(refusal);
             return false;
         }
 
-        _ = Refresh();
+        if (!Refresh())
+        {
+            // It is there, and another's manifest that does not read hides them all.
+            Status = $"made {wanted}, and the extensions cannot be listed: {Status}";
+            return true;
+        }
+
         Status = $"made {wanted}. Edit extension.py in its folder to say what it works out; Scan offers it as ext:{wanted}.";
 
         return true;
@@ -252,7 +258,7 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
 
             return ExtensionCommand.NumberIn(outcome.Output) is not null;
         }
-        catch (EinzelException refusal)
+        catch (Exception refusal) when (ElectrodeEditor.Unreadable(refusal))
         {
             // The extension's own traceback is in here, which is what its author needs.
             Tried = Refused(refusal);
@@ -261,8 +267,8 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
         }
     }
 
-    private static string Refused(EinzelException refusal) =>
-        refusal.Error.Constraint + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
+    private static string Refused(Exception refusal) =>
+        ElectrodeEditor.Why(refusal) + ((refusal as EinzelException)?.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
 
     private void Clear()
     {

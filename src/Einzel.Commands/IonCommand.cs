@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 
 using Einzel.Core.Errors;
 using Einzel.Core.Model;
+using Einzel.Core.Units;
 using Einzel.Io;
 
 namespace Einzel.Commands;
@@ -45,6 +46,27 @@ public static class IonCommand
         ("rate", ["source/cloud/rate"]),
     ];
 
+    private static readonly double Dalton = Quantity.From(1.0, "Da").SiValue;
+
+    // Written in daltons it is the number written; in another unit, or from a formula, what that comes to.
+    private static double? InDaltons(SettingOutline mass)
+    {
+        if (mass.Value is not { } value)
+        {
+            return mass.ResolvedSi / Dalton;
+        }
+
+        try
+        {
+            return mass.Unit == "Da" ? value : Quantity.From(value, mass.Unit).SiValue / Dalton;
+        }
+        catch (EinzelException)
+        {
+            // A unit there is none of, which the model says of itself.
+            return null;
+        }
+    }
+
     /// <summary>The kinds of ion a model flies, which <c>einzel outline</c> lists with their settings.</summary>
     /// <param name="modelPath">The model document.</param>
     /// <returns>Each, in order. One, with no name, where the model gives one ion.</returns>
@@ -55,7 +77,7 @@ public static class IonCommand
 
         var document = ModelJson.Parse(File.ReadAllText(modelPath));
         var masses = OutlineCommand.Execute(modelPath).Settings
-            .Where(s => s.Path.EndsWith("massToCharge", StringComparison.Ordinal)).ToDictionary(s => s.Path, s => s.Value, StringComparer.Ordinal);
+            .Where(s => s.Path.EndsWith("massToCharge", StringComparison.Ordinal)).ToDictionary(s => s.Path, InDaltons, StringComparer.Ordinal);
 
         double? Of(string path) => masses.GetValueOrDefault(path);
 
@@ -218,6 +240,11 @@ public static class IonCommand
                 throw Refused("ion", "the model flies one kind of ion, which has no name", "add another with 'einzel ion add'");
             }
 
+            if (ByNumber.Find(ion, Kinds.Count, marked: true) is { } said)
+            {
+                return said;
+            }
+
             var named = Enumerable.Range(0, Kinds.Count).Where(i => NameOf(i) == ion).ToList();
 
             if (named.Count == 1)
@@ -225,9 +252,9 @@ public static class IonCommand
                 return named[0];
             }
 
-            if (int.TryParse(ion, NumberStyles.None, CultureInfo.InvariantCulture, out var place) && place >= 1 && place <= Kinds.Count)
+            if (ByNumber.Find(ion, Kinds.Count, marked: false) is { } place)
             {
-                return place - 1;
+                return place;
             }
 
             throw Refused(
@@ -263,7 +290,7 @@ public static class IonCommand
             }
 
             // A density pushes on itself as so many ions, which one ion takes from the cloud and several have to say.
-            if (first["population"] is null && first["rate"] is null && StepsADensity)
+            if (first["population"] is null && StepsADensity)
             {
                 first["population"] = (double?)_root["source"]?["cloud"]?["ions"] ?? 1.0;
             }
@@ -310,7 +337,17 @@ public static class IonCommand
                 if (key == "population")
                 {
                     // Several may be any number of ions each, and a packet of one kind is a whole number.
-                    given = Math.Round((double)value);
+                    var ions = Math.Round((double)value);
+
+                    if (ions > int.MaxValue)
+                    {
+                        throw Refused(
+                            "ion",
+                            string.Create(CultureInfo.InvariantCulture, $"{NameOf(0)} would be the model's one ion, and a packet of one kind is {int.MaxValue} ions at most, not {ions:R}"),
+                            "give it a smaller population first, or keep two kinds");
+                    }
+
+                    given = ions;
 
                     // One ion with no cloud is what a model that says nothing has.
                     if (_root["source"]?["recorded"] is null && _root["source"]?["cloud"] is null)

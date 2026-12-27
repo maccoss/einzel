@@ -585,8 +585,8 @@ public static partial class Program
 
             if (test.Failure is { } failure)
             {
+                // And below it, what was found of the file before that.
                 Console.Error.WriteLine($"       {failure}");
-                continue;
             }
 
             foreach (var assertion in test.Assertions)

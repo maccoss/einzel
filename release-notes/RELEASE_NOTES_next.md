@@ -219,6 +219,20 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   up when you dragged down. It now goes with the mouse. Two quick drags from one spot no longer count
   as a double click, which enlarged the picture or fitted it again.
 
+- `einzel render section` of a round model is right on every plane. On any but the one through the axis, metal was drawn where there was none and
+  left out where there was. Draw those figures again.
+- Settings that would change nothing are refused: a phase given a setting it cannot change or one worked out by a formula, and one setting named twice in a study.
+- A gas flow with places where the calculation had no answer (NaN) is refused. It had stopped the run. Files of hundreds of megabytes can be read.
+- No frequency is given for an ion that did not go to and fro at least twice, and no spread for a density that has left. A density whose
+  grid cannot be made coarser has its figures left out of Results, with `density.not-compared`.
+- Studies that rank by an extension, reports, previews and mixtures carry warnings that had been dropped.
+- A model started from a recording is turned only where that brings the ions' heading clearly closer to the model's, and is placed by all of its ions.
+- Typing in the window is not lost when a list or a picture is brought up to date.
+- Undoing a tie, a new parameter or a removal is journaled as the `einzel parameter` command that does it.
+- `einzel test` goes on after a test that asks for something that cannot be answered, and says which failed and why.
+- An extension that had answered is no longer refused for having returned nothing, which could happen when two copies of
+  Einzel started one at the same moment, or when the computer was busy.
+
 ## Performance
 
 - **Solving a volume model is 1.2 to 2.4 times as fast on a 24-core machine**, most on models with thin
@@ -228,5 +242,10 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   set but its driver. `linear-ion-trap-3d` at half its cell size solves in 21 s against 45. It is used from four million nodes, more than any shipped model has at its own mesh, and the field is the
   same to the last bit. `einzel doctor` says what was found, `einzel doctor --check-card` whether it works, a run's manifest records what was used, and setting `EINZEL_COMPUTE=cpu` turns it off.
 - The Results pane and `einzel test` solve a model's field once for all the figures asked of it. It takes about half the time or less where the field is solved, and the numbers are the same.
+- Secular and oscillation frequencies are read across all processors: seconds became a fraction of one on a long hold.
 
 ## Breaking Changes
+
+- `render section`, `render plot` and `probe` take the format from the name given to `--out`, and refuse one that ends in neither `.svg` nor `.pdf`.
+- `einzel ext register` no longer writes over an extension of which only one file is there.
+- A model whose phase gives a value to a parameter worked out by a formula does not validate. The value was never used.

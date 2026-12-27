@@ -430,10 +430,10 @@ public static partial class FiguresOfMerit
             "confined" => ConfinedMeasured(model, report),
             "emittance" => OverPacket(
                 model, report, flight => flight.AtPlane,
-                ions => ions.Count >= 3 ? Emittance.FromPacket(ions).Wider.GeometricM : null, "m"),
+                ions => Occupied(ions, plane => plane.GeometricM), "m"),
             "normalizedEmittance" => OverPacket(
                 model, report, flight => flight.AtPlane,
-                ions => ions.Count >= 3 ? Emittance.FromPacket(ions).Wider.NormalizedM : null, "m"),
+                ions => Occupied(ions, plane => plane.NormalizedM), "m"),
             "meanKineticEnergy" => OverPacket(
                 model, report, flight => flight.Remaining, MeanEnergy(IonSpecies.FromModel(model)), "J"),
 
@@ -441,12 +441,12 @@ public static partial class FiguresOfMerit
 
             // A driven field's strongest line is its own drive, which is not a finding, so its
             // motion is read below the drive; a static field has no drive to read below.
-            "secularFrequencyX" => IsDriven(model, report) ? Frequency(SecularLine(model, 0, report)) : null,
-            "secularFrequencyY" => IsDriven(model, report) ? Frequency(SecularLine(model, 1, report)) : null,
-            "secularFrequencyZ" => IsDriven(model, report) ? Frequency(SecularLine(model, 2, report)) : null,
-            "oscillationFrequencyX" => IsDriven(model, report) ? null : Frequency(OscillationLine(model, 0, report)),
-            "oscillationFrequencyY" => IsDriven(model, report) ? null : Frequency(OscillationLine(model, 1, report)),
-            "oscillationFrequencyZ" => IsDriven(model, report) ? null : Frequency(OscillationLine(model, 2, report)),
+            "secularFrequencyX" => IsDriven(model, report) ? Frequency(SecularLine(model, 0, report), 0) : null,
+            "secularFrequencyY" => IsDriven(model, report) ? Frequency(SecularLine(model, 1, report), 1) : null,
+            "secularFrequencyZ" => IsDriven(model, report) ? Frequency(SecularLine(model, 2, report), 2) : null,
+            "oscillationFrequencyX" => IsDriven(model, report) ? null : Frequency(OscillationLine(model, 0, report), 0),
+            "oscillationFrequencyY" => IsDriven(model, report) ? null : Frequency(OscillationLine(model, 1, report), 1),
+            "oscillationFrequencyZ" => IsDriven(model, report) ? null : Frequency(OscillationLine(model, 2, report), 2),
 
             _ => null,
         };
@@ -1463,8 +1463,7 @@ public static partial class FiguresOfMerit
     /// <param name="model">A model that flies several species.</param>
     /// <param name="index">Which of them.</param>
     /// <returns>
-    /// <see cref="CompiledModel.ForSpecies"/>, standing for the ions the species declares, and
-    /// launched from a draw of its own.
+    /// <see cref="CompiledModel.ForSpecies"/>, launched from a draw of its own.
     /// </returns>
     /// <remarks>
     /// <b>The draw has to be its own.</b> Species that share the model's source share its seed,
@@ -1477,7 +1476,6 @@ public static partial class FiguresOfMerit
     internal static CompiledModel InPacket(CompiledModel model, int index)
     {
         var one = model.ForSpecies(index);
-        var ions = model.Species[index].DeclaredPopulation;
 
         return one with
         {
@@ -1486,9 +1484,6 @@ public static partial class FiguresOfMerit
                 Seed = IsRedrawn(model, index)
                     ? unchecked((int)(Transport.Collisions.MemberRandom.Key(one.Cloud.Seed, index, 0) >> 33))
                     : one.Cloud.Seed,
-                Population = ions is { } declared
-                    ? (int)Math.Min(Math.Round(declared), int.MaxValue)
-                    : one.Cloud.Population,
             },
         };
     }
@@ -2010,7 +2005,7 @@ public static partial class FiguresOfMerit
 
     /// <summary>The same for a model of any number of kinds of ion: what each did, in the order declared.</summary>
     private static IReadOnlyList<DiffusiveArrivals> DiffusiveRuns(
-        CompiledModel model, Action<Core.Results.ValidityWarning>? report)
+        CompiledModel model, Action<Core.Results.ValidityWarning>? report, IRunProgress? progress = null)
     {
         var (field, fieldWarnings) = Fields.FieldAssembly.BuildReported(model);
 
@@ -2021,7 +2016,7 @@ public static partial class FiguresOfMerit
 
         if (model.Phases.Count > 0)
         {
-            var sequenced = SequencedRun.Execute(model, field, DeclaredFlight.GasFor(model));
+            var sequenced = SequencedRun.Execute(model, field, DeclaredFlight.GasFor(model), progress);
 
             Forward(fieldWarnings, report);
             Forward(sequenced.Warnings, report);
@@ -2031,14 +2026,14 @@ public static partial class FiguresOfMerit
 
         if (model.IsMixture)
         {
-            var mixture = DiffusionRun.ExecuteMixture(model, field, fieldWarnings);
+            var mixture = DiffusionRun.ExecuteMixture(model, field, fieldWarnings, progress: progress);
 
             Forward(mixture.Warnings, report);
 
             return Of(mixture);
         }
 
-        var plain = DiffusionRun.Execute(model, field, fieldWarnings);
+        var plain = DiffusionRun.Execute(model, field, fieldWarnings, progress: progress);
 
         Forward(plain.Warnings, report);
 
@@ -2520,10 +2515,10 @@ public static partial class FiguresOfMerit
     /// </remarks>
     private static double? Oscillation(
         CompiledModel model, int axis, Action<Core.Results.ValidityWarning>? report = null) =>
-        OscillationLine(model, axis, report) is { } line ? Magnitude(line, report) : null;
+        OscillationLine(model, axis, report) is { } line ? Magnitude(line.Peak, report) : null;
 
-    /// <summary>The same line as the spectrum gives it: with the width the record locates it to.</summary>
-    private static Core.Results.Measured? OscillationLine(
+    /// <summary>The same line as the spectrum gives it: with the width the record locates it to, and the record.</summary>
+    private static SpectralPeak? OscillationLine(
         CompiledModel model, int axis, Action<Core.Results.ValidityWarning>? report)
     {
         var (launch, species, field, settings, detector, collisions) = Setup(model, report: report);
@@ -2565,7 +2560,7 @@ public static partial class FiguresOfMerit
             var spectrum = Analysis.SecularSpectrum.From(
                 recorder.Samples, axis, lowest, highest, 4000);
 
-            return spectrum.Peak();
+            return Of(spectrum.Peak(), recorder);
         }
         catch (Exception refusal) when (refusal is EinzelException or ArgumentException)
         {
@@ -2577,10 +2572,10 @@ public static partial class FiguresOfMerit
 
     private static double? Secular(
         CompiledModel model, int axis, Action<Core.Results.ValidityWarning>? report = null) =>
-        SecularLine(model, axis, report) is { } line ? Magnitude(line, report) : null;
+        SecularLine(model, axis, report) is { } line ? Magnitude(line.Peak, report) : null;
 
-    /// <summary>The same line as the spectrum gives it: with the width the record locates it to.</summary>
-    private static Core.Results.Measured? SecularLine(
+    /// <summary>The same line as the spectrum gives it: with the width the record locates it to, and the record.</summary>
+    private static SpectralPeak? SecularLine(
         CompiledModel model, int axis, Action<Core.Results.ValidityWarning>? report)
     {
         var (launch, species, field, settings, detector, collisions) = Setup(model, report: report);
@@ -2619,7 +2614,7 @@ public static partial class FiguresOfMerit
             var spectrum = Analysis.SecularSpectrum.From(
                 recorder.Samples, axis, 0.02 / period, 0.90 / period, 4000);
 
-            return spectrum.Peak();
+            return Of(spectrum.Peak(), recorder);
         }
         catch (ArgumentException)
         {

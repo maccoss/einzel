@@ -275,7 +275,8 @@ public sealed class MobilityResolvingPowerTests(ITestOutputHelper output) : IDis
     [Fact]
     public void APeakAfterTheRampIsNullAndSaysWhy()
     {
-        var model = Compile(Model(Shipped));
+        var path = Model(Shipped);
+        var model = Compile(path);
 
         var warnings = new List<Core.Results.ValidityWarning>();
         var figure = FiguresOfMerit.Evaluator("mobilityResolvingPower", report: warnings.Add)(model);
@@ -284,6 +285,11 @@ public sealed class MobilityResolvingPowerTests(ITestOutputHelper output) : IDis
         {
             output.WriteLine($"{warning.Code}: {warning.Message}");
         }
+
+        // A reader of the run has no figure to find that on, so it is said of the run (GRD-2).
+        var shown = ResultsCommand.Execute(path);
+        Assert.DoesNotContain(shown.Classes.SelectMany(c => c.Figures), f => f.Name == "mobilityResolvingPower" && f.Measured is not null);
+        Assert.Single(shown.Warnings, w => w.Code == "mobility.peak-outside-ramp");
 
         Assert.Null(figure);
         Assert.Contains(warnings, w => w.Code == "mobility.peak-outside-ramp"
@@ -306,13 +312,14 @@ public sealed class MobilityResolvingPowerTests(ITestOutputHelper output) : IDis
         Assert.Equal(ErrorCodes.SchemaInvalid, failure.Error.Code);
         Assert.Equal("/sequence", failure.Error.Path);
 
-        // And the refusal reaches the command line as a refusal, not as a failed assertion:
-        // a wrong question is a different thing from a wrong answer.
+        // And the refusal reaches the command line as this test's failure, with where the fault is, and not as an
+        // assertion that failed: a wrong question is a different thing from a wrong answer.
         Expectation(path, "mobilityResolvingPower", 5.0, "1", 19.0);
-        var (exit, _, stderr) = Run("test", _root, "--json");
+        var (exit, stdout, _) = Run("test", _root, "--json");
 
-        Assert.NotEqual(0, exit);
-        Assert.Contains("/sequence", stderr, StringComparison.Ordinal);
+        Assert.Equal(1, exit);
+        var asked = Assert.Single(JsonDocument.Parse(stdout).RootElement.GetProperty("tests").EnumerateArray(), t => t.TryGetProperty("failure", out _));
+        Assert.Contains("/sequence", asked.GetProperty("failure").GetString(), StringComparison.Ordinal);
     }
 
     /// <summary>A sequence in which every phase holds ramps nothing, and is refused.</summary>

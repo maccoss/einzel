@@ -140,8 +140,16 @@ public static class PreviewCommand
                     UncertaintyInterval.Symmetric(none, Quantity.Si(0.0, Dimension.TimeDimension), 1.0),
                     new Evidence.Convergence("several species, each flown alone", double.NaN, 0.0, double.NaN),
 
-                    // Each once, from the first ion it is said of: every ion's own are on its flight time.
-                    [.. each.SelectMany(one => one.FlightTime.Warnings).DistinctBy(w => w.Code).Select(ResultsCommand.Warning)]),
+                    // Once where every ion has it in the same words, and otherwise under the names of those it is
+                    // said of. Two ions can earn one code for different reasons, and the first's is not the second's.
+                    [
+                        .. each.SelectMany((one, i) => one.FlightTime.Warnings.Select(w => (Ion: model.Species[i].Name, Said: ResultsCommand.Warning(w))))
+                            .GroupBy(said => said.Said, said => said.Ion)
+                            .Select(said => (Warning: said.Key, Ions: said.Distinct(StringComparer.Ordinal).ToList()))
+                            .Select(said => said.Ions.Count == model.Species.Count
+                                ? said.Warning
+                                : said.Warning with { Message = $"species {string.Join(", ", said.Ions.Select(ion => $"'{ion}'"))}: {said.Warning.Message}" }),
+                    ]),
                 "us"),
             Outcome = "SpeciesFlown",
             Completed = each.All(one => one.Completed),
@@ -233,6 +241,8 @@ public static class PreviewCommand
                 .. MeshUncertainty.PreviewNote(model) is { } excluded
                     ? new[] { excluded }
                     : [],
+                // The time is then when the flight was stopped and not when anything arrived.
+                .. FlightTimeStudy.EndedElsewhere(result.Outcome) is { } elsewhere ? new[] { elsewhere } : [],
                 .. fieldWarnings,
                 .. detectorWarnings,
                 .. flightWarnings,

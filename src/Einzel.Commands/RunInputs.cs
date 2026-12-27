@@ -51,6 +51,10 @@ internal static class RunInputs
     internal static IEnumerable<string> ImportedPaths(ModelDocument document) =>
         References(document).Select(reference => reference.Path);
 
+    /// <summary>The files a model on disk reads, each as a full path: what nothing made from it may be written over.</summary>
+    internal static string[] ImportedFiles(string modelPath) =>
+        [.. ImportedPaths(Io.ModelJson.Parse(File.ReadAllText(modelPath))).Select(named => Path.GetFullPath(named, Path.GetDirectoryName(Path.GetFullPath(modelPath))!))];
+
     internal static IReadOnlyDictionary<string, string> Capture(
         ModelDocument document, string modelPath, string root, string? studyPath = null)
     {

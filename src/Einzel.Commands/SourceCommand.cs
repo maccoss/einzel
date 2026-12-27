@@ -65,6 +65,12 @@ public static class SourceCommand
             ? Directory.EnumerateFiles(results, "*" + Table).Where(file => !IsOwn(path, file)).Order(StringComparer.Ordinal)
             : Enumerable.Empty<string>())
         {
+            if (Stopped(path, file) is { } model)
+            {
+                unread.Add($"{Path.GetFileName(file)}: left by an earlier run, as {model} records its ions at no plane now");
+                continue;
+            }
+
             try
             {
                 choices.AddRange(In(file));
@@ -76,6 +82,45 @@ public static class SourceCommand
         }
 
         return new SourceListOutcome(path, Now(document.Source?.Recorded), choices, unread);
+    }
+
+    /// <summary>What a model's ions start from now, without reading what else there is.</summary>
+    /// <param name="modelPath">The model document.</param>
+    /// <returns>That, in words, or null where its source is described.</returns>
+    /// <exception cref="EinzelException">The document does not read.</exception>
+    public static string? Present(string modelPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+
+        return Now(ModelJson.Parse(File.ReadAllText(modelPath)).Source?.Recorded);
+    }
+
+    // The model whose run wrote a table and would not write it again, or null. A kind of ion has its own, after a full stop.
+    private static string? Stopped(string beside, string table)
+    {
+        var name = Path.GetFileName(table)[..^Table.Length];
+        var folder = Path.GetDirectoryName(beside)!;
+
+        foreach (var stem in name.Contains('.', StringComparison.Ordinal) ? new[] { name, name[..name.LastIndexOf('.')] } : [name])
+        {
+            var model = Path.Combine(folder, stem + ".json");
+
+            if (!File.Exists(model))
+            {
+                continue;
+            }
+
+            try
+            {
+                return ModelJson.Parse(File.ReadAllText(model)).Record?.Planes is { Count: > 0 } ? null : stem;
+            }
+            catch (Exception unread) when (unread is EinzelException or IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>What one crossings table holds.</summary>
@@ -96,7 +141,10 @@ public static class SourceCommand
     /// <param name="way"><c>through</c> the plane or <c>back</c>, or null where ions crossed it one way.</param>
     /// <param name="inPlace">Whether to leave them at the places recorded, for two models that share their coordinates.</param>
     /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
-    /// <remarks>An ion that crossed that way more than once starts from the first time it did.</remarks>
+    /// <remarks>
+    /// Where any ion crossed that way more than once, they start from the first such crossing any made, and one that made only a later
+    /// one is left out and counted.
+    /// </remarks>
     /// <exception cref="EinzelException">The table does not read, or holds no such ions.</exception>
     public static (string Text, SourceEditOutcome Outcome) From(
         string modelPath, string file, string? plane = null, string? way = null, bool inPlace = false)
@@ -164,6 +212,14 @@ public static class SourceCommand
             })]);
         }
 
+        // Which way they set off before is not known of a model that does not hold together, most likely because its recording is gone.
+        var kept = !inPlace && before.Model is null ? was?["recorded"]?["rotate"] : null;
+
+        if (kept is not null)
+        {
+            recorded["rotate"] = kept.DeepClone();
+        }
+
         // How many ions the packet really holds is of the packet, however its ions are described.
         if ((was?["recorded"] ?? was?["cloud"])?["population"] is { } population)
         {
@@ -187,6 +243,9 @@ public static class SourceCommand
             $"starts from {Choice(recording, at).Said}"
                 + (place is null ? ", where they were" : ", put where the ions started before")
                 + string.Concat(turns.Select(turn => string.Create(CultureInfo.InvariantCulture, $", turned {turn.HalfTurns * 180.0:0.##} degrees about {turn.About}")))
+                + (inPlace || before.Model is not null ? string.Empty
+                    : (kept is not null ? ", turned as the recording before was" : ", not turned")
+                        + ": the model as it was does not hold together, so which way its ions set off is not known")
                 + (zero is not null && !same ? "; the zero of time is their first crossing again, as the instant given was of the other recording" : string.Empty));
     }
 
@@ -315,7 +374,7 @@ public static class SourceCommand
         return new RecordedChoice(
             file, at.Plane, at.Way > 0 ? Through : Back, ions,
             string.Create(CultureInfo.InvariantCulture, $"{(ions == 1 ? "the ion" : $"the {ions} ions")} {(at.Way > 0 ? "going through" : "coming back through")} {at.Plane} in {called}")
-                + (again ? ", the first time each did" : string.Empty)
+                + (again ? ", the first time any did" : string.Empty)
                 + (again && at.Ions > ions
                     ? string.Create(CultureInfo.InvariantCulture, $"; {at.Ions - ions} more that did so only later {(at.Ions - ions == 1 ? "is" : "are")} left out")
                     : string.Empty));
@@ -357,10 +416,11 @@ public static class SourceCommand
         }
 
         // One turn of a quarter or a half reaches every direction along an axis from every other. The first of those as good as the
-        // best, so none where none is needed, and about z where that will do: a cross-section lies across z.
+        // best, so none where none is needed, and about z where that will do: a cross-section lies across z. As good as is within a
+        // tenth, as the few degrees a heading is off its axis would otherwise turn a packet half round it, and what it says would be noise.
         var best = tries.Max(Along);
 
-        return tries.First(turns => Along(turns) >= best - 1e-3);
+        return tries.First(turns => Along(turns) >= best - 0.1);
     }
 
     private static bool IsOwn(string model, string recording) =>

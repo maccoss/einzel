@@ -81,6 +81,17 @@ public static class GasFieldCommand
         return ModelJson.Parse(File.ReadAllText(modelPath)).Transport?.Gas is { Model: not (null or "none") };
     }
 
+    /// <summary>Whether a model gives its gas one velocity everywhere, which a flow from a file takes the place of.</summary>
+    /// <param name="modelPath">The model document.</param>
+    /// <returns>Whether it does. A velocity of nothing is a gas that stands still.</returns>
+    /// <exception cref="EinzelException">The document does not read.</exception>
+    public static bool Moves(string modelPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+
+        return Moves(ModelJson.Parse(File.ReadAllText(modelPath)));
+    }
+
     /// <summary>Whether a file is where a model's project does not reach, so that it has to be copied to go with it.</summary>
     /// <param name="modelPath">The model document.</param>
     /// <param name="file">The file.</param>
@@ -99,7 +110,7 @@ public static class GasFieldCommand
     /// <param name="array">Which of its arrays, or null where only one could be meant.</param>
     /// <param name="unit">What a pressure's numbers are in. A flow's are meters per second.</param>
     /// <param name="copy">Whether a file outside the project is copied to beside the model.</param>
-    /// <returns>The document as it would be, and what changed. Nothing is written or copied: <see cref="Place"/> does that.</returns>
+    /// <returns>The document as it would be, and what changed. Nothing is written or copied: <see cref="Beside"/> is what has to be.</returns>
     /// <exception cref="EinzelException">The model has no gas, or the file is not one this can be read from.</exception>
     public static (string Text, GasFieldOutcome Outcome) Import(
         string modelPath, GasField field, string file, string? array = null, string? unit = null, bool copy = false)
@@ -182,6 +193,12 @@ public static class GasFieldCommand
         var changed = new List<string> { Read(field, named, text, array, unit) };
         var notes = new List<string>();
 
+        // The document keeps both, and a run uses the file.
+        if (!pressure && Moves(document))
+        {
+            changed.Add("the one velocity the model gives the gas everywhere is not used while the flow is read from a file");
+        }
+
         if (at != from && !there)
         {
             changed.Add($"copied {Path.GetFileName(from)} to beside the model");
@@ -220,18 +237,42 @@ public static class GasFieldCommand
         return Finish(path, document, root, field, null, [$"the {Word(field)} of the gas is no longer read from {was.File}"], [], null);
     }
 
-    /// <summary>Puts the file a change copies where the model will look for it.</summary>
+    /// <summary>The file a change copies, to be written with the model so that neither is there without the other.</summary>
+    /// <param name="outcome">The change.</param>
+    /// <returns>Where it goes and what is in it, as <see cref="ArtifactFiles"/> takes them, or nothing where nothing is copied.</returns>
+    public static IReadOnlyList<(string? Flag, string Path, byte[] Content)> Beside(GasFieldOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        return outcome is { Applied: true, Copy: { } copy } ? [(null, copy.To, File.ReadAllBytes(copy.From))] : [];
+    }
+
+    /// <summary>Puts the file a change copies where the model will look for it, for a caller that writes the model another way.</summary>
     /// <param name="outcome">The change.</param>
     /// <exception cref="EinzelException">It could not be written.</exception>
     public static void Place(GasFieldOutcome outcome)
     {
-        ArgumentNullException.ThrowIfNull(outcome);
-
-        if (outcome is { Applied: true, Copy: { } copy })
+        if (Beside(outcome) is { Count: > 0 } files)
         {
-            ArtifactFiles.WriteAll([(null, copy.To, File.ReadAllBytes(copy.From))]);
+            ArtifactFiles.WriteAll(files);
         }
     }
+
+    /// <summary>Takes away the file <see cref="Place"/> put there, where the change was not made after all.</summary>
+    /// <param name="outcome">The change.</param>
+    public static void TakeBack(GasFieldOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        // Copied only to where there was no file, so what is there is the copy.
+        if (outcome is { Applied: true, Copy: { } copy })
+        {
+            File.Delete(copy.To);
+        }
+    }
+
+    private static bool Moves(ModelDocument document) =>
+        document.Transport?.Gas?.DriftVelocity is { } drift && (drift.Expression is not null || drift.Value.Any(v => v != 0.0));
 
     private static string Word(GasField field) => field == GasField.Pressure ? "pressure" : "flow";
 

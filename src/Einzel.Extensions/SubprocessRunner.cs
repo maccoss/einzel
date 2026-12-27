@@ -269,11 +269,13 @@ public sealed class SubprocessRunner
             });
         }
 
+        // The pipes end with the child, unless something it started holds them open: that is waited for so long and no longer.
         reading.Wait(2000);
         diagnosing.Wait(2000);
         clock.Stop();
 
-        var diagnostics = stderr.ToString();
+        var answered = Written(stdout);
+        var diagnostics = Written(stderr);
 
         if (process.ExitCode != 0)
         {
@@ -296,7 +298,7 @@ public sealed class SubprocessRunner
 
         try
         {
-            output = JsonNode.Parse(stdout.ToString());
+            output = JsonNode.Parse(answered);
         }
         catch (JsonException malformed)
         {
@@ -337,13 +339,28 @@ public sealed class SubprocessRunner
     /// </summary>
     /// <remarks>
     /// Written to a temporary file rather than passed with -c, so a traceback names
-    /// real line numbers in a real file and an extension author can read it.
+    /// real line numbers in a real file and an extension author can read it. In a folder of this
+    /// process's own: at one name for all of them, one process could empty the file to write it again while
+    /// another's child was reading it, and that child would run nothing and answer nothing.
     /// </remarks>
-    private static string Host => HostScript.Value;
+    internal static string Host => HostScript.Value;
 
     private static readonly Lazy<string> HostScript = new(() =>
     {
-        var path = Path.Combine(Path.GetTempPath(), "einzel-ext-host.py");
+        var folder = Directory.CreateTempSubdirectory("einzel-ext-");
+        var path = Path.Combine(folder.FullName, "einzel-ext-host.py");
+
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            try
+            {
+                folder.Delete(recursive: true);
+            }
+            catch (Exception held) when (held is IOException or UnauthorizedAccessException)
+            {
+                // The system clears its temporary folder.
+            }
+        };
 
         File.WriteAllText(path, """
         import importlib.util
@@ -376,8 +393,18 @@ public sealed class SubprocessRunner
         return path;
     });
 
+    private static string Written(StringBuilder text)
+    {
+        lock (text)
+        {
+            return text.ToString();
+        }
+    }
+
+    // On a thread of its own. From the pool, a computer busy with a solve did not begin to read until after the child was
+    // gone and the wait for its output over, and what it had answered was taken for nothing.
     private static Task ReadCapped(StreamReader reader, StringBuilder into, int ceiling) =>
-        Task.Run(() =>
+        Task.Factory.StartNew(() =>
         {
             var buffer = new char[8192];
 
@@ -390,15 +417,18 @@ public sealed class SubprocessRunner
                     return;
                 }
 
-                if (into.Length + read > ceiling)
+                lock (into)
                 {
-                    into.Append(buffer, 0, Math.Max(0, ceiling - into.Length));
-                    return;
-                }
+                    if (into.Length + read > ceiling)
+                    {
+                        into.Append(buffer, 0, Math.Max(0, ceiling - into.Length));
+                        return;
+                    }
 
-                into.Append(buffer, 0, read);
+                    into.Append(buffer, 0, read);
+                }
             }
-        });
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     /// <summary>Where the time went when this thread's last call was stopped at its timeout.</summary>
     /// <param name="KillIssuedMs">From starting the child to deciding to stop it.</param>

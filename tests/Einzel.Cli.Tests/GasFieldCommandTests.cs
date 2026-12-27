@@ -88,7 +88,10 @@ public sealed class GasFieldCommandTests : IDisposable
         var file = Written(beside, "cfd.vti", ("p", 1, 2.5), ("U", 3, -120.0));
 
         Assert.Equal(
-            ["the flow of the gas is U in cfd.vti: 120 to 120 m/s, over x -50 to 150 mm, y 0 to 10 mm"],
+            [
+                "the flow of the gas is U in cfd.vti: 120 to 120 m/s, over x -50 to 150 mm, y 0 to 10 mm",
+                "the one velocity the model gives the gas everywhere is not used while the flow is read from a file",
+            ],
             GasFieldCommand.Import(model, GasField.Flow, file).Outcome.Changed);
         Assert.Equal(
             ["the pressure of the gas is p in cfd.vti: 2.5 to 2.5 Torr, over x -50 to 150 mm, y 0 to 10 mm"],
@@ -120,7 +123,7 @@ public sealed class GasFieldCommandTests : IDisposable
         // The same again is there already, and one inside the project is not copied.
         var again = GasFieldCommand.Import(model, GasField.Flow, file, copy: true).Outcome;
         Assert.Equal(("jet.vti", null), (again.File, again.Copy));
-        Assert.Single(again.Changed);
+        Assert.DoesNotContain(again.Changed, c => c.Contains("copied", StringComparison.Ordinal));
         Assert.Empty(again.Notes);
         Assert.Null(GasFieldCommand.Import(model, GasField.Flow, here, copy: true).Outcome.Copy);
         var data = Written(Directory.CreateDirectory(Path.Combine(_root, "project", "data")).FullName, "cfd.vti", ("U", 3, 120.0));
@@ -178,5 +181,58 @@ public sealed class GasFieldCommandTests : IDisposable
         Assert.Equal(0, Program.Main(["new", vacuum, "--from-template", "einzel-lens"]));
         Assert.False(GasFieldCommand.HasGas(vacuum));
         Assert.Contains("no gas", Refusal(() => GasFieldCommand.Import(vacuum, GasField.Flow, file)), StringComparison.Ordinal);
+    }
+
+    /// <summary>A gas with no velocity of its own has none to be replaced, which one written as nothing is too.</summary>
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("""{ "value": [0, 0, 0], "unit": "m/s" }""", false)]
+    [InlineData("""{ "value": [0, 5, 0], "unit": "m/s" }""", true)]
+    public void OnlyAVelocityThereIsIsReplaced(string? velocity, bool moves)
+    {
+        var (model, beside, _) = Project();
+        var root = JsonNode.Parse(File.ReadAllText(model))!;
+        root["transport"]!["gas"]!["driftVelocity"] = velocity is null ? null : JsonNode.Parse(velocity);
+        File.WriteAllText(model, root.ToJsonString());
+
+        Assert.Equal(moves, GasFieldCommand.Moves(model));
+        Assert.Equal(moves ? 2 : 1, GasFieldCommand.Import(model, GasField.Flow, Written(beside, "cfd.vti", ("U", 3, 120.0))).Outcome.Changed.Count);
+    }
+
+    /// <summary>A place where a calculation had no answer is refused, and neither the model nor a copy is written.</summary>
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("INF")]
+    public void AFlowWithNoAnswerSomewhereIsRefused(string number)
+    {
+        var (model, beside, away) = Project();
+        var before = File.ReadAllText(model);
+        var file = Path.Combine(away, "wall.vti");
+        File.WriteAllText(file, Vti(("U", 3, 120.0)).Replace("120 0 0<", number + " 0 0<", StringComparison.Ordinal));
+
+        Assert.Equal(1, Program.Main(["gas", "flow", model, "--file", file, "--copy"]));
+        Assert.Equal(before, File.ReadAllText(model));
+        Assert.False(File.Exists(Path.Combine(beside, "wall.vti")));
+    }
+
+    /// <summary>Where the model cannot be written, the file that was to go with it is not there either.</summary>
+    [Fact]
+    public void NoCopyIsLeftBesideAModelThatCouldNotBeWritten()
+    {
+        var (model, beside, away) = Project();
+        var file = Written(away, "jet.vti", ("U", 3, 120.0));
+        File.SetAttributes(model, FileAttributes.ReadOnly);
+
+        try
+        {
+            Assert.NotEqual(0, Program.Main(["gas", "flow", model, "--file", file, "--copy"]));
+        }
+        finally
+        {
+            File.SetAttributes(model, FileAttributes.Normal);
+        }
+
+        Assert.False(File.Exists(Path.Combine(beside, "jet.vti")));
+        Assert.Null(GasFieldCommand.Of(model, GasField.Flow));
     }
 }

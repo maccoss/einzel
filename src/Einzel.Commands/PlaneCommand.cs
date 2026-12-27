@@ -115,10 +115,11 @@ public static class PlaneCommand
     private static string NameOf(string? name, int at) =>
         string.IsNullOrWhiteSpace(name) ? string.Create(CultureInfo.InvariantCulture, $"plane {at + 1}") : name;
 
-    private static JsonArray Three(IReadOnlyList<double> at) => new(at[0], at[1], at[2]);
+    // Adding nothing makes the zero that a turn of -1 left negative an ordinary one.
+    private static JsonArray Three(IReadOnlyList<double> at) => new(at[0] + 0.0, at[1] + 0.0, at[2] + 0.0);
 
     private static string Said(IReadOnlyList<double> at) =>
-        string.Join(", ", at.Select(c => c.ToString("0.######", CultureInfo.InvariantCulture)));
+        string.Join(", ", at.Select(c => (c + 0.0).ToString("0.######", CultureInfo.InvariantCulture)));
 
     private static EinzelException Refused(string flag, string constraint, string suggestion) => new(new EinzelError
     {
@@ -171,6 +172,11 @@ public static class PlaneCommand
         {
             ArgumentNullException.ThrowIfNull(plane);
 
+            if (ByNumber.Find(plane, Planes.Count, marked: true) is { } said)
+            {
+                return said;
+            }
+
             var named = Enumerable.Range(0, Planes.Count).Where(i => NameAt(i) == plane).ToList();
 
             if (named.Count == 1)
@@ -178,9 +184,9 @@ public static class PlaneCommand
                 return named[0];
             }
 
-            if (int.TryParse(plane, NumberStyles.None, CultureInfo.InvariantCulture, out var place) && place >= 1 && place <= Planes.Count)
+            if (ByNumber.Find(plane, Planes.Count, marked: false) is { } place)
             {
-                return place - 1;
+                return place;
             }
 
             throw Refused(

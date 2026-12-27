@@ -4152,6 +4152,11 @@ to 1e-8 us; an ion born into a 1 MHz drive within 1e-9 m of one born at zero int
 advanced by that phase. **Not done**: any pulse shape but an even one; a window with space
 charge, a magnetic field or a density (refused by name); the single reported ion, the
 focusing figures and the preview are born at zero.
+**What the window gained was reviewed as one piece, 2026-12-27**, and about a hundred faults mended (`docs/changelog.md`). What it changes here: a study by an
+extension carries the warnings its figures earned (GRD-2, `ExtensionObjective.Reporting`); an undo of a tied, added or removed parameter is journaled as a
+command (Amendment 25, `EveryStepBackAndForthOfASettingIsACommand`); a section of an axisymmetric model is right on every plane, where only the one through the axis had been drawn
+by a test; and an edit that would change nothing is refused where the model is validated. **Not done**: a study does not say that an extension's isolation is incomplete, as a trial does.
+
 **A model is started from another's recording in the window, 2026-12-27**, with `einzel source list`, `from` and `reset` underneath
 (`SourceCommandTests`, `RecordedSourceTests`). A flight of 40 ions recorded half way and flown on by a second model has the arrival width of the flight
 in one piece, to 1 part in 100,000. A chain of two models needed the Text tab for this and for nothing else. **Not done**: choosing any crossing but an ion's first, and a recording for

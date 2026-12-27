@@ -105,6 +105,11 @@ public static class ProbeLine
         return scene.Probe is { } probe ? ProbeCommand.Read(probe, request) : null;
     }
 
+    /// <summary>Whether a scene has a field in hand to read.</summary>
+    /// <param name="scene">The scene, or null.</param>
+    /// <returns>False for none, and for a frame of a watched run.</returns>
+    public static bool HasField(ViewportOutcome? scene) => scene?.Probe is not null;
+
     /// <summary>Whether the field of a scene is different at different times.</summary>
     /// <param name="scene">The scene, or null.</param>
     /// <returns>True for a driven or a sequenced field.</returns>
@@ -122,7 +127,7 @@ public static class ProbeLine
     /// dimensioned, and against the distance from its start otherwise.
     /// </para>
     /// <para>
-    /// <b>A point inside metal or outside what was solved is a gap.</b> The number read there is
+    /// <b>A point inside metal, outside what was solved or where the field has no value is a gap.</b> The number read there is
     /// the interpolant carried on past the last place it means anything, and drawn it is a curve that
     /// goes smoothly through an electrode to a value nothing holds.
     /// </para>
@@ -164,9 +169,14 @@ public static class ProbeLine
             notes.Add("the line goes through " + Listed(metal) + ", where nothing is drawn");
         }
 
-        if (samples.Any(s => s.Status is ProbeStatus.OutsideDomain or ProbeStatus.Refused))
+        if (samples.Any(s => s.Status == ProbeStatus.OutsideDomain))
         {
             notes.Add("nothing is drawn where the line is outside what was solved");
+        }
+
+        if (samples.Any(s => s.Status == ProbeStatus.Refused))
+        {
+            notes.Add("nothing is drawn where the field has no value");
         }
 
         var name = strength ? "Field strength" : "Potential";

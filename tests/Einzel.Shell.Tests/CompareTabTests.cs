@@ -41,7 +41,7 @@ public sealed class CompareTabTests : IDisposable
         var compare = new CompareViewModel();
         var doing = new List<string>();
 
-        Assert.True(await compare.ShowAsync(session.CompareAsync(compare.Ions("40")!.Value, line => { lock (doing) { doing.Add(line); } })));
+        Assert.True(await compare.ShowAsync(session.CompareAsync(CompareViewModel.Ions("40", out _)!.Value, line => { lock (doing) { doing.Add(line); } })));
 
         Assert.EndsWith(" --ions 40", session.Actions[^1].Command, StringComparison.Ordinal);
         Assert.Equal(["40 single ions", "a spreading density"], compare.Rows.Select(r => r.How));
@@ -115,10 +115,8 @@ public sealed class CompareTabTests : IDisposable
     [InlineData(null, null)]
     public void TheNumberOfIonsIsRead(string? typed, int? read)
     {
-        var compare = new CompareViewModel();
-
-        Assert.Equal(read, compare.Ions(typed));
-        Assert.Equal(read is null, compare.Status.Contains("from 2 to 1000000", StringComparison.Ordinal));
+        Assert.Equal(read, CompareViewModel.Ions(typed, out var wanted));
+        Assert.Equal(read is null, wanted?.Contains("from 2 to 1000000", StringComparison.Ordinal) == true);
     }
 
     /// <summary>A difference is put down to the number of ions flown only where that explains it.</summary>
@@ -128,6 +126,7 @@ public sealed class CompareTabTests : IDisposable
         Assert.EndsWith("no more than 60 ions can tell apart.", ModeComparison.Say(Said(1.0, 1.9)), StringComparison.Ordinal);
         Assert.EndsWith("more than the scatter of 60 ions explains.", ModeComparison.Say(Said(1.0, 2.1)), StringComparison.Ordinal);
         Assert.Equal("The two are 1 us apart (0.5%).", ModeComparison.Say(Said(1.0, null)));
+        Assert.Equal("The two are 1570 us apart (790%).", ModeComparison.Say(Said(1571.0, null)));
         Assert.Contains("cannot be compared", ModeComparison.Say(Said(null, null)), StringComparison.Ordinal);
     }
 
@@ -182,7 +181,9 @@ public sealed class CompareTabTests : IDisposable
     public async Task ACostIsSaidInWords()
     {
         var session = Session("--from-template", "quadrupole-rf");
-        var estimate = await session.EstimateAsync();
+
+        // How far this computer's own timings came apart is not the same twice.
+        var estimate = await session.EstimateAsync() with { PilotSpread = 0.0 };
 
         Assert.StartsWith("einzel estimate ", session.Actions[^1].Command, StringComparison.Ordinal);
 
@@ -198,5 +199,38 @@ public sealed class CompareTabTests : IDisposable
         Assert.StartsWith("A run takes less than a second", EstimateCommand.Say(estimate with { Seconds = 0.9, TrajectoryMeasured = true }), StringComparison.Ordinal);
         Assert.StartsWith(
             "A run takes longer than 0 s, and how much longer is not known", EstimateCommand.Say(estimate with { Seconds = 0.1, TrajectoryMeasured = false }), StringComparison.Ordinal);
+    }
+
+    /// <summary>A comparison of the model before an edit goes on being said to be, whatever is asked for after it.</summary>
+    [Fact]
+    public async Task AnEditDatesAComparisonUntilAnotherIsMade()
+    {
+        var compare = new CompareViewModel();
+        compare.Edited();
+        Assert.False(compare.IsDated);
+
+        Assert.True(await compare.ShowAsync(Task.FromResult(Said(1.0, null) with { TrajectoryTransitUs = 123_456.0, TrajectoryStandardErrorUs = 1234.0 })));
+        Assert.False(compare.IsDated);
+        Assert.Equal("123460 \u00b1 1200 us", compare.Rows[0].Took);
+
+        compare.Edited();
+        Assert.True(compare.IsDated);
+
+        // Neither a stop nor a number that is not one makes it any newer, or says anything else of it.
+        Assert.Null(CompareViewModel.Ions("many", out _));
+        Assert.Equal(ModeComparison.Say(Said(1.0, null)), compare.Status);
+        Assert.False(await compare.ShowAsync(Task.FromCanceled<ComparisonOutcome>(new CancellationToken(canceled: true))));
+        Assert.True(compare.IsDated);
+
+        // One begun before an edit and finished after it is of the model before.
+        var under = new TaskCompletionSource<ComparisonOutcome>();
+        var showing = compare.ShowAsync(under.Task);
+        compare.Edited();
+        under.SetResult(Said(2.0, null));
+        Assert.True(await showing);
+        Assert.True(compare.IsDated);
+
+        Assert.True(await compare.ShowAsync(Task.FromResult(Said(1.0, null))));
+        Assert.False(compare.IsDated);
     }
 }

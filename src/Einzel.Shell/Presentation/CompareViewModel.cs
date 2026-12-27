@@ -31,17 +31,30 @@ public sealed class CompareViewModel
     /// <summary>Whether the last comparison was stopped, so the rows are what they were before it.</summary>
     public bool Stopped { get; private set; }
 
+    /// <summary>Whether the model has been edited since the comparison shown was begun.</summary>
+    public bool IsDated => Rows.Count > 0 && _comparedAt != _edits;
+
+    // How many edits there have been, and how many when the comparison shown was begun.
+    private int _edits;
+    private int _comparedAt;
+
+    /// <summary>Hears that the model was edited, which dates the comparison shown and one under way.</summary>
+    public void Edited() => _edits++;
+
     /// <summary>Reads the ions box.</summary>
     /// <param name="typed">What it holds.</param>
-    /// <returns>The number, or null with <see cref="Status"/> saying what is wanted.</returns>
-    public int? Ions(string? typed)
+    /// <param name="wanted">What is wrong with it, or null. Not <see cref="Status"/>, which is of the comparison shown.</param>
+    /// <returns>The number, or null.</returns>
+    public static int? Ions(string? typed, out string? wanted)
     {
+        wanted = null;
+
         if (int.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out var ions) && ions is >= 2 and <= 1_000_000)
         {
             return ions;
         }
 
-        Status = $"The number of ions is a whole number from 2 to 1000000, and '{typed}' is not one.";
+        wanted = $"The number of ions is a whole number from 2 to 1000000, and '{typed}' is not one.";
 
         return null;
     }
@@ -55,10 +68,12 @@ public sealed class CompareViewModel
         ArgumentNullException.ThrowIfNull(comparing);
 
         Stopped = false;
+        var begun = _edits;
 
         try
         {
             Show(await comparing.ConfigureAwait(true));
+            _comparedAt = begun;
 
             return true;
         }
@@ -91,7 +106,7 @@ public sealed class CompareViewModel
         Warnings.Clear();
 
         static string Time(double? us, double? give) => us is not { } t ? "no time"
-            : string.Create(CultureInfo.InvariantCulture, $"{t:G5}") + (give is { } g ? string.Create(CultureInfo.InvariantCulture, $" \u00b1 {g:G2}") : string.Empty) + " us";
+            : ModeComparison.Rounded(t, 5) + (give is { } g ? $" \u00b1 {ModeComparison.Rounded(g, 2)}" : string.Empty) + " us";
 
         static string Share(double of) => string.Create(CultureInfo.InvariantCulture, $"{of * 100.0:F0}% arrived");
 

@@ -32,6 +32,7 @@ public sealed partial class MainWindow
             return;
         }
 
+        var said = this.FindControl<TextBlock>("ProjectStatus")!.Text;
         Text("ResultsStatus", keep ? "measuring it as the test will..." : "taking the test away...");
 
         try
@@ -42,11 +43,16 @@ public sealed partial class MainWindow
                 _read.Remove("Project");
             }
 
-            Text("ResultsStatus", results.Status);
+            Text("ResultsStatus", results.Status + (!_resultsShown && results.Rows.Count > 0 ? Dated : string.Empty));
         }
         catch (Exception refused)
         {
             Text("ResultsStatus", "The test was not changed: " + Reason(refused));
+        }
+        finally
+        {
+            TakeBackStopping("ProjectStatus", said);
+            HeardTooLate(stopped: false);
         }
 
         _tree?.RefreshHistory();

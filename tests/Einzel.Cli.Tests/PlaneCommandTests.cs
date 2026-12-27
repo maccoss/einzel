@@ -178,4 +178,21 @@ public sealed class PlaneCommandTests : IDisposable
         Assert.Equal(40.0 + (2.0 * outcome.Ends.SpanMm), added[1].PointsMm[3], 1e-9);
         Assert.Equal(added[1].PointsMm.Skip(3).Take(3), added[2].PointsMm.Skip(3).Take(3));
     }
+
+    /// <summary>Of planes called alike, or by each other's numbers, the number with its mark says which.</summary>
+    [Fact]
+    public void ANumberWithItsMarkIsNeverAName()
+    {
+        var path = Lens();
+
+        foreach (var name in new[] { "2", "1" })
+        {
+            File.WriteAllText(path, PlaneCommand.Add(path, name: name).Text);
+        }
+
+        Assert.Equal("removed 1", Assert.Single(PlaneCommand.Remove(path, "1").Outcome.Changed));
+        Assert.Equal("removed 2", Assert.Single(PlaneCommand.Remove(path, "#1").Outcome.Changed));
+        Assert.Equal("removed 1", Assert.Single(PlaneCommand.Remove(path, "#2").Outcome.Changed));
+        Assert.DoesNotContain("-0", System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!["record"]!.ToJsonString(), StringComparison.Ordinal);
+    }
 }

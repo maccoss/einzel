@@ -32,7 +32,7 @@ public sealed partial class MainWindow
         var (array, unit) = (this.FindControl<ComboBox>("GasFileArray")!, this.FindControl<ComboBox>("GasFileUnit")!);
 
         unit.ItemsSource = GasFilesViewModel.Units;
-        this.FindControl<Button>("GasFileUse")!.Click += (_, _) => GasFiled(files => files.Answer(array.SelectedIndex, unit.SelectedIndex));
+        this.FindControl<Button>("GasFileUse")!.Click += (_, _) => _ = ReadGasFileAsync(files => files.AnswerAsync(array.SelectedIndex, unit.SelectedIndex));
         this.FindControl<Button>("GasFileCancel")!.Click += (_, _) => GasFiled(files =>
         {
             files.Forget();
@@ -58,14 +58,55 @@ public sealed partial class MainWindow
         // Another model may have been opened while the picker was up, and the file was chosen for the last.
         if (files is [var file] && file.TryGetLocalPath() is { } path && ReferenceEquals(of, _gasFiles))
         {
-            OfferGasFile(field, path);
+            this.FindControl<ComboBox>("GasFileUnit")!.SelectedIndex = -1;
+            await ReadGasFileAsync(f => f.OfferAsync(field, path)).ConfigureAwait(true);
         }
     }
 
-    private void OfferGasFile(GasField field, string path)
+    /// <summary>Reads a file for the gas behind the gate, so that nothing else changes the model or flies it meanwhile.</summary>
+    private async Task ReadGasFileAsync(Func<GasFilesViewModel, Task<bool>> read)
     {
-        this.FindControl<ComboBox>("GasFileUnit")!.SelectedIndex = -1;
-        GasFiled(files => files.Offer(field, path));
+        if (_gasFiles is not { } files)
+        {
+            return;
+        }
+
+        var said = this.FindControl<TextBlock>("ProjectStatus")!.Text;
+        var changed = false;
+
+        using (var lease = _gate.TryBegin(HeavyRun.Project))
+        {
+            if (lease is null)
+            {
+                return;
+            }
+
+            try
+            {
+                var reading = read(files);
+
+                ShowGasFiles();
+                changed = await reading.ConfigureAwait(true);
+            }
+            catch (Exception refused)
+            {
+                _status.Text = "Could not read the file: " + Reason(refused);
+            }
+            finally
+            {
+                TakeBackStopping("ProjectStatus", said);
+                HeardTooLate(stopped: false);
+            }
+        }
+
+        if (changed && ReferenceEquals(files, _gasFiles))
+        {
+            Edited();
+        }
+        else
+        {
+            ShowGasFiles();
+        }
     }
 
     /// <summary>Shows what the gas has from files where its settings are what is listed.</summary>

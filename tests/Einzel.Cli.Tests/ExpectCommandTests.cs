@@ -121,6 +121,9 @@ public sealed class ExpectCommandTests : IDisposable
     /// <param name="text">What is in it.</param>
     [Theory]
     [InlineData("not json")]
+    [InlineData("""{ "model": "../models/lens.json", "expect": [null] }""")]
+    [InlineData("""{ "model": "../models/lens.json", "expect": [{ "figureOfMerit": "flightTime", "value": 1, "unit": "usec" }] }""")]
+    [InlineData("""{ "model": "../models/lens.json", "expect": [{ "figureOfMerit": "flightTime", "value": 1, "unit": "mm" }] }""")]
     [InlineData("""{ "model": "../models/reflectron.json", "expect": [{ "figureOfMerit": "flightTime", "value": 1, "unit": "us" }] }""")]
     [InlineData("""{ "model": "../models/lens.json", "expect": [{ "figureOfMerit": "transmission", "value": 1 }] }""")]
     [InlineData("""{ "model": "../models/lens.json", "expect": [{ "figureOfMerit": "flightTime", "value": 1, "unit": "us" }, { "figureOfMerit": "transmission", "value": 1 }] }""")]
@@ -201,5 +204,54 @@ public sealed class ExpectCommandTests : IDisposable
         Assert.NotEmpty(ExpectCommand.Of(_model, _project));
         Assert.Equal(0, Program.Main(["expect", _model, "--figure", "flightTime", "--remove"]));
         Assert.Empty(ExpectCommand.Of(_model, _project));
+    }
+
+    /// <summary>
+    /// A test that asks for a figure there is none of, or in a unit that is not of it, fails by itself: what was found before
+    /// it in its file, and of every other test, is still reported.
+    /// </summary>
+    /// <param name="expectation">The second expectation of the file.</param>
+    /// <param name="why">What its failure says.</param>
+    [Theory]
+    [InlineData("""{ "figureOfMerit": "flightTme", "value": 1, "tolerance": 0.1 }""", "flightTime")]
+    [InlineData("""{ "figureOfMerit": "flightTime", "value": 1, "unit": "mm", "tolerance": 0.1 }""", "is reported in us")]
+    [InlineData("""{ "value": 1, "tolerance": 0.1 }""", "names the figure of merit")]
+    public void ATestThatCannotBeCheckedFailsAlone(string expectation, string why)
+    {
+        ExpectCommand.Execute(_model, "axisCrossing", null, null, _project);
+        var bad = Path.Combine(_root, "tests", "aaa-first.json");
+        File.WriteAllText(bad, $$"""
+            { "schemaVersion": "0.1", "name": "bad", "model": "../models/lens.json",
+              "expect": [ { "figureOfMerit": "axisCrossing", "value": 1, "unit": "mm", "tolerance": 1000 }, {{expectation}} ] }
+            """);
+
+        var ran = TestCommand.Execute(_root);
+        var failed = Assert.Single(ran.Tests, t => t.Name == "bad");
+
+        Assert.False(failed.Passed);
+        Assert.StartsWith("expectation 2 could not be checked: ", failed.Failure, StringComparison.Ordinal);
+        Assert.Contains(why, failed.Failure, StringComparison.Ordinal);
+        Assert.True(Assert.Single(failed.Assertions).Passed);
+        Assert.All(ran.Tests.Where(t => t != failed), t => Assert.True(t.Passed));
+        Assert.True(ran.Tests.Count > 1);
+
+        // And a person reading it is told both.
+        var (output, errors) = (Console.Out, Console.Error);
+        var (told, wrong) = (new StringWriter(), new StringWriter());
+
+        try
+        {
+            Console.SetOut(told);
+            Console.SetError(wrong);
+            Assert.Equal(1, Program.Main(["test", _root]));
+        }
+        finally
+        {
+            Console.SetOut(output);
+            Console.SetError(errors);
+        }
+
+        Assert.Contains(failed.Failure!, wrong.ToString(), StringComparison.Ordinal);
+        Assert.Contains("expected 1,", told.ToString(), StringComparison.Ordinal);
     }
 }

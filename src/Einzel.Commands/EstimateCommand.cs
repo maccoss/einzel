@@ -209,6 +209,10 @@ public sealed record EstimateOutcome
     /// </remarks>
     internal bool CycleAveraged { get; init; }
 
+    /// <summary>What stepping the density costs, of <see cref="Seconds"/>; zero where the run steps none.</summary>
+    /// <remarks>Internal, and so never serialized: <see cref="EstimateCommand.Say"/> names the part that takes the time by it.</remarks>
+    internal double DensitySeconds { get; init; }
+
     /// <summary>
     /// The run's peak memory without the mesh companion's build, in mebibytes; null where the
     /// estimate made no such distinction and <see cref="MemoryMiB"/> is it.
@@ -1372,6 +1376,7 @@ public static class EstimateCommand
         // dominant term rather than a preamble.
         double? diffusiveMemory = null;
         var cycleAveraged = false;
+        var densitySeconds = 0.0;
 
         // Whenever the run steps a density anywhere, not only when the model's own mode is
         // diffusive: a trajectory model whose sequence enters a diffusive phase holds the same
@@ -1388,6 +1393,7 @@ public static class EstimateCommand
                 snapshots);
 
             seconds += diffusive.Seconds;
+            densitySeconds = diffusive.Seconds;
             diffusiveMemory = diffusive.MemoryMiB;
             cycleAveraged = diffusive.Averaged;
             basis = basis.Length > 0 ? basis + " " + diffusive.Basis : diffusive.Basis;
@@ -1531,6 +1537,7 @@ public static class EstimateCommand
             TrajectoryMeasured = trajectory.Measured,
             PilotSpread = Math.Max(planeRate.Item3, volumeRate.Item3),
             CycleAveraged = cycleAveraged,
+            DensitySeconds = densitySeconds,
         };
     }
 
@@ -2320,7 +2327,7 @@ public static class EstimateCommand
 
     /// <summary>What a run of the model costs, in a sentence or two for somebody deciding whether to press Run.</summary>
     /// <param name="outcome">The estimate of a model.</param>
-    /// <returns>How long, how much memory, and which part takes the time.</returns>
+    /// <returns>How long, how much memory, which part takes the time, and how far the timings it is made from agreed.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="outcome"/> is null.</exception>
     public static string Say(EstimateOutcome outcome)
     {
@@ -2339,10 +2346,18 @@ public static class EstimateCommand
             return $"A run takes less than a second here, and {memory} of memory.";
         }
 
-        var field = outcome.Elements.Sum(e => e.Seconds) / outcome.Seconds;
+        var field = outcome.Elements.Sum(e => e.Seconds);
+        var ions = outcome.Seconds - field - outcome.DensitySeconds;
+
+        var (most, what) = field >= Math.Max(ions, outcome.DensitySeconds) ? (field, "solving the field")
+            : outcome.DensitySeconds > ions ? (outcome.DensitySeconds, "following the density of the ions")
+            : (ions, "following the ions");
 
         return $"A run takes about {Duration(outcome.Seconds)} here, and {memory} of memory. "
-            + (field >= 0.5 ? "Most of that is solving the field." : "Most of that is following the ions.");
+            + (most >= 0.5 * outcome.Seconds ? "Most" : "The largest part") + $" of that is {what}."
+            + (outcome.PilotSpread >= 0.005
+                ? string.Create(Inv, $" Timed more than once, the same work differed by {outcome.PilotSpread * 100.0:F0}%, and on a busy computer it differs by more.")
+                : string.Empty);
     }
 
     /// <summary>Says when a grid is much finer than the document asked for, and what to ask instead.</summary>

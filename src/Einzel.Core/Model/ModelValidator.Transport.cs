@@ -44,7 +44,7 @@ public static partial class ModelValidator
         return modes;
     }
 
-    private static TransportValues? ValidateTransport(TransportDocument? transport, IReadOnlyDictionary<string, Quantity> p, HashSet<string> modes, List<EinzelError> errors)
+    private static TransportValues? ValidateTransport(TransportDocument? transport, IReadOnlyDictionary<string, Quantity> p, HashSet<string> modes, bool several, List<EinzelError> errors)
     {
         if (transport is null)
         {
@@ -158,7 +158,8 @@ public static partial class ModelValidator
                 return null;
             }
 
-            if (mobility is null)
+            // Several kinds of ion have one each, and each is asked for it.
+            if (mobility is null && !several)
             {
                 errors.Add(Missing("/transport/mobility",
                     "the diffusive mode needs a mobility, and the gas declares no cross section "

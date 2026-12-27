@@ -202,8 +202,8 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         var path = New("--from-template", "empty-flat-box");
         var y = at.ToString("R", CultureInfo.InvariantCulture);
         var text = Sets(
-            File.ReadAllText(path),
-            ("detector/normal/y", faces), ("detector/normal/x", "0"), ("detector/planePoint/x", "50"), ("detector/planePoint/y", y));
+            ParameterCommand.Free(path, "detectorX", 50).Text,
+            ("detector/normal/y", faces), ("detector/normal/x", "0"), ("detector/planePoint/y", y));
 
         Assert.DoesNotContain(OutlineCommand.Execute(path, text).Settings, s => s.Path.StartsWith("transport/densityGrid", StringComparison.Ordinal));
 
@@ -541,4 +541,153 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
     }
 
     private static IEnumerable<string> DeviceTemplates() => Einzel.Library.DeviceTemplates.Names();
+
+    /// <summary>
+    /// A density is offered where a run can follow one: to a face of the cross-section the detector is on, and not where an
+    /// electrode does the collecting. Where it is offered it can be chosen, and chosen back, in the window's own words.
+    /// </summary>
+    [Fact]
+    public void ADensityIsOfferedWhereOneCanBeFollowed()
+    {
+        const string mode = "transport/mode";
+        var offered = new List<string>();
+
+        foreach (var name in DeviceTemplates())
+        {
+            var path = New("--from-template", name);
+            var text = File.ReadAllText(path);
+
+            if (OutlineCommand.Execute(path, text).Settings.FirstOrDefault(s => s.Path == mode) is not { } setting)
+            {
+                continue;
+            }
+
+            offered.Add(name);
+
+            foreach (var word in new[] { setting.Choice == "diffusion" ? "trajectory" : "diffusion", setting.Choice ?? "trajectory" })
+            {
+                var became = Sets(text, [(mode, word), .. ModelSettings.ToGoWith(text, mode, word)]);
+                var outcome = OutlineCommand.Execute(path, became);
+
+                Assert.True(outcome.Valid, $"{name} to {word}: {string.Join("; ", outcome.Errors)}");
+                Assert.Contains(outcome.Settings, s => s.Path == mode);
+
+                // What the journal writes for it does it.
+                Assert.Equal(became, ModelSettings.Between(text, became).Aggregate(text, (t, s) => ModelSettings.With(t, s.Name, s.Value)));
+
+                if (word == "diffusion")
+                {
+                    var model = ModelValidator.Validate(ModelJson.Parse(became), null, Path.GetDirectoryName(path)).Model!;
+                    var grid = DiffusionRun.GridFor(model);
+                    DiffusionRun.EdgesFor(model, grid);
+                }
+
+                text = became;
+            }
+        }
+
+        output.WriteLine(string.Join(" ", offered));
+        Assert.Contains("paul-trap", offered);
+        Assert.DoesNotContain("multipole-guide", offered);
+        Assert.DoesNotContain("quadrupole-rf", offered);
+        Assert.DoesNotContain("linear-ion-trap", offered);
+
+        // A detector across the axis the cross-section does not have collects none of it, and one along a round one's wall is no end of it.
+        var faced = Path.Combine(_root, "quadrupole.json");
+        bool With(double x, double y, double z)
+        {
+            var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(faced))!;
+            root["detector"]!["normal"] = new System.Text.Json.Nodes.JsonObject { ["value"] = new System.Text.Json.Nodes.JsonArray(x, y, z) };
+            return OutlineCommand.Execute(faced, root.ToJsonString()).Settings.Any(s => s.Path == mode);
+        }
+
+        Assert.Equal((true, true, false, false), (With(-1, 0, 0), With(0, 1, 0), With(1, 0, 1), With(0, 0, 1)));
+        faced = Path.Combine(_root, "einzel-lens.json");
+        Assert.Equal((true, false), (With(-1, 0, 0), With(0, 1, 0)));
+    }
+
+    /// <summary>A model that gives a region and no solved field keeps the choice it was made with.</summary>
+    [Fact]
+    public void TheChoiceIsStillThereWhenItIsMade()
+    {
+        var path = New("--from-example", "drift-tube-diffusion");
+        var text = File.ReadAllText(path);
+
+        foreach (var word in new[] { "trajectory", "diffusion" })
+        {
+            text = Sets(text, [("transport/mode", word), .. ModelSettings.ToGoWith(text, "transport/mode", word)]);
+            Assert.Contains(OutlineCommand.Execute(path, text).Settings, s => s.Path == "transport/mode" && s.Choice == word);
+        }
+    }
+
+    /// <summary>What one way of following ions has and the other has no meaning for goes with the choice.</summary>
+    [Fact]
+    public void WhatTheOtherWayCannotUseGoesWithTheChoice()
+    {
+        var path = New("--from-template", "empty-round-box");
+
+        // Two kinds of ion, which a density has to have so many of.
+        var several = IonCommand.Add(path, 900.0).Text;
+        var density = Sets(several, [("transport/mode", "diffusion"), .. ModelSettings.ToGoWith(several, "transport/mode", "diffusion")]);
+        Assert.True(OutlineCommand.Execute(path, density).Valid);
+
+        // The mesh of a method the density does not use, and the method given up for another.
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        root["transport"]!["spaceCharge"] = "pic";
+        root["transport"]!["spaceChargeGrid"] = System.Text.Json.Nodes.JsonNode.Parse(
+            """{ "nodes": 33 }""");
+        var meshed = ModelJson.Write(ModelJson.Parse(root.ToJsonString()));
+        Assert.Contains(("transport/spaceChargeGrid", "none"), ModelSettings.ToGoWith(meshed, "transport/mode", "diffusion"));
+        Assert.Contains(("transport/spaceChargeGrid", "none"), ModelSettings.ToGoWith(meshed, "transport/spaceCharge", "none"));
+        Assert.DoesNotContain("spaceChargeGrid", ModelSettings.With(meshed, "transport/spaceChargeGrid", "none"), StringComparison.Ordinal);
+
+        // Ions that go on arriving, of one kind and of each of several.
+        var beam = System.Text.Json.Nodes.JsonNode.Parse(density)!;
+        beam["species"]![1]!["rate"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "value": 1e7, "unit": "1/s" }""");
+        var fed = ModelJson.Write(ModelJson.Parse(beam.ToJsonString()));
+        Assert.True(OutlineCommand.Execute(path, fed).Valid);
+
+        var flown = Sets(fed, [("transport/mode", "trajectory"), .. ModelSettings.ToGoWith(fed, "transport/mode", "trajectory")]);
+        Assert.True(OutlineCommand.Execute(path, flown).Valid, string.Join("; ", OutlineCommand.Execute(path, flown).Errors));
+        Assert.Equal(flown, ModelSettings.Between(fed, flown).Aggregate(fed, (t, s) => ModelSettings.With(t, s.Name, s.Value)));
+    }
+
+    /// <summary>A setting a choice took the meaning from is part of the line that makes the choice, and of the one that undoes it.</summary>
+    [Fact]
+    public void WhatAChoiceTakesAwayIsInItsLine()
+    {
+        var path = New("--from-template", "empty-round-box");
+        var text = File.ReadAllText(path);
+        var density = Sets(text, [("transport/mode", "diffusion"), .. ModelSettings.ToGoWith(text, "transport/mode", "diffusion")]);
+        var shortSteps = Sets(density, [("transport/densityStep/scheme", "explicit"), ("transport/densityStep/gain", "none")]);
+        Assert.Contains(("transport/densityStep/gain", "none"), ModelSettings.Between(density, shortSteps));
+
+        var lens = File.ReadAllText(Lens());
+        var hard = Sets(lens, [("transport/gas/model", "hardSphere"), .. ModelSettings.ToGoWith(lens, "transport/gas/model", "hardSphere")]);
+        var soft = Sets(hard, [("transport/gas/model", "langevin"), .. ModelSettings.ToGoWith(hard, "transport/gas/model", "langevin")]);
+
+        foreach (var (from, to) in new[] { (density, shortSteps), (shortSteps, density), (hard, soft), (soft, hard) })
+        {
+            Assert.Equal(to, ModelSettings.Between(from, to).Aggregate(from, (t, s) => ModelSettings.With(t, s.Name, s.Value)));
+        }
+    }
+
+    /// <summary>The detector of an empty box goes with its far end, where it was left behind in a longer one.</summary>
+    [Theory]
+    [InlineData("empty-round-box")]
+    [InlineData("empty-flat-box")]
+    [InlineData("empty-3d-box")]
+    public void TheDetectorOfAnEmptyBoxFollowsItsLength(string template)
+    {
+        var path = New("--from-template", template);
+
+        foreach (var (length, at) in new[] { (100.0, 95.0), (200.0, 190.0) })
+        {
+            var root = JsonNode.Parse(File.ReadAllText(path))!;
+            root["parameters"]!["boxLength"]!["value"] = length;
+            File.WriteAllText(path, root.ToJsonString());
+
+            Assert.Equal(at, ModelFile.Compiled(path).DetectorPoint.X * 1000.0, 1e-9);
+        }
+    }
 }

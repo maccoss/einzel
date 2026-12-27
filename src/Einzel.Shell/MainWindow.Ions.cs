@@ -17,12 +17,12 @@ public sealed partial class MainWindow
         var list = this.FindControl<ItemsControl>("IonKinds")!;
 
         list.AddHandler(InputElement.KeyDownEvent, OnIonKey, RoutingStrategies.Tunnel);
-        list.AddHandler(InputElement.LostFocusEvent, (_, e) => TakeIonName(e.Source as TextBox), RoutingStrategies.Bubble);
+        WireLeaving(list, TakeIonName);
         list.AddHandler(Button.ClickEvent, (_, e) =>
         {
-            if (e.Source is Button { DataContext: IonKindRow row })
+            if (e.Source is Button { DataContext: IonKindRow row } && !TakeLeft())
             {
-                Ionized(kinds => kinds.Remove(row));
+                Ionized(kinds => kinds.Kinds.FirstOrDefault(r => r.Place == row.Place) is { } now && kinds.Remove(now));
             }
         }, RoutingStrategies.Bubble);
 
@@ -45,12 +45,16 @@ public sealed partial class MainWindow
         e.Handled = true;
     }
 
-    private void TakeIonName(TextBox? box)
+    // Whether what was typed was refused.
+    private bool TakeIonName(TextBox box)
     {
-        if (box?.DataContext is IonKindRow row && (box.Text ?? string.Empty).Trim() != row.Name && !Ionized(kinds => kinds.Rename(row, box.Text)))
+        if (box.DataContext is IonKindRow row && (box.Text ?? string.Empty) != row.Name && !Ionized(kinds => kinds.Rename(row, box.Text)))
         {
             box.Text = row.Name;
+            return _kinds?.Refused.Length > 0;
         }
+
+        return false;
     }
 
     /// <summary>Shows the kinds where the ions' settings are what is listed.</summary>

@@ -201,6 +201,7 @@ public sealed partial class MainWindow
             : "Search several settings together: the best of one often depends on another");
 
         this.FindControl<TextBlock>("ScanPointsOf")!.Text = _scan is { Kind: StudyKind.Scan, Also.Count: > 0 } ? "points of each" : "points";
+        this.FindControl<CheckBox>("ScanLog")!.Content = _scan is { Kind: StudyKind.Scan, Also.Count: > 0 } ? "the first spaced by ratio" : "spaced by ratio";
     }
 
     private void OnAlsoRemoved(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

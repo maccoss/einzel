@@ -913,6 +913,8 @@ payloads are the majority of real VTK files and none is read; a file this cannot
 read is refused by name with the ParaView setting that fixes it. Same kind of
 deliberate subset as EXT-7's JSON Schema one — the alternative is base64 and zlib
 inside a reader whose whole job is to get a few thousand numbers into an array.
+A velocity that is not a number, which a flow calculation writes inside a wall, is
+refused too: an ion flown through one takes a step that is never accepted.
 
 **Einzel consumes a velocity field and does not compute one.** That boundary is the
 same one §17 draws around visualization. A compressible flow through a

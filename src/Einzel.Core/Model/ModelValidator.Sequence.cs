@@ -245,6 +245,21 @@ public static partial class ModelValidator
 
             var set = new Dictionary<string, Quantity>(StringComparer.Ordinal);
 
+            // The surface works a formula out whatever it is handed, so the phase was let change nothing and nobody was told.
+            foreach (var (how, parameter) in (stage.Set ?? NoOverrides).Keys.Select(p => ("set", p)).Concat((stage.Ramp ?? NoOverrides).Keys.Select(p => ("ramp", p))))
+            {
+                if (document.Parameters?.GetValueOrDefault(parameter)?.Expression is { } formula)
+                {
+                    errors.Add(new EinzelError
+                    {
+                        Code = ErrorCodes.SchemaInvalid,
+                        Path = $"{stagePath}/{how}/{parameter}",
+                        Constraint = $"'{parameter}' is worked out as {formula}, so what a phase gives it would never be used",
+                        Suggestion = "have the phase change a parameter the formula is written over, or give this one a value of its own",
+                    });
+                }
+            }
+
             foreach (var (parameter, value) in stage.Set ?? NoOverrides)
             {
                 // Refused rather than read as its absent literal, which is what

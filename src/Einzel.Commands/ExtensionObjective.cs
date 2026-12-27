@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Einzel.Core.Errors;
 using Einzel.Core.Model;
+using Einzel.Core.Results;
 using Einzel.Extensions;
 using Einzel.Project;
 
@@ -80,7 +81,7 @@ public static class ExtensionObjective
             return [.. ExtensionCatalog.Discover(project.Extensions).Select(e => e.Manifest).Where(m => m.Kind is ExtensionKind.Objective or ExtensionKind.Analysis
                 && ExtensionCatalog.Incompatibility(m, EngineBuild.Version) is null).Select(m => StudyCommand.Figure(Prefix + m.Name))];
         }
-        catch (EinzelException)
+        catch (Exception unreadable) when (unreadable is EinzelException or IOException or UnauthorizedAccessException)
         {
             return [];
         }
@@ -99,40 +100,26 @@ public static class ExtensionObjective
     /// </remarks>
     public sealed record Provenance(string Identity, string Interpreter);
 
-    /// <summary>Builds an evaluator that calls an extension once per model.</summary>
-    /// <param name="name">The figure-of-merit name, including the prefix.</param>
-    /// <param name="extensionsRoot">The project's extensions directory.</param>
-    /// <param name="scratch">A directory the extension may run in.</param>
-    /// <param name="energySpread">Fractional energy spread for the ensemble figures.</param>
-    /// <param name="ions">How many ions the ensemble figures launch.</param>
-    /// <returns>A function from a validated model to the objective.</returns>
-    /// <exception cref="ArgumentException">A required path is null or blank.</exception>
-    /// <exception cref="EinzelException">
-    /// No extension by that name, it does not produce a number, it declares an
-    /// incompatible engine range, or no interpreter was found.
-    /// </exception>
-    public static Func<CompiledModel, double?> Evaluator(
-        string name,
-        string extensionsRoot,
-        string scratch,
-        double energySpread = FiguresOfMerit.DefaultEnergySpread,
-        int ions = FiguresOfMerit.DefaultIons) =>
-        Evaluator(name, extensionsRoot, scratch, out _, energySpread, ions);
-
-    /// <summary>Builds an evaluator, and says what it will be attributed to.</summary>
+    /// <summary>
+    /// Builds an evaluator that is told, at each call, where to report what the figures it works out for the extension earned.
+    /// </summary>
     /// <param name="name">The figure-of-merit name, including the prefix.</param>
     /// <param name="extensionsRoot">The project's extensions directory.</param>
     /// <param name="scratch">A directory the extension may run in.</param>
     /// <param name="provenance">What to record in a manifest (PRJ-3, GRD-6).</param>
     /// <param name="energySpread">Fractional energy spread for the ensemble figures.</param>
     /// <param name="ions">How many ions the ensemble figures launch.</param>
-    /// <returns>A function from a validated model to the objective.</returns>
+    /// <returns>A function from a validated model, and a place for its warnings, to the objective.</returns>
     /// <exception cref="ArgumentException">A required path is null or blank.</exception>
     /// <exception cref="EinzelException">
     /// No extension by that name, it does not produce a number, it declares an
     /// incompatible engine range, or no interpreter was found.
     /// </exception>
-    public static Func<CompiledModel, double?> Evaluator(
+    /// <remarks>
+    /// The place is an argument of the call and not of this function, because a study counts warnings by evaluation and runs
+    /// evaluations side by side, while the interpreter need be looked for once.
+    /// </remarks>
+    internal static Func<CompiledModel, Action<ValidityWarning>?, double?> Reporting(
         string name,
         string extensionsRoot,
         string scratch,
@@ -197,9 +184,9 @@ public static class ExtensionObjective
 
         var runner = new SubprocessRunner(interpreter);
 
-        return model =>
+        return (model, report) =>
         {
-            var payload = Payload(model, installed.Manifest, energySpread, ions);
+            var payload = Payload(model, installed.Manifest, energySpread, ions, report);
             var result = runner.Run(installed.Manifest, installed.Directory, payload, scratch);
 
             return ExtensionCommand.NumberIn(result.Output);
@@ -218,7 +205,8 @@ public static class ExtensionObjective
         CompiledModel model,
         ExtensionManifest manifest,
         double energySpread = FiguresOfMerit.DefaultEnergySpread,
-        int ions = FiguresOfMerit.DefaultIons)
+        int ions = FiguresOfMerit.DefaultIons,
+        Action<ValidityWarning>? report = null)
     {
         var parameters = new JsonObject();
 
@@ -234,7 +222,23 @@ public static class ExtensionObjective
 
         foreach (var figure in manifest.Figures)
         {
-            var value = FiguresOfMerit.Evaluator(figure, energySpread, ions)(model);
+            double? value;
+
+            try
+            {
+                value = FiguresOfMerit.Evaluator(figure, energySpread, ions, report)(model);
+            }
+            catch (EinzelException refused) when (refused.Error.Code == ErrorCodes.SchemaInvalid)
+            {
+                // The figure is one this model has none of, and nothing else on the way said who asked for it.
+                throw new EinzelException(
+                    refused.Error with
+                    {
+                        Suggestion = $"the extension '{manifest.Name}' asks for it, in the \"figures\" of its {ExtensionCatalog.ManifestName}: name others there"
+                            + (refused.Error.Suggestion is { } how ? $" - {how}" : string.Empty),
+                    },
+                    refused);
+            }
 
             figures[figure] = value is { } scalar && double.IsFinite(scalar) ? scalar : null;
         }

@@ -763,4 +763,66 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         Assert.Empty(session.StoredScans());
         Assert.DoesNotContain(Directory.GetFiles(Path.Combine(_root, "studies")), f => f.Contains("tolerances", StringComparison.Ordinal));
     }
+
+    /// <summary>A plot that takes long to draw is not drawn again until nine times as long has gone by, or drawing is all the window would do.</summary>
+    [Fact]
+    public async Task ASlowPlotIsNotDrawnForEveryPoint()
+    {
+        const int Drawing = 40;
+        var scan = Focus(Open("--from-template", "einzel-lens"), points: "24");
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var gate = new Lock();
+        var waiting = new Queue<Action>();
+        var drawn = new List<long>();
+
+        // As a dispatcher does: what one thing posts comes after what that thing asked to have drawn.
+        void Post(Action change)
+        {
+            lock (gate)
+            {
+                waiting.Enqueue(change);
+
+                if (waiting.Count > 1)
+                {
+                    return;
+                }
+
+                while (waiting.TryPeek(out var next))
+                {
+                    var before = scan.Plot;
+                    next();
+
+                    if (scan.Plot != before)
+                    {
+                        drawn.Add(clock.ElapsedMilliseconds);
+                        Thread.Sleep(Drawing);
+                    }
+
+                    waiting.Dequeue();
+                }
+            }
+        }
+
+        Assert.True(await scan.RunAsync(Post), scan.Status);
+
+        Assert.NotEmpty(drawn);
+        Assert.All(drawn.Zip(drawn.Skip(1)), pair => Assert.InRange(pair.Second - pair.First, 9 * Drawing, long.MaxValue));
+    }
+
+    /// <summary>The same setting read from the model again is the one the list has, and leaves what was typed beside it alone.</summary>
+    [Fact]
+    public void ARowTakesItsSettingFromTheListAsItIsNow()
+    {
+        var row = new AlsoVaried { Parameter = new ScanParameter("gap", "mm", 6.0, 3.0, 9.0, null) };
+        (row.From, row.To) = ("4", "8");
+        var now = new ScanParameter("gap", "mm", 6.0, 3.0, 9.0, null);
+
+        row.Parameter = now;
+
+        Assert.Same(now, row.Parameter);
+        Assert.Equal(("4", "8"), (row.From, row.To));
+
+        row.Parameter = null;
+        Assert.Same(now, row.Parameter);
+    }
 }

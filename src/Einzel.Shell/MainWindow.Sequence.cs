@@ -17,7 +17,7 @@ public sealed partial class MainWindow
 
         // On the list and not in the template, for the reason the settings are.
         list.AddHandler(InputElement.KeyDownEvent, OnPhaseKey, RoutingStrategies.Tunnel);
-        list.AddHandler(InputElement.LostFocusEvent, (_, e) => TakePhase(e.Source as TextBox), RoutingStrategies.Bubble);
+        WireLeaving(list, TakePhase);
         list.AddHandler(Button.ClickEvent, OnPhaseButton, RoutingStrategies.Bubble);
         list.AddHandler(SelectingItemsControl.SelectionChangedEvent, OnPhaseChoice, RoutingStrategies.Bubble);
 
@@ -43,34 +43,49 @@ public sealed partial class MainWindow
         }
     }
 
-    private void TakePhase(TextBox? box)
+    // Whether what was typed was refused.
+    private bool TakePhase(TextBox box)
     {
-        if (box?.DataContext is not PhaseBox held || (box.Text ?? string.Empty).Trim() == held.Shown)
+        if (box.DataContext is not PhaseBox held || (box.Text ?? string.Empty) == held.Shown)
         {
-            return;
+            return false;
         }
 
         if (!Phased(sequence => sequence.Commit(held, box.Text)))
         {
             // Two values for one thing, with nothing saying which is real, is what the row is read again to prevent.
             box.Text = held.Shown;
+            return _sequence?.Refused.Length > 0;
         }
+
+        return false;
     }
 
     private void OnPhaseButton(object? sender, RoutedEventArgs e)
     {
-        switch (e.Source)
+        if (e.Source is not Button { Tag: var does, DataContext: var of })
         {
-            case Button { Tag: "drop", DataContext: PhaseSettingRow setting }:
-                Phased(sequence => sequence.Drop(setting));
+            return;
+        }
+
+        // The box left to press it first, unless that says something that has to be read. The button goes with its row.
+        if (TakeLeft())
+        {
+            return;
+        }
+
+        switch (does, of)
+        {
+            case ("drop", PhaseSettingRow setting):
+                Phased(sequence => sequence.Now(setting) is { } now && sequence.Drop(now));
                 break;
 
-            case Button { Tag: "add", DataContext: PhaseRow row }:
-                Phased(sequence => sequence.Add(row));
+            case ("add", PhaseRow row):
+                Phased(sequence => sequence.Now(row) is { } now && sequence.Add(now));
                 break;
 
-            case Button { Tag: "remove", DataContext: PhaseRow row }:
-                Phased(sequence => sequence.Remove(row));
+            case ("remove", PhaseRow row):
+                Phased(sequence => sequence.Now(row) is { } now && sequence.Remove(now));
                 break;
         }
     }
@@ -90,10 +105,17 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var takes = list.Tag is "take";
+            var (takes, chosen) = (list.Tag is "take", list.SelectedIndex);
+            var name = takes ? row.Addable[chosen].Name : string.Empty;
 
-            if ((takes || list.SelectedIndex != row.ModeIndex)
-                && !Phased(sequence => takes ? sequence.Take(row, list.SelectedIndex) : sequence.Follow(row, list.SelectedIndex)))
+            if (!takes && chosen == row.ModeIndex)
+            {
+                return;
+            }
+
+            // The box left to choose it first, after which the row is another and may have more to choose from.
+            if (TakeLeft() || !Phased(sequence => sequence.Now(row) is { } now
+                && (takes ? sequence.Take(now, now.Addable.ToList().FindIndex(s => s.Name == name)) : sequence.Follow(now, chosen))))
             {
                 list.SelectedIndex = takes ? -1 : row.ModeIndex;
             }

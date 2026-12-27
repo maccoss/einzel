@@ -514,4 +514,55 @@ public sealed class StoppedResultsAndRegimeTests(ITestOutputHelper output) : IDi
             Assert.Equal(plain.Samples[i].Knudsen, stoppable.Samples[i].Knudsen);
         }
     }
+
+    /// <summary>
+    /// The second, coarser run of a density hears a stop while it steps, as the first does. It is an eighth of the run or
+    /// less, which of a run of hours is not nothing.
+    /// </summary>
+    [Fact]
+    public void TheCoarserRunOfADensityIsStoppedWhileItSteps()
+    {
+        var model = DriftTube();
+        using var stopping = new CancellationTokenSource();
+        var (again, after) = (false, 0);
+
+        var stopped = Assert.Throws<ResultsStoppedException>(() => ResultsCommand.Execute(
+            model,
+            progress: new RunProgress(1e-9, line =>
+            {
+                if (line.Contains("stepping the density again", StringComparison.Ordinal))
+                {
+                    again = true;
+                }
+                else if (again && ++after == 2)
+                {
+                    stopping.Cancel();
+                }
+            }),
+            stopping: stopping.Token));
+
+        Assert.True(stopped.RunStored);
+        Assert.Equal(2, after);
+        Assert.NotEmpty(Stored());
+    }
+
+    /// <summary>A stop that comes between what the coarser run says is heard before the figures are given.</summary>
+    [Fact]
+    public void AStopAfterTheCoarserRunsLastReportIsHeard()
+    {
+        using var stopping = new CancellationTokenSource();
+
+        // An interval nothing reaches, so all that is said of the second run is that it begins.
+        Assert.Throws<ResultsStoppedException>(() => ResultsCommand.Execute(
+            DriftTube(),
+            progress: new RunProgress(1e9, line =>
+            {
+                if (line.Contains("stepping the density again", StringComparison.Ordinal))
+                {
+                    // After this has returned, since what asks for a stop while it is told something is heard there.
+                    stopping.CancelAfter(1);
+                }
+            }),
+            stopping: stopping.Token));
+    }
 }
