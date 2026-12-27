@@ -10742,3 +10742,12 @@ Two findings from Stage 1 that bear on the spec:
   the ion is over. Its height is therefore the surface's and not the ion's, so the ions' own potential is read from the field where they went, and `ionsHeightGap` says how far apart the two are; `render.ions-off-plane` where the ions' distance from the plane makes it, and `render.ions-over-coarse-surface` where too few samples do.
   Distance from the plane is reported and does not decide the warning: an ion 200 mm along a quadrupole's axis meets the potential of the plane it left. An ion over one instant of a driven field is said to be
   (`render.ions-over-one-instant`). Of more than 100 ions, 100 are drawn. Without `--ions` no ion is flown and the file is byte for byte what it was. `SurfaceIonsTests`.
+
+  **A review before it was merged found three faults**, all fixed. The hundred were taken evenly over all the ions at once, so ten of a trace species among five thousand could be left out, and the message said only
+  that a hundred were drawn; each species now has its share and at least one. An ion down the axis of a lens was dotted, lying along a line of the wire mesh: two marks with a depth bias were compared by their own
+  depths, which were equal, and rounding chose. They are compared after the bias now, so the ion's, twice the mesh's, is always seen. And the ions were measured at the recorded points of a flight but drawn between
+  them as well, so over a `--box-mm` narrower than a step they were drawn 4 mm off the plane with no distance given. One walk along the flight, cut to the rectangle, now serves both. A step far longer than the
+  rectangle could also miss it altogether.
+
+  **The guides were behind**, found while bringing them up to date: `docs/rendering.md` still said the surface was not in the window and had no free camera, and SPEC.md, `docs/architecture.md` and `docs/shell.md` that the
+  ions' time could not be dragged, which has been built since 2026-12-23. Ten of section 16's eleven views are built.

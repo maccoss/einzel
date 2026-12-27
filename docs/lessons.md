@@ -1586,7 +1586,7 @@ needs an instant chosen for the drawing, and needs to say which instant it chose
 
 The viewport now takes snapshots across the flight and draws the middle of those still
 holding a packet, reporting it as `render.density-at-instant`. That the caller can name
-its own instant is the same seam animation scrubbing will need.
+its own instant is the same seam dragging the time of a playback needs.
 
 ## Every normal was exactly zero, and that located a transposition
 

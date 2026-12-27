@@ -1260,11 +1260,11 @@ viewport's `iso` and `top` had the positive one, and looked up at every instrume
 underneath until 2026-12-22: of a roof over a floor, `top` drew the floor. Both look down now
 (`NamedViewTests`).
 
-**Not built.** The view in the interactive window - the composition is a list of `PictureLayer`s
-and the window already uploads those, so it is a matter of the shell taking per-vertex colors and
-the depth bias and adding a mode; nothing in `src/Einzel.Shell` was touched. Arbitrary planes
-(only the three coordinate planes, at an offset; a cut of the viewport's picture may be tilted). Free
-camera angles (only the named views).
+**In the window it is the Surface tab** ([The shell](shell.md)), which shows this command's own drawing and
+turns it with the mouse. `--camera az,el` looks from any angle; the named views are four of them.
+
+**Not built.** Arbitrary planes: only the three coordinate planes, at an offset, though a cut of the
+viewport's picture may be tilted.
 
 ### The ions, running over it
 
@@ -1272,10 +1272,17 @@ camera angles (only the named views).
 place on the surface above the point of the plane it is over. An ion climbing the einzel lens's hill and coming down the
 other side is the picture SIMION users know.
 
+![An ion running over the einzel lens's hill](figures/gallery-surface-ions.png)
+
+*`einzel-lens`, one ion launched 1 mm off the axis:*
+`einzel render surface einzel-lens.json --ions --box-mm=14,-10,82,10`. It climbs to the saddle between the 500 V
+walls, slowed from 1 keV, and comes down the far side nearer the axis than it went up.
+
 - **The line lies on the surface that is drawn**, not at the potential the ion had. It is laid on the same
   triangles the surface is made of, so it neither floats over a coarse mesh nor sinks into it.
 - **So its height is the surface's, not the ion's**, and the two differ for an ion that flies beside the plane.
-  How far it flies from the plane is `ionsOffPlaneMm`. The ions' own potential is read from the field where they were, and
+  How far it flies from the plane is `ionsOffPlaneMm`. The ions' own potential is read from the field all along the lines
+  drawn, not only at the points a flight was recorded at, which may be farther apart than a small `--box-mm` is wide, and
   the most it differs from the height drawn is `ionsHeightGap`. The field is read on the plane under the ion as well, which tells
   the two causes apart: past a twentieth of the drawn range, `render.ions-off-plane` is the field changing between the
   plane and the ion, and `render.ions-over-coarse-surface` is a surface of too few samples. The `einzel-lens` template at 31 samples
@@ -1284,8 +1291,13 @@ other side is the picture SIMION users know.
 - **In a driven field the hills move while the ion flies**, and the surface is one instant or the mean.
   `render.ions-over-one-instant` says so on every such picture.
 - **A line over a conductor's plateau is pale.** The ion passes in front of the metal or behind it, or it ended there.
-- **At most 100 are drawn**, taken evenly by index so that every species of a mixture is among them. Two
-  thousand flights of one beam are a black wedge.
+- **At most 100 are drawn**, since two thousand flights of one beam are a black wedge. Each species of a mixture has its
+  share of them, taken evenly, and at least one: ten ions of a trace among five thousand would otherwise fall
+  between two that are taken, and a picture without them says that they are not there. Of more than 100 species, one ion of each of 100 is drawn.
+- **A line is over the mesh wherever the two meet**, along its whole length for an ion that flies down a line of the mesh, as one
+  on the axis of a lens does. Both are marks on one surface with a depth bias, the ion's twice the mesh's, and the
+  rasterizer shows the one nearer after its bias. Compared by their own equal depths, rounding chose sample by sample and the
+  ion's line was dotted (`TheMoreBiasedOfTwoMarksInOnePlaceIsSeen`).
 - A model that computes a density has no flights, and none are drawn (`render.no-trajectories`).
 
 `SurfaceIonsTests`.

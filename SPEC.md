@@ -74,10 +74,10 @@ level of a volume solve on a graphics card; the vectorized pair sum of CMP-1 sta
 with the installer and has met a stub feed only. No version has been published, so nothing has
 updated from one release to another, and GRD-11's defect taint has no published floor to
 compare against. The `UPD-*` and `DST-1` rows below were brought up to date against it on
-2026-12-19. The shell exists with nine of
-§16's eleven views built and two partly built - the sequence editor shows a timeline
-without editing it, and the animation timeline has no scrubbing - and the update notice is
-one of the nine (see [the shell section](#the-shell-and-the-rest-of-16)).
+2026-12-19. The shell exists with ten of
+§16's eleven views built and one partly built - the sequence editor shows a timeline
+without editing it - and the update notice is
+one of the ten (see [the shell section](#the-shell-and-the-rest-of-16)).
 
 The shell is a **deliverable rather than a permission**, and the Windows GUI capability was
 part of why the toolchain is C# - a rationale r06 never records. It is `Einzel.Shell` on
@@ -2437,7 +2437,7 @@ requirement rather than two because of AGT-2, and Amendment 25 strengthens it: e
 shell action should be *expressible* as a CLI invocation and journaled as one, so a
 human's session hands over to an agent and back in the same vocabulary.
 
-**Nine of the eleven views exist**, and the window opens on a model: `einzel-shell
+**Ten of the eleven views exist**, and the window opens on a model: `einzel-shell
 models/reflectron.json` gives a parameter tree, a trajectory bundle colored by energy over
 the drawn instrument and field, the journal, results grouped by §12's accuracy class, the
 regime along the path, and the declared timeline. `ShellSession` holds one model, the shared journal, and every
@@ -2510,7 +2510,7 @@ Every view §16 requires:
 | 3D viewport — geometry, potentials by color, equipotentials, trajectory bundles | **Built** | Geometry, the field, and the bundle, on Avalonia over an OpenGL control written here (the WPF shell drew it on Helix Toolkit 3.1.2 / DirectX 11, which went with that project). **Every conductor is the zero level set of its own signed distance** (invariant 2), so one routine draws them all — and what differs between symmetries is what the solve claims about the third dimension: a cross-section extrudes (uncapped, because the electrode really does extend past what is drawn, with the depth named as a drawing convention per GRD-12), an axisymmetric half-plane revolves, a volume is extracted by surface nets. Checked against closed forms: a sphere's volume 0.99038 / 0.99760 / 0.99940 under refinement, every edge shared by exactly two triangles, normals exact to 1.000000, a revolved tube against Pappus to 0.99990. **Those revolve and extrude checks ran on profiles built by hand, and the outlines the viewport actually traces were drawn open until this was found**: `Contours` drops a closed run's repeated first point while `Revolve` and `Extrude` looked for it, so every closed 2-D conductor lost its closing segment (a traced tube: 96 open edges, now none, and the Pappus volume of its own polygon to 1e-12); and a face lying on a grounded domain edge was never traced at all, so the einzel lens's 7 mm tube walls drew as thin sleeves with flanges. Both renderers now trace a 2-D conductor as the solve holds it, clipped at every edge that is not a mirror, bit-identical for every conductor clear of such an edge; the lens's tubes enclose 0.99755 / 0.99847 / 0.99882 of the inscribed Pappus volume (`docs/shell.md`, "A face on the domain's edge was not drawn"). Equipotentials on the section plane rather than as surfaces, because a nest of closed surfaces hides the trajectories. Two color scales, both anchored once across everything drawn — viridis for energy, and a **diverging ramp symmetric about zero** for potential, because ground is what every other potential is measured against and a ramp stretched over the observed range puts the neutral color at 250 V for a lens holding 0 and 500. RND-8 withholds the paths and not the instrument. Helix's status, and the bet that was called when it left with the WPF shell, is Amendment 26 |
 | Density clouds instead of trajectories for diffusive regions (TRN-2) | **Built** | The viewport draws the density as **nested shells at decades below its peak** - reusing the marching-squares contours the section already draws and the same extrude-or-revolve rule the conductors follow, so a cross-section repeats along z and an axisymmetric half-plane is a solid of revolution. RND-8 on its own is entirely negative: it forbids lines through a diffusive region and, alone, leaves an empty box for the whole pressure range the mode exists to cover - and an empty box is indistinguishable from a model that lost everything. **Drawn at an instant, and the end of the run is the wrong one**: the shipped drift tube collects 9,999.76 of 10,000 ions and leaves 1.8e-302 behind, so anchoring to the end draws nothing for exactly the models that work. The instant is chosen as the middle of those that still hold a packet, is reported rather than implied (GRD-12), and the caller may name its own - which is also the seam animation scrubbing needs. Measured on the corpus drift tube: three shells at 4.555e7 / 4.555e6 / 4.555e5 per m3, nesting outward at 208 / 260 / 292 vertices, the densest spanning **9.7 mm of a 42 mm tracked region centered at 35.2 mm** - a packet three-quarters of the way down the tube rather than a uniform gas |
 | Figure composer | **Seam built** | `RenderSpec` is already text in `figures/` that the CLI executes. A composer edits one of these and nothing else — which is UI-1's own test, and the reason it can be built last |
-| Animation timeline, per-phase playback rates, scrubbing, frame export | **Partial** | Per-phase playback rates and frame export are built: `einzel render animation` on a declared mapping, with the rate stamped on every frame and a `frames.json` schedule beside them. Scrubbing is a shell interaction and needs the window |
+| Animation timeline, per-phase playback rates, scrubbing, frame export | **Built** | Per-phase playback rates and frame export: `einzel render animation` on a declared mapping, with the rate stamped on every frame and a `frames.json` schedule beside them. Scrubbing, since 2026-12-23: **Play ions** in the window runs the ions along their paths with a slider over the whole flight, and saves the instant as a still or the flight as a GIF (`render still --ions-at-us`, `render film`; `FlightPlaybackTests`, `PlaybackControlTests`) |
 | Model tree with parameter editing, live validation, units on every field | **Built** | `einzel outline` returns the declared surface - value, unit, bounds, description, what it resolves to in SI, and whether it is editable - because UI-1 forbids the shell from parsing the document to build a tree. A verb rather than a shell method (AGT-2), so an agent gets the same service. Every edit goes through the shared journal, so a change in the window is undoable by an agent on the same session. **Delivering it reversed a guard**: `SessionJournal` refused any edit that did not validate, which makes live validation impossible - a person typing 500 into a parameter bounded at 50 must see the tree with the complaint on it, and refusing every invalid document forbids any edit *sequence* that passes through one. Narrowed to refusing what does not *parse*, which is taint-never-block applied to input. `docs/lessons.md` |
 | Sequence editor | **Partial** | `SequenceCommand` reports the declared timeline: phases in order, the transport mode of each, and what every electrode holds - marked against the phase before, because a sequenced instrument repeats most of its state and a table repeating every setting buries the rows that change. Bars proportional to duration, since a 2 us hold beside a 100 us flight is the shape of a pulsed extraction. Two things a reader would otherwise assume wrongly are stated: the last phase **holds** after the sequence ends, and a phase changing the mode is SEQ-1's conversion boundary. **It shows rather than edits** - a sequence is a block in the document, so editing one goes through the same journal every other change does, and what is missing is the input surface rather than the path underneath it |
 | Results by accuracy class, uncertainty and warnings never behind a disclosure control | **Built** | §12's taxonomy was recorded nowhere in the code and is now on the figure registry - six Class T, four Class S, seven Class B, and two deliberately in none, since `flightTime` is the raw arrival quantity the Class T figures are computed *from* and `energyDrift` says in its own description that it is a diagnostic. Every part of the envelope is a line rather than a tooltip, which is the requirement. **Building it found the GRD-1 hole below**, and closing that took the figures carrying an envelope from 1 of 14 to 5 |
@@ -2534,8 +2534,8 @@ in the shell - and it is the order the project prefers, the command first and th
 **The pattern in that table is the interesting part.** Almost every row is
 "presentation over something that already works" — which is what AGT-2 is supposed
 to produce, and is weak evidence that it has. The rows that needed genuinely new
-capability were the 3D viewport's raster path, which is now built, and the animation
-timeline's scrubbing, which is not.
+capability were the 3D viewport's raster path and the animation
+timeline's scrubbing, and both are built.
 
 **AGT-2 is now tested against three surfaces rather than claimed.** Every MCP tool returns
 `CommandJson.Write` of the same outcome record the CLI serializes for `--json`, compared
@@ -3588,7 +3588,7 @@ so**: the lens's first-solve warning (the tutorial's test asserts it) and the mi
 axis-crossing figure, by running the tutorial; and by hand, outside it, `outline --set`
 writing an out-of-bounds value while exiting 1, its `--dry-run` skipping the check,
 `einzel test --help` running the tests, `einzel render --help` showing the section usage only,
-the top-level help omitting `render still`, and `einzel new` onto an existing file reporting
+the top-level help omitting `render still` (these three since fixed, below), and `einzel new` onto an existing file reporting
 `SCHEMA_INVALID`.
 
 - ~~**The printed interval on a solved model covers the integrator alone.**~~ The lens run
@@ -3668,8 +3668,9 @@ the top-level help omitting `render still`, and `einzel new` onto an existing fi
   exit reports the model rather than a failed edit, and gives the `einzel outline ... --set`
   command that puts the old values back. `AnInvalidWriteSaysItWasWrittenAndHowToPutItBack` runs
   that command and finds the model valid and as it was; removing the message fails it.
-- **Help**: `einzel test --help` runs the tests; `einzel render --help` shows the section usage
-  only; the top-level help omits `render still`.
+- ~~**Help**: `einzel test --help` runs the tests; `einzel render --help` shows the section usage
+  only; the top-level help omits `render still`.~~ **Fixed**, run and seen 2026-12-26: every verb's `--help` prints
+  its usage and the flags it reads, `render --help` has all of its verbs, and the top-level help lists them.
 - ~~`einzel new` onto an existing file reports `SCHEMA_INVALID`~~ (**done 2026-12-07**: a new
   code, `IO_REFUSED`, for every refusal about a file on disk rather than the model - `new` onto a
   model that exists, `ext register` over an extension that is there, and every destination the
@@ -3871,7 +3872,7 @@ potential or field at a point or along a line~~ - `einzel probe` does, for the c
 an instant, with a status per row (`probe.*` codes in `docs/warning-codes.md`). ~~`export` writes
 basis channels and not the field an ion sees, and no E~~ - `einzel export --composite` writes the
 summed potential and E on a grid, checked against the probe node by node. ~~No potential-energy
-surface~~ - `einzel render surface`, on the CLI only so far (on the linear ion trap it reads the
+surface~~ - `einzel render surface`, in the window since 2026-12-20 (on the linear ion trap it reads the
 axial well off the data, about 3.85 V deep at the end sections' middles, `docs/rendering.md`).
 The viewport and stills now name a driven field's instant. ~~A cutting plane and a color
 map of the field in the window~~ - **done, 2026-12-19**: **Cut** in the window and `render still
@@ -3894,7 +3895,7 @@ chooser and `--color-ions`, for a model whose several species fly as trajectorie
 view in the window~~ - **done, 2026-12-20**: a **Surface** tab draws it by `render surface` and
 shows the file that command writes, so the journaled line draws it again byte for byte
 (`SurfaceTabTests`). Since 2026-12-26 it turns with the mouse: the plane is sampled once and `SurfacePicture` draws it from
-any angle, which `render surface --camera az,el` spells (`SurfacePictureTests`). The model's ions run over it, 2026-12-26 (`render surface --ions`), with how far they fly from the plane and how much that matters read from the field and said (`SurfaceIonsTests`). ~~Picking an electrode
+any angle, which `render surface --camera az,el` spells (`SurfacePictureTests`). The model's ions run over it, 2026-12-26 (`render surface --ions`), some of every species, with how far they fly from the plane and how much that matters read from the field all along the lines drawn, and said (`SurfaceIonsTests`). ~~Picking an electrode
 for its name and potential~~ - **done, 2026-12-19**: a click gives the name and everything it
 holds (every supply, every phase of a sequence), electrodes can be hidden singly or by the
 stack, and `render still --hide` and its `holdings` are the same two on the command line
@@ -4405,14 +4406,13 @@ the UI and render threads.
     The remainder is the front end: the entrance funnel and the gate the operating
     sequence opens and closes (see the TIMS front-end entry).
 
-5. **The shell (§16).** **Nine of the eleven views exist** — the table in
+5. **The shell (§16).** **Ten of the eleven views exist** — the table in
     [the shell section](#the-shell-and-the-rest-of-16) is the current one; this entry
     said three for a while after it stopped being true. The window opens on a model, and
     what remains divides into three kinds rather than one:
 
     - **Presentation over something that already works** — the sequence editor shows a
-      timeline and does not edit it, and the animation timeline has per-phase rates and
-      frame export but no scrubbing. Both have the path underneath them; what is missing
+      timeline and does not edit it. It has the path underneath it; what is missing
       is the input surface. The figure composer is the same shape and can be built last,
       since `RenderSpec` is already text the CLI executes.
     - ~~**A view with a requirement behind it.**~~ **Built, and LIC-2 is met.** The
@@ -4497,7 +4497,7 @@ the UI and render threads.
 
     **Next, in order of what unblocks the most:** the density cloud, which needs only a
     surface since the density is already computed and contoured; the figure composer, whose
-    seam is already text the CLI executes; then the animation timeline's scrubbing.
+    seam is already text the CLI executes. (Animation scrubbing, third in this list, was built on 2026-12-23.)
 
     **The port to Avalonia is finished and WPF is deleted (2026-11-09).** Every view written
     for WPF from there would have been written twice. The four steps, all done:

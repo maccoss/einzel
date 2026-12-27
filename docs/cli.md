@@ -1081,7 +1081,7 @@ potentials is rounding and is drawn flat (`render.surface-flat`). `--csv`'s file
 `csv` in `--json` and on the terminal, and by `--dry-run`.
 
 **`--ions` flies the model's ions and draws them running over the surface**, each at the point of the
-plane it is over. Of more than 100 flown, 100 taken evenly are drawn (`render.ions-sampled`). `--json` has `ionsFlown`, `ionsDrawn`,
+plane it is over. Of more than 100 flown, 100 taken evenly are drawn, with some of every species (`render.ions-sampled`). `--json` has `ionsFlown`, `ionsDrawn`,
 `ionsOffPlaneMm` (the farthest a drawn ion is from the plane) and `ionsHeightGap` (the most its own
 potential differs from the height it is drawn at, in the height's unit). `render.ions-off-plane`,
 `render.ions-over-coarse-surface`, `render.ions-over-one-instant` and `render.ions-beside-surface` say when the picture is not of what the ions met.
@@ -1090,10 +1090,9 @@ Without the switch no ion is flown, and the file is the one it always was.
 **A switch never takes the argument after it as its value.** The parser cannot tell `--json` from
 `--out` by looking, and read "the next argument that is not itself an option" as any flag's value,
 so `render surface --cycle-mean models/q.json` took the model as the switch's value and printed the
-usage, and `--no-scale out.png` dropped the file name. `CommandLine.Switches` names every switch any
-verb reads - `composite`, `cycle-mean`, `dry-run`, `json`, `mesh`, `no-calibrate`, `no-scale`,
-`no-trajectory`, `see-through`, `study`, `vtu` - and a test reads the verbs' source and fails when a
-switch is added without it. That changes every verb: `einzel run --json models/x.json` used to fail
+usage, and `--no-scale out.png` dropped the file name. Which flags are switches is
+each verb's own entry in `VerbFlags`, listed in the table at the end of this section, and a test
+holds the entries to what the verbs read. That changes every verb: `einzel run --json models/x.json` used to fail
 the same way. `render surface` and `render still` also refuse a second argument, naming it.
 
 **`render surface`'s plateaus are what each conductor holds** (see Rendering), `--samples` takes

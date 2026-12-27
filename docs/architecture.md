@@ -26,7 +26,7 @@ Engine outward. Each references only what is above it in this list.
 Not yet built: no assembly. The
 shell has a model tree edited through the journal, a viewport with orbit, pan and zoom, and
 journal, results, regime, sequence, project and extension panels, plus the tests that keep
-invariant 1 and UI-1 true; the figure composer and animation scrubbing are not built. There
+invariant 1 and UI-1 true. Ions are played along their paths and the time dragged to any instant; the figure composer is not built. There
 was a second shell on WPF, Windows-only, and it was deleted once this one had every view it
 had. See [The shell](shell.md).
 

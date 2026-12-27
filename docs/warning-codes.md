@@ -1604,7 +1604,7 @@ Ions drawn on a potential surface fly far enough from its plane that they feel s
 
 - **Severity:** Qualified
 - **Raised by:** `render surface --ions`, and the window's Surface tab
-- **When:** Read from the field at the instant drawn, the potential where the ions went is more than a twentieth of the drawn range from the potential of the plane under them. The message has the difference and how far from the plane they fly.
+- **When:** Read from the field at the instant drawn, the potential along the ions' lines is more than a twentieth of the drawn range from the potential of the plane under them. The message has the difference and how far from the plane they fly.
 - **What to do:** Draw the plane they fly in, or read the surface as the landscape beside them and not the one they cross.
 - **Source:** `src/Einzel.Commands/SurfaceIons.cs`
 
@@ -1634,7 +1634,7 @@ Not every ion flown is drawn on a potential surface.
 
 - **Severity:** Provenance
 - **Raised by:** `render surface --ions`, and the window's Surface tab
-- **When:** The model flies more than 100 ions. A hundred taken evenly are drawn, and `ionsFlown` and `ionsDrawn` have both counts.
+- **When:** The model flies more than 100 ions. A hundred taken evenly are drawn, with some of every species unless there are more than a hundred, and `ionsFlown` and `ionsDrawn` have both counts.
 - **What to do:** Nothing: more would hide the surface. `render still` draws every flight.
 - **Source:** `src/Einzel.Commands/SurfaceIons.cs`
 
