@@ -205,8 +205,8 @@ public sealed partial class ElectrodeEditor
     /// <summary>The frequency a field's first generator is made with, in megahertz: a middling one, and a setting from then on.</summary>
     public const double FirstMegahertz = 1.0;
 
-    // Whether the selected electrode could have RF and its field has no generator. A printed board holds a different potential at each place.
-    private bool NoRf => Target is { Supplies.Count: 0, Shape: not "edgeProfile" } t && (t.Volts is not null || t.Copies > 1);
+    // Whether the selected electrode could have RF and its field has no generator. One of its own with no one potential is a printed board, which could not.
+    private bool NoRf => Target is { Supplies.Count: 0 } t && (t.Volts is not null || t.Copies > 1);
 
     /// <summary>Why there is no box for something the selected electrode holds, or null where there is one for everything.</summary>
     public string? HoldsAbout => Target is { Copies: > 1 } t && (t.Volts is null || t.Supplies.Any(s => s.Volts is null))

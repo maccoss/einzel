@@ -318,9 +318,7 @@ public static class SolveCommand
                 Code = Core.Errors.ErrorCodes.SchemaInvalid,
                 Path = "/fields",
                 Constraint = "this model has no field to solve",
-                Suggestion = "only a 'solved2d' or 'solved3d' field element has a discretization to "
-                    + "report; analytic fields are formulas, and 'einzel run' will fly through them "
-                    + "without a solve",
+                Suggestion = "its fields are formulas, which have no mesh and nothing to settle: run it as it is",
             });
         }
 
@@ -332,5 +330,52 @@ public static class SolveCommand
             ElapsedMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds,
             Warnings = warnings,
         };
+    }
+
+    /// <summary>Says whether the field can be relied on, and how fine its mesh is, a sentence each.</summary>
+    /// <param name="outcome">What the solve reported.</param>
+    /// <returns>The verdict first, then the mesh of each field, then what a solve cannot say of itself.</returns>
+    /// <remarks>
+    /// The verdict is the one <c>einzel solve</c> exits by: a residual that got to its tolerance, and no potential beyond
+    /// what the electrodes hold. A good one is about the equations on this mesh and says nothing of whether the mesh is fine enough,
+    /// so that is said with it rather than left to be read into it.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="outcome"/> is null.</exception>
+    public static IReadOnlyList<string> Say(SolveOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        var several = outcome.Elements.Select(e => e.Index).Distinct().Count() > 1;
+        var says = new List<string>();
+
+        if (outcome.Converged && outcome.WithinAppliedRange)
+        {
+            says.Add("The field is solved: it settled, and nowhere is it beyond what the electrodes hold.");
+        }
+
+        foreach (var element in outcome.Elements.Where(e => !e.Converged))
+        {
+            says.Add(string.Create(
+                invariant,
+                $"The field{(several ? $" of element {element.Index + 1}" : string.Empty)} did not settle: {element.RelativeResidual:G2} of the first error is left after {element.Cycles} cycles. Do not rely on a run of it."));
+        }
+
+        if (!outcome.WithinAppliedRange)
+        {
+            says.Add("The field is beyond what the electrodes hold somewhere, which no true one is. Do not rely on a run of it.");
+        }
+
+        // One mesh serves every pattern of an element.
+        foreach (var element in outcome.Elements.DistinctBy(e => e.Index))
+        {
+            says.Add(string.Create(
+                invariant,
+                $"{(several ? $"Element {element.Index + 1}: a" : "A")} mesh of {string.Join(" x ", element.Nodes)} points, {string.Join(" x ", element.SpacingMm.Select(s => s.ToString("G3", invariant)))} mm apart."));
+        }
+
+        says.Add("Whether that is fine enough, only a finer one can say: make the cells half the size, and the figures should hardly move.");
+
+        return says;
     }
 }

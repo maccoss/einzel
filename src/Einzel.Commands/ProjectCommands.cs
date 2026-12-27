@@ -415,7 +415,7 @@ public static class ProjectCommands
             "python interpreter",
             interpreter is not null,
             interpreter is not null
-                ? $"{interpreter} (discovered, not vendored - EXT-6 wants one shipped)"
+                ? $"{interpreter} (the one found on this computer; none comes with Einzel)"
                 : "not found: extensions cannot run. Install python3, or put it on the path"));
 
         Add(new DoctorCheck(

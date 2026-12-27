@@ -221,6 +221,34 @@ public sealed class ProjectWorkTests : IDisposable
         Assert.StartsWith("einzel report ", session.Actions[^1].Command, StringComparison.Ordinal);
     }
 
+    /// <summary>The computer is asked about with the project's own checks where there is a project, and what New... lists is left out.</summary>
+    [Fact]
+    public async Task ThisComputerIsLookedAt()
+    {
+        var session = Project();
+        var project = new ProjectViewModel(session);
+        var healthy = await project.DoctorAsync();
+
+        Assert.StartsWith("einzel doctor --check-card --project ", session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.Contains(project.Checks, c => c.Name == "graphics card");
+        Assert.Contains(project.Checks, c => c.Name == "models");
+        Assert.DoesNotContain(project.Checks, c => c.Name == "templates");
+        Assert.Equal(healthy, project.Checks.All(c => c.Good));
+        Assert.Equal(healthy, project.Status == "this computer has everything Einzel uses");
+
+        // What is missing comes first and is not said to be fine.
+        var missing = CheckRow.Of(new Einzel.Commands.DoctorCheck("python interpreter", false, "not found"));
+        Assert.Equal(("missing", true), (missing.State, missing.Warn));
+
+        // A model on its own is not a project that lacks its folders.
+        Einzel.Commands.ProjectCommands.New(In("alone.json"), "template", "einzel-lens");
+        var alone = new ShellSession(In("alone.json"), new JournalAuthor("tester", AuthorKind.Human));
+        var beside = new ProjectViewModel(alone);
+        await beside.DoctorAsync();
+        Assert.Equal("einzel doctor --check-card", alone.Actions[^1].Command);
+        Assert.DoesNotContain(beside.Checks, c => c.Name == "models");
+    }
+
     /// <summary>Another model in the project can be opened, and the open one has no button to.</summary>
     [Fact]
     public void AnotherModelCanBeOpenedFromItsRow()

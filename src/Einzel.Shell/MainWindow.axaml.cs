@@ -1134,7 +1134,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _resultsRun.IsEnabled = _resultsPreview.IsEnabled = _regimeInspect.IsEnabled =
             this.FindControl<Button>("ScanRun")!.IsEnabled =
-            this.FindControl<Button>("ResultsCost")!.IsEnabled = this.FindControl<Button>("CompareRun")!.IsEnabled =
+            this.FindControl<Button>("ResultsCost")!.IsEnabled = this.FindControl<Button>("ResultsSolve")!.IsEnabled = this.FindControl<Button>("CompareRun")!.IsEnabled =
             this.FindControl<Button>("ScanUse")!.IsEnabled =
             _session is not null && idle;
 

@@ -10862,3 +10862,10 @@ Two findings from Stage 1 that bear on the spec:
   holds anything, so half a cycle has to swing a point by twice its share of the amplitude, and it does to 1e-6.
 
   One refusal there is right and was not expected: a dynode of `linear-ion-trap-3d` is several overlapping pieces, and driving one of them alone puts two potentials in one place.
+
+- **The window asks how the field solved, and what this computer has.** Every verb was set against the lines the window journals, and `solve` and `doctor` were the two questions about a model or a machine that
+  had no button. Check field gives the verdict `einzel solve` exits by, in a sentence. It also says what a good one does not mean: a residual of 1e-13 is about the equations on this mesh, and a coarse mesh
+  settles as well as a fine one.
+
+- **The mutation check of the phases, the report and the first generator** found six lines nothing tested. Four were about phases: one called by a number is found by its name first, a time keeps the unit it was
+  written in, a setting that is the ion's as well as a voltage's is not offered, and nor is a constant whose range is one value. A formula's value cannot be held, and rings whose potentials differ can still be given RF.

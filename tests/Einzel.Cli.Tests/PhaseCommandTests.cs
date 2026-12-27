@@ -139,6 +139,40 @@ public sealed class PhaseCommandTests : IDisposable
         Assert.Equal(CommandJson.Write(before[2]), CommandJson.Write(after[2]));
     }
 
+    /// <summary>
+    /// A setting that is the ion's too is not a phase's to change, though a voltage follows it, and nor is a constant with a range of
+    /// one value.
+    /// </summary>
+    [Fact]
+    public void WhatIsTheIonsOrAConstantIsNotOffered()
+    {
+        var model = Model("tims-front-end");
+        var offered = PhaseCommand.List(model).Settable.Select(s => s.Name).ToList();
+        var root = JsonNode.Parse(File.ReadAllText(model))!;
+
+        static JsonObject Mass(double low, double high) => new() { ["value"] = 622, ["unit"] = "Da", ["minimum"] = low, ["maximum"] = high };
+
+        root["parameters"]!["ionMass"] = Mass(100, 2000);
+        root["parameters"]!["tunedMass"] = Mass(622, 622);
+        root["ion"]!["massToCharge"] = new JsonObject { ["expression"] = "ionMass", ["unit"] = "Da" };
+
+        foreach (var gate in root["fields"]!.AsArray().SelectMany(f => f!["solve"]?["electrodes"]?.AsArray() ?? []).Where(e => (string?)e!["name"] == "gate"))
+        {
+            gate!["potential"]!["expression"] = "gatePotential * ionMass / tunedMass";
+        }
+
+        File.WriteAllText(model, root.ToJsonString());
+
+        Assert.Equal(0, Program.Main(["validate", model]));
+        Assert.Contains("gatePotential", offered);
+        Assert.Equal(offered, PhaseCommand.List(model).Settable.Select(s => s.Name));
+
+        // Declared a constant only by its range: opened up, it is one a phase could change.
+        root["parameters"]!["tunedMass"] = Mass(600, 640);
+        File.WriteAllText(model, root.ToJsonString());
+        Assert.Equal([.. offered, "tunedMass"], PhaseCommand.List(model).Settable.Select(s => s.Name));
+    }
+
     /// <summary>A name comes before a place, so a phase called by a number is the one meant; and a time keeps the unit it was written in.</summary>
     [Fact]
     public void APhaseCalledByANumberIsFoundByItsName()
@@ -185,6 +219,7 @@ public sealed class PhaseCommandTests : IDisposable
     [InlineData("filll", null, "has no phase called 'filll'", "fill, trap, ramp")]
     [InlineData("0", null, "has no phase called '0'", "fill, trap, ramp")]
     [InlineData("trap", "gate", "has no parameter 'gate'", "gatePotential")]
+    [InlineData("trap", "tunnelLength", "is worked out as 'ringCount * ringPitch'", "gatePotential")]
     public void WhatDoesNotFitIsRefused(string phase, string? setting, string why, string instead)
     {
         var model = Model("tims-front-end");

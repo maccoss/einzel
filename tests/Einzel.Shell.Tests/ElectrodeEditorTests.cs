@@ -163,6 +163,15 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.NotNull(boards.Target);
         Assert.Empty(boards.Holds);
 
+        // Rings that differ in their potential have none to set, and can still all be given the same RF.
+        var analyzer = Path.Combine(_root, "analyzer.json");
+        ProjectCommands.New(analyzer, "template", "tims-analyzer");
+        var ring = ElectrodeCommand.List(analyzer).Electrodes.First(e => e.Copies > 1 && e.Volts is null);
+        var chain = new ElectrodeEditor(new ShellSession(analyzer, new JournalAuthor("tester", AuthorKind.Human)));
+        chain.Select(Clicked(ring.Name + "-3"));
+        Assert.Equal([("", "RF amplitude, V", "0")], chain.Holds);
+        Assert.True(chain.SetVolts("", "80"), chain.Status);
+
         // A stack whose rings differ has nothing that is one number.
         var stack = Path.Combine(_root, "funnel.json");
         ProjectCommands.New(stack, "template", "ion-funnel");
