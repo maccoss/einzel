@@ -391,4 +391,33 @@ public sealed class ElectrodeEditorTests : IDisposable
         selection.Show(ViewportCommand.Execute(_path));
         Assert.Null(selection.Selected);
     }
+
+    /// <summary>A potential that is another setting's is refused by that setting's name and what it would be, and not by the number typed alone.</summary>
+    [Fact]
+    public void ARefusalNamesTheSettingItIsOf()
+    {
+        _editor.Select(Clicked("center"));
+
+        Assert.False(_editor.SetVolts(null, "30000"));
+        Assert.StartsWith("Not done, because then center potential would be 30000 V, and ", _editor.Status, StringComparison.Ordinal);
+    }
+
+    /// <summary>A path with something in it that a command line reads as more than a letter is quoted, and the line runs.</summary>
+    /// <param name="folder">The folder the model is in.</param>
+    [Theory]
+    [InlineData("a&b")]
+    [InlineData("(lab) $x")]
+    [InlineData("one;two")]
+    public void APathIsQuotedWhereItHasTo(string folder)
+    {
+        var path = Path.Combine(_root, folder, "lens.json");
+        ProjectCommands.New(path, "template", "einzel-lens");
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+        editor.Select(Clicked("center"));
+
+        Assert.True(editor.SetVolts(null, "450"), editor.Status);
+        Assert.Contains($"\"{path}\"", session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.DoesNotContain($"\"{_path}\"", _session.Actions.Select(a => a.Command));
+    }
 }

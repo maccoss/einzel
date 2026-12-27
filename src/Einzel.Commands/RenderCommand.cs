@@ -275,16 +275,16 @@ public static class RenderCommand
                 project.Figures, Path.GetFileNameWithoutExtension(absolute) + ".section" + extension);
         var outFlag = outputPath is null ? null : "out";
 
-        if (outputPath is not null)
-        {
-            CheckNamed(path, spec.Format);
-        }
-
         // Before anything is solved or drawn: a destination that is a directory, or one of the
         // files this reads - the model, or the spec that named it - is known at once. The guard
         // covered only the model, so `render section fig.json --out fig.json` drew the figure and
         // wrote it over its own spec.
         ArtifactFiles.CheckAll([(outFlag, path)], absolute, spec0);
+
+        if (outputPath is not null)
+        {
+            CheckNamed(path, spec.Format);
+        }
 
         var text = File.ReadAllText(absolute);
         var model = ModelFile.Compiled(absolute, text);

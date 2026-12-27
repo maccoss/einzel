@@ -375,7 +375,13 @@ public sealed class ShellSession
 
         if (found is null && ParameterCommand.Between(entry.Before, entry.After) is var (action, arguments) && !arguments.Any(a => a.Contains('"', StringComparison.Ordinal)))
         {
-            return $"einzel parameter {action} {path} " + string.Join(' ', arguments.Select(Quoted));
+            return action switch
+            {
+                "add" => $"einzel parameter add {path} ",
+                "tie" => $"einzel parameter tie {path} ",
+                "free" => $"einzel parameter free {path} ",
+                _ => $"einzel parameter remove {path} ",
+            } + string.Join(' ', arguments.Select(Quoted));
         }
 
         // The CLI reads --set at its first '=', so a name holding one cannot be addressed;

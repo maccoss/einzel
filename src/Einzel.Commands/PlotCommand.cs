@@ -412,11 +412,6 @@ public static class PlotCommand
         var figure = Path.GetFullPath(output ?? Path.Combine(
             project.Figures, $"{StemOf(plot.SourcePath)}.{plot.Of}.{(chosen == FigureFormat.Pdf ? "pdf" : "svg")}"));
 
-        if (output is not null)
-        {
-            RenderCommand.CheckNamed(figure, chosen);
-        }
-
         List<(string? Flag, string Path)> destinations = [(output is null ? null : "out", figure)];
 
         if (csv is not null)
@@ -425,6 +420,11 @@ public static class PlotCommand
         }
 
         ArtifactFiles.CheckAll(destinations, plot.SourcePath, plot.ModelPath);
+
+        if (output is not null)
+        {
+            RenderCommand.CheckNamed(figure, chosen);
+        }
 
         if (!dryRun)
         {

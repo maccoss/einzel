@@ -181,7 +181,9 @@ public sealed class CompareTabTests : IDisposable
     public async Task ACostIsSaidInWords()
     {
         var session = Session("--from-template", "quadrupole-rf");
-        var estimate = await session.EstimateAsync();
+
+        // How far this computer's own timings came apart is not the same twice.
+        var estimate = await session.EstimateAsync() with { PilotSpread = 0.0 };
 
         Assert.StartsWith("einzel estimate ", session.Actions[^1].Command, StringComparison.Ordinal);
 
