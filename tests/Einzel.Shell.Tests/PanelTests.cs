@@ -715,4 +715,24 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(("10.1805", "1"), (row.ExpectedValue, row.ExpectedWithin));
         Assert.Equal("7", other.ExpectedWithin);
     }
+
+    /// <summary>What is wrong with a figure is said where it is made a test, and not only when the tests are run.</summary>
+    [Fact]
+    public async Task ATestOfAFigureThatIsNotSoundSaysSo()
+    {
+        var session = Open("single-stage-reflectron");
+        var text = File.ReadAllText(session.Journal.ModelPath);
+        var loose = System.Text.RegularExpressions.Regex.Replace(text, "\"relativeTolerance\": *[0-9.eE-]+", "\"relativeTolerance\": 1e-3");
+        Assert.NotEqual(text, loose);
+        File.WriteAllText(session.Journal.ModelPath, loose);
+        session.Journal.Reconcile();
+
+        var results = new ResultsViewModel(session);
+        await results.RefreshAsync(preview: false);
+        Assert.True(await results.ExpectAsync(results.Rows.OfType<FigureRow>().Single(f => f.Name == "flightTime")), results.Status);
+
+        var warned = WarningNote.Worst((await session.TestAsync(null, CancellationToken.None)).Tests.Single(t => t.Path.Contains("-flightTime", StringComparison.Ordinal)).Assertions.SelectMany(o => o.Warnings));
+        Assert.NotEqual(string.Empty, warned);
+        Assert.EndsWith(" " + warned, results.Status, StringComparison.Ordinal);
+    }
 }

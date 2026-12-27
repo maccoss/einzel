@@ -420,4 +420,20 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.Contains($"\"{path}\"", session.Actions[^1].Command, StringComparison.Ordinal);
         Assert.DoesNotContain($"\"{_path}\"", _session.Actions.Select(a => a.Command));
     }
+
+    /// <summary>An edit put back is journaled as the command that made it, which nothing else can say of a new electrode.</summary>
+    [Fact]
+    public void WhatIsPutBackIsTheCommandThatMadeIt()
+    {
+        _editor.Select(Clicked("center"));
+        Assert.True(_editor.Copy("3", "", ""), _editor.Status);
+
+        var made = (File.ReadAllText(_path), _session.Actions[^1].Command);
+        Assert.StartsWith("einzel electrode copy ", made.Command, StringComparison.Ordinal);
+
+        _session.Undo();
+        _session.Redo();
+
+        Assert.Equal(made, (File.ReadAllText(_path), _session.Actions[^1].Command));
+    }
 }
