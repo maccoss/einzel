@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 
 using Einzel.Commands;
 using Einzel.Core.Errors;
@@ -271,8 +272,11 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         var one = File.ReadAllText(Lens());
         List<string> Listed(string text) => [.. ModelSettings.Of(ModelJson.Parse(text), null).Select(s => s.Path)];
 
-        // One ion is flown from the middle at zero, in vacuum.
+        // One ion is flown from the middle at zero, in vacuum, and is one ion whether or not a cloud says so.
         Assert.Contains("source/energyFraction", Listed(one));
+        Assert.DoesNotContain(Listed(one), p => p.EndsWith("/seed", StringComparison.Ordinal) || p.EndsWith("/birthWindow", StringComparison.Ordinal));
+        one = Sets(one, ("source/cloud/ions", "1"));
+        Assert.NotNull(ModelJson.Parse(one).Source!.Cloud);
         Assert.DoesNotContain(Listed(one), p => p.EndsWith("/seed", StringComparison.Ordinal) || p.EndsWith("/birthWindow", StringComparison.Ordinal));
 
         var many = Sets(one, ("source/cloud/ions", "20"), ("source/cloud/seed", "7"), ("source/cloud/birthWindow", "0.5"), ("source/energyFraction", "-0.03"));
@@ -282,6 +286,12 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
 
         var gas = Sets(many, [("transport/gas/model", "hardSphere"), .. ModelSettings.ToGoWith(many, "transport/gas/model", "hardSphere")]);
         Assert.Contains("transport/gas/seed", Listed(gas));
+
+        // What is not written shows what the run would use.
+        double? Shown(string text, string path) => ModelSettings.Of(ModelJson.Parse(text), null).Single(s => s.Path == path).Value;
+        Assert.Equal(Model(gas).Gas!.Seed, Shown(gas, "transport/gas/seed"));
+        var fresh = Sets(one, ("source/cloud/ions", "20"));
+        Assert.Equal(Model(fresh).Cloud.Seed, Shown(fresh, "source/cloud/seed"));
         Assert.Equal(3, Model(Sets(gas, ("transport/gas/seed", "3"))).Gas!.Seed);
 
         // A mobility worked out from the gas has nowhere to say how it changes, and one given has.
@@ -290,6 +300,10 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(-1e-4, Model(Sets(tube, ("transport/mobility/alpha", "-0.0001"))).Mobility!.Alpha);
         Assert.Equal(20.0, Model(Sets(tube, ("transport/mobility/validToTownsend", "20"))).Mobility!.ValidToTownsend);
         Assert.DoesNotContain("transport/gas/seed", Listed(tube));
+        var derived = (JsonObject)JsonNode.Parse(tube)!;
+        Assert.True(((JsonObject)derived["transport"]!).Remove("mobility"));
+        Assert.Contains("transport/mobility/zeroField", Listed(derived.ToJsonString()));
+        Assert.DoesNotContain("transport/mobility/alpha", Listed(derived.ToJsonString()));
     }
 
     private static Einzel.Core.Model.CompiledModel Model(string text)

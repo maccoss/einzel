@@ -105,7 +105,7 @@ public sealed class DescribedSearchTests : IDisposable
 
         // And its curve is drawn like a scan's, with the best on it.
         var plot = PlotCommand.Read(stored);
-        Assert.Equal(["flightTime", "best"], plot.Series.Select(s => s.Name));
+        Assert.Equal(["flight time", "best"], plot.Series.Select(s => s.Name));
         Assert.Contains(PlotCommand.ScansOf(model, new Einzel.Project.ProjectLayout(_root)), p => p == stored);
     }
 

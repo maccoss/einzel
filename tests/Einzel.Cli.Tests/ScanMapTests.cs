@@ -151,6 +151,7 @@ public sealed class ScanMapTests : IDisposable
         var plot = PlotCommand.OfScan("made.scan.json", scan);
         Assert.Empty(plot.Series);
         Assert.Equal([5.0, 7.0, 9.0, 6.0, null, 5.5, 8.0, 6.5, null], plot.Map!.Values);
+        Assert.StartsWith("flight time against ", plot.Title, StringComparison.Ordinal);
         Assert.Equal((2.0, 20.0, "lost on rod"), (plot.Gaps[0].X, plot.Gaps[0].Y, plot.Gaps[0].Why));
         Assert.Contains("least 5 us at width 1 mm, depth 10 V", plot.Notes);
         Assert.Contains("most 9 us at width 3 mm, depth 10 V", plot.Notes);
