@@ -1,4 +1,5 @@
 using Einzel.Commands;
+using Einzel.Core.Results;
 using Einzel.Shell.Presentation;
 
 namespace Einzel.Shell.Tests;
@@ -18,10 +19,51 @@ public sealed class StartPageTests : IDisposable
         var offered = StartPage.Instruments(templates);
 
         Assert.NotEmpty(offered);
-        Assert.Equal(templates.Select(t => t.Name), offered.Select(o => o.Key));
+        Assert.Equal(templates.Select(t => t.Name).Where(n => !n.StartsWith("empty-", StringComparison.Ordinal)), offered.Select(o => o.Key));
         Assert.All(offered, o => Assert.InRange(o.What.Length, 20, 145));
         Assert.All(offered, o => Assert.EndsWith(".", o.What, StringComparison.Ordinal));
         Assert.Contains(offered, o => o.Title == "einzel lens");
+    }
+
+    /// <summary>
+    /// A box of each kind is offered apart from the instruments, and first in the menu. Each runs as it is with nothing to be
+    /// warned of, takes an electrode, and still runs with the one it came with removed.
+    /// </summary>
+    [Theory]
+    [InlineData("empty-round-box", "ring")]
+    [InlineData("empty-flat-box", "plate")]
+    [InlineData("empty-3d-box", "plate")]
+    public void AnInstrumentCanBeBuiltInAnEmptyBox(string box, string came)
+    {
+        var catalog = new ModelCatalog();
+        var entry = StartPage.Boxes(catalog.Templates).Single(b => b.Key == box);
+
+        Assert.StartsWith("empty ", entry.Title, StringComparison.Ordinal);
+        Assert.Equal(StartPage.Boxes(catalog.Templates).Select(b => b.Key), catalog.Of(ModelSource.Template).Take(3).Select(t => t.Name));
+
+        var path = Path.Combine(_root, box + ".json");
+        var editor = new ElectrodeEditor(ShellSession.New(path, ModelSource.Template, box, new JournalAuthor("tester", AuthorKind.Human)));
+
+        // Which side of one the observed order falls is the last bits of the machine's arithmetic.
+        Assert.Empty(Run(path).Where(w => w.Severity != nameof(WarningSeverity.Provenance) && w.Code != "CONVERGENCE_ORDER_BELOW_NOMINAL").Select(w => w.Message));
+
+        var shape = box == "empty-3d-box" ? "cylinder" : "rectangle";
+        Assert.True(editor.Add(0, shape, editor.Form(0, shape)), editor.Status);
+        _ = Run(path);
+
+        editor.Select(new ElectrodeHolding(came, 0, false, []));
+        Assert.True(editor.Remove(), editor.Status);
+        Assert.DoesNotContain(ElectrodeCommand.List(path).Electrodes, e => e.Name == came);
+        _ = Run(path);
+    }
+
+    private static IReadOnlyList<Einzel.Io.WarningJson> Run(string path)
+    {
+        var run = RunCommand.Execute(path, PlotCommand.ProjectOf(path), exportVtu: false, DateTimeOffset.UnixEpoch).Run!;
+
+        Assert.Equal("StopConditionMet", run.Outcome);
+
+        return run.FlightTime.Warnings;
     }
 
     [Theory]

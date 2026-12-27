@@ -22,13 +22,16 @@ public sealed partial class MainWindow
             }
         });
 
-        this.FindControl<ItemsControl>("StartInstruments")!.AddHandler(Button.ClickEvent, (_, e) =>
+        foreach (var list in new[] { "StartBoxes", "StartInstruments" })
         {
-            if (e.Source is Button { DataContext: StartEntry entry })
+            this.FindControl<ItemsControl>(list)!.AddHandler(Button.ClickEvent, (_, e) =>
             {
-                _ = CreateAsync(ModelSource.Template, entry.Key);
-            }
-        });
+                if (e.Source is Button { DataContext: StartEntry entry })
+                {
+                    _ = CreateAsync(ModelSource.Template, entry.Key);
+                }
+            });
+        }
     }
 
     /// <summary>Shows the page, or takes it away for good once a model is open.</summary>
@@ -53,6 +56,7 @@ public sealed partial class MainWindow
 
         try
         {
+            this.FindControl<ItemsControl>("StartBoxes")!.ItemsSource = StartPage.Boxes(_catalog.Templates);
             this.FindControl<ItemsControl>("StartInstruments")!.ItemsSource = StartPage.Instruments(_catalog.Templates);
         }
         catch (Exception refused)

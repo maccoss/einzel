@@ -1,0 +1,114 @@
+{
+  "schemaVersion": "0.36",
+  "name": "empty-round-box",
+  "description": "An empty round box with one ring in it, to build a lens, a funnel, a trap or anything else that is the same all the way round its axis. The box is a grounded can: x runs along the axis from its end wall at zero, and y is the distance from the axis. Move or remove the ring and add electrodes of your own; a rectangle drawn off the axis is a ring, and one that touches the axis is a disk. The ion starts near one end with 100 eV and is counted at the other, and the box, the mesh and everything the ring is made of are settings.",
+  "parameters": {
+    "boxLength": {
+      "value": 100,
+      "unit": "mm",
+      "minimum": 1,
+      "maximum": 2000,
+      "description": "How long the box is, along x. Its walls are grounded."
+    },
+    "boxRadius": {
+      "value": 20,
+      "unit": "mm",
+      "minimum": 0.5,
+      "maximum": 1000,
+      "description": "How far the box reaches from its axis."
+    },
+    "cellSize": {
+      "value": 0.5,
+      "unit": "mm",
+      "minimum": 0.01,
+      "maximum": 20,
+      "description": "How fine the mesh is that the field is solved on. The smallest gap should be several cells across, and the figures should hardly move when it is halved."
+    },
+    "ringCenterX": {
+      "value": 50,
+      "unit": "mm",
+      "minimum": -1000,
+      "maximum": 2000,
+      "description": "Where the middle of the ring is along the beam."
+    },
+    "ringSizeX": {
+      "value": 10,
+      "unit": "mm",
+      "minimum": 0.1,
+      "maximum": 1000,
+      "description": "How long the ring is, along the beam."
+    },
+    "ringCenterY": {
+      "value": 10,
+      "unit": "mm",
+      "minimum": -1000,
+      "maximum": 2000,
+      "description": "Halfway from the ring's inner edge to its outer one, from the axis."
+    },
+    "ringSizeY": {
+      "value": 8,
+      "unit": "mm",
+      "minimum": 0.1,
+      "maximum": 1000,
+      "description": "From the inner edge of the ring to its outer one."
+    },
+    "ringPotential": {
+      "value": 50,
+      "unit": "V",
+      "minimum": -20000,
+      "maximum": 20000,
+      "description": "The voltage on the ring."
+    }
+  },
+  "ion": {
+    "massToCharge": { "value": 500, "unit": "Da" },
+    "chargeNumber": 1
+  },
+  "source": {
+    "position": { "value": [5, 0, 0], "unit": "mm" },
+    "direction": { "value": [1, 0, 0] },
+    "accelerationPotential": { "value": 100, "unit": "V" }
+  },
+  "fields": [
+    {
+      "type": "solved2d",
+      "solve": {
+        "minX": { "value": 0, "unit": "mm" },
+        "minY": { "value": 0, "unit": "mm" },
+        "maxX": {
+          "unit": "mm",
+          "expression": "boxLength"
+        },
+        "maxY": {
+          "unit": "mm",
+          "expression": "boxRadius"
+        },
+        "symmetry": "cylindrical",
+        "cellSize": {
+          "unit": "mm",
+          "expression": "cellSize"
+        },
+        "electrodes": [
+          {
+            "name": "ring",
+            "shape": "rectangle",
+            "minX": { "expression": "ringCenterX - ringSizeX / 2" },
+            "minY": { "expression": "ringCenterY - ringSizeY / 2" },
+            "maxX": { "expression": "ringCenterX + ringSizeX / 2" },
+            "maxY": { "expression": "ringCenterY + ringSizeY / 2" },
+            "potential": { "expression": "ringPotential" }
+          }
+        ]
+      }
+    }
+  ],
+  "detector": {
+    "planePoint": { "value": [95, 0, 0], "unit": "mm" },
+    "normal": { "value": [-1, 0, 0] }
+  },
+  "transport": {
+    "mode": "trajectory",
+    "relativeTolerance": 1e-10,
+    "maximumFlightTime": { "value": 1000, "unit": "us" }
+  }
+}

@@ -43,7 +43,7 @@ public sealed class ModelCatalog
     /// <param name="source">Templates or examples.</param>
     /// <returns>Its entries.</returns>
     public IReadOnlyList<CatalogEntry> Of(ModelSource source) =>
-        source switch { ModelSource.Template => Templates, ModelSource.Example => Examples, _ => [] };
+        source switch { ModelSource.Template => [.. Templates.OrderByDescending(t => StartPage.IsBox(t.Name))], ModelSource.Example => Examples, _ => [] };
 
     /// <summary>The file name a save dialog should offer for a new model.</summary>
     /// <param name="name">The template or example.</param>

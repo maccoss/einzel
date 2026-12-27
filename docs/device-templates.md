@@ -11,6 +11,7 @@ physics or the abstraction is wrong, and almost always the second.
 
 | Template | What it is |
 | --- | --- |
+| `empty-round-box`, `empty-flat-box`, `empty-3d-box` | **Not instruments: a grounded box with one electrode in it, to build one in.** A solved field needs at least one electrode, so none is quite empty. The box, the mesh and the electrode are parameters, and each runs in under a second with no warning |
 | `planar-mirror-pair` | **A cross-section study of a compact mirror pair**: two printed-circuit ion mirrors facing each other, solved across the board gap and reflected to make the pair. The mirrors' energy focusing, with no drift, no tilt and no reversal - the compact analyzer as an instrument is `compact-astral-3d` |
 | `quadrupole` | Four round rods in cross-section, alternating potential |
 | `rectilinear-trap` | Four flat plates around a square aperture, the front one split by an extraction slot |

@@ -1996,6 +1996,11 @@ window's GL state, looked at in a live window before and after.
 or written is an empty one) and every shipped template with its first sentence. It was a blank
 white page over a line of small print.
 
+**An instrument of one's own starts from a box.** Ahead of the instruments the page offers three templates whose
+names begin with `empty-`: a round box, a flat one and one in three dimensions, each grounded, with one electrode
+and an ion, and each running as it is. They are first under **New...**, **From a template** too. `StartPage.IsBox`
+goes by the name, so another one shipped later is offered with them.
+
 ### The ions can be played
 
 **Play ions** on the toolbar draws the ions on their paths and lets the time run: **Pause**, **Step on**, **Step
