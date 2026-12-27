@@ -317,6 +317,42 @@ public sealed class RasterTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// Of two marks on one surface the more biased is seen, whichever is listed first and however
+    /// rounding falls between them, and a mark in front by more than the biases differ is still in front.
+    /// </summary>
+    /// <remarks>
+    /// Compared by their own depths, two lines in one place were told apart by the last bit of each
+    /// sample's depth, so one drawn over the other was dotted.
+    /// </remarks>
+    [Fact]
+    public void TheMoreBiasedOfTwoMarksInOnePlaceIsSeen()
+    {
+        const double Bias = 0.1; // a millimeter
+
+        var surface = Layer(Square(z: 0.0, 0.5, 0.5, 0.5));
+
+        // One slanting line, in pieces that share no ends, so their depths differ in the last bits.
+        var mesh = Line(Enumerable.Range(0, 8).Select(k => k / 7.0), 0.0, 1.0, 0.0, Bias);
+        var ion = Line(Enumerable.Range(0, 12).Select(k => k / 11.0), 1.0, 0.0, 0.0, 2.0 * Bias);
+        var before = Line([0.0, 1.0], 0.0, 0.0, 1.0, Bias, lift: 1.5);
+
+        foreach (var order in new RasterLayer[][] { [surface, mesh, ion], [ion, mesh, surface] })
+        {
+            var drawn = Rasterizer.Draw(order, Scale(10.0), Flat, White, 101, 101);
+            var alone = Rasterizer.Draw([surface, ion], Scale(10.0), Flat, White, 101, 101);
+
+            Assert.Equal(alone, drawn);
+        }
+
+        Assert.Equal(
+            Rasterizer.Draw([surface, before], Scale(10.0), Flat, White, 101, 101),
+            Rasterizer.Draw([surface, ion, before], Scale(10.0), Flat, White, 101, 101));
+
+        static RasterLayer Line(IEnumerable<double> along, double r, double g, double b, double bias, double lift = 0.0) =>
+            new([], [new RasterLine([.. along.SelectMany(t => new[] { -8.3 + (16.1 * t), -3.7 + (7.9 * t), (0.31 * t) + lift })], r, g, b)], 1.0, WritesDepth: false, DepthBias: bias);
+    }
+
+    /// <summary>
     /// A translucent biased layer is refused by name: biased layers are resolved one fragment a
     /// sample, which is right for an opaque mark on a surface and would let a translucent one hide
     /// another biased layer behind it completely.

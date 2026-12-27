@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 using Einzel.Commands;
 using Einzel.Core.Geometry;
 using Einzel.Project;
@@ -165,6 +167,153 @@ public sealed class SurfaceIonsTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("render.ions-sampled", drawn.WarningCodes);
     }
 
+    /// <summary>
+    /// A species of a few ions among thousands is among those drawn, whatever its place in the list, and
+    /// each species has its share.
+    /// </summary>
+    [Theory]
+    [InlineData(5000, 10)]
+    [InlineData(10, 5000)]
+    [InlineData(1, 100, 1)]
+    [InlineData(700, 200, 100)]
+    [InlineData(3000, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)]
+    public void EverySpeciesIsAmongThoseDrawn(params int[] ions)
+    {
+        var chosen = SurfaceIons.Chosen(Flown(ions));
+        var each = ions.Select((_, s) => chosen.Count(f => f.Species == $"s{s}")).ToList();
+
+        output.WriteLine($"{string.Join(", ", ions)} flown, {string.Join(", ", each)} drawn");
+
+        Assert.Equal(SurfaceIons.MostDrawn, chosen.Count);
+        Assert.Equal(chosen.Count, chosen.Distinct().Count());
+
+        for (var s = 0; s < ions.Length; s++)
+        {
+            var share = (double)ions[s] * SurfaceIons.MostDrawn / ions.Sum();
+
+            // Its share to the ion, but for the one each rare species took from the common ones.
+            Assert.InRange(each[s], Math.Max(1.0, Math.Floor(share) - ions.Length), Math.Max(1.0, Math.Ceiling(share)));
+        }
+    }
+
+    /// <summary>All of a hundred are drawn, and of more species than that one ion of a hundred of them.</summary>
+    [Fact]
+    public void AHundredIonsAreAllDrawnAndMoreSpeciesThanThatAreNot()
+    {
+        Assert.Equal(100, SurfaceIons.Chosen(Flown([60, 40])).Count);
+        Assert.Equal(100, SurfaceIons.Chosen(Flown([.. Enumerable.Repeat(2, 150)])).Select(f => f.Species).Distinct().Count());
+    }
+
+    /// <summary>A trace species that starts in a place of its own is on the picture, and the message counts it.</summary>
+    [Fact]
+    public void ATraceSpeciesIsOnThePicture()
+    {
+        var model = Example("einzel-lens");
+
+        // Six hundred ions a millimeter off the axis, and three of another species three millimeters off it.
+        var document = JsonNode.Parse(File.ReadAllText(model))!.AsObject();
+        var (ion, source) = (document["ion"]!.AsObject(), document["source"]!.AsObject());
+
+        JsonNode Species(string name, double yMm, int ions)
+        {
+            var species = ion.DeepClone().AsObject();
+            var from = source.DeepClone().AsObject();
+
+            species["name"] = name;
+            from["position"]!["value"]![1] = yMm;
+            from["cloud"] = new JsonObject { ["ions"] = ions, ["seed"] = 1 };
+            species["source"] = from;
+
+            return species;
+        }
+
+        document["species"] = new JsonArray(Species("major", 1.0, 600), Species("trace", 3.0, 3));
+        document["schemaVersion"] = "0.33";
+        document.Remove("ion");
+        document.Remove("source");
+        File.WriteAllText(model, document.ToJsonString());
+
+        var (drawn, picture) = Dry(model, new SurfaceRequest(Samples: 61));
+        var starts = picture.Ions!.Layer.Lines.Select(l => Math.Round(Math.Abs(l.PointsMm[2]), 6)).ToList();
+
+        Assert.Equal(603, drawn.IonsFlown);
+        Assert.Contains(3.0, starts);
+        Assert.Contains(1.0, starts);
+        Assert.Contains("render.ions-sampled", drawn.WarningCodes);
+        Assert.Contains(picture.Ions.Warnings, w => w.Message.Contains("some of each of the 2 species", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Ions over a rectangle narrower than the steps their flight was recorded at are drawn over it and measured
+    /// there, as they are over a wide one.
+    /// </summary>
+    [Theory]
+    [InlineData(-5.0, -4.8)]
+    [InlineData(0.0, 0.1)]
+    [InlineData(0.0, 0.001)]
+    [InlineData(-52.0, -51.9)]
+    public void WhatIsDrawnIsMeasuredHoweverSmallTheRectangle(double from, double to)
+    {
+        var (drawn, picture) = Dry(Example("einzel-lens"), new SurfaceRequest(BoxMm: [from, -3, to, 3], OffsetMm: 4.0, Samples: 61));
+        var line = Assert.Single(picture.Ions!.Layer.Lines).PointsMm;
+
+        // The longer side of a rectangle is drawn across, so x runs into this one.
+        Assert.Equal("x", picture.Surface.DeepAxis);
+
+        var (first, last) = (picture.Surface.DeepSign * line[2], picture.Surface.DeepSign * line[^1]);
+
+        output.WriteLine($"{from} to {to}: line {first} to {last}, {drawn.IonsOffPlaneMm} mm, {drawn.IonsHeightGap:G4} V");
+
+        Assert.Equal(1, drawn.IonsDrawn);
+        Assert.Equal(from, first, 9);
+        Assert.Equal(to, last, 9);
+        Assert.Equal(4.0, drawn.IonsOffPlaneMm!.Value, 9);
+        Assert.NotNull(drawn.IonsHeightGap);
+        Assert.Equal(from == -5.0, drawn.WarningCodes.Contains("render.ions-off-plane"));
+    }
+
+    /// <summary>An ion that flies along a line of the wire mesh is one unbroken line, as one between two of them is.</summary>
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(0.3)]
+    public void AnIonAlongAMeshLineIsUnbroken(double startMm)
+    {
+        const int Width = 480, Height = 300;
+
+        var model = Example("einzel-lens");
+        var document = JsonNode.Parse(File.ReadAllText(model))!;
+
+        document["source"]!["position"]!["value"]![1] = startMm;
+        File.WriteAllText(model, document.ToJsonString());
+
+        var picture = SurfacePicture.Of(model, new SurfaceRequest(BoxMm: [-30, -12, 30, 12], Samples: 121), ions: true);
+
+        // From above and from high enough that no hill stands before the line.
+        foreach (var camera in new[] { SurfaceCamera.Of("top"), new SurfaceCamera(SurfaceCamera.Of("iso").Azimuth, 0.75 * SurfaceCamera.Of("top").Elevation) })
+        {
+            var laid = picture.Arrange((camera.Azimuth, camera.Elevation), Width, Height, scale: true).Matrix;
+            var line = Assert.Single(picture.Ions!.Layer.Lines).PointsMm;
+            var rgb = picture.Draw(camera, Width, Height, ions: true);
+            var (seen, dark) = (0, 0);
+
+            // The darkest pixel within one of each place along the line. The mesh's darkest is far lighter.
+            for (var p = 0; p < line.Count; p += 3)
+            {
+                double Clip(int row) => (laid[row] * line[p]) + (laid[4 + row] * line[p + 1]) + (laid[8 + row] * line[p + 2]) + laid[12 + row];
+
+                var (x, y) = ((int)((Clip(0) + 1.0) * 0.5 * Width), (int)((1.0 - Clip(1)) * 0.5 * Height));
+                var least = Enumerable.Range(-1, 3).SelectMany(dx => Enumerable.Range(-1, 3).Select(dy => 3 * (((y + dy) * Width) + x + dx)))
+                    .Min(i => rgb[i] + rgb[i + 1] + rgb[i + 2]);
+
+                seen++;
+                dark += least < 200 ? 1 : 0;
+            }
+
+            output.WriteLine($"{camera}, y = {startMm}: {dark} of {seen} places dark");
+            Assert.Equal(seen, dark);
+        }
+    }
+
     /// <summary>Ions over one instant of a changing field are said to be.</summary>
     [Fact]
     public void IonsOverOneInstantAreSaidToBe()
@@ -198,6 +347,9 @@ public sealed class SurfaceIonsTests(ITestOutputHelper output) : IDisposable
         Assert.Null(drawn.IonsOffPlaneMm);
         Assert.Contains("render.ions-beside-surface", drawn.WarningCodes);
     }
+
+    private static List<TrajectoryPath> Flown(IReadOnlyList<int> ions) =>
+        [.. ions.SelectMany((n, s) => Enumerable.Range(0, n).Select(k => new TrajectoryPath([[k, s, 0.0]], [1.0], "arrived") { Species = $"s{s}" }))];
 
     private (SurfaceOutcome Drawn, SurfacePicture Picture) Dry(string model, SurfaceRequest request) =>
         SurfaceCommand.Take(model, new ProjectLayout(_root), request, width: 240, height: 150, dryRun: true, ions: true);

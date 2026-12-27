@@ -16,7 +16,9 @@ namespace Einzel.Commands;
 /// <para>
 /// <b>What that hides is measured and said.</b> An ion off the plane is at another potential than the
 /// one drawn under it, so the greatest difference is read from the field at places the ions went, and told
-/// from the one a surface of too few samples makes. And in a field that varies the ions flew through all of it, over a surface that is one instant's.
+/// from the one a surface of too few samples makes. It is read along the lines as drawn, and not only at the points
+/// a flight was recorded at, which may be farther apart than the part of the plane drawn is wide. And in a
+/// field that varies the ions flew through all of it, over a surface that is one instant's.
 /// </para>
 /// </remarks>
 public sealed class SurfaceIons
@@ -47,7 +49,7 @@ public sealed class SurfaceIons
     /// <summary>How many ions were flown.</summary>
     public int Flown { get; }
 
-    /// <summary>How many are drawn: of at most <see cref="MostDrawn"/> taken evenly from those flown, the ones that pass over the surface.</summary>
+    /// <summary>How many are drawn: of at most <see cref="MostDrawn"/> taken from those flown, the ones that pass over the surface.</summary>
     public int Drawn { get; }
 
     /// <summary>The farthest any of them is from the plane while over the surface, in millimeters; null where none is drawn.</summary>
@@ -75,13 +77,10 @@ public sealed class SurfaceIons
         var warnings = new List<ValidityWarning>();
         var flown = ViewportCommand.Flights(probe, warnings);
 
-        // Evenly by index, so that every species of a mixture, flown one after the other, is among them.
-        IReadOnlyList<TrajectoryPath> flights = flown.Count <= MostDrawn
-            ? flown
-            : [.. Enumerable.Range(0, MostDrawn).Select(k => flown[(int)((long)k * flown.Count / MostDrawn)])];
+        var flights = Chosen(flown);
         var ground = new Ground(surface);
         var lines = new List<PictureLine>();
-        var drawn = 0;
+        var over = new List<TrajectoryPath>();
 
         foreach (var flight in flights)
         {
@@ -91,18 +90,25 @@ public sealed class SurfaceIons
 
             if (lines.Count > before)
             {
-                drawn++;
+                over.Add(flight);
             }
         }
 
+        var drawn = over.Count;
+
         var layer = new PictureLayer("ions", [], lines, 1.0, WritesDepth: false) { LineWidthPx = 1.8 };
-        var (off, gap, beside, coarse) = Astray(probe, ground, flights, request);
+        var (off, gap, beside, coarse) = Astray(probe, ground, over, request);
 
         if (flown.Count > flights.Count)
         {
+            var (species, shown) = (flown.DistinctBy(f => f.Species).Count(), flights.DistinctBy(f => f.Species).Count());
+            var mixed = species == 1 ? string.Empty
+                : shown == species ? $", with some of each of the {species} species"
+                : $", of {shown} of the {species} species";
+
             warnings.Add(new ValidityWarning(
                 "render.ions-sampled",
-                $"{flown.Count} ions were flown and {flights.Count} of them, taken evenly, are drawn: all of them would hide the surface",
+                $"{flown.Count} ions were flown and {flights.Count} of them, taken evenly{mixed}, are drawn: all of them would hide the surface",
                 WarningSeverity.Provenance));
         }
 
@@ -152,6 +158,94 @@ public sealed class SurfaceIons
         return new SurfaceIons(layer, flown.Count, drawn, off, gap, warnings);
     }
 
+    /// <summary>The flights to draw: all of them, or <see cref="MostDrawn"/> taken evenly, with some of every species.</summary>
+    /// <param name="flown">Every flight, one species after another.</param>
+    /// <remarks>
+    /// Evenly over all of them at once lost a species: ten ions of a trace among five thousand fall between
+    /// two that are taken, and a picture without them says that they are not there. So each species has its share,
+    /// and at least one. More species than ions to draw is the one case that cannot be, and one ion of every so many is drawn.
+    /// </remarks>
+    internal static IReadOnlyList<TrajectoryPath> Chosen(IReadOnlyList<TrajectoryPath> flown)
+    {
+        if (flown.Count <= MostDrawn)
+        {
+            return flown;
+        }
+
+        static IEnumerable<T> Evenly<T>(IReadOnlyList<T> from, int take) =>
+            Enumerable.Range(0, take).Select(k => from[(int)((long)k * from.Count / take)]);
+
+        var species = flown.GroupBy(f => f.Species).Select(g => g.ToList()).ToList();
+
+        if (species.Count > MostDrawn)
+        {
+            return [.. Evenly(species, MostDrawn).Select(s => s[0])];
+        }
+
+        var shares = species.Select(s => Math.Max(1, (int)((long)s.Count * MostDrawn / flown.Count))).ToArray();
+
+        // What rounding left over goes to whichever is farthest short of its share, and what the ones of the
+        // rare species took comes from whichever is farthest over it.
+        double Short(int i) => ((double)species[i].Count * MostDrawn / flown.Count) - shares[i];
+
+        for (var left = MostDrawn - shares.Sum(); left != 0; left -= Math.Sign(left))
+        {
+            var most = left > 0
+                ? Enumerable.Range(0, shares.Length).Where(i => shares[i] < species[i].Count).MaxBy(Short)
+                : Enumerable.Range(0, shares.Length).Where(i => shares[i] > 1).MinBy(Short);
+
+            shares[most] += Math.Sign(left);
+        }
+
+        return [.. species.SelectMany((s, i) => Evenly(s, shares[i]))];
+    }
+
+    /// <summary>
+    /// The places one flight is drawn through, in the model's own coordinates, and which of them begin a line
+    /// because the flight was off the rectangle drawn before it.
+    /// </summary>
+    /// <remarks>
+    /// One walk for the drawing and for the measuring, so nothing is drawn that is not measured. Each step is cut
+    /// to the rectangle before it is divided: a step far longer than a small rectangle is wide otherwise passes
+    /// over it between two places, or needs a great many of them.
+    /// </remarks>
+    private static IEnumerable<(Vec3 Mm, bool Begins)> Along(Ground ground, IReadOnlyList<IReadOnlyList<double>> pointsMm)
+    {
+        var joined = false;
+
+        for (var p = 1; p < pointsMm.Count; p++)
+        {
+            var from = new Vec3(pointsMm[p - 1][0], pointsMm[p - 1][1], pointsMm[p - 1][2]);
+            var to = new Vec3(pointsMm[p][0], pointsMm[p][1], pointsMm[p][2]);
+
+            if (ground.Within(from, to) is not var (enter, leave))
+            {
+                joined = false;
+                continue;
+            }
+
+            if (!joined || enter > 0.0)
+            {
+                yield return (from + (enter * (to - from)), true);
+            }
+
+            // Twice to a cell, so a long straight step follows the ground and does not tunnel through it.
+            var (fromU, fromV) = ground.Under(from);
+            var (toU, toV) = ground.Under(to);
+            var cells = (leave - enter) * Math.Max(Math.Abs(toU - fromU) / ground.StepU, Math.Abs(toV - fromV) / ground.StepV);
+            var pieces = Math.Max(1, (int)Math.Ceiling(2.0 * cells));
+
+            for (var k = 1; k <= pieces; k++)
+            {
+                var t = enter + ((leave - enter) * k / pieces);
+
+                yield return (t < 1.0 ? from + (t * (to - from)) : to, false);
+            }
+
+            joined = leave >= 1.0;
+        }
+    }
+
     /// <summary>Lays one flight on the surface, broken where it leaves it.</summary>
     private static void Lay(Ground ground, IReadOnlyList<IReadOnlyList<double>> pointsMm, double mmPerUnit, List<PictureLine> lines)
     {
@@ -169,14 +263,21 @@ public sealed class SurfaceIons
             colors.Clear();
         }
 
-        void Visit(double u, double v)
+        foreach (var (place, begins) in Along(ground, pointsMm))
         {
+            if (begins)
+            {
+                Flush();
+            }
+
+            var (u, v) = ground.Under(place);
             var (height, metal) = ground.At(u, v);
 
+            // A hole in the surface.
             if (!double.IsFinite(height))
             {
                 Flush();
-                return;
+                continue;
             }
 
             if (points.Count > 0)
@@ -189,30 +290,6 @@ public sealed class SurfaceIons
             points.AddRange([u, height * mmPerUnit, ground.Surface.DeepSign * v]);
         }
 
-        for (var p = 0; p < pointsMm.Count; p++)
-        {
-            var (u, v) = ground.Under(pointsMm[p]);
-
-            if (p > 0)
-            {
-                // Twice to a cell, so a long straight step follows the ground and does not tunnel through it.
-                var (fromU, fromV) = ground.Under(pointsMm[p - 1]);
-                var pieces = (int)Math.Clamp(
-                    Math.Ceiling(2.0 * Math.Max(Math.Abs(u - fromU) / ground.StepU, Math.Abs(v - fromV) / ground.StepV)),
-                    1.0,
-                    4.0 * (ground.Surface.Across.Count + ground.Surface.Deep.Count));
-
-                for (var k = 1; k < pieces; k++)
-                {
-                    var t = (double)k / pieces;
-
-                    Visit(fromU + (t * (u - fromU)), fromV + (t * (v - fromV)));
-                }
-            }
-
-            Visit(u, v);
-        }
-
         Flush();
     }
 
@@ -223,13 +300,12 @@ public sealed class SurfaceIons
     private static (double? OffPlaneMm, double? HeightGap, double Beside, double Coarse) Astray(
         FieldProbe probe, Ground ground, IReadOnlyList<TrajectoryPath> flights, SurfaceRequest request)
     {
-        var every = Math.Max(1, (flights.Sum(f => f.PointsMm.Count) + MostReadings - 1) / MostReadings);
         var factor = ground.Surface.ChargeNumber ?? 1.0;
         var at = (request.AtUs ?? 0.0) * 1e-6;
         double? off = null;
         double? gap = null;
         var (beside, coarse) = (0.0, 0.0);
-        var seen = 0;
+        var open = 0;
 
         double? Read(Vec3 mm) =>
             probe.SamplePotential(FieldProbe.MillimetersToMeters(mm), at, request.CycleMean, out var potential, out _, out _, out _, out _) == ProbeStatus.Ok
@@ -237,26 +313,34 @@ public sealed class SurfaceIons
                 ? factor * potential
                 : null;
 
-        foreach (var point in flights.SelectMany(f => f.PointsMm))
+        IEnumerable<(Vec3 Place, double Height, bool Open)> Over()
         {
-            var (u, v) = ground.Under(point);
-            var (height, metal) = ground.At(u, v);
-
-            if (!double.IsFinite(height))
+            foreach (var (place, _) in flights.SelectMany(f => Along(ground, f.PointsMm)))
             {
-                continue;
+                var (u, v) = ground.Under(place);
+                var (height, metal) = ground.At(u, v);
+
+                if (double.IsFinite(height))
+                {
+                    // Beside metal the surface is a wall a cell wide, and a point on it is at no one height.
+                    yield return (place, height, !metal && !ground.BesideMetal(u, v));
+                }
             }
+        }
 
-            off = Math.Max(off ?? 0.0, Math.Abs(ground.Off(point)));
+        // Counted first, so that the readings are spread over the places there are and not over ones off the picture.
+        foreach (var (place, _, clear) in Over())
+        {
+            off = Math.Max(off ?? 0.0, Math.Abs(ground.Off(place)));
+            open += clear ? 1 : 0;
+        }
 
-            // Beside metal the surface is a wall a cell wide, and a point on it is at no one height.
-            if (metal || ground.BesideMetal(u, v) || seen++ % every != 0)
-            {
-                continue;
-            }
+        var every = Math.Max(1, (open + MostReadings - 1) / MostReadings);
 
-            var felt = Read(new Vec3(point[0], point[1], point[2]));
-            var under = Read(ground.Foot(point));
+        foreach (var (place, height, _) in Over().Where(o => o.Open).Where((_, index) => index % every == 0))
+        {
+            var felt = Read(place);
+            var under = Read(ground.Foot(place));
 
             if (felt is { } there)
             {
@@ -273,6 +357,9 @@ public sealed class SurfaceIons
     /// <summary>The surface as drawn, read between its nodes on the triangles it is drawn from.</summary>
     private sealed class Ground(PotentialSurface surface)
     {
+        /// <summary>How far past the edge, in cells, is still the edge.</summary>
+        private const double Rounding = 1e-6;
+
         private readonly int _across = Axis(surface.AcrossAxis);
         private readonly int _deep = Axis(surface.DeepAxis);
 
@@ -283,17 +370,44 @@ public sealed class SurfaceIons
         public double StepV { get; } = (surface.Deep[^1] - surface.Deep[0]) / (surface.Deep.Count - 1);
 
         /// <summary>The point of the plane a place is over.</summary>
-        public (double U, double V) Under(IReadOnlyList<double> pointMm) => (pointMm[_across], pointMm[_deep]);
+        public (double U, double V) Under(Vec3 placeMm) => (Along(placeMm, _across), Along(placeMm, _deep));
 
         /// <summary>How far a place is from the plane, in millimeters.</summary>
-        public double Off(IReadOnlyList<double> pointMm) => pointMm[3 - _across - _deep] - surface.OffsetMm;
+        public double Off(Vec3 placeMm) => Along(placeMm, 3 - _across - _deep) - surface.OffsetMm;
 
         /// <summary>The point of the plane a place is over, in the model's own coordinates.</summary>
-        public Vec3 Foot(IReadOnlyList<double> pointMm)
+        public Vec3 Foot(Vec3 placeMm)
         {
-            double Along(int axis) => axis == _across || axis == _deep ? pointMm[axis] : surface.OffsetMm;
+            double On(int axis) => axis == _across || axis == _deep ? Along(placeMm, axis) : surface.OffsetMm;
 
-            return new Vec3(Along(0), Along(1), Along(2));
+            return new Vec3(On(0), On(1), On(2));
+        }
+
+        /// <summary>The part of a straight step over the rectangle drawn, as shares of the step; null where none is.</summary>
+        public (double Enter, double Leave)? Within(Vec3 fromMm, Vec3 toMm)
+        {
+            var (fromU, fromV) = Under(fromMm);
+            var (toU, toV) = Under(toMm);
+            var (enter, leave) = (0.0, 1.0);
+
+            void Cut(double from, double to, double low, double high)
+            {
+                if (from == to)
+                {
+                    leave = from >= low && from <= high ? leave : -1.0;
+                    return;
+                }
+
+                var (a, b) = ((low - from) / (to - from), (high - from) / (to - from));
+
+                enter = Math.Max(enter, Math.Min(a, b));
+                leave = Math.Min(leave, Math.Max(a, b));
+            }
+
+            Cut(fromU, toU, surface.Across[0], surface.Across[^1]);
+            Cut(fromV, toV, surface.Deep[0], surface.Deep[^1]);
+
+            return enter <= leave ? (enter, leave) : null;
         }
 
         /// <summary>The height drawn at a point of the plane, and whether that is a conductor's; NaN off the surface or in a hole of it.</summary>
@@ -319,6 +433,8 @@ public sealed class SurfaceIons
         /// <summary>Whether any corner of the cell a point is in is a conductor's.</summary>
         public bool BesideMetal(double u, double v) => Cell(u, v) is var (i, j, _, _) && Corners(i, j).Any(name => name is not null);
 
+        private static double Along(Vec3 placeMm, int axis) => axis switch { 0 => placeMm.X, 1 => placeMm.Y, _ => placeMm.Z };
+
         private static int Axis(string name) => name switch { "x" => 0, "y" => 1, _ => 2 };
 
         private string?[] Corners(int i, int j)
@@ -333,10 +449,15 @@ public sealed class SurfaceIons
             var a = (u - surface.Across[0]) / StepU;
             var b = (v - surface.Deep[0]) / StepV;
 
-            if (!(a >= 0.0 && b >= 0.0 && a <= surface.Across.Count - 1 && b <= surface.Deep.Count - 1))
+            var (lastA, lastB) = (surface.Across.Count - 1, surface.Deep.Count - 1);
+
+            // A step cut at the edge ends on it to rounding, which is not off it.
+            if (!(a >= -Rounding && b >= -Rounding && a <= lastA + Rounding && b <= lastB + Rounding))
             {
                 return null;
             }
+
+            (a, b) = (Math.Clamp(a, 0.0, lastA), Math.Clamp(b, 0.0, lastB));
 
             var i = Math.Min((int)a, surface.Across.Count - 2);
             var j = Math.Min((int)b, surface.Deep.Count - 2);

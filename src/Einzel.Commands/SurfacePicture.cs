@@ -360,7 +360,7 @@ public sealed class SurfacePicture
 
         if (ions && Ions is { } over)
         {
-            // Nearer than the mesh lines, which it crosses.
+            // Nearer than the mesh lines, which it crosses, and lies along where the ion flies down one.
             layers = layers.Append(over.Layer with { DepthBias = 2.0 * bias });
         }
 
