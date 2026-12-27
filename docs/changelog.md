@@ -10896,3 +10896,8 @@ Two findings from Stage 1 that bear on the spec:
 
 - **A second kind of ion is a button, and an edit of three places in the file.** A model of one ion says its mobility under `transport` and its count and rate under `source`; a model of several says them on each. `einzel ion add` moves them
   onto the first and `remove` moves them back, and on all 28 shipped templates an ion added and removed leaves the document it started from. Written by hand, a mobility left where it was is refused, and the message names one of the three.
+
+- **The gas's files are chosen in the window, and a refusal had been naming a unit that is refused.** `einzel gas flow` and `einzel gas pressure` read the file before the model changes, where a wrong path or array was
+  found out by the next run. A pressure's unit is asked for with nothing chosen beforehand: millibars read as pascals are a gas a hundred times too thin.
+
+  The refusal for a missing unit said "use 'Pa', 'mbar' or 'torr'", and `torr` is not a unit here; it is `Torr`. A test now takes each unit the refusal names.

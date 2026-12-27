@@ -117,9 +117,16 @@ public sealed class GasFieldCommandTests : IDisposable
         Assert.Equal(File.ReadAllText(file), File.ReadAllText(here));
         Assert.Equal("jet.vti", GasFieldCommand.Of(model, GasField.Flow)!.Value.File);
 
-        // The same again is the same file, and one inside the project already is not copied.
-        Assert.Equal(0, Program.Main(["gas", "flow", model, "--file", file, "--copy"]));
+        // The same again is there already, and one inside the project is not copied.
+        var again = GasFieldCommand.Import(model, GasField.Flow, file, copy: true).Outcome;
+        Assert.Equal(("jet.vti", null), (again.File, again.Copy));
+        Assert.Single(again.Changed);
+        Assert.Empty(again.Notes);
         Assert.Null(GasFieldCommand.Import(model, GasField.Flow, here, copy: true).Outcome.Copy);
+        var data = Written(Directory.CreateDirectory(Path.Combine(_root, "project", "data")).FullName, "cfd.vti", ("U", 3, 120.0));
+        var within = GasFieldCommand.Import(model, GasField.Flow, data, copy: true).Outcome;
+        Assert.Equal(("../data/cfd.vti", null), (within.File, within.Copy));
+        Assert.Empty(within.Notes);
 
         File.WriteAllText(here, Vti(("U", 3, 1.0)));
         Assert.Contains("another file called jet.vti", Refusal(() => GasFieldCommand.Import(model, GasField.Flow, file, copy: true)), StringComparison.Ordinal);
@@ -155,7 +162,8 @@ public sealed class GasFieldCommandTests : IDisposable
         Assert.Contains("2 arrays this could be", Refusal(() => GasFieldCommand.Import(model, GasField.Pressure, file, unit: "mbar")), StringComparison.Ordinal);
         Assert.Contains("'U' has 3 numbers", Refusal(() => GasFieldCommand.Import(model, GasField.Pressure, file, "U", "mbar")), StringComparison.Ordinal);
         Assert.Contains("three numbers", Refusal(() => GasFieldCommand.Import(model, GasField.Flow, nothing)), StringComparison.Ordinal);
-        Assert.Contains("no array named 'V'", Refusal(() => GasFieldCommand.Import(model, GasField.Flow, file, "V")), StringComparison.Ordinal);
+        var wrong = Assert.Throws<EinzelException>(() => GasFieldCommand.Import(model, GasField.Flow, file, "V")).Error;
+        Assert.Equal(("/args/--array", "it has p, T, U"), (wrong.Path, wrong.Suggestion));
         Assert.Contains("density must be a positive", Refusal(() => GasFieldCommand.Import(model, GasField.Pressure, nothing, unit: "mbar")), StringComparison.Ordinal);
         Assert.Contains("not a VTK ImageData", Refusal(() => GasFieldCommand.Import(model, GasField.Flow, words)), StringComparison.Ordinal);
         Assert.Contains("there is no file", Refusal(() => GasFieldCommand.Import(model, GasField.Flow, words + "x")), StringComparison.Ordinal);

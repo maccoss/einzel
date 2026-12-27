@@ -89,7 +89,7 @@ public static class GasFieldCommand
     {
         var from = Path.GetRelativePath(PlotCommand.ProjectOf(Path.GetFullPath(modelPath)).Root, Path.GetFullPath(file));
 
-        return Path.IsPathRooted(from) || from == ".." || from.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+        return Path.IsPathRooted(from) || from.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }
 
     /// <summary>Has a model read a field from a file.</summary>
@@ -150,7 +150,9 @@ public static class GasFieldCommand
         var outside = Outside(path, from);
         var at = outside && copy ? Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileName(from)) : from;
 
-        if (at != from && File.Exists(at) && !File.ReadAllBytes(at).AsSpan().SequenceEqual(File.ReadAllBytes(from)))
+        var there = at != from && File.Exists(at);
+
+        if (there && !File.ReadAllBytes(at).AsSpan().SequenceEqual(File.ReadAllBytes(from)))
         {
             throw Refused("copy", $"there is another file called {Path.GetFileName(at)} beside the model, and this would replace it", "give one of them another name");
         }
@@ -180,18 +182,18 @@ public static class GasFieldCommand
         var changed = new List<string> { Read(field, named, text, array, unit) };
         var notes = new List<string>();
 
-        if (at != from)
+        if (at != from && !there)
         {
             changed.Add($"copied {Path.GetFileName(from)} to beside the model");
         }
-        else if (outside)
+        else if (at == from && outside)
         {
             notes.Add($"{named} is outside the project, which cannot be moved without it; --copy puts it beside the model");
         }
 
         var (after, outcome) = Finish(path, document, root, field, named, changed, notes, from);
 
-        return (after, outcome with { Copy = outcome.Applied && at != from ? new GasFileCopy(from, at) : null });
+        return (after, outcome with { Copy = outcome.Applied && at != from && !there ? new GasFileCopy(from, at) : null });
     }
 
     /// <summary>Has a model's gas be the same everywhere again.</summary>
@@ -225,7 +227,7 @@ public static class GasFieldCommand
     {
         ArgumentNullException.ThrowIfNull(outcome);
 
-        if (outcome is { Applied: true, Copy: { } copy } && !File.Exists(copy.To))
+        if (outcome is { Applied: true, Copy: { } copy })
         {
             ArtifactFiles.WriteAll([(null, copy.To, File.ReadAllBytes(copy.From))]);
         }

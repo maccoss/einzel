@@ -3965,6 +3965,8 @@ Regime tab, which can be stopped. `einzel solve` and `einzel doctor` followed as
 field strength, which are `einzel probe --at-mm`'s.
 **The kinds of ion a model flies are added, named and removed in the window, 2026-12-27**, with `einzel ion` underneath (`IonCommandTests` adds one to every shipped
 device and removes it, and compares the document with what it was).
+**A gas's flow and pressure are read from files chosen in the window, 2026-12-27** (`GasFieldCommandTests`, `GasFilesTests`), with `einzel gas` underneath, which
+reads the file before the model changes. The unit of a pressure is asked and never supposed.
 **Which transport mode a model uses is chosen in the window, 2026-12-27** (`ModelSettingsTests`), with the gas, the region and the steps a density needs.
 **Still open**: a scan of two parameters.
 

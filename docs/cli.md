@@ -152,6 +152,9 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel ion add <model.json> --mz <Da> [--charge <n>] [--name <name>]` | Another kind of ion, otherwise like the last there is (see "Several kinds of ion") |
 | `einzel ion rename <model.json> --ion <ion> --name <name>` | What its results are reported by |
 | `einzel ion remove <model.json> --ion <ion>` | Take one out |
+| `einzel gas flow <model.json> --file <flow.vti>` | Read the gas's velocity from a flow calculation's file (see "A gas from a flow calculation") |
+| `einzel gas pressure <model.json> --file <pressure.vti> --unit <unit>` | Read its pressure from one |
+| `einzel gas flow\|pressure <model.json> --remove` | Have it be the same everywhere again |
 | `einzel phase list <model.json>` | The phases the model is operated through, what each sets and ramps, and what a phase of it can change |
 | `einzel phase add <model.json> --duration-us <t> [--name <name>] [--after <phase>]` | A new one, starting as the one before it ends (see "Editing the phases") |
 | `einzel phase set <model.json> --phase <phase>` | Change one: `--duration-us`, `--rename`, `--hold`, `--ramp`, `--mode` |
@@ -247,6 +250,25 @@ einzel ion remove lens.json --ion dimer
   the gas's cross section, and is a copy only where the gas has none, which the command says.
 - **An ion is named by its name, or by its number from 1.** `ion 1` is what the one there was is called.
 - One that would leave a valid model invalid is refused with the reason, and the file is as it was.
+
+### A gas from a flow calculation
+
+A model names the file its gas's flow or pressure is read from (`docs/pressure.md`), and validating it does not open the file. `einzel gas` does,
+before it changes the model, so one that cannot be used is refused then and not by the next run.
+
+```bash
+einzel gas flow funnel.json --file cfd.vti --copy
+einzel gas pressure funnel.json --file cfd.vti --array p --unit mbar
+einzel gas flow funnel.json --remove
+```
+
+- **The file is VTK ImageData written in ASCII, in meters.** What was read is printed with its range and the place it covers.
+- **`--array` is needed only where more than one could be meant.** A velocity has three numbers at each place and a pressure one, and with several of
+  the right kind the refusal lists them.
+- **`--unit` is always needed for a pressure**: `Pa`, `mbar` or `Torr`. A flow is in meters per second.
+- **`--copy` puts a file that is outside the project beside the model**, and does not replace another file of that name. Without it the model names the
+  file where it is, which the command says. A file on another drive has to be copied.
+- `--remove` leaves the file.
 
 ### Editing the phases
 
