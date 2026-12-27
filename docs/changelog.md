@@ -10901,3 +10901,12 @@ Two findings from Stage 1 that bear on the spec:
   found out by the next run. A pressure's unit is asked for with nothing chosen beforehand: millibars read as pascals are a gas a hundred times too thin.
 
   The refusal for a missing unit said "use 'Pa', 'mbar' or 'torr'", and `torr` is not a unit here; it is `Torr`. A test now takes each unit the refusal names.
+
+- **A scan of two parameters is a map.** `"against"` in a study's `scan`, `--also` on the line, a second row in the window. One driver runs both: the index runs through the first parameter at each value of the
+  second, so the order, the parallelism and the bounds warnings are the ones a scan had, and a scan of one stores what it always did.
+
+  **`SteepestInterval` would have been wrong without failing.** It compares each point with the next, and on a map the last of a row and the first of the next are at opposite ends of the first range: the biggest jump
+  there is, reported as where the figure moves fastest. It is null for a map.
+
+  A map drawn part way through has two kinds of empty cell, and only one of them is an answer: a pair that gave nothing is crossed out and says why, and one not come to yet is left blank and says nothing. In the window's
+  usual 280 pixels the map was 84 high under its own notes, seen only by looking at it; it is given 420.

@@ -957,7 +957,6 @@ depends on the flight; and on the Astral the redraw is now the one 24-oscillatio
   device this mode exists for is a funnel, which is nothing but electrodes.
 - **Equipotential surfaces** as opposed to slices. §16 offers either; the slice was chosen
   because a nest of closed surfaces hides the trajectories.
-- **A scan of two parameters**, as a map of the figure. Neither the window nor the command line has one.
 - **One more view**: the figure composer. The update notice is no longer among them -
   `Einzel.Update` exists and the window carries its bar.
 
@@ -1329,6 +1328,12 @@ bounds: a declared bound is often as far as a part can be made, and a scan acros
 mostly of designs nobody means. **Stop** keeps what it had drawn and stores nothing,
 and the status says both. A scan is kept as a study, a manifest and a result, as the command's is,
 and the list of stored ones brings any of them back.
+
+**+ vary another with it** scans two settings, and the graph is then a map: a cell for each pair, darker
+blue for a larger figure, with a key beside it, a cross where there was nothing to read, and the value or
+the reason under the pointer. What is written above it says where the least and the most are. **points of
+each** is what the box then counts, so 24 is 576 runs. One more setting is all a scan takes; a search for
+the best takes any number.
 
 **A quick scan of thousands of points is drawn at most twenty times a second**, one drawing waiting at
 a time. With one queued for each point that finished, nine thousand of them left a live window

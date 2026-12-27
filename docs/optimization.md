@@ -332,9 +332,9 @@ at all.
   "model": "../models/quadrupole-rf.json",
   "figureOfMerit": "transmission",
   "scan": {
-    "parameter": "q",
-    "from": 0.80, "to": 0.95, "unit": "1",
-    "points": 31,
+    "parameter": "rfAmplitude",
+    "from": 600, "to": 800, "unit": "V",
+    "points": 41,
     "spacing": "linear"
   }
 }
@@ -348,17 +348,32 @@ einzel scan studies/low-mass-cutoff.json
 the file above is eleven lines of it, so a scan can be described instead:
 
 ```
-einzel scan models/quadrupole-rf.json --parameter q --from 0.80 --to 0.95 --points 31 --figure transmission
+einzel scan models/quadrupole-rf.json --parameter rfAmplitude --from 600 --to 800 --points 41 --figure transmission
 ```
 
 The range is in the parameter's own unit. It is the same scan and not a second kind: the command
-writes `studies/quadrupole-rf-q-transmission.json` and runs that, so what it found can be run
+writes `studies/quadrupole-rf-rfAmplitude-transmission.json` and runs that, so what it found can be run
 again, verified and kept like any other. Another range of the same parameter and figure replaces
 the file. **The study is written when the scan has finished, with its result**, so a scan that is
 stopped or fails leaves the last one, study and result, as it was. **One that says anything the command does not write is somebody's own study and is
 refused instead**, as is a file that is no study at all. It also starts fewer points at once where
 the estimate says that many would not fit in this machine's memory, which a study file does not
 do: what somebody wrote down is theirs.
+
+**Two parameters at once.** `against` in the `scan` block is a second parameter with a range, a unit, points and a spacing of its own, and
+the figure is read at every pair:
+
+```json
+  "scan": {
+    "parameter": "rfAmplitude", "from": 600, "to": 800, "unit": "V", "points": 21,
+    "against": { "parameter": "launchOffset", "from": 0.1, "to": 1.0, "unit": "mm", "points": 10 }
+  }
+```
+
+On the command line it is `--also launchOffset=0.1:1.0`, with `--points` of each. The rows run through the first parameter at the second's first
+value, then at its next, and each carries the second's value as `against`. `einzel render plot` draws it as a map. `einzel estimate` counts every pair
+and compiles the four corners, since a scan is at its costliest at one of them. No steepest interval is reported: neighbors in the list are not
+neighbors on the map where a row ends.
 
 The window's **Scan** tab makes the same scan, and the other three studies ([The shell](shell.md)), and `einzel render plot`
 draws any of them ([Rendering](rendering.md)).

@@ -276,6 +276,9 @@ public sealed partial class MainWindow
         view.Plot = scan.Plot;
         view.IsVisible = scan.Plot is not null;
 
+        // A map is read up as well as along, and has a longer account of itself above it.
+        view.Height = scan.Plot?.Map is null ? 280.0 : 420.0;
+
         var use = this.FindControl<Button>("ScanUse")!;
         var best = scan.Best;
         use.IsVisible = best.Count > 0;

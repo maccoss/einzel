@@ -1337,6 +1337,9 @@ or scan.
   `--json`, the table and the window's pointer: on a stability scan the break is the answer. A search for the best, or for an
   edge, is this too: the places it tried make the curve, with the best marked, or a dashed line at the value crossed and
   an upright one at the edge. A search over several settings is drawn try by try, with the best so far.
+- **A scan of two parameters** is drawn as a map: a cell for each pair, reaching half way to its neighbors (by ratio on an axis spaced so), filled from pale to
+  dark blue by the figure, with the key at the right. A pair that gave nothing is left as paper and crossed out. The scale is one hue because the figure has an
+  order and no middle, and blue because the crosses are the brown the field-strength scale ends in. `--csv` writes it as `x,y,value`.
 - **`spread`**: how a figure is spread over the instruments a tolerance sweep built, counted into bins, with an upright line at the
   instrument built exactly and what each tolerance does alone in the notes.
 

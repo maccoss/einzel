@@ -3968,7 +3968,8 @@ device and removes it, and compares the document with what it was).
 **A gas's flow and pressure are read from files chosen in the window, 2026-12-27** (`GasFieldCommandTests`, `GasFilesTests`), with `einzel gas` underneath, which
 reads the file before the model changes. The unit of a pressure is asked and never supposed.
 **Which transport mode a model uses is chosen in the window, 2026-12-27** (`ModelSettingsTests`), with the gas, the region and the steps a density needs.
-**Still open**: a scan of two parameters.
+**A scan of two parameters is a map, 2026-12-27** (`ScanMapTests`, `ParameterScanTests`, `ScanPanelTests`): `against` in a study's `scan`, `einzel scan --also`, and a second
+row in the Scan tab. A flight time read at nine pairs of mass and voltage goes as the root of their ratio to 1e-6 us at each.
 
 **R5. Interactive speed.** Every edit re-validates, re-solves, re-extracts and re-flies, where
 basis superposition makes a voltage change a re-weighting. When this was written the smoother and the

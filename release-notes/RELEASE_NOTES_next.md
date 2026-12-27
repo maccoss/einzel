@@ -49,6 +49,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   --threshold 20` and `einzel optimize ... --also gap=4:8`. `einzel render plot` draws each of them.
 - **Scan over m/z, the gas pressure or where the ions start**, and not only what the model's author made a setting. They are in the Scan tab's list,
   and `einzel scan model.json --parameter ion/massToCharge` takes them by the names `einzel outline` lists.
+- **Scan two settings together and see a map.** "+ vary another with it" on the Scan tab reads the figure at every pair and colors a cell for each, with the reason wherever
+  there was nothing to read. `einzel scan model.json ... --also gap=4:8` is the same scan.
 - **A Line tab draws the potential or the field strength along a line**, starting with the one your ions set off along. It follows the picture as you drag an electrode or slide a
   setting. `einzel probe model.json --line-mm 0,0,0 --to-mm 100,0,0 --out axis.svg` draws the same graph.
 - **Follow a density of ions through a gas, chosen in the window.** "What is followed" in the Gas group switches between each ion and a density, and
