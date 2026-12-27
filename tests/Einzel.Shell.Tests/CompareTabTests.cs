@@ -164,6 +164,14 @@ public sealed class CompareTabTests : IDisposable
         });
         Assert.StartsWith("The field is beyond what the electrodes hold", beyond[0], StringComparison.Ordinal);
 
+        // A mesh with nodes where two conductors touch settles, and that is not all there is to say of it.
+        var shared = SolveCommand.Say(solved with
+        {
+            Warnings = [new Einzel.Core.Results.ValidityWarning("mesh.node-on-shared-face", "77 mesh nodes", Einzel.Core.Results.WarningSeverity.Qualified)],
+        });
+        Assert.StartsWith("The field is solved", shared[0], StringComparison.Ordinal);
+        Assert.Equal(WarningWords.Of("mesh.node-on-shared-face")!.Text, shared[1]);
+
         var formula = Session("--from-example", "free-flight");
         var refused = await Assert.ThrowsAsync<Einzel.Core.Errors.EinzelException>(formula.SolveAsync);
         Assert.Contains("no field to solve", refused.Error.Constraint, StringComparison.Ordinal);

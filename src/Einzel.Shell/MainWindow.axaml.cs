@@ -1309,6 +1309,17 @@ public sealed partial class MainWindow : Window, IDisposable
         }
     }
 
+    /// <summary>Puts back what a panel said before Stop, where what was asked for has nothing to say on that line.</summary>
+    /// <param name="line">The panel's line.</param>
+    /// <param name="was">What it said.</param>
+    private void TakeBackStopping(string line, string? was)
+    {
+        if (_gate.StoppingStatus is { } stopping && this.FindControl<TextBlock>(line)!.Text == stopping)
+        {
+            Text(line, was ?? string.Empty);
+        }
+    }
+
     /// <summary>Walks the path and reads the regime at each step.</summary>
     /// <remarks>
     /// It flies the model, so it runs in the background for the reason a run does, and Stop
