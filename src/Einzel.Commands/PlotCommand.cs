@@ -54,6 +54,12 @@ public sealed record PlotReference(string Name, double Value);
 /// <param name="Why">What the model or the run said.</param>
 public sealed record PlotGap(double X, string Why);
 
+/// <summary>What a search found best for one parameter.</summary>
+/// <param name="Parameter">The parameter.</param>
+/// <param name="Value">The best value of it.</param>
+/// <param name="Unit">The unit that is in.</param>
+public sealed record PlotBest(string Parameter, double Value, string Unit);
+
 /// <summary>A plot of something a project has stored.</summary>
 public sealed record PlotOutcome
 {
@@ -77,6 +83,12 @@ public sealed record PlotOutcome
 
     /// <summary>A value drawn across the plot, or null.</summary>
     public PlotReference? Reference { get; init; }
+
+    /// <summary>A line up the plot at one value of its horizontal axis: where an edge is, or what the model gives as it stands. Null where there is none.</summary>
+    public PlotReference? Upright { get; init; }
+
+    /// <summary>The best value of each parameter a search varied, in the search's own units; empty where the plot is not of a search that found one.</summary>
+    public IReadOnlyList<PlotBest> Best { get; init; } = [];
 
     /// <summary>Places a scan tried and got no value from.</summary>
     public IReadOnlyList<PlotGap> Gaps { get; init; } = [];
@@ -150,8 +162,11 @@ public static class PlotCommand
     /// <summary>A figure of merit against the parameter a scan varied.</summary>
     public const string Scan = "scan";
 
+    /// <summary>How a figure is spread over instruments built to a set of tolerances.</summary>
+    public const string Spread = "spread";
+
     /// <summary>The plots there are, in the order they are offered.</summary>
-    public static readonly IReadOnlyList<string> Kinds = [Arrivals, Landing, Scan];
+    public static readonly IReadOnlyList<string> Kinds = [Arrivals, Landing, Scan, Spread];
 
     /// <summary>The fewest bins a histogram may be asked for.</summary>
     public const int FewestBins = 2;
@@ -171,9 +186,13 @@ public static class PlotCommand
     private const string ScanEnding = ".scan.json";
 
     private const string SearchEnding = ".optimize.json";
+    private const string EdgeEnding = ".boundary.json";
+    private const string SpreadEnding = ".sweep.json";
+
+    private static readonly string[] StudyEndings = [ScanEnding, SearchEnding, EdgeEnding, SpreadEnding];
 
     private static bool IsStudy(string path) =>
-        path.EndsWith(ScanEnding, StringComparison.OrdinalIgnoreCase) || path.EndsWith(SearchEnding, StringComparison.OrdinalIgnoreCase);
+        StudyEndings.Any(ending => path.EndsWith(ending, StringComparison.OrdinalIgnoreCase));
     private const string ArrivalsEnding = ".arrivals.csv";
 
     /// <summary>Finds the stored document a path stands for.</summary>
@@ -281,9 +300,13 @@ public static class PlotCommand
         var full = Path.GetFullPath(storedPath);
         var text = File.ReadAllText(full);
 
-        return Dated(full.EndsWith(ScanEnding, StringComparison.OrdinalIgnoreCase)
-            ? OfScan(full, Parsed<ScanOutcome>(full, text), of)
-            : IsStudy(full) ? OfSearch(full, Parsed<OptimizeOutcome>(full, text), of)
+        bool Is(string ending) => full.EndsWith(ending, StringComparison.OrdinalIgnoreCase);
+
+        return Dated(
+            Is(ScanEnding) ? OfScan(full, Parsed<ScanOutcome>(full, text), of)
+            : Is(SearchEnding) ? OfSearch(full, Parsed<OptimizeOutcome>(full, text), of)
+            : Is(EdgeEnding) ? OfEdge(full, Parsed<BoundaryOutcome>(full, text), of)
+            : Is(SpreadEnding) ? OfSpread(full, Parsed<SweepOutcome>(full, text), of, bins)
             : OfRun(full, Parsed<RunOutcome>(full, text), of, bins));
     }
 
@@ -310,6 +333,31 @@ public static class PlotCommand
         ArgumentNullException.ThrowIfNull(search);
 
         return OfSearch(sourcePath, search, null);
+    }
+
+    /// <summary>The plot of a search for an edge that is in hand and may not be finished.</summary>
+    /// <param name="sourcePath">What it is called.</param>
+    /// <param name="edge">The search.</param>
+    /// <returns>The plot.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="edge"/> is null.</exception>
+    public static PlotOutcome OfEdge(string sourcePath, BoundaryOutcome edge)
+    {
+        ArgumentNullException.ThrowIfNull(edge);
+
+        return OfEdge(sourcePath, edge, null);
+    }
+
+    /// <summary>The plot of a tolerance sweep that is in hand and may not be finished.</summary>
+    /// <param name="sourcePath">What it is called.</param>
+    /// <param name="sweep">The sweep.</param>
+    /// <returns>The plot.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="sweep"/> is null.</exception>
+    /// <exception cref="EinzelException">No instrument has given a value.</exception>
+    public static PlotOutcome OfSpread(string sourcePath, SweepOutcome sweep)
+    {
+        ArgumentNullException.ThrowIfNull(sweep);
+
+        return OfSpread(sourcePath, sweep, null, null);
     }
 
     /// <summary>Draws a plot to a file, and its values to another where asked.</summary>
@@ -488,7 +536,7 @@ public static class PlotCommand
     {
         var name = Path.GetFileName(storedPath);
 
-        foreach (var ending in new[] { ResultEnding, ScanEnding, SearchEnding })
+        foreach (var ending in StudyEndings.Prepend(ResultEnding))
         {
             if (name.EndsWith(ending, StringComparison.OrdinalIgnoreCase))
             {
@@ -651,13 +699,7 @@ public static class PlotCommand
                 string.Create(CultureInfo.InvariantCulture, $"{found} of {scan.Points.Count} points gave a value"),
                 "a scan computes no uncertainty for its points",
             ],
-            Warnings = [.. scan.Warnings.Select(w => new WarningJson
-            {
-                Code = w.Code,
-                Message = w.Message,
-                Severity = w.Severity.ToString(),
-                Suppressible = w.IsSuppressible,
-            })],
+            Warnings = [.. Said(scan.Warnings)],
             SourcePath = path,
         };
     }
@@ -673,7 +715,7 @@ public static class PlotCommand
 
         if (search.Ranges.Count != 1)
         {
-            throw Nothing(path, $"it varied {search.Ranges.Count} settings together, which make no one curve", "scan one of them, with the others at the best values found");
+            return OfTries(path, search, of);
         }
 
         var (name, range) = search.Ranges.Single();
@@ -706,10 +748,241 @@ public static class PlotCommand
                 ? curve.Series
                 : [.. curve.Series, new PlotSeries("best", PlotMark.Points, [best.Value], [search.Objective.Value])],
             Reference = search.Target is { } target ? new PlotReference("asked for", target) : null,
+            Best = BestOf(search),
             Notes = [.. best is null ? [] : new[] { SaidBest(search) }, curve.Notes[0], "a search computes no uncertainty for what it read; the interval on the best is how closely it closed in"],
             Warnings = [.. curve.Warnings, .. best is null ? [] : search.Objective.Warnings],
         };
     }
+
+    private static IReadOnlyList<PlotBest> BestOf(OptimizeOutcome search) =>
+        FoundOne(search) ? [.. search.Best.Select(b => new PlotBest(b.Key, b.Value.Value, b.Value.Unit))] : [];
+
+    // Several settings together make no one curve, and what there is to see is the search itself: what each try gave, and
+    // the best there had been by then, which has gone level where trying on was worth nothing.
+    private static PlotOutcome OfTries(string path, OptimizeOutcome search, string? of)
+    {
+        Chosen(of, [Scan], path);
+
+        double Far(double figure) => search.Target is { } target ? Math.Abs(figure - target)
+            : search.Sense.StartsWith("max", StringComparison.OrdinalIgnoreCase) ? -figure : figure;
+
+        var tries = search.Tried.Select((_, k) => (double)(k + 1)).ToList();
+        var best = new List<double?>();
+
+        foreach (var one in search.Tried)
+        {
+            var before = best.Count > 0 ? best[^1] : null;
+            best.Add(one.FigureOfMerit is { } figure && (before is not { } held || Far(figure) < Far(held)) ? figure : before);
+        }
+
+        var found = search.Tried.Count(t => t.FigureOfMerit is not null);
+        var names = string.Join(" and ", search.Ranges.Keys);
+
+        return new PlotOutcome
+        {
+            Of = Scan,
+            Available = [Scan],
+            Title = $"{search.FigureOfMerit.Name}, trying {names} together",
+            X = new PlotAxis("try", "1"),
+            Y = new PlotAxis(search.FigureOfMerit.Name, search.FigureOfMerit.Unit),
+            Series =
+            [
+                new PlotSeries("each try", PlotMark.Points, tries, [.. search.Tried.Select(t => t.FigureOfMerit)]),
+                new PlotSeries("best so far", PlotMark.Line, tries, best),
+            ],
+            Reference = search.Target is { } aim ? new PlotReference("asked for", aim) : null,
+            Gaps = [.. search.Tried.Select((t, k) => (t, k)).Where(p => p.t.FigureOfMerit is null)
+                .Select(p => new PlotGap(p.k + 1, p.t.Failure ?? "it ran, and this figure does not exist for it"))],
+            Best = BestOf(search),
+            Notes =
+            [
+                .. search.Best.Count == 0 ? [] : new[] { SaidBest(search) },
+                string.Create(CultureInfo.InvariantCulture, $"{found} of {search.Tried.Count} tries gave a value"),
+                "the interval on each is how closely the search closed in",
+            ],
+            Warnings = [.. Said(search.Warnings), .. search.Best.Count == 0 ? [] : search.Objective.Warnings],
+            SourcePath = path,
+        };
+    }
+
+    private static string Of(string unit) => unit is "1" or "" ? string.Empty : " " + unit;
+
+    // The places a search for an edge tried are the figure's curve, close together at the edge.
+    private static PlotOutcome OfEdge(string path, BoundaryOutcome edge, string? of)
+    {
+        if (edge.Tried.Count == 0)
+        {
+            throw Nothing(path, "it does not say what it tried", "run the search again with this version");
+        }
+
+        var curve = OfScan(
+            path,
+            new ScanOutcome
+            {
+                StudyPath = edge.StudyPath,
+                ModelPath = edge.ModelPath,
+                FigureOfMerit = edge.FigureOfMerit,
+                Parameter = edge.Parameter,
+                Unit = edge.Unit,
+                From = edge.From,
+                To = edge.To,
+                Spacing = "linear",
+                Succeeded = edge.Tried.Count(t => t.FigureOfMerit is not null),
+                Points = [.. edge.Tried.DistinctBy(t => t.Value).OrderBy(t => t.Value)],
+                Warnings = [.. edge.Warnings],
+                Artifacts = [],
+            },
+            of);
+
+        return curve with
+        {
+            Reference = new PlotReference("the value crossed", edge.Threshold),
+            Upright = edge.Boundary is { } at ? new PlotReference("the edge", at.Value) : null,
+            Notes =
+            [
+                .. edge.Boundary is null ? [] : new[] { SaidEdge(edge) },
+                curve.Notes[0],
+                "the interval is the last pair of values the edge lies between, and not an uncertainty of what was read",
+            ],
+        };
+    }
+
+    /// <summary>Where a search found its edge, in a sentence.</summary>
+    /// <param name="edge">The search, which has found one.</param>
+    /// <returns>The sentence.</returns>
+    public static string SaidEdge(BoundaryOutcome edge)
+    {
+        ArgumentNullException.ThrowIfNull(edge);
+
+        var at = edge.Boundary!;
+
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"edge: {edge.Parameter} {at.Value:G6}{Of(edge.Unit)}, between {at.Uncertainty.Lower:G6} and {at.Uncertainty.Upper:G6}, where {edge.FigureOfMerit.Name} crosses {edge.Threshold:G6}{Of(edge.FigureOfMerit.Unit)}");
+    }
+
+    // The next smaller units, for a spread too small to be read in the figure's own.
+    private static (string Unit, double Per) Finer(string unit, double span)
+    {
+        (string Unit, double Per)[] ladder = unit switch
+        {
+            "us" => [("us", 1.0), ("ns", 1e3), ("ps", 1e6)],
+            "mm" => [("mm", 1.0), ("um", 1e3)],
+            _ => [(unit, 1.0)],
+        };
+
+        return ladder.FirstOrDefault(step => span * step.Per >= 2.0) is { Unit: not null } fits ? fits : ladder[^1];
+    }
+
+    // How the instruments built to a set of tolerances are spread.
+    private static PlotOutcome OfSpread(string path, SweepOutcome sweep, string? of, int? asked)
+    {
+        Chosen(of, [Spread], path);
+
+        double[] figures = [.. sweep.Drawn.Select(d => d.FigureOfMerit).OfType<double>().Order()];
+
+        if (sweep.Drawn.Count == 0)
+        {
+            throw Nothing(path, "it does not say what each draw gave", "run the sweep again with this version");
+        }
+
+        if (figures.Length == 0)
+        {
+            throw Nothing(path, "no draw gave a value", "smaller tolerances, or a figure that exists for an ion that is lost");
+        }
+
+        var (low, high) = (figures[0], figures[^1]);
+        var stands = double.IsFinite(sweep.Nominal) ? sweep.Nominal : (double?)null;
+
+        // Read as the change from the instrument built exactly, where the figures all start with the same digits.
+        var from = stands is { } exact && high - low < 0.02 * Math.Abs(exact) ? exact : 0.0;
+        var (unit, per) = from == 0.0 ? (sweep.FigureOfMerit.Unit, 1.0) : Finer(sweep.FigureOfMerit.Unit, Math.Max(high - from, from - low));
+
+        if (!(high - low > 1e-12 * Math.Abs(high)))
+        {
+            var half = Math.Max(Math.Abs(low) * 1e-9, 1e-9);
+            (low, high) = (low - half, high + half);
+        }
+
+        var bins = asked ?? BinsFor(figures);
+        var width = (high - low) / bins;
+        var counts = new double[bins];
+
+        foreach (var figure in figures)
+        {
+            counts[Math.Clamp((int)((figure - low) / width), 0, bins - 1)]++;
+        }
+
+        return new PlotOutcome
+        {
+            Of = Spread,
+            Available = [Spread],
+            Title = $"{sweep.FigureOfMerit.Name} over {sweep.Drawn.Count} instruments built to tolerance",
+            X = new PlotAxis(from == 0.0 ? sweep.FigureOfMerit.Name : "change in " + sweep.FigureOfMerit.Name, unit)
+            {
+                Reaches = stands is { } reached ? [(reached - from) * per] : [],
+            },
+            Y = new PlotAxis("instruments in each bin", "1"),
+            Series =
+            [
+                new PlotSeries(
+                    "instruments",
+                    PlotMark.Bars,
+                    [.. Enumerable.Range(0, bins + 1).Select(i => (low + (i * width) - from) * per)],
+                    [.. counts.Select(c => (double?)c)]),
+            ],
+            Upright = stands is { } at ? new PlotReference("built exactly", (at - from) * per) : null,
+            Notes = [SaidSpread(sweep), .. SaidBinding(sweep)],
+            Warnings = [.. Said(sweep.Warnings), .. sweep.Distribution?.Warnings ?? []],
+            SourcePath = path,
+        };
+    }
+
+    /// <summary>What a set of tolerances does to a figure, in a sentence.</summary>
+    /// <param name="sweep">The sweep.</param>
+    /// <returns>The sentence.</returns>
+    public static string SaidSpread(SweepOutcome sweep)
+    {
+        ArgumentNullException.ThrowIfNull(sweep);
+
+        var unit = Of(sweep.FigureOfMerit.Unit);
+        var lost = sweep.Draws - sweep.Succeeded;
+
+        // The interval is 1.96 deviations either side of the middle.
+        var spread = sweep.Distribution is { } d
+            ? string.Create(
+                CultureInfo.InvariantCulture,
+                $"built exactly, {sweep.FigureOfMerit.Name} is {sweep.Nominal:G6}{unit}; about 19 in 20 built to tolerance come within {By(d.Uncertainty.Lower - sweep.Nominal)} and {By(d.Uncertainty.Upper - sweep.Nominal)}{unit} of that")
+            : string.Create(CultureInfo.InvariantCulture, $"built exactly, {sweep.FigureOfMerit.Name} is {sweep.Nominal:G6}{unit}");
+
+        return lost == 0 ? spread : string.Create(CultureInfo.InvariantCulture, $"{lost} of {sweep.Draws} gave no value; of the rest, {spread}");
+    }
+
+    /// <summary>What each parameter's tolerance does alone, the one that does most first, one to a line.</summary>
+    /// <param name="sweep">The sweep.</param>
+    /// <returns>The lines, none where the sweep did not ask.</returns>
+    public static IReadOnlyList<string> SaidBinding(SweepOutcome sweep)
+    {
+        ArgumentNullException.ThrowIfNull(sweep);
+
+        var unit = Of(sweep.FigureOfMerit.Unit);
+
+        return [.. sweep.Sensitivity.Select(c => c is { Low: { } low, High: { } high }
+            ? string.Create(CultureInfo.InvariantCulture, $"{c.Parameter} alone changes it by {By(low - sweep.Nominal)}{unit} at its least and {By(high - sweep.Nominal)}{unit} at its most")
+            : $"{c.Parameter} alone leaves nothing to read at one end of its tolerance")];
+    }
+
+    // A change, with its sign: what is left of figures that all start with the same digits.
+    private static string By(double change) =>
+        (change < 0.0 ? "-" : "+") + Math.Abs(change).ToString("G3", CultureInfo.InvariantCulture);
+
+    private static IEnumerable<WarningJson> Said(IReadOnlyList<ValidityWarning> warnings) => warnings.Select(w => new WarningJson
+    {
+        Code = w.Code,
+        Message = w.Message,
+        Severity = w.Severity.ToString(),
+        Suppressible = w.IsSuppressible,
+    });
 
     // Every value alike has a middle and no best.
     private static bool FoundOne(OptimizeOutcome search) => search.Objective.Warnings.All(w => w.Code != "optimizer.no-difference");
@@ -723,7 +996,7 @@ public static class PlotCommand
 
         static string Unit(string unit) => unit == "1" ? string.Empty : " " + unit;
 
-        var (name, best) = search.Best.Single();
+        var name = string.Join(", ", search.Best.Keys);
 
         if (!FoundOne(search))
         {
@@ -731,11 +1004,13 @@ public static class PlotCommand
                 CultureInfo.InvariantCulture, $"no best {name}: {search.FigureOfMerit.Name} is {search.Objective.Value:G6}{Unit(search.Objective.Unit)} at every value tried");
         }
 
-        var half = 0.5 * (best.Uncertainty.Upper - best.Uncertainty.Lower);
+        static string Said(KeyValuePair<string, MeasuredJson> best) => string.Create(
+            CultureInfo.InvariantCulture,
+            $"{best.Key} {best.Value.Value:G6} +/- {0.5 * (best.Value.Uncertainty.Upper - best.Value.Uncertainty.Lower):G2}{Unit(best.Value.Unit)}");
 
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"best: {name} {best.Value:G6} +/- {half:G2}{Unit(best.Unit)}, where {search.FigureOfMerit.Name} is {search.Objective.Value:G6}{Unit(search.Objective.Unit)}");
+            $"best: {string.Join(", ", search.Best.Select(Said))}, where {search.FigureOfMerit.Name} is {search.Objective.Value:G6}{Unit(search.Objective.Unit)}");
     }
 
     /// <summary>The counted ions of one group: a detector surface, or a species.</summary>

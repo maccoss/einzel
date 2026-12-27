@@ -135,11 +135,13 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel probe <model.json> --at-mm x,y,z` | The potential and electric field at a point, or along a line (`--line-mm ... --to-mm ... --samples N`), of the composite field a run flies through |
 | `einzel run <model.json>` | Run; writes a manifest and a result. Reports the ensemble too when the model declares a source cloud, and says where it has got to every 30 s (`--progress`) |
 | `einzel sweep <study.json>` | Tolerance Monte Carlo, and which parameter binds first |
+| `einzel sweep <model.json> --tolerance <name>=<x> --figure <figure>` | The same with no study file to write first. `--tolerance` once for each parameter that is not held exactly, with the most it is off by in its own unit; `--draws` (200) instruments, `--seed` (1), and `--normal` where a tolerance is one standard deviation and not a limit |
 | `einzel scan <study.json>` | One parameter across a range: one row per point, and a curve |
 | `einzel scan <model.json> --parameter <name> --from <a> --to <b> --figure <figure>` | The same scan with no study file to write first: it writes one into `studies/` and runs it. `--points` (11), `--log` for points spaced by ratio, `--ions` for a cloud figure |
 | `einzel boundary <study.json>` | Bisect onto a stability boundary, to ACC-6 (Class B) |
+| `einzel boundary <model.json> --parameter <name> --from <a> --to <b> --figure <figure> --threshold <value>` | Where the figure crosses a value, with no study file to write first. The value is in the figure's own unit; `--inside above\|below` (above) says which side of it is the one wanted |
 | `einzel optimize <study.json>` | Search the declared parameters for a better design |
-| `einzel optimize <model.json> --parameter <name> --from <a> --to <b> --figure <figure>` | Find the best value of one parameter with no study file to write first, as `scan` does: it looks over the whole range, then closes in on the best of what it saw. `--sense minimize\|maximize` where the figure's own is not what is wanted, or `--target <value>` for the parameter that brings the figure to a value, in its own unit; `--look` (15) places first and `--tries` (60) in all |
+| `einzel optimize <model.json> --parameter <name> --from <a> --to <b> --figure <figure>` | Find the best value of one parameter with no study file to write first, as `scan` does: it looks over the whole range, then closes in on the best of what it saw. `--sense minimize\|maximize` where the figure's own is not what is wanted, or `--target <value>` for the parameter that brings the figure to a value, in its own unit; `--look` (15) places first and `--tries` (60) in all. `--also <name>=<a>:<b>` varies another parameter with it, as often as wanted, each adding 60 tries |
 | `einzel preview <model.json>` | A fast, deliberately inexact look, marked as such (GRD-5). Refused for a model that computes a density, which has no flight time to preview |
 | `einzel test [dir]` | Run the project's tests |
 | `einzel verify [dir]` | Are the stored results still the answer? (GRD-10) |
@@ -150,7 +152,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel render film <model.json>` | The same picture with its ions moving along their paths, as a GIF that slides and web pages play. The instant and the rate are written on every frame |
 | `einzel render still <model.json>` | Draw the viewport's shaded 3D picture to a PNG, headlessly - the same composition and camera the window uses |
 | `einzel render surface <model.json>` | Draw the potential on a plane as height above it - SIMION's potential-energy view - to a PNG, with conductors as flat plateaus at their own potential and the height scale on the picture |
-| `einzel render plot <model.json \| stored.json>` | Draw what a run or a scan stored as a graph: when the ions arrived, where they landed, or a scan's curve |
+| `einzel render plot <model.json \| stored.json>` | Draw what a run or a scan stored as a graph: when the ions arrived, where they landed, a study's curve, or how a tolerance sweep spread |
 | `einzel render animation <spec.json>` | Draw a flight as numbered vector frames on the spec's declared time mapping (RND-7) |
 | `einzel ext list \| test \| register` | The extension authoring loop: list what is installed with each license and what the sandbox does not enforce, run an extension's tests, or scaffold a new one that runs immediately |
 | `einzel agents-md [dir]` | Regenerate the platform layer of `AGENTS.md` (PRJ-6) |
@@ -185,7 +187,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `--hide <electrode>` | `render still` only, repeatable: leave an electrode out of the picture, by name or by the stem a repeated one's copies share (`--hide ring`). An electrode's own name hides that electrode alone: in a model with `lens` and `lens-ground`, `--hide lens` leaves `lens-ground` drawn, as the window's **Hide** does. The field, the flights and the other electrodes' colors are unchanged |
 | `--no-scale` | `render still` only: leave out the ruler, which is drawn by default in the corner the instrument covers least (and left out anyway when the picture is too small to hold it) |
 | `--progress [<seconds>]` | `run` and both render verbs: how often to say where the transport has got to, on stderr. Thirty seconds by default and when given bare, `0` for silence |
-| `--of arrivals\|landing\|scan` | `render plot` only: which plot of the stored result; the first it has when not said |
+| `--of arrivals\|landing\|scan\|spread` | `render plot` only: which plot of the stored result; the first it has when not said |
 | `--bins N` | `render plot` only: how many bins for arrival times, 2 to 2000, in place of the number worked out from their spread |
 | `--csv <path>` | `render plot`, `render surface` and `probe`: the values as a table beside the picture |
 | `--project <dir>` | Project root; otherwise inferred by walking up from the model |
@@ -1325,10 +1327,10 @@ command line and a sample.
 | `solve` | - | - | 1 |
 | `probe` | `--dry-run` | `--at-mm`, `--line-mm`, `--to-mm`, `--samples`, `--at-us`, `--csv` | 1 |
 | `run` | `--vtu` | `--progress` (value optional), `--project` | 1 |
-| `sweep` | `--dry-run` | `--project` | 1 |
-| `optimize` | `--dry-run` | `--figure`, `--from`, `--ions`, `--look`, `--parameter`, `--project`, `--sense`, `--target`, `--to`, `--tries` | 1 |
+| `sweep` | `--dry-run`, `--normal` | `--draws`, `--figure`, `--ions`, `--project`, `--seed`, `--tolerance` (repeatable) | 1 |
+| `optimize` | `--dry-run` | `--also` (repeatable), `--figure`, `--from`, `--ions`, `--look`, `--parameter`, `--project`, `--sense`, `--target`, `--to`, `--tries` | 1 |
 | `scan` | `--dry-run` | `--project` | 1 |
-| `boundary` | `--dry-run` | `--project` | 1 |
+| `boundary` | `--dry-run` | `--figure`, `--from`, `--inside`, `--ions`, `--parameter`, `--project`, `--threshold`, `--to` | 1 |
 | `preview` | - | - | 1 |
 | `test` | - | `--project` | 1 |
 | `verify` | - | `--project` | 1 |

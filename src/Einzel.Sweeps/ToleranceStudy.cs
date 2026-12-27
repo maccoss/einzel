@@ -127,7 +127,13 @@ public static class ToleranceStudy
     /// made in seed order, so this changes what the study costs and never what it says.
     /// </para>
     /// </param>
+    /// <param name="telling">
+    /// Told of each draw as it finishes, on whichever thread did it and one at a time, and of each flight of the
+    /// attribution, whose index is -1; or null.
+    /// </param>
+    /// <param name="stopping">Watched for a request to give up, between draws.</param>
     /// <returns>The draws, the attribution, and the distribution.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="stopping"/> was canceled.</exception>
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The draw count is negative.</exception>
     /// <exception cref="Core.Errors.EinzelException">
@@ -148,7 +154,9 @@ public static class ToleranceStudy
         bool oneAtATime = true,
         Dimension figureDimension = default,
         string? sourceDirectory = null,
-        int? maxParallelism = null)
+        int? maxParallelism = null,
+        Action<SweepDraw>? telling = null,
+        CancellationToken stopping = default)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(channels);
@@ -161,6 +169,24 @@ public static class ToleranceStudy
         for (var i = 0; i < channels.Count; i++)
         {
             channels[i].Bind(surface, $"/channels/{i}");
+        }
+
+        stopping.ThrowIfCancellationRequested();
+
+        var told = new Lock();
+
+        // On whichever thread finished it, one at a time.
+        SweepDraw Told(SweepDraw draw)
+        {
+            if (telling is not null)
+            {
+                lock (told)
+                {
+                    telling(draw);
+                }
+            }
+
+            return draw;
         }
 
         var nominal = evaluate(baseline)
@@ -201,6 +227,7 @@ public static class ToleranceStudy
             // Memory is the constraint, not cores: every draw in flight holds its own
             // solved field. See ParameterScan.Run for the arithmetic.
             MaxDegreeOfParallelism = Parallelism.Degree(maxParallelism),
+            CancellationToken = stopping,
         };
 
         var drawn = new SweepDraw[draws];
@@ -209,12 +236,12 @@ public static class ToleranceStudy
             0,
             draws,
             parallelism,
-            d => drawn[d] = Evaluate(document, perturbations[d], evaluate, d, sourceDirectory));
+            d => drawn[d] = Told(Evaluate(document, perturbations[d], evaluate, d, sourceDirectory)));
 
         var rows = new List<SweepDraw>(drawn);
 
         var sensitivity = oneAtATime
-            ? Attribute(document, channels, surface, evaluate, nominal, sourceDirectory, parallelism)
+            ? Attribute(document, channels, surface, evaluate, nominal, sourceDirectory, parallelism, Told)
             : [];
 
         return new ToleranceStudyResult(rows, sensitivity, Distribution(rows, draws, figureDimension), nominal);
@@ -227,7 +254,8 @@ public static class ToleranceStudy
         Func<CompiledModel, double?> evaluate,
         double nominal,
         string? sourceDirectory,
-        ParallelOptions parallelism)
+        ParallelOptions parallelism,
+        Func<SweepDraw, SweepDraw> told)
     {
         // Two evaluations per channel, all independent, and each as expensive as a draw -
         // so attribution over a dozen channels is two dozen solves and runs at once like
@@ -245,12 +273,12 @@ public static class ToleranceStudy
                 var channel = channels[index];
                 var (low, high) = channel.Extremes(surface[channel.Parameter]);
 
-                double? At(Quantity value) => Evaluate(
+                double? At(Quantity value) => told(Evaluate(
                     document,
                     new Dictionary<string, Quantity>(StringComparer.Ordinal) { [channel.Parameter] = value },
                     evaluate,
                     -1,
-                    sourceDirectory).FigureOfMerit;
+                    sourceDirectory)).FigureOfMerit;
 
                 measured[index] = (At(low), At(high));
             });

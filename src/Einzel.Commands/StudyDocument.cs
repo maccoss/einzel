@@ -217,7 +217,7 @@ public sealed record BoundaryDocument
     public string? Unit { get; init; }
 
     /// <summary>
-    /// The value of the figure of merit that separates inside from outside.
+    /// The value of the figure of merit that separates inside from outside, in the figure's own unit.
     /// </summary>
     /// <remarks>
     /// For a stability boundary measured by transmission, one half: an ion either

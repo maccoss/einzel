@@ -14,6 +14,9 @@ public sealed partial class MainWindow
     /// <summary>A setting's or a figure's name as the settings list and the results write it.</summary>
     public static readonly FuncValueConverter<string, string> InWords = new(name => name is null ? string.Empty : Words.Of(name));
 
+    /// <summary>What a box for a parameter's tolerance is called, for somebody who hears the window.</summary>
+    public static readonly FuncValueConverter<string, string> ToleranceOf = new(name => name is null ? string.Empty : "Tolerance of " + Words.Of(name));
+
     private RunPlotViewModel? _runPlot;
     private ScanViewModel? _scan;
 
@@ -37,9 +40,20 @@ public sealed partial class MainWindow
 
         this.FindControl<Button>("RunPlotSave")!.Click += (_, _) => _ = SaveAsync(_runPlot?.Plot, "ResultsStatus");
         this.FindControl<Button>("ScanSave")!.Click += (_, _) => _ = SaveAsync(_scan?.Plot, "ScanStatus");
-        this.FindControl<Button>("ScanRun")!.Click += (_, _) => _ = ScanAsync(best: false);
-        this.FindControl<Button>("ScanSearch")!.Click += (_, _) => _ = ScanAsync(best: true);
+        this.FindControl<Button>("ScanRun")!.Click += (_, _) => _ = ScanAsync();
+        this.FindControl<Button>("ScanAddAlso")!.Click += (_, _) => _scan?.AddAlso();
         this.FindControl<Button>("ScanUse")!.Click += (_, _) => UseBest();
+
+        Combo("ScanKind").ItemsSource = ScanViewModel.Kinds;
+        Combo("ScanKind").SelectedIndex = 0;
+        Combo("ScanKind").SelectionChanged += (_, _) =>
+        {
+            if (!_filling && _scan is { } scan && Combo("ScanKind").SelectedIndex is var chosen and >= 0)
+            {
+                scan.Kind = (StudyKind)chosen;
+                ShowKind();
+            }
+        };
 
         Combo("ScanGoal").ItemsSource = ScanViewModel.Goals;
         Combo("ScanGoal").SelectionChanged += (_, _) => ShowTarget();
@@ -82,7 +96,8 @@ public sealed partial class MainWindow
     private void AdoptPlots(ShellSession session)
     {
         _runPlot = new RunPlotViewModel(session);
-        _scan = new ScanViewModel(session);
+        // What somebody was doing is what they go on doing with another model.
+        _scan = new ScanViewModel(session) { Kind = _scan?.Kind ?? StudyKind.Scan };
         _scan.Changed += (_, _) => ShowScan();
         _scan.Offered += (_, _) => FillScanBoxes();
 
@@ -132,11 +147,50 @@ public sealed partial class MainWindow
             this.FindControl<CheckBox>("ScanLog")!.IsChecked = scan.Logarithmic;
             Combo("ScanGoal").SelectedIndex = (int)scan.Goal;
             Box("ScanTarget").Text = scan.Target;
+            Box("ScanThreshold").Text = scan.Threshold;
+            Box("ScanDraws").Text = scan.Draws;
+            this.FindControl<CheckBox>("ScanNormal")!.IsChecked = scan.Normal;
+            Combo("ScanKind").SelectedIndex = (int)scan.Kind;
+
+            this.FindControl<ItemsControl>("ScanAlso")!.ItemsSource = scan.Also;
+            this.FindControl<ItemsControl>("ScanTolerances")!.ItemsSource = scan.Tolerances;
         });
 
+        ShowKind();
         ShowTarget();
 
         this.FindControl<TextBlock>("ScanUnit")!.Text = scan.Parameter?.Unit is { } unit and not "1" ? unit : string.Empty;
+    }
+
+    /// <summary>The boxes of what is to be done, and no others.</summary>
+    private void ShowKind()
+    {
+        var kind = _scan?.Kind ?? StudyKind.Scan;
+
+        void Only(string row, bool there) => this.FindControl<Control>(row)!.IsVisible = there;
+
+        Only("ScanVaryRow", kind != StudyKind.Tolerances);
+        Only("ScanAlsoRow", kind == StudyKind.Best);
+        Only("ScanPointsRow", kind == StudyKind.Scan);
+        Only("ScanTolerancesRow", kind == StudyKind.Tolerances);
+        Only("ScanGoalRow", kind == StudyKind.Best);
+        Only("ScanThresholdRow", kind == StudyKind.Edge);
+
+        ToolTip.SetTip(this.FindControl<Button>("ScanRun")!, kind switch
+        {
+            StudyKind.Best => "Look over the range and close in on the best values (einzel optimize)",
+            StudyKind.Edge => "Close in on where the figure crosses the value (einzel boundary)",
+            StudyKind.Tolerances => "Build instruments within the tolerances and see how the figure spreads (einzel sweep)",
+            _ => "Read the figure at evenly spaced points (einzel scan)",
+        });
+    }
+
+    private void OnAlsoRemoved(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is AlsoVaried row)
+        {
+            _scan?.Also.Remove(row);
+        }
     }
 
     /// <summary>The box for a value to come near to, there only for the goal that has one.</summary>
@@ -146,17 +200,18 @@ public sealed partial class MainWindow
 
         Box("ScanTarget").IsVisible = near;
         this.FindControl<TextBlock>("ScanTargetUnit")!.Text = near && _scan?.Figure?.Unit is { } unit and not "1" ? unit : string.Empty;
+        this.FindControl<TextBlock>("ScanThresholdUnit")!.Text = _scan?.Figure?.Unit is { } of and not "1" ? of : string.Empty;
     }
 
     /// <summary>Puts the best value found in the model, as an edit like any other.</summary>
     private void UseBest()
     {
-        if (_scan?.Best is not { } best || _tree is null || _gate.Busy)
+        if (_scan?.Best is not { Count: > 0 } best || _tree is null || _gate.Busy)
         {
             return;
         }
 
-        var applied = _tree.Set(best.Parameter, best.Value);
+        var applied = _tree.Use(best);
 
         ShowTree(refused: !applied);
 
@@ -203,8 +258,9 @@ public sealed partial class MainWindow
         view.IsVisible = scan.Plot is not null;
 
         var use = this.FindControl<Button>("ScanUse")!;
-        use.IsVisible = scan.Best is not null;
-        use.Content = "Use " + scan.Best?.Text;
+        var best = scan.Best;
+        use.IsVisible = best.Count > 0;
+        use.Content = "Use " + string.Join(", ", best.Select(b => b.Text));
 
         Items("ScanRows", scan.Rows);
 
@@ -239,13 +295,16 @@ public sealed partial class MainWindow
         _scan.Logarithmic = this.FindControl<CheckBox>("ScanLog")!.IsChecked == true;
         _scan.Goal = (SearchGoal)Math.Max(Combo("ScanGoal").SelectedIndex, 0);
         _scan.Target = Box("ScanTarget").Text ?? string.Empty;
+        _scan.Threshold = Box("ScanThreshold").Text ?? string.Empty;
+        _scan.Draws = Box("ScanDraws").Text ?? string.Empty;
+        _scan.Normal = this.FindControl<CheckBox>("ScanNormal")!.IsChecked == true;
 
         // After the goal, which another figure changes.
         _scan.Figure = Combo("ScanFigure").SelectedItem as FigureOfMeritInfo ?? _scan.Figure;
     }
 
-    /// <summary>Runs the scan or the search the panel describes, as a long run like any other.</summary>
-    private async Task ScanAsync(bool best)
+    /// <summary>Does what the panel describes, as a long run like any other.</summary>
+    private async Task ScanAsync()
     {
         if (_scan is not { } scan || _session is null)
         {
@@ -254,7 +313,7 @@ public sealed partial class MainWindow
 
         TakeScanBoxes();
 
-        if (best ? scan.SearchRequest() is null : scan.Request() is null)
+        if (!scan.Described())
         {
             return;
         }
@@ -268,9 +327,7 @@ public sealed partial class MainWindow
 
         try
         {
-            Func<Action<Action>, CancellationToken, Task<bool>> run = best ? scan.SearchAsync : scan.RunAsync;
-
-            var running = run(
+            var running = scan.DoAsync(
                 change => Dispatcher.UIThread.Post(() =>
                 {
                     // A line queued behind a stop would say how much is left of a scan that is

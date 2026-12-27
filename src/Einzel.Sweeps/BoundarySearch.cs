@@ -51,7 +51,17 @@ public sealed record BoundaryResult(
     bool MetAccuracyTarget,
     int Probes,
     double? SecondCrossingSi,
-    IReadOnlyList<ValidityWarning> Warnings);
+    IReadOnlyList<ValidityWarning> Warnings)
+{
+    /// <summary>Every place tried, in the order they were: the two ends, the bisection, then the walk outward.</summary>
+    public IReadOnlyList<BoundaryTry> Tried { get; init; } = [];
+}
+
+/// <summary>One place a boundary search tried.</summary>
+/// <param name="ValueSi">The parameter's value, in SI.</param>
+/// <param name="FigureOfMerit">What was found there, in SI, or null.</param>
+/// <param name="Failure">Why there was nothing to find, or null.</param>
+public sealed record BoundaryTry(double ValueSi, double? FigureOfMerit, string? Failure);
 
 /// <summary>
 /// Locates the value of a parameter at which a figure of merit crosses a
@@ -121,6 +131,9 @@ public static class BoundarySearch
     /// imported gas field is then refused rather than run in a gas it does not
     /// describe.
     /// </param>
+    /// <param name="telling">Told of each place as it has been tried, or null.</param>
+    /// <param name="stopping">Watched for a request to give up, between places.</param>
+    /// <exception cref="OperationCanceledException"><paramref name="stopping"/> was canceled.</exception>
     public static BoundaryResult Run(
         ModelDocument document,
         ScanAxis axis,
@@ -129,7 +142,9 @@ public static class BoundarySearch
         BoundarySense sense = BoundarySense.Above,
         double resolution = AccuracyTarget,
         int maximumEvaluations = 60,
-        string? sourceDirectory = null)
+        string? sourceDirectory = null,
+        Action<BoundaryTry>? telling = null,
+        CancellationToken stopping = default)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(axis);
@@ -141,13 +156,21 @@ public static class BoundarySearch
 
         var warnings = new List<ValidityWarning>();
         var evaluations = 0;
+        var tried = new List<BoundaryTry>();
 
         bool Inside(double si)
         {
+            stopping.ThrowIfCancellationRequested();
+
             evaluations++;
 
-            var figure = Figure(
+            var place = Try(
                 document, axis.Parameter, si, parameter.Value.Dimension, evaluate, sourceDirectory);
+
+            tried.Add(place);
+            telling?.Invoke(place);
+
+            var figure = place.FigureOfMerit;
 
             // No figure is outside, always. A cut-off is precisely the value at
             // which the ion stops arriving, so treating its absence as an error
@@ -170,8 +193,8 @@ public static class BoundarySearch
                 Path = "/boundary",
                 Constraint =
                     $"both ends of the bracket are {(insideLow ? "inside" : "outside")} the region: "
-                    + $"{axis.Parameter} at {lo:G6} and at {hi:G6} SI both give a figure "
-                    + $"{(insideLow ? "on the same side of" : "on the same side of")} {threshold:G6}",
+                    + $"{axis.Parameter} at {lo:G6} and at {hi:G6} SI give {Said(tried[0])} and {Said(tried[1])}, "
+                    + $"on the same side of {threshold:G6}",
                 Suggestion = "a bisection needs the two ends to disagree. Run 'einzel scan' over the "
                     + "same range first to see where the figure changes, and bracket that interval. "
                     + "A stability band has two edges and needs one search for each",
@@ -277,8 +300,15 @@ public static class BoundarySearch
             met,
             probes,
             secondCrossing,
-            warnings);
+            warnings)
+        {
+            Tried = tried,
+        };
     }
+
+    private static string Said(BoundaryTry place) => place.FigureOfMerit is { } figure
+        ? figure.ToString("G6", System.Globalization.CultureInfo.InvariantCulture)
+        : "no figure";
 
     /// <summary>
     /// Walks outward from the converged bracket looking for the predicate flipping
@@ -335,7 +365,7 @@ public static class BoundarySearch
         return (probes, null);
     }
 
-    private static double? Figure(
+    private static BoundaryTry Try(
         ModelDocument document,
         string parameter,
         double si,
@@ -355,15 +385,17 @@ public static class BoundarySearch
             // A value the model refuses is outside the region, not an error. A
             // bracket that runs past a declared bound is a legitimate way to ask
             // where a design stops being buildable.
-            return validation.IsValid ? evaluate(validation.Model!) : null;
+            return validation.IsValid
+                ? new BoundaryTry(si, evaluate(validation.Model!), null)
+                : new BoundaryTry(si, null, validation.Errors[0].ToString());
         }
-        catch (EinzelException)
+        catch (EinzelException failure)
         {
-            return null;
+            return new BoundaryTry(si, null, failure.Error.ToString());
         }
-        catch (InvalidOperationException)
+        catch (InvalidOperationException failure)
         {
-            return null;
+            return new BoundaryTry(si, null, failure.Message);
         }
     }
 

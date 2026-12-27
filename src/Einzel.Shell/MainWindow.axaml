@@ -804,79 +804,168 @@
         </TabItem>
 
         <!--
-          One parameter over a range, and the curve that comes of it. What can be varied, what
-          can be read and the range the boxes start with are the command layer's; what is typed
-          is checked in ScanViewModel.
+          What the settings do to a figure: read over a range, best, crossing a value, and within
+          the tolerances of building. The first box says which, and only that one's boxes are
+          there. What can be varied, what can be read and the range the boxes start with are the
+          command layer's; what is typed is checked in ScanViewModel.
         -->
         <TabItem Header="Scan">
-          <DockPanel Margin="8,6">
-            <Grid DockPanel.Dock="Top" ColumnDefinitions="44,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,6">
-              <TextBlock Grid.Row="0" Text="Vary" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
-              <ComboBox x:Name="ScanParameterBox" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch"
-                        MinHeight="28" FontSize="12" Padding="8,2" Margin="0,2"
-                        AutomationProperties.Name="Parameter to vary">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate x:DataType="commands:ScanParameter">
-                    <TextBlock Text="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Description}" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
+          <!-- Scrolled as one: in a low window the plot would otherwise lie over the button that starts it. -->
+          <ScrollViewer x:Name="ScanScroll">
+          <StackPanel Margin="8,6,14,6">
+            <StackPanel Margin="0,0,0,6">
+              <ComboBox x:Name="ScanKind" HorizontalAlignment="Stretch" MinHeight="28" FontSize="12" Padding="8,2" Margin="0,2"
+                        AutomationProperties.Name="What to do" />
 
-              <TextBlock Grid.Row="1" Text="from" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
-              <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
-                <TextBox x:Name="ScanFrom" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
+              <Grid x:Name="ScanVaryRow" ColumnDefinitions="54,*" RowDefinitions="Auto,Auto">
+                <TextBlock Text="Vary" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                <ComboBox x:Name="ScanParameterBox" Grid.Column="1" HorizontalAlignment="Stretch"
+                          MinHeight="28" FontSize="12" Padding="8,2" Margin="0,2"
+                          AutomationProperties.Name="Parameter to vary">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="commands:ScanParameter">
+                      <TextBlock Text="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Description}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <TextBlock Grid.Row="1" Text="from" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                  <TextBox x:Name="ScanFrom" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
                          VerticalAlignment="Center" VerticalContentAlignment="Center"
                          AutomationProperties.Name="Start of the range" />
-                <TextBlock Text="to" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
-                <TextBox x:Name="ScanTo" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
+                  <TextBlock Text="to" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                  <TextBox x:Name="ScanTo" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
                          VerticalAlignment="Center" VerticalContentAlignment="Center"
                          AutomationProperties.Name="End of the range" />
-                <TextBlock x:Name="ScanUnit" FontSize="12" Foreground="#E0E0E0" VerticalAlignment="Center" />
+                  <TextBlock x:Name="ScanUnit" FontSize="12" Foreground="#E0E0E0" VerticalAlignment="Center" />
+                </StackPanel>
+              </Grid>
+
+              <StackPanel x:Name="ScanAlsoRow">
+                <ItemsControl x:Name="ScanAlso">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="presentation:AlsoVaried">
+                      <Grid ColumnDefinitions="54,*,Auto" RowDefinitions="Auto,Auto">
+                        <TextBlock Text="and" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" MinHeight="28" FontSize="12" Padding="8,2" Margin="0,2"
+                                  ItemsSource="{Binding Offered}" SelectedItem="{Binding Parameter}"
+                                  AutomationProperties.Name="Another parameter to vary">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="commands:ScanParameter">
+                              <TextBlock Text="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Description}" />
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Grid.Column="2" Content="Remove" FontSize="12" Padding="8,3" Margin="6,2,0,2" Click="OnAlsoRemoved"
+                                AutomationProperties.Name="Stop varying this parameter" />
+                        <TextBlock Grid.Row="1" Text="from" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                        <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                          <TextBox Text="{Binding From}" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
+                                   VerticalContentAlignment="Center" AutomationProperties.Name="Start of its range" />
+                          <TextBlock Text="to" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                          <TextBox Text="{Binding To}" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
+                                   VerticalContentAlignment="Center" AutomationProperties.Name="End of its range" />
+                          <TextBlock Text="{Binding Unit}" FontSize="12" Foreground="#E0E0E0" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button x:Name="ScanAddAlso" Content="+ vary another with it" FontSize="12" Padding="8,3" Margin="54,2,0,2"
+                        ToolTip.Tip="Search several settings together: the best of one often depends on another" />
               </StackPanel>
 
-              <TextBlock Grid.Row="2" Text="in" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
-              <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
-                <TextBox x:Name="ScanPoints" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
+              <Grid x:Name="ScanPointsRow" ColumnDefinitions="54,*">
+                <TextBlock Text="in" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                  <TextBox x:Name="ScanPoints" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
                          VerticalAlignment="Center" VerticalContentAlignment="Center"
                          AutomationProperties.Name="Number of points" />
-                <TextBlock Text="points" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
-                <CheckBox x:Name="ScanLog" Content="spaced by ratio" FontSize="12" Margin="8,0,0,0"
-                          ToolTip.Tip="For a range that spans powers of ten" />
+                  <TextBlock Text="points" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                  <CheckBox x:Name="ScanLog" Content="spaced by ratio" FontSize="12" Margin="8,0,0,0"
+                            ToolTip.Tip="For a range that spans powers of ten" />
+                </StackPanel>
+              </Grid>
+
+              <StackPanel x:Name="ScanTolerancesRow">
+                <TextBlock Text="How far each may be off when it is built, either way. Empty is held exactly."
+                           FontSize="11" Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,4,0,2" />
+                <ScrollViewer MaxHeight="170">
+                  <ItemsControl x:Name="ScanTolerances">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="presentation:ToleranceRow">
+                        <Grid ColumnDefinitions="*,Auto,Auto,64,34" Margin="0,1,14,1">
+                          <TextBlock Text="{Binding Parameter.Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Parameter.Description}"
+                                     FontSize="12" Foreground="#E0E0E0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" Margin="8,0" />
+                          <TextBlock Grid.Column="2" Text="&#177;" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" Margin="0,0,6,0" />
+                          <TextBox Grid.Column="3" Text="{Binding HalfWidth}" MinHeight="24" Padding="6,1" FontSize="12"
+                                   VerticalContentAlignment="Center"
+                                   AutomationProperties.Name="{Binding Parameter.Name, Converter={x:Static shell:MainWindow.ToleranceOf}}" />
+                          <TextBlock Grid.Column="4" Text="{Binding Unit}" FontSize="12" Foreground="#E0E0E0" VerticalAlignment="Center" Margin="6,0,0,0" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+                <Grid ColumnDefinitions="54,*">
+                  <TextBlock Text="Build" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                    <TextBox x:Name="ScanDraws" Width="64" MinHeight="26" Padding="6,2" FontSize="12"
+                         VerticalAlignment="Center" VerticalContentAlignment="Center"
+                         AutomationProperties.Name="Number of instruments" />
+                    <TextBlock Text="instruments" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                    <CheckBox x:Name="ScanNormal" Content="&#177; is one std. dev." FontSize="12" Margin="8,0,0,0"
+                              ToolTip.Tip="Spread like a bell curve, some beyond the tolerance. Otherwise evenly, and none beyond it" />
+                  </StackPanel>
+                </Grid>
               </StackPanel>
 
-              <TextBlock Grid.Row="3" Text="Read" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
-              <ComboBox x:Name="ScanFigure" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Stretch"
-                        MinHeight="28" FontSize="12" Padding="8,2" Margin="0,2"
-                        AutomationProperties.Name="Figure of merit to read">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate x:DataType="commands:FigureOfMeritInfo">
-                    <TextBlock Text="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Description}" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
+              <Grid ColumnDefinitions="54,*">
+                <TextBlock Text="Read" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                <ComboBox x:Name="ScanFigure" Grid.Column="1" HorizontalAlignment="Stretch"
+                          MinHeight="28" FontSize="12" Padding="8,2" Margin="0,2"
+                          AutomationProperties.Name="Figure of merit to read">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="commands:FigureOfMeritInfo">
+                      <TextBlock Text="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Description}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
 
-              <TextBlock Grid.Row="4" Text="Best is" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
-              <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
-                <ComboBox x:Name="ScanGoal" MinWidth="124" MinHeight="28" FontSize="12" Padding="8,2"
-                          AutomationProperties.Name="Which value of the figure is best" />
-                <TextBox x:Name="ScanTarget" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
+              <Grid x:Name="ScanGoalRow" ColumnDefinitions="54,*">
+                <TextBlock Text="Best is" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                  <ComboBox x:Name="ScanGoal" MinWidth="124" MinHeight="28" FontSize="12" Padding="8,2"
+                            AutomationProperties.Name="Which value of the figure is best" />
+                  <TextBox x:Name="ScanTarget" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
                          VerticalAlignment="Center" VerticalContentAlignment="Center"
                          AutomationProperties.Name="The value to come near to" />
-                <TextBlock x:Name="ScanTargetUnit" FontSize="12" Foreground="#E0E0E0" VerticalAlignment="Center" />
-              </StackPanel>
-            </Grid>
+                  <TextBlock x:Name="ScanTargetUnit" FontSize="12" Foreground="#E0E0E0" VerticalAlignment="Center" />
+                </StackPanel>
+              </Grid>
 
-            <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal">
-              <Button x:Name="ScanRun" Content="Scan" Margin="0,0,8,6" FontSize="12"
-                      ToolTip.Tip="Read the figure at evenly spaced points (einzel scan)" />
-              <Button x:Name="ScanSearch" Content="Find best" Margin="0,0,8,6" FontSize="12"
-                      ToolTip.Tip="Look over the range and close in on the best value (einzel optimize)" />
+              <Grid x:Name="ScanThresholdRow" ColumnDefinitions="54,*">
+                <TextBlock Text="crosses" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,2">
+                  <TextBox x:Name="ScanThreshold" Width="84" MinHeight="26" Padding="6,2" FontSize="12"
+                         VerticalAlignment="Center" VerticalContentAlignment="Center"
+                         AutomationProperties.Name="The value to cross" />
+                  <TextBlock x:Name="ScanThresholdUnit" FontSize="12" Foreground="#E0E0E0" VerticalAlignment="Center" />
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+
+            <WrapPanel Orientation="Horizontal">
+              <Button x:Name="ScanRun" Content="Start" Margin="0,0,8,6" FontSize="12" />
               <Button x:Name="ScanUse" Margin="0,0,8,6" FontSize="12" IsVisible="False"
-                      ToolTip.Tip="Put the best value in the model, as if you had typed it" />
+                      ToolTip.Tip="Put the best values in the model, as if you had typed them" />
               <Button x:Name="ScanSave" Content="Save figure..." Margin="0,0,8,6" FontSize="12" IsEnabled="False"
                       ToolTip.Tip="einzel render plot - as SVG or PDF" />
               <ComboBox x:Name="ScanStored" Margin="0,0,0,6" MinWidth="150" MaxWidth="230" MinHeight="28" FontSize="12" Padding="8,2"
-                        PlaceholderText="Stored scans" IsVisible="False" AutomationProperties.Name="Stored scans of this model">
+                        PlaceholderText="Stored ones" IsVisible="False" AutomationProperties.Name="What this model has stored of these">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="presentation:StoredScan">
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
@@ -885,12 +974,12 @@
               </ComboBox>
             </WrapPanel>
 
-            <SelectableTextBlock DockPanel.Dock="Top" x:Name="ScanStatus" FontSize="11"
+            <SelectableTextBlock x:Name="ScanStatus" FontSize="11"
                                  Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
 
-            <shell:PlotView x:Name="ScanPlot" DockPanel.Dock="Top" Height="280" IsVisible="False" Margin="0,0,0,6" />
+            <shell:PlotView x:Name="ScanPlot" Height="280" IsVisible="False" Margin="0,0,0,6" />
 
-            <ScrollViewer>
+            <ScrollViewer MaxHeight="260">
               <ItemsControl x:Name="ScanRows">
                 <!-- A scan may have thousands of points; only the rows in sight are laid out. -->
                 <ItemsControl.ItemsPanel>
@@ -906,7 +995,8 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </ScrollViewer>
-          </DockPanel>
+          </StackPanel>
+          </ScrollViewer>
         </TabItem>
 
         <!--

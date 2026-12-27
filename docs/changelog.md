@@ -10798,3 +10798,14 @@ Two findings from Stage 1 that bear on the spec:
   the warning wrote over it, so whoever closed the window within a moment of typing was refused and not told why.
 
   Fifteen faults put back. Two were not caught: one showed that two lines did nothing, and they are gone, and the other has a test now.
+
+- **All four studies run from the window and from one command line.** The Scan tab scanned and found one best value; a tolerance sweep, a search for an edge and a search over several settings needed a study file somebody wrote.
+  `einzel sweep <model> --tolerance name=x`, `einzel boundary <model> ... --threshold v` and `einzel optimize ... --also name=a:b` write the study and run it, as `scan` does, and the tab has a mode for each. Every result now holds what was
+  tried (`tried`, `drawn`), so each can be drawn.
+
+  **A boundary's threshold was compared in SI and printed in the figure's unit.** 20 for a flight time was twenty seconds, printed as "crosses 20 us". Every search here had been of a transmission, whose unit is one, so nothing could show it. Found by giving
+  the search a second figure, which is the general check: a quantity with a unit is untested until something is asked of one whose unit is not one.
+
+  **Sixty tries do not settle two settings.** The usual budget was measured on one. Two take about 80 and three about 115, on a mirror and on a lens, so there are 60 for each.
+
+  **The plot lay over the button that starts it** once a mode needed more boxes, in a window 700 pixels high: a DockPanel gives the last things what is left and draws them anyway. The tab scrolls as one.

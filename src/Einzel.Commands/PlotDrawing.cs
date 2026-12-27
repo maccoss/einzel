@@ -113,7 +113,8 @@ public sealed class PlotDrawing
         top = Legend(top, size) + (0.25 * size);
 
         var (xLow, xHigh) = Range(
-            plot.Series.SelectMany(s => s.X).Concat(plot.Gaps.Select(g => g.X)).Concat(plot.X.Reaches),
+            plot.Series.SelectMany(s => s.X).Concat(plot.Gaps.Select(g => g.X)).Concat(plot.X.Reaches)
+                .Concat(plot.Upright is { } mark ? [mark.Value] : []),
             plot.X.Logarithmic,
             plot.Series.Any(s => s.Mark == PlotMark.Bars) ? 0.0 : 0.03);
 
@@ -165,6 +166,12 @@ public sealed class PlotDrawing
         {
             var at = _y.At(reference.Value);
             _shapes.Add(new PlotShape([(Left, at), (Right, at)], Soft, 0.1 * size, Dashed: true, Layer: "reference"));
+        }
+
+        if (plot.Upright is { } upright)
+        {
+            var at = _x.At(upright.Value);
+            _shapes.Add(new PlotShape([(at, Top), (at, Bottom)], Ink, 0.12 * size, Layer: "reference"));
         }
 
         for (var s = 0; s < plot.Series.Count; s++)
@@ -362,6 +369,11 @@ public sealed class PlotDrawing
         if (_plot.Reference is { } reference)
         {
             entries.Add((reference.Name, Soft, true, false));
+        }
+
+        if (_plot.Upright is { } upright)
+        {
+            entries.Add((upright.Name, Ink, false, false));
         }
 
         if (_plot.Gaps.Count > 0)

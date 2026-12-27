@@ -724,7 +724,61 @@ public sealed class ShellSession
             path, request, PlotCommand.ProjectOf(path), dryRun: false, reached, stopping));
     }
 
-    /// <summary>Looks for the best value of one parameter, without holding the caller's thread.</summary>
+    /// <summary>Finds where a figure crosses a value, without holding the caller's thread.</summary>
+    /// <param name="request">What to vary, over what, and which value of what.</param>
+    /// <param name="reached">Told each time a place has been tried, on a background thread.</param>
+    /// <param name="stopping">Watched between places for a request to give up.</param>
+    /// <returns>The search.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public Task<BoundaryOutcome> EdgeAsync(
+        BoundaryRequest request, Action<BoundaryProgress>? reached = null, CancellationToken stopping = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        Journal.Reconcile();
+
+        Record(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"einzel boundary {Quoted(Journal.ModelPath)} --parameter {Quoted(request.Parameter)} --from {request.From:R} --to {request.To:R} --figure {request.FigureOfMerit} --threshold {request.Threshold:R} --inside {request.Inside}")
+                + (request.Ions is { } ions ? string.Create(CultureInfo.InvariantCulture, $" --ions {ions}") : string.Empty),
+            entry: null);
+
+        var path = Journal.ModelPath;
+
+        return Task.Run(() => StudyCommand.Boundary(
+            path, request, PlotCommand.ProjectOf(path), dryRun: false, reached, stopping));
+    }
+
+    /// <summary>Builds instruments within tolerances, without holding the caller's thread.</summary>
+    /// <param name="request">What each parameter may be off by, and what to read.</param>
+    /// <param name="reached">Told each time an instrument has been flown, on a background thread.</param>
+    /// <param name="stopping">Watched between instruments for a request to give up.</param>
+    /// <returns>The sweep.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public Task<SweepOutcome> TolerancesAsync(
+        SweepRequest request, Action<SweepProgress>? reached = null, CancellationToken stopping = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        Journal.Reconcile();
+
+        Record(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"einzel sweep {Quoted(Journal.ModelPath)} --figure {request.FigureOfMerit} --draws {request.Draws} --seed {request.Seed}")
+                + string.Concat(request.Tolerances.Select(t => string.Create(CultureInfo.InvariantCulture, $" --tolerance {t.Parameter}={t.HalfWidth:R}")))
+                + (request.Normal ? " --normal" : string.Empty)
+                + (request.Ions is { } ions ? string.Create(CultureInfo.InvariantCulture, $" --ions {ions}") : string.Empty),
+            entry: null);
+
+        var path = Journal.ModelPath;
+
+        return Task.Run(() => StudyCommand.Sweep(
+            path, request, PlotCommand.ProjectOf(path), dryRun: false, reached, stopping));
+    }
+
+    /// <summary>Looks for the best value of one parameter or several, without holding the caller's thread.</summary>
     /// <param name="request">What to vary, over what, and what to make best.</param>
     /// <param name="reached">Told each time a place has been tried, on a background thread.</param>
     /// <param name="stopping">Watched between places for a request to give up.</param>
@@ -741,6 +795,7 @@ public sealed class ShellSession
             string.Create(
                 CultureInfo.InvariantCulture,
                 $"einzel optimize {Quoted(Journal.ModelPath)} --parameter {Quoted(request.Parameter)} --from {request.From:R} --to {request.To:R} --figure {request.FigureOfMerit} --look {request.Look} --tries {request.Tries}")
+                + string.Concat(request.Also.Select(a => string.Create(CultureInfo.InvariantCulture, $" --also {a.Parameter}={a.From:R}:{a.To:R}")))
                 + (request.Sense is { } sense ? $" --sense {sense}" : string.Empty)
                 + (request.Target is { } target ? string.Create(CultureInfo.InvariantCulture, $" --target {target:R}") : string.Empty)
                 + (request.Ions is { } ions ? string.Create(CultureInfo.InvariantCulture, $" --ions {ions}") : string.Empty),

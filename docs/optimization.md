@@ -159,6 +159,23 @@ einzel optimize models/lens.json --parameter centerPotential --from 300 --to 800
   the model does where it stands is no answer, and where every place is alike there is none (`optimizer.no-difference`).
 - **Every place tried is in the result** (`tried`), and `einzel render plot` draws them as a curve with the best marked.
 
+**Several settings at once** need no study file either: `--also gap=4:8` varies the gap over that range together with the
+first, and may be given again. The best value of one setting often depends on another. Each adds 60 to the most
+tries there are (on a mirror and a lens, two settings settled in about 80 and three in about 115). Two settings
+make no one curve, so the plot is what each try gave and the best so far, which goes level once more tries are worth nothing.
+
+### Tolerances, from one line
+
+```powershell
+einzel sweep models/lens.json --tolerance centerPotential=5 --tolerance boreRadius=0.05 --figure axisCrossing
+```
+
+A tolerance is the most a parameter is off by, either way, in its own unit, and one that is not named is held exactly. The
+study written draws 200 instruments and flies each parameter alone at both ends of its tolerance, so the answer is both how
+the figure spreads and which tolerance is worth tightening. Every draw is in the result (`drawn`, what each parameter was and
+what came of it), and `einzel render plot` counts them into a histogram, with the instrument built exactly marked. Where the
+spread is under 2 percent of the figure it is drawn as the change from that instrument.
+
 ## Choosing an algorithm
 
 **Nelder–Mead** for a handful of variables. Cheap per iteration, no derivatives,
@@ -325,8 +342,8 @@ refused instead**, as is a file that is no study at all. It also starts fewer po
 the estimate says that many would not fit in this machine's memory, which a study file does not
 do: what somebody wrote down is theirs.
 
-The window's **Scan** tab makes the same scan ([The shell](shell.md)), and `einzel render plot`
-draws either ([Rendering](rendering.md)).
+The window's **Scan** tab makes the same scan, and the other three studies ([The shell](shell.md)), and `einzel render plot`
+draws any of them ([Rendering](rendering.md)).
 
 `spacing` may be `logarithmic`, which is what a range spanning decades needs: a
 pressure scan from 1e-4 to 10 mbar taken linearly puts every point but one above a
@@ -406,6 +423,16 @@ bracket — **eleven evaluations against five hundred and one**, measured.
 ```
 einzel boundary studies/low-mass-cutoff.json
 ```
+
+The same search with no file to write first:
+
+```powershell
+einzel boundary models/lens.json --parameter centerPotential --from 300 --to 600 --figure axisCrossing --threshold 150
+```
+
+**The threshold is in the figure's own unit**, as a target is: 20 for a flight time is 20 us. Before 2026-12-27 it was compared in SI while
+being printed in the figure's unit, so a threshold of 20 us was 20 seconds and no search for one could succeed. A
+transmission has no unit, and every search made here had been of one. Every value tried is in the result (`tried`).
 
 ## Four decisions
 

@@ -3942,10 +3942,11 @@ the run written on the plot. Nothing here drew a peak before: the figures in the
 from scripts. A one-parameter scan can be described in the window or on one command line.
 **A search for the best value of one setting is in the window and on one command line, 2026-12-23** (`OptimizerLookTests`,
 `DescribedSearchTests`, `ScanPanelTests`): it looks over the range before closing in, and may aim for a value.
-**Still open**: a scan or a search of two parameters, and tolerance sweeps and boundary searches
-from the window; drawing those studies' answers (`einzel report` still shows a study as a stub);
-and changing which electrodes a model has from the window, which is the next thing a person there
-cannot do.
+**All four studies are in the window and on one command line, 2026-12-27** (`DescribedStudiesTests`, `ScanPanelTests`,
+`PlotTests`): a search over several settings, a search for an edge and a tolerance sweep joined them, each drawn. A
+boundary search's threshold is read in the figure's own unit; it had been compared in SI.
+**Still open**: a scan of two parameters; `einzel report` still shows a study as a stub;
+and scanning a value the model does not declare as a parameter, such as the m/z.
 
 **R5. Interactive speed.** Every edit re-validates, re-solves, re-extracts and re-flies, where
 basis superposition makes a voltage change a re-weighting. When this was written the smoother and the

@@ -72,16 +72,16 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         scan.Target = "129.115873";
 
         var seen = new List<string>();
-        scan.Changed += (_, _) => seen.Add($"{scan.Status} | {scan.Best}");
+        scan.Changed += (_, _) => seen.Add($"{scan.Status} | {string.Join(',', scan.Best)}");
 
         Assert.True(await scan.SearchAsync(OneAtATime()), scan.Status);
         output.WriteLine(scan.Status);
 
         // 500 V is where it is, by the tutorial's own run of the lens.
         Assert.Contains(seen, s => s.Contains("of 60 tries at most, about", StringComparison.Ordinal) && s.EndsWith("| ", StringComparison.Ordinal));
-        Assert.Equal("centerPotential", scan.Best!.Parameter);
-        Assert.Equal(500.0, scan.Best.Value, 0.2);
-        Assert.Equal(scan.Best.Value.ToString("G6", System.Globalization.CultureInfo.InvariantCulture) + " V", scan.Best.Text);
+        Assert.Equal("centerPotential", scan.Best[0].Parameter);
+        Assert.Equal(500.0, scan.Best[0].Value, 0.2);
+        Assert.Equal(scan.Best[0].Value.ToString("G6", System.Globalization.CultureInfo.InvariantCulture) + " V", scan.Best[0].Text);
         Assert.StartsWith("best: centerPotential 5", scan.Status.Replace("499", "5", StringComparison.Ordinal), StringComparison.Ordinal);
         Assert.Equal(129.115873, scan.Plot!.Reference!.Value);
         Assert.Equal(scan.Plot.Series[0].X.Order(), scan.Plot.Series[0].X);
@@ -107,12 +107,12 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         output.WriteLine(scan.Status);
         Assert.Contains(WarningWords.Of("optimizer.target-not-reached")!.Text, scan.Status, StringComparison.Ordinal);
         Assert.Contains(WarningWords.Of("optimizer.optimum-at-bound")!.Text, scan.Status, StringComparison.Ordinal);
-        Assert.Equal(600.0, scan.Best!.Value, 1e-3);
+        Assert.Equal(600.0, scan.Best[0].Value, 1e-3);
 
         // Put in the model, it is an edit like one typed.
         var tree = new ModelTreeViewModel(session);
-        Assert.True(tree.Set(scan.Best.Parameter, scan.Best.Value));
-        Assert.Equal(scan.Best.Value, tree.Parameters.Single(p => p.Name == "centerPotential").Shown is { } shown ? double.Parse(shown, System.Globalization.CultureInfo.InvariantCulture) : 0.0);
+        Assert.True(tree.Use(scan.Best));
+        Assert.Equal(scan.Best[0].Value, tree.Parameters.Single(p => p.Name == "centerPotential").Shown is { } shown ? double.Parse(shown, System.Globalization.CultureInfo.InvariantCulture) : 0.0);
     }
 
     /// <summary>
@@ -138,8 +138,8 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         scan.Show(Assert.Single(scan.Stored));
 
         Assert.StartsWith("best: centerPotential 0.", scan.Status, StringComparison.Ordinal);
-        Assert.Equal(500.0, scan.Best!.Value, 1.0);
-        Assert.EndsWith(" V", scan.Best.Text, StringComparison.Ordinal);
+        Assert.Equal(500.0, scan.Best[0].Value, 1.0);
+        Assert.EndsWith(" V", scan.Best[0].Text, StringComparison.Ordinal);
 
         Run("transmission", string.Empty, 0.1, 0.2);
         Assert.Equal(0, Einzel.Cli.Program.Main(["optimize", study]));
@@ -149,7 +149,7 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
 
         Assert.StartsWith("no best centerPotential: transmission is 1 at every value tried", scan.Status, StringComparison.Ordinal);
         Assert.Contains(WarningWords.Of("optimizer.no-difference")!.Text, scan.Status, StringComparison.Ordinal);
-        Assert.Null(scan.Best);
+        Assert.Empty(scan.Best);
     }
 
     /// <summary>Another figure offers its own goal, a scan has no best value, and a stopped search stores nothing.</summary>
@@ -178,7 +178,7 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
 
         Assert.False(await scan.SearchAsync(OneAtATime(), stop.Token));
         Assert.True(scan.Stopped);
-        Assert.Null(scan.Best);
+        Assert.Empty(scan.Best);
         Assert.Empty(session.StoredScans());
     }
 
@@ -420,5 +420,222 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         output.WriteLine(line);
         Assert.Equal(0, Einzel.Cli.Program.Main([.. line.Split(' ').Skip(1)]));
         Assert.Equal(figure, File.ReadAllText(saved));
+    }
+
+    // The words of a journaled line as a command line, quotes and all.
+    private static int Again(string line) => Einzel.Cli.Program.Main(
+        [.. System.Text.RegularExpressions.Regex.Matches(line["einzel ".Length..], "'[^']*'|\"[^\"]*\"|\\S+").Select(m => m.Value.Trim('\'', '"'))]);
+
+    /// <summary>
+    /// Two settings searched together are found, drawn try by try and used as one edit; the line journaled finds them
+    /// again, and a setting varied twice is said before anything is run.
+    /// </summary>
+    [Fact]
+    public async Task SeveralSettingsAreSearchedTogether()
+    {
+        var session = Open("--from-template", "einzel-lens");
+        var scan = Focus(session, "400", "600");
+        (scan.Kind, scan.Target) = (StudyKind.Best, "150");
+
+        Assert.True(scan.AddAlso());
+        var row = Assert.Single(scan.Also);
+        Assert.NotEqual("centerPotential", row.Parameter!.Name);
+
+        row.Parameter = scan.Parameters.Single(p => p.Name == "centerPotential");
+        Assert.False(scan.Described());
+        Assert.Contains("center potential is to be varied twice", scan.Status, StringComparison.Ordinal);
+
+        row.Parameter = scan.Parameters.Single(p => p.Name == "gap");
+        Assert.Equal(("3", "9", "mm"), (row.From, row.To, row.Unit));
+        row.To = "wide";
+        Assert.False(scan.Described());
+        Assert.Contains("the range of gap", scan.Status, StringComparison.Ordinal);
+        (row.From, row.To) = ("4", "8");
+
+        // An edit elsewhere leaves the row and what was typed in it.
+        scan.Refresh();
+        Assert.Equal(("gap", "4", "8"), (scan.Also[0].Parameter!.Name, scan.Also[0].From, scan.Also[0].To));
+
+        Assert.True(await scan.DoAsync(OneAtATime()), scan.Status);
+        output.WriteLine(scan.Status);
+
+        Assert.Equal(["centerPotential", "gap"], scan.Best.Select(b => b.Parameter));
+        Assert.StartsWith("best: centerPotential ", scan.Status, StringComparison.Ordinal);
+        Assert.Equal(scan.Plot!.Series[0].X.Count, scan.Rows.Count);
+
+        // The line only ever goes toward what was asked for.
+        var far = scan.Plot.Series[1].Y.Select(y => Math.Abs(y!.Value - 150.0)).ToList();
+        Assert.Equal(far.OrderDescending(), far);
+        Assert.Equal(far.Min(), scan.Plot.Series[0].Y.Min(y => Math.Abs(y!.Value - 150.0)));
+
+        var line = session.Actions[^1].Command;
+        Assert.Contains(" --also gap=4:8", line, StringComparison.Ordinal);
+        var stored = Assert.Single(session.StoredScans());
+        var before = File.ReadAllText(stored);
+        Assert.Equal(0, Again(line));
+        Assert.Equal(before, File.ReadAllText(stored));
+
+        // One edit, so one undo takes both back.
+        var tree = new ModelTreeViewModel(session);
+        var text = File.ReadAllText(session.Journal.ModelPath);
+        Assert.True(tree.Use(scan.Best));
+        Assert.All(scan.Best, b => Assert.Contains($"{b.Value:R}", File.ReadAllText(session.Journal.ModelPath), StringComparison.Ordinal));
+        Assert.True(tree.Undo());
+        Assert.Equal(text, File.ReadAllText(session.Journal.ModelPath));
+    }
+
+    /// <summary>Where a figure crosses a value is found from the boxes, and the line journaled finds it again.</summary>
+    [Fact]
+    public async Task AnEdgeIsFoundFromTheBoxes()
+    {
+        var session = Open("--from-template", "einzel-lens");
+        var scan = Focus(session, "300", "600");
+        scan.Kind = StudyKind.Edge;
+
+        Assert.False(scan.Described());
+        Assert.Contains("the value for axis crossing to cross is a number of mm", scan.Status, StringComparison.Ordinal);
+
+        scan.Threshold = "150";
+        var seen = new List<string>();
+        scan.Changed += (_, _) => seen.Add(scan.Status);
+
+        Assert.True(await scan.DoAsync(OneAtATime()), scan.Status);
+        output.WriteLine(scan.Status);
+
+        Assert.Contains(seen, s => s.Contains("tries at most, about", StringComparison.Ordinal));
+        Assert.StartsWith("edge: centerPotential 45", scan.Status, StringComparison.Ordinal);
+        Assert.Equal(150.0, scan.Plot!.Reference!.Value);
+        Assert.InRange(scan.Plot.Upright!.Value, 455.0, 460.0);
+        Assert.Empty(scan.Best);
+
+        var line = session.Actions[^1].Command;
+        Assert.StartsWith("einzel boundary ", line, StringComparison.Ordinal);
+        var stored = Assert.Single(session.StoredScans());
+        var before = File.ReadAllText(stored);
+        Assert.Equal(0, Again(line));
+        Assert.Equal(before, File.ReadAllText(stored));
+
+        // A value it does not cross is said with what each end gave, in the units on the screen.
+        scan.Threshold = "1000";
+        Assert.False(await scan.DoAsync(OneAtATime()));
+        output.WriteLine(scan.Status);
+        Assert.Contains("does not cross 1000 mm", scan.Status, StringComparison.Ordinal);
+        Assert.Contains("335.", scan.Status, StringComparison.Ordinal);
+    }
+
+    /// <summary>The inside of an edge is the side a figure is good on, so that where it stops existing is the other.</summary>
+    [Theory]
+    [InlineData("transmission", "above")]
+    [InlineData("flightTime", "above")]
+    [InlineData("arrivalSpread", "below")]
+    public void TheInsideIsTheGoodSide(string figure, string inside)
+    {
+        var scan = Focus(Open("--from-template", "einzel-lens"));
+        scan.Figure = scan.Figures.Single(f => f.Name == figure);
+        scan.Threshold = "0.5";
+
+        Assert.Equal(inside, scan.EdgeRequest()!.Inside);
+    }
+
+    /// <summary>
+    /// Only what has a tolerance is varied, the spread fills in, what each does alone is listed, and the line journaled
+    /// builds the same instruments.
+    /// </summary>
+    [Fact]
+    public async Task TolerancesAreCheckedFromTheBoxes()
+    {
+        var session = Open("--from-template", "einzel-lens");
+        var scan = Focus(session);
+        (scan.Kind, scan.Draws) = (StudyKind.Tolerances, "20");
+
+        Assert.Equal(scan.Parameters.Select(p => p.Name), scan.Tolerances.Select(t => t.Parameter.Name));
+        Assert.False(scan.Described());
+        Assert.Contains("no parameter has a tolerance yet", scan.Status, StringComparison.Ordinal);
+
+        ToleranceRow Row(string name) => scan.Tolerances.Single(t => t.Parameter.Name == name);
+
+        Row("boreRadius").HalfWidth = "0,05";
+        Assert.False(scan.Described());
+        Assert.Contains("the tolerance of bore radius is a number of mm", scan.Status, StringComparison.Ordinal);
+
+        Row("boreRadius").HalfWidth = "0.05";
+        Row("centerPotential").HalfWidth = "5";
+        Row("gap").HalfWidth = "0";
+        scan.Refresh();
+        Assert.Equal("0.05", Row("boreRadius").HalfWidth);
+        Assert.Equal(["boreRadius", "centerPotential"], scan.ToleranceRequest()!.Tolerances.Select(t => t.Parameter).Order());
+
+        scan.Draws = "1";
+        Assert.False(scan.Described());
+        scan.Draws = "20";
+
+        var seen = new List<string>();
+        scan.Changed += (_, _) => seen.Add(scan.Status);
+        Assert.True(await scan.DoAsync(OneAtATime()), scan.Status);
+        output.WriteLine(scan.Status);
+        scan.Rows.ToList().ForEach(output.WriteLine);
+
+        // Four more than were asked for: each tolerance alone, at both of its ends.
+        Assert.Contains(seen, s => s.Contains("of 24 instruments", StringComparison.Ordinal));
+        Assert.StartsWith("built exactly, axisCrossing is 129.116 mm", scan.Status, StringComparison.Ordinal);
+        Assert.Equal(20.0, scan.Plot!.Series[0].Y.Sum());
+        Assert.Equal(2, scan.Rows.Count);
+        Assert.StartsWith("centerPotential alone", scan.Rows[0], StringComparison.Ordinal);
+
+        var line = session.Actions[^1].Command;
+        Assert.Contains(" --tolerance centerPotential=5", line, StringComparison.Ordinal);
+        var stored = Assert.Single(session.StoredScans());
+        var before = File.ReadAllText(stored);
+        Assert.Equal(0, Again(line));
+        Assert.Equal(before, File.ReadAllText(stored));
+
+        // The other spread is another set of instruments.
+        scan.Normal = true;
+        Assert.True(await scan.DoAsync(OneAtATime()), scan.Status);
+        Assert.EndsWith(" --normal", session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.NotEqual(before, File.ReadAllText(stored));
+    }
+
+    /// <summary>A sweep whose instruments all lose the ion ends in a sentence, and not in a fault of the window.</summary>
+    [Fact]
+    public async Task ASweepWithNothingToReadSaysSo()
+    {
+        var session = Open("--from-template", "einzel-lens");
+        Assert.True(new ModelTreeViewModel(session).Set("launchRadius", 0.0));
+
+        var scan = Focus(session);
+        (scan.Kind, scan.Draws) = (StudyKind.Tolerances, "5");
+        scan.Tolerances.Single(t => t.Parameter.Name == "centerPotential").HalfWidth = "5";
+
+        // On the axis from the start, an ion never comes to cross it.
+        Assert.False(await scan.DoAsync(OneAtATime()) && scan.Plot is not null);
+        output.WriteLine(scan.Status);
+        Assert.Null(scan.Plot);
+        Assert.NotEmpty(scan.Status);
+    }
+
+    /// <summary>A sweep that is stopped stores nothing.</summary>
+    [Fact]
+    public async Task AStoppedSweepStoresNothing()
+    {
+        var session = Open("--from-template", "einzel-lens");
+        var scan = Focus(session);
+        (scan.Kind, scan.Draws) = (StudyKind.Tolerances, "5000");
+        scan.Tolerances.Single(t => t.Parameter.Name == "centerPotential").HalfWidth = "5";
+
+        using var stop = new CancellationTokenSource();
+        scan.Changed += (_, _) =>
+        {
+            if (scan.Plot is not null)
+            {
+                stop.Cancel();
+            }
+        };
+
+        Assert.False(await scan.DoAsync(OneAtATime(), stop.Token));
+        output.WriteLine(scan.Status);
+        Assert.True(scan.Stopped);
+        Assert.Empty(session.StoredScans());
+        Assert.DoesNotContain(Directory.GetFiles(Path.Combine(_root, "studies")), f => f.Contains("tolerances", StringComparison.Ordinal));
     }
 }

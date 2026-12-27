@@ -61,6 +61,10 @@ public sealed record SweepOutcome
     /// </remarks>
     public required IReadOnlyList<SweepSensitivity> Sensitivity { get; init; }
 
+    /// <summary>Every instrument drawn, in order: where its parameters were, in the study's units, and what it gave.</summary>
+    /// <remarks>Empty in a result an earlier build stored, which kept their number and not them.</remarks>
+    public IReadOnlyList<SearchRow> Drawn { get; init; } = [];
+
     /// <summary>
     /// What the draws earned, distinct by code and counted.
     /// </summary>
@@ -230,6 +234,16 @@ public sealed record BoundaryOutcome
     /// <summary><c>above</c> or <c>below</c>.</summary>
     public required string Inside { get; init; }
 
+    /// <summary>One end of the range searched, in <see cref="Unit"/>, or null in a result an earlier build stored.</summary>
+    public double? From { get; init; }
+
+    /// <summary>The other end.</summary>
+    public double? To { get; init; }
+
+    /// <summary>Every place tried, in the order they were.</summary>
+    /// <remarks>Empty in a result an earlier build stored.</remarks>
+    public IReadOnlyList<ScanRow> Tried { get; init; } = [];
+
     /// <summary>
     /// The boundary, as a GRD-1 envelope whose interval is the final bracket.
     /// </summary>
@@ -295,11 +309,20 @@ public sealed record OptimizeRequest(
     int Tries = OptimizeRequest.UsualTries,
     int? Ions = null)
 {
+    /// <summary>What to vary together with <see cref="Parameter"/>, each over a range of its own.</summary>
+    public IReadOnlyList<SearchedParameter> Also { get; init; } = [];
+
     /// <summary>How many places are looked at unless another number is asked for.</summary>
     public const int UsualLook = 15;
 
     /// <summary>How many times the model is run at most unless another number is asked for.</summary>
     public const int UsualTries = 60;
+
+    /// <summary>How many tries a search over several settings together usually has.</summary>
+    /// <param name="settings">How many settings.</param>
+    /// <returns>The tries.</returns>
+    /// <remarks>Measured on a mirror and a lens: two settings settle in about 80 tries and three in about 115.</remarks>
+    public static int UsualTriesFor(int settings) => UsualTries * Math.Max(1, settings);
 }
 
 /// <summary>What a search varied one parameter over.</summary>
@@ -395,7 +418,7 @@ public sealed record OptimizeOutcome
 /// to be read is a sweep nobody reads twice.
 /// </para>
 /// </remarks>
-public static class StudyCommand
+public static partial class StudyCommand
 {
     /// <summary>
     /// Describes a figure of merit, whether the engine computes it or an extension
@@ -624,34 +647,70 @@ public static class StudyCommand
     /// <exception cref="ArgumentNullException"><paramref name="project"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="studyPath"/> is null or blank.</exception>
     /// <exception cref="EinzelException">The study or the model does not validate.</exception>
-    public static SweepOutcome Sweep(string studyPath, ProjectLayout project, bool dryRun = false)
+    /// <param name="progress">Told each time an instrument has been flown, on whichever thread did it, or null.</param>
+    /// <param name="stopping">Watched for a request to give up, between instruments. A stopped sweep stores nothing.</param>
+    /// <exception cref="OperationCanceledException"><paramref name="stopping"/> was canceled.</exception>
+    public static SweepOutcome Sweep(
+        string studyPath, ProjectLayout project, bool dryRun = false, Action<SweepProgress>? progress = null, CancellationToken stopping = default)
     {
-        using var computed = ComputeLedger.Open();
-
         ArgumentNullException.ThrowIfNull(project);
 
         var (study, modelPath, absolute) = Load(studyPath);
+
+        return Sweep(study, modelPath, absolute, project, dryRun, progress, writeStudy: null, stopping);
+    }
+
+    /// <summary>Runs a sweep whose study is in hand: read from its file, or not yet written to one.</summary>
+    private static SweepOutcome Sweep(
+        StudyDocument study,
+        string modelPath,
+        string absolute,
+        ProjectLayout project,
+        bool dryRun,
+        Action<SweepProgress>? progress,
+        Action? writeStudy,
+        CancellationToken stopping)
+    {
+        using var computed = ComputeLedger.Open();
+
         var figure = Figure(Required(study.FigureOfMerit));
         var channels = StudyBinding.Channels(study);
         var modelText = File.ReadAllText(modelPath);
         var document = ModelJson.Parse(modelText);
 
+        var planned = new SweepOutcome
+        {
+            StudyPath = absolute,
+            ModelPath = modelPath,
+            FigureOfMerit = figure,
+            Nominal = double.NaN,
+            Succeeded = 0,
+            Draws = study.Draws,
+            Sensitivity = [],
+            Artifacts = [],
+        };
+
         if (dryRun)
         {
-            return new SweepOutcome
-            {
-                StudyPath = absolute,
-                ModelPath = modelPath,
-                FigureOfMerit = figure,
-                Nominal = double.NaN,
-                Succeeded = 0,
-                Draws = study.Draws,
-                Sensitivity = [],
-                Artifacts = [],
-            };
+            return planned;
         }
 
-        var inputHashes = RunInputs.Capture(document, modelPath, project.Root, absolute);
+        // One conversion from SI into the figure's unit, applied to everything the
+        // sweep reports, so nothing leaves here as a bare number under a label it
+        // does not match.
+        var scale = 1.0 / Core.Units.Quantity.From(1.0, figure.Unit).SiValue;
+        var units = study.Channels!.ToDictionary(
+            c => c.Parameter!, c => 1.0 / Core.Units.Quantity.From(1.0, c.Unit!).SiValue, StringComparer.Ordinal);
+
+        SearchRow Row(SweepDraw d) => new(
+            d.Parameters.ToDictionary(p => p.Key, p => p.Value.SiValue * units[p.Key], StringComparer.Ordinal), d.FigureOfMerit * scale, d.Failure);
+
+        var sofar = new List<SearchRow>();
+        var flown = 0;
+        var said = new System.Diagnostics.Stopwatch();
+        var all = study.Draws + (study.OneAtATime ? 2 * channels.Count : 0);
+
+        var inputHashes = RunInputs.Capture(document, modelPath, project.Root, writeStudy is null ? absolute : null);
         var ledger = new WarningLedger();
 
         var evaluate = Evaluate(
@@ -666,18 +725,37 @@ public static class StudyCommand
             study.OneAtATime,
             figure.Dimension,
             Path.GetDirectoryName(modelPath),
-            study.MaxParallelism);
+            study.MaxParallelism,
+            progress is null
+                ? null
+                : draw =>
+                {
+                    flown++;
 
-        // One conversion from SI into the figure's unit, applied to everything the
-        // sweep reports, so nothing leaves here as a bare number under a label it
-        // does not match.
-        var scale = 1.0 / Core.Units.Quantity.From(1.0, figure.Unit).SiValue;
+                    // An attribution's are not draws, and count toward how much is left alone.
+                    if (draw.Index >= 0)
+                    {
+                        sofar.Add(Row(draw));
+                    }
 
-        var outcome = new SweepOutcome
+                    // No oftener than anybody can see: each report carries every draw so far.
+                    if (flown > 1 && flown < all && said.ElapsedMilliseconds < 50)
+                    {
+                        return;
+                    }
+
+                    said.Restart();
+                    progress(new SweepProgress(flown, all, planned with
+                    {
+                        Drawn = [.. sofar],
+                        Succeeded = sofar.Count(r => r.FigureOfMerit is not null),
+                        Draws = sofar.Count,
+                    }));
+                },
+            stopping);
+
+        var outcome = planned with
         {
-            StudyPath = absolute,
-            ModelPath = modelPath,
-            FigureOfMerit = figure,
             Nominal = result.Nominal * scale,
             Succeeded = result.Succeeded,
             Draws = result.Draws.Count,
@@ -686,9 +764,15 @@ public static class StudyCommand
                 : null,
             Sensitivity = [.. result.Sensitivity.Select(c => new SweepSensitivity(
                 c.Parameter, c.Low * scale, c.High * scale, c.Swing * scale))],
+            Drawn = [.. result.Draws.Select(Row)],
             Warnings = ledger.Collected,
-            Artifacts = [],
         };
+
+        if (writeStudy is not null)
+        {
+            writeStudy();
+            inputHashes = WithStudy(inputHashes, project, absolute);
+        }
 
         return outcome with
         {
@@ -873,9 +957,32 @@ public static class StudyCommand
             });
         }
 
+        List<VariableDocument> variables = [Between(parameter, request.From, request.To)];
+
+        foreach (var also in request.Also)
+        {
+            var at = $"/variables/{variables.Count}/parameter";
+            var (_, _, another, _) = Described(modelPath, also.Parameter, request.FigureOfMerit, at);
+
+            if (variables.Any(v => v.Parameter == another.Name))
+            {
+                throw Unfit(at, $"'{another.Name}' is given two ranges", "give it one");
+            }
+
+            variables.Add(Between(another, also.From, also.To));
+        }
+
+        static VariableDocument Between(ParameterOutline parameter, double from, double to) => new()
+        {
+            Parameter = parameter.Name,
+            Minimum = Math.Min(from, to),
+            Maximum = Math.Max(from, to),
+            Unit = UnitOf(parameter),
+        };
+
         var study = new StudyDocument
         {
-            Name = $"best {parameter.Name} for {figure.Name}",
+            Name = $"best {string.Join(", ", variables.Select(v => v.Parameter))} for {figure.Name}",
             Description = SearchDescribedHere,
             FigureOfMerit = figure.Name,
             Ions = request.Ions ?? FiguresOfMerit.DefaultIons,
@@ -889,22 +996,19 @@ public static class StudyCommand
 
             // Between two places a value lies between, each try is far nearer than the last.
             ObjectiveTolerance = request.Target is null ? 1e-4 : 1e-5,
-            Variables =
-            [
-                new VariableDocument
-                {
-                    Parameter = parameter.Name,
-                    Minimum = Math.Min(request.From, request.To),
-                    Maximum = Math.Max(request.From, request.To),
-                    Unit = string.IsNullOrWhiteSpace(parameter.Unit) ? "1" : parameter.Unit,
-                },
-            ],
+            Variables = variables,
         };
 
         StudyBinding.Sense(study, figure);
-        StudyBinding.Variables(study)[0].Bind(bounds, "/variables/0/parameter");
 
-        var path = Path.Combine(project.Studies, FileName(model, parameter.Name, figure.Name, "best-"));
+        var bound = StudyBinding.Variables(study);
+
+        for (var k = 0; k < bound.Count; k++)
+        {
+            bound[k].Bind(bounds, $"/variables/{k}/parameter");
+        }
+
+        var path = Path.Combine(project.Studies, FileName(model, string.Join("-", variables.Select(v => v.Parameter)), figure.Name, "best-"));
 
         study = study with
         {
@@ -1006,6 +1110,7 @@ public static class StudyCommand
         }
 
         StudyDocument? there = null;
+        var kind = KindOf(study);
 
         try
         {
@@ -1019,20 +1124,21 @@ public static class StudyCommand
         // What asking again changes: the range, how it is gone through, and what is aimed at.
         static StudyDocument ButTheRange(StudyDocument s) => s with
         {
-            Scan = null, Ions = 0, MaxParallelism = null, Variables = null, Sense = null, Target = null, Look = 0, MaximumEvaluations = 0,
+            Scan = null, Boundary = null, Channels = null, Draws = 0, Seed = s.Channels is null ? s.Seed : 0,
+            Ions = 0, MaxParallelism = null, Variables = null, Sense = null, Target = null, Look = 0, MaximumEvaluations = 0,
 
             // Either of the two this writes, by whether there is a value to come near to.
             ObjectiveTolerance = s.ObjectiveTolerance is 1e-4 or 1e-5 ? 0.0 : s.ObjectiveTolerance,
         };
 
-        if (there is null || ButTheRange(there) != ButTheRange(study) || (there.Scan is null) != (study.Scan is null) || there.Variables?.Count > 1)
+        if (there is null || ButTheRange(there) != ButTheRange(study) || KindOf(there) != KindOf(study) || there.Variables?.Count != study.Variables?.Count)
         {
             throw new EinzelException(new EinzelError
             {
                 Code = ErrorCodes.IoRefused,
-                Path = study.Scan is null ? "/variables" : "/scan",
-                Constraint = $"{path} is already there and is not a {(study.Scan is null ? "search" : "scan")} this wrote, so it is not replaced",
-                Suggestion = $"run it as it is with 'einzel {(study.Scan is null ? "optimize" : "scan")}', or rename it",
+                Path = kind switch { "scan" => "/scan", "boundary" => "/boundary", "optimize" => "/variables", _ => "/channels" },
+                Constraint = $"{path} is already there and is not a {(kind is "scan" or "sweep" ? kind : "search")} this wrote, so it is not replaced",
+                Suggestion = $"run it as it is with 'einzel {(there is null ? kind : KindOf(there))}', or rename it",
             });
         }
     }
@@ -1041,6 +1147,52 @@ public static class StudyCommand
     // and a sweep's draws, and a person opening it would wonder what they do here.
     private static string Written(StudyDocument study)
     {
+        if (study.Boundary is { } boundary)
+        {
+            return JsonSerializer.Serialize(
+                new
+                {
+                    schemaVersion = study.SchemaVersion,
+                    name = study.Name,
+                    description = study.Description,
+                    model = study.Model,
+                    figureOfMerit = study.FigureOfMerit,
+                    ions = study.Ions,
+                    boundary = new
+                    {
+                        parameter = boundary.Parameter,
+                        from = boundary.From,
+                        to = boundary.To,
+                        unit = boundary.Unit,
+                        threshold = boundary.Threshold,
+                        inside = boundary.Inside,
+                        resolution = boundary.Resolution,
+                        maximumEvaluations = boundary.MaximumEvaluations,
+                    },
+                },
+                CommandJson.Options) + "\n";
+        }
+
+        if (study.Channels is { } channels)
+        {
+            return JsonSerializer.Serialize(
+                new
+                {
+                    schemaVersion = study.SchemaVersion,
+                    name = study.Name,
+                    description = study.Description,
+                    model = study.Model,
+                    figureOfMerit = study.FigureOfMerit,
+                    ions = study.Ions,
+                    maxParallelism = study.MaxParallelism,
+                    channels = channels.Select(c => new { parameter = c.Parameter, halfWidth = c.HalfWidth, unit = c.Unit, distribution = c.Distribution }),
+                    draws = study.Draws,
+                    oneAtATime = study.OneAtATime,
+                    seed = study.Seed,
+                },
+                CommandJson.Options) + "\n";
+        }
+
         if (study.Scan is null)
         {
             return JsonSerializer.Serialize(
@@ -1264,13 +1416,32 @@ public static class StudyCommand
     /// to ACC-6's one part in five hundred, for about eleven evaluations instead of
     /// five hundred and one.
     /// </remarks>
-    public static BoundaryOutcome Boundary(string studyPath, ProjectLayout project, bool dryRun = false)
+    /// <param name="progress">Told each time a place has been tried, or null.</param>
+    /// <param name="stopping">Watched for a request to give up, between places. A stopped search stores nothing.</param>
+    /// <exception cref="OperationCanceledException"><paramref name="stopping"/> was canceled.</exception>
+    public static BoundaryOutcome Boundary(
+        string studyPath, ProjectLayout project, bool dryRun = false, Action<BoundaryProgress>? progress = null, CancellationToken stopping = default)
     {
-        using var computed = ComputeLedger.Open();
-
         ArgumentNullException.ThrowIfNull(project);
 
         var (study, modelPath, absolute) = Load(studyPath);
+
+        return Boundary(study, modelPath, absolute, project, dryRun, progress, writeStudy: null, stopping);
+    }
+
+    /// <summary>Runs a search for an edge whose study is in hand: read from its file, or not yet written to one.</summary>
+    private static BoundaryOutcome Boundary(
+        StudyDocument study,
+        string modelPath,
+        string absolute,
+        ProjectLayout project,
+        bool dryRun,
+        Action<BoundaryProgress>? progress,
+        Action? writeStudy,
+        CancellationToken stopping)
+    {
+        using var computed = ComputeLedger.Open();
+
         var figure = Figure(Required(study.FigureOfMerit));
         var (axis, threshold, sense, resolution, budget) = StudyBinding.Boundary(study);
         var modelText = File.ReadAllText(modelPath);
@@ -1279,41 +1450,7 @@ public static class StudyCommand
         var unit = study.Boundary!.Unit!;
         var inside = sense.ToString().ToLowerInvariant();
 
-        if (dryRun)
-        {
-            return new BoundaryOutcome
-            {
-                StudyPath = absolute,
-                ModelPath = modelPath,
-                FigureOfMerit = figure,
-                Parameter = axis.Parameter,
-                Unit = unit,
-                Threshold = threshold,
-                Inside = inside,
-                Evaluations = 0,
-                ResolvedFraction = double.NaN,
-                Converged = false,
-                Artifacts = [],
-            };
-        }
-
-        var inputHashes = RunInputs.Capture(document, modelPath, project.Root, absolute);
-        var ledger = new WarningLedger();
-
-        var evaluate = Evaluate(
-            figure.Name, project, study.EnergySpread, study.Ions, ledger, out var extension);
-
-        var result = BoundarySearch.Run(
-            document,
-            axis,
-            evaluate,
-            threshold,
-            sense,
-            resolution,
-            budget,
-            Path.GetDirectoryName(modelPath));
-
-        var outcome = new BoundaryOutcome
+        var planned = new BoundaryOutcome
         {
             StudyPath = absolute,
             ModelPath = modelPath,
@@ -1322,6 +1459,65 @@ public static class StudyCommand
             Unit = unit,
             Threshold = threshold,
             Inside = inside,
+            From = study.Boundary.From,
+            To = study.Boundary.To,
+            Evaluations = 0,
+            ResolvedFraction = double.NaN,
+            Converged = false,
+            Artifacts = [],
+        };
+
+        if (dryRun)
+        {
+            return planned;
+        }
+
+        var figureUnit = Core.Units.Quantity.From(1.0, figure.Unit).SiValue;
+        var axisUnit = Core.Units.Quantity.From(1.0, unit).SiValue;
+
+        ScanRow Row(BoundaryTry t) => new(t.ValueSi / axisUnit, t.FigureOfMerit / figureUnit, t.Failure);
+
+        // The ends, a halving for each factor of two, and a walk of as many steps to either side.
+        var halvings = (int)Math.Ceiling(Math.Log2(1.0 / resolution));
+        var atMost = 2 + (3 * Math.Max(halvings, 1));
+        var sofar = new List<ScanRow>();
+
+        var inputHashes = RunInputs.Capture(document, modelPath, project.Root, writeStudy is null ? absolute : null);
+        var ledger = new WarningLedger();
+
+        var evaluate = Evaluate(
+            figure.Name, project, study.EnergySpread, study.Ions, ledger, out var extension);
+
+        BoundaryResult result;
+
+        try
+        {
+            result = BoundarySearch.Run(
+                document,
+                axis,
+                evaluate,
+                threshold * figureUnit,
+                sense,
+                resolution,
+                budget,
+                Path.GetDirectoryName(modelPath),
+                t =>
+                {
+                    sofar.Add(Row(t));
+                    progress?.Invoke(new BoundaryProgress(
+                        sofar.Count, Math.Max(atMost, sofar.Count), planned with { Tried = [.. sofar], Evaluations = sofar.Count }));
+                },
+                stopping);
+        }
+        catch (EinzelException refused) when (refused.Error.Path == "/boundary" && sofar.Count == 2)
+        {
+            // The search works in SI and says so; here is where the units are known.
+            throw new EinzelException(refused.Error with { Constraint = NoEdge(planned, sofar) });
+        }
+
+        var outcome = planned with
+        {
+            Tried = sofar,
             Boundary = MeasuredJson.From(result.Boundary, unit),
             Evaluations = result.Evaluations,
             ResolvedFraction = result.ResolvedFraction,
@@ -1329,8 +1525,13 @@ public static class StudyCommand
             Probes = result.Probes,
             SecondCrossingSi = result.SecondCrossingSi,
             Warnings = [.. result.Warnings, .. ledger.Collected],
-            Artifacts = [],
         };
+
+        if (writeStudy is not null)
+        {
+            writeStudy();
+            inputHashes = WithStudy(inputHashes, project, absolute);
+        }
 
         return outcome with
         {
@@ -1344,6 +1545,20 @@ public static class StudyCommand
                     DateTimeOffset.UtcNow, inputHashes, outcome),
             ],
         };
+    }
+
+    /// <summary>Why there is no edge to find in a range: what the figure is at each end, in the units a person gave.</summary>
+    private static string NoEdge(BoundaryOutcome planned, List<ScanRow> ends)
+    {
+        static string Unit(string unit) => unit is "1" or "" ? string.Empty : " " + unit;
+
+        string At(ScanRow end) => string.Create(
+            CultureInfo.InvariantCulture,
+            $"{(end.FigureOfMerit is { } figure ? figure.ToString("G6", CultureInfo.InvariantCulture) + Unit(planned.FigureOfMerit.Unit) : "nothing to read")} at {end.Value:G6}{Unit(planned.Unit)}");
+
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{planned.FigureOfMerit.Name} does not cross {planned.Threshold:G6}{Unit(planned.FigureOfMerit.Unit)} between the ends of the range: it is {At(ends[0])} and {At(ends[1])}");
     }
 
     /// <summary>Runs an optimization.</summary>
