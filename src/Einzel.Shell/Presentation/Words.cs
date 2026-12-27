@@ -62,6 +62,7 @@ public static partial class Words
         ("transport/spaceCharge", "none") => "no",
         ("transport/spaceCharge", "direct") => "yes, every pair",
         ("transport/spaceCharge", "pic") => "yes, on a grid",
+        ("transport/spaceCharge", "meanField") => "yes",
         _ => word,
     };
 

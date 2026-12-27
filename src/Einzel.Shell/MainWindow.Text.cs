@@ -93,11 +93,15 @@ public sealed partial class MainWindow
         _text = new ModelTextViewModel(session);
         this.FindControl<ItemsControl>("TextProblems")!.ItemsSource = _text.Problems;
         this.FindControl<ItemsControl>("TextFields")!.ItemsSource = _text.Fields;
-        FillText();
+        FillText(forget: true);
     }
 
     /// <summary>Puts the model's text in the box, with the cursor on the line it was on.</summary>
-    private void FillText()
+    /// <param name="forget">
+    /// Whether what was in the box is no longer something its own Ctrl+Z may bring back: another model's text, or this
+    /// one's from before a change made elsewhere. Typing that was put back may be.
+    /// </param>
+    private void FillText(bool forget = false)
     {
         if (_text is null)
         {
@@ -111,11 +115,14 @@ public sealed partial class MainWindow
 
         try
         {
+            // The box lets go of its history when undoing is turned off, and has no other way to be asked to.
+            box.IsUndoEnabled = box.IsUndoEnabled && !forget;
             box.Text = _text.Text;
             box.CaretIndex = Math.Min(at, _text.Text.Length);
         }
         finally
         {
+            box.IsUndoEnabled = true;
             _fillingText = false;
         }
 
@@ -128,7 +135,7 @@ public sealed partial class MainWindow
     {
         if (_text?.Follow() == true)
         {
-            FillText();
+            FillText(forget: true);
         }
     }
 
@@ -152,6 +159,13 @@ public sealed partial class MainWindow
         if (_text is null || _tree is null || _gate.Busy)
         {
             return;
+        }
+
+        // A value typed in the settings and not entered goes in first, as it does when its box is left: keeping the text
+        // makes the boxes again. The text then says that the model has changed under it.
+        if (_editing is { } box)
+        {
+            Commit(box);
         }
 
         var kept = _text.Keep();

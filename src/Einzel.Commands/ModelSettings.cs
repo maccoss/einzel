@@ -70,6 +70,7 @@ public static class ModelSettings
 
     private const string GasModel = "/transport/gas/model";
     private const string SpaceCharge = "/transport/spaceCharge";
+    private const string Density = "diffusion";
     private const string CloudIons = "/source/cloud/ions";
 
     private static readonly string[] Axes = ["x", "y", "z"];
@@ -293,6 +294,13 @@ public static class ModelSettings
         static bool Nothing(QuantityValue? q) => q is null || (q.Expression is null && q.Value == 0.0);
     }
 
+    private static HashSet<string> Modes(ModelDocument document) => [document.Transport?.Mode ?? "trajectory", .. PhaseModes(document)];
+
+    private static IEnumerable<string> PhaseModes(ModelDocument document) =>
+        (document.Sequence ?? [])
+            .Concat((document.Fields ?? []).SelectMany(f => (f?.Solve?.Stages ?? []).Concat(f?.Solve3d?.Stages ?? [])))
+            .Select(s => s?.Mode).OfType<string>();
+
     /// <summary>The settings that take one document to another, as far as there are any.</summary>
     /// <param name="before">The document as it was.</param>
     /// <param name="after">The document as it became.</param>
@@ -444,9 +452,14 @@ public static class ModelSettings
 
         yield return new("/transport/maximumFlightTime", Flight, "longest flight", Kind.Quantity, "us", null,
             "How long an ion is followed. One still flying then is counted as not having arrived.") { Minimum = 0, Optional = false };
+        var modes = Modes(document);
+
         yield return new(SpaceCharge, Flight, "ions push on each other", Kind.Word, "1", null,
             "none flies each ion as though alone; direct adds up every pair, and takes four times as long for twice the ions; "
-            + "pic is the quicker way for a thousand ions or more.") { Choices = [None, "direct", "pic"] };
+            + "pic is the quicker way for a thousand ions or more. For a density it is meanField, the push of the whole on each part.")
+            {
+                Choices = [None, .. modes.Contains("trajectory") ? ["direct", "pic"] : Array.Empty<string>(), .. modes.Contains(Density) ? ["meanField"] : Array.Empty<string>()],
+            };
         yield return new("/transport/relativeTolerance", Flight, "accuracy of the flight", Kind.Number, "1", null,
             "The error allowed in each step of a flight, as a fraction. Smaller is more exact and slower.") { Minimum = 0, Optional = false };
     }
@@ -541,11 +554,28 @@ public static class ModelSettings
     private static void PutComponent(JsonObject root, Definition d, SettingOutline now, double number)
     {
         var axis = Array.IndexOf(Axes, d.Path[^1..]);
-        var place = (JsonObject)Find(root, d.Path[..^2])!;
+
+        if (Find(root, d.Path[..^2]) is not JsonObject place)
+        {
+            Put(root, d.Path[..^2], place = new JsonObject { ["value"] = new JsonArray(0.0, 0.0, 0.0), ["unit"] = now.Unit });
+        }
+
+        // Fewer than three do not validate, and one more being set is how they come to be three.
+        var given = place["expression"] as JsonArray ?? place["value"] as JsonArray;
+
+        if (given is null)
+        {
+            place["value"] = given = [];
+        }
+
+        while (given.Count <= axis)
+        {
+            given.Add(place["expression"] is JsonArray ? "0" : (JsonNode)0.0);
+        }
 
         if (place["expression"] is not JsonArray formulas)
         {
-            place["value"]!.AsArray()[axis] = number;
+            given[axis] = number;
             return;
         }
 
