@@ -1586,8 +1586,8 @@ public static class ProbeCommand
         return text.ToString();
     }
 
-    /// <summary>Whether a warning says no more than that some of the points gave no value worth having.</summary>
-    internal static bool IsOfPointsWithNoValue(string code) => code is "probe.inside-conductor" or "probe.outside-domain" or "probe.refused";
+    /// <summary>Whether a warning says no more than that some of the points are where nothing was solved.</summary>
+    internal static bool IsOfPointsWithNoValue(string code) => code is "probe.inside-conductor" or "probe.outside-domain";
 
     private static IEnumerable<ValidityWarning> SampleWarnings(List<ProbeSample> samples)
     {

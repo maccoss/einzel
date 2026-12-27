@@ -207,7 +207,16 @@ knowledge; the renderer still has no idea what the rings are for.
 
 The field needs no special handling: a cylindrical solve is already wrapped as an
 axisymmetric field, which samples at the radius of the point it is asked about and so
-answers for a negative one already. Only the electrode signed distances are mirrored.
+answers for a negative one already. Only the electrode signed distances are asked for at
+the radius of the point, `sqrt(y^2 + z^2)`.
+
+**At the radius and not at the height**, which are one thing on the plane through the axis
+and nowhere else. They were read at `|y|` first: a cut along the wall of a tube drew its
+bore open, one across the axis drew two lines, and the plane a quarter turn round drew no
+metal and said that none was there. A printed board on an edge is a cylinder or a flat ring
+and is cut as one, and a density is drawn round too. The page across the axis is square and
+the domain is round, so nothing is drawn in its corners; a wall declared outside the domain
+shows only as the line it makes on a plane through the axis.
 
 ## What marching squares got wrong first
 

@@ -322,7 +322,8 @@ public static class ArtifactFiles
         return known;
     }
 
-    private static StringComparer PathComparer =>
+    /// <summary>Compares paths as the file system does: whether two spellings are one file.</summary>
+    internal static StringComparer PathComparer =>
         OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     // How many links a path is followed through before it is taken as it stands: a loop of links

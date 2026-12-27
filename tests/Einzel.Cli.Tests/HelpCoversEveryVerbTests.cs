@@ -232,4 +232,9 @@ public sealed class HelpCoversEveryVerbTests(ITestOutputHelper output)
             phantom.Count == 0,
             $"these are listed in the help and do not dispatch: {string.Join(", ", phantom)}");
     }
+
+    /// <summary>The help of <c>electrode set</c> says how a field with no generator is given one.</summary>
+    [Fact]
+    public void TheHelpSaysHowAFieldIsGivenAGenerator() =>
+        Assert.Contains("[--drive <generator> | --rf-mhz <f>]", Cli("--help").Stdout, StringComparison.Ordinal);
 }

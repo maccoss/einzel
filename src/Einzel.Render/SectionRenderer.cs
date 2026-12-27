@@ -624,6 +624,12 @@ public static class SectionRenderer
                         : new[] { flat.MinY, flat.MaxY })
                     {
                         Include(new Vec3(x, y, 0.0));
+
+                        // It is as far across as it is high, whichever way it is cut.
+                        if (mirrored)
+                        {
+                            Include(new Vec3(x, 0.0, y));
+                        }
                     }
                 }
             }
@@ -802,7 +808,7 @@ public static class SectionRenderer
 
         var values = Contours.Sample(
             plane, minU, minV, stepU, stepV, columns, rows,
-            point => density.SampleAt(point.X, point.Y));
+            point => density.SampleAt(point.X, density.Cylindrical ? Radius(point) : point.Y));
 
         var levels = new List<double>();
 
@@ -871,11 +877,12 @@ public static class SectionRenderer
 
         foreach (var element in model.Fields)
         {
-            // The half-plane of a cylindrical solve is mirrored about the axis, so a
-            // ring drawn from its own signed distance appears on both sides. The
-            // field needs no such treatment: a cylindrical solve is already wrapped
-            // as an axisymmetric field, which samples at the radius of the point it
-            // is asked about and so answers for a negative one already.
+            // The half-plane of a cylindrical solve is turned about the axis, so a ring's
+            // signed distance is asked for at the radius of the point and not at its
+            // height: the two are one in the plane through the axis and nowhere else.
+            // Read at the height, a cut along the wall of a tube drew its bore open and
+            // one across it drew two lines. The field needs no such treatment: a
+            // cylindrical solve is already wrapped as an axisymmetric field.
             var mirrored = element.Solve?.Symmetry == SolveSymmetry.Cylindrical;
 
             foreach (var electrode in element.Solve?.Electrodes ?? [])
@@ -890,6 +897,21 @@ public static class SectionRenderer
                 if (electrode.Shape == ElectrodeShape.EdgeProfile)
                 {
                     var solve = element.Solve!;
+
+                    if (mirrored)
+                    {
+                        var (lines, gap) = RoundBoard(solve, electrode.Edge, plane);
+
+                        foreach (var (points, closed) in lines)
+                        {
+                            Emit(paths, new Contours.Run(points, closed), tolerance, toPage, fill with { Fill = null }, "conductors");
+                        }
+
+                        cut += lines.Count > 0 ? 1 : 0;
+                        nearest = Math.Min(nearest, gap);
+                        continue;
+                    }
+
                     var ends = electrode.Edge switch
                     {
                         GridEdge.Top => ((solve.MinX, solve.MaxY), (solve.MaxX, solve.MaxY)),
@@ -898,29 +920,12 @@ public static class SectionRenderer
                         _ => ((solve.MaxX, solve.MinY), (solve.MaxX, solve.MaxY)),
                     };
 
-                    var drawn = false;
-
-                    // Both sides of the axis for an axisymmetric solve, as a ring is drawn.
-                    foreach (var side in mirrored ? new[] { 1.0, -1.0 } : [1.0])
+                    if (Math.Abs(plane.Normal.Z) > 0.999999)
                     {
-                        var from = plane.Project(new Vec3(ends.Item1.Item1, side * ends.Item1.Item2, plane.Through.Z));
-                        var to = plane.Project(new Vec3(ends.Item2.Item1, side * ends.Item2.Item2, plane.Through.Z));
+                        var from = plane.Project(new Vec3(ends.Item1.Item1, ends.Item1.Item2, plane.Through.Z));
+                        var to = plane.Project(new Vec3(ends.Item2.Item1, ends.Item2.Item2, plane.Through.Z));
 
-                        // A board lying along the axis is drawn once.
-                        if (side < 0.0 && ends.Item1.Item2 == 0.0 && ends.Item2.Item2 == 0.0)
-                        {
-                            continue;
-                        }
-
-                        if (Math.Abs(plane.Normal.Z) > 0.999999)
-                        {
-                            Emit(paths, new Contours.Run([from, to], Closed: false), tolerance, toPage, fill with { Fill = null }, "conductors");
-                            drawn = true;
-                        }
-                    }
-
-                    if (drawn)
-                    {
+                        Emit(paths, new Contours.Run([from, to], Closed: false), tolerance, toPage, fill with { Fill = null }, "conductors");
                         cut++;
                         nearest = 0.0;
                     }
@@ -933,17 +938,32 @@ public static class SectionRenderer
                 // the page's last row with nothing sampled past it, and was left open - and
                 // an open path filled is closed by a chord, which drew the einzel lens's
                 // tubes as wedges.
+                //
+                // A page across the axis is square and the domain is round, so its corners are in
+                // no solve at all. One lying against the outside of the domain is traced as
+                // declared, and is kept out of them.
+                var step = Math.Min(stepU, stepV);
+                var rim = element.Solve!.MaxY + (HeldConductor.InsetFraction * step);
+
                 var (values, _) = HeldConductor.Sample(
                     element.Solve!,
                     electrode,
-                    Math.Min(stepU, stepV),
+                    step,
                     distance => Contours.Sample(
                         plane, minU, minV, stepU, stepV, columns, rows,
-                        point => distance(point.X, mirrored ? Math.Abs(point.Y) : point.Y)));
+                        point => mirrored
+                            ? Math.Max(distance(point.X, Radius(point)), Radius(point) - rim)
+                            : distance(point.X, point.Y)));
 
-                nearest = Math.Min(nearest, Nearest(values));
+                var least = Nearest(values);
+                nearest = Math.Min(nearest, least);
 
-                cut += EmitConductor(paths, Contours.Trace(values, minU, minV, stepU, stepV, 0.0), tolerance, toPage, fill);
+                // A cut lying in the flat face of a ring reads zero all over the metal, so its
+                // outline falls on the samples themselves and comes apart into pieces of no length.
+                var hair = HeldConductor.InsetFraction * step;
+                var level = mirrored && Math.Abs(plane.Normal.X) > 0.999999 && Math.Abs(least) < hair ? hair : 0.0;
+
+                cut += EmitConductor(paths, Contours.Trace(values, minU, minV, stepU, stepV, level), tolerance, toPage, fill);
             }
 
             foreach (var electrode in element.Solve3D?.Electrodes ?? [])
@@ -961,6 +981,117 @@ public static class SectionRenderer
         }
 
         return (declared, cut, nearest);
+    }
+
+    // How far a point is from the x axis, which is what a cylindrical solve is turned about.
+    private static double Radius(in Vec3 point) => Math.Sqrt((point.Y * point.Y) + (point.Z * point.Z));
+
+    /// <summary>Where a plane cuts a printed board on an edge of a cylindrical solve.</summary>
+    /// <returns>The lines, none where it misses, and how far the board is from the plane.</returns>
+    /// <remarks>
+    /// A board along the outer edge is a cylinder, and one at an end is a flat ring. Across the
+    /// axis a cylinder is a circle; any other way each place along it is cut at two points, as far
+    /// apart as the chord of its circle is long.
+    /// </remarks>
+    private static (List<(List<(double U, double V)> Points, bool Closed)> Lines, double Gap) RoundBoard(
+        CompiledSolvedField solve, GridEdge edge, SectionPlane plane)
+    {
+        const int Steps = 256;
+
+        var lines = new List<(List<(double U, double V)>, bool)>();
+        var gap = double.PositiveInfinity;
+
+        var offset = Vec3.Dot(plane.Through, plane.Normal);
+        var across = Radius(plane.Normal);
+        var end = edge is GridEdge.Left or GridEdge.Right;
+
+        if (across < 1e-9)
+        {
+            // Square to the axis: a circle of the cylinder. It lies in the plane of a flat ring or misses it.
+            var at = offset / plane.Normal.X;
+            var radius = edge == GridEdge.Top ? solve.MaxY : solve.MinY;
+            var past = end
+                ? Math.Abs(at - (edge == GridEdge.Left ? solve.MinX : solve.MaxX))
+                : Math.Max(0.0, Math.Max(solve.MinX - at, at - solve.MaxX));
+
+            if (!end && past == 0.0 && radius > 0.0)
+            {
+                lines.Add(([.. Enumerable.Range(0, Steps).Select(k => plane.Project(
+                    new Vec3(at, radius * Math.Cos(2.0 * Math.PI * k / Steps), radius * Math.Sin(2.0 * Math.PI * k / Steps))))], true));
+            }
+
+            return (lines, past);
+        }
+
+        // The point of the plane a distance along the chord at one place along the axis.
+        double Depth(double x) => (offset - (plane.Normal.X * x)) / across;
+
+        (double U, double V) Point(double x, double along) => plane.Project(new Vec3(
+            x,
+            ((Depth(x) * plane.Normal.Y) + (along * plane.Normal.Z)) / across,
+            ((Depth(x) * plane.Normal.Z) - (along * plane.Normal.Y)) / across));
+
+        // Half the chord of a circle there, or nothing where the plane passes outside it.
+        double? Half(double x, double radius)
+        {
+            var missed = Math.Abs(Depth(x)) - radius;
+            gap = Math.Min(gap, Math.Max(0.0, missed));
+
+            return missed <= 0.0 ? Math.Sqrt(Math.Max(0.0, -missed * (Math.Abs(Depth(x)) + radius))) : null;
+        }
+
+        if (end)
+        {
+            var x = edge == GridEdge.Left ? solve.MinX : solve.MaxX;
+
+            if (Half(x, solve.MaxY) is { } outer)
+            {
+                // In two where the plane goes through the ring's hole.
+                if (solve.MinY > 0.0 && Math.Abs(Depth(x)) < solve.MinY && Half(x, solve.MinY) is { } inner)
+                {
+                    lines.Add(([Point(x, inner), Point(x, outer)], false));
+                    lines.Add(([Point(x, -inner), Point(x, -outer)], false));
+                }
+                else
+                {
+                    lines.Add(([Point(x, -outer), Point(x, outer)], false));
+                }
+            }
+
+            return (lines, gap);
+        }
+
+        var round = edge == GridEdge.Top ? solve.MaxY : solve.MinY;
+
+        // Along the axis the chord is the same everywhere, and its two ends are straight lines.
+        var steps = Math.Abs(plane.Normal.X) < 1e-9 ? 1 : Steps;
+
+        // A board lying along the axis is one line and not two.
+        foreach (var side in round > 0.0 ? new[] { 1.0, -1.0 } : [1.0])
+        {
+            var line = new List<(double U, double V)>();
+
+            for (var k = 0; k <= steps; k++)
+            {
+                var x = solve.MinX + ((solve.MaxX - solve.MinX) * k / steps);
+
+                if (Half(x, round) is { } half)
+                {
+                    line.Add(Point(x, side * half));
+                }
+                else if (line.Count > 0)
+                {
+                    break;
+                }
+            }
+
+            if (line.Count > 1)
+            {
+                lines.Add((line, false));
+            }
+        }
+
+        return (lines, gap);
     }
 
     /// <summary>The smallest signed distance anywhere on the sampled plane, in meters.</summary>

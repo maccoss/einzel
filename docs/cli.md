@@ -207,7 +207,8 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `--vtu` | `run` only: write the trajectory for ParaView, or the density for a diffusive model - including a sequenced run that ends in the diffusive description |
 | `--at-us <t>` | `render section` and `render surface`: the instant to draw a driven field (or, for a section, a diffusive density) at |
 | `--cycle-mean` | `render surface` only: draw the potential averaged over one drive cycle - for a sinusoidal drive, the DC part - instead of an instant. Refused for a field with no drive (static, or a sequence of static states) |
-| `--plane xy\|xz\|yz`, `--offset-mm d`, `--box-mm a0,b0,a1,b1` | `render surface` only: the plane, its offset along the normal, and the rectangle sampled in the plane's own axis order |
+| `--plane xy\|xz\|yz`, `--offset-mm d` | `render section` and `render surface`: the plane, and its offset along the normal |
+| `--box-mm a0,b0,a1,b1` | `render surface`: the rectangle sampled, in the plane's own axis order |
 | `--height potential\|energy` | `render surface` only: volts, or q·phi for the model's ion in electronvolts |
 | `--view iso\|side\|top\|front` | `render still` only: the named view, along fixed axes: `side` looks along z, `front` along x, `top` straight down y, and `iso` from above and to one side. The window's buttons turn to the way the instrument runs, so its Side is `front`'s axis on one built along z |
 | `--camera az,el` | `render surface`, in place of `--view`: the azimuth and elevation to look from, in degrees; -90 is straight down, and `iso` is -35,-32. The window's **Save view** writes it for a surface turned with the mouse |
@@ -220,7 +221,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `--through-metal` | `render still` only: draw the part of a flight that metal hides, as a pale line over the metal, as the window does from the start; with `--color-ions mz` or `fate`, a paler form of the flight's own color |
 | `--color-ions energy\|mz\|fate` | `render still`, `render film` and, with `--ions` and not `energy`, `render surface`: what the flights and the ions on them are colored by. `energy` is the default; `mz` gives each mass-to-charge in the picture a color, which the output lists with the ion's name; `fate` is green arrived, dark red lost, amber unfinished |
 | `--cut xy\|xz\|yz` | `render still` only: take away the metal in front of a plane and color the plane by the potential on it, on the electrodes' scale |
-| `--offset-mm <d>` | With `--cut`: where along the plane's normal it is; without it, through zero where the instrument is built round zero, else its middle |
+| `--offset-mm <d>` | With `render still --cut`: where along the plane's normal it is; without it, through zero where the instrument is built round zero, else its middle |
 | `--cut-tilt <a>,<b>` | With `--cut`: turn the plane by so many degrees about its first axis (x for `xy` and `xz`, y for `yz`) and then about its second, up to 85 either way, about the middle of what it cuts. `--cut xz --cut-tilt 0,45` is the plane between the rods of a quadrupole along z |
 | `--cut-color potential\|field` | With `--cut`: color the plane by the potential (the default) or by the strength of the electric field, on a logarithmic scale of three decades topped at the 99th percentile of the plane's field, so the spike at a sharp edge does not wash out the rest |
 | `--cut-keeps positive\|negative` | With `--cut`: which side of the plane keeps its metal - the side the plane's normal points to, or the other. Without it, the side away from the viewer, so the plane faces them; the window's **Other side** is the other |
@@ -1209,8 +1210,8 @@ tilts and the axisymmetric mapping are all honored and the assembly's warnings (
 - **Every number carries its unit in its name**: `potentialV`, `fieldVPerM`, `positionMm`. `--csv` writes
   the same table with the unit in each column.
 - **`--out` draws the line**, as SVG, or as PDF where the name ends in `.pdf`: the potential, or with `--of field` the strength of the
-  field. A line along an axis is drawn against that coordinate, and any other against the distance from its start. **Inside metal and outside
-  what was solved nothing is drawn**, and the graph says so: the number in the table there is the interpolant carried on, which drawn
+  field. A line along an axis is drawn against that coordinate, and any other against the distance from its start. **Inside metal, outside
+  what was solved and where the field has no value nothing is drawn**, and the graph says which: the number in the table there is the interpolant carried on, which drawn
   is a smooth curve through an electrode.
 - **A magnet is reported, not left out.** A `uniformMagnetic` element adds no potential and no electric
   field, so a probe that printed only those would read 0 V and 0 V/m inside a 0.5 T sector with status `ok`.
@@ -1572,7 +1573,11 @@ validate can still be copied.
 `.vti`. Without either flag there is a file for each part of the field, so `--out` is refused.
 
 `render section --plane xy|xz|yz [--offset-mm <d>]` cuts on that plane, moved along its normal, with the longer side across the
-page. Without it the plane is the render spec's, or the model's own. A cross-section model has only xy.
+page. Without it the plane is the render spec's, or the model's own. A cross-section model has only xy. One solved round an axis is
+round on every plane: across the axis its rings are rings.
+
+`render section`, `render plot` and `probe` write the format `--out`'s name ends in, `.svg` or `.pdf`, where no `--format` says. A name
+that ends in neither, or in the other one, is refused (`IO_REFUSED` at `/args/--out`).
 
 ### `einzel export --composite`
 

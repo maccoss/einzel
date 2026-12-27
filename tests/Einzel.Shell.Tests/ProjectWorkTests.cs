@@ -329,4 +329,64 @@ public sealed class ProjectWorkTests : IDisposable
         Assert.Contains(tree.Listed, p => p.Name == "halfDepth");
         Assert.StartsWith("Added.", tree.Status, StringComparison.Ordinal);
     }
+
+    /// <summary>A file a model names in two ways is one file, and is copied once.</summary>
+    [Fact]
+    public void AFileNamedTwoWaysIsCopiedOnce()
+    {
+        var from = In("from", "cad.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", from, "--from-example", "segmented-quad-cad"]));
+
+        var text = File.ReadAllText(from);
+        var named = System.Text.RegularExpressions.Regex.Match(text, "\"file\": *\"([^\"]+)\"");
+        Assert.True(named.Success);
+
+        var file = named.Groups[1].Value;
+        var second = text.IndexOf(named.Value, named.Index + named.Length, StringComparison.Ordinal);
+        Assert.True(second > 0);
+        File.WriteAllText(from, text[..second] + named.Value.Replace(file, "./" + file, StringComparison.Ordinal) + text[(second + named.Length)..]);
+
+        var made = ProjectCommands.New(In("to", "cad.json"), "model", from);
+
+        Assert.Single(made.Companions, c => Path.GetFileName(c) == Path.GetFileName(file));
+        Assert.Equal(File.ReadAllBytes(In("from", file)), File.ReadAllBytes(In("to", file)));
+    }
+
+    /// <summary>A copy that could not be finished takes back what it had made, a read-only file too, and says what stopped it.</summary>
+    [Fact]
+    public void AHalfMadeCopyIsTakenBack()
+    {
+        var from = In("from", "tube.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", from, "--from-example", "drift-tube-gas-flow"]));
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(from))!;
+        document["transport"]!["gas"]!["velocityField"] = new System.Text.Json.Nodes.JsonObject { ["path"] = "flow.vti" };
+        document["transport"]!["gas"]!["pressureField"] = new System.Text.Json.Nodes.JsonObject { ["path"] = "pressure.vti", ["unit"] = "Pa" };
+        File.WriteAllText(from, document.ToJsonString());
+        File.WriteAllText(In("from", "flow.vti"), "the gas");
+        File.WriteAllText(In("from", "pressure.vti"), "how much of it");
+        File.SetAttributes(In("from", "flow.vti"), FileAttributes.ReadOnly);
+
+        try
+        {
+            using (new FileStream(In("from", "pressure.vti"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                var refused = Assert.Throws<EinzelException>(() => ProjectCommands.New(In("to", "tube.json"), "model", from));
+                Assert.Contains("pressure.vti", refused.Error.Constraint, StringComparison.Ordinal);
+            }
+
+            Assert.Empty(Directory.GetFiles(In("to")));
+
+            // The window takes back a whole copy it could not open in the same way.
+            Assert.Throws<InvalidOperationException>(() => ShellSession.New<ShellSession>(
+                In("to", "tube.json"), ModelSource.Model, from, Person, _ => throw new InvalidOperationException("no")));
+            Assert.Empty(Directory.GetFiles(In("to")));
+        }
+        finally
+        {
+            foreach (var path in Directory.GetFiles(_root, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(path, FileAttributes.Normal);
+            }
+        }
+    }
 }

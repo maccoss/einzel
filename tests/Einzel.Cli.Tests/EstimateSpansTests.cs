@@ -1104,4 +1104,16 @@ public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("trajectory phases piloted phase by phase", costed.Basis, StringComparison.Ordinal);
         Assert.True(costed.TrajectorySeconds > 0.0, "the study's trajectory phases were not flown");
     }
+
+    /// <summary>What takes the time is said to be the density where it is, and how far the timings agreed is said with it.</summary>
+    [Fact]
+    public void WhatTakesTheTimeIsNamed()
+    {
+        var density = EstimateCommand.Execute(Model("tube-plain"), calibrate: false) with { Seconds = 100.0, Elements = [], PilotSpread = 0.0 };
+
+        Assert.True(density.DensitySeconds > 0.0);
+        Assert.EndsWith("Most of that is following the density of the ions.", EstimateCommand.Say(density with { DensitySeconds = 60.0 }), StringComparison.Ordinal);
+        Assert.EndsWith("Most of that is following the ions.", EstimateCommand.Say(density with { DensitySeconds = 40.0 }), StringComparison.Ordinal);
+        Assert.EndsWith("Timed more than once, the same work differed by 12%, and on a busy computer it differs by more.", EstimateCommand.Say(density with { PilotSpread = 0.12 }), StringComparison.Ordinal);
+    }
 }

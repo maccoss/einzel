@@ -27,6 +27,9 @@ public sealed partial class MainWindow
         Text("CompareStatus", string.Empty);
     }
 
+    /// <summary>Says a line over the comparison shown, and that it is of the model before an edit where it is.</summary>
+    private void SayCompared(string line) => Text("CompareStatus", line + (_compare.IsDated ? Dated : string.Empty));
+
     /// <summary>Says something of the model beside the button that would run it: what a run would take, or how its field solved.</summary>
     private async Task SayAsync(string doing, Func<ShellSession, Task<string>> ask)
     {
@@ -70,9 +73,9 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (_compare.Ions(Box("CompareIons").Text?.Trim()) is not { } ions)
+        if (CompareViewModel.Ions(Box("CompareIons").Text?.Trim(), out var wanted) is not { } ions)
         {
-            Text("CompareStatus", _compare.Status);
+            SayCompared(wanted!);
             return;
         }
 
@@ -91,7 +94,7 @@ public sealed partial class MainWindow
             _tree?.RefreshHistory();
 
             await _compare.ShowAsync(comparing).ConfigureAwait(true);
-            Text("CompareStatus", _compare.Status);
+            SayCompared(_compare.Status);
 
             if (_compare.Stopped)
             {
@@ -100,7 +103,7 @@ public sealed partial class MainWindow
         }
         catch (Exception refused)
         {
-            Text("CompareStatus", "Could not compare them: " + Reason(refused));
+            SayCompared("Could not compare them: " + Reason(refused));
         }
         finally
         {

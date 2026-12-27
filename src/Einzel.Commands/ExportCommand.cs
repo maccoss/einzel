@@ -519,7 +519,8 @@ public static class ExportCommand
             });
         }
 
-        ArtifactFiles.CheckAll([("out", path)], modelPath);
+        // A field map the model reads is a .vti too, and written over it is one no run can read.
+        ArtifactFiles.CheckAll([("out", path)], [modelPath, .. RunInputs.ImportedFiles(modelPath)]);
 
         return path;
     }

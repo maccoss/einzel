@@ -320,6 +320,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
     {
         [("probe", "of")] = ("field", "strength"),
         [("export", "out")] = ("{root}/out.obj", "{root}/out.bin"),
+        [("probe", "out")] = ("{root}/out.svg", "{root}/out.bin"),
+        [("render plot", "out")] = ("{root}/out.svg", "{root}/out.bin"),
+        [("render section", "out")] = ("{root}/out.pdf", "{root}/out.bin"),
         [("render surface", "box-mm")] = ("0,0,10,10", "1,2"),
         [("render surface", "samples")] = ("41x9", "5x"),
         [("render surface", "camera")] = ("-35,-32", "-35,-95"),

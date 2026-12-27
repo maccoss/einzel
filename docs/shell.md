@@ -2163,7 +2163,8 @@ the instrument is that way. Typing in an end makes it the typed line. **Show** c
 changes with time has a box for when.
 
 **It reads the field the picture was drawn from** (`ProbeLine.Along`), so nothing is solved for it and it follows an electrode being dragged and a
-setting being slid. It is read only while the tab is open. **Save figure...** writes what `einzel probe --out` writes, from the model on disk, and
+setting being slid. A frame of a watched run has no field, so the line stays the one of the picture before it. It is read only while the tab is
+open, and never fills a box somebody is typing in. **Save figure...** writes what `einzel probe --out` writes, from the model on disk, and
 the journal keeps that line.
 
 **Checked in a live window** on the lens and the quadrupole, whose field strength runs straight from nothing at the axis to 250 V/mm at the rods, 2V/r0.
@@ -2172,14 +2173,16 @@ the journal keeps that line.
 ### What a run would cost, and a model worked out both ways
 
 **How long?** on the Results tab is `einzel estimate` in a sentence: how long a run takes on this computer, how much memory, and whether the field or
-the ions take the time. A trial flight that did not get far enough to time is said to be one. An edit takes the sentence down.
+the ions take the time. A trial flight that did not get far enough to time is said to be one, how far apart the same work timed twice
+came is said where it was, and a density being followed is named as that. An edit takes the sentence down.
 
 **Check field**, beside it, is `einzel solve` in sentences: whether the field settled and stays within what the electrodes hold, and how fine its mesh is. A good answer is about the
 equations on that mesh and not about whether the mesh is fine enough, so it says that too, and how to find out.
 
 **Compare** on the Regime tab is `einzel compare`: the model as single ions and as a spreading density, with the time and the share that arrived for
 each, how far apart they are, and whether the number of ions flown explains it. It can be stopped between two ions and at any step of the density. The
-sentences are the command layer's (`EstimateCommand.Say`, `ModeComparison.Say`), so the window decides nothing about what agreement is. `CompareTabTests`
+sentences are the command layer's (`EstimateCommand.Say`, `ModeComparison.Say`), so the window decides nothing about what agreement is. An edit
+leaves the comparison up and says beside it that it is of the model before. `CompareTabTests`
 holds them, and both were used in a live window on the drift tube and the TIMS analyzer, whose comparison stopped in 0.4 s.
 
 ### A figure is made a test where it is read

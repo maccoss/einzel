@@ -227,4 +227,20 @@ public sealed class CompositeExportTests : IDisposable
         Assert.Equal(1, huge.ExitCode);
         Assert.Contains("--step-mm", huge.Stderr + huge.Stdout);
     }
+
+    /// <summary>The field map a model reads is never written over by a field exported from it.</summary>
+    [Fact]
+    public void AFieldIsNotWrittenOverTheMapTheModelReads()
+    {
+        var model = Model("example", "magnetic-sector-imported");
+        var map = Path.Combine(_root, "magnetic-sector-imported.flux.vti");
+        var before = File.ReadAllBytes(map);
+
+        var (exit, _, said) = Run("export", model, "--composite", "--out", map, "--box-mm", "0,0,0,10,10,10", "--step-mm", "5");
+
+        Assert.NotEqual(0, exit);
+        Assert.Contains("magnetic-sector-imported.flux.vti", said, StringComparison.Ordinal);
+        Assert.Contains("reads", said, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(map));
+    }
 }

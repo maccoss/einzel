@@ -113,7 +113,7 @@ public static partial class Program
 
         spec = spec with
         {
-            Format = FormatOf(sectionFormat, spec.Format),
+            Format = FormatOf(sectionFormat, RenderCommand.FormatNamed(options.PathValue(PathOption.Out)) ?? spec.Format),
             WidthMm = sectionWidth ?? spec.WidthMm,
             Equipotentials = options.Has("equipotentials") ? sectionLevels : spec.Equipotentials,
             Trajectory = !options.Has("no-trajectory") && spec.Trajectory,
