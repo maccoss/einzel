@@ -628,7 +628,7 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
     {
         var (_, tree) = Open();
 
-        Assert.Equal(["Instrument", "Ions", "Gas", "Flight"], tree.Groups);
+        Assert.Equal(["Instrument", "Ions", "Gas", "Flight", "Field"], tree.Groups);
         Assert.Equal("Instrument", tree.Group);
         Assert.All(tree.Listed, row => Assert.True(row.Declared));
 

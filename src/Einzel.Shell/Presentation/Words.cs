@@ -72,6 +72,8 @@ public static partial class Words
         ("transport/spaceCharge", "direct") => "yes, every pair",
         ("transport/spaceCharge", "pic") => "yes, on a grid",
         ("transport/spaceCharge", "meanField") => "yes",
+        (_, "sinusoid") => "sine wave",
+        (_, "rectangular") => "square wave",
         _ => word,
     };
 
