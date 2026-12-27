@@ -386,21 +386,21 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.StartsWith("#", tree.Commands[^1], StringComparison.Ordinal);
     }
 
-    /// <summary>Undoing an agent's change that nulled a definition is recorded, not thrown.</summary>
+    /// <summary>An agent's change that nulls a definition is turned down, since the tree could not be built from it.</summary>
     [Fact]
-    public void AnUndoOfANulledDefinitionIsRecorded()
+    public void ANulledDefinitionIsRefusedAndTheTreeStands()
     {
         var (session, tree) = Open();
         var agent = new JournalAuthor("agent", AuthorKind.Agent);
         var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(session.Journal.ModelPath))!;
         document["parameters"]!["turningDepth"] = null;
 
-        session.Journal.Apply(agent, "null a definition", document.ToJsonString());
+        var refused = Assert.Throws<Einzel.Core.Errors.EinzelException>(
+            () => session.Journal.Apply(agent, "null a definition", document.ToJsonString()));
 
-        Assert.True(tree.Undo());
-
-        output.WriteLine(tree.Commands[^1]);
-        Assert.StartsWith("#", tree.Commands[^1], StringComparison.Ordinal);
+        Assert.Equal("/parameters/turningDepth", refused.Error.Path);
+        tree.Refresh();
+        Assert.Contains(tree.Parameters, p => p.Name == "turningDepth");
     }
 
     // A free, unused parameter added to the reflectron, under the name given.
