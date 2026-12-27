@@ -116,32 +116,24 @@ public sealed class IonKindsViewModel
 
     private bool Do(Func<string, (string Text, IonEditOutcome Outcome)> change, Func<string, string> command)
     {
-        Refused = string.Empty;
+        var name = string.Empty;
 
-        try
-        {
-            var (text, outcome) = change(_session.Journal.ModelPath);
-
-            if (!outcome.Applied)
+        Refused = CommandEdit.Make(
+            _session,
+            path =>
             {
-                Refused = $"Not done, because then {outcome.Errors[0].Constraint}.";
-                return false;
-            }
+                var (text, outcome) = change(path);
+                name = outcome.Name;
 
-            var line = command(ShellSession.Quoted(_session.Journal.ModelPath));
+                return new(text, outcome.Applied ? outcome.Changed[^1] : string.Empty, outcome.Applied, outcome.Errors);
+            },
+            path => name.Contains('"', StringComparison.Ordinal) ? null : command(path));
 
-            // A name with a quote in it has no spelling on a command line here.
-            _ = outcome.Name.Contains('"', StringComparison.Ordinal)
-                ? _session.Edit(outcome.Changed[^1], text)
-                : _session.Edit(outcome.Changed[^1], text, line);
-            Refresh();
-
-            return true;
-        }
-        catch (Exception refused) when (ElectrodeEditor.Unreadable(refused))
+        if (Refused.Length == 0)
         {
-            Refused = $"Not done: {ElectrodeEditor.Why(refused)}" + ((refused as EinzelException)?.Error.Suggestion is { } how ? $" - {how}." : ".");
-            return false;
+            Refresh();
         }
+
+        return Refused.Length == 0;
     }
 }

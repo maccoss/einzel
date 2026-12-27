@@ -115,11 +115,7 @@ public sealed partial class MainWindow
 
         if (changed)
         {
-            _current = false;
-            _tree.Refresh();
-            ShowTree(refused: false);
-            Changed();
-            _ = _redraw.RequestAsync();
+            Edited();
         }
 
         return changed;

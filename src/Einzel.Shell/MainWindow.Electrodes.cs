@@ -207,11 +207,7 @@ public sealed partial class MainWindow
             this.FindControl<TextBox>("GrowBy")!.Text = string.Empty;
 
             _electrodes.Expect(_editor.Made);
-            _current = false;
-            _tree.Refresh();
-            ShowTree(refused: false);
-            Changed();
-            _ = _redraw.RequestAsync();
+            Edited();
         }
 
         ShowMoving();

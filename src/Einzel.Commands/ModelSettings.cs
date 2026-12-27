@@ -72,7 +72,9 @@ public static class ModelSettings
     /// <summary>The group the settings of the ions are in.</summary>
     public const string Ions = "Ions";
 
-    private const string Gas = "Gas";
+    /// <summary>The group the settings of the gas are in.</summary>
+    public const string Gas = "Gas";
+
     private const string Flight = "Flight";
 
     private const string Mode = "/transport/mode";

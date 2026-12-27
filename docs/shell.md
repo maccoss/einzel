@@ -1690,16 +1690,22 @@ followed; how long a flight is followed, whether the ions push on each other, an
 - A model that declares no parameters opens on Ions, not on an empty list.
 
 **Checked in a live window** on the einzel lens: an m/z tried and kept, 25 ions with a width, a gas chosen and undone, space charge turned on.
-**Not done**: an imported flow or pressure field.
 
 **A second kind of ion is a button.** In Ions, over the settings, **Add another kind of ion** flies one more beside what there is, a fifth heavier until
 its m/z is changed below. Where there are several each has its name in a box, which is what its results are reported by, and a **Remove**. Down to one, the
 model has one ion again, with no name. Each is `einzel ion` (`docs/cli.md`), journaled as that line and undone like any other; one that would leave the model
 invalid is not made and says why (`IonKindsViewModel`, `IonKindsTests`).
 
+**What a flow calculation gave is a button too.** In Gas, over the settings, the flow and the pressure each have **From a file...**, which takes VTK
+ImageData. It is read before the model changes, and the line under it says what it holds: which array, from how much to how much, over which place,
+so a box in millimeters taken for meters is seen. **What the file does not say is asked, and nothing is chosen beforehand**: which array where
+several could be it, and always the unit of a pressure, because millibars read as pascals are a gas a hundred times too thin that looks like any
+other. A file outside the project is copied to beside the model, which is said. **Remove** has the gas be the same everywhere again and leaves the
+file. Each is `einzel gas` (`docs/cli.md`), journaled as that line (`GasFilesViewModel`, `GasFilesTests`).
+
 ### The model's text can be edited in the window
 
-**The Text tab is the model's document**, for what the settings do not reach: a polygon's corners, or a flow imported from a file.
+**The Text tab is the model's document**, for what the settings do not reach: a polygon's corners, for one.
 Type in it, and **Keep** (Ctrl+S) makes it the model, redraws it and is one thing to undo; **Put back** drops what was typed. Nothing is written before
 that. Undo and every change made elsewhere in the window are followed in the text (`ModelTextViewModel`).
 

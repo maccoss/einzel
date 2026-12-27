@@ -331,6 +331,40 @@
                     ToolTip.Tip="Fly one more beside what there is, a fifth heavier until its m/z is changed below" />
             <TextBlock x:Name="IonKindsRefused" FontSize="11" Foreground="#F2A07A" TextWrapping="Wrap" IsVisible="False" />
           </StackPanel>
+          <!-- What the gas has from a flow calculation, over its settings. -->
+          <StackPanel x:Name="GasFilesPart" Margin="8,2" Spacing="3" IsVisible="False">
+            <ItemsControl x:Name="GasFiles">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="presentation:GasFileRow">
+                  <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,1">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Label}" FontSize="12" Foreground="#E0E0E0" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Says}" FontSize="11" Foreground="#9FB0C0" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Tag="file" Content="From a file..." AutomationProperties.Name="{Binding Chooses}"
+                            ToolTip.Tip="A flow calculation's result, saved as VTK ImageData (.vti) in ASCII, in meters"
+                            FontSize="11" MinHeight="24" Padding="8,2" Margin="6,0,0,0" />
+                    <Button Grid.Column="2" Tag="remove" Content="Remove" IsVisible="{Binding Given}" AutomationProperties.Name="{Binding Removes}"
+                            FontSize="11" MinHeight="24" Padding="8,2" Margin="6,0,0,0" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <!-- What the file does not say. Nothing is chosen beforehand. -->
+            <Border x:Name="GasFileAsk" Background="#1F2A35" Padding="8,6" IsVisible="False">
+              <StackPanel Spacing="4">
+                <TextBlock x:Name="GasFileArrayAsk" FontSize="11" Foreground="#C8D8E8" TextWrapping="Wrap" />
+                <ComboBox x:Name="GasFileArray" AutomationProperties.Name="Part of the file" FontSize="12" MinHeight="24" Padding="6,2" HorizontalAlignment="Stretch" />
+                <TextBlock x:Name="GasFileUnitAsk" Text="What are its numbers in?" FontSize="11" Foreground="#C8D8E8" />
+                <ComboBox x:Name="GasFileUnit" AutomationProperties.Name="Unit of the pressures" FontSize="12" MinHeight="24" Padding="6,2" HorizontalAlignment="Stretch" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Button x:Name="GasFileUse" Content="Use it" FontSize="11" MinHeight="24" Padding="8,2" />
+                  <Button x:Name="GasFileCancel" Content="Cancel" FontSize="11" MinHeight="24" Padding="8,2" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+            <TextBlock x:Name="GasFileSays" FontSize="11" TextWrapping="Wrap" IsVisible="False" />
+          </StackPanel>
         </StackPanel>
         <Border DockPanel.Dock="Top" Background="#242424" Padding="8,3,8,5">
           <Grid ColumnDefinitions="*,100,60">

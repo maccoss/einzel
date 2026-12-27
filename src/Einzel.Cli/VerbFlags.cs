@@ -215,7 +215,7 @@ public sealed record VerbFlags(
 
     /// <summary>The verbs that have sub-verbs.</summary>
     public static readonly IReadOnlySet<string> Families =
-        new HashSet<string>(StringComparer.Ordinal) { "render", "ext", "agents", "electrode", "phase", "ion" };
+        new HashSet<string>(StringComparer.Ordinal) { "render", "ext", "agents", "electrode", "phase", "ion", "gas" };
 
     /// <summary>
     /// Every verb's flags, keyed by the verb - or, where it has sub-verbs that read different
@@ -247,6 +247,8 @@ public sealed record VerbFlags(
         ["ion add"] = Of(["dry-run"], ["charge", "mz", "name"], 2, required: 2),
         ["ion rename"] = Of(["dry-run"], ["ion", "name"], 2, required: 2),
         ["ion remove"] = Of(["dry-run"], ["ion"], 2, required: 2),
+        ["gas flow"] = Of(["copy", "dry-run", "remove"], ["array", "file"], 2, required: 2),
+        ["gas pressure"] = Of(["copy", "dry-run", "remove"], ["array", "file", "unit"], 2, required: 2),
         ["phase list"] = Of([], [], 2, required: 2),
         ["phase add"] = Of(["dry-run"], ["after", "before", "duration-us", "hold", "mode", "name", "ramp"], 2, required: 2) with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "hold", "ramp" } },
         ["phase set"] = Of(["dry-run"], ["duration-us", "hold", "mode", "phase", "ramp", "rename"], 2, required: 2) with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "hold", "ramp" } },
