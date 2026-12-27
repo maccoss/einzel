@@ -1,6 +1,13 @@
-using Avalonia.Controls;
-using Avalonia.Media.Imaging;
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+
+using Einzel.Commands;
 using Einzel.Shell.Presentation;
 
 namespace Einzel.Shell;
@@ -8,10 +15,26 @@ namespace Einzel.Shell;
 /// <summary>The Surface tab: the potential on a plane, drawn by <c>einzel render surface</c>.</summary>
 public sealed partial class MainWindow
 {
+    /// <summary>The widest a picture is drawn while it is being turned, in pixels.</summary>
+    /// <remarks>So that it keeps up with the mouse in a wide panel; the picture left when the button is let go is sharp.</remarks>
+    private const double TurningWidth = 640.0;
+
     private readonly SurfaceViewModel _surface = new();
 
-    /// <summary>Whether the tab shows a picture an edit has not yet dated.</summary>
-    private bool _surfaceShown;
+    /// <summary>Draws the held surface from where it is now looked at, one frame at a time.</summary>
+    private Coalescing? _surfaceFrames;
+
+    /// <summary>The surface on the tab, to be drawn from any angle; null before one is drawn.</summary>
+    private SurfacePicture? _surfaceHeld;
+
+    /// <summary>What was asked for to get it, and what the tab says of it.</summary>
+    private (SurfaceRequest Request, SurfaceOutcome Drawn)? _surfaceOf;
+
+    /// <summary>Where the mouse was when the surface was last turned; null when it is not being turned.</summary>
+    private Point? _surfaceDrag;
+
+    /// <summary>Whether the model has been edited since the surface shown was taken.</summary>
+    private bool _surfaceDated;
 
     private bool _surfaceDrawing;
 
@@ -21,6 +44,7 @@ public sealed partial class MainWindow
         var plane = this.FindControl<ComboBox>("SurfacePlane")!;
         var height = this.FindControl<ComboBox>("SurfaceHeightBox")!;
         var view = this.FindControl<ComboBox>("SurfaceView")!;
+        var image = this.FindControl<Image>("SurfacePicture")!;
 
         plane.ItemsSource = SurfaceViewModel.Planes;
         plane.SelectedItem = _surface.Plane;
@@ -29,56 +53,198 @@ public sealed partial class MainWindow
         view.ItemsSource = SurfaceViewModel.Views;
         view.SelectedItem = _surface.View;
 
-        this.FindControl<Button>("SurfaceDraw")!.Click += (_, _) => _ = DrawSurfaceAsync();
+        _surfaceFrames = new Coalescing(DrawSurfaceFrameAsync);
+
+        view.SelectionChanged += (_, _) => LookAtSurface();
+        this.FindControl<Button>("SurfaceDraw")!.Click += (_, _) => _ = DrawSurfaceAsync(asked: null);
+        this.FindControl<Button>("SurfaceSave")!.Click += (_, _) => _ = DrawSurfaceAsync(_surfaceOf?.Request);
+
+        image.PointerPressed += (_, e) =>
+        {
+            if (_surfaceHeld is null || !e.GetCurrentPoint(image).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+
+            if (e.ClickCount == 2)
+            {
+                LookAtSurface();
+                return;
+            }
+
+            _surfaceDrag = e.GetPosition(image);
+            e.Pointer.Capture(image);
+            e.Handled = true;
+        };
+
+        image.PointerMoved += (_, e) =>
+        {
+            if (_surfaceDrag is not { } from)
+            {
+                return;
+            }
+
+            var at = e.GetPosition(image);
+
+            if (at != from)
+            {
+                _surface.Drag(at.X - from.X, at.Y - from.Y);
+                _surfaceDrag = at;
+                RedrawSurface();
+            }
+        };
+
+        image.PointerReleased += (_, e) => e.Pointer.Capture(null);
+        image.PointerCaptureLost += (_, _) =>
+        {
+            if (_surfaceDrag is not null)
+            {
+                _surfaceDrag = null;
+                RedrawSurface();
+            }
+        };
     }
 
-    /// <summary>Asks for the surface the controls describe, and shows it.</summary>
+    /// <summary>Looks at the surface from the view chosen, whatever the mouse did.</summary>
+    private void LookAtSurface()
+    {
+        _surface.Look(this.FindControl<ComboBox>("SurfaceView")!.SelectedItem as string ?? "iso");
+        RedrawSurface();
+    }
+
+    /// <summary>Asks for a frame of the surface held, and says where it is looked at from.</summary>
+    private void RedrawSurface()
+    {
+        if (_surfaceHeld is not null)
+        {
+            SaySurface();
+            _ = _surfaceFrames!.RequestAsync();
+        }
+    }
+
+    /// <summary>Draws one frame of the surface held, in the background, by the command's own drawing.</summary>
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Started from a mouse move with nobody awaiting it, so a failure is said on the tab rather than lost.")]
+    private async Task DrawSurfaceFrameAsync()
+    {
+        if (_surfaceHeld is not { } held)
+        {
+            return;
+        }
+
+        var camera = _surface.Camera;
+        var (width, height) = SurfaceSize(turning: _surfaceDrag is not null);
+
+        try
+        {
+            var rgb = await Task.Run(() => held.Draw(camera, width, height)).ConfigureAwait(true);
+
+            // Another surface was drawn, or another model opened, while this one was.
+            if (ReferenceEquals(held, _surfaceHeld))
+            {
+                ShowSurface(rgb, width, height);
+            }
+        }
+        catch (Exception refused)
+        {
+            Text("SurfaceStatus", "Could not turn the surface: " + Reason(refused));
+        }
+    }
+
+    /// <summary>The size to draw at, in the proportions of the tab's picture.</summary>
+    private (int Width, int Height) SurfaceSize(bool turning)
+    {
+        var image = this.FindControl<Image>("SurfacePicture")!;
+        var room = Math.Max((image.Parent is Control holder ? holder.Bounds : image.Bounds).Width, 200.0);
+        var width = (int)Math.Clamp(Math.Round(turning ? Math.Min(room, TurningWidth) : 2.0 * room * RenderScaling), 16, 8192);
+
+        return (width, (int)Math.Clamp(Math.Round(0.62 * width), 16, 8192));
+    }
+
+    /// <summary>Puts a picture on the tab: rows top to bottom, three bytes a pixel.</summary>
+    private void ShowSurface(byte[] rgb, int width, int height)
+    {
+        var bitmap = new WriteableBitmap(new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
+
+        using (var locked = bitmap.Lock())
+        {
+            var row = new byte[4 * width];
+
+            for (var y = 0; y < height; y++)
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    var from = 3 * ((y * width) + x);
+
+                    (row[4 * x], row[(4 * x) + 1], row[(4 * x) + 2], row[(4 * x) + 3]) = (rgb[from + 2], rgb[from + 1], rgb[from], 255);
+                }
+
+                Marshal.Copy(row, 0, locked.Address + (y * locked.RowBytes), row.Length);
+            }
+        }
+
+        var image = this.FindControl<Image>("SurfacePicture")!;
+        var shown = image.Source as IDisposable;
+
+        image.Source = bitmap;
+        shown?.Dispose();
+    }
+
+    /// <summary>Says what the picture is of, and lets it be saved where it is not what the file holds.</summary>
+    private void SaySurface()
+    {
+        // While one is being drawn the line says so; what is said next is of the one that comes.
+        if (_surfaceOf is not { } of || _surfaceDrawing)
+        {
+            return;
+        }
+
+        var saved = _surface.IsSaved;
+
+        Text("SurfaceStatus", SurfaceViewModel.Said(of.Drawn) + " · " + (saved ? of.Drawn.Artifact : _surface.TurnedSaid) + (_surfaceDated ? Dated : string.Empty));
+        this.FindControl<Button>("SurfaceSave")!.IsEnabled = !saved && !_surfaceDated;
+    }
+
+    /// <summary>Draws a surface to its file, and shows it.</summary>
+    /// <param name="asked">The surface to draw; null for the one the controls describe.</param>
     /// <remarks>
-    /// <para>
     /// <b>At twice the tab's width in device pixels</b>, so the picture is sharp when the panel is
     /// widened, and in the proportions of the tab's room, held to the command's 16 to 8192 pixels.
-    /// </para>
-    /// <para>
-    /// <b>Read from the file into memory</b> before it is shown, so the window holds no lock on a file
-    /// the next draw, or the command line, is to write.
-    /// </para>
     /// </remarks>
-    private async Task DrawSurfaceAsync()
+    private async Task DrawSurfaceAsync(SurfaceRequest? asked)
     {
         if (_session is not { } session || _surfaceDrawing)
         {
             return;
         }
 
-        _surface.Plane = this.FindControl<ComboBox>("SurfacePlane")!.SelectedItem as string ?? SurfaceViewModel.Planes[0];
-        _surface.Offset = this.FindControl<TextBox>("SurfaceOffset")!.Text ?? string.Empty;
-        _surface.Height = this.FindControl<ComboBox>("SurfaceHeightBox")!.SelectedItem as string ?? SurfaceViewModel.Heights[0];
-        _surface.CycleMean = this.FindControl<CheckBox>("SurfaceCycleMean")!.IsChecked == true;
-        _surface.View = this.FindControl<ComboBox>("SurfaceView")!.SelectedItem as string ?? "iso";
-
-        var (request, problem) = _surface.Request();
-
-        if (request is null)
+        if (asked is null)
         {
-            Text("SurfaceStatus", problem!);
-            return;
+            _surface.Plane = this.FindControl<ComboBox>("SurfacePlane")!.SelectedItem as string ?? SurfaceViewModel.Planes[0];
+            _surface.Offset = this.FindControl<TextBox>("SurfaceOffset")!.Text ?? string.Empty;
+            _surface.Height = this.FindControl<ComboBox>("SurfaceHeightBox")!.SelectedItem as string ?? SurfaceViewModel.Heights[0];
+            _surface.CycleMean = this.FindControl<CheckBox>("SurfaceCycleMean")!.IsChecked == true;
+
+            (asked, var problem) = _surface.Request();
+
+            if (asked is null)
+            {
+                Text("SurfaceStatus", problem!);
+                return;
+            }
         }
 
-        var image = this.FindControl<Image>("SurfacePicture")!;
-        var room = image.Parent is Control holder ? holder.Bounds : image.Bounds;
-        var width = (int)Math.Clamp(Math.Round(2.0 * Math.Max(room.Width, 200.0) * RenderScaling), 16, 8192);
-        var height = (int)Math.Clamp(Math.Round(0.62 * width), 16, 8192);
-
+        var (width, height) = SurfaceSize(turning: false);
         var edits = _surface.Edits;
+        var camera = _surface.Camera;
 
         _surfaceDrawing = true;
         this.FindControl<Button>("SurfaceDraw")!.IsEnabled = false;
+        this.FindControl<Button>("SurfaceSave")!.IsEnabled = false;
         Text("SurfaceStatus", "drawing... the field is solved first, which on a volume model takes a while");
 
         try
         {
-            var drawn = await session.SurfaceAsync(request, _surface.View, width, height).ConfigureAwait(true);
-            var bytes = await File.ReadAllBytesAsync(drawn.Artifact).ConfigureAwait(true);
+            var (drawn, picture) = await session.SurfaceAsync(asked, _surface.View, width, height, _surface.Turned, _surfaceHeld).ConfigureAwait(true);
 
             // Another model was opened while this one was drawn: its tab is not this picture's.
             if (!ReferenceEquals(session, _session))
@@ -86,17 +252,12 @@ public sealed partial class MainWindow
                 return;
             }
 
-            using (var stream = new MemoryStream(bytes))
-            {
-                (image.Source as IDisposable)?.Dispose();
-                image.Source = new Bitmap(stream);
-            }
+            _surfaceHeld = picture;
+            _surfaceOf = (asked, drawn);
+            _surface.NoteSaved(camera);
 
-            // An edit made while it was drawn dates it at once; the next edit has nothing left to date.
-            var dated = _surface.EditedSince(edits);
-
-            _surfaceShown = !dated;
-            Text("SurfaceStatus", SurfaceViewModel.Said(drawn) + " · " + drawn.Artifact + (dated ? Dated : string.Empty));
+            // An edit made while it was drawn dates it at once.
+            _surfaceDated = _surface.EditedSince(edits);
         }
         catch (Exception refused)
         {
@@ -104,6 +265,8 @@ public sealed partial class MainWindow
             {
                 Text("SurfaceStatus", "Could not draw the surface: " + Reason(refused));
             }
+
+            return;
         }
         finally
         {
@@ -111,6 +274,9 @@ public sealed partial class MainWindow
             this.FindControl<Button>("SurfaceDraw")!.IsEnabled = true;
             _tree?.RefreshHistory();
         }
+
+        // Where it is looked at from now, which a drag may have changed while it was drawn.
+        RedrawSurface();
     }
 
     /// <summary>Says the picture shown is of the model before an edit, and counts the edit for a draw under way.</summary>
@@ -118,10 +284,10 @@ public sealed partial class MainWindow
     {
         _surface.NoteEdit();
 
-        if (_surfaceShown)
+        if (_surfaceHeld is not null && !_surfaceDated)
         {
-            _surfaceShown = false;
-            Text("SurfaceStatus", this.FindControl<SelectableTextBlock>("SurfaceStatus")!.Text + Dated);
+            _surfaceDated = true;
+            SaySurface();
         }
     }
 
@@ -135,7 +301,8 @@ public sealed partial class MainWindow
         image.Source = null;
         shown?.Dispose();
 
-        _surfaceShown = false;
+        (_surfaceHeld, _surfaceOf, _surfaceDrag, _surfaceDated) = (null, null, null, false);
+        this.FindControl<Button>("SurfaceSave")!.IsEnabled = false;
         Text("SurfaceStatus", string.Empty);
     }
 }

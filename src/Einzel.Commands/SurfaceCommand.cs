@@ -300,8 +300,11 @@ public sealed record SurfaceOutcome
     /// <summary>Height in pixels.</summary>
     public required int HeightPx { get; init; }
 
-    /// <summary>The named view it was drawn from.</summary>
+    /// <summary>The named view it was drawn from, or "camera" where <see cref="Camera"/> says from where.</summary>
     public required string View { get; init; }
+
+    /// <summary>The angles it was drawn from as <c>--camera</c> takes them; absent for a named view.</summary>
+    public string? Camera { get; init; }
 
     /// <summary>The plane, as two axis letters.</summary>
     public required string Plane { get; init; }
@@ -564,12 +567,12 @@ public static class SurfaceCommand
         ramp.B + ((1.0 - ramp.B) * SurfaceTint));
 
     /// <summary>The width of the color key's strip and the squares beside it, in heights of its text.</summary>
-    private const double KeyWidthInText = 4.0;
+    internal const double KeyWidthInText = 4.0;
 
     // How many times the frame is refitted round the scale's labels before giving up on it
     // settling; a picture too small for its labels never settles, and the fit check leaves the
     // scale out.
-    private const int LabelFitPasses = 12;
+    internal const int LabelFitPasses = 12;
 
     /// <summary>
     /// The smallest range, as a fraction of <see cref="PotentialSurface.ReferenceScale"/>, that
@@ -1449,6 +1452,11 @@ public static class SurfaceCommand
     /// was built from (PRJ-3).
     /// </param>
     /// <param name="maxParallelism">Rows sampled at once; null for one per processor, 1 to sample serially.</param>
+    /// <param name="camera">The angles to look from, in place of <paramref name="view"/>'s; null for the named view.</param>
+    /// <param name="picture">
+    /// The surface already sampled, for a caller that has one, or null. Used where it is of the
+    /// model's text and of <paramref name="request"/>, and otherwise sampled again.
+    /// </param>
     /// <returns>What was drawn and where it went.</returns>
     /// <exception cref="EinzelException">The model does not validate, or the request is malformed.</exception>
     /// <exception cref="ArgumentException">The view has no such name.</exception>
@@ -1465,7 +1473,9 @@ public static class SurfaceCommand
         bool scale = true,
         string? csvPath = null,
         string? modelText = null,
-        int? maxParallelism = null)
+        int? maxParallelism = null,
+        SurfaceCamera? camera = null,
+        SurfacePicture? picture = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(project);
@@ -1482,6 +1492,11 @@ public static class SurfaceCommand
                 nameof(view));
         }
 
+        if (camera is { } turned)
+        {
+            angles = (turned.Azimuth, turned.Elevation);
+        }
+
         var absolute = Path.GetFullPath(modelPath);
         var path = outputPath is { } named
             ? Path.GetFullPath(named)
@@ -1495,150 +1510,25 @@ public static class SurfaceCommand
         var outFlag = outputPath is null ? null : "out";
         ArtifactFiles.CheckAll(csv is null ? [(outFlag, path)] : [(outFlag, path), ("csv", csv)], absolute);
 
-        // One read (PRJ-3): the hash is the probe's, of the very text the field was built from.
-        var (surface, probe, warnings) = Sample(absolute, modelText ?? File.ReadAllText(absolute), request, maxParallelism);
-        var hash = probe.ModelHash;
-        var mmPerUnit = Scale(surface, request);
-        var (low, high) = Range(surface);
+        // One read (PRJ-3): the hash is the probe's, of the very text the field was built from. A
+        // picture already taken is drawn only where it is of this text and this request.
+        var text = modelText ?? File.ReadAllText(absolute);
 
-        // Before anything is composed: a scale that makes the heights infinite, or a surface a
-        // thousand times taller than it is wide, is refused by the flag that asked for it. It
-        // used to be drawn - from heights that were not numbers - and reported as written.
-        var longest = Math.Max(surface.Across[^1] - surface.Across[0], surface.Deep[^1] - surface.Deep[0]);
-        var tallest = mmPerUnit * Math.Max(
-            Math.Max(Math.Abs(surface.SampledLowest), Math.Abs(surface.SampledHighest)), Math.Max(Math.Abs(low), Math.Abs(high)));
-
-        if (!double.IsFinite(mmPerUnit) || !(mmPerUnit > 0.0) || !double.IsFinite(tallest) || tallest > MaximumDrawnHeight * longest)
+        if (picture is not null && !picture.IsOf(text, request))
         {
-            var flag = request.HeightMmPerUnit is null
-                ? "relief"
-                : surface.Height == SurfaceHeight.Energy ? "height-mm-per-ev" : "height-mm-per-v";
-
-            throw Refusal(
-                FlagPath.Of(flag),
-                string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"at {mmPerUnit:G6} mm per {surface.Unit} the surface would stand {tallest:G6} mm tall over a plane {longest:G6} mm long, more than {MaximumDrawnHeight:G} times its length"),
-                $"give a smaller --{flag}");
+            picture = null;
         }
 
-        var layers = Compose(surface, mmPerUnit, request.MeshLines, out var meshDrawn);
-        var bar = Bar(surface, mmPerUnit, angles, low, high);
-
-        // Measured once: the frame is refitted below for the scale's labels, and every refit
-        // adds a handful of points to this, not another walk over every vertex drawn.
-        var drawn = Framing.Extent.Of(layers.SelectMany(Points), angles.Azimuth, angles.Elevation);
-        var aspect = (double)width / height;
-        var matrix = drawn.Frame().Matrix(aspect);
-
-        var tainted = warnings.Any(w => w.Severity == WarningSeverity.ValidityViolation);
-        var cycleMean = request.CycleMean;
-        var instantUs = probe.TimeVarying ? request.AtUs ?? 0.0 : (double?)null;
-
-        // What the caption has to resolve: the fastest drive's period, where there is one.
-        var periodUs = probe.Field is Einzel.Fields.ITimeVaryingField timed && double.IsFinite(timed.ShortestPeriodSeconds)
-            ? timed.ShortestPeriodSeconds * 1e6
-            : (double?)null;
-
-        RasterOverlay? overlay = null;
-        string? scaleKind = null;
-
-        // Looking straight down the height the bar is a point, and what tells one height from
-        // another is the color: the scale is then a strip of the colors themselves, and the surface
-        // is lit evenly. Shaded by its slope, a hillside came out a gray that no height has.
-        var fromAbove = !BarShows(matrix, width, height);
-        var byColor = scale && fromAbove;
-
-        if (scale)
-        {
-            // Room for the scale's labels, which sit left of the bar, and for the caption above
-            // it. Their sizes are in pixels and the frame is fitted in millimeters, and making
-            // room shrinks the picture, which makes the same pixels more millimeters: so the room
-            // is fitted again until the scale stops moving, not once.
-            var textHeight = ScaleIndicator.TextHeightFor(width, height);
-            var widest = new[] { low, high, 0.0 }.Concat(surface.Plateaus.Select(p => p.Height))
-                .Where(double.IsFinite)
-                .Max(v => StrokeFont.Width($"{Format(v, LabelScale.OfBar(low, high))} {surface.Unit}", textHeight));
-            var reachPx = Math.Max(StrokeFont.Width("cycle mean", textHeight), widest) + (1.6 * textHeight) + 8.0
-                + (byColor ? KeyWidthInText * textHeight : 0.0);
-
-            // The strip is placed in the picture and not on the surface, with its own room above.
-            var liftPx = byColor ? 0.0 : 3.0 * textHeight;
-            var fitted = matrix;
-
-            for (var pass = 0; pass < LabelFitPasses; pass++)
-            {
-                var across = Math.Sqrt((fitted[0] * fitted[0]) + (fitted[4] * fitted[4]) + (fitted[8] * fitted[8]));
-                var up = Math.Sqrt((fitted[1] * fitted[1]) + (fitted[5] * fitted[5]) + (fitted[9] * fitted[9]));
-                var reach = reachPx / (across * width / 2.0);
-                var lift = liftPx / (up * height / 2.0);
-
-                var points = new List<(double X, double Y, double Z)>(bar.Points);
-
-                foreach (var (x, y, z) in bar.Points)
-                {
-                    points.Add((x - (fitted[0] / across * reach), y - (fitted[4] / across * reach), z - (fitted[8] / across * reach)));
-                }
-
-                var (tx, ty, tz) = bar.Points[1];
-                points.Add((tx + (fitted[1] / up * lift), ty + (fitted[5] / up * lift), tz + (fitted[9] / up * lift)));
-
-                var next = drawn.Including(points).Frame().Matrix(aspect);
-                var nextAcross = Math.Sqrt((next[0] * next[0]) + (next[4] * next[4]) + (next[8] * next[8]));
-                fitted = next;
-
-                if (Math.Abs((nextAcross / across) - 1.0) < 1e-3)
-                {
-                    break;
-                }
-            }
-
-            // Left out where it cannot be read, as the still's ruler is: in a picture too small for
-            // its labels they would run off the edge or squeeze the surface to a smudge. The picture
-            // is then framed without it.
-            var candidate = byColor
-                ? ColorKey(surface, bar, fitted, width, height, low, high, cycleMean, instantUs, periodUs)
-                : Overlay(surface, bar, fitted, width, height, low, high, mmPerUnit, cycleMean, instantUs, periodUs);
-
-            var kept = Math.Sqrt((fitted[0] * fitted[0]) + (fitted[4] * fitted[4]) + (fitted[8] * fitted[8]))
-                / Math.Sqrt((matrix[0] * matrix[0]) + (matrix[4] * matrix[4]) + (matrix[8] * matrix[8]));
-
-            if (candidate is not null
-                && (byColor || BarShows(fitted, width, height))
-                && kept >= SmallestLabeledFraction
-                && Fits(candidate, width, height))
-            {
-                overlay = candidate;
-                matrix = fitted;
-                scaleKind = byColor ? "color" : "height";
-            }
-        }
-
-        // Now that the frame is settled: the mesh's bias is a number of pixels, and what a pixel
-        // is worth in depth is the projection's to say.
-        var bias = MeshDepthBias(matrix, width);
-        layers = [.. layers.Select(layer => layer.Name == "mesh" ? layer with { DepthBias = bias } : layer)];
+        var taken = picture ?? SurfacePicture.Of(absolute, request, text, maxParallelism);
+        var (surface, warnings) = (taken.Surface, taken.Warnings);
+        var hash = taken.ModelHash;
+        var (mmPerUnit, low, high) = (taken.MmPerUnit, taken.Low, taken.High);
+        var laid = taken.Arrange(angles, width, height, scale);
+        var (cycleMean, instantUs) = (request.CycleMean, taken.InstantUs);
 
         // Under --dry-run nothing is written, so nothing is drawn: every number in the outcome is
         // settled above, and the raster is what costs.
-        var rgb = dryRun
-            ? null
-            : Rasterizer.Draw(
-                [.. layers.Select(StillCommand.Raster)],
-                matrix,
-                new RasterLighting(fromAbove ? static (_, _, _) => 1.0 : Brightness, 1.0),
-                ColorRamp.Ground,
-                width,
-                height,
-                lineWidth: 1.2,
-                overlay: overlay);
-
-        if (tainted && rgb is not null)
-        {
-            Rasterizer.Hatch(rgb, width, height);
-        }
-
-        var windowUs = cycleMean ? probe.CycleMeanWindowSecondsAt((request.AtUs ?? 0.0) * 1e-6) * 1e6 : null;
+        var rgb = dryRun ? null : taken.Draw(laid);
 
         var warningJson = warnings.Select(w => new WarningJson
         {
@@ -1656,7 +1546,8 @@ public static class SurfaceCommand
             Written = !dryRun,
             Width = width,
             HeightPx = height,
-            View = view,
+            View = camera is null ? view : "camera",
+            Camera = camera?.Spelling,
             Plane = surface.Plane,
             OffsetMm = surface.OffsetMm,
             AcrossAxis = surface.AcrossAxis,
@@ -1664,7 +1555,7 @@ public static class SurfaceCommand
             AcrossMm = [surface.Across[0], surface.Across[^1]],
             DeepMm = [surface.Deep[0], surface.Deep[^1]],
             Samples = [surface.Across.Count, surface.Deep.Count],
-            MeshLines = meshDrawn,
+            MeshLines = taken.MeshLines,
             StepsMm = [
                 (surface.Across[^1] - surface.Across[0]) / (surface.Across.Count - 1),
                 (surface.Deep[^1] - surface.Deep[0]) / (surface.Deep.Count - 1)],
@@ -1679,14 +1570,14 @@ public static class SurfaceCommand
             SampledHighest = surface.SampledHighest,
             AppliedLowest = surface.AppliedLowest,
             AppliedHighest = surface.AppliedHighest,
-            TimeVarying = probe.TimeVarying,
+            TimeVarying = taken.TimeVarying,
             InstantUs = instantUs,
             CycleMean = cycleMean,
-            CycleMeanWindowUs = windowUs,
+            CycleMeanWindowUs = taken.CycleMeanWindowUs,
             Plateaus = surface.Plateaus,
-            Tainted = tainted,
-            ScaleDrawn = overlay is not null,
-            ScaleKind = scaleKind,
+            Tainted = taken.Tainted,
+            ScaleDrawn = laid.Overlay is not null,
+            ScaleKind = laid.ScaleKind,
             Csv = csv,
             Warnings = warningJson,
         };
@@ -1973,7 +1864,7 @@ public static class SurfaceCommand
     /// The range a surface is stated and scaled by: what was sampled, held to what the conductors
     /// hold where that is known.
     /// </summary>
-    private static (double Low, double High) Range(PotentialSurface surface) => Stated(
+    internal static (double Low, double High) Range(PotentialSurface surface) => Stated(
         surface.SampledLowest,
         surface.SampledHighest,
         surface.AppliedLowest is { } low && surface.AppliedHighest is { } high ? (low, high) : null);
@@ -2215,7 +2106,7 @@ public static class SurfaceCommand
     }
 
     /// <summary>Where the vertical scale stands: beside the base corner that appears leftmost.</summary>
-    private static (double X, double Z, List<(double X, double Y, double Z)> Points) Bar(
+    internal static (double X, double Z, List<(double X, double Y, double Z)> Points) Bar(
         PotentialSurface surface, double mmPerUnit, (double Azimuth, double Elevation) angles, double low, double high)
     {
         var (x, z) = ScaleFoot(surface, angles.Azimuth, angles.Elevation);
@@ -2284,7 +2175,7 @@ public static class SurfaceCommand
     }
 
     /// <summary>The vertical scale and its labels, in pixels over the finished picture.</summary>
-    private static RasterOverlay Overlay(
+    internal static RasterOverlay Overlay(
         PotentialSurface surface,
         (double X, double Z, List<(double X, double Y, double Z)> Points) bar,
         double[] matrix,
@@ -2360,7 +2251,7 @@ public static class SurfaceCommand
     /// conductor the plane meets has a square of its own color beside the strip, at what it holds.
     /// </para>
     /// </remarks>
-    private static RasterOverlay? ColorKey(
+    internal static RasterOverlay? ColorKey(
         PotentialSurface surface,
         (double X, double Z, List<(double X, double Y, double Z)> Points) bar,
         double[] matrix,
@@ -2531,7 +2422,7 @@ public static class SurfaceCommand
     /// Whether the vertical bar reads as a length in this view: false where it points at the
     /// viewer, by the rule the still's ruler uses for an arm (<see cref="ScaleIndicator.HiddenBelow"/>).
     /// </summary>
-    private static bool BarShows(double[] matrix, int width, int height)
+    internal static bool BarShows(double[] matrix, int width, int height)
     {
         // A millimeter of height on screen against a millimeter across the screen. Asked of the
         // view, not of the bar's own length, so a flat surface - whose bar has no length in any
@@ -2543,7 +2434,7 @@ public static class SurfaceCommand
     }
 
     /// <summary>Whether every stroke and every line of text of an overlay lies inside the picture.</summary>
-    private static bool Fits(RasterOverlay overlay, int width, int height)
+    internal static bool Fits(RasterOverlay overlay, int width, int height)
     {
         foreach (var stroke in overlay.Strokes)
         {
@@ -2653,7 +2544,7 @@ public static class SurfaceCommand
         _ => 0.0,
     };
 
-    private static IEnumerable<(double X, double Y, double Z)> Points(PictureLayer layer)
+    internal static IEnumerable<(double X, double Y, double Z)> Points(PictureLayer layer)
     {
         foreach (var mesh in layer.Meshes)
         {
@@ -2688,7 +2579,7 @@ public static class SurfaceCommand
             ("Source", $"{model} {outcome.ModelHash}"),
             ("Description", string.Create(
                 invariant,
-                $"einzel render surface: the {outcome.Height} on the {outcome.Plane} plane at {outcome.OffsetMm:G6} mm, {outcome.AcrossAxis} from {outcome.AcrossMm[0]:G6} to {outcome.AcrossMm[1]:G6} mm across and {outcome.DeepAxis} from {outcome.DeepMm[0]:G6} to {outcome.DeepMm[1]:G6} mm deep, {outcome.Samples[0]} by {outcome.Samples[1]} samples, drawn as height in the {outcome.View} view; {when}; conductors are flat plateaus at their own potential")),
+                $"einzel render surface: the {outcome.Height} on the {outcome.Plane} plane at {outcome.OffsetMm:G6} mm, {outcome.AcrossAxis} from {outcome.AcrossMm[0]:G6} to {outcome.AcrossMm[1]:G6} mm across and {outcome.DeepAxis} from {outcome.DeepMm[0]:G6} to {outcome.DeepMm[1]:G6} mm deep, {outcome.Samples[0]} by {outcome.Samples[1]} samples, drawn as height {(outcome.Camera is { } from ? $"from --camera {from} (azimuth and elevation in degrees)" : $"in the {outcome.View} view")}; {when}; conductors are flat plateaus at their own potential")),
             ("Scale", string.Create(
                 invariant,
                 $"height {outcome.HeightMmPerUnit:G6} mm per {outcome.Unit} ({outcome.UnitsPerMm:G6} {outcome.Unit} per drawn mm), ground at the plane; drawn values from {outcome.Lowest:G6} to {outcome.Highest:G6} {outcome.Unit}")),
@@ -2903,7 +2794,7 @@ public static class SurfaceCommand
         }
     }
 
-    private static EinzelException Refusal(string path, string constraint, string? suggestion = null) =>
+    internal static EinzelException Refusal(string path, string constraint, string? suggestion = null) =>
         new(new EinzelError
         {
             Code = ErrorCodes.SchemaInvalid,

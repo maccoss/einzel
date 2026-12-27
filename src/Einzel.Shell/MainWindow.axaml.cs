@@ -1488,11 +1488,9 @@ public sealed partial class MainWindow : Window, IDisposable
                 break;
 
             default:
-                // The point under the cursor follows it, both ways: dragging right brings the near side
-                // of the instrument right, and dragging down brings it down. Checked live against the
-                // near corner of a plate, after a first version turned it the wrong way sideways.
-                view.Orbit(
-                    OrbitDegreesPerPixel * (at.X - from.X), OrbitDegreesPerPixel * (at.Y - from.Y), _pivot);
+                var (azimuth, elevation) = ViewportGestures.TurnFor(at.X - from.X, at.Y - from.Y);
+
+                view.Orbit(azimuth, elevation, _pivot);
                 break;
         }
 
@@ -1870,13 +1868,6 @@ public sealed partial class MainWindow : Window, IDisposable
             this.FindControl<Border>("SettingHelp")!.IsVisible = true;
         }
     }
-
-    /// <summary>How far a drag across one pixel turns the camera.</summary>
-    /// <remarks>
-    /// About a half turn across a typical viewport, which is enough to go from the side view
-    /// to the end view in one sweep and small enough to set an angle by eye.
-    /// </remarks>
-    private const double OrbitDegreesPerPixel = 0.4;
 
     private void Items(string name, System.Collections.IEnumerable items) =>
         this.FindControl<ItemsControl>(name)!.ItemsSource = items;

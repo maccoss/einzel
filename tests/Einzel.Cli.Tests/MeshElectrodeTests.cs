@@ -1,3 +1,4 @@
+using Einzel.Commands;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -111,6 +112,22 @@ public sealed class MeshElectrodeTests(ITestOutputHelper output) : IDisposable
         File.WriteAllText(path, model.ToJsonString());
 
         return path;
+    }
+
+    /// <summary>A surface held is of the part's file as well as of the model: rewritten, it is not drawn again.</summary>
+    [Fact]
+    public void ASurfaceHeldIsNotOfAPartRewritten()
+    {
+        var path = Plates();
+        var text = File.ReadAllText(path);
+        var request = new SurfaceRequest(Samples: 21);
+        var held = SurfacePicture.Of(path, request);
+
+        Assert.True(held.IsOf(text, request));
+
+        File.WriteAllText(Path.Combine(_root, "models", "parts", "upper.stl"), BoxStl(-10, -10, -0.5, 10, 10, 0.5));
+
+        Assert.False(held.IsOf(text, request));
     }
 
     [Fact]

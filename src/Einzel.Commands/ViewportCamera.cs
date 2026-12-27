@@ -629,7 +629,7 @@ public sealed class ViewportCamera
     }
 
     /// <summary>An angle in degrees, brought into the half-open range from minus 180 to 180.</summary>
-    private static double Wrap(double degrees)
+    internal static double Wrap(double degrees)
     {
         var wrapped = Math.IEEERemainder(degrees, 360.0);
 
