@@ -124,10 +124,31 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
 
         Assert.True(await results.ForgetAsync(row), results.Status);
         Assert.Equal("flight time is no longer tested.", results.Status);
-        Assert.False(row.HasTest);
+        Assert.True(row is { HasTest: false, Holds: false, Misses: false });
         Assert.Empty(session.Expected());
         Assert.False(await results.ForgetAsync(row));
         Assert.Contains("there is no test", results.Status, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A figure that should be nothing is held to an amount, as no percentage of nothing is one.
+    /// </summary>
+    [Fact]
+    public async Task WhatShouldBeZeroIsHeldToAnAmount()
+    {
+        var session = Open("single-stage-reflectron");
+        var results = new ResultsViewModel(session);
+        await results.RefreshAsync(preview: false);
+
+        var row = Assert.Single(results.Rows.OfType<FigureRow>(), f => f.Name == "turnAroundTime");
+        (row.ExpectedValue, row.ExpectedWithin) = ("0", "0.5");
+
+        Assert.True(await results.ExpectAsync(row), results.Status);
+        output.WriteLine($"{session.Actions[^1].Command}: {row.Tested}");
+
+        Assert.Equal(0.5, session.Expected()["turnAroundTime"].Tolerance);
+        Assert.Equal(("0", "0.5"), (row.ExpectedValue, row.ExpectedWithin));
+        Assert.True(row.Holds);
     }
 
     /// <summary>What is not a number is said in words, and nothing is written.</summary>
