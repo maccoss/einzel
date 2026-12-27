@@ -591,7 +591,7 @@ public static class ResultsCommand
 
         // The cloud says of itself what the one ion a flight time is of does not: how a push between ions was worked out, what the
         // integrator gave up on. Several kinds of ion have theirs among the run's own.
-        return (figures, [.. run.FlightTime.Warnings.Concat(run.Ensemble?.Transmission.Warnings ?? []).DistinctBy(w => w.Code).Select(Warning)]);
+        return (figures, [.. run.FlightTime.Warnings.Concat(run.Ensemble?.Transmission.Warnings ?? []).DistinctBy(w => (w.Code, w.Message)).Select(Warning)]);
     }
 
     /// <summary>What the preview tier produced for each kind of ion, by figure name.</summary>
