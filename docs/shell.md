@@ -1635,7 +1635,7 @@ so the electrode does not slide from under the mouse; the drop fits the frame ag
 Pictures are drawn one at a time, each of where the electrode is when it starts, and the outline is
 always where the mouse is. **Quick means a second or less**, judged by the slowest picture since an
 electrode last moved: a redraw after a voltage edit adds up fields already held and says nothing of
-what a solve costs. Sixteen of the twenty-five templates draw that quickly on the machine this was measured on, ten in under
+what a solve costs. Sixteen of the twenty-five instruments draw that quickly on the machine this was measured on, ten in under
 150 ms. Three are close to the limit, `linear-ion-trap`, `c-trap` and `stellar-ion-trap`, and `c-trap`, whose first
 picture takes longer, follows from its second move on. For the rest, the solved volumes and the largest cross-sections, only the outline moves until the drop. So it is while the ions are being played.
 
@@ -1731,7 +1731,7 @@ it is solved, by the arithmetic `einzel estimate` does (`HeldSolves.Growth`), an
 **What one setting costs is held against that setting alone**: a fine mesh tried once and taken back leaves the voltages and a
 dragged electrode following as before.
 
-Of the twenty-five templates sixteen follow any setting on the machine this was measured on, and four large volumes,
+Of the twenty-five instruments sixteen follow any setting on the machine this was measured on, and four large volumes,
 `linear-ion-trap-3d`, `astral-3d`, `compact-astral-3d` and `ion-processor-3d`, follow a voltage in 0.3 to 0.9 s where a
 size takes 2 to 3 s. The other five, `lcq-ion-trap`, `pnnl-ion-funnel` and the three TIMS models, take longer than
 that to fly their ions and wait for Enter.
