@@ -184,6 +184,50 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         Assert.True(OutlineCommand.Execute(path, ModelJson.Write(edited)).Valid);
     }
 
+    /// <summary>A model that says no place, or not all of one, can be given one.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("{ \"value\": [], \"unit\": \"mm\" }")]
+    [InlineData("{ \"value\": [1.0], \"unit\": \"mm\" }")]
+    public void APlaceThatIsNotThereIsMade(string? place)
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Lens()))!.AsObject();
+        var source = root["source"]!.AsObject();
+
+        source.Remove("position");
+
+        if (place is not null)
+        {
+            source["position"] = System.Text.Json.Nodes.JsonNode.Parse(place);
+        }
+
+        var set = ModelJson.Parse(ModelSettings.With(root.ToJsonString(), "source/position/z", "0.3")).Source!.Position!;
+
+        Assert.Equal([place?.Contains('1', StringComparison.Ordinal) == true ? 1.0 : 0.0, 0.0, 0.3], set.Value);
+    }
+
+    /// <summary>What is offered for space charge is what the ways the model is run can use, and each can be chosen.</summary>
+    [Theory]
+    [InlineData("einzel-lens", "none direct pic")]
+    [InlineData("tims-tandem", "none meanField")]
+    public void SpaceChargeIsOfferedAsTheModelIsRun(string template, string offered)
+    {
+        var path = New("--from-template", template);
+        var row = Setting(path, "transport/spaceCharge");
+
+        Assert.Equal(offered.Split(' '), row.Choices!);
+
+        var text = File.ReadAllText(path);
+
+        foreach (var word in row.Choices!)
+        {
+            var edited = Sets(text, [(row.Path, word), .. ModelSettings.ToGoWith(text, row.Path, word)]);
+            var outcome = OutlineCommand.Execute(path, edited);
+
+            Assert.True(outcome.Valid, word + ": " + string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+        }
+    }
+
     /// <summary>What cannot be held is refused by what is wrong with it.</summary>
     [Theory]
     [InlineData("ion/mass", "800", "no setting of this name")]

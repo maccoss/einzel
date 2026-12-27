@@ -177,6 +177,31 @@ public sealed class UpdateWorkflowTests
     }
 
     [Fact]
+    public async Task ARestartWaitsForWhateverElseItWouldLose()
+    {
+        var (w, feed, _, _) = Make();
+        string? holds = "the text is not kept";
+
+        w.Holds = () => holds;
+        await w.CheckAtLaunchAsync();
+        await w.DownloadAsync(restartWhenDone: true, runActive: () => false);
+
+        Assert.Equal(UpdateStage.Ready, w.Stage);
+        Assert.True(w.CanRestart);
+        Assert.Equal(0, feed.Restarts);
+        Assert.Contains("the text is not kept", w.Message, StringComparison.Ordinal);
+
+        // A run is said first, and the reason is asked for again each time.
+        Assert.False(w.RestartNow(() => true));
+        Assert.Contains("run is in progress", w.Message, StringComparison.Ordinal);
+
+        holds = null;
+        Assert.True(w.RestartNow(() => false));
+        Assert.Null(w.HeldBy);
+        Assert.Equal(1, feed.Restarts);
+    }
+
+    [Fact]
     public async Task NothingCanBeDownloadedOrRestartedBeforeAnOffer()
     {
         var (w, feed, _, _) = Make();
