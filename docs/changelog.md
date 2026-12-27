@@ -11011,4 +11011,5 @@ Two findings from Stage 1 that bear on the spec:
   mobility worked out from the gas has no coefficient.
 
 - **A figure calls a setting what the box beside it does.** The Scan tab offered "center potential" and drew "axisCrossing against centerPotential" under it, and said "best: centerPotential". Splitting a name into
-  words was the window's, so a figure and a report could not use it. It is `NameWords` in `Einzel.Commands` now, one function for the window, `einzel render plot` and the report. Names in study files, results and command lines are unchanged.
+  words was the window's, so a figure and a report could not use it. It is `NameWords` in `Einzel.Commands` now, one function for the window, `einzel render plot` and the report. Names in study files, results and command lines are unchanged; the series in the CSV
+  of a figure's points is named as the figure names it.
