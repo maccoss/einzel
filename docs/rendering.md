@@ -1316,7 +1316,7 @@ walls, slowed from 1 keV, and comes down the far side nearer the axis than it we
 ## `render plot` - a graph of what was stored
 
 ```
-einzel render plot <model.json | stored.json> [--of arrivals|landing|scan] [--bins N] [--format svg|pdf]
+einzel render plot <model.json | stored.json> [--of arrivals|landing|scan|spread] [--bins N] [--format svg|pdf]
                    [--out file] [--csv file] [--width-mm N] [--project dir] [--dry-run] [--json]
 ```
 
@@ -1334,7 +1334,11 @@ or scan.
   in, which the plot names ("seen along y"). On a flat detector that is straight at it.
 - **`scan`**: the curve a scan found, with the value at the model's own setting as a dashed line.
   **A point that gave no value is a cross on the axis and a break in the line**, with its reason in
-  `--json`, the table and the window's pointer: on a stability scan the break is the answer.
+  `--json`, the table and the window's pointer: on a stability scan the break is the answer. A search for the best, or for an
+  edge, is this too: the places it tried make the curve, with the best marked, or a dashed line at the value crossed and
+  an upright one at the edge. A search over several settings is drawn try by try, with the best so far.
+- **`spread`**: how a figure is spread over the instruments a tolerance sweep built, counted into bins, with an upright line at the
+  instrument built exactly and what each tolerance does alone in the notes.
 
 **It computes nothing a run did not.** The points are the stored ones, so a plot and the numbers
 beside it cannot disagree, and a run without a cloud is refused with what would give it one. The

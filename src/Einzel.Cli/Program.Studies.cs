@@ -15,13 +15,29 @@ public static partial class Program
         if (options.Positional.Count == 0)
         {
             Console.Error.WriteLine("usage: einzel sweep <study.json> [--project <dir>] [--dry-run] [--json]");
+            Console.Error.WriteLine("       einzel sweep <model.json> --tolerance <name>=<most it is off by>... --figure <name>");
+            Console.Error.WriteLine("              [--draws N] [--seed N] [--normal] [--ions N] [--project <dir>] [--dry-run] [--json]");
+            Console.Error.WriteLine("  --tolerance  in the parameter's own declared unit; once for each that is not held exactly");
+            Console.Error.WriteLine("  --normal     a tolerance is one standard deviation, not a limit");
             Console.Error.WriteLine("run 'einzel schema --study' for the shape of a study file");
             return (int)ExitCode.ValidationFailure;
         }
 
-        var studyPath = Path.GetFullPath(options.Positional[0]);
-        var root = options.PathValue(PathOption.Project) ?? InferProjectRoot(studyPath);
-        var outcome = StudyCommand.Sweep(studyPath, new ProjectLayout(root), options.Has("dry-run"));
+        if (!TrySweepRequest(options, out var request))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        var given = Path.GetFullPath(options.Positional[0]);
+        var layout = new ProjectLayout(options.PathValue(PathOption.Project) ?? InferProjectRoot(given));
+        var saying = Saying();
+
+        void Progress(SweepProgress reached) =>
+            saying(() => string.Create(CultureInfo.InvariantCulture, $"{reached.Done} of {reached.Of} instruments"));
+
+        var outcome = Described(request is not null, () => request is null
+            ? StudyCommand.Sweep(given, layout, options.Has("dry-run"), Progress)
+            : StudyCommand.Sweep(given, request, layout, options.Has("dry-run"), Progress));
 
         if (options.Has("json"))
         {
@@ -35,6 +51,11 @@ public static partial class Program
             Console.Out.WriteLine(string.Create(
                 invariant,
                 $"would sweep {outcome.Draws} draws of {outcome.FigureOfMerit.Name} over {outcome.ModelPath}"));
+
+            if (request is not null)
+            {
+                Console.Out.WriteLine($"would write {outcome.StudyPath}");
+            }
 
             return (int)ExitCode.Success;
         }
@@ -119,34 +140,14 @@ public static partial class Program
 
         var given = Path.GetFullPath(options.Positional[0]);
         var layout = new ProjectLayout(options.PathValue(PathOption.Project) ?? InferProjectRoot(given));
-        var said = System.Diagnostics.Stopwatch.StartNew();
+        var saying = Saying();
 
-        // Said every half minute and no oftener, on stderr, as a run's progress is.
-        void Progress(ScanProgress reached)
-        {
-            if (said.Elapsed.TotalSeconds >= 30.0)
-            {
-                said.Restart();
-                Console.Error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{reached.Done} of {reached.Points} points"));
-            }
-        }
+        void Progress(ScanProgress reached) =>
+            saying(() => string.Create(CultureInfo.InvariantCulture, $"{reached.Done} of {reached.Points} points"));
 
-        ScanOutcome outcome;
-
-        try
-        {
-            outcome = request is null
-                ? StudyCommand.Scan(given, layout, options.Has("dry-run"), Progress)
-                : StudyCommand.Scan(given, request, layout, options.Has("dry-run"), Progress);
-        }
-        catch (EinzelException refused) when (request is not null && refused.Error.Path is ("/scan/parameter" or "/figureOfMerit"))
-        {
-            // Nobody wrote the study these are places in: what was typed is the flag.
-            throw new EinzelException(refused.Error with
-            {
-                Path = refused.Error.Path == "/figureOfMerit" ? "/args/--figure" : "/args/--parameter",
-            });
-        }
+        var outcome = Described(request is not null, () => request is null
+            ? StudyCommand.Scan(given, layout, options.Has("dry-run"), Progress)
+            : StudyCommand.Scan(given, request, layout, options.Has("dry-run"), Progress));
 
         if (options.Has("json"))
         {
@@ -227,15 +228,6 @@ public static partial class Program
         return (int)ExitCode.Success;
     }
 
-    private static string? FlagOf(string? path) => path switch
-    {
-        "/variables/0/parameter" => "parameter",
-        "/figureOfMerit" => "figure",
-        "/maximumEvaluations" => "tries",
-        "/sense" or "/target" or "/look" => path[1..],
-        _ => null,
-    };
-
     /// <summary>
     /// The search a command line describes, or null where it names a study file instead.
     /// </summary>
@@ -249,8 +241,9 @@ public static partial class Program
         if (!TryNumberFlag(options, "from", "a number in the parameter's own unit", out var from)
             || !TryNumberFlag(options, "to", "a number in the parameter's own unit", out var to)
             || !TryNumberFlag(options, "target", "a number in the figure's own unit", out var target)
+            || !TryAlso(options, out var also)
             || !TryWholeFlag(options, "look", OptimizeRequest.UsualLook, 3, StudyCommand.MostScanPoints, out var look, "a whole number of places")
-            || !TryWholeFlag(options, "tries", Math.Max(OptimizeRequest.UsualTries, look + 45), 7, 10 * StudyCommand.MostScanPoints, out var tries, "a whole number of tries")
+            || !TryWholeFlag(options, "tries", Math.Max(OptimizeRequest.UsualTriesFor(1 + also.Count), look + 45), 7, 10 * StudyCommand.MostScanPoints, out var tries, "a whole number of tries")
             || !TryWholeFlag(options, "ions", 0, 1, 10_000_000, out var ions, "a whole number of ions"))
         {
             return false;
@@ -276,7 +269,7 @@ public static partial class Program
 
         // None of it: the file is a study, which says all this for itself.
         if (!needed.Any(n => n.Given) && !options.Has("sense") && !options.Has("target")
-            && !options.Has("look") && !options.Has("tries") && !options.Has("ions"))
+            && !options.Has("look") && !options.Has("tries") && !options.Has("ions") && also.Count == 0)
         {
             return true;
         }
@@ -290,7 +283,7 @@ public static partial class Program
         }
 
         request = new OptimizeRequest(
-            parameter!, from!.Value, to!.Value, figure!, sense, target, look, tries, ions > 0 ? ions : null);
+            parameter!, from!.Value, to!.Value, figure!, sense, target, look, tries, ions > 0 ? ions : null) { Also = also };
 
         return true;
     }
@@ -351,13 +344,29 @@ public static partial class Program
         {
             Console.Error.WriteLine(
                 "usage: einzel boundary <study.json> [--project <dir>] [--dry-run] [--json]");
+            Console.Error.WriteLine("       einzel boundary <model.json> --parameter <name> --from <x> --to <y> --figure <name> --threshold <value>");
+            Console.Error.WriteLine("              [--inside above|below] [--ions N] [--project <dir>] [--dry-run] [--json]");
+            Console.Error.WriteLine("  --from, --to  in the parameter's own declared unit; the figure crosses the value between them");
+            Console.Error.WriteLine("  --threshold   the value it crosses, in the figure's own unit");
             Console.Error.WriteLine("run 'einzel schema --study' for the shape of a study file");
             return (int)ExitCode.ValidationFailure;
         }
 
-        var studyPath = Path.GetFullPath(options.Positional[0]);
-        var root = options.PathValue(PathOption.Project) ?? InferProjectRoot(studyPath);
-        var outcome = StudyCommand.Boundary(studyPath, new ProjectLayout(root), options.Has("dry-run"));
+        if (!TryBoundaryRequest(options, out var request))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        var given = Path.GetFullPath(options.Positional[0]);
+        var layout = new ProjectLayout(options.PathValue(PathOption.Project) ?? InferProjectRoot(given));
+        var saying = Saying();
+
+        void Progress(BoundaryProgress reached) =>
+            saying(() => string.Create(CultureInfo.InvariantCulture, $"{reached.Done} tried, of {reached.AtMost} at most"));
+
+        var outcome = Described(request is not null, () => request is null
+            ? StudyCommand.Boundary(given, layout, options.Has("dry-run"), Progress)
+            : StudyCommand.Boundary(given, request, layout, options.Has("dry-run"), Progress));
 
         if (options.Has("json"))
         {
@@ -372,6 +381,11 @@ public static partial class Program
                 invariant,
                 $"would bisect for {outcome.Parameter} where {outcome.FigureOfMerit.Name} crosses "
                 + $"{outcome.Threshold:G6} in {outcome.ModelPath}"));
+
+            if (request is not null)
+            {
+                Console.Out.WriteLine($"would write {outcome.StudyPath}");
+            }
 
             return (int)ExitCode.Success;
         }
@@ -443,9 +457,10 @@ public static partial class Program
         {
             Console.Error.WriteLine("usage: einzel optimize <study.json> [--project <dir>] [--dry-run] [--json]");
             Console.Error.WriteLine("       einzel optimize <model.json> --parameter <name> --from <x> --to <y> --figure <name>");
-            Console.Error.WriteLine("              [--sense minimize|maximize | --target <value>] [--look N] [--tries N] [--ions N]");
+            Console.Error.WriteLine("              [--also <name>=<from>:<to>]... [--sense minimize|maximize | --target <value>] [--look N] [--tries N] [--ions N]");
             Console.Error.WriteLine("              [--project <dir>] [--dry-run] [--json]");
             Console.Error.WriteLine("  --from, --to  in the parameter's own declared unit, as 'einzel outline' lists it");
+            Console.Error.WriteLine("  --also        another parameter to vary together with the first, over its own range");
             Console.Error.WriteLine("  --target      a value to come near to, in the figure's own unit");
             Console.Error.WriteLine("run 'einzel schema --study' for the shape of a study file");
             return (int)ExitCode.ValidationFailure;
@@ -458,31 +473,14 @@ public static partial class Program
 
         var given = Path.GetFullPath(options.Positional[0]);
         var layout = new ProjectLayout(options.PathValue(PathOption.Project) ?? InferProjectRoot(given));
-        var said = System.Diagnostics.Stopwatch.StartNew();
+        var saying = Saying();
 
-        // Said every half minute and no oftener, on stderr, as a run's progress is.
-        void Progress(SearchProgress reached)
-        {
-            if (said.Elapsed.TotalSeconds >= 30.0)
-            {
-                said.Restart();
-                Console.Error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{reached.Done} tried, of {reached.AtMost} at most"));
-            }
-        }
+        void Progress(SearchProgress reached) =>
+            saying(() => string.Create(CultureInfo.InvariantCulture, $"{reached.Done} tried, of {reached.AtMost} at most"));
 
-        OptimizeOutcome outcome;
-
-        try
-        {
-            outcome = request is null
-                ? StudyCommand.Optimize(given, layout, options.Has("dry-run"), Progress)
-                : StudyCommand.Optimize(given, request, layout, options.Has("dry-run"), Progress);
-        }
-        catch (EinzelException refused) when (request is not null && FlagOf(refused.Error.Path) is { } flag)
-        {
-            // Nobody wrote the study these are places in: what was typed is the flag.
-            throw new EinzelException(refused.Error with { Path = "/args/--" + flag });
-        }
+        var outcome = Described(request is not null, () => request is null
+            ? StudyCommand.Optimize(given, layout, options.Has("dry-run"), Progress)
+            : StudyCommand.Optimize(given, request, layout, options.Has("dry-run"), Progress));
 
         if (options.Has("json"))
         {

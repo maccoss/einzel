@@ -632,7 +632,7 @@ It looks at fifteen voltages spread over the range and then closes in between th
 that 100 mm lies between. The `+/-` is how
 closely it closed in, and not how well the lens is known: the warning it prints says that the mesh is not in it.
 Leave `--target` out and it finds where the figure is smallest, or with `--sense maximize` largest. In the
-window this is **Find best**, beside **Scan**, with a button that puts the answer in the model.
+window this is **Find the best values** on the Scan tab, with a button that puts the answer in the model.
 
 Other study kinds use the same file shape: `einzel sweep` (tolerance Monte Carlo
 over declared parameters), `einzel optimize` (Nelder-Mead or CMA-ES) and

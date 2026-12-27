@@ -958,8 +958,7 @@ depends on the flight; and on the Astral the redraw is now the one 24-oscillatio
   device this mode exists for is a funnel, which is nothing but electrodes.
 - **Equipotential surfaces** as opposed to slices. §16 offers either; the slice was chosen
   because a nest of closed surfaces hides the trajectories.
-- **More than one parameter in a scan**, and the other studies - tolerance sweeps, optimization
-  and boundary searches - from the window. All run from the command line.
+- **A scan of two parameters**, as a map of the figure. Neither the window nor the command line has one.
 - **One more view**: the figure composer. The update notice is no longer among them -
   `Einzel.Update` exists and the window carries its bar.
 
@@ -2037,9 +2036,36 @@ end of the status line - which is what a script branches on and not what a perso
 - `WarningNote` decides the order and `WarningWords`, in the command layer, has the words, because `einzel
   report` writes them on its page too. A test holds the table to every warning code there is, both ways.
 
-### Find best, beside Scan
+### Four studies on the Scan tab
 
-The **Scan** tab varies one setting and reads one figure. **Find best** uses the same boxes and closes in on one value of the
+The box at the top says what to do, and only that study's boxes are under it. One button, **Start**, runs it.
+
+| | Asks for | Gives | Is |
+| --- | --- | --- | --- |
+| **Scan a range** | a setting, a range, how many points | the curve | `einzel scan` |
+| **Find the best values** | one setting or several, a range for each, what best is | the best value of each, with **Use** | `einzel optimize` |
+| **Find where it crosses a value** | a setting, a range, the value | the last two values the edge lies between | `einzel boundary` |
+| **Check building tolerances** | how far each parameter may be off, how many to build | how the figure spreads, and what each tolerance does alone | `einzel sweep` |
+
+Each is a study and a result in the project, is journaled as the command that makes it again, fills in as it goes and hears
+**Stop**. The list of stored ones has all four.
+
+**Tolerances are typed beside every parameter there is**, with what it is now; one left empty is held exactly. What was typed stays through an
+edit of the model. **+ vary another with it** adds a setting to a search, and **Use** puts all the best values in the
+model as one edit, so one **Undo** takes them all back.
+
+**Which side of an edge counts is not asked.** It matters only where the figure stops existing, which is always outside:
+the side a figure is good on is the other one, so it is above for a transmission and below for a spread.
+
+**The tab scrolls as one.** It was docked from the top, and once a study needed more boxes than a scan the plot lay over the
+button that starts it in a low window. Seen by making the window 700 pixels high.
+
+**Checked in a live window**: all four on the lens, a tolerance left empty, an edit in between, and a stored one
+brought back. `ScanPanelTests` and `DescribedStudiesTests` run every journaled line again and compare the results.
+
+### Finding the best
+
+**Find the best values** closes in on one value of the
 setting: where the figure is the largest, the smallest, or the nearest to a value typed beside it. Which of the three is
 offered goes with the figure - more transmission is better, less arrival spread is, and a focus or a flight time has a
 value somebody wants. Each place tried is on the curve as it comes, the best is marked, and **Use 587.288 V** puts it in the
@@ -2049,8 +2075,7 @@ It is `einzel optimize` with the range on the line, journaled as that, and store
 scans. What qualifies the answer is said in words under the buttons: that the best is at the end of the range, that a stretch of
 values is equally good, that nothing in the range gives what was asked for.
 
-**Checked in a live window**: the lens's voltage for a focus at 100 mm. **Not done**: two settings at
-once from the window; a study file takes any number.
+**Checked in a live window**: the lens's voltage for a focus at 100 mm.
 
 ### The session moved, and the window stopped going around it
 

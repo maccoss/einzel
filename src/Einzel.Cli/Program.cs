@@ -912,13 +912,17 @@ public static partial class Program
           project [dir]                 what the project holds, and the state of each model
           report [dir] [--out <f>]      an account of what has been run, as one HTML page
           sweep <study.json>            tolerance Monte Carlo, and which parameter binds first
+          sweep <model.json>            the same, described here and written down as a study
+                --tolerance <name>=<most it is off by>... --figure <name> [--draws N] [--normal]
           scan <study.json>             one parameter across a range, one row per point
           scan <model.json>             the same, described here and written down as a study
                 --parameter <name> --from <x> --to <y> --figure <name> [--points N] [--log]
           boundary <study.json>         bisect onto a stability boundary (Class B, ACC-6)
+          boundary <model.json>         where a figure crosses a value, described here
+                --parameter <name> --from <x> --to <y> --figure <name> --threshold <value>
           optimize <study.json>         search the declared parameters for a better design
-          optimize <model.json>         the best value of one parameter, described here
-                --parameter <name> --from <x> --to <y> --figure <name>
+          optimize <model.json>         the best value of a parameter or several, described here
+                --parameter <name> --from <x> --to <y> --figure <name> [--also <name>=<x>:<y>]...
                 [--sense minimize|maximize | --target <value>] [--look N] [--tries N]
           export <model.json>           write the solved field as VTK ImageData
                 --composite             the summed field and E at one instant, on a grid
@@ -928,8 +932,8 @@ public static partial class Program
           render still <model.json>     the 3D viewport's picture of the instrument, as a PNG
           render film <model.json>      the same picture with its ions moving, as a GIF
           render surface <model.json>   the potential on a plane drawn as height, as a PNG
-          render plot <result or scan>  a stored result as a graph: arrival times, landing, a scan
-                --of arrivals|landing|scan [--bins N] [--csv <f>] [--format svg|pdf]
+          render plot <result or scan>  a stored result as a graph: arrival times, landing, a study
+                --of arrivals|landing|scan|spread [--bins N] [--csv <f>] [--format svg|pdf]
           ext list | test | register    the extension authoring loop
           agents-md [dir]               regenerate the platform layer of AGENTS.md
 

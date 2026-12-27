@@ -24,6 +24,12 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   the cursor is explained, and Keep (Ctrl+S) makes it the model and redraws it. `einzel validate` gives line numbers too, a misspelled
   name is answered with the one it was probably meant for, and `einzel schema --field source/cloud` says what may be written in one place.
 
+- **The window's Scan tab does all four studies**: scan a range, find the best values, find where a figure crosses a value, and check
+  building tolerances. Type how far each part may be off and it builds 200 instruments, shows how the figure spreads and says
+  which tolerance matters most. A search for the best can vary several settings together, and **Use** puts them all in the model.
+  On one command line: `einzel sweep model.json --tolerance bore=0.05 --figure flightTime`, `einzel boundary model.json ...
+  --threshold 20` and `einzel optimize ... --also gap=4:8`. `einzel render plot` draws each of them.
+
 - Electrodes can be moved, resized, copied, removed and added in the window. Click one, press **Move**, and
   drag it or type how far; drag one of the handles round it to make it larger or smaller; **Add electrode** is on the toolbar. A moved electrode keeps the formula
   that places it, so the model's other settings still carry it along, and a move into another
@@ -39,7 +45,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - Warnings in the window and in `einzel report` say in plain words what is wrong with a result and what to
   do about it. The numbers and the code are behind **Details**.
 
-- **Find best** in the window's Scan tab finds the value of a setting where a figure is largest, smallest or
+- **Find the best values** on the window's Scan tab finds the value of a setting where a figure is largest, smallest or
   nearest to a value you type, and puts it in the model at a press. On the command line: `einzel
   optimize model.json --parameter centerPotential --from 300 --to 800 --figure axisCrossing --target 100`.
   Study files gain `look` and `target`.
@@ -115,6 +121,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   depend on it.
 
 ## Bug Fixes
+- `einzel boundary` reads its threshold in the figure's own unit, as it prints it: 20 for a flight time is 20 us. It had
+  been taken as 20 seconds. Searches of a transmission, which has no unit, are unchanged.
 - **See through metal** in the window is as clear as in a saved picture. Grounded electrodes had all
   but vanished.
 - The 3D and Top views look down on the instrument. They looked up at it from underneath, in the

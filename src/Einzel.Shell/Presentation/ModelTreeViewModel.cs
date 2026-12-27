@@ -484,6 +484,19 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
             [(name, value.ToString("R", CultureInfo.InvariantCulture))]);
     }
 
+    /// <summary>Puts the best values a search found in the model, as one edit.</summary>
+    /// <param name="best">The values.</param>
+    /// <returns>Whether the edit was applied.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="best"/> is null.</exception>
+    public bool Use(IReadOnlyList<FoundBest> best)
+    {
+        ArgumentNullException.ThrowIfNull(best);
+
+        return best.Count > 0 && Set(
+            "set " + string.Join(", ", best.Select(b => $"{b.Parameter} to {b.Text}")),
+            [.. best.Select(b => (b.Parameter, b.Value.ToString("R", CultureInfo.InvariantCulture)))]);
+    }
+
     private bool Set(string described, IReadOnlyList<(string Name, string Value)> values)
     {
         try

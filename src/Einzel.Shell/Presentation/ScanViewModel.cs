@@ -33,7 +33,8 @@ public enum SearchGoal
 public sealed record FoundBest(string Parameter, double Value, string Text);
 
 /// <summary>
-/// Varies one parameter over a range and shows how a figure of merit moves, or finds where it is best.
+/// Asks how a figure of merit moves with the model's settings: over a range, where it is best, where it crosses a
+/// value, and what the tolerances of building do to it.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -61,6 +62,28 @@ public sealed class ScanViewModel
 
         _session = session;
     }
+
+    /// <summary>What the panel can be asked to do, in the order of <see cref="StudyKind"/>.</summary>
+    public static IReadOnlyList<string> Kinds { get; } =
+        ["Scan a range", "Find the best values", "Find where it crosses a value", "Check building tolerances"];
+
+    /// <summary>What it is asked to do.</summary>
+    public StudyKind Kind { get; set; }
+
+    /// <summary>The settings a search for the best varies besides the first.</summary>
+    public ObservableCollection<AlsoVaried> Also { get; } = [];
+
+    /// <summary>Every parameter, with the most it may be off by; one left empty is held exactly.</summary>
+    public ObservableCollection<ToleranceRow> Tolerances { get; } = [];
+
+    /// <summary>The value to find where the figure crosses, as typed, in the figure's unit.</summary>
+    public string Threshold { get; set; } = string.Empty;
+
+    /// <summary>How many instruments to build within the tolerances, as typed.</summary>
+    public string Draws { get; set; } = SweepRequest.UsualDraws.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Whether a tolerance is one standard deviation rather than a limit.</summary>
+    public bool Normal { get; set; }
 
     /// <summary>The parameters that can be varied.</summary>
     public ObservableCollection<ScanParameter> Parameters { get; } = [];
@@ -108,25 +131,31 @@ public sealed class ScanViewModel
     /// <summary>The value to come near to, as typed, in the figure's unit.</summary>
     public string Target { get; set; } = string.Empty;
 
-    /// <summary>The best value of the search on show, or null where what is on show is not one that found any.</summary>
+    /// <summary>The best value of each setting the search on show varied, or none where what is on show is not one that found any.</summary>
     /// <remarks>
     /// In the unit the model declares the parameter in, which is what putting it there takes. A
     /// study somebody wrote may be in another: volts, for a setting in kilovolts.
     /// </remarks>
-    public FoundBest? Best
+    public IReadOnlyList<FoundBest> Best
     {
         get
         {
-            if (Plot is not { } plot
-                || plot.Series.FirstOrDefault(s => s.Name == "best") is not { X: [var at] }
-                || Parameters.FirstOrDefault(p => p.Name == plot.X.Label) is not { } parameter)
+            var found = new List<FoundBest>();
+
+            foreach (var best in Plot?.Best ?? [])
             {
-                return null;
+                // Some of them without the others are not what was found.
+                if (Parameters.FirstOrDefault(p => p.Name == best.Parameter) is not { } parameter)
+                {
+                    return [];
+                }
+
+                var text = Text(Quantity.From(best.Value, best.Unit).In(parameter.Unit));
+
+                found.Add(new FoundBest(parameter.Name, double.Parse(text, CultureInfo.InvariantCulture), Words.WithUnit(text, parameter.Unit)));
             }
 
-            var text = Text(Quantity.From(at, plot.X.Unit).In(parameter.Unit));
-
-            return new FoundBest(parameter.Name, double.Parse(text, CultureInfo.InvariantCulture), Words.WithUnit(text, parameter.Unit));
+            return found;
         }
     }
 
@@ -146,7 +175,7 @@ public sealed class ScanViewModel
     public PlotOutcome? Plot { get; private set; }
 
     /// <summary>What the panel is showing, or why it is not.</summary>
-    public string Status { get; private set; } = "Choose what to vary and what to read, then Scan for the curve or Find best for one value.";
+    public string Status { get; private set; } = "Choose what to do, what to vary and what to read, then Start.";
 
     /// <summary>Whether the last scan was stopped.</summary>
     public bool Stopped { get; private set; }
@@ -200,6 +229,23 @@ public sealed class ScanViewModel
             Choose(Parameters.FirstOrDefault());
         }
 
+        // What was typed for a parameter stays with it, and one the model no longer has goes.
+        var typed = Tolerances.ToDictionary(t => t.Parameter.Name, t => t.HalfWidth);
+        Replace(Tolerances, Parameters.Select(p => new ToleranceRow(p) { HalfWidth = typed.GetValueOrDefault(p.Name, string.Empty) }));
+
+        foreach (var row in Also.ToList())
+        {
+            if (Parameters.FirstOrDefault(p => p.Name == row.Parameter?.Name) is { } still)
+            {
+                Replace(row.Offered, Parameters);
+                row.Parameter = still;
+            }
+            else
+            {
+                Also.Remove(row);
+            }
+        }
+
         ReadStored();
         Offered?.Invoke(this, EventArgs.Empty);
 
@@ -228,6 +274,24 @@ public sealed class ScanViewModel
         To = Text(parameter.To);
 
         Offered?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Adds a setting for a search to vary, one that is not varied already.</summary>
+    /// <returns>Whether there was one left.</returns>
+    public bool AddAlso()
+    {
+        if (Parameters.FirstOrDefault(p => p.Name != Parameter?.Name && Also.All(a => a.Parameter?.Name != p.Name)) is not { } free)
+        {
+            Say("every parameter there is is varied already");
+            return false;
+        }
+
+        var row = new AlsoVaried();
+        Replace(row.Offered, Parameters);
+        row.Parameter = free;
+        Also.Add(row);
+
+        return true;
     }
 
     /// <summary>Shows a stored scan.</summary>
@@ -283,6 +347,27 @@ public sealed class ScanViewModel
             return null;
         }
 
+        var also = new List<SearchedParameter>();
+
+        foreach (var row in Also)
+        {
+            var name = Words.Of(row.Parameter!.Name);
+
+            if (row.Parameter.Name == Parameter!.Name || also.Any(a => a.Parameter == row.Parameter.Name))
+            {
+                Say($"{name} is to be varied twice: choose another in one of the rows, or take the row away");
+                return null;
+            }
+
+            if (Number(row.From) is not { } low || Number(row.To) is not { } high)
+            {
+                Say($"the range of {name} is two numbers{(row.Unit.Length > 0 ? " of " + row.Unit : string.Empty)}, written with a point, and '{row.From}' to '{row.To}' is not");
+                return null;
+            }
+
+            also.Add(new SearchedParameter(row.Parameter.Name, low, high));
+        }
+
         double? target = null;
 
         if (Goal == SearchGoal.Nearest)
@@ -291,7 +376,7 @@ public sealed class ScanViewModel
 
             if (target is null)
             {
-                Say($"what {Words.Of(Figure!.Name)} should come near to is {Kind(Figure.Unit)}, written with a point, and '{Target}' is not one");
+                Say($"what {Words.Of(Figure!.Name)} should come near to is {NumberOf(Figure.Unit)}, written with a point, and '{Target}' is not one");
                 return null;
             }
         }
@@ -302,10 +387,102 @@ public sealed class ScanViewModel
             range.To,
             Figure!.Name,
             Goal switch { SearchGoal.Largest => "maximize", SearchGoal.Smallest => "minimize", _ => null },
-            target);
+            target)
+        {
+            Also = also,
+            Tries = OptimizeRequest.UsualTriesFor(1 + also.Count),
+        };
     }
 
-    private static string Kind(string unit) => unit is "1" or "" ? "a number" : $"a number of {unit}";
+    /// <summary>The search for an edge the boxes describe, or null where they do not describe one.</summary>
+    /// <returns>The search; where it is null, <see cref="Status"/> says which box and why.</returns>
+    /// <remarks>
+    /// Which side counts as inside matters only where the figure stops existing, which is always outside: the side it
+    /// is good on is the other one.
+    /// </remarks>
+    public BoundaryRequest? EdgeRequest()
+    {
+        if (Range() is not { } range)
+        {
+            return null;
+        }
+
+        if (Number(Threshold) is not { } threshold)
+        {
+            Say($"the value for {Words.Of(Figure!.Name)} to cross is {NumberOf(Figure.Unit)}, written with a point, and '{Threshold}' is not one");
+            return null;
+        }
+
+        return new BoundaryRequest(
+            Parameter!.Name, range.From, range.To, Figure!.Name, threshold, Figure.LargerIsBetter || Figure.ForAValue ? "above" : "below");
+    }
+
+    /// <summary>The tolerance sweep the boxes describe, or null where they do not describe one.</summary>
+    /// <returns>The sweep; where it is null, <see cref="Status"/> says which box and why.</returns>
+    public SweepRequest? ToleranceRequest()
+    {
+        if (Figure is null || Tolerances.Count == 0)
+        {
+            Say("there is nothing to vary: the model declares no parameter that can be");
+            return null;
+        }
+
+        var given = new List<ParameterTolerance>();
+
+        foreach (var row in Tolerances.Where(t => !string.IsNullOrWhiteSpace(t.HalfWidth)))
+        {
+            if (Number(row.HalfWidth) is not { } half || half < 0.0)
+            {
+                Say($"the tolerance of {Words.Of(row.Parameter.Name)} is {NumberOf(row.Parameter.Unit)}, written with a point, and '{row.HalfWidth}' is not one");
+                return null;
+            }
+
+            // Nothing is what it means: this one is held exactly.
+            if (half > 0.0)
+            {
+                given.Add(new ParameterTolerance(row.Parameter.Name, half));
+            }
+        }
+
+        if (given.Count == 0)
+        {
+            Say("no parameter has a tolerance yet: type the most it may be off by next to each one that is not held exactly");
+            return null;
+        }
+
+        if (!int.TryParse(Draws.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var draws) || draws < 2 || draws > StudyCommand.MostScanPoints)
+        {
+            Say(string.Create(CultureInfo.InvariantCulture, $"how many to build is a whole number from 2 to {StudyCommand.MostScanPoints}, and '{Draws}' is not one"));
+            return null;
+        }
+
+        return new SweepRequest(given, Figure.Name, draws, Normal: Normal);
+    }
+
+    /// <summary>Whether the boxes describe what is to be done; where they do not, <see cref="Status"/> says why.</summary>
+    /// <returns>Whether they do.</returns>
+    public bool Described() => Kind switch
+    {
+        StudyKind.Best => SearchRequest() is not null,
+        StudyKind.Edge => EdgeRequest() is not null,
+        StudyKind.Tolerances => ToleranceRequest() is not null,
+        _ => Request() is not null,
+    };
+
+    /// <summary>Does what the panel is asked to, filling in the plot as it goes.</summary>
+    /// <param name="post">Runs something on the window's thread.</param>
+    /// <param name="stopping">Canceled to stop, which is heard between one evaluation and the next.</param>
+    /// <returns>Whether it finished and was stored.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="post"/> is null.</exception>
+    public Task<bool> DoAsync(Action<Action> post, CancellationToken stopping = default) => Kind switch
+    {
+        StudyKind.Best => SearchAsync(post, stopping),
+        StudyKind.Edge => EdgeAsync(post, stopping),
+        StudyKind.Tolerances => TolerancesAsync(post, stopping),
+        _ => RunAsync(post, stopping),
+    };
+
+    private static string NumberOf(string unit) => unit is "1" or "" ? "a number" : $"a number of {unit}";
 
     private (double From, double To)? Range()
     {
@@ -317,13 +494,13 @@ public sealed class ScanViewModel
 
         if (Number(From) is not { } from)
         {
-            Say($"the start of the range is {Kind(Parameter.Unit)}, written with a point, and '{From}' is not one");
+            Say($"the start of the range is {NumberOf(Parameter.Unit)}, written with a point, and '{From}' is not one");
             return null;
         }
 
         if (Number(To) is not { } to)
         {
-            Say($"the end of the range is {Kind(Parameter.Unit)}, written with a point, and '{To}' is not one");
+            Say($"the end of the range is {NumberOf(Parameter.Unit)}, written with a point, and '{To}' is not one");
             return null;
         }
 
@@ -379,6 +556,56 @@ public sealed class ScanViewModel
                 });
     }
 
+    /// <summary>Finds where the figure crosses the value in the box, filling in the curve as it goes.</summary>
+    /// <param name="post">Runs something on the window's thread.</param>
+    /// <param name="stopping">Canceled to stop, which is heard between one try and the next.</param>
+    /// <returns>Whether a search finished and was stored.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="post"/> is null.</exception>
+    public Task<bool> EdgeAsync(Action<Action> post, CancellationToken stopping = default)
+    {
+        ArgumentNullException.ThrowIfNull(post);
+
+        return EdgeRequest() is not { } request
+            ? Nothing()
+            : FillAsync(
+                post,
+                "tries at most",
+                async reached =>
+                {
+                    var outcome = await _session.EdgeAsync(
+                        request, p => reached(new Going(p.Done, p.AtMost, () => PlotCommand.OfEdge(p.SoFar.StudyPath, p.SoFar))), stopping).ConfigureAwait(true);
+
+                    return (outcome.StudyPath, outcome.Artifacts.Count > 0, () => PlotCommand.OfEdge(outcome.StudyPath, outcome));
+                });
+    }
+
+    /// <summary>Builds instruments within the tolerances in the boxes, filling in how they are spread as it goes.</summary>
+    /// <param name="post">Runs something on the window's thread.</param>
+    /// <param name="stopping">Canceled to stop, which is heard between one instrument and the next.</param>
+    /// <returns>Whether a sweep finished and was stored.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="post"/> is null.</exception>
+    public Task<bool> TolerancesAsync(Action<Action> post, CancellationToken stopping = default)
+    {
+        ArgumentNullException.ThrowIfNull(post);
+
+        return ToleranceRequest() is not { } request
+            ? Nothing()
+            : FillAsync(
+                post,
+                "instruments",
+                async reached =>
+                {
+                    var outcome = await _session.TolerancesAsync(
+                        request,
+                        p => reached(new Going(p.Done, p.Of, () => p.SoFar.Drawn.Any(d => d.FigureOfMerit is not null)
+                            ? PlotCommand.OfSpread(p.SoFar.StudyPath, p.SoFar)
+                            : null)),
+                        stopping).ConfigureAwait(true);
+
+                    return (outcome.StudyPath, outcome.Artifacts.Count > 0, () => PlotCommand.OfSpread(outcome.StudyPath, outcome));
+                });
+    }
+
     private Task<bool> Nothing()
     {
         Stopped = false;
@@ -386,8 +613,8 @@ public sealed class ScanViewModel
         return Task.FromResult(false);
     }
 
-    /// <summary>How far a scan or a search has got, with the plot of it drawn only if it is shown.</summary>
-    private sealed record Going(int Done, int AtMost, Func<PlotOutcome> Plot);
+    /// <summary>How far a study has got, with the plot of it drawn only if it is shown, and null where there is nothing to draw yet.</summary>
+    private sealed record Going(int Done, int AtMost, Func<PlotOutcome?> Plot);
 
     private async Task<bool> FillAsync(
         Action<Action> post, string counted, Func<Action<Going>, Task<(string StudyPath, bool Kept, Func<PlotOutcome> Plot)>> run)
@@ -399,7 +626,7 @@ public sealed class ScanViewModel
         Plot = null;
         Rows = [];
 
-        Say("working out the model as it stands, then the points...");
+        Say("working out the model as it stands...");
 
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var running = true;
@@ -436,10 +663,17 @@ public sealed class ScanViewModel
             var reached = Volatile.Read(ref newest)!;
             var left = clock.Elapsed.TotalSeconds / reached.Done * (reached.AtMost - reached.Done);
 
-            Take(reached.Plot(), string.Create(
-                CultureInfo.InvariantCulture,
-                $"{reached.Done} of {reached.AtMost} {counted}")
-                + (reached.Done < reached.AtMost ? ", about " + EstimateCommand.Duration(left) + " to go" : string.Empty));
+            var status = string.Create(CultureInfo.InvariantCulture, $"{reached.Done} of {reached.AtMost} {counted}")
+                + (reached.Done < reached.AtMost ? ", about " + EstimateCommand.Duration(left) + " to go" : string.Empty);
+
+            if (reached.Plot() is { } sofar)
+            {
+                Take(sofar, status);
+            }
+            else
+            {
+                Say(status);
+            }
         }
 
         try
@@ -489,6 +723,18 @@ public sealed class ScanViewModel
     {
         Plot = plot;
 
+        Rows = plot.Series[0].Mark == PlotMark.Bars ? [.. plot.Notes.Skip(1)] : Lines(plot);
+
+        // What qualifies the answer, in words, once there is one. Those are sentences, and the note is not.
+        var said = plot.Notes[0] + (plot.ModelChanged ? " - the model has been edited since" : string.Empty);
+        var qualified = plot.QualifiedBy();
+
+        Say(status ?? (qualified.Count == 0 ? said : $"{said}. {string.Join(' ', qualified)}"));
+    }
+
+    // Each point as a line, in the order of the axis, and one with no value with why.
+    private static IReadOnlyList<string> Lines(PlotOutcome plot)
+    {
         var curve = plot.Series[0];
         var at = new SortedList<double, string>();
         var why = new Dictionary<double, string>();
@@ -506,11 +752,7 @@ public sealed class ScanViewModel
                     + why.GetValueOrDefault(curve.X[i], "no value");
         }
 
-        Rows = [.. at.Values];
-
-        // What qualifies the answer, in words, once there is one.
-        Say(status ?? string.Join(". ", [
-            plot.Notes[0] + (plot.ModelChanged ? " - the model has been edited since" : string.Empty), .. plot.QualifiedBy()]));
+        return [.. at.Values];
     }
 
     private void Say(string status)
