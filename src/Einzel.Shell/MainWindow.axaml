@@ -905,6 +905,11 @@
 
                 <ItemsControl x:Name="ResultsList">
                   <ItemsControl.DataTemplates>
+                    <DataTemplate x:DataType="presentation:IonHeader">
+                      <TextBlock FontSize="13" FontWeight="Bold" TextWrapping="Wrap" Foreground="#E0E0E0" Margin="0,14,0,0">
+                        <Run Text="{Binding Name}" /><Run Text=", " /><Run Text="{Binding What}" />
+                      </TextBlock>
+                    </DataTemplate>
                     <DataTemplate x:DataType="presentation:FigureClassHeader">
                       <Border Background="#2A2F36" Padding="6,3" Margin="0,8,0,2">
                         <TextBlock FontSize="11" FontWeight="Bold" TextWrapping="Wrap" Foreground="#E0E0E0">
@@ -943,7 +948,7 @@
                           <TextBlock Text="{Binding Tested}" FontSize="10" Foreground="#E08A70" TextWrapping="Wrap"
                                      IsVisible="{Binding Misses}" />
                         </StackPanel>
-                        <ToggleButton Grid.Row="1" Grid.RowSpan="4" Grid.Column="0" Content="{Binding Asks}" IsChecked="{Binding Expecting}"
+                        <ToggleButton Grid.Row="1" Grid.RowSpan="4" Grid.Column="0" Content="{Binding Asks}" IsChecked="{Binding Expecting}" IsVisible="{Binding CanBeTested}"
                                       AutomationProperties.Name="{Binding AsksOf}" VerticalAlignment="Top" Margin="0,2,0,0"
                                       ToolTip.Tip="Say what this should be, and the project's tests check it" FontSize="10" MinHeight="18" Padding="6,0" />
                         <WrapPanel Grid.Row="5" Grid.ColumnSpan="2" Margin="0,4,0,0" IsVisible="{Binding Expecting}">

@@ -76,6 +76,39 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(session.Actions, a => a.Command == $"einzel run {session.Journal.ModelPath}");
     }
 
+    /// <summary>
+    /// A model of two kinds of ion has the figures of each under its name, with nothing offered that cannot be done
+    /// with them: a project's test names a figure and a model, and here there are two of each figure.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EachKindOfIonHasItsFiguresUnderItsName(bool preview)
+    {
+        var session = Open("single-stage-reflectron");
+        var results = new ResultsViewModel(session);
+        await results.RefreshAsync(preview: false);
+        Assert.True(await results.ExpectAsync(results.Rows.OfType<FigureRow>().Single(f => f.Name == "flightTime")), results.Status);
+
+        File.WriteAllText(session.Journal.ModelPath, IonCommand.Add(session.Journal.ModelPath, 2000.0, name: "heavy").Text);
+
+        Assert.True(await results.RefreshAsync(preview), results.Status);
+        output.WriteLine(results.Status);
+
+        var headings = results.Rows.OfType<IonHeader>().ToList();
+        Assert.Equal("heavy", headings[^1].Name);
+        Assert.Equal("m/z 2000", headings[^1].What);
+        Assert.Equal(2, headings.Count);
+        Assert.IsType<IonHeader>(results.Rows[0]);
+        Assert.Contains(" figures reported for 2 kinds of ion", results.Status, StringComparison.Ordinal);
+
+        var flights = results.Rows.OfType<FigureRow>().Where(f => f.Name == "flightTime").ToList();
+        Assert.Equal(headings.Select(h => h.Name), flights.Select(f => f.OfIon));
+        Assert.True(results.Rows.IndexOf(flights[0]) < results.Rows.IndexOf(headings[1]));
+        Assert.All(flights, f => Assert.False(f.CanBeTested || f.HasTest || f.Misses));
+        Assert.Contains(results.Rows, r => r is FigureClassHeader { Heading: "Not reported for this ion" });
+    }
+
     /// <summary>A figure is made a test where it is read, changed there, and taken away there.</summary>
     [Fact]
     public async Task AFigureIsMadeATestWhereItIsRead()
@@ -90,6 +123,7 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.False(row.HasTest);
         Assert.Equal(string.Empty, row.Tested);
         Assert.Equal("Make it a test: flight time", row.AsksOf);
+        Assert.True(row.CanBeTested);
         Assert.Equal("1", row.ExpectedWithin);
 
         // Left as shown it is what the model gives, to every digit, and not the six that are shown.

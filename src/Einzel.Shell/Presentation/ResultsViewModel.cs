@@ -52,6 +52,12 @@ public sealed class FigureRow : INotifyPropertyChanged
         WarnedInFull = WarningNote.InFull(measured.Warnings);
     }
 
+    /// <summary>The kind of ion it is of, where the model flies several, or null.</summary>
+    public string? OfIon { get; init; }
+
+    /// <summary>Whether the project can have a test of it: a test names a figure and a model, which is not enough where each kind of ion has its own.</summary>
+    public bool CanBeTested => OfIon is null;
+
     /// <summary>Its name in the figure-of-merit registry.</summary>
     public string Name { get; }
 
@@ -306,7 +312,7 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
     {
         var held = _session.Expected();
 
-        foreach (var row in Rows.OfType<FigureRow>())
+        foreach (var row in Rows.OfType<FigureRow>().Where(row => row.CanBeTested))
         {
             row.Take(held.GetValueOrDefault(row.Name));
         }
@@ -416,7 +422,44 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
     {
         Rows.Clear();
 
-        foreach (var group in outcome.Classes)
+        foreach (var ion in outcome.Ions)
+        {
+            Rows.Add(new IonHeader(ion.Name, "m/z " + ion.MassToChargeDa.ToString("0.####", CultureInfo.InvariantCulture)));
+            List(ion.Classes, ion.Name);
+        }
+
+        List(outcome.Classes, ofIon: null);
+
+        Warnings.Clear();
+
+        foreach (var note in WarningNote.Of(outcome.Warnings))
+        {
+            Warnings.Add(note);
+        }
+
+        Tainted = outcome.Preview;
+
+        // What is listed, of one ion or of each.
+        var figures = outcome.Classes.Concat(outcome.Ions.SelectMany(ion => ion.Classes)).SelectMany(c => c.Figures).ToList();
+        var reported = figures.Count(f => f.Measured is not null);
+        var tier = outcome.Preview ? " - a quick look, not a run" : string.Empty;
+        var each = outcome.Ions.Count > 0
+            ? string.Create(CultureInfo.InvariantCulture, $" for {outcome.Ions.Count} kinds of ion")
+            : string.Empty;
+
+        Status = string.Create(
+            CultureInfo.InvariantCulture, $"{reported} of {figures.Count} figures reported{each}{tier}");
+
+        _shown = Status;
+        Expect();
+
+        return reported > 0;
+    }
+
+    /// <summary>Lists one ion's figures: those with a number, by class, and then those without.</summary>
+    private void List(IReadOnlyList<FigureClass> classes, string? ofIon)
+    {
+        foreach (var group in classes)
         {
             var measured = group.Figures.Where(f => f.Measured is not null).ToList();
 
@@ -429,17 +472,17 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
 
             foreach (var figure in measured)
             {
-                Rows.Add(new FigureRow(figure));
+                Rows.Add(new FigureRow(figure) { OfIon = ofIon });
             }
         }
 
         // Each still listed with its reason, after everything that has a number. Mixed in, in
         // the order of their names, a run opened on three rows saying what it had not produced.
-        var absent = outcome.Classes.SelectMany(c => c.Figures).Where(f => f.Measured is null).ToList();
+        var absent = classes.SelectMany(c => c.Figures).Where(f => f.Measured is null).ToList();
 
         if (absent.Count > 0)
         {
-            Rows.Add(new FigureClassHeader("Not reported for this model", "with the reason"));
+            Rows.Add(new FigureClassHeader(ofIon is null ? "Not reported for this model" : "Not reported for this ion", "with the reason"));
 
             // One line a reason: most models have a dozen figures that are about another kind of
             // instrument, and a row for each buried the few that were measured.
@@ -449,28 +492,6 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
                     char.ToUpperInvariant(why.Key[0]) + why.Key[1..], string.Join(", ", why.Select(f => Words.Of(f.Name)))));
             }
         }
-
-        Warnings.Clear();
-
-        foreach (var note in WarningNote.Of(outcome.Warnings))
-        {
-            Warnings.Add(note);
-        }
-
-        Tainted = outcome.Preview;
-
-        var reported = outcome.Classes.SelectMany(c => c.Figures).Count(f => f.Measured is not null);
-
-        var total = outcome.Classes.Sum(c => c.Figures.Count);
-        var tier = outcome.Preview ? " - a quick look, not a run" : string.Empty;
-
-        Status = string.Create(
-            CultureInfo.InvariantCulture, $"{reported} of {total} figures reported{tier}");
-
-        _shown = Status;
-        Expect();
-
-        return reported > 0;
     }
 
     private void Changed(string property) =>
@@ -481,6 +502,11 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
 /// <param name="Why">The reason.</param>
 /// <param name="Which">Their names, in words.</param>
 public sealed record AbsentFigures(string Why, string Which);
+
+/// <summary>The heading over one kind of ion's figures, where a model flies several.</summary>
+/// <param name="Name">What the model calls it.</param>
+/// <param name="What">What it is.</param>
+public sealed record IonHeader(string Name, string What);
 
 /// <summary>A class heading in the results list.</summary>
 /// <param name="Heading">What the figures under it are about.</param>

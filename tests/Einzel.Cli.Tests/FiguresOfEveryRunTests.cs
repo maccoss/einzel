@@ -201,7 +201,8 @@ public sealed class FiguresOfEveryRunTests(ITestOutputHelper output) : IDisposab
         File.WriteAllText(path, RunMemoryCases.Document("tube-mixture", 32));
 
         Assert.True(Compile(path).IsMixture);
-        Assert.Empty(Shown(path, out _));
+        Assert.Empty(Shown(path, out var outcome));
+        Assert.Equal(Compile(path).Species.Select(ion => ion.Name), outcome.Ions.Select(ion => ion.Name));
     }
 
     /// <summary>

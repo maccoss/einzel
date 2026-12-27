@@ -680,10 +680,15 @@ public sealed record RunOutcome
     public EnsembleOutcome? Ensemble { get; init; }
 
     /// <summary>
-    /// The arrivals and the final density of a run that stepped one, for the figures read off
-    /// them; null for any other run. Not in the document, which carries what they come to.
+    /// The arrivals and the final density of each kind of ion in a run that stepped them, for the figures
+    /// read off them; null for any other run. Not in the document, which carries what they come to.
     /// </summary>
-    internal FiguresOfMerit.DiffusiveArrivals? Density { get; init; }
+    internal IReadOnlyList<FiguresOfMerit.DiffusiveArrivals>? Densities { get; init; }
+
+    /// <summary>
+    /// What each kind of ion did in a packet whose ions push on each other, for the same; null for any other run.
+    /// </summary>
+    internal IReadOnlyList<CloudFlight>? Packet { get; init; }
 
     /// <summary>
     /// What was recorded at each plane the model declares under <c>record</c>, in the order
@@ -1955,7 +1960,7 @@ public static class RunCommand
             AnalyticDriftDistanceM = 0.0,
             Artifacts = artifacts,
             HasFlightTime = false, // a sequence ends on its own clock rather than on an arrival
-            Density = FiguresOfMerit.Of(outcome),
+            Densities = FiguresOfMerit.Of(outcome),
 
             Sequence = new SequenceJson(
                 [.. outcome.Phases.Select(Phase)],
@@ -2195,6 +2200,7 @@ public static class RunCommand
             AnalyticDriftDistanceM = 0.0,
             Artifacts = artifacts,
             HasFlightTime = false, // several densities: no ions to arrive, and no single one of them if there were
+            Densities = FiguresOfMerit.Of(outcome),
 
             Regime = gas.IsPresent
                 ? new RegimeJson
@@ -2484,7 +2490,7 @@ public static class RunCommand
 
             Artifacts = [Path.GetRelativePath(project.Root, manifestPath)],
             HasFlightTime = false, // a density has no arrival time; the transit distribution is under `diffusion`
-            Density = FiguresOfMerit.Of(outcome),
+            Densities = FiguresOfMerit.Of(outcome),
         };
 
         var artifacts = new List<string> { Path.GetRelativePath(project.Root, manifestPath) };
@@ -2964,6 +2970,7 @@ public static class RunCommand
             Artifacts = artifacts,
             HasFlightTime = false, // several ions, each with its own under `flown`
             Flown = flown,
+            Packet = packet,
         };
     }
 

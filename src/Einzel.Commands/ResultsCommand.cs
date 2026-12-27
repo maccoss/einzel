@@ -70,14 +70,29 @@ public sealed record FigureClass(
 
 /// <summary>What a run produced, sorted the way §12 sorts it.</summary>
 /// <param name="ModelPath">The model, as an absolute path.</param>
-/// <param name="Classes">The figures, grouped.</param>
+/// <param name="Classes">
+/// The figures, grouped. Empty where the model flies several kinds of ion, whose figures are under <see cref="Ions"/>.
+/// </param>
 /// <param name="Preview">Whether this is the preview tier, and so tainted (GRD-5).</param>
 /// <param name="Warnings">What applies to the run as a whole (GRD-2).</param>
 public sealed record ResultsOutcome(
     string ModelPath,
     IReadOnlyList<FigureClass> Classes,
     bool Preview,
-    IReadOnlyList<ValidityWarning> Warnings);
+    IReadOnlyList<ValidityWarning> Warnings)
+{
+    /// <summary>
+    /// The figures of each kind of ion, in the order the model declares them; empty where it has one. None is the
+    /// model's: a flight time and a transmission are of an ion.
+    /// </summary>
+    public IReadOnlyList<IonFigures> Ions { get; init; } = [];
+}
+
+/// <summary>What a run produced for one kind of ion of several.</summary>
+/// <param name="Name">What the model calls it.</param>
+/// <param name="MassToChargeDa">Its m/z, in daltons per charge.</param>
+/// <param name="Classes">Its figures, grouped.</param>
+public sealed record IonFigures(string Name, double MassToChargeDa, IReadOnlyList<FigureClass> Classes);
 
 /// <summary>
 /// A results request that was asked to stop, and did, before it had every figure.
@@ -217,17 +232,6 @@ public static class ResultsCommand
         // and an edit that left the model invalid failed after the run had finished.
         var text = File.ReadAllText(absolute);
 
-        // Several species flown as trajectories have no one ion for these figures to be of.
-        // Refused before the run and not at the first figure after it: the run would
-        // finish, store a manifest and a result, and only then be refused, leaving a
-        // stored run behind a view that says it could not be made. A model that does not
-        // validate is left to the run, which says why.
-        if (ModelValidator.Validate(Io.ModelJson.Parse(text), null, Path.GetDirectoryName(absolute)).Model
-            is { IsFlownMixture: true } several)
-        {
-            _ = Transport.IonSpecies.FromModel(several);
-        }
-
         var (figures, warnings) = preview
             ? FromPreview(absolute)
             : FromRun(absolute, text, timestampUtc ?? DateTimeOffset.UtcNow, progress, stopping);
@@ -237,6 +241,42 @@ public static class ResultsCommand
             null,
             Path.GetDirectoryName(absolute)).Model;
 
+        var ofEach = figures.Select(Grouped).ToList();
+        var stepsADensity = ran is not null && FiguresOfMerit.StepsADensity(ran);
+
+        if (ran is { IsMixture: true })
+        {
+            List<IonFigures> ions =
+            [
+                .. ran.Species.Select((ion, i) => new IonFigures(
+                    ion.Name,
+                    Core.Units.Quantity.Si(ion.MassSi, Core.Units.Dimension.MassDimension).In("u")
+                        / Math.Abs(Core.Units.Quantity.Si(ion.ChargeSi, Core.Units.Dimension.Charge).In("e")),
+                    ofEach[i])),
+            ];
+
+            return new ResultsOutcome(
+                absolute, [], preview,
+                [
+                    .. warnings,
+
+                    // Once for the kinds that lack the same figures, which is usually all of them.
+                    .. ions.SelectMany((ion, i) => Unenveloped(ion.Classes, ran.ForSpecies(i).Cloud.IsCloud, stepsADensity, preview)
+                            .Select(said => (ion.Name, Said: said)))
+                        .GroupBy(note => (note.Said.Code, note.Said.Message, note.Said.Severity))
+                        .Select(same => new ValidityWarning(
+                            same.Key.Code, $"{string.Join(", ", same.Select(note => $"'{note.Name}'"))}: {same.Key.Message}", same.Key.Severity)),
+                ]) { Ions = ions };
+        }
+
+        return new ResultsOutcome(
+            absolute, ofEach[0], preview, [.. warnings, .. Unenveloped(
+                ofEach[0], ran?.Cloud.IsCloud ?? false, stepsADensity, preview)]);
+    }
+
+    /// <summary>One ion's figures by the class of each, those it does not have among them.</summary>
+    private static IReadOnlyList<FigureClass> Grouped(IReadOnlyDictionary<string, MeasuredJson> figures)
+    {
         var classes = new List<FigureClass>();
 
         foreach (var (name, what) in Families)
@@ -252,9 +292,7 @@ public static class ResultsCommand
             }
         }
 
-        return new ResultsOutcome(
-            absolute, classes, preview, [.. warnings, .. Unenveloped(
-                classes, ran?.Cloud.IsCloud ?? false, ran is not null && FiguresOfMerit.StepsADensity(ran), preview)]);
+        return classes;
     }
 
     /// <summary>
@@ -410,8 +448,8 @@ public static class ResultsCommand
             });
     }
 
-    /// <summary>What a full run produced, by figure name.</summary>
-    private static (IReadOnlyDictionary<string, MeasuredJson>, IReadOnlyList<ValidityWarning>)
+    /// <summary>What a full run produced for each kind of ion, by figure name.</summary>
+    private static (IReadOnlyList<IReadOnlyDictionary<string, MeasuredJson>>, IReadOnlyList<ValidityWarning>)
         FromRun(
             string modelPath,
             string text,
@@ -461,8 +499,6 @@ public static class ResultsCommand
             });
         }
 
-        var figures = new Dictionary<string, MeasuredJson>(StringComparer.Ordinal);
-
         // Every figure this build can put an envelope on, computed rather than reported as
         // absent. The registry's own `Measure` decides which those are; a figure it has no
         // envelope for comes back null and is named below rather than printed bare, which
@@ -494,6 +530,13 @@ public static class ResultsCommand
         // made while one figure is measured ends the loop before the next is begun.
         var all = FiguresOfMerit.All;
 
+        // Each kind of ion is asked as the model of that ion alone. Where they push on each other what its cloud did
+        // is the packet's to say, and is handed over below in place of a flight of its own.
+        IReadOnlyList<CompiledModel> ions = !model.IsMixture ? [model]
+            : [.. Enumerable.Range(0, model.Species.Count).Select(i => run.Packet is null ? model.ForSpecies(i) : FiguresOfMerit.InPacket(model, i))];
+
+        List<Dictionary<string, MeasuredJson>> figures = [.. ions.Select(_ => new Dictionary<string, MeasuredJson>(StringComparer.Ordinal))];
+
         // Eight of them build the field, and it is one field.
         using var once = Fields.FieldAssembly.ShareWithin();
         using var flown = FiguresOfMerit.ShareFlightsWithin();
@@ -502,52 +545,64 @@ public static class ResultsCommand
         // this one, and nothing is flown through a gas the run did not fly an ion in.
         if (FiguresOfMerit.StepsADensity(model))
         {
-            if (FiguresOfMerit.StepsOnlyADensity(model) && run.Density is { } density)
+            if (FiguresOfMerit.StepsOnlyADensity(model) && run.Densities is { } densities)
             {
-                foreach (var (name, measured) in FiguresOfMerit.MeasureDensity(model, density, telling?.Announce))
+                foreach (var (i, found) in FiguresOfMerit.MeasureDensity(model, densities, telling?.Announce).Index())
                 {
-                    figures[name] = MeasuredJson.From(measured, FiguresOfMerit.Describe(name).Unit);
+                    foreach (var (name, measured) in found)
+                    {
+                        figures[i][name] = MeasuredJson.From(measured, FiguresOfMerit.Describe(name).Unit);
+                    }
                 }
             }
 
             all = [];
         }
 
-        for (var i = 0; i < all.Count; i++)
+        for (var ion = 0; ion < ions.Count; ion++)
         {
-            var figure = all[i];
-
-            telling?.Announce?.Invoke(string.Create(
-                System.Globalization.CultureInfo.InvariantCulture,
-                $"  measuring {figure.Name}, figure {i + 1} of {all.Count}"));
-
-            if (FiguresOfMerit.Measure(figure.Name, model) is { } measured)
+            if (run.Packet is { } packet && all.Count > 0)
             {
-                figures[figure.Name] = MeasuredJson.From(measured, figure.Unit);
+                FiguresOfMerit.ShareTheirPart(ions[ion], packet[ion]);
             }
-        }
 
-        // The run's own flight time, which comes from a convergence study over three
-        // integrator tolerances rather than from a resampled cloud - a different kind of
-        // evidence, and the one the registry cannot produce.
-        if (run.HasFlightTime)
-        {
-            figures["flightTime"] = run.FlightTime;
+            for (var i = 0; i < all.Count; i++)
+            {
+                var figure = all[i];
+
+                telling?.Announce?.Invoke(string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"  measuring {figure.Name}{(model.IsMixture ? $" of '{model.Species[ion].Name}'" : string.Empty)}, figure {i + 1} of {all.Count}"));
+
+                if (FiguresOfMerit.Measure(figure.Name, ions[ion]) is { } measured)
+                {
+                    figures[ion][figure.Name] = MeasuredJson.From(measured, figure.Unit);
+                }
+            }
+
+            // The run's own flight time, which comes from a convergence study over three
+            // integrator tolerances rather than from a resampled cloud - a different kind of
+            // evidence, and the one the registry cannot produce.
+            if (run.HasFlightTime || run.Flown is not null)
+            {
+                figures[ion]["flightTime"] = run.Flown?[ion].FlightTime ?? run.FlightTime;
+            }
         }
 
         return (figures, run.FlightTime.Warnings.Select(Warning).ToList());
     }
 
-    /// <summary>What the preview tier produced, by figure name.</summary>
-    private static (IReadOnlyDictionary<string, MeasuredJson>, IReadOnlyList<ValidityWarning>)
+    /// <summary>What the preview tier produced for each kind of ion, by figure name.</summary>
+    private static (IReadOnlyList<IReadOnlyDictionary<string, MeasuredJson>>, IReadOnlyList<ValidityWarning>)
         FromPreview(string modelPath)
     {
         var preview = PreviewCommand.Execute(modelPath);
 
-        var figures = new Dictionary<string, MeasuredJson>(StringComparer.Ordinal)
-        {
-            ["flightTime"] = preview.FlightTime,
-        };
+        IReadOnlyList<IReadOnlyDictionary<string, MeasuredJson>> figures =
+        [
+            .. (preview.Flown?.Select(ion => ion.FlightTime) ?? [preview.FlightTime])
+                .Select(time => new Dictionary<string, MeasuredJson>(StringComparer.Ordinal) { ["flightTime"] = time }),
+        ];
 
         return (figures, preview.FlightTime.Warnings.Select(Warning).ToList());
     }

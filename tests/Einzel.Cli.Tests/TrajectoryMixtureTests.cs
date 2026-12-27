@@ -219,7 +219,6 @@ public sealed class TrajectoryMixtureTests(ITestOutputHelper output) : IDisposab
     /// have no such model to meet: flying the first species would be a result of the wrong thing.
     /// </summary>
     [Theory]
-    [InlineData("preview")]
     [InlineData("render", "section")]
     public void ACommandThatFliesOneIonRefusesSeveral(params string[] verb)
     {
@@ -274,21 +273,43 @@ public sealed class TrajectoryMixtureTests(ITestOutputHelper output) : IDisposab
     }
 
     /// <summary>
-    /// The results view, which runs a model and then measures figures of its one ion, refuses
-    /// several species before it runs anything: nothing is stored behind the refusal.
+    /// The results view gives each species the figures of that ion's own model, to the last bit, and says of the
+    /// run as a whole only what is true of it.
     /// </summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void TheResultsViewRefusesBeforeItRuns(bool preview)
+    public void ResultsAreThoseOfEachIonAlone(bool preview)
     {
-        var path = Write(Beam($"[ {Light}, {Heavy} ]"));
+        const string Cloud = """
+            "cloud": { "ions": 60, "seed": 5, "temperature": { "value": 300.0, "unit": "K" },
+                       "transverseSpread": { "value": 0.2, "unit": "mm" }, "birthWindow": { "value": 1.5, "unit": "us" } }
+            """;
 
-        var refused = Assert.Throws<Core.Errors.EinzelException>(
-            () => Commands.ResultsCommand.Execute(path, preview));
+        var shown = Commands.ResultsCommand.Execute(Write(Beam($"[ {Light}, {Heavy}, {Doubly} ]", Cloud), "mixed"), preview);
 
-        Assert.Contains(refused.Errors, e => e.Path == "/species");
-        Assert.Empty(Directory.GetFiles(Path.Combine(_root, "results")));
+        Assert.Empty(shown.Classes);
+        Assert.Equal(["light", "heavy", "M+2H"], shown.Ions.Select(ion => ion.Name));
+        Assert.Equal([100.0, 400.0, 225.0], shown.Ions.Select(ion => Math.Round(ion.MassToChargeDa, 9)));
+
+        foreach (var (i, massToCharge, charge) in new[] { (0, "100.0", 1), (1, "400.0", 1), (2, "225.0", 2) })
+        {
+            var ion = $$""" "ion": { "massToCharge": { "value": {{massToCharge}}, "unit": "Da" }, "chargeNumber": {{charge}} } """;
+            var alone = Commands.ResultsCommand.Execute(Write(Beam(null, Cloud, ion: ion), "alone" + i), preview);
+
+            Assert.Empty(alone.Ions);
+            Assert.Equal(JsonSerializer.Serialize(alone.Classes), JsonSerializer.Serialize(shown.Ions[i].Classes));
+        }
+
+        // Alike they would make the three comparisons one.
+        var reported = shown.Ions[0].Classes.SelectMany(c => c.Figures).Where(f => f.Measured is not null).Select(f => f.Name).ToList();
+        output.WriteLine(string.Join(", ", reported));
+        Assert.Equal(!preview, reported.Contains("resolvingPower"));
+        Assert.Equal(3, shown.Ions.Select(ion => ion.Classes.SelectMany(c => c.Figures).Single(f => f.Name == "flightTime").Measured!.Value).Distinct().Count());
+
+        // Said once of all three, and not three times.
+        Assert.Single(shown.Warnings, w => w.Code == "results.no-envelope");
+        Assert.StartsWith("'light', 'heavy', 'M+2H': ", shown.Warnings.Single(w => w.Code == "results.no-envelope").Message, StringComparison.Ordinal);
     }
 
     /// <summary>The estimate bills every species' flights, and the report lists each one's numbers.</summary>
