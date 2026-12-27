@@ -329,6 +329,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         WirePlots();
         WireSurface();
+        WireText();
         WireStart();
 
         // A list's choice changing bubbles up as the same event, so only the tabs' own counts.
@@ -415,6 +416,11 @@ public sealed partial class MainWindow : Window, IDisposable
 
                 case Shortcut.Open when _openModel.IsEnabled:
                     _ = OpenFromPickerAsync();
+                    e.Handled = true;
+                    break;
+
+                case Shortcut.Keep when _text?.Edited == true:
+                    KeepText();
                     e.Handled = true;
                     break;
 
@@ -624,6 +630,13 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
+        if (_text?.MayLeave("opening another model") == false)
+        {
+            ShowTextState();
+            ShowTextTab();
+            return;
+        }
+
         ShellSession session;
         ModelTreeViewModel tree;
 
@@ -695,6 +708,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _project = new ProjectViewModel(_session);
         _extensions = new ExtensionsViewModel(_session);
         AdoptPlots(_session);
+        AdoptText(_session);
         ForgetSurface();
 
         Items("ResultsList", _results.Rows);
@@ -1102,6 +1116,7 @@ public sealed partial class MainWindow : Window, IDisposable
         this.FindControl<StackPanel>("ElectrodeMoving")!.IsEnabled = this.FindControl<Border>("AddCard")!.IsEnabled = idle;
         this.FindControl<ToggleButton>("AddElectrode")!.IsEnabled = idle && _session is not null;
         _undo.IsEnabled = idle && _tree?.CanUndo == true;
+        ShowTextState();
     }
 
     /// <summary>Reverses the most recent edit that still stands.</summary>
@@ -2075,6 +2090,7 @@ public sealed partial class MainWindow : Window, IDisposable
             _ => (Brush("#242424"), Brush("#C8C8C8")),
         };
 
+        FollowText();
         UpdateControls();
     }
 

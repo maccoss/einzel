@@ -93,6 +93,7 @@ to describe itself, which is what these three are for.
 | Command | Does |
 | --- | --- |
 | `einzel schema [--study]` | The model format as JSON Schema, **generated from the document types**; `--study` gives the study-file format instead |
+| `einzel schema --field <path>` | What one place in a model is and what may be written in it, named as an error names it: `source/cloud`, `fields/0/solve` |
 | `einzel schema --units` | Every unit symbol a document may use, with its dimension in SI base units and what one of it is in SI - printed from the registry that reads them (`--json` for the same as data) |
 | `einzel templates [name]` | List device templates, or print one |
 | `einzel examples [name]` | List the reference corpus, or print one |
@@ -120,7 +121,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel init [dir] [--vcs git]` | Create a project directory, an example model, and `AGENTS.md` |
 | `einzel new <model.json> --from-template <name>` | Start from a shipped device |
 | `einzel new <model.json> --from-example <name>` | Start from a reference model, **and get its test** |
-| `einzel validate <model.json>` | Units, bounds, dimensions, regime validity. Instant |
+| `einzel validate <model.json>` | Units, bounds, dimensions, regime validity, each problem with the line of the file it is on (`lines` under `--json`, in the order of `errors`). Instant |
 | `einzel outline <model.json> [--set <name>=<value>]` | The declared parameters with their units, bounds, descriptions and what each resolves to in SI, and the model's ions, gas and flight; `--set` changes one, in the unit listed. A value outside its bounds is written and exits 1, and stderr says it was written and gives the command that puts it back |
 | `einzel electrode list <model.json>` | The electrodes: shape, where each is, which way it can move and which faces it can be resized at |
 | `einzel electrode move <model.json> --name <name> --by-mm x,y[,z]` | Move one (see "Moving and adding electrodes") |
@@ -1334,7 +1335,7 @@ command line and a sample.
 | `report` | `--dry-run` | `--out`, `--project` | 1 |
 | `export` | `--composite`, `--dry-run`, `--mesh` | `--at-us`, `--box-mm`, `--project`, `--step-mm` | 1 |
 | `compare` | - | `--ions` | 1 |
-| `schema` | `--study`, `--units` | - | 0 |
+| `schema` | `--study`, `--units` | `--field` | 0 |
 | `templates` | - | - | 1 |
 | `examples` | - | - | 1 |
 | `agents-md` | `--dry-run` | `--project` | 1 |

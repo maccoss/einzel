@@ -1172,6 +1172,59 @@
         </TabItem>
 
         <!--
+          The model's document. The settings on the left reach what most people change; this
+          reaches the rest, without a second program or a page of the format open beside it.
+        -->
+        <TabItem x:Name="TextTab" Header="Text">
+          <DockPanel Margin="8,6">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+              <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
+                <Button x:Name="TextKeep" Content="Keep" FontSize="12"
+                        ToolTip.Tip="Make this text the model and draw it again (Ctrl+S). Undo takes it back." />
+                <Button x:Name="TextPutBack" Content="Put back" FontSize="12"
+                        ToolTip.Tip="Drop what was typed and show the model as it is" />
+              </StackPanel>
+              <TextBox x:Name="TextFind" Watermark="find in the text, Enter for the next" FontSize="12"
+                       Margin="8,0,0,0" VerticalAlignment="Center" />
+            </DockPanel>
+
+            <SelectableTextBlock DockPanel.Dock="Top" x:Name="TextStatus" FontSize="12"
+                                 Foreground="#B8B8B8" TextWrapping="Wrap" Margin="0,0,0,4" />
+
+            <ScrollViewer DockPanel.Dock="Top" MaxHeight="120" Margin="0,0,0,6">
+              <ItemsControl x:Name="TextProblems">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="presentation:TextNote">
+                    <DockPanel Margin="0,1,0,3">
+                      <Button DockPanel.Dock="Left" Content="{Binding Where}" FontSize="11" Padding="6,1"
+                              MinHeight="0" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Top"
+                              IsVisible="{Binding Where, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                              ToolTip.Tip="Go to it" />
+                      <SelectableTextBlock Text="{Binding Says}" FontSize="12" Foreground="#F0B0A0" TextWrapping="Wrap" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+
+            <!-- What the format says of the place the cursor is in. -->
+            <Border DockPanel.Dock="Bottom" Background="#202020" Padding="8,6" Margin="0,6,0,0" Height="150">
+              <ScrollViewer>
+                <StackPanel>
+                  <SelectableTextBlock x:Name="TextWhere" FontSize="12" FontWeight="SemiBold" Foreground="#E0E0E0" TextWrapping="Wrap" />
+                  <SelectableTextBlock x:Name="TextMeans" FontSize="12" Foreground="#C8C8C8" TextWrapping="Wrap" Margin="0,2,0,4" />
+                  <ItemsControl x:Name="TextFields" ItemTemplate="{StaticResource Note}" />
+                </StackPanel>
+              </ScrollViewer>
+            </Border>
+
+            <TextBox x:Name="ModelText" AcceptsReturn="True" AcceptsTab="False" TextWrapping="NoWrap"
+                     FontFamily="Consolas,Menlo,monospace" FontSize="12" VerticalContentAlignment="Top"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+          </DockPanel>
+        </TabItem>
+
+        <!--
           The extension manager, which is LIC-2's half that a command could not satisfy: a
           person deciding whether to run third-party code needs its license and what the
           sandbox does not enforce before they run it, on the pane and not behind a control.

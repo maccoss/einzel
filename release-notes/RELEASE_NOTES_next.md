@@ -20,6 +20,10 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   `docs/device-templates.md` has what it found: the LCQ's m/z 524.3 peak is a tenth of a dalton high at
   10,000 ions, the linear trap's is not seen to move at 100,000, and the linear trap detects 1.8 times the share.
 
+- **The model's text can be edited in the window**, on the new Text tab: problems are listed with their lines as you type, the place under
+  the cursor is explained, and Keep (Ctrl+S) makes it the model and redraws it. `einzel validate` gives line numbers too, a misspelled
+  name is answered with the one it was probably meant for, and `einzel schema --field source/cloud` says what may be written in one place.
+
 - Electrodes can be moved, resized, copied, removed and added in the window. Click one, press **Move**, and
   drag it or type how far; drag one of the handles round it to make it larger or smaller; **Add electrode** is on the toolbar. A moved electrode keeps the formula
   that places it, so the model's other settings still carry it along, and a move into another

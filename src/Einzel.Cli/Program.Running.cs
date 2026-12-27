@@ -233,7 +233,7 @@ public static partial class Program
 
     /// <summary>A value just set, as a person reads it: a number to six figures, a word as it is.</summary>
     private static string Shown(string value) =>
-        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+        CommandNumber.Parses(value, out var number)
             ? number.ToString("G6", CultureInfo.InvariantCulture)
             : value;
 
@@ -263,9 +263,9 @@ public static partial class Program
         Console.Error.WriteLine($"{outcome.Errors.Count} problem(s) in {outcome.ModelPath}:");
         Console.Error.WriteLine();
 
-        foreach (var error in outcome.Errors)
+        for (var i = 0; i < outcome.Errors.Count; i++)
         {
-            WriteError(error);
+            WriteError(outcome.Errors[i], outcome.Lines[i]);
         }
 
         return (int)outcome.ExitCode;

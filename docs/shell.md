@@ -1667,6 +1667,22 @@ other, and where the detector is. They are tried on the picture, kept, undone an
 **Checked in a live window** on the einzel lens: an m/z tried and kept, 25 ions with a width, a gas chosen and undone, space charge turned on.
 **Not done**: scanning one of these over a range, the several kinds of ion of one model being added or removed, and an imported flow or pressure field.
 
+### The model's text can be edited in the window
+
+**The Text tab is the model's document**, for what the settings do not reach: a polygon's corners, a phase of a sequence, a third species.
+Type in it, and **Keep** (Ctrl+S) makes it the model, redraws it and is one thing to undo; **Put back** drops what was typed. Nothing is written before
+that. Undo and every change made elsewhere in the window are followed in the text (`ModelTextViewModel`).
+
+- **What is wrong is listed with its line** as you rest from typing, and a press on the line goes there. Text that is a model and does not validate can be
+  kept, as a value typed in the settings can. Text that is not a model cannot, since no other part of the window would have anything to show.
+- **The place the cursor is in is explained** under the text: what it is, and what may be written there, from the format itself. `einzel schema --field source/cloud` prints the same.
+- **Typing is not lost by accident.** Closing the window or opening another model with something not kept says so, and does it when asked again. Text begun before a change was
+  made elsewhere says that keeping it replaces the change, and does it when asked again.
+- An edit that `einzel outline --set` can make is journaled as that. Any other is journaled as an edit no command reproduces, as it always was for a change to the file.
+
+**Checked in a live window**: a name misspelled, its line gone to, a refusal, the window's close stopped once, a number typed, kept with Ctrl+S and undone.
+**Not done**: colors for the text, names completed as they are typed, and the picture following the text before it is kept.
+
 ### A setting is tried on the picture before it is kept
 
 **Click a setting's value and change it, and the picture changes with it.** Type a number, step it with

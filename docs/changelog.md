@@ -10775,3 +10775,15 @@ Two findings from Stage 1 that bear on the spec:
   **Git Bash rewrites an argument that starts with a slash**, so `--set /ion/massToCharge=800` reached the program as `C:/Program Files/Git/ion/massToCharge=800`. The names are printed without it and read either way.
 
   `ModelSettingsTests`; twelve faults put back, all caught.
+
+- **The model's text is edited in the window**, on a Text tab: a problem has its line, the place under the cursor is explained from the format, and keeping it is one edit to undo. An error names its place by JSON Pointer, which a
+  program follows exactly and a person in three hundred lines does not; `ModelText` turns one into the other, both ways, and `einzel validate` prints the line. Every path in every shipped model is looked for and
+  has to come back as itself, with a letter of two bytes ahead of it and either line end.
+
+  **The reader does not give up a name until its colon is there**, which is when somebody asks what the name is for, so it is read from where the reader stopped. And where it stops at a name it cannot take is some way into the
+  value: "go to it" selected one blank, seen by pressing it in a live window. The path is used wherever the text is JSON at all, and the reader's count only where it is not.
+
+  **A misspelled name was answered with a .NET type** ("could not be mapped to any .NET member contained in type 'Einzel.Core.Model.IonDocument'"), in the window and the command line both. It says there is no 'massToChange' in /ion and
+  asks whether 'massToCharge' was meant, from the type itself.
+
+  `ModelTextTests`, `ModelTextViewModelTests`; nine faults put back, all caught.
