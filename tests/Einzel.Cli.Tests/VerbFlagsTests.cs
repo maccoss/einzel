@@ -30,6 +30,8 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         ["electrode copy"] = ("ElectrodeCopy", []), ["electrode move"] = ("ElectrodeMove", []),
         ["electrode remove"] = ("ElectrodeRemove", []), ["electrode resize"] = ("ElectrodeResize", []),
         ["electrode set"] = ("ElectrodeSet", []),
+        ["phase list"] = ("PhaseList", []), ["phase add"] = ("PhaseAdd", []),
+        ["phase set"] = ("PhaseSet", []), ["phase remove"] = ("PhaseRemove", []),
         ["render section"] = ("Render", ["Still", "FilmOf", "Surface", "Animation", "Plot"]),
         ["render still"] = ("Still", []), ["render film"] = ("FilmOf", []), ["render surface"] = ("Surface", []), ["render animation"] = ("Animation", []),
         ["render plot"] = ("Plot", []),
@@ -169,7 +171,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
     private static Dictionary<string, string> Bodies(string source)
     {
         var bodies = new Dictionary<string, string>(StringComparer.Ordinal);
-        var starts = Regex.Matches(source, @"\n    (?:private|public|internal) static [^\n(]*? (\w+)\(").ToList();
+        var starts = Regex.Matches(source, @"\n    (?:private|public|internal) static [^\n(]*? (\w+)(?:<\w+>)?\(").ToList();
 
         for (var i = 0; i < starts.Count; i++)
         {

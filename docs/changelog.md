@@ -10850,3 +10850,15 @@ Two findings from Stage 1 that bear on the spec:
 
 - **The window says what a run would cost, and works a model out both ways.** `einzel estimate` and `einzel compare` were the last two of the engine's questions about a model that needed the command
   line. A comparison can be stopped: between two ions, and at every step of the density.
+
+- **An instrument's phases are edited in the window**, and by `einzel phase list|add|set|remove`. The Sequence tab had shown the timeline since it was built and said it
+  edited nothing, so operating an instrument in steps needed the model's text.
+
+  **A phase added starts as the one before it ends.** The format gives a parameter a phase does not name its value *outside* the sequence. That is right for a document and wrong for a button: an empty
+  phase after a ramp of 60 to 0 V jumps back to 60.
+
+  What a phase is offered to change is worked out from the model: the free parameters an electrode's potential, amplitude or phase reaches, less any that also place metal, ions or gas.
+  `PhaseCommandTests` has a phase change every one of them on every shipped device. The summary under a phase said `holds` of one that ramped, since it counts what moved as the phase began. It says "as it starts" now.
+
+- **A mutation check of the last three changes found five lines nothing tested**, among them the least value a setting keeps in a study and a line's end that rounds to a place outside what was solved.
+  Three of its nine groups had proved nothing: the mutant did not compile, and the tests ran the build before it.

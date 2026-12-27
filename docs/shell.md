@@ -764,9 +764,8 @@ six times — a quadrupole's rods hold zero volts of DC and all of their potenti
 so an editor showing the DC alone would present a mass filter as a grounded box that never
 changes.
 
-**It shows rather than edits.** A sequence is a block in the model document, so editing one
-is editing the document and goes through the same journal every other change does; what is
-missing is the input surface, not the path underneath it.
+**It edits, through the journal every other change goes through** (["The phases are edited in the
+Sequence tab"](#the-phases-are-edited-in-the-sequence-tab)). Until 2026-12-27 it only showed.
 
 ## The project view
 
@@ -1653,6 +1652,16 @@ Enter or **Set** changes that electrode and no other. It is `einzel electrode se
 value comes from a setting other electrodes use too the card says which one to change for all of them. A generator the
 electrode is not connected to has a box with 0 in it, so an electrode that was just added can be given RF. A ring of a stack whose rings
 differ has no box, and the card says where they are changed.
+
+### The phases are edited in the Sequence tab
+
+Each phase is a name, a time and the settings it changes, in boxes: what a setting is as the phase starts, and what it has reached at the end where it
+ramps. **Add a phase** makes one after the last, **Add after** one in the middle, and either starts as the phase before it ends. **Change a
+setting...** lists what the phase could change and does not. The bars are the times in proportion.
+
+Every edit is `einzel phase` (`docs/cli.md`), journaled as that line, and undone like any other. One that would leave the model invalid is not made
+and says why above the phases. `SequenceTabTests` makes eleven changes, runs the eleven journaled lines on the model as it was opened, and
+compares the two files. Checked in a live window on `tims-front-end` and the einzel lens, by events raised inside it.
 
 ### The ions, the gas and the flight are settings too
 
