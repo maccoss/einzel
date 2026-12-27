@@ -174,11 +174,21 @@ public sealed class SourceCommandTests : IDisposable
         Assert.Contains("torn.crossings.csv", Assert.Single(there.Unread), StringComparison.Ordinal);
         Assert.Equal(["trap", "trap"], SourceCommand.List(First).Choices.Select(c => Path.GetFileName(c.File).Split('.')[0]));
 
+        // One that was on the other side, and so came back before it ever went through, has no first crossing that way.
+        File.WriteAllText(Path.Combine(_root, "results", "torn.crossings.csv"), Header
+            + "gate,0,1,1,2,-40,0,0,20000,0,0\ngate,0,2,-1,3,-40,1,0,-20000,0,0\ngate,0,3,1,4,-30,0,0,20000,0,0\n"
+            + "gate,1,1,-1,2,-40,0,0,-20000,0,0\ngate,1,2,1,3,-40,0,0,20000,0,0\n");
+        Assert.Equal(
+            ["the ion going through gate in torn, the first time each did; 1 more that did so only later is left out", "the 2 ions coming back through gate in torn"],
+            SourceCommand.List(second).Choices.Where(c => c.File.Contains("torn", StringComparison.Ordinal)).Select(c => c.Said));
+
         // The first time, and not the time after.
         Assert.Equal(0, Program.Main(["source", "from", second, "--file", there.Choices[1].File, "--way", "through", "--in-place", "--dry-run"]));
         var made = ModelJson.Parse(SourceCommand.From(second, there.Choices[1].File, way: "through", inPlace: true).Text).Source!.Recorded!;
         Assert.Equal(("alongNormal", 1, -40.0), (made.Direction, made.Crossing, made.Pivot!.Value[0]));
-        Assert.Equal("againstNormal", ModelJson.Parse(SourceCommand.From(second, there.Choices[1].File, way: "back").Text).Source!.Recorded!.Direction);
+        File.WriteAllText(second, SourceCommand.From(second, there.Choices[1].File, way: "back").Text);
+        Assert.Equal("againstNormal", ModelJson.Parse(File.ReadAllText(second)).Source!.Recorded!.Direction);
+        Assert.Equal("the ions recorded at gate in trap, coming back", SourceCommand.List(second).From);
     }
 
     /// <summary>What cannot be is refused with what to do, and the file is as it was.</summary>

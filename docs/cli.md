@@ -296,7 +296,8 @@ einzel source reset tof.json
   way those did, if one is needed. The place stays the formula it was, and place and turn are settings (`source/recorded/position/x`).
   `--in-place` leaves them where they were recorded, for two models that share their coordinates.
 - **`--plane` may be left out where the file has one**, and `--way` where ions crossed it one way. An ion that crossed that way more than once starts from
-  the first time it did; `source/recorded/crossing` in the file says another.
+  the first time it did; `source.recorded.crossing` in the file says another. An ion that went that way only after others had is left out, and `list` says
+  how many are.
 - **The ion has to be the one recorded.** One of another mass or charge is refused, as are several kinds of ion, a model that follows a density, and ions that
   push on each other, and the file is as it was.
 - **`reset` keeps the mean place, heading and energy, and the three widths**, and gives up which ion had what, which is what a recording is for. If the

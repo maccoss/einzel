@@ -292,7 +292,10 @@ public static class SourceCommand
         return new RecordedChoice(
             file, at.Plane, at.Way > 0 ? Through : Back, ions,
             string.Create(CultureInfo.InvariantCulture, $"{(ions == 1 ? "the ion" : $"the {ions} ions")} {(at.Way > 0 ? "going through" : "coming back through")} {at.Plane} in {called}")
-                + (again ? ", the first time each did" : string.Empty));
+                + (again ? ", the first time each did" : string.Empty)
+                + (again && at.Ions > ions
+                    ? string.Create(CultureInfo.InvariantCulture, $"; {at.Ions - ions} more that did so only later {(at.Ions - ions == 1 ? "is" : "are")} left out")
+                    : string.Empty));
     }
 
     private static string? Now(RecordedSourceDocument? recorded)
