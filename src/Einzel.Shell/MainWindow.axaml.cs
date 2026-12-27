@@ -380,6 +380,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _parameters.AddHandler(InputElement.GotFocusEvent, OnValueEntered, RoutingStrategies.Bubble);
         _parameters.AddHandler(SelectingItemsControl.SelectionChangedEvent, OnWordChosen, RoutingStrategies.Bubble);
         WireSettings();
+        WireIonKinds();
 
         var groups = this.FindControl<ListBox>("SettingGroups")!;
         var search = this.FindControl<TextBox>("ParameterSearch")!;
@@ -406,6 +407,7 @@ public sealed partial class MainWindow : Window, IDisposable
             {
                 change(tree);
                 this.FindControl<TextBlock>("ParameterCount")!.Text = tree.ListedText;
+                ShowIonKinds();
             }
         }
 
@@ -726,6 +728,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _results = new ResultsViewModel(_session);
         _regime = new RegimeViewModel(_session);
         _sequence = new SequenceViewModel(_session);
+        _kinds = new IonKindsViewModel(_session);
         _project = new ProjectViewModel(_session);
         _extensions = new ExtensionsViewModel(_session);
         AdoptPlots(_session);
@@ -741,6 +744,8 @@ public sealed partial class MainWindow : Window, IDisposable
         Items("ExcursionList", _regime.Excursions);
         Items("RegimeWarnings", _regime.Warnings);
         Items("PhaseList", _sequence.Phases);
+        Items("IonKinds", _kinds.Kinds);
+        Text("IonKindsRefused", string.Empty);
         Items("SequenceWarnings", _sequence.Warnings);
         Items("ProjectModels", _project.Models);
         Items("ProjectContents", _project.Contents);
@@ -2157,6 +2162,7 @@ public sealed partial class MainWindow : Window, IDisposable
         };
 
         FollowText();
+        ShowIonKinds();
         UpdateControls();
     }
 

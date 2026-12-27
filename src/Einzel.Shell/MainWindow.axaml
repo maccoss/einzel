@@ -314,6 +314,23 @@
               </Style>
             </ListBox.Styles>
           </ListBox>
+          <!-- The kinds of ion there are, over the settings of each. One alone has no name and stays. -->
+          <StackPanel x:Name="IonKindsPart" Margin="8,2" Spacing="3" IsVisible="False">
+            <ItemsControl x:Name="IonKinds">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="presentation:IonKindRow">
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                    <TextBox Text="{Binding Name, Mode=OneWay}" AutomationProperties.Name="{Binding Label}"
+                             ToolTip.Tip="What this ion's results are reported by" FontSize="12" MinHeight="24" Padding="6,2" Margin="0,0,6,0" />
+                    <Button Grid.Column="1" Content="Remove" AutomationProperties.Name="{Binding Removes}" FontSize="11" MinHeight="24" Padding="8,2" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="IonAdd" Content="Add another kind of ion" FontSize="11" MinHeight="24" Padding="8,2"
+                    ToolTip.Tip="Fly one more beside what there is, a fifth heavier until its m/z is changed below" />
+            <TextBlock x:Name="IonKindsRefused" FontSize="11" Foreground="#F2A07A" TextWrapping="Wrap" IsVisible="False" />
+          </StackPanel>
         </StackPanel>
         <Border DockPanel.Dock="Top" Background="#242424" Padding="8,3,8,5">
           <Grid ColumnDefinitions="*,100,60">

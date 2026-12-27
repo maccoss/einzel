@@ -69,7 +69,9 @@ public static class ModelSettings
     /// <summary>What a setting is given to take it out of the model again.</summary>
     public const string None = "none";
 
-    private const string Ions = "Ions";
+    /// <summary>The group the settings of the ions are in.</summary>
+    public const string Ions = "Ions";
+
     private const string Gas = "Gas";
     private const string Flight = "Flight";
 

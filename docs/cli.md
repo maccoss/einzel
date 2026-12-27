@@ -149,6 +149,9 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]` | Another like it, that far away |
 | `einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v>` | A new one, with `--size-mm` or `--radius-mm` |
 | `einzel electrode remove <model.json> --name <name>` | Take one out, with the settings nothing else uses |
+| `einzel ion add <model.json> --mz <Da> [--charge <n>] [--name <name>]` | Another kind of ion, otherwise like the last there is (see "Several kinds of ion") |
+| `einzel ion rename <model.json> --ion <ion> --name <name>` | What its results are reported by |
+| `einzel ion remove <model.json> --ion <ion>` | Take one out |
 | `einzel phase list <model.json>` | The phases the model is operated through, what each sets and ramps, and what a phase of it can change |
 | `einzel phase add <model.json> --duration-us <t> [--name <name>] [--after <phase>]` | A new one, starting as the one before it ends (see "Editing the phases") |
 | `einzel phase set <model.json> --phase <phase>` | Change one: `--duration-us`, `--rename`, `--hold`, `--ramp`, `--mode` |
@@ -226,6 +229,24 @@ drives it, because the command line never touches the network. All six render ve
 flag.** RND-7 makes the time mapping non-optional, so the interface is arranged such
 that there is no command line producing an animation without one. `--fps` is offered,
 because a frame rate is a property of the playback device rather than of the physics.
+
+### Several kinds of ion
+
+A model gives one ion as `ion` and several as `species` (`docs/model-format.md`). `einzel ion` goes between them.
+
+```bash
+einzel ion add lens.json --mz 1200 --charge 2 --name dimer
+einzel ion rename lens.json --ion 1 --name monomer
+einzel outline lens.json --set species/1/massToCharge=1250
+einzel ion remove lens.json --ion dimer
+```
+
+- **What the model says of its one ion goes with it.** Its mobility, how many there are and how fast they arrive are written under `transport` and
+  `source` for one ion, and on each ion for several. They are moved, both ways, so an ion added and removed leaves the document as it was.
+- **An ion added is the last one with another m/z**: its charge unless `--charge` says, its count and its source. Its mobility is worked out from
+  the gas's cross section, and is a copy only where the gas has none, which the command says.
+- **An ion is named by its name, or by its number from 1.** `ion 1` is what the one there was is called.
+- One that would leave a valid model invalid is refused with the reason, and the file is as it was.
 
 ### Editing the phases
 

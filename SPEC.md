@@ -3963,6 +3963,8 @@ Regime tab, which can be stopped. `einzel solve` and `einzel doctor` followed as
 `--plane` were added so that each has one. Redo is an entry in the journal (`SessionJournalTests`).
 **The window says what the pointer is on, 2026-12-27** (`ViewportReadingTests`): the place, and the electrode with what it holds or the potential and
 field strength, which are `einzel probe --at-mm`'s.
+**The kinds of ion a model flies are added, named and removed in the window, 2026-12-27**, with `einzel ion` underneath (`IonCommandTests` adds one to every shipped
+device and removes it, and compares the document with what it was).
 **Which transport mode a model uses is chosen in the window, 2026-12-27** (`ModelSettingsTests`), with the gas, the region and the steps a density needs.
 **Still open**: a scan of two parameters.
 
