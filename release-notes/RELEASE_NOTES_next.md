@@ -28,6 +28,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   picture, a section as SVG or PDF, the field for ParaView, the electrodes as OBJ, or a copy of the model with the files it reads. The Project tab
   opens the project's other models, runs its tests, checks its stored results and writes its report.
 - **Redo**, beside Undo and on Ctrl+Y.
+- **Set what an electrode holds on its card.** Click an electrode and type its potential or its RF amplitude. Only that electrode changes, and an electrode you have just added can be given RF.
+  `einzel electrode set` does the same, and `einzel electrode list` says what each one holds.
 - **Point at the picture to read it.** The foot of the window has the position in millimeters with the potential and field strength there, or the
   electrode and what it holds. On a cut it reads the cut, and otherwise the plane the equipotentials are drawn on.
 - `einzel new --from-model` copies a model, `einzel export --out` says where a mesh or a summed field goes, and `einzel render section --plane

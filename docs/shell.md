@@ -1644,8 +1644,15 @@ The picture that follows was checked in a live window on the lens, by mouse even
 camera and the file unchanged during the drag, a refused place, a drag taken back, one with a cut open,
 and the drop. How smooth it looks was not judged: that screen was drawing about four frames a second.
 The handles were checked there too, on the lens and on a rod of the segmented quadrupole: sizes made, one refused, a size typed and an undo.
-**Not done**: a handle for a polygon's corner, a swept shape, a CAD part or a tilted box, turning an electrode, adding one with RF except by copying one that has
-it, and adding a prism, a swept shape or a CAD part from the window.
+**Not done**: a handle for a polygon's corner, a swept shape, a CAD part or a tilted box, turning an electrode, giving a field a generator it has not got, and adding a prism, a swept shape or a CAD part from the window.
+
+### What an electrode holds is set on its card
+
+Under what a selected electrode holds there is a box for each part of it: its potential, and an amplitude for each generator of its field.
+Enter or **Set** changes that electrode and no other. It is `einzel electrode set` (`docs/cli.md`), journaled as that line, and where the
+value comes from a setting other electrodes use too the card says which one to change for all of them. A generator the
+electrode is not connected to has a box with 0 in it, so an electrode that was just added can be given RF. A ring of a stack whose rings
+differ has no box, and the card says where they are changed.
 
 ### The ions, the gas and the flight are settings too
 

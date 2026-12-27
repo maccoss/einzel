@@ -29,6 +29,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         ["electrode list"] = ("ElectrodeList", []), ["electrode add"] = ("ElectrodeAdd", []),
         ["electrode copy"] = ("ElectrodeCopy", []), ["electrode move"] = ("ElectrodeMove", []),
         ["electrode remove"] = ("ElectrodeRemove", []), ["electrode resize"] = ("ElectrodeResize", []),
+        ["electrode set"] = ("ElectrodeSet", []),
         ["render section"] = ("Render", ["Still", "FilmOf", "Surface", "Animation", "Plot"]),
         ["render still"] = ("Still", []), ["render film"] = ("FilmOf", []), ["render surface"] = ("Surface", []), ["render animation"] = ("Animation", []),
         ["render plot"] = ("Plot", []),

@@ -127,6 +127,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel electrode list <model.json>` | The electrodes: shape, where each is, which way it can move and which faces it can be resized at |
 | `einzel electrode move <model.json> --name <name> --by-mm x,y[,z]` | Move one (see "Moving and adding electrodes") |
 | `einzel electrode resize <model.json> --name <name> --face <face> --grow-mm <d>` | Larger or smaller at one face: `low-x`, `high-x`, `low-y`, `high-y`, `low-z`, `high-z` or `radius` |
+| `einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator>]]` | What one holds: a constant potential, and an amplitude from a generator |
 | `einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]` | Another like it, that far away |
 | `einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v>` | A new one, with `--size-mm` or `--radius-mm` |
 | `einzel electrode remove <model.json> --name <name>` | Take one out, with the settings nothing else uses |
@@ -249,11 +250,18 @@ A setting a sequence phase sets is counted as used elsewhere. Holes cut out of a
 it. A repeated electrode is one declaration, so its copies go together, and one copy's name
 (`ring-3`) names the set.
 
+**`set` changes what one electrode holds and no other's.** `--volts` is its constant potential and `--rf-volts` its amplitude from the
+field's generator, less than zero for the opposite phase; a field with several generators needs `--drive <name>`. A setting that only this
+electrode's potential uses is changed. Otherwise the electrode is given an offset (`rodYPlusAmplitudeOffset`) added to its
+formula, so one rod can be trimmed and still follow what sets the pair, and a note names the settings that change them all together. One
+that is not connected to a generator is connected. A repeated electrode whose copies hold different potentials, and a
+printed board, have no one value and are refused with the settings to change.
+
 **What is added is made of settings**: its middle, its size and its potential each become a
 parameter named after it (`guardCenterX`, `guardPotential`), so they are in `einzel outline`, can be
 set and can be scanned. `add` takes a `rectangle` or a `disk` in a cross-section (a ring, where the
 section is turned about its axis) and a `box`, `sphere` or `cylinder` in a volume. It gives a
-constant potential; copy an electrode that is driven to get another that is. `copy` gives the new
+constant potential; `set --rf-volts` then drives it. `copy` gives the new
 one its own copy of each setting only the original used, and shares the rest. `remove` takes out
 the settings nothing uses any more, and leaves every other electrode called what it was: one with no
 name of its own goes by its place in the list, and is given that name when an earlier one is removed.

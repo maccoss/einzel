@@ -49,6 +49,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["electrode add"] = ["{root}/models/lens.json", "--dry-run", "--shape", "rectangle", "--at-mm", "15,10", "--size-mm", "1,1", "--volts", "0"],
         ["electrode copy"] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--by-mm", "0,0.1"],
         ["electrode move"] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--by-mm", "0.1,0"],
+        ["electrode set"] = ["{root}/models/rods.json", "--dry-run", "--name", "rodXPlus", "--volts", "1"],
         ["electrode remove"] = ["{root}/models/lens.json", "--dry-run", "--name", "center"],
         ["electrode resize"] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--face", "high-x", "--grow-mm", "0.1"],
         ["project"] = ["{root}"],
@@ -175,6 +176,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["axis"] = ("z", "w"),
         ["shape"] = ("rectangle", "blob"),
         ["volts"] = ("0", "5V"),
+        ["rf-volts"] = ("250", "5V"),
+        ["drive"] = ("rf", null),
     };
 
     /// <summary>Where a flag belongs to another form of its verb, the command line of that form.</summary>
@@ -205,6 +208,10 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("electrode move", "name")] = ["{root}/models/lens.json", "--dry-run", "--by-mm", "0.1,0"],
         [("electrode move", "by-mm")] = ["{root}/models/lens.json", "--dry-run", "--name", "center"],
         [("electrode remove", "name")] = ["{root}/models/lens.json", "--dry-run"],
+        [("electrode set", "name")] = ["{root}/models/rods.json", "--dry-run", "--volts", "1"],
+        [("electrode set", "volts")] = ["{root}/models/rods.json", "--dry-run", "--name", "rodXPlus"],
+        [("electrode set", "rf-volts")] = ["{root}/models/rods.json", "--dry-run", "--name", "rodXPlus"],
+        [("electrode set", "drive")] = ["{root}/models/trap.json", "--dry-run", "--name", "rodYPlusLeft", "--rf-volts", "250"],
         [("electrode resize", "name")] = ["{root}/models/lens.json", "--dry-run", "--face", "high-x", "--grow-mm", "0.1"],
         [("electrode resize", "face")] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--grow-mm", "0.1"],
         [("electrode resize", "grow-mm")] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--face", "high-x"],
@@ -245,6 +252,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("electrode add", "at-mm")] = ("15,10", "1"),
         [("electrode add", "name")] = ("made", null),
         [("electrode copy", "by-mm")] = ("0,0.1", "1"),
+        [("electrode set", "name")] = ("rodXPlus", null),
     };
 
     private sealed record Case(string Verb, string Kind, string[] Args, string? RefusedAt);
@@ -453,6 +461,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
     {
         Assert.Equal(0, Program.Main(["init", _root]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "lens.json"), "--from-template", "einzel-lens"]));
+        Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "rods.json"), "--from-template", "quadrupole-rf"]));
+        Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "trap.json"), "--from-template", "linear-ion-trap"]));
 
         // A cloud's stored run, for the plots of it.
         var slit = Path.Combine(_root, "models", "slit.json");

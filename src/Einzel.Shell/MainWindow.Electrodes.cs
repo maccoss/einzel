@@ -1,5 +1,9 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
 
 using Einzel.Commands;
 using Einzel.Shell.Presentation;
@@ -95,10 +99,69 @@ public sealed partial class MainWindow
         }
 
         ShowFaces();
+        ShowHolds();
         ShowGhost();
         this.FindControl<Button>("RemoveElectrode")!.IsVisible = _editor?.Target is not null;
         this.FindControl<Button>("MoveBy")!.IsVisible = this.FindControl<Button>("CopyBy")!.IsVisible = _editor?.Target?.Axes.Length > 0;
         Show("MoveStatus", _editor?.Status);
+        this.FindControl<TextBlock>("MoveStatus")!.Foreground = new SolidColorBrush(
+            _editor?.Refused == true ? Color.FromRgb(0x8A, 0x2A, 0x2A) : Color.FromRgb(0x50, 0x58, 0x60));
+    }
+
+    // The electrode and the values the boxes were made for.
+    private (string? Name, IReadOnlyList<(string? Drive, string Label, string Value)> Holds) _boxed = (null, []);
+
+    /// <summary>Makes a box for each thing the selected electrode holds, leaving them alone while they are for the same thing.</summary>
+    private void ShowHolds()
+    {
+        var holds = _editor?.Holds ?? [];
+        var name = _editor?.Target?.Name;
+        var rows = this.FindControl<StackPanel>("ElectrodeSetting")!;
+
+        Show("SettingAbout", _editor?.HoldsAbout);
+
+        // What is half typed is not thrown away by a redraw.
+        if (_boxed.Name == name && _boxed.Holds.SequenceEqual(holds))
+        {
+            return;
+        }
+
+        _boxed = (name, holds);
+        rows.Children.Clear();
+
+        foreach (var (drive, label, value) in holds)
+        {
+            var box = new TextBox { Text = value, Width = 76, MinHeight = 26, Padding = new(5, 3), FontSize = 12 };
+            var set = new Button { Content = "Set" };
+
+            AutomationProperties.SetName(box, label);
+            ToolTip.SetTip(set, drive is null
+                ? "Change what this electrode alone holds"
+                : "Change the amplitude this electrode alone has. Less than zero is the opposite phase.");
+            set.Click += (_, _) => Edited(_editor?.SetVolts(drive, box.Text));
+            box.KeyDown += (_, key) =>
+            {
+                if (key.Key == Key.Enter)
+                {
+                    key.Handled = true;
+                    Edited(_editor?.SetVolts(drive, box.Text));
+                }
+            };
+
+            var row = new DockPanel();
+            var typed = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+
+            typed.Children.Add(box);
+            typed.Children.Add(set);
+            DockPanel.SetDock(typed, Dock.Right);
+            row.Children.Add(typed);
+            row.Children.Add(new TextBlock
+            {
+                Text = label, FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0x30, 0x38, 0x40)),
+                TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 8, 0),
+            });
+            rows.Children.Add(row);
+        }
     }
 
     /// <summary>Lists the faces of the selected electrode, keeping the one that was chosen.</summary>

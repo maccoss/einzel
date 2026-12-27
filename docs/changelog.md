@@ -10819,3 +10819,7 @@ Two findings from Stage 1 that bear on the spec:
 - **The window says what the pointer is on.** `x 12.50, y 3.00, z 0.00 mm: -25 V, 2 V/mm`, or an electrode's name and what it holds. The one decision in it is
   which point a place on a screen means, since it is a line: the metal, the cut, or the plane the equipotentials are on, and nothing at all where that plane
   is seen edge on. An electrode of minus nothing volts read `-0 V DC`, on its card as well, and reads `0 V DC` now.
+
+- **What an electrode holds is set on its card**, and by `einzel electrode set --volts --rf-volts`. An electrode could be added, moved and resized in the picture, and its voltage then changed only by finding the setting, where there was
+  one: an electrode whose potential is a number in the model had none, and no electrode could be given RF at all. The rule is a move's: a setting only it uses is changed, and otherwise it gets an offset of its own, since setting `rfAmplitude` for one
+  rod of a quadrupole would change all four without saying so. `ElectrodeVoltsTests` sets every potential and amplitude of every shipped device and checks that nothing else changed.

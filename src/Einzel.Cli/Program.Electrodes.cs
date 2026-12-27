@@ -14,6 +14,7 @@ public static partial class Program
         "usage: einzel electrode list <model.json>\n"
         + "       einzel electrode move <model.json> --name <name> --by-mm x,y[,z]\n"
         + "       einzel electrode resize <model.json> --name <name> --face low-x|high-x|low-y|high-y|low-z|high-z|radius --grow-mm <d>\n"
+        + "       einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator>]]\n"
         + "       einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]\n"
         + "       einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]\n"
         + "                            --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]\n"
@@ -30,6 +31,8 @@ public static partial class Program
                 return ElectrodeMove(options);
             case "resize":
                 return ElectrodeResize(options);
+            case "set":
+                return ElectrodeSet(options);
             case "copy":
                 return ElectrodeCopy(options);
             case "add":
@@ -66,7 +69,11 @@ public static partial class Program
 
             var faces = e.Faces.Count == 0 ? string.Empty : $"  resizes at {string.Join(", ", e.Faces)}";
 
-            Console.Out.WriteLine($"  {e.Name + copies,-28} {e.Shape,-11} element {e.Element}  {place}  {moves}{faces}");
+            var holds = (e.Volts is { } dc ? $"  holds {dc.ToString("G6", CultureInfo.InvariantCulture)} V" : string.Empty)
+                + string.Concat(e.Supplies.Where(s => s.Volts is not null and not 0.0).Select(s =>
+                    $", {s.Volts!.Value.ToString("G6", CultureInfo.InvariantCulture)} V {(s.Drive.Length == 0 ? "RF" : s.Drive)}"));
+
+            Console.Out.WriteLine($"  {e.Name + copies,-28} {e.Shape,-11} element {e.Element}  {place}{holds}  {moves}{faces}");
         }
 
         if (outcome.Electrodes.Count == 0)
@@ -100,6 +107,23 @@ public static partial class Program
         }
 
         return Finish(options, ElectrodeCommand.Resize(model, name, face!, grow!.Value, element));
+    }
+
+    private static int ElectrodeSet(CommandLine options)
+    {
+        if (!Named(options, "set", out var model, out var name, out var element)
+            || !TryNumberFlag(options, "volts", "a potential in volts", out var volts)
+            || !TryNumberFlag(options, "rf-volts", "an amplitude in volts, less than zero for the opposite phase", out var amplitude))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        if (volts is null && amplitude is null)
+        {
+            return UsageRefusal(options, ElectrodeUsage, "electrode set needs --volts or --rf-volts", FlagPath.Of("volts"));
+        }
+
+        return Finish(options, ElectrodeCommand.SetVolts(model, name, volts, amplitude, options.Value("drive"), element));
     }
 
     private static int ElectrodeCopy(CommandLine options) =>

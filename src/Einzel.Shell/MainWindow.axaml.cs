@@ -1130,7 +1130,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _openModel.IsEnabled = _newModel.IsEnabled = idle;
 
         _parameters.IsEnabled = idle;
-        this.FindControl<StackPanel>("ElectrodeMoving")!.IsEnabled = this.FindControl<Border>("AddCard")!.IsEnabled = idle;
+        this.FindControl<StackPanel>("ElectrodeMoving")!.IsEnabled = this.FindControl<StackPanel>("ElectrodeSetting")!.IsEnabled = this.FindControl<Border>("AddCard")!.IsEnabled = idle;
         this.FindControl<ToggleButton>("AddElectrode")!.IsEnabled = idle && _session is not null;
         _undo.IsEnabled = idle && _tree?.CanUndo == true;
         this.FindControl<Button>("RedoButton")!.IsEnabled = idle && _tree?.CanRedo == true;

@@ -670,6 +670,9 @@
             <StackPanel x:Name="ElectrodeDetails" Spacing="4">
               <SelectableTextBlock x:Name="ElectrodeName" FontSize="14" FontWeight="SemiBold" Foreground="#202830" TextWrapping="Wrap" />
               <SelectableTextBlock x:Name="ElectrodeHolds" FontSize="12" Foreground="#303840" TextWrapping="Wrap" />
+              <!-- A box for each thing it holds, filled in from what is selected. `einzel electrode set`. -->
+              <StackPanel x:Name="ElectrodeSetting" Spacing="4" />
+              <TextBlock x:Name="SettingAbout" FontSize="12" Foreground="#505860" TextWrapping="Wrap" IsVisible="False" />
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <ToggleButton x:Name="MoveElectrode" Content="Move" MinWidth="56"
                               ToolTip.Tip="Move, resize, copy or remove this electrode. While this is in, drag the electrode in the picture and it goes along whichever of its axes the mouse follows; drag one of the handles round it and that side goes." />
@@ -721,8 +724,8 @@
                   <Button x:Name="ResizeBy" Content="Larger by this"
                           ToolTip.Tip="Move that side outward by the distance typed, less than zero to make the electrode smaller. The other sides stay where they are." />
                 </StackPanel>
-                <TextBlock x:Name="MoveStatus" FontSize="12" Foreground="#8A2A2A" TextWrapping="Wrap" />
               </StackPanel>
+              <TextBlock x:Name="MoveStatus" FontSize="12" Foreground="#8A2A2A" TextWrapping="Wrap" IsVisible="False" />
             </StackPanel>
             <DockPanel x:Name="ElectrodesHidden" IsVisible="False">
               <Button x:Name="ShowElectrodes" DockPanel.Dock="Right" Content="Show all" Margin="8,0,0,0"
