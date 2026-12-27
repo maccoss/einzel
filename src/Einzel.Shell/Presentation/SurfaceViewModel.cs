@@ -8,9 +8,9 @@ namespace Einzel.Shell.Presentation;
 /// <remarks>
 /// <para>
 /// <b>The picture is the command's, and the tab draws nothing of its own.</b> The potential drawn as
-/// height above a plane is composed and rasterized by <see cref="SurfaceCommand"/>, which writes the
-/// PNG the command line writes by default, and the tab shows that file. So the tab and the command
-/// line cannot disagree about the picture, and the line the journal keeps draws it again.
+/// height above a plane is composed and rasterized by <see cref="SurfacePicture"/>, which is what
+/// <c>einzel render surface</c> writes, from any angle. So the tab and the command line cannot
+/// disagree about the picture, and the line the journal keeps draws the file again.
 /// </para>
 /// <para>
 /// <b>What a person types is checked here</b>: an offset is a number of millimeters or nothing, and
@@ -43,6 +43,53 @@ public sealed class SurfaceViewModel
 
     /// <summary>The view, one of <see cref="Views"/>.</summary>
     public string View { get; set; } = "iso";
+
+    /// <summary>Where the surface is looked at from, once it has been turned by hand; null for <see cref="View"/>.</summary>
+    public SurfaceCamera? Turned { get; private set; }
+
+    /// <summary>Where the surface is looked at from.</summary>
+    public SurfaceCamera Camera => Turned ?? SurfaceCamera.Of(View);
+
+    /// <summary>Turns the surface as a drag asks.</summary>
+    /// <param name="across">Pixels the mouse moved right.</param>
+    /// <param name="down">Pixels it moved down.</param>
+    /// <remarks>The near side follows the mouse, both ways, as the instrument does in the viewport.</remarks>
+    public void Drag(double across, double down)
+    {
+        var (azimuth, elevation) = ViewportGestures.TurnFor(across, down);
+
+        Turned = Camera.Turned(azimuth, elevation);
+    }
+
+    /// <summary>Goes to a named view, leaving nothing of the mouse behind.</summary>
+    /// <param name="view">One of <see cref="Views"/>.</param>
+    public void Look(string view)
+    {
+        View = view;
+        Turned = null;
+    }
+
+    private SurfaceCamera? _saved;
+
+    /// <summary>Whether the file last written is of the surface as it is looked at now.</summary>
+    public bool IsSaved => _saved == Camera;
+
+    /// <summary>Whether the view shown can be saved: there is a surface, of the model as it is, that its file is not of.</summary>
+    /// <param name="held">Whether a surface is on the tab.</param>
+    /// <param name="dated">Whether the model was edited since it was taken.</param>
+    /// <returns>True where <b>Save view</b> has something to write, after a save that failed too.</returns>
+    public bool CanSave(bool held, bool dated) => held && !dated && !IsSaved;
+
+    /// <summary>Notes where the picture last written was drawn from.</summary>
+    /// <param name="camera">Its angles.</param>
+    public void NoteSaved(SurfaceCamera camera) => _saved = camera;
+
+    /// <summary>What the tab says of a surface looked at from somewhere its file is not.</summary>
+    public string TurnedSaid => Turned is { } turned
+        ? string.Create(
+            CultureInfo.InvariantCulture,
+            $"turned to {turned.Azimuth:F0} degrees round and {turned.Elevation:F0} of tilt; Save view writes it, a double click goes back")
+        : $"the {View} view; Save view writes it";
 
     /// <summary>How many edits the model has had while the tab has known it.</summary>
     /// <remarks>
@@ -90,8 +137,9 @@ public sealed class SurfaceViewModel
     /// <param name="view">The view.</param>
     /// <param name="width">The picture's width, in pixels.</param>
     /// <param name="height">Its height.</param>
+    /// <param name="camera">The angles, where the surface was turned by hand; null for <paramref name="view"/>.</param>
     /// <returns>The line, every number written so that it reads back to the same double.</returns>
-    public static string Command(string modelPath, SurfaceRequest request, string view, int width, int height)
+    public static string Command(string modelPath, SurfaceRequest request, string view, int width, int height, SurfaceCamera? camera = null)
     {
         ArgumentNullException.ThrowIfNull(modelPath);
         ArgumentNullException.ThrowIfNull(request);
@@ -101,7 +149,7 @@ public sealed class SurfaceViewModel
             + (request.OffsetMm is { } offset ? string.Create(CultureInfo.InvariantCulture, $" --offset-mm {offset:R}") : string.Empty)
             + " --height " + (request.Height == SurfaceHeight.Energy ? "energy" : "potential")
             + (request.CycleMean ? " --cycle-mean" : string.Empty)
-            + string.Create(CultureInfo.InvariantCulture, $" --view {view} --width-px {width} --height-px {height}");
+            + string.Create(CultureInfo.InvariantCulture, $" {(camera is { } from ? "--camera " + from.Spelling : "--view " + view)} --width-px {width} --height-px {height}");
     }
 
     /// <summary>What the tab says about a picture drawn.</summary>

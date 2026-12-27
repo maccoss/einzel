@@ -279,7 +279,7 @@ public sealed record VerbFlags(
             with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "hide" } },
         ["render surface"] = Of(
             ["cycle-mean", "dry-run", "no-scale"],
-            ["at-us", "box-mm", "csv", "height", "height-mm-per-ev", "height-mm-per-v", "height-px", "mesh-lines",
+            ["at-us", "box-mm", "camera", "csv", "height", "height-mm-per-ev", "height-mm-per-v", "height-px", "mesh-lines",
                 "offset-mm", "out", "plane", "project", "relief", "samples", "view", "width-px"],
             2,
             ["offset", "box", "at", "height-mm"], required: 2),

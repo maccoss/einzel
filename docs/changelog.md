@@ -10725,3 +10725,15 @@ Two findings from Stage 1 that bear on the spec:
   same numbers both times. It was not the load on the machine: 2,300 runs never did it, 900 of them crowded onto one core. The runtime keeps a table of the casts it has looked up and doubles it when too many
   land in one place, 3,120 bytes to 6,192, which turns on where it put its types in that process. Each build is now measured three times in one process and the lowest readings compared: the table's
   growth is in one reading, and storage charged to the build by mistake is in all three. With the table made to grow in the middle of a reading the old test fails and the new one passes.
+
+- **The potential surface turns with the mouse**, on the window's Surface tab, and **Save view** writes it as it is turned: `einzel render surface --camera az,el`. The plane is sampled once and drawn from
+  any angle by the command's own drawing (`SurfacePicture`), so the window has no second drawing that could differ from the file. The pictures of the einzel lens and a driven quadrupole in all four named views are the
+  bytes they were before the drawing was split from the sampling. A surface held is drawn again only for the model, the files it reads and the request it was taken from.
+
+  **The viewport turned the wrong way, and a test written for the surface found it.** What was near went left with a drag to the right. It had been checked live, against the lowest corner of a plate, while iso looked
+  up from underneath: from there the lowest corner is the far one. The first version had been right and was turned round. The new test asks the rasterizer which of two points hides the other
+  (`TurnDirectionTests`), and one rule serves both views (`ViewportGestures.TurnFor`).
+
+  **Two quick strokes from one spot were a double click** (`DoubleClicks`): the toolkit counts presses and not what the mouse did between them. In the viewport the second stroke enlarged the picture 2.5 times.
+
+  **No test drew a surface nobody should trust**: leaving the hatched band off one failed nothing. One does now.

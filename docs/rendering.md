@@ -939,7 +939,8 @@ instants to what 255 colors allow (`AFilmIsItsStillsOneAfterAnother`).
 ```bash
 einzel render surface models/trap.json [--plane xy|xz|yz] [--offset-mm d] [--box-mm a0,b0,a1,b1]
        [--height potential|energy] [--at-us t | --cycle-mean] [--relief F | --height-mm-per-v X]
-       [--samples N] [--mesh-lines N] [--view iso|side|front|top] [--csv f.csv] [--out f.png] [--json]
+       [--samples N] [--mesh-lines N] [--view iso|side|front|top | --camera az,el] [--csv f.csv]
+       [--out f.png] [--json]
 ```
 
 SIMION's potential-energy view: one plane through the instrument, with the potential on it

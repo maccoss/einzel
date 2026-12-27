@@ -1,4 +1,5 @@
 using Einzel.Commands;
+using Einzel.Core.Errors;
 using Einzel.Shell.Presentation;
 
 using Xunit.Abstractions;
@@ -104,7 +105,7 @@ public sealed class SurfaceTabTests(ITestOutputHelper output) : IDisposable
         var tab = new SurfaceViewModel { Plane = "xy", Offset = "0.5", View = "side" };
         var (request, _) = tab.Request();
 
-        var drawn = await session.SurfaceAsync(request!, tab.View, 300, 186);
+        var (drawn, _) = await session.SurfaceAsync(request!, tab.View, 300, 186);
 
         Assert.Equal(Path.Combine(_root, "figures", "lens.surface.png"), drawn.Artifact);
         Assert.Equal(0.5, drawn.OffsetMm);
@@ -123,5 +124,134 @@ public sealed class SurfaceTabTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(0, Einzel.Cli.Program.Main(words));
         Assert.Equal(first, File.ReadAllBytes(drawn.Artifact));
         Assert.Contains("xy plane at z = 0.5 mm", SurfaceViewModel.Said(drawn), StringComparison.Ordinal);
+    }
+
+    /// <summary>With the model edited since, the surface handed back is the one the file was written from, not the one held.</summary>
+    [Fact]
+    public async Task TheSurfaceHandedBackIsTheOneWritten()
+    {
+        Assert.Equal(0, Einzel.Cli.Program.Main(["init", _root]));
+
+        var model = Path.Combine(_root, "models", "lens.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", model, "--from-template", "einzel-lens"]));
+
+        var session = new ShellSession(model, new JournalAuthor("tester", AuthorKind.Human));
+        var (request, _) = new SurfaceViewModel().Request();
+        var (first, held) = await session.SurfaceAsync(request!, "iso", 300, 186);
+
+        var text = File.ReadAllText(model);
+        var edited = text.Replace("500", "750", StringComparison.Ordinal);
+        Assert.NotEqual(text, edited);
+        File.WriteAllText(model, edited);
+
+        var (second, again) = await session.SurfaceAsync(request!, "iso", 300, 186, held: held);
+
+        Assert.NotEqual(first.Highest, second.Highest);
+        Assert.NotSame(held, again);
+        Assert.Equal(second.ModelHash, again.ModelHash);
+    }
+
+    /// <summary>A picture that cannot be written is refused before the plane is asked for, let alone solved.</summary>
+    [Fact]
+    public async Task ADestinationThatCannotBeWrittenIsRefusedFirst()
+    {
+        Assert.Equal(0, Einzel.Cli.Program.Main(["init", _root]));
+
+        var model = Path.Combine(_root, "models", "lens.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", model, "--from-template", "einzel-lens"]));
+        Directory.CreateDirectory(Path.Combine(_root, "figures", "lens.surface.png"));
+
+        var session = new ShellSession(model, new JournalAuthor("tester", AuthorKind.Human));
+
+        // Refused itself once anything is sampled, so whichever is said was looked at first.
+        var refused = await Assert.ThrowsAsync<EinzelException>(() => session.SurfaceAsync(new SurfaceRequest(Samples: 1), "iso", 300, 186));
+
+        output.WriteLine(refused.Message);
+        Assert.Contains("lens.surface.png", refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A view turned can be saved until it is, and not for a model edited since, or with nothing drawn.</summary>
+    [Fact]
+    public void AViewCanBeSavedUntilItIs()
+    {
+        var tab = new SurfaceViewModel();
+
+        tab.NoteSaved(tab.Camera);
+        Assert.False(tab.CanSave(held: true, dated: false));
+
+        tab.Drag(20, 0);
+        Assert.True(tab.CanSave(held: true, dated: false));
+        Assert.False(tab.CanSave(held: true, dated: true));
+        Assert.False(tab.CanSave(held: false, dated: false));
+
+        tab.NoteSaved(tab.Camera);
+        Assert.False(tab.CanSave(held: true, dated: false));
+    }
+
+    /// <summary>
+    /// A surface turned by the mouse and saved is written as it was turned, from the one held; the line
+    /// the journal keeps says the angles, and run, writes the same file.
+    /// </summary>
+    [Fact]
+    public async Task ASurfaceTurnedAndSavedIsTheJournaledLines()
+    {
+        Assert.Equal(0, Einzel.Cli.Program.Main(["init", _root]));
+
+        var model = Path.Combine(_root, "models", "lens.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", model, "--from-template", "einzel-lens"]));
+
+        var session = new ShellSession(model, new JournalAuthor("tester", AuthorKind.Human));
+        var tab = new SurfaceViewModel();
+        var (request, _) = tab.Request();
+        var (_, held) = await session.SurfaceAsync(request!, tab.View, 300, 186);
+
+        tab.NoteSaved(tab.Camera);
+        tab.Drag(33, -17);
+
+        Assert.False(tab.IsSaved);
+
+        var (drawn, again) = await session.SurfaceAsync(request!, tab.View, 300, 186, tab.Turned, held);
+
+        // The field was not solved a second time for a view of the same surface.
+        Assert.Same(held, again);
+        Assert.Equal(tab.Camera.Spelling, drawn.Camera);
+
+        var first = File.ReadAllBytes(drawn.Artifact);
+        var line = session.Actions[^1].Command;
+
+        Assert.Contains(" --camera " + tab.Camera.Spelling + " ", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("--view", line, StringComparison.Ordinal);
+
+        File.Delete(drawn.Artifact);
+        Assert.Equal(0, Einzel.Cli.Program.Main([.. line["einzel ".Length..].Split(' ').Select(w => w.Trim('"'))]));
+        Assert.Equal(first, File.ReadAllBytes(drawn.Artifact));
+    }
+
+    /// <summary>A drag turns from the view chosen, adds up, and is undone by choosing a view.</summary>
+    [Fact]
+    public void ADragTurnsAndAViewUndoesIt()
+    {
+        var tab = new SurfaceViewModel { View = "side" };
+
+        tab.NoteSaved(tab.Camera);
+        Assert.True(tab.IsSaved);
+        Assert.Null(tab.Turned);
+
+        tab.Drag(10, 0);
+        tab.Drag(10, -5);
+
+        Assert.Equal(-20 * ViewportGestures.DegreesPerPixel, tab.Camera.Azimuth, 12);
+        Assert.Equal(5 * ViewportGestures.DegreesPerPixel, tab.Camera.Elevation, 12);
+        Assert.Contains("turned to -8 degrees round and 2 of tilt", tab.TurnedSaid, StringComparison.Ordinal);
+
+        tab.Look("side");
+
+        Assert.True(tab.IsSaved);
+
+        tab.Look("top");
+
+        Assert.False(tab.IsSaved);
+        Assert.Equal(SurfaceCamera.Of("top"), tab.Camera);
+        Assert.StartsWith("the top view", tab.TurnedSaid, StringComparison.Ordinal);
     }
 }

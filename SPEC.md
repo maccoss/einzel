@@ -2527,8 +2527,8 @@ study from the window. Both are commands first: `einzel render plot`, and `einze
 and a range in place of a study file (`PlotTests`, `DescribedScanTests`, `ScanPanelTests`; looked at
 in a live window).
 
-**One view now exists on the CLI and not in the window**: `einzel render surface`, the
-potential-energy surface (2026-11-14). That is the direction AGT-2 allows - nothing exists *only*
+**One view existed on the CLI before the window**: `einzel render surface`, the
+potential-energy surface (2026-11-14; in the window since 2026-12-20). That is the direction AGT-2 allows - nothing exists *only*
 in the shell - and it is the order the project prefers, the command first and the view over it.
 
 **The pattern in that table is the interesting part.** Almost every row is
@@ -3893,7 +3893,8 @@ trail behind each ion (`FlightTrailTests`).
 chooser and `--color-ions`, for a model whose several species fly as trajectories too, which no picture could draw before (`FlightColoringTests`). ~~The surface
 view in the window~~ - **done, 2026-12-20**: a **Surface** tab draws it by `render surface` and
 shows the file that command writes, so the journaled line draws it again byte for byte
-(`SurfaceTabTests`); a view chosen from a list and drawn, not a turning one. ~~Picking an electrode
+(`SurfaceTabTests`). Since 2026-12-26 it turns with the mouse: the plane is sampled once and `SurfacePicture` draws it from
+any angle, which `render surface --camera az,el` spells (`SurfacePictureTests`). The ions are not drawn on it. ~~Picking an electrode
 for its name and potential~~ - **done, 2026-12-19**: a click gives the name and everything it
 holds (every supply, every phase of a sequence), electrodes can be hidden singly or by the
 stack, and `render still --hide` and its `holdings` are the same two on the command line

@@ -450,7 +450,7 @@ public static partial class Program
         usage: einzel render surface <model.json> [--plane xy|xz|yz] [--offset-mm d]
                [--box-mm a0,b0,a1,b1] [--samples N|NxM] [--mesh-lines N]
                [--height potential|energy] [--relief F] [--height-mm-per-v X | --height-mm-per-ev X]
-               [--at-us t] [--cycle-mean] [--view iso|side|front|top]
+               [--at-us t] [--cycle-mean] [--view iso|side|front|top | --camera az,el]
                [--width-px N] [--height-px N] [--out <file.png>] [--csv <file>] [--no-scale] [--dry-run] [--json]
         draws the potential on a plane as height above it (SIMION's potential-energy view)
           --plane        the plane; a cross-section or axisymmetric model defaults to its own (xy),
@@ -465,6 +465,8 @@ public static partial class Program
           --at-us        the instant to draw a driven or sequenced field at
           --cycle-mean   the potential averaged over one drive cycle: for a sinusoidal drive, the DC;
                          refused for a field with no drive, which has no cycle to average
+          --camera       the angles to look from, in degrees: a turn about the vertical and a tilt
+                         (-90 is straight down); iso is -35,-32
           --no-scale     leave the vertical scale off the picture (it is also left off, and
                          reported absent, in --view top and where a small picture has no room)
           --csv          also write the sampled values, one row per node
@@ -553,6 +555,31 @@ public static partial class Program
             box = numbers;
         }
 
+        SurfaceCamera? camera = null;
+
+        if (options.Value("camera") is { } spelled)
+        {
+            if (named is not null)
+            {
+                Refuse(options, "camera", "--camera and --view both say where to look from: give one", "leave --view out; a camera names its own angles");
+                return (int)ExitCode.ValidationFailure;
+            }
+
+            if (!TryNumbers(spelled, 2, out var angles))
+            {
+                Refuse(options, "camera", $"a surface's camera is two numbers separated by a comma (no spaces), azimuth and elevation in degrees, and '{spelled}' is not that", "for example --camera -35,-32, which is the iso view");
+                return (int)ExitCode.ValidationFailure;
+            }
+
+            if (!SurfaceCamera.TryFrom(angles, out var read, out var problem))
+            {
+                Refuse(options, "camera", problem!, "for example --camera -35,-32, which is the iso view");
+                return (int)ExitCode.ValidationFailure;
+            }
+
+            camera = read;
+        }
+
         var view = named ?? "iso";
 
         var request = new SurfaceRequest(
@@ -583,7 +610,8 @@ public static partial class Program
             options.PathValue(PathOption.Out),
             options.Has("dry-run"),
             scale: !options.Has("no-scale"),
-            csvPath: options.PathValue(PathOption.Csv));
+            csvPath: options.PathValue(PathOption.Csv),
+            camera: camera);
 
         if (options.Has("json"))
         {

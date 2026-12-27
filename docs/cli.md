@@ -141,6 +141,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `--plane xy\|xz\|yz`, `--offset-mm d`, `--box-mm a0,b0,a1,b1` | `render surface` only: the plane, its offset along the normal, and the rectangle sampled in the plane's own axis order |
 | `--height potential\|energy` | `render surface` only: volts, or q·phi for the model's ion in electronvolts |
 | `--view iso\|side\|top\|front` | `render still` only: the named view, along fixed axes: `side` looks along z, `front` along x, `top` straight down y, and `iso` from above and to one side. The window's buttons turn to the way the instrument runs, so its Side is `front`'s axis on one built along z |
+| `--camera az,el` | `render surface`, in place of `--view`: the azimuth and elevation to look from, in degrees; -90 is straight down, and `iso` is -35,-32. The window's **Save view** writes it for a surface turned with the mouse |
 | `--camera az,el,x,y,z,hw,hh` | `render still` only, in place of `--view`: the azimuth and elevation in degrees, the point at the middle of the picture and the half-width and half-height of the region shown, in millimeters. The window's **Save picture...** writes it for the view on the screen, turned and zoomed by hand; a picture of another shape shows the least more that holds the whole region. A first number below zero reads either way, `--camera -32,...` or `--camera=-32,...` |
 | `--width-px N`, `--height-px N` | `render still` only: the picture's size, 16 to 8192 pixels; the unit is in the name, as `--width-mm` does it |
 | `--see-through` | `render still` only: draw the conductors translucent, as the window's toggle does |
@@ -1045,7 +1046,8 @@ tilts and the axisymmetric mapping are all honored and the assembly's warnings (
 ```
 einzel render surface <model.json> [--plane xy|xz|yz] [--offset-mm d] [--box-mm a0,b0,a1,b1]
        [--height potential|energy] [--at-us <t> | --cycle-mean] [--relief F | --height-mm-per-v X]
-       [--samples N] [--mesh-lines N] [--view iso|side|front|top] [--csv <file>] [--out <file.png>] [--json]
+       [--samples N] [--mesh-lines N] [--view iso|side|front|top | --camera az,el] [--csv <file>]
+       [--out <file.png>] [--json]
 ```
 
 The view SIMION calls a PE surface: one plane, the potential drawn as height in a wire mesh, each
@@ -1310,7 +1312,7 @@ command line and a sample.
 | `render section` | `--dry-run`, `--no-trajectory` | `--at-us`, `--caption`, `--equipotentials`, `--format`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 | `render still` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--color-ions`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--height-px`, `--hide` (repeatable), `--ions-at-us`, `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
 | `render film` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--color-ions`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--fps`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--speed`, `--view`, `--width-px` | 2 |
-| `render surface` | `--cycle-mean`, `--dry-run`, `--no-scale` | `--at-us`, `--box-mm`, `--csv`, `--height`, `--height-mm-per-ev`, `--height-mm-per-v`, `--height-px`, `--mesh-lines`, `--offset-mm`, `--out`, `--plane`, `--project`, `--relief`, `--samples`, `--view`, `--width-px` | 2 |
+| `render surface` | `--cycle-mean`, `--dry-run`, `--no-scale` | `--at-us`, `--box-mm`, `--camera`, `--csv`, `--height`, `--height-mm-per-ev`, `--height-mm-per-v`, `--height-px`, `--mesh-lines`, `--offset-mm`, `--out`, `--plane`, `--project`, `--relief`, `--samples`, `--view`, `--width-px` | 2 |
 | `render animation` | `--dry-run` | `--caption`, `--format`, `--fps`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 
 `--json` and `--help` are accepted everywhere besides, and no flag but `outline`'s `--set` may be

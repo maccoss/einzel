@@ -916,13 +916,16 @@
                           AutomationProperties.Name="View to draw the surface from" />
                 <Button x:Name="SurfaceDraw" Content="Draw" FontSize="12"
                         ToolTip.Tip="einzel render surface - writes the picture to the project's figures" />
+                <Button x:Name="SurfaceSave" Content="Save view" FontSize="12" IsEnabled="False"
+                        ToolTip.Tip="einzel render surface --camera - writes the picture as it is turned now" />
               </StackPanel>
             </Grid>
 
             <SelectableTextBlock DockPanel.Dock="Top" x:Name="SurfaceStatus" FontSize="11"
                                  Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
 
-            <Image x:Name="SurfacePicture" Stretch="Uniform" VerticalAlignment="Top" />
+            <Image x:Name="SurfacePicture" Stretch="Uniform" VerticalAlignment="Top" Cursor="SizeAll"
+                   AutomationProperties.Name="The potential as height; drag to turn it" />
           </DockPanel>
         </TabItem>
 

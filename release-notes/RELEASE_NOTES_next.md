@@ -61,7 +61,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   and each electrode's color at what it holds. The surface is lit evenly in that view, so a color on it
   is the color on the strip.
 - A **Surface** tab in the window draws the potential on a plane as height above it, the picture
-  `einzel render surface` makes, with the plane, offset, height and view chosen in the tab.
+  `einzel render surface` makes, with the plane, offset, height and view chosen in the tab. Drag the
+  picture to turn it, and **Save view** writes it as it is turned; on the command line that is `--camera az,el`.
 - Clicking an electrode marks it in the picture: the others fade and a box goes round it. Under the
   picture, a key says what the colors of the crosses where flights stopped mean, with how many of
   each.
@@ -141,6 +142,10 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - `einzel preview` refuses a model that computes a density. It had flown one ion and reported its flight time.
 - No line is drawn, and no regime reported, along a path through a phase that computes a density.
 - A volume that switches voltages and has no RF is no longer reported as driven at 1 Hz.
+
+- Dragging in the window turned the instrument the wrong way: what was nearest went left when you dragged right, and
+  up when you dragged down. It now goes with the mouse. Two quick drags from one spot no longer count
+  as a double click, which enlarged the picture or fitted it again.
 
 ## Performance
 

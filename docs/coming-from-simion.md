@@ -33,7 +33,7 @@ Two things to know first.
 | Charge repulsion (beam, Coulomb, factor), Poisson space charge | `direct` pairwise sum or `pic` for a packet; `meanField` for a density | Image charges in the electrodes of a volume solve with `"imageCharges": true`; not in a cross-section or an axisymmetric solve |
 | Magnetic arrays | A `uniformMagnetic` field element, optionally bounded to a hard-edge box, or an `importedMagnetic` element reading B from a file of samples | For trajectories (single ions, and packets with space charge) and not for a density: no magnetic potential arrays (B is declared or imported, never solved here), no declared fringe |
 | Dielectrics | None | Conductors in vacuum or gas only |
-| PE view, contours | `einzel render surface` (PNG), `render section` (SVG/PDF), `render still` (PNG), the shell's viewport | The PE surface is headless and static (named views, coordinate planes); not yet in the window |
+| PE view, contours | `einzel render surface` (PNG), `render section` (SVG/PDF), `render still` (PNG), the shell's viewport | The PE surface is on coordinate planes and shows no ions; it turns with the mouse on the window's Surface tab |
 | Trajectory quality (T.Qual) | Adaptive Dormand-Prince 5(4), tolerance ladder, energy drift | Tolerance-controlled, with the interval reported |
 | Simplex optimizer, batch mode | Study files: `scan`, `sweep`, `boundary`, `optimize` (Nelder-Mead, CMA-ES) | Every verb is batch; studies are declarative files |
 | STL / CAD import | A `mesh` electrode reads an STL or a STEP file (3-D) | A closed solid, with a scale, turns about the axes and an offset; STEP faces on planes, cylinders, cones, spheres, tori and B-spline surfaces; no assemblies, no IGES |
@@ -343,9 +343,10 @@ Einzel's figures come from the model, not from a screenshot:
 - The desktop shell (`einzel-shell`) shows the same viewport interactively, with a
   parameter tree you can edit and undo.
 
-What differs: the potential-energy surface is a PNG from the command line, not yet a mode
-of the window, and is drawn on coordinate planes from named views; there is no interactive
-geometry editing, and the window is young. ParaView, through `--vtu` and
+In the window the potential-energy surface is on the **Surface** tab, and turns as you drag it.
+
+What differs: the surface is drawn on coordinate planes, and the ions are not drawn on it; and the
+window is young. ParaView, through `--vtu` and
 `einzel export`, is the general-purpose 3-D viewer. See [Rendering](rendering.md)
 and [Shell](shell.md).
 

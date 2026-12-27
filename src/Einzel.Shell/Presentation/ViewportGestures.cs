@@ -58,6 +58,27 @@ public static class ViewportGestures
     public static bool IsClick(double fromX, double fromY, double toX, double toY) =>
         Math.Sqrt(((toX - fromX) * (toX - fromX)) + ((toY - fromY) * (toY - fromY))) < ClickPixels;
 
+    /// <summary>How far a drag across one pixel turns what is looked at, in degrees.</summary>
+    /// <remarks>
+    /// About a half turn across a typical viewport, which is enough to go from the side view
+    /// to the end view in one sweep and small enough to set an angle by eye.
+    /// </remarks>
+    public const double DegreesPerPixel = 0.4;
+
+    /// <summary>What a drag that turns adds to the camera's angles.</summary>
+    /// <param name="across">Pixels the mouse moved right.</param>
+    /// <param name="down">Pixels it moved down.</param>
+    /// <returns>Degrees of azimuth and of elevation.</returns>
+    /// <remarks>
+    /// <b>The near side follows the mouse, both ways</b>, as if taken hold of. The viewer is in the direction
+    /// (cos e sin a, -sin e, cos e cos a), so a larger azimuth carries what is near to the left and a
+    /// larger elevation carries it up: both are the mouse's movement with the sign changed. It was the
+    /// other way round, having been checked by eye against the lowest corner of a plate while the
+    /// first iso view looked up from underneath, where the lowest corner is the far one.
+    /// </remarks>
+    public static (double Azimuth, double Elevation) TurnFor(double across, double down) =>
+        (-DegreesPerPixel * across, -DegreesPerPixel * down);
+
     /// <summary>How much a double click on the instrument enlarges it.</summary>
     public const double DoubleClickZoom = 2.5;
 

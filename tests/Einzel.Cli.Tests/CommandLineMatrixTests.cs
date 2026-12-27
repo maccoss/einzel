@@ -228,6 +228,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
     {
         [("render surface", "box-mm")] = ("0,0,10,10", "1,2"),
         [("render surface", "samples")] = ("41x9", "5x"),
+        [("render surface", "camera")] = ("-35,-32", "-35,-95"),
         [("electrode add", "at-mm")] = ("15,10", "1"),
         [("electrode add", "name")] = ("made", null),
         [("electrode copy", "by-mm")] = ("0,0.1", "1"),

@@ -902,26 +902,35 @@ public sealed class ShellSession
     /// <param name="view">One of <see cref="SurfaceCommand.Views"/>.</param>
     /// <param name="width">The picture's width, in pixels, 16 to 8192.</param>
     /// <param name="height">Its height.</param>
-    /// <returns>What was drawn; its PNG is where the command writes one by default, the project's figures.</returns>
+    /// <param name="camera">The angles to look from, where the surface was turned by hand; null for <paramref name="view"/>.</param>
+    /// <param name="held">
+    /// The surface already taken, or null. Drawn again where the model, every file it reads and the
+    /// request are the ones it was taken from; otherwise the field is solved afresh.
+    /// </param>
+    /// <returns>
+    /// What was drawn, its PNG where the command writes one by default, the project's figures; and the
+    /// surface itself, to be drawn from other angles.
+    /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
     /// <remarks>
     /// Recorded as the command line that draws it, with no <c>--out</c>, because the picture is
     /// written where that line writes it: running the line again writes the same file. The journal
     /// is reconciled and the line recorded on the caller's thread, and the field is solved in the
-    /// background and afresh, as for a saved picture.
+    /// background.
     /// </remarks>
-    public Task<SurfaceOutcome> SurfaceAsync(SurfaceRequest request, string view, int width, int height)
+    public Task<(SurfaceOutcome Drawn, SurfacePicture Picture)> SurfaceAsync(
+        SurfaceRequest request, string view, int width, int height, SurfaceCamera? camera = null, SurfacePicture? held = null)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         Journal.Reconcile();
 
-        Record(SurfaceViewModel.Command(Quoted(Journal.ModelPath), request, view, width, height), entry: null);
+        Record(SurfaceViewModel.Command(Quoted(Journal.ModelPath), request, view, width, height, camera), entry: null);
 
         var path = Journal.ModelPath;
 
-        return Task.Run(() => SurfaceCommand.Execute(
-            path, PlotCommand.ProjectOf(path), request, view, width, height));
+        return Task.Run(() => SurfaceCommand.Take(
+            path, PlotCommand.ProjectOf(path), request, view, width, height, camera: camera, picture: held));
     }
 
     /// <summary>What the status line says once a picture is saved.</summary>

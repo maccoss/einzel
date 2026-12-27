@@ -3376,7 +3376,7 @@ public sealed class PotentialSurfaceTests(ITestOutputHelper output) : IDisposabl
         return chunks;
     }
 
-    private static (int Width, int Height, byte[] Rgb) Decode(byte[] png)
+    internal static (int Width, int Height, byte[] Rgb) Decode(byte[] png)
     {
         var chunks = Chunks(png);
         var header = chunks.Single(c => c.Type == "IHDR").Data;

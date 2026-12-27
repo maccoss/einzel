@@ -1,3 +1,4 @@
+using Einzel.Commands;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -111,6 +112,63 @@ public sealed class MeshElectrodeTests(ITestOutputHelper output) : IDisposable
         File.WriteAllText(path, model.ToJsonString());
 
         return path;
+    }
+
+    /// <summary>
+    /// What is wrong with a model or a file it reads is said of a surface as the validator says it,
+    /// though the files are looked at first to know a surface held is still of them.
+    /// </summary>
+    [Theory]
+    [InlineData("a part another program holds")]
+    [InlineData("a path that is none")]
+    [InlineData("a species that is null")]
+    [InlineData("no document")]
+    public void ASurfaceRefusesAsTheValidatorDoes(string wrong)
+    {
+        var path = Plates((model, mesh) =>
+        {
+            if (wrong == "a path that is none")
+            {
+                mesh["file"] = "parts/up\0per.stl";
+            }
+            else if (wrong == "a species that is null")
+            {
+                model["species"] = new JsonArray(null, null);
+            }
+        });
+
+        if (wrong == "no document")
+        {
+            File.WriteAllText(path, "{ not json");
+        }
+
+        var request = new SurfaceRequest(Samples: 21);
+        using var holding = wrong == "a part another program holds"
+            ? new FileStream(Path.Combine(_root, "models", "parts", "upper.stl"), FileMode.Open, FileAccess.ReadWrite, FileShare.None)
+            : null;
+
+        var expected = Record.Exception(() => SurfaceCommand.Sample(path, request));
+        var said = Record.Exception(() => SurfacePicture.Of(path, request));
+
+        Assert.NotNull(expected);
+        Assert.IsType(expected.GetType(), said);
+        Assert.Equal(expected.Message, said!.Message);
+    }
+
+    /// <summary>A surface held is of the part's file as well as of the model: rewritten, it is not drawn again.</summary>
+    [Fact]
+    public void ASurfaceHeldIsNotOfAPartRewritten()
+    {
+        var path = Plates();
+        var text = File.ReadAllText(path);
+        var request = new SurfaceRequest(Samples: 21);
+        var held = SurfacePicture.Of(path, request);
+
+        Assert.True(held.IsOf(text, request));
+
+        File.WriteAllText(Path.Combine(_root, "models", "parts", "upper.stl"), BoxStl(-10, -10, -0.5, 10, 10, 0.5));
+
+        Assert.False(held.IsOf(text, request));
     }
 
     [Fact]
