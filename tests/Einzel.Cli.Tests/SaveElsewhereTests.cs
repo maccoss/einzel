@@ -144,6 +144,10 @@ public sealed class SaveElsewhereTests : IDisposable
         Assert.Equal(0, Run("export", model, "--composite", "--step-mm", "4", "--out", vti).ExitCode);
         Assert.Contains("potential_V", File.ReadAllText(vti), StringComparison.Ordinal);
 
+        // A place nothing can be written to is refused before anything is solved, so by a dry run too.
+        Directory.CreateDirectory(In("out", "folder.vti"));
+        Assert.Contains("--out", RefusedAt("export", model, "--composite", "--out", In("out", "folder.vti"), "--dry-run"), StringComparison.Ordinal);
+
         var before = File.ReadAllText(model);
         RefusedAt("export", model, "--mesh", "--out", In("out", "lens.stl"));
         RefusedAt("export", model, "--composite", "--out", model);
