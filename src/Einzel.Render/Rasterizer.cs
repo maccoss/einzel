@@ -75,8 +75,9 @@ public sealed record RasterLine(
 /// line pixel survives the test is a coin toss on rounding. A biased layer must be opaque. Biased
 /// layers are resolved together,
 /// after every opaque layer and before every translucent one: each is tested against the opaque
-/// depth up to its bias, the nearest passing fragment of a sample is drawn, and one that writes
-/// depth stores its true depth - so the order layers are listed in does not change the picture.
+/// depth up to its bias, the fragment of a sample nearest once each is brought forward by its own
+/// layer's bias is drawn, and one that writes depth stores its true depth - so the order layers are
+/// listed in does not change the picture, and of two marks in one place the more biased is seen.
 /// </param>
 /// <param name="Name">What the layer is, for a refusal to name; null where it has no name.</param>
 /// <param name="Behind">
@@ -91,7 +92,11 @@ public sealed record RasterLayer(
     bool WritesDepth,
     double DepthBias = 0.0,
     string? Name = null,
-    bool Behind = false);
+    bool Behind = false)
+{
+    /// <summary>The width of the layer's lines, in output pixels; null for the picture's own.</summary>
+    public double? LineWidthPx { get; init; }
+}
 
 /// <summary>A flat polyline drawn over the picture, in output pixels.</summary>
 /// <param name="PointsPx">Consecutive x, y pairs, in pixels from the top left.</param>
@@ -323,7 +328,7 @@ public static class Rasterizer
             foreach (var line in layer.Lines)
             {
                 on.Behind = layer.Behind;
-                on.Polyline(line, layer.Alpha, layer.WritesDepth, lighting.Line, lineWidth * supersample, layer.DepthBias);
+                on.Polyline(line, layer.Alpha, layer.WritesDepth, lighting.Line, (layer.LineWidthPx ?? lineWidth) * supersample, layer.DepthBias);
             }
 
             foreach (var mesh in layer.Meshes)
@@ -472,10 +477,11 @@ public static class Rasterizer
         private readonly double[] _depth;
 
         // The nearest biased fragment of each sample that passes against the opaque depth: its
-        // true depth (infinity for none), color and whether its layer writes depth - a biased
-        // layer is opaque, so there is no opacity to keep. Held
+        // true depth (infinity for none), its bias, its color and whether its layer writes depth - a
+        // biased layer is opaque, so there is no opacity to keep. Held
         // only when a picture has a biased layer at all.
         private readonly double[]? _biased;
+        private readonly double[]? _biasedBy;
         private readonly double[]? _biasedColor;
         private readonly bool[]? _biasedWrites;
         private readonly IReadOnlyList<double> _m;
@@ -497,6 +503,7 @@ public static class Rasterizer
             _color = new double[3 * width * capacity];
             _depth = new double[width * capacity];
             _biased = biased ? new double[width * capacity] : null;
+            _biasedBy = biased ? new double[width * capacity] : null;
             _biasedColor = biased ? new double[3 * width * capacity] : null;
             _biasedWrites = biased ? new bool[width * capacity] : null;
         }
@@ -581,21 +588,23 @@ public static class Rasterizer
         /// <b>A biased layer is resolved apart, so the picture does not depend on the order of the
         /// layers.</b> A bias lets a layer through a surface it lies on or just behind - a wire mesh
         /// on the surface it outlines - so it is tested against the opaque depth up to the bias
-        /// nearer than it is, and of every biased fragment at a sample that passes, the nearest is
-        /// kept. Those are composited once, after every opaque layer and before every translucent
+        /// nearer than it is, and of every biased fragment at a sample that passes, the nearest, each
+        /// brought forward by its own bias, is kept. Those are composited once, after every opaque layer and before every translucent
         /// one (<see cref="Draw"/>). Per-sample bookkeeping inside one pass had kept growing
         /// exceptions - a translucent layer reset the owner; a bias only reached a surface drawn
         /// before it - and each was another way for two orders to give two pictures.
         /// </para>
         /// <para>
-        /// Fragments at exactly one depth keep the first drawn, which is the one order dependence
-        /// left, and only where two layers coincide.
+        /// <b>By its own bias, because marks on one surface coincide.</b> An ion's line along a line of
+        /// the wire mesh has the mesh's depth, and compared by that alone which was seen was a matter of
+        /// rounding, sample by sample: a line meant to be over the mesh came out dotted. Fragments of
+        /// one bias at exactly one depth keep the first drawn, which is the one order dependence left.
         /// </para>
         /// </remarks>
         private bool Passes(int index, double depth, double bias) =>
             Behind ? depth > _depth[index]
             : bias > 0.0
-                ? depth - bias < _depth[index] && depth < _biased![index]
+                ? depth - bias < _depth[index] && depth - _biased![index] < bias - _biasedBy![index]
                 : depth < _depth[index];
 
         // A fragment that passed: kept as the sample's biased fragment, or drawn and its depth
@@ -605,6 +614,7 @@ public static class Rasterizer
             if (bias > 0.0)
             {
                 _biased![index] = depth;
+                _biasedBy![index] = bias;
                 _biasedColor![3 * index] = r;
                 _biasedColor[(3 * index) + 1] = g;
                 _biasedColor[(3 * index) + 2] = b;

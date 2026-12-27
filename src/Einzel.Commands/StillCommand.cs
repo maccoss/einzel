@@ -444,7 +444,7 @@ public static class StillCommand
             layer.WritesDepth,
             layer.DepthBias,
             layer.Name,
-            layer.Behind);
+            layer.Behind) { LineWidthPx = layer.LineWidthPx };
 
     /// <summary>The marks where flights stopped and the scale indicator, as the rasterizer draws them: strokes in pixels.</summary>
     /// <remarks>

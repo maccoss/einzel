@@ -1046,7 +1046,7 @@ tilts and the axisymmetric mapping are all honored and the assembly's warnings (
 ```
 einzel render surface <model.json> [--plane xy|xz|yz] [--offset-mm d] [--box-mm a0,b0,a1,b1]
        [--height potential|energy] [--at-us <t> | --cycle-mean] [--relief F | --height-mm-per-v X]
-       [--samples N] [--mesh-lines N] [--view iso|side|front|top | --camera az,el] [--csv <file>]
+       [--samples N] [--mesh-lines N] [--ions] [--view iso|side|front|top | --camera az,el] [--csv <file>]
        [--out <file.png>] [--json]
 ```
 
@@ -1080,13 +1080,19 @@ x right and y up, as `render section` does). A range on the plane below 1e-9 of 
 potentials is rounding and is drawn flat (`render.surface-flat`). `--csv`'s file is reported as
 `csv` in `--json` and on the terminal, and by `--dry-run`.
 
+**`--ions` flies the model's ions and draws them running over the surface**, each at the point of the
+plane it is over. Of more than 100 flown, 100 taken evenly are drawn, with some of every species (`render.ions-sampled`). `--json` has `ionsFlown`, `ionsDrawn`,
+`ionsOffPlaneMm` (the farthest a drawn ion is from the plane) and `ionsHeightGap` (the most its own
+potential differs from the height it is drawn at, in the height's unit). `render.ions-off-plane`,
+`render.ions-over-coarse-surface`, `render.ions-over-one-instant` and `render.ions-beside-surface` say when the picture is not of what the ions met.
+Without the switch no ion is flown, and the file is the one it always was.
+
 **A switch never takes the argument after it as its value.** The parser cannot tell `--json` from
 `--out` by looking, and read "the next argument that is not itself an option" as any flag's value,
 so `render surface --cycle-mean models/q.json` took the model as the switch's value and printed the
-usage, and `--no-scale out.png` dropped the file name. `CommandLine.Switches` names every switch any
-verb reads - `composite`, `cycle-mean`, `dry-run`, `json`, `mesh`, `no-calibrate`, `no-scale`,
-`no-trajectory`, `see-through`, `study`, `vtu` - and a test reads the verbs' source and fails when a
-switch is added without it. That changes every verb: `einzel run --json models/x.json` used to fail
+usage, and `--no-scale out.png` dropped the file name. Which flags are switches is
+each verb's own entry in `VerbFlags`, listed in the table at the end of this section, and a test
+holds the entries to what the verbs read. That changes every verb: `einzel run --json models/x.json` used to fail
 the same way. `render surface` and `render still` also refuse a second argument, naming it.
 
 **`render surface`'s plateaus are what each conductor holds** (see Rendering), `--samples` takes
@@ -1312,7 +1318,7 @@ command line and a sample.
 | `render section` | `--dry-run`, `--no-trajectory` | `--at-us`, `--caption`, `--equipotentials`, `--format`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 | `render still` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--color-ions`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--height-px`, `--hide` (repeatable), `--ions-at-us`, `--offset-mm`, `--out`, `--project`, `--view`, `--width-px` | 2 |
 | `render film` | `--dry-run`, `--no-scale`, `--see-through`, `--through-metal` | `--camera`, `--color-ions`, `--cut`, `--cut-color`, `--cut-keeps`, `--cut-lines`, `--cut-tilt`, `--fps`, `--height-px`, `--hide` (repeatable), `--offset-mm`, `--out`, `--project`, `--speed`, `--view`, `--width-px` | 2 |
-| `render surface` | `--cycle-mean`, `--dry-run`, `--no-scale` | `--at-us`, `--box-mm`, `--camera`, `--csv`, `--height`, `--height-mm-per-ev`, `--height-mm-per-v`, `--height-px`, `--mesh-lines`, `--offset-mm`, `--out`, `--plane`, `--project`, `--relief`, `--samples`, `--view`, `--width-px` | 2 |
+| `render surface` | `--cycle-mean`, `--dry-run`, `--ions`, `--no-scale` | `--at-us`, `--box-mm`, `--camera`, `--csv`, `--height`, `--height-mm-per-ev`, `--height-mm-per-v`, `--height-px`, `--mesh-lines`, `--offset-mm`, `--out`, `--plane`, `--project`, `--relief`, `--samples`, `--view`, `--width-px` | 2 |
 | `render animation` | `--dry-run` | `--caption`, `--format`, `--fps`, `--out`, `--progress` (value optional), `--project`, `--width-mm` | 2 |
 
 `--json` and `--help` are accepted everywhere besides, and no flag but `outline`'s `--set` may be

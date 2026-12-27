@@ -278,7 +278,7 @@ public sealed record VerbFlags(
         ["render film"] = Of(["dry-run", "no-scale", "see-through", "through-metal"], ["camera", "color-ions", "cut", "cut-color", "cut-keeps", "cut-lines", "cut-tilt", "fps", "height-px", "hide", "offset-mm", "out", "project", "speed", "view", "width-px"], 2, required: 2)
             with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "hide" } },
         ["render surface"] = Of(
-            ["cycle-mean", "dry-run", "no-scale"],
+            ["cycle-mean", "dry-run", "ions", "no-scale"],
             ["at-us", "box-mm", "camera", "csv", "height", "height-mm-per-ev", "height-mm-per-v", "height-px", "mesh-lines",
                 "offset-mm", "out", "plane", "project", "relief", "samples", "view", "width-px"],
             2,

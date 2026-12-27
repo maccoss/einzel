@@ -1,8 +1,8 @@
 # The shell
 
-Avalonia, plain `net10.0` with an OpenGL viewport, and §16's eleven views. **Nine exist**:
+Avalonia, plain `net10.0` with an OpenGL viewport, and §16's eleven views. **Ten exist**:
 the model tree, the journal, the 3-D viewport, results by accuracy class, the regime
-inspector, the sequence editor, the project view, the extension manager, and the update
+inspector, the sequence editor, the ions played along their paths, the project view, the extension manager, and the update
 notice, which arrived with `Einzel.Update`. It runs where the engine runs - the test CI
 builds and runs it on Windows and Linux; macOS is supported by the toolkit and not covered
 by those tests, so treat it as untested. Parameters are edited through the session journal
@@ -517,8 +517,7 @@ A diffusive run reports the density it *ended* with. The shipped drift tube laun
 end draws nothing for exactly the models that work. The run is asked for snapshots across
 its flight and the drawing is taken from the middle of those still holding a packet;
 `render.density-at-instant` says which, because three nested shells are the same three
-shells whenever they were taken (GRD-12). A caller may name its own instant, which is the
-seam animation scrubbing needs.
+shells whenever they were taken (GRD-12). A caller may name its own instant.
 
 Measured on the corpus drift tube:
 
@@ -1881,6 +1880,12 @@ again for it, unless the model, a file it reads or what was asked for has change
 (`SurfacePicture.IsOf`). The field itself is not kept: a volume's is hundreds of megabytes. In a live
 window on the einzel lens a drag of 60 steps over 1.9 seconds drew 60 frames.
 
+**The ions run over it** (`--ions` on the command line), unless **ions** is unticked. Of more than a hundred, a hundred are drawn, some of every species. They are
+flown once, when the surface is drawn, so turning the picture and ticking the box fly nothing again:
+100 ions over a trap's surface still turned at 58 frames in 1.9 seconds. The line under the picture is about the
+picture shown (`SurfacePicture.Shown`), so what qualifies the ions goes when they do. A surface drawn with the box
+unticked holds no flights; ticking it then says they are not flown yet, and Draw or Save view flies them.
+
 ### The window in the words of somebody looking at an instrument
 
 Opened as a newcomer would open it (2026-12-22), the window worked and spoke like a command line.
@@ -1953,7 +1958,7 @@ in the command layer where each ion is, so both are tested without a window.
 - A density has no ions with places, and the button is off for one.
 
 **Checked in a live window** on the rectilinear trap's 2,000 ions: playing, pausing, stepping and running to the
-end. **Not done**: ions of a watched density run, which are none; a trail behind each ion.
+end. **Not done**: ions of a watched density run, which are none.
 
 ### The ions can be colored by m/z or by what became of them
 

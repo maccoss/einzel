@@ -908,6 +908,8 @@
                           ToolTip.Tip="potential: volts; energy: the potential energy of the model's ion, in eV" />
                 <CheckBox x:Name="SurfaceCycleMean" Content="cycle mean" FontSize="12"
                           ToolTip.Tip="The potential averaged over one drive cycle - for a sinusoidal drive, the DC part. Refused for a field with no drive." />
+                <CheckBox x:Name="SurfaceIons" Content="ions" FontSize="12" IsChecked="True"
+                          ToolTip.Tip="The model's ions, drawn running over the surface: each at the point of it the ion is over" />
               </StackPanel>
 
               <TextBlock Grid.Row="2" Text="View" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />

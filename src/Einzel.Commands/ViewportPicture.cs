@@ -68,6 +68,9 @@ public sealed record PictureLayer(
 {
     /// <summary>Whether the layer is drawn only where one listed before it is in front of it.</summary>
     public bool Behind { get; init; }
+
+    /// <summary>The width of its lines, in pixels, where the command draws the picture; null for the picture's own.</summary>
+    public double? LineWidthPx { get; init; }
 }
 
 /// <summary>One color scale, as the picture actually draws it.</summary>

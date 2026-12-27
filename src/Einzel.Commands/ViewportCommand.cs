@@ -408,16 +408,7 @@ public static class ViewportCommand
 
         warnings.AddRange(probe.Warnings);
 
-        var mode = TransportModes.All.FirstOrDefault(
-            m => string.Equals(m.Name, model.TransportMode, StringComparison.Ordinal));
-
-        // Asked of the set of modes the RUN uses rather than the one the document
-        // declares. A model declaring `trajectory` with a diffusive phase computes a
-        // density and was drawn with none; one declaring `diffusion` whose sequence never
-        // leaves it was drawn by the wholly diffusive solver, which reads the field once
-        // and never looks at the timeline. `einzel run` and both render verbs were
-        // corrected the same way; this is the third surface it had to reach.
-        if (!(mode?.ProducesTrajectories ?? true) || model.Modes.Contains("diffusion"))
+        if (!HasTrajectories(model))
         {
             // RND-8: not an omission to be filled in later, a statement that there is
             // nothing of this kind to draw. A viewport that drew lines here would be
@@ -462,6 +453,69 @@ public static class ViewportCommand
                 shells, peak, at, Ends(model, []), warnings);
         }
 
+        var (paths, parts) = Flown(model, probe, samplesPerPath, warnings);
+
+        // Anchored over everything drawn, not per path. Absent rather than zero when
+        // there is no bundle, because zero is a real energy and a reader cannot tell the
+        // two apart if both print as zero.
+        double? lowest = null;
+        double? highest = null;
+
+        foreach (var energy in paths.SelectMany(p => p.EnergyEv))
+        {
+            lowest = lowest is { } low ? Math.Min(low, energy) : energy;
+            highest = highest is { } high ? Math.Max(high, energy) : energy;
+        }
+
+        var (surfaces, floor, ceiling) = Geometry(model, probe, warnings, paths);
+
+        using var contouring = PhaseClock.Time("levels");
+
+        return new ViewportOutcome(
+            absolute, paths, true, lowest, highest,
+            surfaces, Levels(model, probe, warnings, floor, ceiling, KneeOf(surfaces), paths), floor, ceiling,
+            [], null, null, Ends(model, paths, parts), warnings);
+    }
+
+    /// <summary>Whether every part of a model's run is flown as trajectories, so that it has paths to draw (RND-8).</summary>
+    /// <remarks>
+    /// Asked of the set of modes the RUN uses rather than the one the document
+    /// declares. A model declaring <c>trajectory</c> with a diffusive phase computes a
+    /// density and was drawn with none; one declaring <c>diffusion</c> whose sequence never
+    /// leaves it was drawn by the wholly diffusive solver, which reads the field once
+    /// and never looks at the timeline. <c>einzel run</c> and both render verbs were
+    /// corrected the same way; this is the third surface it had to reach.
+    /// </remarks>
+    private static bool HasTrajectories(CompiledModel model) =>
+        (TransportModes.All.FirstOrDefault(m => string.Equals(m.Name, model.TransportMode, StringComparison.Ordinal))?.ProducesTrajectories ?? true)
+        && !model.Modes.Contains("diffusion");
+
+    /// <summary>Flies the ions a viewport draws, through a field already assembled, and measures nothing else of the scene.</summary>
+    /// <param name="probe">The field, and the model it is of.</param>
+    /// <param name="warnings">Where what qualifies the flights is added.</param>
+    /// <param name="samplesPerPath">How finely to sample each path.</param>
+    /// <returns>The paths <see cref="Execute"/> draws; none, and the reason, for a model that computes a density.</returns>
+    internal static IReadOnlyList<TrajectoryPath> Flights(FieldProbe probe, List<ValidityWarning> warnings, int samplesPerPath = 256)
+    {
+        if (HasTrajectories(probe.Model))
+        {
+            return Flown(probe.Model, probe, samplesPerPath, warnings).Paths;
+        }
+
+        warnings.Add(new ValidityWarning(
+            "render.no-trajectories",
+            $"the '{probe.Model.TransportMode}' transport mode computes a density rather than trajectories in at least "
+            + "part of this run, so there are no ions with paths to draw",
+            WarningSeverity.Provenance));
+
+        return [];
+    }
+
+    /// <summary>Flies every ion the model declares, as the run flies it.</summary>
+    private static (List<TrajectoryPath> Paths, IReadOnlyList<CompiledModel> Parts) Flown(
+        CompiledModel model, FieldProbe probe, int samplesPerPath, List<ValidityWarning> warnings)
+    {
+        var field = probe.Field;
         var detector = DetectorSurface.Of(model);
 
         var settings = DeclaredFlight.Settings(model);
@@ -662,26 +716,7 @@ public static class ViewportCommand
                 WarningSeverity.Provenance));
         }
 
-        // Anchored over everything drawn, not per path. Absent rather than zero when
-        // there is no bundle, because zero is a real energy and a reader cannot tell the
-        // two apart if both print as zero.
-        double? lowest = null;
-        double? highest = null;
-
-        foreach (var energy in paths.SelectMany(p => p.EnergyEv))
-        {
-            lowest = lowest is { } low ? Math.Min(low, energy) : energy;
-            highest = highest is { } high ? Math.Max(high, energy) : energy;
-        }
-
-        var (surfaces, floor, ceiling) = Geometry(model, probe, warnings, paths);
-
-        using var contouring = PhaseClock.Time("levels");
-
-        return new ViewportOutcome(
-            absolute, paths, true, lowest, highest,
-            surfaces, Levels(model, probe, warnings, floor, ceiling, KneeOf(surfaces), paths), floor, ceiling,
-            [], null, null, Ends(model, paths, parts), warnings);
+        return (paths, parts);
     }
 
     /// <summary>The model's field and what its solves said, timed as a phase.</summary>
