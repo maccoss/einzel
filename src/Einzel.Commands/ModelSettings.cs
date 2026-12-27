@@ -278,7 +278,8 @@ public static class ModelSettings
             Need(gas?.Pressure is null, "/transport/gas/pressure", "1");
             Need(gas?.Mass is null, "/transport/gas/mass", "28.0134");
             Need(gas?.CrossSection is null && document.Transport?.Mobility is null, "/transport/gas/crossSection", "250");
-            Need(document.Transport?.SpaceCharge is "direct" or "pic", SpaceCharge, "meanField");
+            // A phase that says its own way goes on in it, and a model that has both may keep either method.
+            Need(document.Transport?.SpaceCharge is "direct" or "pic" && !PhaseModes(document).Contains("trajectory"), SpaceCharge, "meanField");
 
             if (document.Transport?.DensityGrid is null && Region(document) is { } region)
             {
@@ -309,7 +310,7 @@ public static class ModelSettings
 
         if (path == Mode && value != Density)
         {
-            Need(document.Transport?.SpaceCharge == "meanField", SpaceCharge, None);
+            Need(document.Transport?.SpaceCharge == "meanField" && !PhaseModes(document).Contains(Density), SpaceCharge, None);
 
             // Refused where nothing follows a density.
             Need(document.Transport?.DensityStep is not null && !PhaseModes(document).Contains(Density), "/transport/densityStep", None);
