@@ -153,6 +153,30 @@ public sealed class ResultsOfEachIonTests(ITestOutputHelper output) : IDisposabl
         Assert.All(ensemble.Transmission.Warnings, w => Assert.Single(said, code => code == w.Code));
     }
 
+    /// <summary>Two fields that each earn a warning of the same kind are both named, as they are on the run (GRD-2).</summary>
+    [Fact]
+    public void TwoWarningsOfOneKindAreBothSaid()
+    {
+        const string Code = "field.beyond-declared-depth";
+        var model = JsonNode.Parse(CatalogCommand.Read("example", "single-stage-reflectron"))!;
+        model["parameters"]!["capPotential"]!["value"] = 3.0;
+
+        // A second mirror behind the source, of another depth, so what is said of it differs.
+        var behind = model["fields"]![0]!.DeepClone();
+        behind["planePoint"]!["value"] = new JsonArray(-200, 0, 0);
+        behind["inwardNormal"]!["value"] = new JsonArray(-1, 0, 0);
+        behind["turningDepth"] = Of(20, "mm");
+        model["fields"]!.AsArray().Add(behind);
+
+        var path = Write("mirrors", model.ToJsonString());
+        var run = RunCommand.Execute(path, new Project.ProjectLayout(_root), false, DateTimeOffset.UnixEpoch).Run!;
+        string[] Said(IEnumerable<ValidityWarning> warnings) => [.. warnings.Where(w => w.Code == Code).Select(w => w.Message)];
+
+        var results = Said(ResultsCommand.Execute(path).Warnings);
+        Assert.Equal(2, results.Distinct().Count());
+        Assert.Equal(run.FlightTime.Warnings.Where(w => w.Code == Code).Select(w => w.Message), results);
+    }
+
     /// <summary>What one ion's part of a packet earned is on each figure read off that part.</summary>
     [Fact]
     public void WhatAPartOfAPacketEarnedIsOnItsFigures()
