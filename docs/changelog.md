@@ -10759,3 +10759,8 @@ Two findings from Stage 1 that bear on the spec:
   **A white edge under each line covered the lines.** The surface is painted as well, and dark red on a red mesh or dark purple on metal does not show without an edge. Given to the rasterizer as a second line with less bias, it did
   the opposite: on a slope the edge of one line is nearer than the line beside it by more than any bias, and a bundle going up a hill was white. Which of two marks is seen is now a rank first and a depth second
   (`RasterLayer.Rank`), and the surface still hides either. It was seen by looking at the picture, before there was a test; `TheHigherRankedOfTwoMarksIsSeenFromBehindTheOther` holds it now.
+
+  **A review before it was merged found three faults**, all fixed. Three species from one source fly one path in a static field, whatever their masses, and came out as one line dotted in three colors: the lines had one
+  rank and one depth, and rounding chose. Each color has a rank of its own now, the rarest on top, and `render.ion-colors-overlap` names the colors it hides. The model the colors were first looked at with starts each species in a
+  place of its own, so it could not show this. In the window, a coloring chosen while the next surface was being solved repainted the picture and left the old key over it, for good if that draw was refused; the key now
+  changes with the picture. And of more than 100 kinds of ion the hundred were shared by species alone, so 60 lost, one of each of 60 species, were in neither the picture nor its key. At least one ion of each way of ending is drawn.

@@ -1089,7 +1089,8 @@ Without the switch no ion is flown, and the file is the one it always was.
 
 **`--color-ions mz|fate` colors them**, as the viewport does, by mass-to-charge or by how each flight ended; without it they
 are black. The colors are in the output, in the file's own text and in `--json` (`ionsColoredBy`, and `ionColors` with a
-`label`, a `color` and the `flights` flown of each). It needs `--ions`, and `energy` is refused: the height already says it.
+`label`, a `color` and the `flights` flown of each). Where ions of different colors ran along one path the rarest color is seen, and
+`render.ion-colors-overlap` names the ones under it. It needs `--ions`, and `energy` is refused: the height already says it.
 
 **A switch never takes the argument after it as its value.** The parser cannot tell `--json` from
 `--out` by looking, and read "the next argument that is not itself an option" as any flag's value,
