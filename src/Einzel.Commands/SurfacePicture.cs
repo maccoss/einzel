@@ -84,8 +84,8 @@ public sealed class SurfacePicture
     /// <summary>The model's ions laid on it; null where they were not asked for.</summary>
     public SurfaceIons? Ions { get; }
 
-    /// <summary>What qualifies a picture of it, with its ions or without them.</summary>
-    internal IReadOnlyList<ValidityWarning> WarningsWith(bool ions)
+    /// <summary>What qualifies a picture of it, with its ions in these colors or without them.</summary>
+    internal IReadOnlyList<ValidityWarning> WarningsWith(bool ions, FlightColoring? coloredBy = null)
     {
         if (!ions || Ions is not { } over)
         {
@@ -93,7 +93,7 @@ public sealed class SurfacePicture
         }
 
         // What the field and the flights both say is said once.
-        return [.. Warnings, .. over.Warnings.Where(w => !Warnings.Contains(w))];
+        return [.. Warnings, .. over.WarningsOf(coloredBy).Where(w => !Warnings.Contains(w))];
     }
 
     /// <summary>What an outcome of this surface says once its ions are shown or hidden: how many there are, and what qualifies the picture.</summary>
@@ -106,7 +106,7 @@ public sealed class SurfacePicture
         ArgumentNullException.ThrowIfNull(drawn);
 
         var over = ions ? Ions : null;
-        var warnings = WarningsWith(ions);
+        var warnings = WarningsWith(ions, coloredBy);
 
         return drawn with
         {

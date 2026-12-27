@@ -271,6 +271,7 @@ public static class WarningWords
         ["render.interpolant-overshoot"] = new("Right beside an electrode the field reads slightly past the electrode's own voltage. The picture is held to what is applied."),
         ["render.mixed-sequence"] = new("Only the phases with a density are drawn."),
         ["render.no-density"] = new("There is no density to draw at this time.", "Choose a time in a phase that follows one."),
+        ["render.ion-colors-overlap"] = new("Ions of different colors ran along the same path, so some colors in the key hardly show."),
         ["render.ions-beside-surface"] = new("Some ions never pass over the part of the plane drawn.", "Move the plane or draw more of it."),
         ["render.ions-off-plane"] = new("The ions fly off this plane, so what they feel is not quite the height they are drawn at.", "Draw the plane they fly in."),
         ["render.ions-over-one-instant"] = new("The ions flew through a changing field, and the surface shows one moment of it or its average."),

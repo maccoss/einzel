@@ -225,6 +225,50 @@ public sealed class SurfaceIonsTests(ITestOutputHelper output) : IDisposable
 
         Assert.Equal(SurfaceIons.MostDrawn, many.Count);
         Assert.Equal(80, many.Select(p => p.Species).Distinct().Count());
+
+        // One of each species was lost, where taking them evenly does not come: some are drawn, for one of their own species.
+        foreach (var (species, ions, drawn) in new[] { (60, 100, 60), (150, 8, 100) })
+        {
+            var rare = SurfaceIons.Chosen([.. Flown([.. Enumerable.Repeat(ions, species)]).Select((p, k) => Ending(p, k, ions))]);
+
+            Assert.Equal(SurfaceIons.MostDrawn, rare.Count);
+            Assert.Equal(drawn, rare.Select(p => p.Species).Distinct().Count());
+            Assert.Equal(1, rare.Count(p => p.End == PathEnd.Lost));
+        }
+    }
+
+    /// <summary>
+    /// Ions that run along one path are drawn in one color from end to end, that of the rarest, and the picture says
+    /// which colors of its key are under it.
+    /// </summary>
+    [Fact]
+    public void ColorsAlongOnePathAreNotMixedAndAreSaid()
+    {
+        var model = Example("einzel-lens");
+
+        // In a static field ions of any mass and one energy follow one path.
+        Mix(model, ("light", 200.0, 1.0, 1.0, 2), ("mid", 500.0, 1.0, 1.0, 1), ("heavy", 1200.0, 1.0, 1.0, 3));
+
+        var (drawn, picture) = Dry(model, coloredBy: FlightColoring.MassToCharge);
+        var said = Assert.Single(drawn.Warnings, w => w.Code == "render.ion-colors-overlap");
+
+        output.WriteLine(said.Message);
+        Assert.Contains("hardly shows 1200 (heavy), 200 (light):", said.Message, StringComparison.Ordinal);
+
+        var rgb = picture.Draw(SurfaceCamera.Of("iso"), 480, 300, ions: true, coloredBy: FlightColoring.MassToCharge);
+        var pixels = rgb.Chunk(3).Select(p => (p[0], p[1], p[2])).CountBy(p => p).ToDictionary();
+        var seen = picture.Ions!.Key(FlightColoring.MassToCharge)
+            .Select(e => pixels.GetValueOrDefault(((byte)Math.Round(255 * e.R), (byte)Math.Round(255 * e.G), (byte)Math.Round(255 * e.B)))).ToList();
+
+        output.WriteLine($"pixels of light, mid, heavy: {string.Join(", ", seen)}");
+        Assert.Equal((0, 0), (seen[0], seen[2]));
+        Assert.True(seen[1] > 50, $"{seen[1]} pixels");
+
+        // Neither in black, nor in colors that do not hide each other.
+        Assert.DoesNotContain("render.ion-colors-overlap", Dry(model).Drawn.WarningCodes);
+        Assert.DoesNotContain("render.ion-colors-overlap", Dry(model, coloredBy: FlightColoring.Fate).Drawn.WarningCodes);
+        File.Delete(model);
+        Assert.DoesNotContain("render.ion-colors-overlap", Dry(Mixture(), coloredBy: FlightColoring.MassToCharge).Drawn.WarningCodes);
     }
 
     /// <summary>
@@ -245,15 +289,20 @@ public sealed class SurfaceIonsTests(ITestOutputHelper output) : IDisposable
             var layers = ions.Layers(by);
             var colors = FlightColors.Of(scene, by)!;
 
-            // One flight to a line here, none of them leaving the rectangle, in the order they were flown.
-            Assert.Equal(colors, layers[1].Lines.Select(l => (l.R, l.G, l.B)));
+            // One flight to a line here, none of them leaving the rectangle, and the edges in the order they were flown.
+            var lines = layers.Skip(1).SelectMany(l => l.Lines).ToDictionary(l => l.PointsMm);
+
+            Assert.Equal(colors, layers[0].Lines.Select(l => (lines[l.PointsMm].R, lines[l.PointsMm].G, lines[l.PointsMm].B)));
             Assert.Equal(by == FlightColoring.Fate ? ViewportPicture.StopKey(scene) : FlightColors.Key(scene, by), ions.Key(by));
 
             // White under each, wider, and never over a color.
             Assert.All(layers[0].Lines, l => Assert.Equal((1.0, 1.0, 1.0), (l.R, l.G, l.B)));
-            Assert.Equal(layers[1].Lines.Select(l => l.PointsMm), layers[0].Lines.Select(l => l.PointsMm));
-            Assert.True(layers[0].LineWidthPx > layers[1].LineWidthPx);
-            Assert.True(layers[0].Rank < layers[1].Rank);
+            Assert.All(layers.Skip(1), l => Assert.True(layers[0].LineWidthPx > l.LineWidthPx));
+
+            // Each color over the edges, and over every commoner one.
+            Assert.Equal(Enumerable.Range(1, layers.Count), layers.Select(l => l.Rank));
+            Assert.Equal(ions.Key(by).Count, layers.Count - 1);
+            Assert.Equal(layers.Skip(1).Select(l => l.Lines.Count).OrderDescending(), layers.Skip(1).Select(l => l.Lines.Count));
         }
 
         Assert.Same(ions.Layer, Assert.Single(ions.Layers(null)));
@@ -511,8 +560,8 @@ public sealed class SurfaceIonsTests(ITestOutputHelper output) : IDisposable
         }
     }
 
-    private (SurfaceOutcome Drawn, SurfacePicture Picture) Dry(string model, SurfaceRequest request) =>
-        SurfaceCommand.Take(model, new ProjectLayout(_root), request, width: 240, height: 150, dryRun: true, ions: true);
+    private (SurfaceOutcome Drawn, SurfacePicture Picture) Dry(string model, SurfaceRequest? request = null, FlightColoring? coloredBy = null) =>
+        SurfaceCommand.Take(model, new ProjectLayout(_root), request ?? new SurfaceRequest(Samples: 61), width: 240, height: 150, dryRun: true, ions: true, coloredBy: coloredBy);
 
     private string Example(string name)
     {

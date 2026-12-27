@@ -1580,7 +1580,7 @@ public static class SurfaceCommand
         }
 
         var taken = picture ?? SurfacePicture.Of(absolute, request, text, maxParallelism, ions);
-        var (surface, warnings) = (taken.Surface, taken.WarningsWith(ions));
+        var (surface, warnings) = (taken.Surface, taken.WarningsWith(ions, coloredBy));
         var hash = taken.ModelHash;
         var (mmPerUnit, low, high) = (taken.MmPerUnit, taken.Low, taken.High);
         var laid = taken.Arrange(angles, width, height, scale);
