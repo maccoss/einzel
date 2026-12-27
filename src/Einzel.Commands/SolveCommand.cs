@@ -334,7 +334,7 @@ public static class SolveCommand
 
     /// <summary>Says whether the field can be relied on, and how fine its mesh is, a sentence each.</summary>
     /// <param name="outcome">What the solve reported.</param>
-    /// <returns>The verdict first, then the mesh of each field, then what a solve cannot say of itself.</returns>
+    /// <returns>The verdict first, then what is wrong with a mesh, then the mesh of each field, then what a solve cannot say of itself.</returns>
     /// <remarks>
     /// The verdict is the one <c>einzel solve</c> exits by: a residual that got to its tolerance, and no potential beyond
     /// what the electrodes hold. A good one is about the equations on this mesh and says nothing of whether the mesh is fine enough,
@@ -365,6 +365,9 @@ public static class SolveCommand
         {
             says.Add("The field is beyond what the electrodes hold somewhere, which no true one is. Do not rely on a run of it.");
         }
+
+        // What is wrong with a mesh is wrong of a field that settled on it too.
+        says.AddRange(outcome.Warnings.Where(w => w.Code != MaximumPrinciple.Code).Select(w => WarningWords.Of(w).Text).Distinct(StringComparer.Ordinal));
 
         // One mesh serves every pattern of an element.
         foreach (var element in outcome.Elements.DistinctBy(e => e.Index))
