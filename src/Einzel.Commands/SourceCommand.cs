@@ -164,13 +164,30 @@ public static class SourceCommand
             })]);
         }
 
+        // How many ions the packet really holds is of the packet, however its ions are described.
+        if ((was?["recorded"] ?? was?["cloud"])?["population"] is { } population)
+        {
+            recorded["population"] = population.DeepClone();
+        }
+
+        // An instant of a recording means nothing in another one.
+        var zero = was?["recorded"]?["timeZero"];
+        var same = document.Source?.Recorded?.File is { Length: > 0 } old && string.Equals(
+            Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, old)), recording, StringComparison.OrdinalIgnoreCase);
+
+        if (zero is not null && same)
+        {
+            recorded["timeZero"] = zero.DeepClone();
+        }
+
         root["source"] = new JsonObject { ["recorded"] = recorded };
 
         return Finish(
             root, path, before, "from",
             $"starts from {Choice(recording, at).Said}"
                 + (place is null ? ", where they were" : ", put where the ions started before")
-                + string.Concat(turns.Select(turn => string.Create(CultureInfo.InvariantCulture, $", turned {turn.HalfTurns * 180.0:0.##} degrees about {turn.About}"))));
+                + string.Concat(turns.Select(turn => string.Create(CultureInfo.InvariantCulture, $", turned {turn.HalfTurns * 180.0:0.##} degrees about {turn.About}")))
+                + (zero is not null && !same ? "; the zero of time is their first crossing again, as the instant given was of the other recording" : string.Empty));
     }
 
     /// <summary>Describes a model's ions again, as a cloud with the place, speed and widths of those recorded.</summary>
@@ -206,6 +223,11 @@ public static class SourceCommand
                 }
             }
 
+            if (model.Cloud.Population is { } population)
+            {
+                cloud["population"] = population;
+            }
+
             Wide("transverseSpread", model.Cloud.TransverseSpreadM * 1e3, "mm");
             Wide("longitudinalSpread", model.Cloud.LongitudinalSpreadM * 1e3, "mm");
             Wide("energyFractionSpread", model.Cloud.EnergyFractionSpread, null);
@@ -230,7 +252,8 @@ public static class SourceCommand
                 ["direction"] = new JsonObject { ["value"] = Three(new Vec3(1.0, 0.0, 0.0)) },
                 ["accelerationPotential"] = new JsonObject { ["value"] = 1000.0, ["unit"] = "V" },
             };
-            said = "one ion of 1000 V along x, from where they were put: the recording could not be read, so say how it really sets off";
+            said = "one ion of 1000 V along x, from where they were put: the recording could not be read, so say how it really sets off"
+                + (document.Source.Recorded.Population is { } held ? string.Create(CultureInfo.InvariantCulture, $", and how many of the packet's {held} are flown") : string.Empty);
         }
 
         return Finish(root, path, before, "reset", said);
