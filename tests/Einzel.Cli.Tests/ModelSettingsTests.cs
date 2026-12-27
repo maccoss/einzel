@@ -172,6 +172,23 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         Assert.True(OutlineCommand.Execute(path, back).Valid);
     }
 
+    /// <summary>A phase that says how it follows the ions goes on in that way, so the push between them that it can use is left as it is.</summary>
+    [Theory]
+    [InlineData("diffusion", "meanField", "trajectory")]
+    [InlineData("trajectory", "direct", "diffusion")]
+    public void ThePushAPhaseCanUseIsLeft(string was, string push, string becomes)
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(CatalogCommand.Read("template", "tims-tandem"))!;
+        root["transport"]!["mode"] = was;
+        root["transport"]!["spaceCharge"] = push;
+
+        bool Changes() => ModelSettings.ToGoWith(root.ToJsonString(), "transport/mode", becomes).Any(w => w.Path == "transport/spaceCharge");
+
+        Assert.True(Changes());
+        root["sequence"]![0]!["mode"] = was;
+        Assert.False(Changes());
+    }
+
     /// <summary>
     /// A detector above or below the beam ends the region on that side, at the number that was typed. The region is not among
     /// the settings until something is followed in it.
