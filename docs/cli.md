@@ -152,6 +152,9 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel ion add <model.json> --mz <Da> [--charge <n>] [--name <name>]` | Another kind of ion, otherwise like the last there is (see "Several kinds of ion") |
 | `einzel ion rename <model.json> --ion <ion> --name <name>` | What its results are reported by |
 | `einzel ion remove <model.json> --ion <ion>` | Take one out |
+| `einzel plane add <model.json> [--at-mm x,y,z] [--facing x,y,z] [--name <name>]` | Record each ion that crosses a plane, and let it fly on (see "Recording ions on their way") |
+| `einzel plane rename <model.json> --plane <plane> --name <name>` | What its crossings are reported by |
+| `einzel plane remove <model.json> --plane <plane>` | Take one out |
 | `einzel parameter add <model.json> --name <name> --unit <unit> --value <v>` | A parameter of the model's own, or with `--formula` one worked out from others (see "Working a parameter out from others") |
 | `einzel parameter tie <model.json> --name <name> --formula <formula>` | Have one worked out from others |
 | `einzel parameter free <model.json> --name <name> [--value <v>]` | Have one hold a number again: what its formula comes to, or the one given |
@@ -255,6 +258,25 @@ einzel ion remove lens.json --ion dimer
   the gas's cross section, and is a copy only where the gas has none, which the command says.
 - **An ion is named by its name, or by its number from 1.** `ion 1` is what the one there was is called.
 - One that would leave a valid model invalid is refused with the reason, and the file is as it was.
+
+### Recording ions on their way
+
+A detector ends a flight, so it says what the ions were doing in one place. `einzel plane` adds a plane they are recorded at as they cross, and fly on
+from (`record.planes`, `docs/model-format.md`). A run reports what crossed each and writes every crossing to `results/<model>.crossings.csv`, which
+another model can start its ions from.
+
+```bash
+einzel plane add lens.json --at-mm 60,0,0 --facing 1,0,0 --name exit
+einzel plane add lens.json
+einzel outline lens.json --set record/planes/0/planePoint/x=75
+einzel plane remove lens.json --plane exit
+```
+
+- **With neither `--at-mm` nor `--facing`** it is half way from the source to the detector, facing from the one to the other; where the two are one
+  place, 10 mm ahead of the source the way the ions set off.
+- **`--facing` is which way counts as through it.** Ions crossing the other way are recorded too, and counted apart.
+- **A plane is named by its name, or by its number from 1.** Where it is and the way through it are settings, so `einzel scan` takes them.
+- A model that follows a density, or whose ions push on each other, has no single ion to record. It is refused with that reason, and the file is as it was.
 
 ### Working a parameter out from others
 

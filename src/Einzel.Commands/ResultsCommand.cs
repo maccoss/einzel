@@ -86,13 +86,23 @@ public sealed record ResultsOutcome(
     /// model's: a flight time and a transmission are of an ion.
     /// </summary>
     public IReadOnlyList<IonFigures> Ions { get; init; } = [];
+
+    /// <summary>
+    /// What was recorded at each plane the model records its ions at; empty where it has none, for a preview, which
+    /// records nothing, and where there are several kinds of ion, each of which has its own.
+    /// </summary>
+    public IReadOnlyList<PlaneRecordJson> Recorded { get; init; } = [];
 }
 
 /// <summary>What a run produced for one kind of ion of several.</summary>
 /// <param name="Name">What the model calls it.</param>
 /// <param name="MassToChargeDa">Its m/z, in daltons per charge.</param>
 /// <param name="Classes">Its figures, grouped.</param>
-public sealed record IonFigures(string Name, double MassToChargeDa, IReadOnlyList<FigureClass> Classes);
+public sealed record IonFigures(string Name, double MassToChargeDa, IReadOnlyList<FigureClass> Classes)
+{
+    /// <summary>What was recorded of this ion at each plane; empty where the model has none.</summary>
+    public IReadOnlyList<PlaneRecordJson> Recorded { get; init; } = [];
+}
 
 /// <summary>
 /// A results request that was asked to stop, and did, before it had every figure.
@@ -232,7 +242,7 @@ public static class ResultsCommand
         // and an edit that left the model invalid failed after the run had finished.
         var text = File.ReadAllText(absolute);
 
-        var (figures, warnings) = preview
+        var (figures, warnings, recorded) = preview
             ? FromPreview(absolute)
             : FromRun(absolute, text, timestampUtc ?? DateTimeOffset.UtcNow, progress, stopping);
 
@@ -252,7 +262,7 @@ public static class ResultsCommand
                     ion.Name,
                     Core.Units.Quantity.Si(ion.MassSi, Core.Units.Dimension.MassDimension).In("u")
                         / Math.Abs(Core.Units.Quantity.Si(ion.ChargeSi, Core.Units.Dimension.Charge).In("e")),
-                    ofEach[i])),
+                    ofEach[i]) { Recorded = recorded.ElementAtOrDefault(i) ?? [] }),
             ];
 
             return new ResultsOutcome(
@@ -271,7 +281,7 @@ public static class ResultsCommand
 
         return new ResultsOutcome(
             absolute, ofEach[0], preview, [.. warnings, .. Unenveloped(
-                ofEach[0], ran?.Cloud.IsCloud ?? false, stepsADensity, preview)]);
+                ofEach[0], ran?.Cloud.IsCloud ?? false, stepsADensity, preview)]) { Recorded = recorded.ElementAtOrDefault(0) ?? [] };
     }
 
     /// <summary>One ion's figures by the class of each, those it does not have among them.</summary>
@@ -448,8 +458,8 @@ public static class ResultsCommand
             });
     }
 
-    /// <summary>What a full run produced for each kind of ion, by figure name.</summary>
-    private static (IReadOnlyList<IReadOnlyDictionary<string, MeasuredJson>>, IReadOnlyList<ValidityWarning>)
+    /// <summary>What a full run produced for each kind of ion, by figure name, and what it recorded of each.</summary>
+    private static (IReadOnlyList<IReadOnlyDictionary<string, MeasuredJson>>, IReadOnlyList<ValidityWarning>, IReadOnlyList<IReadOnlyList<PlaneRecordJson>>)
         FromRun(
             string modelPath,
             string text,
@@ -591,11 +601,14 @@ public static class ResultsCommand
 
         // The cloud says of itself what the one ion a flight time is of does not: how a push between ions was worked out, what the
         // integrator gave up on. Several kinds of ion have theirs among the run's own.
-        return (figures, [.. run.FlightTime.Warnings.Concat(run.Ensemble?.Transmission.Warnings ?? []).DistinctBy(w => w.Code).Select(Warning)]);
+        return (
+            figures,
+            [.. run.FlightTime.Warnings.Concat(run.Ensemble?.Transmission.Warnings ?? []).DistinctBy(w => w.Code).Select(Warning)],
+            [.. (run.Flown?.Select(ion => ion.Recorded) ?? [run.Recorded]).Select(at => at ?? [])]);
     }
 
     /// <summary>What the preview tier produced for each kind of ion, by figure name.</summary>
-    private static (IReadOnlyList<IReadOnlyDictionary<string, MeasuredJson>>, IReadOnlyList<ValidityWarning>)
+    private static (IReadOnlyList<IReadOnlyDictionary<string, MeasuredJson>>, IReadOnlyList<ValidityWarning>, IReadOnlyList<IReadOnlyList<PlaneRecordJson>>)
         FromPreview(string modelPath)
     {
         var preview = PreviewCommand.Execute(modelPath);
@@ -606,7 +619,7 @@ public static class ResultsCommand
                 .Select(time => new Dictionary<string, MeasuredJson>(StringComparer.Ordinal) { ["flightTime"] = time }),
         ];
 
-        return (figures, preview.FlightTime.Warnings.Select(Warning).ToList());
+        return (figures, preview.FlightTime.Warnings.Select(Warning).ToList(), []);
     }
 
     /// <summary>A warning as it came off the wire.</summary>

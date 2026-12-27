@@ -694,7 +694,9 @@ public static class ViewportPicture
     /// plane's point, inscribed in <see cref="RadiusSides"/> sides. A plane with no radius
     /// has no edge to draw, so it gets a square of <see cref="TileSpans"/> spans a side with
     /// a cross through its point: a convention (GRD-12), and drawn differently from a radius
-    /// so the two are not mistaken for each other. Every plane of the detector is drawn, the
+    /// so the two are not mistaken for each other. A plane ions are only recorded at is that square
+    /// with no cross in it, since an ion goes through, and a short arrow the way its normal
+    /// points, since the two ways through are counted apart. Every plane of the detector is drawn, the
     /// further ones as the first.
     /// </para>
     /// <para>
@@ -770,7 +772,7 @@ public static class ViewportPicture
             Source(source.PointMm, source.Direction);
         }
 
-        void Plane(IReadOnlyList<double> pointMm, IReadOnlyList<double> normal, double? radiusMm)
+        void Plane(IReadOnlyList<double> pointMm, IReadOnlyList<double> normal, double? radiusMm, bool through = false)
         {
             var c = (X: pointMm[0], Y: pointMm[1], Z: pointMm[2]);
             var n = (X: normal[0], Y: normal[1], Z: normal[2]);
@@ -781,7 +783,9 @@ public static class ViewportPicture
                 return;
             }
 
-            var (u, v) = Across((n.X / size, n.Y / size, n.Z / size));
+            n = (n.X / size, n.Y / size, n.Z / size);
+
+            var (u, v) = Across(n);
 
             (double X, double Y, double Z) At(double a, double c2) =>
                 (c.X + (a * u.X) + (c2 * v.X), c.Y + (a * u.Y) + (c2 * v.Y), c.Z + (a * u.Z) + (c2 * v.Z));
@@ -806,6 +810,17 @@ public static class ViewportPicture
             var half = TileSpans * span;
 
             lines.Add(Line(At(-half, -half), At(half, -half), At(half, half), At(-half, half), At(-half, -half)));
+
+            if (through)
+            {
+                (double X, double Y, double Z) Ahead(double a, double by) =>
+                    (c.X + (by * n.X) + (a * u.X), c.Y + (by * n.Y) + (a * u.Y), c.Z + (by * n.Z) + (a * u.Z));
+
+                lines.Add(Line(c, Ahead(0.0, 2.0 * span)));
+                lines.Add(Line(Ahead(0.4 * span, 1.4 * span), Ahead(0.0, 2.0 * span), Ahead(-0.4 * span, 1.4 * span)));
+                return;
+            }
+
             lines.Add(Line(At(-half, 0.0), At(half, 0.0)));
             lines.Add(Line(At(0.0, -half), At(0.0, half)));
         }
@@ -815,6 +830,11 @@ public static class ViewportPicture
         foreach (var plane in ends.FurtherPlanes)
         {
             Plane(plane.PointMm, plane.Normal, plane.RadiusMm);
+        }
+
+        foreach (var plane in ends.RecordingPlanes)
+        {
+            Plane(plane.PointMm, plane.Normal, radiusMm: null, through: true);
         }
 
         return lines;

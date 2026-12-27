@@ -381,6 +381,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _parameters.AddHandler(SelectingItemsControl.SelectionChangedEvent, OnWordChosen, RoutingStrategies.Bubble);
         WireSettings();
         WireIonKinds();
+        WirePlanes();
         WireNewSetting();
         WireExpected();
         WireGasFiles();
@@ -411,6 +412,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 change(tree);
                 this.FindControl<TextBlock>("ParameterCount")!.Text = tree.ListedText;
                 ShowIonKinds();
+                ShowPlanes();
                 ShowGasFiles();
                 ShowNewSetting();
             }
@@ -734,6 +736,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _regime = new RegimeViewModel(_session);
         _sequence = new SequenceViewModel(_session);
         _kinds = new IonKindsViewModel(_session);
+        _planes = new PlanesViewModel(_session);
         _gasFiles = new GasFilesViewModel(_session);
         _project = new ProjectViewModel(_session);
         _extensions = new ExtensionsViewModel(_session);
@@ -751,8 +754,10 @@ public sealed partial class MainWindow : Window, IDisposable
         Items("RegimeWarnings", _regime.Warnings);
         Items("PhaseList", _sequence.Phases);
         Items("IonKinds", _kinds.Kinds);
+        Items("Planes", _planes.Planes);
         Items("GasFiles", _gasFiles.Rows);
         Text("IonKindsRefused", string.Empty);
+        Text("PlanesRefused", string.Empty);
         Items("SequenceWarnings", _sequence.Warnings);
         Items("ProjectModels", _project.Models);
         Items("ProjectContents", _project.Contents);
@@ -2163,6 +2168,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         FollowText();
         ShowIonKinds();
+        ShowPlanes();
         ShowGasFiles();
         ShowNewSetting();
         UpdateControls();

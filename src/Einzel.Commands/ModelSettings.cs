@@ -75,7 +75,8 @@ public static partial class ModelSettings
     /// <summary>The group the settings of the gas are in.</summary>
     public const string Gas = "Gas";
 
-    private const string Flight = "Flight";
+    /// <summary>The group the settings of the flight are in, and of what it ends at and is recorded at.</summary>
+    public const string Flight = "Flight";
 
     private const string Mode = "/transport/mode";
     private const string Density = "diffusion";
@@ -606,6 +607,21 @@ public static partial class ModelSettings
                 "How far from its middle the detector reaches. Left out, it has no edge.") { Minimum = 0 };
         }
 
+        foreach (var (plane, i) in (document.Record?.Planes ?? []).Select((plane, i) => (plane, i)))
+        {
+            if (plane is null)
+            {
+                continue;
+            }
+
+            var called = string.IsNullOrWhiteSpace(plane.Name) ? string.Create(CultureInfo.InvariantCulture, $"plane {i + 1}") : plane.Name;
+
+            foreach (var setting in RecordingPlane(string.Create(CultureInfo.InvariantCulture, $"/record/planes/{i}"), called))
+            {
+                yield return setting;
+            }
+        }
+
         if (document.Transport is null)
         {
             yield break;
@@ -650,6 +666,13 @@ public static partial class ModelSettings
         yield return new("/transport/relativeTolerance", Flight, "accuracy of the flight", Kind.Number, "1", null,
             "The error allowed in each step of a flight, as a fraction. Smaller is more exact and slower.") { Minimum = 0, Optional = false };
     }
+
+    private static IEnumerable<Definition> RecordingPlane(string at, string called) =>
+        Axes.Select(axis => new Definition($"{at}/planePoint/{axis}", Flight, $"position {axis} of {called}", Kind.Component, "mm", null,
+                $"A point on the plane, along {axis}. Each ion is recorded as it crosses the plane, and flies on.") { Optional = false })
+            .Concat(Axes.Select(axis => new Definition($"{at}/normal/{axis}", Flight, $"way through {called}, {axis}", Kind.Component, "1", null,
+                $"How much of the way through the plane is along {axis}. Ions crossing that way are counted apart from those coming back.")
+                { Optional = false }));
 
     private static IEnumerable<Definition> Ion(string at, string of)
     {
@@ -781,6 +804,12 @@ public static partial class ModelSettings
         }
 
         var steps = Named(name).Split('/');
+
+        if (steps is ["record", "planes", var plane, ..] && int.TryParse(plane, NumberStyles.None, CultureInfo.InvariantCulture, out var at))
+        {
+            return RecordingPlane("/record/planes/" + plane, string.Create(CultureInfo.InvariantCulture, $"plane {at + 1}"))
+                .FirstOrDefault(d => d.Path == Pointer(name))?.Label ?? name;
+        }
 
         return steps is ["species", var which, ..] && int.TryParse(which, NumberStyles.None, CultureInfo.InvariantCulture, out var i)
             ? Species("/species/" + which, string.Create(CultureInfo.InvariantCulture, $"ion {i + 1}"), mobility: true)

@@ -182,6 +182,9 @@ public sealed record FlightEnds(
 
     /// <summary>The other places ions start from, where the species of a mixture have sources of their own; empty otherwise.</summary>
     public IReadOnlyList<SourceMark> FurtherSources { get; init; } = [];
+
+    /// <summary>The planes ions are recorded at as they cross, in the order declared; none has a radius.</summary>
+    public IReadOnlyList<DetectorPlaneMark> RecordingPlanes { get; init; } = [];
 }
 
 /// <summary>One further place ions start from.</summary>
@@ -1034,6 +1037,11 @@ public static class ViewportCommand
             Cover(plane.Point.X * 1e3, plane.Point.Y * 1e3, plane.Point.Z * 1e3);
         }
 
+        foreach (var plane in model.RecordingPlanes)
+        {
+            Cover(plane.Point.X * 1e3, plane.Point.Y * 1e3, plane.Point.Z * 1e3);
+        }
+
         var extent = 0.0;
 
         for (var i = 0; i < 3; i++)
@@ -1068,6 +1076,14 @@ public static class ViewportCommand
                     plane.RadiusSi * 1e3)),
             ],
             FurtherSources = [.. marks.Skip(1)],
+            RecordingPlanes =
+            [
+                .. model.RecordingPlanes.Select(plane => new DetectorPlaneMark(
+                    plane.Name,
+                    [plane.Point.X * 1e3, plane.Point.Y * 1e3, plane.Point.Z * 1e3],
+                    [plane.Normal.X, plane.Normal.Y, plane.Normal.Z],
+                    null)),
+            ],
         };
     }
 
