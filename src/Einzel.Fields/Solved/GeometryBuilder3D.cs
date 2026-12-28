@@ -1260,9 +1260,13 @@ public static class GeometryBuilder3D
 
         SolveReuse.AboutToSolve();
 
-        var solved = PoissonSolver3D.Solve(mask, tolerance, maximumCycles: 200, coarsen: coarsener());
+        var place = SolveStarts.Next(mask.Grid);
+        var start = place?.Start();
+        var (potential, report) = PoissonSolver3D.Solve(mask, tolerance, maximumCycles: 200, coarsen: coarsener(), nearby: start);
 
-        return (solved.Potential, solved.Report, reuse?.Remember(mask, tolerance, solved.Potential, solved.Report));
+        report = place?.Done(potential.Values, report, started: start is not null) ?? report;
+
+        return (potential, report, reuse?.Remember(mask, tolerance, potential, report));
     }
 
     /// <summary>Solves one channel, and lets go of everything but its potential.</summary>

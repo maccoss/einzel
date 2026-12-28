@@ -116,6 +116,12 @@ public sealed record StudyEstimate
     /// </remarks>
     public required double MemoryMiBPerEvaluation { get; init; }
 
+    /// <summary>
+    /// What the study holds once for all of its evaluations, in mebibytes: the solved fields a sweep starts
+    /// from, where it says <c>startFromSolved</c>, and otherwise nothing.
+    /// </summary>
+    public double MemoryMiBHeld { get; init; }
+
     /// <summary>How the evaluation count was arrived at.</summary>
     public required string Basis { get; init; }
 }
@@ -2161,9 +2167,21 @@ public static class EstimateCommand
             document, directory, nominalMemory, model.CycleAveraged, Extremes(study));
 
         var (inFlight, concurrency) = InFlight(study, kind);
-        var memory = memoryPerEvaluation * inFlight;
+        var starts = kind == "sweep" && study.StartFromSolved
+            ? StartsMiB(validation.Model!, study.OneAtATime ? study.Channels?.Count ?? 0 : 0, inFlight)
+            : default;
 
-        basis += StudyMemoryNote(kind, inFlight, concurrency, memoryPerEvaluation, memory);
+        memoryPerEvaluation += starts.Each;
+
+        var memory = (memoryPerEvaluation * inFlight) + starts.Held;
+
+        basis += StudyMemoryNote(kind, inFlight, concurrency, memoryPerEvaluation, memoryPerEvaluation * inFlight);
+
+        if (starts.Held > 0.0)
+        {
+            basis += $" It also holds {Size(starts.Held * Mebibyte)} of solved fields for the draws to start from. The time is "
+                + "billed as though each solve started from nothing, so it is a ceiling.";
+        }
 
         if (dearest.Length > 0)
         {
@@ -2215,6 +2233,7 @@ public static class EstimateCommand
                 SecondsPerEvaluation = perEvaluation,
                 InFlight = inFlight,
                 MemoryMiBPerEvaluation = memoryPerEvaluation,
+                MemoryMiBHeld = starts.Held,
                 Basis = how,
             },
         };
@@ -2314,6 +2333,31 @@ public static class EstimateCommand
         }
 
         return (largest, dearest);
+    }
+
+    /// <summary>What starting a sweep's solves from solved fields holds, over what the evaluations hold anyway.</summary>
+    /// <param name="model">The model the sweep varies.</param>
+    /// <param name="channels">How many channels' answers are learned; none without the attribution.</param>
+    /// <param name="inFlight">How many evaluations run at once.</param>
+    /// <returns>What is held once, and what each evaluation in flight holds besides, in mebibytes.</returns>
+    /// <remarks>
+    /// Every solved potential of one evaluation, for the nominal and for each channel, and one more for each
+    /// channel being learned, whose two ends are held until the second is done. Each evaluation makes the
+    /// potential it starts from, one array over the largest mesh.
+    /// </remarks>
+    internal static (double Held, double Each) StartsMiB(CompiledModel model, int channels, int inFlight)
+    {
+        var plans = Plans(model).OfType<SolveMemory>().ToList();
+
+        if (plans.Count == 0)
+        {
+            return default;
+        }
+
+        var potentials = plans.Sum(plan => (double)plan.Nodes * plan.Channels) * sizeof(double) / Mebibyte;
+        var sets = 1 + channels + Math.Min(channels, inFlight);
+
+        return (sets * potentials, plans.Max(plan => plan.Nodes) * sizeof(double) / Mebibyte);
     }
 
     /// <summary>Says what a study's peak memory is and what multiplies it.</summary>

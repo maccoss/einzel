@@ -88,6 +88,9 @@ public sealed class ScanViewModel
     /// <summary>Whether a tolerance is one standard deviation rather than a limit.</summary>
     public bool Normal { get; set; }
 
+    /// <summary>Whether each field is solved starting from the ones already solved, which is faster.</summary>
+    public bool StartFromSolved { get; set; }
+
     /// <summary>The parameters that can be varied.</summary>
     public ObservableCollection<ScanParameter> Parameters { get; } = [];
 
@@ -489,7 +492,7 @@ public sealed class ScanViewModel
             return null;
         }
 
-        return new SweepRequest(given, Figure.Name, draws, Normal: Normal);
+        return new SweepRequest(given, Figure.Name, draws, Normal: Normal, StartFromSolved: StartFromSolved);
     }
 
     /// <summary>Whether the boxes describe what is to be done; where they do not, <see cref="Status"/> says why.</summary>

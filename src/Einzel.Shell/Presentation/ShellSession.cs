@@ -721,7 +721,8 @@ public sealed class ShellSession
                 CultureInfo.InvariantCulture,
                 $"einzel sweep {Quoted(Journal.ModelPath)} --figure {request.FigureOfMerit} --draws {request.Draws} --seed {request.Seed}")
                 + string.Concat(request.Tolerances.Select(t => " --tolerance " + Quoted(string.Create(CultureInfo.InvariantCulture, $"{t.Parameter}={t.HalfWidth:R}"))))
-                + (request.Normal ? " --normal" : string.Empty),
+                + (request.Normal ? " --normal" : string.Empty)
+                + (request.StartFromSolved ? " --start-from-solved" : string.Empty),
             request.Ions,
             (path, project) => StudyCommand.Sweep(path, request, project, dryRun: false, reached, stopping));
     }

@@ -175,7 +175,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel probe <model.json> --at-mm x,y,z` | The potential and electric field at a point, or along a line (`--line-mm ... --to-mm ... --samples N`), of the composite field a run flies through. `--out line.svg` draws the line, `--of field` its strength and not its potential |
 | `einzel run <model.json>` | Run; writes a manifest and a result. Reports the ensemble too when the model declares a source cloud, and says where it has got to every 30 s (`--progress`) |
 | `einzel sweep <study.json>` | Tolerance Monte Carlo, and which parameter binds first |
-| `einzel sweep <model.json> --tolerance <name>=<x> --figure <figure>` | The same with no study file to write first. `--tolerance` once for each parameter that is not held exactly, with the most it is off by in its own unit; `--draws` (200) instruments, `--seed` (1), and `--normal` where a tolerance is one standard deviation and not a limit |
+| `einzel sweep <model.json> --tolerance <name>=<x> --figure <figure>` | The same with no study file to write first. `--tolerance` once for each parameter that is not held exactly, with the most it is off by in its own unit; `--draws` (200) instruments, `--seed` (1), `--normal` where a tolerance is one standard deviation and not a limit, and `--start-from-solved` to solve each field starting from the others, which is faster and moves the last digits |
 | `einzel scan <study.json>` | One parameter across a range: one row per point, and a curve |
 | `einzel scan <model.json> --parameter <name> --from <a> --to <b> --figure <figure>` | The same scan with no study file to write first: it writes one into `studies/` and runs it. `--points` (11), `--log` for points spaced by ratio (the first parameter's; the second's are spaced evenly), `--also <name>=<a>:<b>` for a second parameter, read at every pair with the first and drawn as a map, `--ions` for a cloud figure |
 | `einzel boundary <study.json>` | Bisect onto a stability boundary, to ACC-6 (Class B) |
@@ -1518,7 +1518,7 @@ command line and a sample.
 | `solve` | - | - | 1 |
 | `probe` | `--dry-run` | `--at-mm`, `--line-mm`, `--to-mm`, `--samples`, `--at-us`, `--csv`, `--of`, `--out` | 1 |
 | `run` | `--vtu` | `--progress` (value optional), `--project` | 1 |
-| `sweep` | `--dry-run`, `--normal` | `--draws`, `--figure`, `--ions`, `--project`, `--seed`, `--tolerance` (repeatable) | 1 |
+| `sweep` | `--dry-run`, `--normal`, `--start-from-solved` | `--draws`, `--figure`, `--ions`, `--project`, `--seed`, `--tolerance` (repeatable) | 1 |
 | `optimize` | `--dry-run` | `--also` (repeatable), `--figure`, `--from`, `--ions`, `--look`, `--parameter`, `--project`, `--sense`, `--target`, `--to`, `--tries` | 1 |
 | `scan` | `--dry-run`, `--log` | `--also` (one more parameter), `--figure`, `--from`, `--ions`, `--parameter`, `--points`, `--project`, `--to` | 1 |
 | `boundary` | `--dry-run` | `--figure`, `--from`, `--inside`, `--ions`, `--parameter`, `--project`, `--threshold`, `--to` | 1 |

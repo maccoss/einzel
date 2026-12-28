@@ -62,12 +62,12 @@ internal sealed class StudyProject : IDisposable
             + $"\"points\": {points} }} }}"));
 
     /// <summary>A tolerance sweep over three channels.</summary>
-    public string Sweep(int draws, bool oneAtATime, int? maxParallelism) => Study(
+    public string Sweep(int draws, bool oneAtATime, int? maxParallelism, bool startFromSolved = false) => Study(
         string.Create(
             CultureInfo.InvariantCulture,
             $"{{ \"schemaVersion\": \"0.1\", \"name\": \"tolerance\", \"model\": \"MODEL\", "
             + $"\"figureOfMerit\": \"flightTime\", {Parallelism(maxParallelism)}\"draws\": {draws}, \"seed\": 7, "
-            + $"\"oneAtATime\": {(oneAtATime ? "true" : "false")}, \"channels\": [ "
+            + $"\"oneAtATime\": {(oneAtATime ? "true" : "false")}, \"startFromSolved\": {(startFromSolved ? "true" : "false")}, \"channels\": [ "
             + $"{{ \"parameter\": \"capToCap\", \"halfWidth\": 0.1, \"unit\": \"mm\" }}, "
             + $"{{ \"parameter\": \"mirrorDepth\", \"halfWidth\": 0.1, \"unit\": \"mm\" }}, "
             + $"{{ \"parameter\": \"boardGap\", \"halfWidth\": 0.1, \"unit\": \"mm\" }} ] }}"));
@@ -235,6 +235,27 @@ public sealed class StudyMemoryEstimateTests(ITestOutputHelper output) : IDispos
         Assert.Equal(3, attributed.Study!.InFlight);
         Assert.Equal(2, drawn.Study!.InFlight);
         Assert.Equal(2.0 * drawn.Study.MemoryMiBPerEvaluation, drawn.MemoryMiB, 9);
+    }
+
+    /// <summary>
+    /// Starting from solved fields holds one potential for the nominal, one for each channel learned and one
+    /// more for each being learned, and an array an evaluation; without the attribution, the nominal's alone.
+    /// </summary>
+    [Theory]
+    [InlineData(true, 7)]
+    [InlineData(false, 1)]
+    public void ASweepThatStartsFromSolvedFieldsHoldsThem(bool oneAtATime, int sets)
+    {
+        var plain = EstimateCommand.ForStudy(_project.Sweep(draws: 6, oneAtATime, maxParallelism: 4), calibrate: false);
+        var starts = EstimateCommand.ForStudy(_project.Sweep(draws: 6, oneAtATime, maxParallelism: 4, startFromSolved: true), calibrate: false);
+        var potential = plain.Elements.Single().NodeCount * 8.0 / 1048576.0;
+
+        output.WriteLine($"one potential {potential:F3} MiB, held {starts.Study!.MemoryMiBHeld:F3}, peak {plain.MemoryMiB:F1} to {starts.MemoryMiB:F1}");
+
+        Assert.Equal(0.0, plain.Study!.MemoryMiBHeld);
+        Assert.Equal(sets * potential, starts.Study.MemoryMiBHeld, 9);
+        Assert.Equal(plain.MemoryMiB + (4 * potential) + (sets * potential), starts.MemoryMiB, 9);
+        Assert.Contains("for the draws to start from", starts.Basis, StringComparison.Ordinal);
     }
 
     /// <summary>The searches evaluate one point at a time, so they hold one evaluation.</summary>

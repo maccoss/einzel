@@ -34,7 +34,7 @@ public sealed class SensitivityFieldTests(ITestOutputHelper output)
     /// question is where.
     /// </para>
     /// </remarks>
-    private static ModelDocument Model(double groundVolts = 0.0, double tolerance = 1e-9) => new()
+    internal static ModelDocument Model(double groundVolts = 0.0, double tolerance = 1e-9) => new()
     {
         SchemaVersion = "0.2",
         Name = "movable-plate",

@@ -96,6 +96,12 @@ public sealed record StudyDocument
     /// <summary>Tolerance sweep: whether to run the one-at-a-time attribution pass.</summary>
     public bool OneAtATime { get; init; } = true;
 
+    /// <summary>
+    /// Tolerance sweep: whether each field's solve starts from the fields the study has already solved and
+    /// not from nothing. Faster, to the same residual, and not the same last digits.
+    /// </summary>
+    public bool StartFromSolved { get; init; }
+
     /// <summary>Seed for anything stochastic, so a run is regenerable (PRJ-3).</summary>
     public int Seed { get; init; } = 1;
 

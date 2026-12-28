@@ -946,6 +946,7 @@ public static partial class Program
           sweep <study.json>            tolerance Monte Carlo, and which parameter binds first
           sweep <model.json>            the same, described here and written down as a study
                 --tolerance <name>=<most it is off by>... --figure <name> [--draws N] [--normal]
+                [--start-from-solved]
           scan <study.json>             one parameter across a range, one row per point
           scan <model.json>             the same, described here and written down as a study
                 --parameter <name> --from <x> --to <y> --figure <name> [--points N] [--log]

@@ -1141,6 +1141,8 @@
                               ToolTip.Tip="Spread like a bell curve, some beyond the tolerance. Otherwise evenly, and none beyond it" />
                   </StackPanel>
                 </Grid>
+                <CheckBox x:Name="ScanFromSolved" Content="Solve each field starting from the others" FontSize="12" Margin="54,0,0,2"
+                          ToolTip.Tip="Faster where solving the field takes most of the time. Just as accurate, but the last digits differ from a run's" />
               </StackPanel>
 
               <Grid ColumnDefinitions="54,*">
