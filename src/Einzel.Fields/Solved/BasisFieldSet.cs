@@ -142,11 +142,6 @@ public sealed class BasisFieldSet
         return new BasisFieldSet(grid, electrodes, basis, reports);
     }
 
-    /// <summary>The unit solution for one electrode.</summary>
-    /// <param name="index">The electrode index.</param>
-    /// <returns>The basis field.</returns>
-    public ScalarField2D Basis(int index) => _basis[index];
-
     /// <summary>Applies a voltage set, by weighted sum.</summary>
     /// <param name="volts">One potential per electrode, in volts.</param>
     /// <returns>The superposed potential.</returns>

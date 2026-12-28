@@ -325,27 +325,6 @@ public sealed record Emittance
     /// </remarks>
     public Measured Geometric() => Envelope(GeometricM);
 
-    /// <summary>
-    /// Normalized emittance, as the GRD-1 envelope.
-    /// </summary>
-    /// <returns>The normalized emittance.</returns>
-    /// <remarks>
-    /// <para>
-    /// The reason to bother is that this one survives acceleration. Speeding a beam
-    /// up along its axis shrinks the divergence angle without touching the
-    /// transverse velocity, so the geometric emittance falls as one over the speed
-    /// - adiabatic damping, and entirely real. It makes a beam look better without
-    /// anything having improved.
-    /// </para>
-    /// <para>
-    /// Measuring against transverse momentum removes exactly that factor, so this
-    /// is the quantity to compare across an accelerating stage and the one a source
-    /// is fairly judged by. See <see cref="NormalizedM"/> for why it is not simply
-    /// the geometric emittance times beta-gamma.
-    /// </para>
-    /// </remarks>
-    public Measured Normalized() => Envelope(NormalizedM);
-
     private const double SpeedOfLightSi = 299792458.0;
 
     private static double Mean(double[] values, int count)

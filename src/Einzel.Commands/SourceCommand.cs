@@ -6,6 +6,8 @@ using Einzel.Core.Geometry;
 using Einzel.Core.Model;
 using Einzel.Io;
 
+using static Einzel.Commands.Refusal;
+
 namespace Einzel.Commands;
 
 /// <summary>Ions a run recorded crossing one plane one way, which a model could start from.</summary>
@@ -30,7 +32,7 @@ public sealed record SourceListOutcome(string ModelPath, string? From, IReadOnly
 /// <param name="Changed">What changed, in words.</param>
 /// <param name="Errors">What is wrong with the document as it would be.</param>
 public sealed record SourceEditOutcome(
-    string ModelPath, string Action, bool Applied, IReadOnlyList<string> Changed, IReadOnlyList<EinzelError> Errors);
+    string ModelPath, string Action, bool Applied, IReadOnlyList<string> Changed, IReadOnlyList<EinzelError> Errors) : IEditOutcome;
 
 /// <summary>
 /// Starts a model's ions from what another model's run recorded, or describes them again.
@@ -434,12 +436,4 @@ public static class SourceCommand
 
     // Six places of a millimeter is a nanometer; a negative zero is a zero.
     private static double Round(double value) => Math.Round(value, 6) + 0.0;
-
-    private static EinzelException Refused(string flag, string constraint, string suggestion) => new(new EinzelError
-    {
-        Code = ErrorCodes.ValueOutOfBounds,
-        Path = flag.StartsWith('/') ? flag : FlagPath.Of(flag),
-        Constraint = constraint,
-        Suggestion = suggestion,
-    });
 }

@@ -103,10 +103,7 @@ public sealed class MirrorPair
     /// <summary>The combined field.</summary>
     public IElectrostaticField Field => _field;
 
-    /// <summary>
-    /// What the mirror's solve said of itself; every <see cref="Fly"/> carries these, and
-    /// <see cref="Period"/>, which returns a bare number, does not, so read them here.
-    /// </summary>
+    /// <summary>What the mirror's solve said of itself; every <see cref="Fly"/> carries these.</summary>
     public IReadOnlyList<Einzel.Core.Results.ValidityWarning> Warnings => Mirror.Warnings;
 
     /// <summary>Flies one ion for a fixed number of oscillations.</summary>
@@ -219,15 +216,5 @@ public sealed class MirrorPair
             speed * Math.Sin(angle) * total,
             oscillations,
             Math.Max(first.MaximumRelativeEnergyDrift, second.MaximumRelativeEnergyDrift));
-    }
-
-    /// <summary>The oscillation period at a given energy, in seconds.</summary>
-    /// <param name="species">The ion.</param>
-    /// <param name="kineticEnergy">Kinetic energy.</param>
-    /// <returns>The period, or NaN when the ion is not returned.</returns>
-    public double Period(IonSpecies species, Quantity kineticEnergy)
-    {
-        var flight = Fly(species, kineticEnergy, Quantity.From(0.0, "deg"), oscillations: 1);
-        return flight.Arrived ? flight.FlightTimeSeconds : double.NaN;
     }
 }

@@ -259,6 +259,38 @@ public static partial class Program
     }
 
     /// <summary>Writes the model an edit made, unless it was refused or only asked about, and reports it.</summary>
+    private static int Finish<T>(CommandLine options, (string Text, T Outcome) edit)
+        where T : IEditOutcome
+    {
+        var outcome = edit.Outcome;
+
+        return Written(options, edit.Text, outcome, outcome.ModelPath, outcome.Applied, outcome.Changed, [], outcome.Errors);
+    }
+
+    /// <summary>The model and the one of its parts that a verb is about, or a refusal saying which was not given.</summary>
+    /// <param name="options">The command line.</param>
+    /// <param name="flag">The flag that says which part.</param>
+    /// <param name="usage">What to print beside the refusal.</param>
+    /// <param name="action">The verb and what it was asked to do.</param>
+    /// <param name="model">The model.</param>
+    /// <param name="which">The part.</param>
+    /// <returns>Whether both were given.</returns>
+    private static bool TryPartFlag(CommandLine options, string flag, string usage, string action, out string model, out string which)
+    {
+        model = options.Positional.Count > 1 ? options.Positional[1] : string.Empty;
+        which = options.Value(flag) ?? string.Empty;
+
+        if (model.Length > 0 && which.Length > 0)
+        {
+            return true;
+        }
+
+        UsageRefusal(
+            options, usage, $"{action} needs {(model.Length == 0 ? "a model" : "--" + flag)}", model.Length == 0 ? "/args" : FlagPath.Of(flag));
+        return false;
+    }
+
+    /// <summary>Writes the model an edit made, unless it was refused or only asked about, and reports it.</summary>
     private static int Written<T>(
         CommandLine options, string text, T outcome, string path, bool applied,
         IReadOnlyList<string> changed, IReadOnlyList<string> notes, IReadOnlyList<EinzelError> errors,

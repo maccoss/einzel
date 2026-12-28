@@ -379,24 +379,6 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Runs the model and reads its figures.</summary>
-    /// <param name="preview">Whether to use the cheap, permanently marked tier.</param>
-    /// <returns>Whether anything was reported.</returns>
-    public bool Refresh(bool preview)
-    {
-        // Of this refresh, from the moment it starts; see RefreshAsync.
-        Stopped = false;
-
-        try
-        {
-            return Show(_session.Results(preview));
-        }
-        catch (EinzelException refusal)
-        {
-            return Refused(refusal);
-        }
-    }
-
     /// <summary>Runs the model in the background and reads its figures when it is done.</summary>
     /// <param name="preview">Whether to use the cheap, permanently marked tier.</param>
     /// <param name="doing">

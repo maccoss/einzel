@@ -6,6 +6,8 @@ using Einzel.Core.Model;
 using Einzel.Core.Numerics;
 using Einzel.Io;
 
+using static Einzel.Commands.Refusal;
+
 namespace Einzel.Commands;
 
 /// <summary>What about a gas a file gives from place to place.</summary>
@@ -344,12 +346,4 @@ public static class GasFieldCommand
 
         return (ModelJson.Write(document), new GasFieldOutcome(path, Word(field), named, applied, applied ? changed : [], applied ? notes : [], after.Errors));
     }
-
-    private static EinzelException Refused(string flag, string constraint, string suggestion) => new(new EinzelError
-    {
-        Code = ErrorCodes.ValueOutOfBounds,
-        Path = flag.StartsWith('/') ? flag : FlagPath.Of(flag),
-        Constraint = constraint,
-        Suggestion = suggestion,
-    });
 }

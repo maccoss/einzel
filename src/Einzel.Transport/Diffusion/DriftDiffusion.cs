@@ -162,7 +162,7 @@ public sealed record DiffusionResult(
     /// Positivity survives a partial solve but conservation does not, so this is the
     /// quantity that says how much a reader may trust the ion ledger. Zero on the
     /// explicit path, which has no inner solve to leave unfinished. A sweep change
-    /// rather than a residual norm - see <see cref="StepReport"/> for why it is named
+    /// rather than a residual norm - see <see cref="StepTotals"/> for why it is named
     /// that way.
     /// </remarks>
     public double WorstSweepChange { get; init; }

@@ -1768,15 +1768,7 @@ public static partial class FiguresOfMerit
             ?? throw new InvalidOperationException(
                 "image charges were asked for on a model with no solved3d element, which validation refuses");
 
-        return new Fields.Solved.Geometry3D(
-            solve.MinX, solve.MinY, solve.MinZ,
-            solve.MaxX, solve.MaxY, solve.MaxZ,
-            solve.CellSize,
-            solve.Electrodes,
-            solve.Tolerance)
-        {
-            Faces = Fields.Solved.Geometry3D.FacesOf(solve.Faces),
-        };
+        return Fields.Solved.Geometry3D.Of(solve) with { Drives = [], Stages = [], ReflectAboutX = null };
     }
 
     /// <summary>

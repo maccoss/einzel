@@ -27,16 +27,16 @@ public sealed class IonKindsTests : IDisposable
         var ions = new IonKindsViewModel(session);
 
         // One ion has no name to change and is not to be removed.
-        Assert.Empty(ions.Kinds);
+        Assert.Empty(ions.Rows);
         Assert.True(ions.Add(), ions.Refused);
-        Assert.Equal(["ion 1", "ion 2"], ions.Kinds.Select(k => k.Name));
+        Assert.Equal(["ion 1", "ion 2"], ions.Rows.Select(k => k.Name));
         Assert.Equal([500.0, 600.0], IonCommand.Kinds(path).Select(k => k.MassToChargeDa!.Value));
 
-        Assert.True(ions.Rename(ions.Kinds[1], " the dimer "), ions.Refused);
+        Assert.True(ions.Rename(ions.Rows[1], " the dimer "), ions.Refused);
         Assert.True(ions.Add(), ions.Refused);
         Assert.Equal(720.0, IonCommand.Kinds(path)[2].MassToChargeDa);
-        Assert.True(ions.Remove(ions.Kinds[0]), ions.Refused);
-        Assert.Equal(["the dimer", "ion 3"], ions.Kinds.Select(k => k.Name));
+        Assert.True(ions.Remove(ions.Rows[0]), ions.Refused);
+        Assert.Equal(["the dimer", "ion 3"], ions.Rows.Select(k => k.Name));
 
         // Each kind's m/z is among the settings, under its name.
         var tree = new ModelTreeViewModel(session);
@@ -63,7 +63,7 @@ public sealed class IonKindsTests : IDisposable
 
         ions.Refresh();
         Assert.Equal(before, File.ReadAllText(path));
-        Assert.Empty(ions.Kinds);
+        Assert.Empty(ions.Rows);
     }
 
     /// <summary>What is not taken changes nothing and is said, and what changes nothing says nothing.</summary>
@@ -75,7 +75,7 @@ public sealed class IonKindsTests : IDisposable
         var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
         var ions = new IonKindsViewModel(session);
         Assert.True(ions.Add());
-        var was = ions.Kinds[1];
+        var was = ions.Rows[1];
 
         Assert.False(ions.Rename(was, "ion 1"));
         Assert.Contains("called 'ion 1' already", ions.Refused, StringComparison.Ordinal);

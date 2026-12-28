@@ -569,18 +569,7 @@ public static class FieldAssembly
                 {
                     var solve = element.Solve3D!;
 
-                    var geometry = new Solved.Geometry3D(
-                        solve.MinX, solve.MinY, solve.MinZ,
-                        solve.MaxX, solve.MaxY, solve.MaxZ,
-                        solve.CellSize,
-                        solve.Electrodes,
-                        solve.Tolerance)
-                    {
-                        Drives = solve.Drives,
-                        Stages = solve.Stages,
-                        Faces = Solved.Geometry3D.FacesOf(solve.Faces),
-                        ReflectAboutX = solve.ReflectAboutX,
-                    };
+                    var geometry = Solved.Geometry3D.Of(solve);
 
                     var (built, report3d, volumeLeaves) = Solved.GeometryBuilder3D.BuildLeaved(geometry);
                     elements.Add(built);

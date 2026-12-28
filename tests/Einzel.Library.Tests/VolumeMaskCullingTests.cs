@@ -331,16 +331,7 @@ public sealed class VolumeMaskCullingTests(ITestOutputHelper output)
 
         var solve = validation.Model!.Fields.First(f => f.Solve3D is not null).Solve3D!; // the first: a template may add solves behind its instrument
 
-        return new Geometry3D(
-            solve.MinX, solve.MinY, solve.MinZ,
-            solve.MaxX, solve.MaxY, solve.MaxZ,
-            solve.CellSize, solve.Electrodes, solve.Tolerance)
-        {
-            Drives = solve.Drives,
-            Stages = solve.Stages,
-            Faces = Geometry3D.FacesOf(solve.Faces),
-            ReflectAboutX = solve.ReflectAboutX,
-        };
+        return Geometry3D.Of(solve);
     }
 
     /// <summary>Each electrode labeled by one plus its position, keyed by identity.</summary>

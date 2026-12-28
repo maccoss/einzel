@@ -6,17 +6,9 @@ using Einzel.Core.Model;
 using Einzel.Core.Units;
 using Einzel.Io;
 
-namespace Einzel.Commands;
+using static Einzel.Commands.Refusal;
 
-/// <summary>What a change to a model's own settings would do, or did.</summary>
-/// <param name="ModelPath">The model document.</param>
-/// <param name="Action">add, tie, free or remove.</param>
-/// <param name="Name">The setting.</param>
-/// <param name="Applied">Whether the change can stand. False where it would leave a valid model invalid.</param>
-/// <param name="Changed">What changed, a line each.</param>
-/// <param name="Errors">Why it was not applied, or what was wrong with the model before it.</param>
-public sealed record ParameterEditOutcome(
-    string ModelPath, string Action, string Name, bool Applied, IReadOnlyList<string> Changed, IReadOnlyList<EinzelError> Errors);
+namespace Einzel.Commands;
 
 /// <summary>
 /// Adds, ties, frees and removes a model's parameters: <c>einzel parameter</c>, and a formula typed in the window's settings.
@@ -43,7 +35,7 @@ public static class ParameterCommand
     /// <param name="about">What it means, or null.</param>
     /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
     /// <exception cref="EinzelException">The request does not fit the model.</exception>
-    public static (string Text, ParameterEditOutcome Outcome) Add(
+    public static (string Text, NamedEditOutcome Outcome) Add(
         string modelPath, string name, string unit, double? value, string? formula = null, string? about = null)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -100,7 +92,7 @@ public static class ParameterCommand
     /// <param name="formula">What works it out, with or without an equals sign in front.</param>
     /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
     /// <exception cref="EinzelException">There is no such parameter, or the formula is empty.</exception>
-    public static (string Text, ParameterEditOutcome Outcome) Tie(string modelPath, string name, string formula)
+    public static (string Text, NamedEditOutcome Outcome) Tie(string modelPath, string name, string formula)
     {
         ArgumentNullException.ThrowIfNull(formula);
 
@@ -128,7 +120,7 @@ public static class ParameterCommand
     /// <param name="value">The number, in its own unit, or null for what the formula comes to.</param>
     /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
     /// <exception cref="EinzelException">There is no such parameter, or it holds a number already.</exception>
-    public static (string Text, ParameterEditOutcome Outcome) Free(string modelPath, string name, double? value = null)
+    public static (string Text, NamedEditOutcome Outcome) Free(string modelPath, string name, double? value = null)
     {
         var edit = new Editing(modelPath);
         var parameter = edit.Find(name);
@@ -155,7 +147,7 @@ public static class ParameterCommand
     /// <param name="name">The parameter.</param>
     /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
     /// <exception cref="EinzelException">There is no such parameter, or something is worked out from it.</exception>
-    public static (string Text, ParameterEditOutcome Outcome) Remove(string modelPath, string name)
+    public static (string Text, NamedEditOutcome Outcome) Remove(string modelPath, string name)
     {
         var edit = new Editing(modelPath);
 
@@ -311,40 +303,18 @@ public static class ParameterCommand
         return text.Length > 0 ? text : throw Refused("formula", "a formula is needed", "for example --formula \"boreRadius * 2\"");
     }
 
-    private static EinzelException Refused(string flag, string constraint, string suggestion) => new(new EinzelError
+    private sealed class Editing : ModelEditing
     {
-        Code = ErrorCodes.ValueOutOfBounds,
-        Path = FlagPath.Of(flag),
-        Constraint = constraint,
-        Suggestion = suggestion,
-    });
-
-    private sealed class Editing
-    {
-        private readonly string _path;
-        private readonly JsonObject _root;
-        private readonly ModelValidation _before;
-        private readonly List<string> _changed = [];
-
         public Editing(string modelPath)
+            : base(modelPath)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
-
-            _path = Path.GetFullPath(modelPath);
-
-            var document = ModelJson.Parse(File.ReadAllText(_path));
-
-            _before = ModelValidator.Validate(document, null, Path.GetDirectoryName(_path));
-            _root = JsonNode.Parse(ModelJson.Write(document))!.AsObject();
-            Parameters = _root["parameters"] as JsonObject ?? [];
-            Used = UsedIn(_root);
+            Parameters = Root["parameters"] as JsonObject ?? [];
+            Used = UsedIn(Root);
         }
 
         public JsonObject Parameters { get; }
 
         public HashSet<string> Used { get; }
-
-        public void Say(string line) => _changed.Add(line);
 
         public JsonObject Find(string name)
         {
@@ -369,7 +339,7 @@ public static class ParameterCommand
             }
 
             // An index counts a repeated electrode's copies, and a setting of the same name would be hidden by it.
-            if (Walk(_root, string.Empty).Any(n => n.Key == "index" && n.Value is JsonValue index && index.TryGetValue(out string? counts) && counts == name))
+            if (Walk(Root, string.Empty).Any(n => n.Key == "index" && n.Value is JsonValue index && index.TryGetValue(out string? counts) && counts == name))
             {
                 throw Refused("name", $"'{name}' counts the copies of a repeated electrode", "give this one another name");
             }
@@ -377,13 +347,13 @@ public static class ParameterCommand
 
         /// <summary>What a parameter works out to in its own unit, without the last digits of the working.</summary>
         public double? ComesTo(string name) =>
-            _before.Model is { } model && model.Parameters.Parameters.TryGetValue(name, out var resolved)
+            Before.Model is { } model && model.Parameters.Parameters.TryGetValue(name, out var resolved)
                 && OutlineCommand.InDeclaredUnit(resolved.Value.SiValue, (string?)Parameters[name]?["unit"]) is { } value
                 ? double.Parse(value.ToString("G12", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
                 : null;
 
         /// <summary>The first phase that holds or ramps a parameter, or null.</summary>
-        public string? PhaseHolding(string name) => Walk(_root, string.Empty)
+        public string? PhaseHolding(string name) => Walk(Root, string.Empty)
             .Where(n => n.Key is "set" or "ramp" && n.Value is JsonObject held && held.ContainsKey(name))
             .Select(n => (string?)n.Value!.Parent!["name"] is { Length: > 0 } called ? $"the phase '{called}'" : $"the phase at {n.Path[..n.Path.LastIndexOf('/')]}")
             .FirstOrDefault();
@@ -391,7 +361,7 @@ public static class ParameterCommand
         /// <summary>Something that uses a parameter, as a person would look for it.</summary>
         public string UserOf(string name)
         {
-            foreach (var (path, key, value) in Walk(_root, string.Empty))
+            foreach (var (path, key, value) in Walk(Root, string.Empty))
             {
                 if (key == "expression" && Formulas(value).Any(f => ExpressionEvaluator.References(f).Contains(name, StringComparer.Ordinal)))
                 {
@@ -404,15 +374,13 @@ public static class ParameterCommand
             return "a phase sets it";
         }
 
-        public (string Text, ParameterEditOutcome Outcome) Finish(string action, string name)
+        public (string Text, NamedEditOutcome Outcome) Finish(string action, string name)
         {
-            _root["parameters"] = Parameters.Parent is null ? Parameters : Parameters.DeepClone();
+            Root["parameters"] = Parameters.Parent is null ? Parameters : Parameters.DeepClone();
 
-            var document = ModelJson.Parse(_root.ToJsonString());
-            var after = ModelValidator.Validate(document, null, Path.GetDirectoryName(_path));
-            var applied = after.IsValid || !_before.IsValid;
+            var (text, applied, changed, errors) = Finished();
 
-            return (ModelJson.Write(document), new ParameterEditOutcome(_path, action, name, applied, applied ? _changed : [], [.. after.Errors.Select(Said)]));
+            return (text, new NamedEditOutcome(ModelPath, action, name, applied, changed, [.. errors.Select(Said)]));
         }
 
         // A length and a plain number cannot be added, and the number that was meant had a unit there was no way to write.

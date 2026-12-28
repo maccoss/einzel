@@ -26,22 +26,22 @@ public sealed class PlanesTests : IDisposable
         var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
         var planes = new PlanesViewModel(session);
 
-        Assert.Empty(planes.Planes);
+        Assert.Empty(planes.Rows);
         Assert.True(planes.Add(), planes.Refused);
         Assert.True(planes.Add(), planes.Refused);
-        Assert.True(planes.Rename(planes.Planes[1], " after the lens "), planes.Refused);
-        Assert.True(planes.Remove(planes.Planes[0]), planes.Refused);
-        Assert.Equal([new PlaneRow(1, "after the lens")], planes.Planes);
+        Assert.True(planes.Rename(planes.Rows[1], " after the lens "), planes.Refused);
+        Assert.True(planes.Remove(planes.Rows[0]), planes.Refused);
+        Assert.Equal([new NamedRow("plane", 1, "after the lens")], planes.Rows);
 
         // Leaving a box with the name it had is no change, and nothing to undo.
         var done = session.Actions.Count;
-        Assert.False(planes.Rename(planes.Planes[0], "after the lens"));
+        Assert.False(planes.Rename(planes.Rows[0], "after the lens"));
         Assert.Equal(done, session.Actions.Count);
         Assert.Contains(new ModelTreeViewModel(session).Parameters, p => p.Label == "position x of after the lens");
 
         // A name taken already is not given again, and the reason is said.
         Assert.True(planes.Add(), planes.Refused);
-        Assert.False(planes.Rename(planes.Planes[1], "after the lens"));
+        Assert.False(planes.Rename(planes.Rows[1], "after the lens"));
         Assert.Contains("already", planes.Refused, StringComparison.Ordinal);
 
         var made = File.ReadAllText(path);
@@ -67,7 +67,7 @@ public sealed class PlanesTests : IDisposable
 
     /// <summary>Results says when, where and how fast the ions crossed, and that none crossed one they never reach.</summary>
     [Fact]
-    public void ResultsSaysWhatCrossed()
+    public async Task ResultsSaysWhatCrossed()
     {
         var path = Path.Combine(_root, "slit.json");
         ProjectCommands.New(path, "example", "free-flight");
@@ -75,7 +75,7 @@ public sealed class PlanesTests : IDisposable
         File.WriteAllText(path, PlaneCommand.Add(path, [-1500.0, 0.0, 0.0], [1.0, 0.0, 0.0], "behind").Text);
         var results = new ResultsViewModel(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
 
-        Assert.True(results.Refresh(preview: false), results.Status);
+        Assert.True(await results.RefreshAsync(preview: false), results.Status);
 
         var rows = results.Rows.OfType<CrossingRow>().ToList();
         Assert.Equal(["middle", "behind"], rows.Select(r => r.Plane));

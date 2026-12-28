@@ -2,6 +2,7 @@ using System.Globalization;
 
 using Einzel.Commands;
 using Einzel.Core.Errors;
+using Einzel.Project;
 
 namespace Einzel.Cli;
 
@@ -35,6 +36,63 @@ public static partial class Program
             throw new EinzelException(refused.Error with { Path = FlagPath.Of(flag) });
         }
     }
+
+    /// <summary>Runs the study a command line names, or the one it describes, saying now and then how far it has got.</summary>
+    /// <typeparam name="TRequest">What describes one.</typeparam>
+    /// <typeparam name="TProgress">What it reports as it goes.</typeparam>
+    /// <typeparam name="T">What it comes to.</typeparam>
+    /// <param name="options">The command line, whose first argument is the study, or the model of a described one.</param>
+    /// <param name="request">The study described, or null where the first argument is a study file.</param>
+    /// <param name="far">How far it has got, in words.</param>
+    /// <param name="named">Runs a study file.</param>
+    /// <param name="asked">Runs a described study.</param>
+    /// <returns>The outcome.</returns>
+    private static T Studied<TRequest, TProgress, T>(
+        CommandLine options,
+        TRequest? request,
+        Func<TProgress, string> far,
+        Func<string, ProjectLayout, bool, Action<TProgress>, T> named,
+        Func<string, TRequest, ProjectLayout, bool, Action<TProgress>, T> asked)
+        where TRequest : class
+    {
+        var given = Path.GetFullPath(options.Positional[0]);
+        var project = new ProjectLayout(options.PathValue(PathOption.Project) ?? InferProjectRoot(given));
+        var dry = options.Has("dry-run");
+        var saying = Saying();
+
+        void Progress(TProgress reached) => saying(() => far(reached));
+
+        return Described(request is not null, () => request is null
+            ? named(given, project, dry, Progress)
+            : asked(given, request, project, dry, Progress));
+    }
+
+    /// <summary>Ends a dry run, saying which study a described one would write.</summary>
+    private static int WouldWrite(bool described, string studyPath)
+    {
+        if (described)
+        {
+            Console.Out.WriteLine($"would write {studyPath}");
+        }
+
+        return (int)ExitCode.Success;
+    }
+
+    /// <summary>Says which files a study wrote.</summary>
+    private static void Wrote(IReadOnlyList<string> artifacts)
+    {
+        Console.Out.WriteLine();
+
+        foreach (var artifact in artifacts)
+        {
+            Console.Out.WriteLine($"wrote {artifact}");
+        }
+    }
+
+    /// <summary>Whether everything a described study cannot do without was given, having said the first that was not.</summary>
+    private static bool HasAll(CommandLine options, string study, (string Flag, bool Given, string Why)[] needed) =>
+        needed.FirstOrDefault(n => !n.Given) is not { Flag: { } missing, Why: var why }
+        || Refuse(options, missing, $"{study} described on the command line needs --{missing}, which {why}.");
 
     /// <summary>The flag a place in a described study was given with, or null where it was not given with one.</summary>
     /// <param name="path">Where in the study, which nobody wrote: what was typed is the flag.</param>
@@ -96,9 +154,9 @@ public static partial class Program
             return true;
         }
 
-        if (needed.FirstOrDefault(n => !n.Given) is { Flag: { } missing, Why: var why })
+        if (!HasAll(options, "a search for an edge", needed))
         {
-            return Refuse(options, missing, $"a search for an edge described on the command line needs --{missing}, which {why}.");
+            return false;
         }
 
         request = new BoundaryRequest(

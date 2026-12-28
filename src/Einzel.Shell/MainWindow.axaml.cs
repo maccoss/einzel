@@ -381,8 +381,8 @@ public sealed partial class MainWindow : Window, IDisposable
         _parameters.AddHandler(InputElement.GotFocusEvent, OnValueEntered, RoutingStrategies.Bubble);
         _parameters.AddHandler(SelectingItemsControl.SelectionChangedEvent, OnWordChosen, RoutingStrategies.Bubble);
         WireSettings();
-        WireIonKinds();
-        WirePlanes();
+        WireNamedList(_kinds);
+        WireNamedList(_planes);
         WireRecorded();
         WireNewSetting();
         WireExpected();
@@ -413,8 +413,8 @@ public sealed partial class MainWindow : Window, IDisposable
             {
                 change(tree);
                 this.FindControl<TextBlock>("ParameterCount")!.Text = tree.ListedText;
-                ShowIonKinds();
-                ShowPlanes();
+                ShowNamedList(_kinds);
+                ShowNamedList(_planes);
                 ShowRecorded();
                 ShowGasFiles();
                 ShowNewSetting();
@@ -733,8 +733,6 @@ public sealed partial class MainWindow : Window, IDisposable
         _results = new ResultsViewModel(_session);
         _regime = new RegimeViewModel(_session);
         _sequence = new SequenceViewModel(_session);
-        _kinds = new IonKindsViewModel(_session);
-        _planes = new PlanesViewModel(_session);
         _recorded = new RecordedSourceViewModel(_session);
         _gasFiles = new GasFilesViewModel(_session);
         _project = new ProjectViewModel(_session);
@@ -752,11 +750,9 @@ public sealed partial class MainWindow : Window, IDisposable
         Items("ExcursionList", _regime.Excursions);
         Items("RegimeWarnings", _regime.Warnings);
         Items("PhaseList", _sequence.Phases);
-        Items("IonKinds", _kinds.Kinds);
-        Items("Planes", _planes.Planes);
+        OpenNamedList(_kinds, new IonKindsViewModel(_session));
+        OpenNamedList(_planes, new PlanesViewModel(_session));
         Items("GasFiles", _gasFiles.Rows);
-        Text("IonKindsRefused", string.Empty);
-        Text("PlanesRefused", string.Empty);
         Text("SequenceRefused", string.Empty);
         this.FindControl<TextBlock>("SequenceRefused")!.IsVisible = false;
         _left = null;
@@ -2206,8 +2202,8 @@ public sealed partial class MainWindow : Window, IDisposable
         };
 
         FollowText();
-        ShowIonKinds();
-        ShowPlanes();
+        ShowNamedList(_kinds);
+        ShowNamedList(_planes);
         ShowRecorded();
         ShowGasFiles();
         ShowNewSetting();

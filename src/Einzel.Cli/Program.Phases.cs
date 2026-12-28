@@ -95,7 +95,7 @@ public static partial class Program
             return UsageRefusal(options, PhaseUsage, "phase add needs --duration-us", FlagPath.Of("duration-us"));
         }
 
-        return FinishPhase(options, PhaseCommand.Add(
+        return Finish(options, PhaseCommand.Add(
             options.Positional[1], change with { Name = options.Value("name") }, options.Value("after"), options.Value("before")));
     }
 
@@ -110,28 +110,16 @@ public static partial class Program
 
         return change is { Name: null, DurationUs: null, Mode: null, Holds.Count: 0, Ramps.Count: 0 }
             ? UsageRefusal(options, PhaseUsage, "phase set needs something to change, such as --duration-us", FlagPath.Of("duration-us"))
-            : FinishPhase(options, PhaseCommand.Set(model, phase, change));
+            : Finish(options, PhaseCommand.Set(model, phase, change));
     }
 
     private static int PhaseRemove(CommandLine options) =>
         Phased(options, "remove", out var model, out var phase)
-            ? FinishPhase(options, PhaseCommand.Remove(model, phase))
+            ? Finish(options, PhaseCommand.Remove(model, phase))
             : (int)ExitCode.ValidationFailure;
 
-    private static bool Phased(CommandLine options, string action, out string model, out string phase)
-    {
-        model = options.Positional.Count > 1 ? options.Positional[1] : string.Empty;
-        phase = options.Value("phase") ?? string.Empty;
-
-        if (model.Length > 0 && phase.Length > 0)
-        {
-            return true;
-        }
-
-        UsageRefusal(
-            options, PhaseUsage, $"phase {action} needs {(model.Length == 0 ? "a model" : "--phase")}", model.Length == 0 ? "/args" : FlagPath.Of("phase"));
-        return false;
-    }
+    private static bool Phased(CommandLine options, string action, out string model, out string phase) =>
+        TryPartFlag(options, "phase", PhaseUsage, $"phase {action}", out model, out phase);
 
     private static bool TryPhaseChange(CommandLine options, out PhaseChange change)
     {
@@ -175,13 +163,5 @@ public static partial class Program
         }
 
         return true;
-    }
-
-    /// <summary>Writes the model an edit made, unless it was refused or only asked about, and reports it.</summary>
-    private static int FinishPhase(CommandLine options, (string Text, PhaseEditOutcome Outcome) edit)
-    {
-        var outcome = edit.Outcome;
-
-        return Written(options, edit.Text, outcome, outcome.ModelPath, outcome.Applied, outcome.Changed, [], outcome.Errors);
     }
 }

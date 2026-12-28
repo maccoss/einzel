@@ -31,9 +31,6 @@ namespace Einzel.Transport.Integration;
 /// </remarks>
 internal static class DormandPrince54
 {
-    /// <summary>The order of the solution that is propagated.</summary>
-    public const int Order = 5;
-
     // Stage times, as fractions of the step. Unused while the field is static -
     // every stage then samples the same field - and load-bearing the moment it is
     // not, because a stage evaluated at the wrong instant of an RF cycle is a

@@ -685,18 +685,7 @@ public sealed class MaximumPrincipleTests(ITestOutputHelper output)
         """;
     }
 
-    private static Geometry3D GeometryOf(CompiledSolvedField3D solve) => new(
-        solve.MinX, solve.MinY, solve.MinZ,
-        solve.MaxX, solve.MaxY, solve.MaxZ,
-        solve.CellSize,
-        solve.Electrodes,
-        solve.Tolerance)
-    {
-        Drives = solve.Drives,
-        Stages = solve.Stages,
-        Faces = Geometry3D.FacesOf(solve.Faces),
-        ReflectAboutX = solve.ReflectAboutX,
-    };
+    private static Geometry3D GeometryOf(CompiledSolvedField3D solve) => Geometry3D.Of(solve);
 
     [Theory]
     [InlineData(false)]

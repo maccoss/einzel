@@ -596,15 +596,14 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.False(results.Stopped);
         Assert.False(regime.Stopped);
 
-        // And the refresh that holds the caller's thread, which cannot be stopped, does not
-        // go on saying the one before it was.
+        // And a refresh nobody stopped does not go on saying the one before it was.
         Assert.False(await results.RefreshAsync(preview: false, stopping: stopping.Token));
         Assert.False(await regime.RefreshAsync(stopping: stopping.Token));
         Assert.True(results.Stopped);
         Assert.True(regime.Stopped);
 
-        results.Refresh(preview: true);
-        regime.Refresh();
+        await results.RefreshAsync(preview: true);
+        await regime.RefreshAsync();
 
         Assert.False(results.Stopped);
         Assert.False(regime.Stopped);

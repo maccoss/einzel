@@ -44,7 +44,7 @@ public sealed class ShellRecoveryTests : IDisposable
         Assert.True(File.Exists(destination));
         Assert.True(File.Exists(Path.Combine(_root, "tests", "made.json")));
         Assert.All(ExampleModels.Assets(name), a => Assert.True(File.Exists(Path.Combine(_root, "models", a))));
-        Assert.True(session.Validate().Valid);
+        Assert.True(RunCommand.Validate(session.Journal.ModelPath).Valid);
     }
 
     [Fact]

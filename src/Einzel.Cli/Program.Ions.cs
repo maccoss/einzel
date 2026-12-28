@@ -51,7 +51,7 @@ public static partial class Program
             return (int)ExitCode.ValidationFailure;
         }
 
-        return FinishIon(options, IonCommand.Add(options.Positional[1], mass, (int?)charge, options.Value("name")));
+        return Finish(options, IonCommand.Add(options.Positional[1], mass, (int?)charge, options.Value("name")));
     }
 
     private static int IonRename(CommandLine options)
@@ -62,34 +62,15 @@ public static partial class Program
         }
 
         return options.Value("name") is { } name
-            ? FinishIon(options, IonCommand.Rename(model, ion, name))
+            ? Finish(options, IonCommand.Rename(model, ion, name))
             : UsageRefusal(options, IonUsage, "ion rename needs --name", FlagPath.Of("name"));
     }
 
     private static int IonRemove(CommandLine options) =>
         WhichIon(options, "remove", out var model, out var ion)
-            ? FinishIon(options, IonCommand.Remove(model, ion))
+            ? Finish(options, IonCommand.Remove(model, ion))
             : (int)ExitCode.ValidationFailure;
 
-    private static bool WhichIon(CommandLine options, string action, out string model, out string ion)
-    {
-        model = options.Positional.Count > 1 ? options.Positional[1] : string.Empty;
-        ion = options.Value("ion") ?? string.Empty;
-
-        if (model.Length > 0 && ion.Length > 0)
-        {
-            return true;
-        }
-
-        UsageRefusal(
-            options, IonUsage, $"ion {action} needs {(model.Length == 0 ? "a model" : "--ion")}", model.Length == 0 ? "/args" : FlagPath.Of("ion"));
-        return false;
-    }
-
-    private static int FinishIon(CommandLine options, (string Text, IonEditOutcome Outcome) edit)
-    {
-        var outcome = edit.Outcome;
-
-        return Written(options, edit.Text, outcome, outcome.ModelPath, outcome.Applied, outcome.Changed, [], outcome.Errors);
-    }
+    private static bool WhichIon(CommandLine options, string action, out string model, out string ion) =>
+        TryPartFlag(options, "ion", IonUsage, $"ion {action}", out model, out ion);
 }

@@ -229,15 +229,7 @@ public sealed class CompactAstralTests(ITestOutputHelper output)
 
     private void CompareVolume(int field, CompiledSolvedField3D full, CompiledSolvedField3D compact)
     {
-        static Geometry3D Of(CompiledSolvedField3D solve) => new(
-            solve.MinX, solve.MinY, solve.MinZ,
-            solve.MaxX, solve.MaxY, solve.MaxZ,
-            solve.CellSize, solve.Electrodes, solve.Tolerance)
-        {
-            Drives = solve.Drives,
-            Faces = Geometry3D.FacesOf(solve.Faces),
-            ReflectAboutX = solve.ReflectAboutX,
-        };
+        static Geometry3D Of(CompiledSolvedField3D solve) => Geometry3D.Of(solve);
 
         var fullGrid = GeometryBuilder3D.BuildGrid(Of(full));
         var compactGrid = GeometryBuilder3D.BuildGrid(Of(compact));
