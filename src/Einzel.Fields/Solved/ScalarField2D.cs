@@ -254,6 +254,32 @@ public sealed class DirichletMask : IReusableMask
         _value[index] = potential;
     }
 
+    /// <summary>
+    /// Fixes a node and leaves the counting to the caller, so that rows can be rasterized on
+    /// several threads: two may fix different nodes at once.
+    /// </summary>
+    /// <param name="index">The node's flat index.</param>
+    /// <param name="potential">The potential to hold, in volts.</param>
+    /// <returns>Whether the node was free before.</returns>
+    internal bool FixUncounted(int index, double potential)
+    {
+        var free = !_fixed[index];
+
+        _fixed[index] = true;
+        _value[index] = potential;
+
+        return free;
+    }
+
+    /// <summary>Counts nodes fixed by <see cref="FixUncounted"/>.</summary>
+    /// <param name="nodes">How many were free before.</param>
+    /// <param name="interior">How many of those are on no edge of the grid.</param>
+    internal void CountFixed(int nodes, int interior)
+    {
+        FixedCount += nodes;
+        InteriorFixedCount += interior;
+    }
+
     /// <summary>Fixes an axis-aligned rectangle of nodes, in node indices.</summary>
     /// <param name="i0">First node index along x, inclusive.</param>
     /// <param name="j0">First node index along y, inclusive.</param>

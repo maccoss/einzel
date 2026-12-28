@@ -395,9 +395,25 @@ public static class GeometryBuilder
         double slack)
     {
         var cuts = new CutLinks(grid);
+        var electrodes = solve.Electrodes;
+        var reach = new (int LowI, int HighI, int LowJ, int HighJ)[electrodes.Count];
 
-        for (var j = 0; j < grid.CountY; j++)
+        // What each electrode holds, asked once and here: the function is the caller's, and need
+        // not be one that several threads may call.
+        var holds = new double[electrodes.Count];
+
+        for (var at = 0; at < electrodes.Count; at++)
         {
+            reach[at] = Reach(electrodes[at], grid);
+            holds[at] = Held(electrodes[at], potentialOf);
+        }
+
+        // A row's cuts are its own nodes' and nothing reads them before the mask is whole, so
+        // which thread makes a row, and when, changes nothing in it.
+        SweepThreads.Over(grid.CountY, SweepThreads.DegreeFor(grid.NodeCount), j =>
+        {
+            var tally = new CutLinks.Tally();
+
             for (var i = 0; i < grid.CountX; i++)
             {
                 if (mask.IsFixed(i, j))
@@ -405,27 +421,65 @@ public static class GeometryBuilder
                     continue;
                 }
 
-                CutTowards(solve, grid, cuts, potentialOf, slack, i, j, 1, 0, StencilDirection.East);
-                CutTowards(solve, grid, cuts, potentialOf, slack, i, j, -1, 0, StencilDirection.West);
-                CutTowards(solve, grid, cuts, potentialOf, slack, i, j, 0, 1, StencilDirection.North);
-                CutTowards(solve, grid, cuts, potentialOf, slack, i, j, 0, -1, StencilDirection.South);
+                CutTowards(electrodes, reach, holds, grid, cuts, slack, i, j, 1, 0, StencilDirection.East, ref tally);
+                CutTowards(electrodes, reach, holds, grid, cuts, slack, i, j, -1, 0, StencilDirection.West, ref tally);
+                CutTowards(electrodes, reach, holds, grid, cuts, slack, i, j, 0, 1, StencilDirection.North, ref tally);
+                CutTowards(electrodes, reach, holds, grid, cuts, slack, i, j, 0, -1, StencilDirection.South, ref tally);
             }
-        }
+
+            if (tally.Cuts > 0)
+            {
+                lock (cuts)
+                {
+                    cuts.Count(in tally);
+                }
+            }
+        });
 
         mask.Cuts = cuts.HasCuts ? cuts : null;
     }
 
+    /// <summary>
+    /// The nodes an arm must have an end among to meet an electrode: its bounding box, with a
+    /// node of slack on every side, as an inclusive range and an empty one where it has no
+    /// surface to meet.
+    /// </summary>
+    /// <remarks>
+    /// A node is far more than the face slack, so no arm that could meet the electrode is left
+    /// out by a rounding. The volume solver's masks have asked this way since they were culled.
+    /// </remarks>
+    private static (int LowI, int HighI, int LowJ, int HighJ) Reach(CompiledElectrode electrode, Grid2D grid)
+    {
+        if (BoundsOf(electrode) is not { } box)
+        {
+            return (0, -1, 0, -1);
+        }
+
+        var (lowI, highI) = Along(box.MinX, box.MaxX, grid.OriginX, grid.SpacingX, grid.CountX);
+        var (lowJ, highJ) = Along(box.MinY, box.MaxY, grid.OriginY, grid.SpacingY, grid.CountY);
+
+        return (lowI, highI, lowJ, highJ);
+
+        // Clamped in floating point before the cast, so a box far outside the grid cannot
+        // overflow an int on its way to being clamped.
+        static (int Low, int High) Along(double lower, double upper, double origin, double spacing, int count) =>
+            ((int)Math.Clamp(Math.Floor((lower - origin) / spacing) - 1.0, -1.0, count),
+             (int)Math.Clamp(Math.Ceiling((upper - origin) / spacing) + 1.0, -1.0, count));
+    }
+
     private static void CutTowards(
-        CompiledSolvedField solve,
+        IReadOnlyList<CompiledElectrode> electrodes,
+        (int LowI, int HighI, int LowJ, int HighJ)[] reach,
+        double[] holds,
         Grid2D grid,
         CutLinks cuts,
-        Func<CompiledElectrode, double>? potentialOf,
         double slack,
         int i,
         int j,
         int di,
         int dj,
-        StencilDirection direction)
+        StencilDirection direction,
+        ref CutLinks.Tally tally)
     {
         var ni = i + di;
         var nj = j + dj;
@@ -446,13 +500,16 @@ public static class GeometryBuilder
 
         // By index: the list is behind an interface, and enumerating it allocates an enumerator
         // for every arm of every free node - 100 bytes a node of garbage across a mask.
-        var electrodes = solve.Electrodes;
-
         for (var at = 0; at < electrodes.Count; at++)
         {
-            var electrode = electrodes[at];
+            var (lowI, highI, lowJ, highJ) = reach[at];
 
-            if (electrode.FirstEntry(fromX, fromY, toX, toY, slack) is not { } entry || entry >= nearest)
+            if (Math.Max(i, ni) < lowI || Math.Min(i, ni) > highI || Math.Max(j, nj) < lowJ || Math.Min(j, nj) > highJ)
+            {
+                continue;
+            }
+
+            if (electrodes[at].FirstEntry(fromX, fromY, toX, toY, slack) is not { } entry || entry >= nearest)
             {
                 continue;
             }
@@ -467,13 +524,13 @@ public static class GeometryBuilder
             }
 
             nearest = entry;
-            potential = potentialOf?.Invoke(electrode) ?? electrode.Potential;
+            potential = holds[at];
             found = true;
         }
 
         if (found)
         {
-            cuts.Cut(i, j, direction, nearest, potential);
+            cuts.CutUncounted(i, j, direction, nearest, potential, ref tally);
         }
     }
 
@@ -1013,18 +1070,36 @@ public static class GeometryBuilder
         var j0 = Math.Max(0, (int)Math.Floor((electrode.MinY - grid.OriginY) / grid.SpacingY));
         var j1 = Math.Min(grid.CountY - 1, (int)Math.Ceiling((electrode.MaxY - grid.OriginY) / grid.SpacingY));
 
-        for (var j = j0; j <= j1; j++)
+        if (i1 < i0 || j1 < j0)
         {
+            return;
+        }
+
+        var nodes = 0;
+        var interior = 0;
+
+        // Every node is asked for its distance to every edge of the outline, so the rows are shared
+        // out; one electrode at a time, so where two overlap the last one written still wins.
+        SweepThreads.Over(j1 - j0 + 1, SweepThreads.DegreeFor((long)(j1 - j0 + 1) * (i1 - i0 + 1)), row =>
+        {
+            var j = j0 + row;
             var y = grid.Y(j);
+            var (free, within) = (0, 0);
 
             for (var i = i0; i <= i1; i++)
             {
-                if (electrode.Contains(grid.X(i), y, slack))
+                if (electrode.Contains(grid.X(i), y, slack) && mask.FixUncounted(grid.Index(i, j), potential))
                 {
-                    mask.Fix(i, j, potential);
+                    free++;
+                    within += i > 0 && j > 0 && i < grid.CountX - 1 && j < grid.CountY - 1 ? 1 : 0;
                 }
             }
-        }
+
+            Interlocked.Add(ref nodes, free);
+            Interlocked.Add(ref interior, within);
+        });
+
+        mask.CountFixed(nodes, interior);
     }
 
     /// <summary>

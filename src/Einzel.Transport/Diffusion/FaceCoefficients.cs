@@ -45,6 +45,16 @@ public sealed class FaceCoefficients
     private readonly string?[] _names;
     private readonly int _countX;
 
+    // The leaving faces, each (cell * Faces) + face, in the order they were assembled: cell by
+    // cell and face by face, which is the order the ledger sums them in.
+    private readonly List<int> _leavingFaces = [];
+
+    // What an implicit step of one length multiplies by, made by Prepare and reused until the
+    // operator or the step changes. Made at the first implicit step: an explicit run has none.
+    private double[]? _pull;
+    private double[]? _diagonal;
+    private double _preparedStep = double.NaN;
+
     private FaceCoefficients(int cells, int countX)
     {
         _scale = GridArrays.New<double>(cells * Faces);
@@ -224,6 +234,9 @@ public sealed class FaceCoefficients
             Array.Clear(built._names);
         }
 
+        built._leavingFaces.Clear();
+        built._preparedStep = double.NaN;
+
         var offsets = FaceOffsets;
 
         for (var j = 0; j < grid.CountY; j++)
@@ -277,6 +290,11 @@ public sealed class FaceCoefficients
                     built._names[(cell * Faces) + face] = name;
                     built._collects[(cell * Faces) + face] = collects;
 
+                    if (leaves)
+                    {
+                        built._leavingFaces.Add((cell * Faces) + face);
+                    }
+
                     outward += built.Out(cell, face);
                 }
 
@@ -285,6 +303,115 @@ public sealed class FaceCoefficients
         }
 
         return built;
+    }
+
+    /// <summary>Every leaving face, as <c>(cell * Faces) + face</c>, in the order they were assembled.</summary>
+    /// <remarks>
+    /// The ledger is read from these alone. They are the rim of the grid and of its conductors,
+    /// a few hundred faces of a grid that has tens of thousands, and asking every face of every
+    /// cell at every step whether it was one took as long as an explicit step did.
+    /// </remarks>
+    internal List<int> LeavingFaces => _leavingFaces;
+
+    /// <summary>
+    /// What an implicit step of one length multiplies each neighbor by and divides each cell by,
+    /// worked out once and kept while neither the operator nor the step changes.
+    /// </summary>
+    /// <param name="dt">The step, in seconds.</param>
+    /// <param name="absorbers">Cells inside a conductor, as the operator was assembled with.</param>
+    /// <param name="countY">Rows in the grid.</param>
+    /// <returns>
+    /// <c>Pull</c>, <c>dt</c> times <see cref="In"/> for each face, and zero for one that leads
+    /// nowhere; and <c>Diagonal</c>, one plus <c>dt</c> times <see cref="Outward"/> for each
+    /// cell, and zero for one inside metal, which no other cell can have.
+    /// </returns>
+    /// <remarks>
+    /// Each is the product the sweep formed for itself, formed in the same order, so a sweep that
+    /// reads it is the same sweep to the bit. A step takes three sweeps or more and a run takes
+    /// steps of one length, so they were being formed again each time to the same answer.
+    /// </remarks>
+    internal (double[] Pull, double[] Diagonal) Prepare(double dt, AbsorbingCells absorbers, int countY)
+    {
+        _pull ??= GridArrays.New<double>(_outward.Length * Faces);
+        _diagonal ??= GridArrays.New<double>(_outward.Length);
+
+        if (_preparedStep == dt)
+        {
+            return (_pull, _diagonal);
+        }
+
+        for (var cell = 0; cell < _outward.Length; cell++)
+        {
+            _diagonal[cell] = absorbers.Blocks(cell) ? 0.0 : 1.0 + (dt * _outward[cell]);
+
+            for (var face = 0; face < Faces; face++)
+            {
+                _pull[(cell * Faces) + face] = Leaves(cell, face) || Neighbor(cell, face, countY) < 0
+                    ? 0.0
+                    : dt * In(cell, face);
+            }
+        }
+
+        _preparedStep = dt;
+
+        return (_pull, _diagonal);
+    }
+
+    /// <summary>One explicit step over the whole grid.</summary>
+    /// <param name="was">The density now, row by row.</param>
+    /// <param name="next">Where the new density is written.</param>
+    /// <param name="absorbers">Cells inside a conductor.</param>
+    /// <param name="dt">The step, in seconds.</param>
+    /// <param name="countY">Rows in the grid.</param>
+    /// <remarks>
+    /// <see cref="Flux"/> written out four times, in the order of <see cref="Offsets"/> and with
+    /// its association kept, so the sum is the sum over <see cref="Flux"/> to the bit.
+    /// </remarks>
+    internal void StepForward(double[] was, double[] next, AbsorbingCells absorbers, double dt, int countY)
+    {
+        var (weight, scale, own, far, leaving) = (_weight, _scale, _here, _there, _leaving);
+
+        for (var j = 0; j < countY; j++)
+        {
+            for (var i = 0; i < _countX; i++)
+            {
+                var cell = (j * _countX) + i;
+
+                // A cell inside metal holds nothing. Skipped rather than stepped,
+                // because a conductor that computed an outward flux would be a
+                // conductor that emits - and it is emptied at every step rather than
+                // only at the start, which is what makes an electrode a boundary for
+                // the whole run instead of only for the seed.
+                if (absorbers.Blocks(cell))
+                {
+                    next[cell] = 0.0;
+                    continue;
+                }
+
+                var here = was[cell];
+                var outward = 0.0;
+                var f = cell * Faces;
+
+                // A leaving face reads the far density as zero: an open edge, or a neighbor
+                // inside metal.
+                var there = leaving[f] || i + 1 >= _countX ? 0.0 : was[cell + 1];
+                outward += weight[f] * (scale[f] * ((own[f] * here) - (far[f] * there)));
+                f++;
+
+                there = leaving[f] || i == 0 ? 0.0 : was[cell - 1];
+                outward += weight[f] * (scale[f] * ((own[f] * here) - (far[f] * there)));
+                f++;
+
+                there = leaving[f] || j + 1 >= countY ? 0.0 : was[cell + _countX];
+                outward += weight[f] * (scale[f] * ((own[f] * here) - (far[f] * there)));
+                f++;
+
+                there = leaving[f] || j == 0 ? 0.0 : was[cell - _countX];
+                outward += weight[f] * (scale[f] * ((own[f] * here) - (far[f] * there)));
+
+                next[cell] = Math.Max(0.0, here - (dt * outward));
+            }
+        }
     }
 
     /// <summary>The neighbor a face leads to, or -1 where it leaves the domain.</summary>

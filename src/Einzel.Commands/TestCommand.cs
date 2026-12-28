@@ -184,17 +184,28 @@ public static class TestCommand
         var files = Directory.GetFiles(layout.Tests, "*.json", SearchOption.AllDirectories);
         Array.Sort(files, StringComparer.Ordinal);
 
+        // The field too, while one test after another is of the same model.
+        using var once = Fields.FieldAssembly.ShareWithin();
+        LastModel? last = null;
+
         foreach (var file in files)
         {
             stopping.ThrowIfCancellationRequested();
             reached?.Invoke(Path.GetFileNameWithoutExtension(file), tests.Count, files.Length);
-            tests.Add(RunOne(layout, file));
+            tests.Add(RunOne(layout, file, ref last));
         }
 
         return new TestOutcome { Root = layout.Root, Tests = tests };
     }
 
-    private static TestResult RunOne(ProjectLayout layout, string path)
+    /// <summary>The model the last test was of, with the text it was compiled from.</summary>
+    /// <remarks>
+    /// Several tests of one model are the ordinary project, and each compiled it anew and so solved
+    /// its field anew. By the text as well as the path: the file may be edited while tests run.
+    /// </remarks>
+    private sealed record LastModel(string Path, string Text, CompiledModel Model);
+
+    private static TestResult RunOne(ProjectLayout layout, string path, ref LastModel? last)
     {
         var relative = Path.GetRelativePath(layout.Root, path);
         var name = Path.GetFileNameWithoutExtension(path);
@@ -229,21 +240,26 @@ public static class TestCommand
             return Broken(relative, test.Name ?? name, $"the model is missing: {test.Model}");
         }
 
-        ModelDocument document;
         CompiledModel model;
 
         try
         {
-            document = Io.ModelJson.Parse(File.ReadAllText(modelPath));
-            var validation = ModelValidator.Validate(
-                document, null, Path.GetDirectoryName(modelPath));
+            var text = File.ReadAllText(modelPath);
 
-            if (!validation.IsValid)
+            if (last is null || last.Path != modelPath || last.Text != text)
             {
-                return Broken(relative, test.Name ?? name, $"the model does not validate: {validation.Errors[0].Constraint}");
+                var validation = ModelValidator.Validate(
+                    Io.ModelJson.Parse(text), null, Path.GetDirectoryName(modelPath));
+
+                if (!validation.IsValid)
+                {
+                    return Broken(relative, test.Name ?? name, $"the model does not validate: {validation.Errors[0].Constraint}");
+                }
+
+                last = new LastModel(modelPath, text, validation.Model!);
             }
 
-            model = validation.Model!;
+            model = last.Model;
         }
         catch (EinzelException failure)
         {
@@ -251,9 +267,6 @@ public static class TestCommand
         }
 
         var assertions = new List<Assertion>(test.Expect.Count);
-
-        // Every expectation of a test is of the one model.
-        using var once = Fields.FieldAssembly.ShareWithin();
 
         try
         {

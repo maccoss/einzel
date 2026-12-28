@@ -79,6 +79,7 @@ public sealed class SharedFieldTests
         {
             first = FieldAssembly.BuildReported(model).Field;
             again = FieldAssembly.BuildReported(model with { SpaceChargeMode = "direct" }).Field;
+            Assert.Same(first, FieldAssembly.BuildReported(model with { Cloud = model.Cloud with { Seed = 7 }, RelativeTolerance = 1e-7 }).Field);
             moved = FieldAssembly.BuildReported(model with { Fields = [.. model.Fields] }).Field;
         }
 

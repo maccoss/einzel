@@ -2179,10 +2179,10 @@ some restriction buffers, and nothing measured it.
 | plane | 141.33: the 135.25 below, and every deeper coarse level's mask and cut links, kept for the solve | 141.51 on four rods at 66 k and 263 k, first-tier and fully optimized alike; before the coarse masks were kept, 135.3 on the quadrupole at 1.05 M to 16.8 M nodes and 135.4 to 135.7 on four rods at 66 k and 263 k, first-tier and fully optimized alike (143.25 stated, and 143.3 to 143.9 measured, while first-tier code kept the V-cycle residual) |
 | each basis channel before the last | + 8 | 156.1 linear ion trap, two channels, against 158.4 |
 | diffusive run, per density node and per species | 248: the densities 24, the coefficients 48, the face operator 176 | 247.89 to 248.11, drift tube, as a slope between 129 by 129 and 257 by 257 (263 stated until the run was read from inside) |
-| the same, implicit scheme | 248 | 247.84 to 248.16 |
+| the same, implicit scheme: what each step multiplies by, worked out once and kept | 288 | 287.76 to 288.35 |
 | the same through a sequence whose phase ramps, re-assembling the operator every step | 248, and the map below | 250.93 to 252.34 against 252, in a bore |
 | the map of which conductor owns each node, once, where a solved element has electrodes | + 4 | 251.87 to 252.13 on a drift tube in a bore, against 252 |
-| a cycle-averaged well's cache, per species, where the run is driven | + 56 | 303.86 to 304.14 against 304; 55.92 to 56.11 over the undriven run |
+| a cycle-averaged well's cache, per species, where the run is driven | + 40 | 287.75 to 288.39 against 288 (56 while it held two points off the plane that nothing read) |
 | each further species of a mixture | + 248 | 495.91 to 496.09 against 496 with two |
 | each instant the density is recorded at (`--snapshots`) | + 8 | 279.88 to 280.12 against 280 with four |
 | the same for a mixture walked through a timeline | + 8 a species, + 8 | counted from the code, not measured: every population is copied at the instant and held to the end of its phase, beside their sum |

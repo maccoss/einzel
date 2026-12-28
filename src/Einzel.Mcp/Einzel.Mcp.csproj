@@ -19,6 +19,16 @@
     </Description>
   </PropertyGroup>
 
+  <!--
+    The solver's arrays are large and short-lived, and the runtime by default keeps the room
+    they leave rather than closing it up, so a volume run's process held two or three times what
+    the run did. 5 has a full collection close it up once half the heap is holes. Measured at no
+    cost in time; see "What a run holds" in docs/numerics.md.
+  -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Einzel.Commands\Einzel.Commands.csproj" />
   </ItemGroup>

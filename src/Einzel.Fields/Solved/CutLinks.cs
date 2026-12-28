@@ -142,15 +142,44 @@ public sealed class CutLinks
     /// <param name="potential">The potential it holds.</param>
     public void Cut(int i, int j, StencilDirection direction, double fraction, double potential)
     {
+        var tally = new Tally();
+
+        CutUncounted(i, j, direction, fraction, potential, ref tally);
+        Count(in tally);
+    }
+
+    /// <summary>What a row of cuts adds to the counts, kept by whoever makes the row.</summary>
+    internal struct Tally
+    {
+        /// <summary>How many arms were cut that were whole.</summary>
+        public int Cuts;
+
+        /// <summary>How many of those belong to a node on no edge of the grid.</summary>
+        public int Interior;
+
+        /// <summary>The shortest arm made, as a fraction of a cell.</summary>
+        public double Smallest = 1.0;
+
+        /// <summary>A tally of nothing.</summary>
+        public Tally()
+        {
+        }
+    }
+
+    /// <summary>Records a cut and leaves the counting to the caller, so that rows can be cut on several threads.</summary>
+    /// <remarks>Two threads may cut different nodes at once, since each writes its own node's slots alone.</remarks>
+    internal void CutUncounted(
+        int i, int j, StencilDirection direction, double fraction, double potential, ref Tally tally)
+    {
         var slot = (Grid.Index(i, j) * Directions) + (int)direction;
 
         if (_fraction[slot] == 1.0)
         {
-            CutCount++;
+            tally.Cuts++;
 
             if (i > 0 && j > 0 && i < Grid.CountX - 1 && j < Grid.CountY - 1)
             {
-                InteriorCutCount++;
+                tally.Interior++;
             }
         }
 
@@ -159,7 +188,16 @@ public sealed class CutLinks
         _fraction[slot] = clamped;
         _potential[slot] = potential;
 
-        SmallestFraction = Math.Min(SmallestFraction, clamped);
+        tally.Smallest = Math.Min(tally.Smallest, clamped);
+    }
+
+    /// <summary>Counts what <see cref="CutUncounted"/> recorded.</summary>
+    /// <remarks>Two sums and a minimum, so the order rows are counted in changes nothing.</remarks>
+    internal void Count(in Tally tally)
+    {
+        CutCount += tally.Cuts;
+        InteriorCutCount += tally.Interior;
+        SmallestFraction = Math.Min(SmallestFraction, tally.Smallest);
     }
 
     /// <summary>Whether another set of links cuts the same arms at the same fractions.</summary>

@@ -348,7 +348,14 @@ public static class MeshUncertainty
         IntegrationSettings finestSettings,
         TrajectoryStopFunction detector,
         TrajectoryResult finest) =>
-        EstimateWith(model, launch, species, finestSettings, detector, finest, FieldAssembly.BuildReported);
+        EstimateWith(model, launch, species, finestSettings, detector, finest, coarser =>
+        {
+            // A sharing of its own, so that a run which shares its field still holds the declared
+            // mesh's for what it measures after this.
+            using var apart = FieldAssembly.ShareWithin();
+
+            return FieldAssembly.BuildReported(coarser);
+        });
 
     /// <summary>
     /// <see cref="Estimate(CompiledModel, PhaseState, IonSpecies, IntegrationSettings, TrajectoryStopFunction, TrajectoryResult)"/>

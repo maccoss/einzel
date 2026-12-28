@@ -365,11 +365,11 @@ public static class EstimateCommand
     /// </para>
     /// <para>
     /// <b>Every configuration that changes what a run holds is a term, and every term is read.</b>
-    /// The implicit scheme solves in place and holds the same 248 (247.85 to 248.16). A phase
+    /// The implicit scheme adds <see cref="PreparedStepBytesPerNode"/> (287.76 to 288.35 against 288). A phase
     /// that ramps re-assembles its operator into the arrays it has and holds the same, through
     /// the sequenced path (250.93 to 252.34 against 252 with its conductors' map). A run through
-    /// a cycle average adds <see cref="WellCacheBytesPerNode"/> a species (303.86 to 304.14
-    /// against 304). Each species of a mixture holds all of it again (495.91 to 496.09 against
+    /// a cycle average adds <see cref="WellCacheBytesPerNode"/> a species (287.75 to 288.39
+    /// against 288). Each species of a mixture holds all of it again (495.91 to 496.09 against
     /// 496). A mean-field solve is <see cref="SelfFieldBytesPerNode"/> on top, and
     /// <see cref="MixtureChargeBytesPerNode"/> more for a mixture (565.19 to 565.35 against 566).
     /// A run with conductors in it holds <see cref="AbsorberMapBytesPerNode"/>, and each
@@ -392,6 +392,9 @@ public static class EstimateCommand
     /// </remarks>
     private static readonly double FaceOperatorBytesPerNode =
         (4 * ((4 * sizeof(double)) + (2 * sizeof(bool)) + IntPtr.Size)) + sizeof(double);
+
+    /// <summary>What the implicit scheme keeps beside the face operator: a pull for each of four faces, and a divisor.</summary>
+    private const double PreparedStepBytesPerNode = 5.0 * sizeof(double);
 
     /// <summary>How many copies of a density one recorded instant holds at the most.</summary>
     /// <remarks>
@@ -457,9 +460,9 @@ public static class EstimateCommand
     /// <summary>The summed charge density a mixture's self-field is solved for.</summary>
     private const double MixtureChargeBytesPerNode = sizeof(double);
 
-    /// <summary>The ponderomotive well cache, seven arrays over the density grid.</summary>
+    /// <summary>The ponderomotive well cache, five arrays over the density grid.</summary>
     /// <remarks>Built only when the run steps through a cycle average.</remarks>
-    private const double WellCacheBytesPerNode = 7.0 * sizeof(double);
+    private const double WellCacheBytesPerNode = 5.0 * sizeof(double);
 
     /// <summary>
     /// Gauss-Seidel sweeps an implicit density step is assumed to take.
@@ -3347,7 +3350,9 @@ public static class EstimateCommand
             : 0.0;
 
         return grid.NodeCount
-            * ((speciesCount * (DiffusiveBytesPerNode + (averaged ? WellCacheBytesPerNode : 0.0)))
+            * ((speciesCount * (DiffusiveBytesPerNode
+                    + (averaged ? WellCacheBytesPerNode : 0.0)
+                    + (model.DensityStep.IsImplicit ? PreparedStepBytesPerNode : 0.0)))
                 + absorbers + SelfFieldBytes(model) + (snapshots * SnapshotBytesPerNode * SnapshotCopies(model))
                 + (model.Cloud.RateIonsPerSecond > 0.0 || model.Species.Any(member => member.RateIonsPerSecond > 0.0)
                     ? BeamShapeBytesPerNode

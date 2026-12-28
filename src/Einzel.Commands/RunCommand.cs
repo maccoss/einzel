@@ -2761,6 +2761,11 @@ public static class RunCommand
         // Reported, not bare. A solve that missed its tolerance produces a field
         // indistinguishable from one that met it, so the evidence has to travel
         // alongside and land on every number computed through it (GRD-2).
+        //
+        // Once for the run: its cloud and its turn-around time each fly through the field of a model
+        // that differs in its ions alone, and each used to solve it again.
+        using var once = FieldAssembly.ShareWithin();
+
         var (field, built) = FieldAssembly.BuildReported(model);
         var fieldWarnings = built;
 

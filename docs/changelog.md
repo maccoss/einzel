@@ -11089,3 +11089,17 @@ Two findings from Stage 1 that bear on the spec:
 
   **`FLD-2` read Met and no sweep did it.** The residual check is written and tested, and nothing calls it but its tests: every draw is solved afresh, so there is no linearized field for it to judge. It is Partial, and the page that listed sensitivity fields among
   the studies says they are not one.
+
+- **The four speed and memory changes the assessment proposed, with every number the same.** 24 models were run before and after, two of them cut short, and their results compared key by key: no difference.
+
+  **A density step** forms what it multiplies by once for each step length, not at every sweep, and looks for losses only at faces that lose: `pnnl-ion-funnel` 168 s to 62 s, the TIMS models 1.6 to 2.6 times as fast. The well's cache held two points off
+  the density's plane that nothing read. An implicit run holds 40 bytes a node more for it, 288, and a driven one 16 fewer.
+
+  **One solve of each field.** `run` solved a warm cloud's field three times and `test` once for every test. A held field was recognized by the model it came from, and the cloud's turn-around is a copy of the model with another
+  cloud, so it never was. It is recognized by the declared fields and the accelerating potential.
+
+  **A plane's mask is shared among the processors** and each electrode asked only about nodes near it. `lcq-ion-trap` 21 s to 10 s, with the change above.
+
+  **The heap is closed up.** `linear-ion-trap-3d`'s process peaked at 948 MB for a run holding a fifth of that, and peaks at 293. One setting of the runtime's, for the command line and the MCP server; not for the window, which it could pause.
+
+  Tables in `docs/numerics.md` and `docs/pressure.md`.
