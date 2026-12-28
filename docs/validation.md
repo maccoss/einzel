@@ -327,14 +327,9 @@ covering everything.
   finishes. So the template shows that segments at different working points can be
   declared, decomposed and solved, and does not yet show what the joins do to an
   ion. See [Device templates](device-templates.md).
-- **3D multigrid coarsens with node-aligned levels, not Galerkin ones.** Cut cells
-  on the finest level, node-aligned geometry below, and a guard that refuses a
-  level whose coarsest cell exceeds the smallest electrode. That is a working
-  hierarchy - a sphere solve went from 13 s to 783 ms at the same answer - but the
-  coarse operator is still rebuilt from the geometry rather than derived from the
-  fine one, so a level that merges two nearby electrodes is a crude preconditioner
-  rather than a wrong one. Galerkin coarsening would remove the guard rather than
-  tune it, and it is not done. See [Numerics](numerics.md).
+- **3D multigrid takes its coarse levels from the fine operator** wherever there is metal in the
+  box, so a level cannot merge two nearby electrodes or lose a thin one. A box with nothing in
+  it coarsens from its geometry, which there is exact. See [Numerics](numerics.md).
 - **A figure is checked for structure, not for looking right.** The render tests
   assert that conductors, equipotentials and a trajectory are present, that every
   coordinate lands on the page, that labels are text in both formats, that the PDF

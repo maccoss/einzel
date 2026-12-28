@@ -50,22 +50,19 @@ public sealed class FirstTierMemoryTests(MeasuredBuilds builds, ITestOutputHelpe
 
         Check("plane", builds.FirstTier(output, "rods", 0.0001).Peak, planePlan.Nodes, planePlan.PeakBytes);
 
-        var sphere = SolveMemoryTests.Sphere(0.000625);
-        var spherePlan = GeometryBuilder3D.Memory(sphere);
+        // The hierarchy a box with nothing in it takes, here by name on a sphere.
+        var ball = SolveMemoryTests.DirectPlan("ball-deep", 0.016);
 
-        Check(
-            "volume",
-            builds.FirstTier(output, "sphere", 0.000625).Peak,
-            spherePlan.Nodes,
-            SolveMemoryTests.WithRealCutArms(sphere, spherePlan));
+        Check("volume", builds.FirstTier(output, "ball-deep", 0.016).Peak, ball.Nodes, ball.Real);
     }
 
     /// <summary>
-    /// The Galerkin hierarchy's fine stencil is dead once the first coarse level is formed from it.
+    /// What the first Galerkin level is formed from is dead once it is formed, and each level's
+    /// residual once it has been carried down.
     /// </summary>
     /// <remarks>
-    /// Held by the frame that goes on to form the deeper levels, it was live with all of them at
-    /// once: 5.3 bytes a node here, 4 percent. Optimized code let it go, so only a Debug build saw it.
+    /// Held by the frame that goes on to form the deeper levels, the fine operator was live with all
+    /// of them at once. Optimized code let it go, so only a Debug build saw it.
     /// </remarks>
     [Fact]
     public void AFirstTierGalerkinSolveHoldsWhatItsStatementSays()

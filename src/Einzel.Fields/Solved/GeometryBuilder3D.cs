@@ -187,10 +187,10 @@ public static class GeometryBuilder3D
     /// </para>
     /// <para>
     /// <b>One inexactness, in the safe direction.</b> The solver asks whether any electrode
-    /// fixes a node away from the faces, which only rasterizing can answer; this assumes it
-    /// does whenever there are electrodes. A geometry whose every conductor is thinner than a
-    /// cell, or lies on a face, then reads as taking the Galerkin hierarchy when it will not,
-    /// and is costed at 129.5 bytes a node where it needs about 49.
+    /// fixes a node away from the faces or cuts an arm, which only rasterizing can answer; this
+    /// assumes one does whenever there are electrodes. A geometry whose every conductor lies on a
+    /// face then reads as taking the Galerkin hierarchy when it will not, and is costed at 72.5
+    /// bytes a node where it needs about 49.
     /// </para>
     /// </remarks>
     public static SolveMemory Memory(Geometry3D geometry)

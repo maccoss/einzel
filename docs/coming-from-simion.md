@@ -58,8 +58,7 @@ What differs:
   converge at second order (measured orders 2.00 and 1.95 on a coaxial pair). A
   sub-cell change in an electrode position therefore changes the field, which
   matters for tolerance studies. See [Numerics](numerics.md).
-- **The solver is geometric multigrid**, with Galerkin coarse levels chosen from
-  the geometry when they pay. Cycle counts are reported and do not grow with the
+- **The solver is geometric multigrid**, with Galerkin coarse levels in volume models. Cycle counts are reported and do not grow with the
   mesh on the geometries measured.
 - **Interpolation is bicubic or tricubic** with continuous first derivatives.
   Trilinear interpolation is not used on a trajectory path.

@@ -48,14 +48,13 @@ public sealed class SolveMemoryEstimateTests(ITestOutputHelper output) : IDispos
     }
 
     /// <summary>
-    /// A static volume geometry on the Galerkin hierarchy: 129.5 bytes a node, with its first
-    /// coarse level charged at its real size.
+    /// A static volume geometry on the Galerkin hierarchy: 72.5 bytes a node, with its coarse
+    /// levels charged at their real sizes.
     /// </summary>
     /// <remarks>
     /// The Astral's 17-node axis coarsens to 9, so its first level is 0.1334 of the fine grid
-    /// rather than an eighth: 131.3 bytes a node, where the flat eighth says 129.5. Each was 20
-    /// more while forming that level took three arrays over the fine grid, and 90.5 more again
-    /// with the cut links stored densely.
+    /// rather than an eighth: 75.4 bytes a node, where the flat eighths say 72.5. It was 131.3
+    /// while forming that level took the whole fine operator.
     /// </remarks>
     [Fact]
     public void AStaticVolumeSolveIsBilledTheGalerkinWorkingSet()
@@ -202,21 +201,25 @@ public sealed class SolveMemoryEstimateTests(ITestOutputHelper output) : IDispos
 
     /// <summary>
     /// The Galerkin peak for a grid of these node counts, worked out here rather than asked of
-    /// the model: everything but the first coarse level, and twenty-seven coefficients on each
-    /// node of a grid with one more than half the intervals' nodes on every axis.
+    /// the model: what the fine grid holds, twenty-seven coefficients on each node of every
+    /// coarse level, and three fields on the first of them and one on the second.
     /// </summary>
     private static double GalerkinOn(IReadOnlyList<int> nodes)
     {
-        var fine = 1.0;
-        var coarse = 1.0;
+        double Nodes(IEnumerable<int> of) => of.Aggregate(1.0, (product, n) => product * n);
 
-        foreach (var n in nodes)
+        var fine = Nodes(nodes);
+        var level = nodes.ToArray();
+        var levels = new List<double>();
+
+        do
         {
-            fine *= n;
-            coarse *= ((n - 1) / 2) + 1;
+            level = [.. level.Select(n => ((n - 1) / 2) + 1)];
+            levels.Add(Nodes(level));
         }
+        while (levels[^1] > 64 && level.All(n => n > 3));
 
-        return SolveMemoryModel.VolumeGalerkinPeak - SolveMemoryModel.GalerkinFirstLevel
-            + (27.0 * sizeof(double) * coarse / fine);
+        return 9 + 1.5 + (0.25 * 16) + 24
+            + (((27.0 * 8 * levels.Sum()) + (3 * 8 * levels[0]) + (8 * levels[1])) / fine);
     }
 }

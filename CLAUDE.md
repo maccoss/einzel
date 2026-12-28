@@ -238,11 +238,11 @@ the mesh** — 14 at 65³ against 13 at 129³, where it was 6 against 45. And it
 **same answer**, 1.1e-7 to 4.0e-7 relative, which is what separates it from the fast
 wrong one (deeper *rediscretized* coarsening was 30× faster and gave 486 V of 100).
 
-**Neither hierarchy dominates, so the solver picks from the geometry before solving
-anything**: 11.9× on the slabs, 4.6× on four rods, **0.64× on a sphere** — a loss, where
-the cheap hierarchy already reached a small bottom and the 27-point stencil is overhead.
-The criterion is the size of the bottom the cheap hierarchy can reach; the threshold is
-20,000 nodes and is measured rather than derived. `SolveReport.Galerkin` says which ran.
+**Any box with metal inside it is solved on them.** The solver used to pick by the size of the
+bottom the cheap hierarchy could reach, which says nothing of its cycles: 14 at one mesh and
+72 at the next, against 6 to 14 here. A box with nothing in it (every self-field solve in open space) keeps
+the cheap one. The first level is formed from eleven planes of the fine operator at a time, so
+it costs 73 bytes a node against 49. `SolveReport.Galerkin` says which ran.
 
 Two things that were easy to get wrong and are worth knowing. **A 27-point stencil is
 closed under this coarsening** (restriction one cell, operator one, prolongation one =

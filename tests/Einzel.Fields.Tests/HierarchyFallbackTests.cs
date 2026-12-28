@@ -50,8 +50,11 @@ public sealed class HierarchyFallbackTests(ITestOutputHelper output)
         };
     }
 
-    private (ScalarField3D Potential, SolveReport Report) Solve(Geometry3D geometry, bool? galerkin, string what)
+    private (ScalarField3D Potential, SolveReport Report) Solve(
+        Geometry3D geometry, bool? galerkin, string what, bool rebuiltFirst = false)
     {
+        PoissonSolver3D.RebuiltFirstForTest.Value = rebuiltFirst;
+
         var mask = GeometryBuilder3D.BuildMask(geometry, GeometryBuilder3D.BuildGrid(geometry));
         var solved = PoissonSolver3D.Solve(
             mask, geometry.Tolerance, 200, GeometryBuilder3D.Coarsener(geometry), galerkin: galerkin);
@@ -90,7 +93,7 @@ public sealed class HierarchyFallbackTests(ITestOutputHelper output)
 
         var cheap = Solve(geometry, galerkin: false, "rebuilt from the geometry");
         var robust = Solve(geometry, galerkin: true, "formed from the fine operator");
-        var chosen = Solve(geometry, galerkin: null, "left to the solver");
+        var chosen = Solve(geometry, galerkin: null, "started on the cheap one", rebuiltFirst: true);
 
         // The defect the fallback is for, held so that it is known when the cheap hierarchy
         // is repaired: this assertion fails on that day and the fallback loses its example.
@@ -125,7 +128,7 @@ public sealed class HierarchyFallbackTests(ITestOutputHelper output)
         var geometry = bar with { Electrodes = [body] };
 
         var cheap = Solve(geometry, galerkin: false, "rebuilt from the geometry");
-        var chosen = Solve(geometry, galerkin: null, "left to the solver");
+        var chosen = Solve(geometry, galerkin: null, "started on the cheap one", rebuiltFirst: true);
 
         Assert.False(cheap.Report.Converged, "the hierarchy rebuilt from the geometry now converges here");
         Assert.Equal(200, cheap.Report.Cycles);
@@ -152,23 +155,88 @@ public sealed class HierarchyFallbackTests(ITestOutputHelper output)
         var geometry = new Geometry3D(-0.01, -0.01, -0.01, 0.01, 0.01, 0.01, 0.000625, [body], 1e-9);
 
         var cheap = Solve(geometry, galerkin: false, "rebuilt from the geometry");
-        var chosen = Solve(geometry, galerkin: null, "left to the solver");
+        var chosen = Solve(geometry, galerkin: null, "started on the cheap one", rebuiltFirst: true);
 
         Assert.True(cheap.Report.Converged);
         Assert.True(chosen.Report.Converged);
-        Assert.False(chosen.Report.Galerkin, "the solver no longer picks the cheap hierarchy for a cube in a grounded box");
+        Assert.False(chosen.Report.Galerkin);
         Assert.False(chosen.Report.SwitchedHierarchy);
         Assert.Equal(cheap.Report.Cycles, chosen.Report.Cycles);
         Assert.Equal(0.0, WorstDifference(cheap.Potential, chosen.Potential));
     }
 
-    /// <summary>Through the builder, which is how a run reaches the solver, the bar's field converges.</summary>
+    /// <summary>
+    /// Through the builder, which is how a run reaches the solver: metal in the box is solved on
+    /// the hierarchy formed from the operator from the start, and nothing has to be finished.
+    /// </summary>
     [Fact]
-    public void ARunsRouteToTheSolverFallsBackToo()
+    public void ARunStartsOnTheHierarchyThatHolds()
     {
         var (_, report) = GeometryBuilder3D.Build(Bar(20.3, 14.4));
 
         Assert.True(report.Converged, $"the bar stopped at {report.FinalResidual / report.InitialResidual:E2} after {report.Cycles} cycles");
-        Assert.True(report.SwitchedHierarchy);
+        Assert.True(report.Galerkin);
+        Assert.False(report.SwitchedHierarchy);
+        Assert.True(report.Cycles <= 12, $"it took {report.Cycles} cycles");
+    }
+
+    /// <summary>
+    /// A solve's cycles do not depend on the mesh, which is what lets its time be told from a
+    /// coarser one's.
+    /// </summary>
+    /// <remarks>
+    /// The block and ball in a box took 43 cycles at one cell and 61 at half of it on the levels
+    /// rebuilt from the geometry, which had a bottom small enough to be chosen; a segmented
+    /// quadrupole 14 and 72, and a sweep of it took half as long again as its estimate.
+    /// </remarks>
+    [Fact]
+    public void TheCyclesOfASolveDoNotDependOnTheMesh()
+    {
+        var block = new CompiledElectrode3D
+        {
+            Name = "block", Shape = Electrode3DShape.Box,
+            MinX = 0.0035, MaxX = 0.0065, MinY = 0.0026, MaxY = 0.0036, MinZ = -0.0009, MaxZ = 0.0009,
+            Potential = Applied,
+        };
+
+        var cycles = new List<int>();
+
+        foreach (var cell in new[] { 0.0002, 0.0001 })
+        {
+            var geometry = new Geometry3D(0.0, -0.002, -0.002, 0.01, 0.005, 0.002, cell, [block], 1e-7);
+            var cheap = Solve(geometry, galerkin: false, "rebuilt from the geometry").Report;
+            var (_, report) = GeometryBuilder3D.BuildField(geometry);
+
+            output.WriteLine($"cell {cell * 1e3} mm: a run takes {report.Cycles} cycles");
+            Assert.True(cheap.Cycles > 2 * report.Cycles || !cheap.Converged, "the cheap hierarchy is no worse here, so this shows nothing");
+            cycles.Add(report.Cycles);
+        }
+
+        Assert.All(cycles, count => Assert.InRange(count, 5, 14));
+        Assert.InRange(cycles[1] - cycles[0], -3, 3);
+    }
+
+    /// <summary>Metal too thin to hold a node still takes the hierarchy its memory was stated for.</summary>
+    [Fact]
+    public void MetalThatHoldsNoNodeIsStillMetal()
+    {
+        var foil = new CompiledElectrode3D
+        {
+            Name = "foil", Shape = Electrode3DShape.Box,
+            MinX = -0.004, MaxX = 0.004, MinY = -0.004, MaxY = 0.004, MinZ = 0.0002, MaxZ = 0.0004,
+            Potential = Applied,
+        };
+
+        var geometry = new Geometry3D(-0.01, -0.01, -0.01, 0.01, 0.01, 0.01, 0.000625, [foil], 1e-9);
+        var mask = GeometryBuilder3D.BuildMask(geometry, GeometryBuilder3D.BuildGrid(geometry));
+
+        Assert.Equal(0, mask.InteriorFixedCount);
+        Assert.True(mask.Cuts is { CutCount: > 0 });
+        Assert.True(GeometryBuilder3D.Memory(geometry).Galerkin);
+
+        var (_, report) = GeometryBuilder3D.BuildField(geometry);
+
+        Assert.True(report.Galerkin);
+        Assert.False(report.SwitchedHierarchy, "it began on the levels rebuilt from the geometry, which lose the foil");
     }
 }

@@ -1508,27 +1508,51 @@ wrong one. Deeper *rediscretized* coarsening was thirty times faster and gave 48
 relative on the four geometries — the tolerance both were driven to. A coarse hierarchy
 changes how the fine problem is solved, not what it is.
 
-### Neither hierarchy dominates, so the solver picks
+### Metal in the box takes it; an empty box does not need it
 
-| geometry | rediscretized | Galerkin | ratio |
-| --- | --- | --- | --- |
-| slabs, 129³ | 159.5 s | 13.4 s | **11.9×** |
-| four rods, 65³ | 5.2 s | 1.1 s | **4.6×** |
-| a 2 mm sphere, 65³ | 1.1 s | 1.7 s | **0.64×** — a loss |
+The choice used to be made on the size of the bottom level the cheap hierarchy could reach:
+above 20,000 nodes the Galerkin one was worth its assembly, 11.9x on the slabs and 4.6x on
+four rods, and below it a loss, 0.64x on a 2 mm sphere at 65³. **That rule asked how large the
+bottom is and not how many cycles it then takes**, and the second is not something the
+geometry says. With the bottom small enough for the cheap one to be picked, on the processors
+alone, seconds as `einzel solve` reports them:
 
-The sphere is where the cheap hierarchy already reached a small bottom (4,913 nodes), and
-there the twenty-seven point stencil and the `R A P` assembly are pure overhead. What
-separates the cases is **the size of the bottom level the cheap hierarchy can reach**, so
-that is what the choice is made on — and it needs no solve to evaluate. The threshold is
-20,000 nodes, which is measured rather than derived: above it the bottom is relaxed by up
-to four hundred sweeps over a grid that does not shrink when the mesh is refined.
+| geometry, nodes | rebuilt from the geometry | Galerkin |
+| --- | --- | --- |
+| segmented quadrupole, 0.55 M | 14 cycles | 6 |
+| the same, 4.3 M at one cell size | 72 cycles, 7.2 s | 7, 3.0 s |
+| the same mesh, another cell size | 28 cycles | 7 |
+| a block in a box, 0.55 M | 51 cycles, 1.5 s | 9, 0.5 s |
+| the same, 4.3 M | 67 cycles, 7.4 s | 11, 2.9 s |
+| a block and a ball, 4.3 M | 61 cycles, 6.7 s | 10, 2.7 s |
+
+It was found as an estimate that ran low: a solve's time is told from a coarser one's, which
+holds only if the cycles do not depend on the mesh, and a sweep of the quadrupole at 4.3 M
+nodes was billed 7 s and took 22. It is billed 16 now and takes 7.
+
+**So wherever there is metal inside the box the levels are formed from the operator.** No solve
+measured took more than 14 cycles on them. What is against it is memory, 73 bytes a node
+against 49, and it was 129.5 until the first level was formed from a few planes of the fine
+operator at a time (below). A box with nothing in it coarsens to the same problem exactly, and
+keeps the levels rebuilt from the geometry: that is every self-field solve in open space.
+
+### A few planes of the fine operator at a time
+
+A column of the first coarse level is a function of the fine rows within two nodes of it, and
+the fine operator was wanted for nothing else - yet all of it was stored, 64 bytes a node, the
+largest thing a volume solve held. It is worked out eleven planes at a time now, four coarse
+planes to a part, each part keeping the three planes it shares with the one before. The level
+is the same to the bit (`AFewPlanesAtATimeFormTheSameLevel`) and takes as long. With the
+cycle's residual written into the solve's own residual field, the peak on the Astral went from
+146 to 86 MiB and on `linear-ion-trap-3d` from 170 to 112.
 
 `SolveReport.Galerkin` says which ran, so the choice is never invisible.
 
-**And where the pick fails, the other finishes the solve.** The choice is made from the
-geometry before anything is solved, and it can be wrong. A square bar running through a
+**And where the cheap one fails, the other finishes the solve.** That was common enough to
+matter while it was picked for boxes with metal in them, and is kept for the boxes that still
+take it. A square bar running through a
 slab whose two large faces are mirrors - a cross-section's square written as a volume -
-has a thick body and a small bottom, so it is given the hierarchy rebuilt from the
+has a thick body and a small bottom, so it was given the hierarchy rebuilt from the
 geometry, and on that the residual stops falling after one cycle: the solve gave up at 45
 percent of its first residual after four cycles and reported that it had not converged, at
 8, 16 and 32 cells of slab alike, where the hierarchy formed from the fine operator takes

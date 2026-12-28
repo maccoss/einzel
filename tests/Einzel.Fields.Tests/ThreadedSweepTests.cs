@@ -43,7 +43,7 @@ public sealed class ThreadedSweepTests(ITestOutputHelper output)
         foreach (var degree in new[] { 2, 3, 4, 16 })
         {
             rows.Add("plates", null, degree);
-            rows.Add("sphere", null, degree);
+            rows.Add("sphere", false, degree);
             rows.Add("mirrored", true, degree);
             rows.Add("mirrored", false, degree);
         }
@@ -72,7 +72,7 @@ public sealed class ThreadedSweepTests(ITestOutputHelper output)
 
         // Which hierarchy each geometry is here to exercise, so that neither goes untested
         // because the solver's choice moved.
-        Assert.Equal(name != "sphere" && galerkin != false, said.Galerkin);
+        Assert.Equal(galerkin != false, said.Galerkin);
         Assert.True(said.Converged, "the solve did not converge, so it is not the solve a run makes");
         Assert.True(said.Levels >= 1, "no coarse level, so no transfer was exercised");
 
@@ -441,6 +441,47 @@ public sealed class ThreadedSweepTests(ITestOutputHelper output)
         {
             Assert.True(MemoryMarshal.AsBytes(one.Coefficients).SequenceEqual(MemoryMarshal.AsBytes(other.Coefficients)));
         }
+    }
+
+    /// <summary>
+    /// The first level formed from a few planes of the fine operator at a time is the one formed
+    /// from all of it, to the bit, however many planes there are.
+    /// </summary>
+    /// <param name="planes">Cells along z: fewer than are held at once, and enough for several parts.</param>
+    /// <param name="degree">How many threads.</param>
+    [Theory]
+    [InlineData(4, 1)]
+    [InlineData(8, 4)]
+    [InlineData(16, 4)]
+    [InlineData(64, 1)]
+    [InlineData(64, 4)]
+    public void AFewPlanesAtATimeFormTheSameLevel(int planes, int degree)
+    {
+        const double cell = 0.0005;
+
+        var ball = new CompiledElectrode3D
+        {
+            Name = "ball", Shape = Electrode3DShape.Sphere,
+            CenterX = 0.0041, CenterY = 0.0037, CenterZ = 0.4 * planes * cell, Radius = Math.Min(0.0021, 0.3 * planes * cell),
+            Potential = 100.0,
+        };
+
+        var geometry = new Geometry3D(0.0, 0.0, 0.0, 0.008, 0.008, planes * cell, cell, [ball], 1e-8)
+        {
+            Faces = [.. Enumerable.Repeat(EdgeCondition.Dirichlet, 5), EdgeCondition.Neumann],
+        };
+
+        var grid = GeometryBuilder3D.BuildGrid(geometry);
+        var mask = GeometryBuilder3D.BuildMask(geometry, grid);
+
+        Assert.Equal(planes + 1, grid.CountZ);
+        Assert.True(mask.Cuts is { CutCount: > 0 });
+
+        var whole = GalerkinOperator3D.Form(OperatorStencil3D.Assemble(mask, null), mask, grid.Coarsen());
+        var parts = Forced(new SweepThreads.Forced(degree, 0), () => GalerkinOperator3D.Form(mask, grid.Coarsen()));
+
+        Assert.True(whole.Coefficients.ContainsAnyExcept(0.0));
+        Assert.True(MemoryMarshal.AsBytes(whole.Coefficients).SequenceEqual(MemoryMarshal.AsBytes(parts.Coefficients)));
     }
 
     /// <summary>

@@ -181,7 +181,7 @@ public static class PoissonSolver3D
         // Built once, not per cycle: the operator does not change while the solve runs,
         // and forming it is the expensive part of using it.
         var hierarchy = (galerkin ?? WorthGalerkin(mask))
-            ? FormHierarchy(mask, potential)
+            ? FormHierarchy(mask)
             : null;
 
         var switched = false;
@@ -197,7 +197,7 @@ public static class PoissonSolver3D
                 }
                 else
                 {
-                    GalerkinCycle(potential, rightHandSide, mask, hierarchy, work, card);
+                    GalerkinCycle(potential, rightHandSide, mask, hierarchy, work, residual, card);
                 }
 
                 cycles++;
@@ -236,7 +236,7 @@ public static class PoissonSolver3D
                 break;
             }
 
-            hierarchy = FormHierarchy(mask, potential);
+            hierarchy = FormHierarchy(mask);
 
             switched = true;
             stalled = 0;
@@ -435,45 +435,37 @@ public static class PoissonSolver3D
     private const double ResolvedBy = 1.0;
 
     /// <summary>
-    /// Whether rediscretizing the coarse levels would leave the bottom of the V too big.
+    /// Whether to form the coarse levels from the fine operator rather than from the geometry.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>Neither hierarchy dominates, so the solver works out which it is looking at
-    /// rather than being told.</b> The rediscretized one is cheap to build and stops
-    /// coarsening once a coarse cell would exceed the smallest electrode - a physical
-    /// size that does not move when the mesh is refined, so on a thin electrode it can
-    /// stop immediately and leave the whole fine grid as the bottom level. The Galerkin
-    /// one always reaches a few dozen nodes, and pays an assembly proportional to the
-    /// fine grid for it.
+    /// <b>Wherever there is metal inside the box.</b> A coarse level rebuilt from the geometry
+    /// solves for slightly different conductors, and how much that costs is not something the
+    /// geometry says beforehand: at 4.3 million nodes the segmented quadrupole took 72 cycles
+    /// where the levels formed from the fine operator take 7, a block in a box 67 against 11,
+    /// a ball beside it 61 against 10 - and at another cell size 14, or 28. No solve on the
+    /// levels formed from the operator took more than 14.
     /// </para>
     /// <para>
-    /// Measured both ways on the same geometries, wall clock:
+    /// <b>It used to be asked only where the other could not reach a small bottom level</b>, a
+    /// rule measured when forming the operator held the whole fine stencil, on one thread: a
+    /// sphere at 65 nodes a side lost by it, 1.7 s against 1.1. It now holds a few planes of it,
+    /// and what is left against it is memory, 73 bytes a node against 49.
     /// </para>
-    /// <list type="table">
-    /// <item><description>
-    /// two 1 mm slabs, 129 cubed: 45 cycles and 160 s rediscretized against 13 cycles
-    /// and 13 s - <b>12x</b>, and the bottom level goes from 274,625 nodes to 27
-    /// </description></item>
-    /// <item><description>
-    /// four rods, 65 cubed: 31 cycles and 5.2 s against 8 and 1.1 s - <b>4.6x</b>
-    /// </description></item>
-    /// <item><description>
-    /// a 2 mm sphere, 65 cubed: 13 cycles and 1.1 s against 14 and 1.7 s -
-    /// <b>0.64x</b>, a loss
-    /// </description></item>
-    /// </list>
     /// <para>
-    /// The sphere is the case where the rediscretized hierarchy already worked, and
-    /// there the twenty-seven point stencil and the assembly are pure overhead. What
-    /// separates it from the others is the size of the bottom level it reaches - 4,913
-    /// nodes against 35,937 and 274,625 - so that is what this asks about. The threshold
-    /// is where the bottom relaxation stops being cheap, and it is a measured boundary
-    /// rather than a derived one.
+    /// A box with nothing in it coarsens to the same problem exactly, and there the levels
+    /// rebuilt from the geometry are the cheaper and as quick.
     /// </para>
     /// </remarks>
     private static bool WorthGalerkin(DirichletMask3D mask) =>
-        UsesGalerkin(mask.Grid, mask.SmallestFeature, mask.InteriorFixedCount > 0);
+        !RebuiltFirstForTest.Value
+        && UsesGalerkin(mask.Grid, mask.SmallestFeature, mask.InteriorFixedCount > 0 || mask.Cuts is { CutCount: > 0 });
+
+    /// <summary>
+    /// For tests alone: starts a solve left to choose on the levels rebuilt from the geometry, so
+    /// that what happens where those fail can be seen on a geometry they are known to fail on.
+    /// </summary>
+    internal static readonly AsyncLocal<bool> RebuiltFirstForTest = new();
 
     /// <summary>
     /// Whether a solve over this grid will build its coarse levels by Galerkin, decided
@@ -486,9 +478,9 @@ public static class PoissonSolver3D
     /// same quantity, the electrodes' characteristic sizes.
     /// </param>
     /// <param name="interiorElectrodes">
-    /// Whether any electrode fixes a node away from the domain faces. A caller that has
-    /// not rasterized cannot know this exactly and should pass <see langword="true"/>
-    /// whenever the geometry has electrodes, which errs toward the Galerkin hierarchy.
+    /// Whether any electrode fixes a node away from the domain faces or cuts an arm. A caller
+    /// that has not rasterized passes <see langword="true"/> whenever the geometry has
+    /// electrodes, which is wrong only where every one of them misses the mesh altogether.
     /// </param>
     /// <returns><see langword="true"/> when the solve will take the Galerkin hierarchy.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="grid"/> is null.</exception>
@@ -496,8 +488,8 @@ public static class PoissonSolver3D
     /// <para>
     /// <b>Public because what a solve costs depends on it, and the cost has to be known
     /// before the solve.</b> The two hierarchies hold different amounts at their peak - the
-    /// Galerkin one assembles the fine operator as a stored stencil and forms the first
-    /// coarse level from it, the rediscretized one does neither - so <c>einzel estimate</c>
+    /// Galerkin one stores twenty-seven coefficients a node of every coarse level, the
+    /// rediscretized one none - so <c>einzel estimate</c>
     /// cannot say what memory a volume solve needs without knowing which it will take.
     /// Answering that with a second copy of this rule would be a second decision, and the
     /// two would part company the first time either was tuned.
@@ -510,6 +502,11 @@ public static class PoissonSolver3D
     public static bool UsesGalerkin(Grid3D grid, double smallestFeature, bool interiorElectrodes)
     {
         ArgumentNullException.ThrowIfNull(grid);
+
+        if (!grid.CanCoarsen || interiorElectrodes)
+        {
+            return grid.CanCoarsen;
+        }
 
         var levels = RediscretizedLevels(grid, smallestFeature, interiorElectrodes);
 
@@ -574,6 +571,7 @@ public static class PoissonSolver3D
         DirichletMask3D mask,
         GalerkinHierarchy3D hierarchy,
         CycleWork work,
+        ScalarField3D residual,
         CardSolve? card)
     {
         for (var sweep = 0; sweep < PreSmooth; sweep++)
@@ -585,8 +583,8 @@ public static class PoissonSolver3D
 
         if (card is null)
         {
-            var residual = new ScalarField3D(mask.Grid);
-
+            // Into the solve's own residual field, which nothing reads until it is worked out
+            // again after the cycle: one of the cycle's own was eight bytes a node more.
             Residual(potential, rightHandSide, mask, residual);
 
             ScalarField3D correction;
@@ -618,30 +616,28 @@ public static class PoissonSolver3D
 
     /// <summary>The coarse levels formed from the fine operator, timed as a phase.</summary>
     /// <param name="mask">The fine geometry.</param>
-    /// <param name="potential">A field on the finest grid.</param>
     /// <returns>The hierarchy, or null where the grid cannot coarsen at all.</returns>
-    private static GalerkinHierarchy3D? FormHierarchy(DirichletMask3D mask, ScalarField3D potential)
+    private static GalerkinHierarchy3D? FormHierarchy(DirichletMask3D mask)
     {
         using var timed = PhaseClock.Time("coarse-operators");
 
         return mask.Grid.CanCoarsen
             ? GalerkinHierarchy3D.Build(
-                FirstCoarseLevel(mask, potential),
+                FirstCoarseLevel(mask),
                 0.5 * mask.Grid.SpacingX * mask.Grid.SpacingX)
             : null;
     }
 
-    /// <summary>The first coarse level, formed from a fine stencil nothing else holds.</summary>
+    /// <summary>The first coarse level, formed from a few planes of the fine stencil at a time.</summary>
     /// <param name="mask">The fine geometry.</param>
-    /// <param name="potential">A field on the finest grid.</param>
     /// <returns>The level.</returns>
     /// <remarks>
-    /// A frame of its own, so that the stencil, 64 bytes a node, is dead before the deeper
+    /// A frame of its own, so that those planes are dead before the deeper
     /// levels are formed, whichever tier the code has reached.
     /// </remarks>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static GalerkinOperator3D FirstCoarseLevel(DirichletMask3D mask, ScalarField3D potential) =>
-        GalerkinOperator3D.Form(OperatorStencil3D.Assemble(mask, potential), mask, mask.Grid.Coarsen());
+    private static GalerkinOperator3D FirstCoarseLevel(DirichletMask3D mask) =>
+        GalerkinOperator3D.Form(mask, mask.Grid.Coarsen());
 
     private static void Cycle(
         ScalarField3D potential,

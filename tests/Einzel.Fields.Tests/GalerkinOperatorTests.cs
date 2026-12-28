@@ -251,26 +251,26 @@ public sealed class GalerkinOperatorTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The solver picks the hierarchy from the geometry, and picks the faster one.
+    /// The solver forms its levels from the fine operator wherever there is metal in the box, and
+    /// rebuilds them from the geometry only where there is none.
     /// </summary>
     /// <remarks>
-    /// Neither dominates: measured wall clock, Galerkin is 12x on the slabs, 4.6x on
-    /// four rods and <b>0.64x on a sphere</b> - a loss, because there the rediscretized
-    /// hierarchy already reached a small bottom and the twenty-seven point stencil is
-    /// pure overhead. What separates the cases is the size of the bottom level the
-    /// cheap hierarchy can reach, so that is what the choice is made on.
+    /// The sphere was given the other hierarchy while the choice was made on the size of the bottom
+    /// level that one can reach, which says nothing of how many cycles it then takes.
     /// </remarks>
     [Fact]
-    public void AThinSlabChoosesGalerkinAndAFatSphereDoesNot()
+    public void MetalChoosesTheOperatorsLevelsAndAnEmptyBoxDoesNot()
     {
-        var slab = Chosen(Plates(0.0005));
-        var ball = Chosen(Sphere(0.00125));
+        Assert.True(Chosen(Plates(0.0005)), "slabs");
+        Assert.True(Chosen(Sphere(0.00125)), "a sphere");
 
-        output.WriteLine($"slabs  -> {(slab ? "galerkin" : "rediscretized")}");
-        output.WriteLine($"sphere -> {(ball ? "galerkin" : "rediscretized")}");
+        var grid = Grid3D.OverBox(0.0, 0.0, 0.0, 0.01, 0.01, 0.01, 0.00125);
 
-        Assert.True(slab, "a thin slab leaves the whole fine grid as the bottom level");
-        Assert.False(ball, "a fat sphere already coarsens to a small bottom");
+        Assert.False(PoissonSolver3D.UsesGalerkin(grid, double.PositiveInfinity, interiorElectrodes: false));
+        Assert.True(PoissonSolver3D.UsesGalerkin(grid, 0.001, interiorElectrodes: true));
+
+        // Two intervals an axis: nothing to coarsen to, so no levels of either kind.
+        Assert.False(PoissonSolver3D.UsesGalerkin(Grid3D.OverBox(0.0, 0.0, 0.0, 0.01, 0.01, 0.01, 0.005), 0.001, interiorElectrodes: true));
     }
 
     private static bool Chosen(Geometry3D geometry)
