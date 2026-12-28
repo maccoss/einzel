@@ -804,6 +804,7 @@ public static partial class StudyCommand
                         Draws = sofar.Count,
                     }));
                 },
+            study.StartFromSolved,
             stopping);
 
         var outcome = planned with
@@ -1199,12 +1200,22 @@ public static partial class StudyCommand
     /// cores can ask for more memory than there is. Null leaves it at one a processor, which is
     /// what a study that does not say means.
     /// </remarks>
-    private static int? AtOnce(string model, int points)
+    private static int? AtOnce(string model, int points, int? learned = null)
     {
         var estimate = EstimateCommand.Execute(model, calibrate: false);
         var each = (estimate.DeclaredMemoryMiB ?? estimate.MemoryMiB) * 1024.0 * 1024.0;
         var room = 0.6 * GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
         var wanted = ParameterScan.InFlight(points, null);
+
+        // What a sweep that starts from solved fields holds besides, for every point and for each.
+        if (learned is { } channels)
+        {
+            var compiled = ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(model)), overrides: null, Path.GetDirectoryName(model)).Model;
+            var starts = compiled is null ? default : EstimateCommand.StartsMiB(compiled, channels, wanted);
+
+            each += starts.Each * 1024.0 * 1024.0;
+            room -= starts.Held * 1024.0 * 1024.0;
+        }
 
         return each * wanted > room ? Math.Max(1, (int)(room / each)) : null;
     }
@@ -1231,7 +1242,7 @@ public static partial class StudyCommand
         // What asking again changes: the range, how it is gone through, and what is aimed at.
         static StudyDocument ButTheRange(StudyDocument s) => s with
         {
-            Scan = null, Channels = null, Draws = 0,
+            Scan = null, Channels = null, Draws = 0, StartFromSolved = false,
 
             // How finely an edge is looked for is not asked for, so another number there is somebody's.
             Boundary = s.Boundary is { } edge ? new BoundaryDocument { Resolution = edge.Resolution, MaximumEvaluations = edge.MaximumEvaluations } : null, Seed = s.Channels is null ? s.Seed : 0,
@@ -1299,6 +1310,7 @@ public static partial class StudyCommand
                     channels = channels.Select(c => new { parameter = c.Parameter, halfWidth = c.HalfWidth, unit = c.Unit, distribution = c.Distribution }),
                     draws = study.Draws,
                     oneAtATime = study.OneAtATime,
+                    startFromSolved = study.StartFromSolved,
                     seed = study.Seed,
                 },
                 CommandJson.Options) + "\n";

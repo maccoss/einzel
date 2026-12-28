@@ -34,13 +34,15 @@ public sealed record ParameterTolerance(string Parameter, double HalfWidth);
 /// <param name="Seed">What the draws are made from: the same seed is the same instruments.</param>
 /// <param name="Normal">Whether a tolerance is one standard deviation and not a limit.</param>
 /// <param name="Ions">How many ions a figure of a cloud flies, or null for the usual number.</param>
+/// <param name="StartFromSolved">Whether each field's solve starts from the fields already solved and not from nothing.</param>
 public sealed record SweepRequest(
     IReadOnlyList<ParameterTolerance> Tolerances,
     string FigureOfMerit,
     int Draws = SweepRequest.UsualDraws,
     int Seed = 1,
     bool Normal = false,
-    int? Ions = null)
+    int? Ions = null,
+    bool StartFromSolved = false)
 {
     /// <summary>How many instruments are built unless another number is asked for.</summary>
     public const int UsualDraws = 200;
@@ -209,8 +211,9 @@ public static partial class StudyCommand
             Channels = channels,
             Draws = request.Draws,
             Seed = request.Seed,
+            StartFromSolved = request.StartFromSolved,
             Model = Path.GetRelativePath(project.Studies, known.Model).Replace('\\', '/'),
-            MaxParallelism = AtOnce(known.Model, request.Draws),
+            MaxParallelism = AtOnce(known.Model, request.Draws, request.StartFromSolved ? channels.Count : null),
         };
 
         var bound = StudyBinding.Channels(study);

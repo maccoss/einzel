@@ -1269,9 +1269,13 @@ public static class GeometryBuilder
 
         SolveReuse.AboutToSolve();
 
-        var solved = PoissonSolver2D.Solve(mask, tolerance, maximumCycles: 400, coarsen: coarsener());
+        var place = SolveStarts.Next(mask.Grid);
+        var start = place?.Start();
+        var (potential, report) = PoissonSolver2D.Solve(mask, tolerance, maximumCycles: 400, coarsen: coarsener(), nearby: start);
 
-        return (solved.Potential, solved.Report, reuse?.Remember(mask, tolerance, solved.Potential, solved.Report));
+        report = place?.Done(potential.Values, report, started: start is not null) ?? report;
+
+        return (potential, report, reuse?.Remember(mask, tolerance, potential, report));
     }
 
     /// <summary>

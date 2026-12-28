@@ -3,7 +3,10 @@ namespace Einzel.Fields.Solved;
 /// <summary>What a solve achieved.</summary>
 /// <param name="Converged">Whether the residual reached the requested tolerance.</param>
 /// <param name="Cycles">V-cycles performed.</param>
-/// <param name="InitialResidual">Residual norm before the first cycle.</param>
+/// <param name="InitialResidual">
+/// Residual norm before the first cycle, or for a solve that started from another field, the one a
+/// solve from nothing has: what the tolerance is relative to.
+/// </param>
 /// <param name="FinalResidual">Residual norm after the last cycle.</param>
 /// <param name="ConvergenceFactor">
 /// Residual reduction per cycle, averaged geometrically. A healthy geometric
@@ -240,6 +243,11 @@ public static class PoissonSolver2D
     /// fine mask down and loses sub-cell boundaries as it goes: rebuilding keeps
     /// an electrode present, with its true surface position, at every level.
     /// </param>
+    /// <param name="nearby">
+    /// A potential at every node to start from, carried to the residual a solve from nothing
+    /// would have to reach and not to one relative to its own, which is small where the start is
+    /// good; or null. Not with <paramref name="initialGuess"/>.
+    /// </param>
     /// <returns>The solved potential and a report on how it was reached.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="mask"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance or cycle ceiling is not positive.</exception>
@@ -249,7 +257,8 @@ public static class PoissonSolver2D
         int maximumCycles = 200,
         ScalarField2D? initialGuess = null,
         Func<Grid2D, DirichletMask>? coarsen = null,
-        ScalarField2D? source = null)
+        ScalarField2D? source = null,
+        double[]? nearby = null)
     {
         ArgumentNullException.ThrowIfNull(mask);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tolerance);
@@ -299,11 +308,20 @@ public static class PoissonSolver2D
             });
         }
 
-        var current = initial;
+        var starting = initial;
+
+        if (nearby is not null)
+        {
+            nearby.CopyTo(potential.Values);
+            mask.ApplyTo(potential);
+            starting = Residual(potential, rightHandSide, mask, residual);
+        }
+
+        var current = starting;
         var cycles = 0;
         var work = new CycleWork();
 
-        for (; cycles < maximumCycles; cycles++)
+        for (; cycles < maximumCycles && (cycles > 0 || nearby is null || current > tolerance * initial); cycles++)
         {
             VCycle(potential, rightHandSide, mask, coarsen, work, 0);
             current = Residual(potential, rightHandSide, mask, residual);
@@ -315,8 +333,8 @@ public static class PoissonSolver2D
             }
         }
 
-        var factor = cycles > 0 && initial > 0.0
-            ? Math.Pow(current / initial, 1.0 / cycles)
+        var factor = cycles > 0 && starting > 0.0
+            ? Math.Pow(current / starting, 1.0 / cycles)
             : 0.0;
 
         return (

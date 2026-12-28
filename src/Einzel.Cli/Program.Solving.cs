@@ -182,9 +182,11 @@ public static partial class Program
                 invariant, $"{study.Kind,-13} {study.Evaluations} evaluations{bound}"));
 
             // Beside the count, because the time multiplies by that and the memory by this.
+            var held = study.MemoryMiBHeld > 0.0 ? $", and {EstimateCommand.MemorySize(study.MemoryMiBHeld)} of fields to start from" : string.Empty;
+
             Console.Out.WriteLine(string.Create(
                 invariant,
-                $"in flight     {study.InFlight} at once, {EstimateCommand.MemorySize(study.MemoryMiBPerEvaluation)} each"));
+                $"in flight     {study.InFlight} at once, {EstimateCommand.MemorySize(study.MemoryMiBPerEvaluation)} each{held}"));
         }
 
         Console.Out.WriteLine(string.Create(

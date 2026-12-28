@@ -332,3 +332,15 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   `VerbFlagsTests` reads the flags a handler takes out of its source, and could not follow a call with several type arguments, so the shared study runner hid `--project` and `--dry-run` from it. It follows them now.
 
   **The changelog had reached 1.1 MB**, and `CLAUDE.md` loads it into every session. Everything before the entry on the four studies is in `docs/changelog-archive.md`, which nothing loads, and a test holds this file under 100 KB.
+
+- **A tolerance sweep can start each solve from the ones it has done**, `sweep --start-from-solved`: 1.2 to 1.6 times as fast on the volume models, with no figure moved by more than 4 parts in 10^8.
+
+  **This is what became of the sensitivity fields.** FLD-1 would add up a perturbed field and not solve it, and FLD-2 refuse the sum past one part in a million. Tried on seven shipped instruments, the sum is out by 2e-5 to 0.2 beside a surface
+  moved 10 to 100 microns, because a node the surface sweeps past answers with a kink. Every size tolerance would have been refused. As a start it needs no check: `SolveStarts` hands the solver a potential, and the solver works out for itself what a solve from
+  nothing would have to reach, so a start of a million volts everywhere ends at the same field and only takes longer.
+
+  **What it learns is free**: the sweep flies each parameter at both ends of its tolerance anyway, and does so first now. Learned all together before the first draw, so how many run at once changes no bit. A solve that did not converge, or on another mesh, is not started from.
+
+  **Off unless asked for**: a draw is not the bits a run of that instrument gives, and flat models gain nothing. `linear-ion-trap` and `ion-funnel` took 0.3 to 0.4 s longer of 2 to 3.
+
+  Comparing the two ways found that the same sweep asked for again with the flag was refused, as a study somebody else had written: which way it is solved is one of the things asking again changes.

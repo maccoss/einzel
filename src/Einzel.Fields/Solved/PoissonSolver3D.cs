@@ -56,6 +56,11 @@ public static class PoissonSolver3D
     /// Whether to build the coarse levels from the fine operator rather than from the
     /// geometry, or null to decide from the geometry - which is the usual case.
     /// </param>
+    /// <param name="nearby">
+    /// A potential at every node to start from, carried to the residual a solve from nothing
+    /// would have to reach and not to one relative to its own, which is small where the start is
+    /// good; or null. Not with <paramref name="initialGuess"/>.
+    /// </param>
     /// <returns>The potential, and how the solve went.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="mask"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance or the cycle ceiling is not positive.</exception>
@@ -66,7 +71,8 @@ public static class PoissonSolver3D
         Func<Grid3D, DirichletMask3D>? coarsen = null,
         ScalarField3D? initialGuess = null,
         ScalarField3D? source = null,
-        bool? galerkin = null)
+        bool? galerkin = null,
+        double[]? nearby = null)
     {
         ArgumentNullException.ThrowIfNull(mask);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tolerance);
@@ -114,11 +120,20 @@ public static class PoissonSolver3D
             });
         }
 
+        var starting = initial;
+
+        if (nearby is not null)
+        {
+            nearby.CopyTo(potential.Values);
+            mask.ApplyTo(potential);
+            starting = Residual(potential, rightHandSide, mask, residual);
+        }
+
         using (var card = CardSolve.Begin(mask, potential, source))
         {
             try
             {
-                var solved = Iterate(potential, rightHandSide, source, mask, residual, initial, tolerance, maximumCycles, coarsen, galerkin, card);
+                var solved = Iterate(potential, rightHandSide, source, mask, residual, initial, starting, tolerance, maximumCycles, coarsen, galerkin, card);
 
                 if (card is not null)
                 {
@@ -134,7 +149,7 @@ public static class PoissonSolver3D
         }
 
         // The card failed part of the way through. The potential is still the one it was sent.
-        return Iterate(potential, rightHandSide, source, mask, residual, initial, tolerance, maximumCycles, coarsen, galerkin, card: null);
+        return Iterate(potential, rightHandSide, source, mask, residual, initial, starting, tolerance, maximumCycles, coarsen, galerkin, card: null);
     }
 
     /// <summary>Cycles until the residual meets its tolerance or stops falling.</summary>
@@ -151,13 +166,14 @@ public static class PoissonSolver3D
         DirichletMask3D mask,
         ScalarField3D residual,
         double initial,
+        double starting,
         double tolerance,
         int maximumCycles,
         Func<Grid3D, DirichletMask3D>? coarsen,
         bool? galerkin,
         CardSolve? card)
     {
-        var current = initial;
+        var current = starting;
         var cycles = 0;
         var stalled = 0;
         var work = new CycleWork();
@@ -235,7 +251,7 @@ public static class PoissonSolver3D
             residual.Values.CopyTo(potential.Values);
         }
 
-        var factor = cycles > 0 ? Math.Pow(current / initial, 1.0 / cycles) : 0.0;
+        var factor = cycles > 0 ? Math.Pow(current / starting, 1.0 / cycles) : 0.0;
 
         return (
             potential,

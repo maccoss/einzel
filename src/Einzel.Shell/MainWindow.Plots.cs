@@ -154,6 +154,7 @@ public sealed partial class MainWindow
             Box("ScanThreshold").Text = scan.Threshold;
             Box("ScanDraws").Text = scan.Draws;
             this.FindControl<CheckBox>("ScanNormal")!.IsChecked = scan.Normal;
+            this.FindControl<CheckBox>("ScanFromSolved")!.IsChecked = scan.StartFromSolved;
             Combo("ScanKind").SelectedIndex = (int)scan.Kind;
 
             this.FindControl<ItemsControl>("ScanAlso")!.ItemsSource = scan.Also;
@@ -321,6 +322,7 @@ public sealed partial class MainWindow
         _scan.Threshold = Box("ScanThreshold").Text ?? string.Empty;
         _scan.Draws = Box("ScanDraws").Text ?? string.Empty;
         _scan.Normal = this.FindControl<CheckBox>("ScanNormal")!.IsChecked == true;
+        _scan.StartFromSolved = this.FindControl<CheckBox>("ScanFromSolved")!.IsChecked == true;
 
         // After the goal, which another figure changes.
         _scan.Figure = Combo("ScanFigure").SelectedItem as FigureOfMeritInfo ?? _scan.Figure;

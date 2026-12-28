@@ -226,6 +226,37 @@ public sealed class DescribedStudiesTests : IDisposable
         Assert.Equal(ErrorCodes.IoRefused, Assert.Throws<EinzelException>(() => StudyCommand.Sweep(model, request, layout, dryRun: true)).Error.Code);
     }
 
+    /// <summary>Asked again to start from what it has solved, a sweep is the same question and the file says which way it went.</summary>
+    [Fact]
+    public void TheSameSweepCanBeAskedToStartFromWhatItHasSolved()
+    {
+        var model = Path.Combine(_root, "models", "lens.json");
+        Assert.Equal(0, Program.Main(["new", model, "--from-template", "einzel-lens"]));
+        string[] asked = ["sweep", model, "--tolerance", "centerPotential=5", "--figure", "axisCrossing", "--draws", "4", "--project", _root, "--json"];
+        var study = Study("lens-tolerances-axisCrossing.json");
+
+        double[] Figures(string[] arguments)
+        {
+            Assert.Equal(0, Program.Main(arguments));
+            var stored = Stored<SweepOutcome>(Result("lens-tolerances-axisCrossing.sweep.json"));
+            var started = stored.Warnings.Any(w => w.Code == "field.started-from-solved");
+            Assert.Equal(arguments.Contains("--start-from-solved"), started);
+            Assert.Contains($"\"startFromSolved\": {(started ? "true" : "false")}", File.ReadAllText(study), StringComparison.Ordinal);
+
+            return [.. stored.Drawn.Select(d => d.FigureOfMerit!.Value)];
+        }
+
+        var plain = Figures(asked);
+        var quick = Figures([.. asked, "--start-from-solved"]);
+
+        Assert.All(plain.Zip(quick), p => Assert.Equal(p.First, p.Second, Math.Abs(p.First) * 1e-6));
+        Assert.Equal(plain, Figures(asked));
+
+        // The file it wrote says it, so running that is running the same.
+        Figures([.. asked, "--start-from-solved"]);
+        Assert.True(StudyCommand.Sweep(study, new ProjectLayout(_root)).Drawn.Select(d => d.FigureOfMerit!.Value).SequenceEqual(quick));
+    }
+
     /// <summary>What somebody set in a study this wrote is theirs, though the study is for the same question.</summary>
     [Fact]
     public void WhatWasSetByHandIsNotWrittenOver()

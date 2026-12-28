@@ -241,6 +241,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 
 ## Performance
 
+- **Tolerance sweeps of volume models can run 1.2 to 1.6 times as fast**: `einzel sweep ... --start-from-solved`, or **Solve each field starting from the others** in the window. Each field is as accurate, and the last digits of a result differ.
 - **Diffusion runs are 1.6 to 2.7 times as fast.** A run of the PNNL ion funnel went from 168 s to 62 s. Results are the same to the last digit.
 - **Most traps and volume models run in half to two thirds of the time and hold a third to a half of the memory.** `lcq-ion-trap` went from 21 s to 10 s,
   and `linear-ion-trap-3d` from 948 MB to 293 MB. A run solves its field once where it solved it up to three times, and several tests of one model share one solve.

@@ -2211,6 +2211,9 @@ The box at the top says what to do, and only that study's boxes are under it. On
 Each is a study and a result in the project, is journaled as the command that makes it again, fills in as it goes and hears
 **Stop**. The list of stored ones has all four.
 
+**Solve each field starting from the others**, under the tolerances, is faster for most volume models and moves the last digits
+([how](optimization.md#starting-each-solve-from-the-others)).
+
 **Tolerances are typed beside every parameter there is**, with what it is now; one left empty is held exactly. What was typed stays through an
 edit of the model. **+ vary another with it** adds a setting to a search, and **Use** puts all the best values in the
 model as one edit, so one **Undo** takes them all back.

@@ -1,6 +1,7 @@
 using Einzel.Core.Model;
 using Einzel.Core.Results;
 using Einzel.Core.Units;
+using Einzel.Fields.Solved;
 
 namespace Einzel.Sweeps;
 
@@ -132,6 +133,11 @@ public static class ToleranceStudy
     /// attribution, whose index is -1; or null.
     /// </param>
     /// <param name="stopping">Watched for a request to give up, between draws.</param>
+    /// <param name="startFromSolved">
+    /// Whether each draw's solves start from the fields the study has already solved - the nominal's, moved by
+    /// what the attribution learned of each channel (<see cref="SolveStarts"/>) - and not from nothing. Every
+    /// one is carried to the same residual, in fewer cycles. The attribution then runs before the draws.
+    /// </param>
     /// <returns>The draws, the attribution, and the distribution.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="stopping"/> was canceled.</exception>
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
@@ -156,6 +162,7 @@ public static class ToleranceStudy
         string? sourceDirectory = null,
         int? maxParallelism = null,
         Action<SweepDraw>? telling = null,
+        bool startFromSolved = false,
         CancellationToken stopping = default)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -189,7 +196,16 @@ public static class ToleranceStudy
             return draw;
         }
 
-        var nominal = evaluate(baseline)
+        var solved = startFromSolved ? new SolvedPotentials() : null;
+
+        double? Nominal()
+        {
+            using var keeping = solved is null ? null : SolveStarts.Keeping(solved);
+
+            return evaluate(baseline);
+        }
+
+        var nominal = Nominal()
             ?? throw new Core.Errors.EinzelException(new Core.Errors.EinzelError
             {
                 Code = Core.Errors.ErrorCodes.ConvergenceFailed,
@@ -230,19 +246,33 @@ public static class ToleranceStudy
             CancellationToken = stopping,
         };
 
+        var starts = solved is null ? null : new SolveStarts(solved);
+
+        List<ChannelSensitivity> Attribution() => oneAtATime
+            ? Attribute(document, channels, surface, evaluate, nominal, sourceDirectory, parallelism, Told, starts)
+            : [];
+
+        // First where the draws start from what it solves. All of it before any of them, so that
+        // where a draw starts does not depend on what else happened to have finished.
+        var early = starts is null ? null : Attribution();
+
         var drawn = new SweepDraw[draws];
 
         Parallel.For(
             0,
             draws,
             parallelism,
-            d => drawn[d] = Told(Evaluate(document, perturbations[d], evaluate, d, sourceDirectory)));
+            d =>
+            {
+                using var starting = starts?.Use(perturbations[d].ToDictionary(
+                    p => p.Key, p => p.Value.SiValue - surface[p.Key].SiValue, StringComparer.Ordinal));
+
+                drawn[d] = Told(Evaluate(document, perturbations[d], evaluate, d, sourceDirectory));
+            });
 
         var rows = new List<SweepDraw>(drawn);
 
-        var sensitivity = oneAtATime
-            ? Attribute(document, channels, surface, evaluate, nominal, sourceDirectory, parallelism, Told)
-            : [];
+        var sensitivity = early ?? Attribution();
 
         return new ToleranceStudyResult(rows, sensitivity, Distribution(rows, draws, figureDimension), nominal);
     }
@@ -255,7 +285,8 @@ public static class ToleranceStudy
         double nominal,
         string? sourceDirectory,
         ParallelOptions parallelism,
-        Func<SweepDraw, SweepDraw> told)
+        Func<SweepDraw, SweepDraw> told,
+        SolveStarts? starts)
     {
         // Two evaluations per channel, all independent, and each as expensive as a draw -
         // so attribution over a dozen channels is two dozen solves and runs at once like
@@ -273,14 +304,24 @@ public static class ToleranceStudy
                 var channel = channels[index];
                 var (low, high) = channel.Extremes(surface[channel.Parameter]);
 
-                double? At(Quantity value) => told(Evaluate(
-                    document,
-                    new Dictionary<string, Quantity>(StringComparer.Ordinal) { [channel.Parameter] = value },
-                    evaluate,
-                    -1,
-                    sourceDirectory)).FigureOfMerit;
+                double? At(Quantity value, SolvedPotentials? keep)
+                {
+                    // From the nominal's alone: what other channels have been learned by now is a matter of timing.
+                    using var starting = starts?.Use(offsets: null, keep);
 
-                measured[index] = (At(low), At(high));
+                    return told(Evaluate(
+                        document,
+                        new Dictionary<string, Quantity>(StringComparer.Ordinal) { [channel.Parameter] = value },
+                        evaluate,
+                        -1,
+                        sourceDirectory)).FigureOfMerit;
+                }
+
+                var (below, above) = starts is null ? (null, null) : (new SolvedPotentials(), new SolvedPotentials());
+
+                measured[index] = (At(low, below), At(high, above));
+
+                starts?.Learn(channel.Parameter, below!, above!, high.SiValue - low.SiValue);
             });
 
         var results = new List<ChannelSensitivity>(channels.Count);

@@ -17,9 +17,11 @@ public static partial class Program
         {
             Console.Error.WriteLine("usage: einzel sweep <study.json> [--project <dir>] [--dry-run] [--json]");
             Console.Error.WriteLine("       einzel sweep <model.json> --tolerance <name>=<most it is off by>... --figure <name>");
-            Console.Error.WriteLine("              [--draws N] [--seed N] [--normal] [--ions N] [--project <dir>] [--dry-run] [--json]");
+            Console.Error.WriteLine("              [--draws N] [--seed N] [--normal] [--ions N] [--start-from-solved]");
+            Console.Error.WriteLine("              [--project <dir>] [--dry-run] [--json]");
             Console.Error.WriteLine("  --tolerance  in the parameter's own declared unit; once for each that is not held exactly");
             Console.Error.WriteLine("  --normal     a tolerance is one standard deviation, not a limit");
+            Console.Error.WriteLine("  --start-from-solved  solve each field starting from the others: faster, and the last digits differ");
             Console.Error.WriteLine("run 'einzel schema --study' for the shape of a study file");
             return (int)ExitCode.ValidationFailure;
         }

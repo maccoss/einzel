@@ -183,7 +183,8 @@ public static partial class Program
         var figure = options.Value("figure");
         var given = options.Values("tolerance");
 
-        if (given.Count == 0 && figure is null && !options.Has("draws") && !options.Has("seed") && !options.Has("ions") && !options.Has("normal"))
+        if (given.Count == 0 && figure is null && !options.Has("draws") && !options.Has("seed") && !options.Has("ions") && !options.Has("normal")
+            && !options.Has("start-from-solved"))
         {
             return true;
         }
@@ -213,7 +214,7 @@ public static partial class Program
                     + string.Join(", ", FiguresOfMerit.All.Select(f => f.Name)) + ".");
         }
 
-        request = new SweepRequest(tolerances, figure, draws, seed, options.Has("normal"), ions > 0 ? ions : null);
+        request = new SweepRequest(tolerances, figure, draws, seed, options.Has("normal"), ions > 0 ? ions : null, options.Has("start-from-solved"));
 
         return true;
     }

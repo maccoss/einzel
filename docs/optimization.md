@@ -12,10 +12,10 @@ Nothing in it knows what a mirror or a quadrupole is.
 - **Boundary search** (`BoundarySearch`) — bisection onto the value where a figure
   crosses a threshold, to ACC-6's one part in five hundred. What a Class B
   stability edge is made of.
-- **Sensitivity fields** (`SensitivityFields`) — FLD-1's cached derivative of
-  potential with respect to each channel, so a perturbed geometry is a weighted
-  sum rather than a solve. **A library type and not a study**: no verb uses it, and
-  every draw of a sweep is solved afresh.
+- **Sensitivity fields** — FLD-1's derivative of the potential with respect to each
+  channel. A sweep can use them for where each solve starts (`SolveStarts`, below), and
+  never for an answer. `SensitivityFields` differences and checks them by themselves; no
+  verb uses it.
 - **Optimization** (`Optimizer`) — Nelder–Mead and CMA-ES over the declared
   parameter surface.
 
@@ -194,6 +194,44 @@ study written draws 200 instruments and flies each parameter alone at both ends 
 the figure spreads and which tolerance is worth tightening. Every draw is in the result (`drawn`, what each parameter was and
 what came of it), and `einzel render plot` counts them into a histogram, with the instrument built exactly marked. Where the
 spread is under 2 percent of the figure it is drawn as the change from that instrument.
+
+### Starting each solve from the others
+
+```powershell
+einzel sweep models/trap.json --tolerance inscribedRadius=0.05 --figure transmission --start-from-solved
+```
+
+A sweep solves hundreds of fields that are nearly one another. With `--start-from-solved` (in a study file,
+`"startFromSolved": true`; in the window, **Solve each field starting from the others**) a solve begins with the declared
+model's potential, moved by how far each parameter is off times how the potential was seen to answer to it, and not with nothing. The answers come from the one-at-a-time
+flights at both ends of each tolerance, which the sweep makes anyway and now makes first.
+
+**It is a start and not an answer.** Every solve is carried to the residual one from nothing would have to reach, so a poor start costs
+cycles and not accuracy. The sum by itself would not do: beside a surface that has moved it is wrong by 2e-5 to 0.2 of what is applied, for
+tolerances of 10 to 100 microns on seven shipped instruments, where `FLD-2` allows 1e-6. One solver cycle after it leaves up to 8e-3 and two up to 2e-3.
+
+Sweeps of 24 draws, 32 processors:
+
+| | from nothing | started from solved |
+|---|---:|---:|
+| `linear-ion-trap-3d`, `inscribedRadius` | 39.1 s | 24.5 s |
+| `astral-3d`, `e1In` | 35.0 s | 24.4 s |
+| `astral-3d`, five parameters | 39.3 s | 28.2 s |
+| `ion-processor-3d`, `inscribedRadius` | 45.1 s | 37.7 s |
+| `segmented-quadrupole`, `mainDc` | 10.1 s | 7.2 s |
+| `c-trap`, `rodHalfWidth` | 7.9 s | 6.1 s |
+| `ion-funnel`, `exitRadius` | 2.7 s | 3.1 s |
+| `linear-ion-trap`, `inscribedRadius` | 2.3 s | 2.7 s |
+
+- **It is asked for and not the usual**, because the last digits move: no figure above by more than 4 parts in 10^8, but a draw is no longer the
+  bits a run of that instrument gives. The result carries `field.started-from-solved`.
+- **A tolerance can be too tight to read, either way.** A figure has a floor of a few parts in 10^9 (`einzel-lens`) to 10^8 (`astral-3d`), and a swing near
+  it is mostly that. `einzel-lens` at 0.1 ppm of its voltage, where flight time moves 1.1e-8 each way, reads up to 13% off from nothing and 10% started from solved; at
+  1 ppm, 1% either way. The two ends of a swing that small not being equal and opposite is the sign.
+- **It gains nothing where solving is not what takes the time**, as in the last two rows, or where a parameter moves the mesh (one that sets the size of the solved region). That solve starts from nothing, as it did.
+- **A voltage is learned exactly**, the potential being proportional to it, so its draws take one cycle or none.
+- How many draws run at once changes no bit: where each starts is settled before the first.
+- It holds one more potential for each parameter and an array for each draw in flight. `einzel estimate` counts them.
 
 ## Choosing an algorithm
 

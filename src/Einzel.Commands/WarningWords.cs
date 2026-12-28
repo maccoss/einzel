@@ -91,6 +91,7 @@ public static class WarningWords
             "One of the fields stops sharply at the edge of its region, so an ion that crosses the edge more than once can gain or lose energy it should not.",
             "Move the edge to where the field is weak, or give the region a fringe."),
         ["field.reused"] = new("To draw this quickly, the field was added up from ones already solved. A full run always solves it afresh."),
+        ["field.started-from-solved"] = new("Each field was solved starting from the others in the study, which is faster. It is as accurate as any other, and its last digits differ."),
         ["mesh.face-beside-node-plane"] = new(
             "An electrode's face just misses a line of the mesh, and which side it falls on changes the field near its corners.",
             "Move the face onto that line or slightly past it."),

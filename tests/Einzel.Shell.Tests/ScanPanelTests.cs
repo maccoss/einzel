@@ -698,6 +698,13 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         scan.Normal = true;
         Assert.True(await scan.DoAsync(OneAtATime()), scan.Status);
         Assert.EndsWith(" --normal", session.Actions[^1].Command, StringComparison.Ordinal);
+
+        // The quicker way is the same question of the same file, and the journal's command asks for it too.
+        (scan.Normal, scan.StartFromSolved) = (false, true);
+        Assert.True(await scan.DoAsync(OneAtATime()), scan.Status);
+        Assert.EndsWith(" --start-from-solved", session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.StartsWith("built exactly, axis crossing is 129.116 mm", scan.Status, StringComparison.Ordinal);
+        Assert.Contains("\"startFromSolved\": true", File.ReadAllText(Assert.Single(Directory.GetFiles(Path.Combine(Path.GetDirectoryName(stored)!, "..", "studies")))), StringComparison.Ordinal);
         Assert.NotEqual(before, File.ReadAllText(stored));
     }
 
