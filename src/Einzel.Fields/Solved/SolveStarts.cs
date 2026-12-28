@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Einzel.Core.Numerics;
 using Einzel.Core.Results;
 
 namespace Einzel.Fields.Solved;
@@ -16,7 +17,9 @@ public sealed class SolvedPotentials
     {
         if (converged)
         {
-            _solved[order] = (grid, values.ToArray());
+            var kept = GridArrays.New<double>(values.Length);
+            values.CopyTo(kept);
+            _solved[order] = (grid, kept);
         }
     }
 
@@ -107,7 +110,7 @@ public sealed class SolveStarts
                 continue;
             }
 
-            var by = new double[from.Length];
+            var by = GridArrays.New<double>(from.Length);
 
             for (var node = 0; node < by.Length; node++)
             {
@@ -156,7 +159,8 @@ public sealed class SolveStarts
             return null;
         }
 
-        var start = (double[])nominal.Clone();
+        var start = GridArrays.New<double>(nominal.Length);
+        nominal.CopyTo(start, 0);
 
         foreach (var (parameter, by) in offsets ?? new Dictionary<string, double>())
         {
