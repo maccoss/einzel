@@ -225,6 +225,9 @@ Sweeps of 24 draws, 32 processors:
 
 - **It is asked for and not the usual**, because the last digits move: no figure above by more than 4 parts in 10^8, but a draw is no longer the
   bits a run of that instrument gives. The result carries `field.started-from-solved`.
+- **A tolerance can be too tight to read, either way.** A figure has a floor of a few parts in 10^9 (`einzel-lens`) to 10^8 (`astral-3d`), and a swing near
+  it is mostly that. `einzel-lens` at 0.1 ppm of its voltage, where flight time moves 1.1e-8 each way, reads up to 13% off from nothing and 10% started from solved; at
+  1 ppm, 1% either way. The two ends of a swing that small not being equal and opposite is the sign.
 - **It gains nothing where solving is not what takes the time**, as in the last two rows, or where a parameter moves the mesh (one that sets the size of the solved region). That solve starts from nothing, as it did.
 - **A voltage is learned exactly**, the potential being proportional to it, so its draws take one cycle or none.
 - How many draws run at once changes no bit: where each starts is settled before the first.
