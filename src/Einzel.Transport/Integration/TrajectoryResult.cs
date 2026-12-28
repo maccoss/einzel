@@ -74,8 +74,4 @@ public sealed record TrajectoryResult
     /// about.
     /// </remarks>
     public required double MaximumRelativeEnergyDrift { get; init; }
-
-    /// <summary>The flight time as a quantity.</summary>
-    /// <returns>The flight time.</returns>
-    public Quantity FlightTime() => Quantity.Si(FlightTimeSeconds, Dimension.TimeDimension);
 }

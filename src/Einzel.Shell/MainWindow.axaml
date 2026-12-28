@@ -334,7 +334,7 @@
           <StackPanel x:Name="IonKindsPart" Margin="8,2" Spacing="3" IsVisible="False">
             <ItemsControl x:Name="IonKinds">
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="presentation:IonKindRow">
+                <DataTemplate x:DataType="presentation:NamedRow">
                   <Grid ColumnDefinitions="*,Auto" Margin="0,1">
                     <TextBox Text="{Binding Name, Mode=OneWay}" AutomationProperties.Name="{Binding Label}"
                              ToolTip.Tip="What this ion's results are reported by" FontSize="12" MinHeight="24" Padding="6,2" Margin="0,0,6,0" />
@@ -378,7 +378,7 @@
           <StackPanel x:Name="PlanesPart" Margin="8,2" Spacing="3" IsVisible="False">
             <ItemsControl x:Name="Planes">
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="presentation:PlaneRow">
+                <DataTemplate x:DataType="presentation:NamedRow">
                   <Grid ColumnDefinitions="*,Auto" Margin="0,1">
                     <TextBox Text="{Binding Name, Mode=OneWay}" AutomationProperties.Name="{Binding Label}"
                              ToolTip.Tip="What the ions that cross this plane are reported by" FontSize="12" MinHeight="24" Padding="6,2" Margin="0,0,6,0" />

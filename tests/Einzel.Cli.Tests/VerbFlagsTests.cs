@@ -128,7 +128,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         Assert.Equal(["x"], CommandLine.Parse(["validate", "--help", "x"]).Positional);
     }
 
-    private const string Readers = "(?:TryNumberFlag|TryWholeFlag|TryChoiceFlag|TryPlaceFlag)";
+    private const string Readers = "(?:TryNumberFlag|TryWholeFlag|TryChoiceFlag|TryPlaceFlag|TryPartFlag)";
     private static readonly Regex ReadPattern = new(@"(?:\.Has|\.Value|\.Values)\(""([a-z0-9-]+)""\)|\.PathValue\(PathOption\.([A-Za-z]+)\)|Try\w*Flag\(options, ""([a-z0-9-]+)""", RegexOptions.Compiled);
     private static readonly Regex ValuePattern = new(@"(?:\.Value|\.Values)\(""([a-z0-9-]+)""\)|\.PathValue\(PathOption\.([A-Za-z]+)\)|" + Readers + @"\(options, ""([a-z0-9-]+)""", RegexOptions.Compiled);
     private static readonly Regex BarePattern = new(@"foreach \(var bare in new\[\] \{([^}]*)\}", RegexOptions.Compiled);
@@ -161,7 +161,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
             }
         }
 
-        foreach (Match call in Regex.Matches(body, @"\b(\w+)\("))
+        foreach (Match call in Regex.Matches(body, @"\b(\w+)(?:<[\w, ]+>)?\("))
         {
             var callee = call.Groups[1].Value;
 
@@ -177,7 +177,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
     private static Dictionary<string, string> Bodies(string source)
     {
         var bodies = new Dictionary<string, string>(StringComparer.Ordinal);
-        var starts = Regex.Matches(source, @"\n    (?:private|public|internal) static [^\n(]*? (\w+)(?:<\w+>)?\(").ToList();
+        var starts = Regex.Matches(source, @"\n    (?:private|public|internal) static [^\n(]*? (\w+)(?:<[\w, ]+>)?\(").ToList();
 
         for (var i = 0; i < starts.Count; i++)
         {

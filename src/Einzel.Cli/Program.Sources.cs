@@ -73,19 +73,12 @@ public static partial class Program
         }
 
         return options.Value("file") is { } file
-            ? FinishSource(options, SourceCommand.From(
+            ? Finish(options, SourceCommand.From(
                 options.Positional[1], file, options.Value("plane"), options.Value("way"), options.Has("in-place")))
             : UsageRefusal(options, SourceUsage, "source from needs --file", FlagPath.Of("file"));
     }
 
     private static int SourceReset(CommandLine options) => options.Positional.Count < 2
         ? UsageRefusal(options, SourceUsage, "source reset needs a model")
-        : FinishSource(options, SourceCommand.Reset(options.Positional[1]));
-
-    private static int FinishSource(CommandLine options, (string Text, SourceEditOutcome Outcome) edit)
-    {
-        var outcome = edit.Outcome;
-
-        return Written(options, edit.Text, outcome, outcome.ModelPath, outcome.Applied, outcome.Changed, [], outcome.Errors);
-    }
+        : Finish(options, SourceCommand.Reset(options.Positional[1]));
 }

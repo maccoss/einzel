@@ -124,8 +124,7 @@ public sealed partial class MainWindow
     private static object? BoxOf(object? row) => row switch
     {
         PhaseBox box => (box.Phase, box.Part, box.Setting),
-        IonKindRow ion => ("ion", ion.Place),
-        PlaneRow plane => ("plane", plane.Place),
+        NamedRow one => (one.Noun, one.Place),
         ParameterRow setting => setting.Name,
         _ => null,
     };

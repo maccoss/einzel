@@ -441,14 +441,5 @@ public sealed class FaceOnNodePlaneSurveyTests(ITestOutputHelper output) : IDisp
         return differences;
     }
 
-    private static Geometry3D Volume(CompiledSolvedField3D solve) => new(
-        solve.MinX, solve.MinY, solve.MinZ,
-        solve.MaxX, solve.MaxY, solve.MaxZ,
-        solve.CellSize, solve.Electrodes, solve.Tolerance)
-    {
-        Drives = solve.Drives,
-        Stages = solve.Stages,
-        Faces = Geometry3D.FacesOf(solve.Faces),
-        ReflectAboutX = solve.ReflectAboutX,
-    };
+    private static Geometry3D Volume(CompiledSolvedField3D solve) => Geometry3D.Of(solve);
 }

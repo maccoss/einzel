@@ -403,7 +403,7 @@ reads the edited file: the corpus sector with its samples raised from 500 to 501
 lands on the closed form for 0.501 T.
 
 **Checked by breaking it**: thirty-three deliberate breaks of the element, thirty-two
-failing a test (the list is in `docs/changelog.md`). The one that passes is the
+failing a test (the list is in `docs/changelog-archive.md`). The one that passes is the
 single-member read of a bounded magnet's box, which the integrator does not call; it
 reads every member at once, and breaking that read fails the face-to-face flight.
 

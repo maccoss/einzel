@@ -180,23 +180,6 @@ public sealed class RegimeViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Walks the path and reads the regime at each step.</summary>
-    /// <returns>Whether there was a path to walk.</returns>
-    public bool Refresh()
-    {
-        // Of this walk, from the moment it starts; see RefreshAsync.
-        Stopped = false;
-
-        try
-        {
-            return Show(_session.Regime());
-        }
-        catch (EinzelException refusal)
-        {
-            return Refused(refusal);
-        }
-    }
-
     /// <summary>Walks the path in the background and reads the regime when it is done.</summary>
     /// <param name="doing">
     /// Told what the walk is doing as it does it, or null. Called on a background thread, so a

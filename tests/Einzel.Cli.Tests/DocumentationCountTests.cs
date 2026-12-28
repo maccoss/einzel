@@ -764,6 +764,29 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
         output.WriteLine($"{rids.Count} archives ({string.Join(", ", rids)}), installer {setup}, vpk {vpk}");
     }
 
+    /// <summary>
+    /// The changelog every Claude Code session loads stays short enough to load, and the archive
+    /// its older entries go to is not loaded.
+    /// </summary>
+    /// <remarks>
+    /// It had reached 1.1 MB, and <c>CLAUDE.md</c> imports it whole, so a session was full before it
+    /// had done anything. Nobody meets that by reading the file, so it is counted here.
+    /// </remarks>
+    [Fact]
+    public void TheChangelogASessionLoadsIsShort()
+    {
+        var imports = Read("CLAUDE.md").Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith('@')).ToList();
+
+        Assert.Equal(["@docs/changelog.md"], imports);
+
+        var changelog = Read("docs/changelog.md");
+        var size = System.Text.Encoding.UTF8.GetByteCount(changelog);
+
+        Assert.True(size <= 100_000, $"docs/changelog.md is {size} bytes: move its oldest entries to the end of docs/changelog-archive.md");
+        Assert.Contains("(changelog-archive.md)", changelog, StringComparison.Ordinal);
+        Assert.Contains("\n- **", Read("docs/changelog-archive.md"), StringComparison.Ordinal);
+    }
+
     /// <summary>No page says the shell is WPF or tied to Windows as a present fact.</summary>
     /// <remarks>
     /// <para>
@@ -901,7 +924,7 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
         pages.AddRange(
             Directory.EnumerateFiles(Path.Combine(RepositoryRoot(), "docs"), "*.md")
                 .Select(p => "docs/" + Path.GetFileName(p))
-                .Where(p => p is not ("docs/changelog.md" or "docs/astral-log.md" or "docs/lessons.md" or "docs/spec-findings.md"))
+                .Where(p => p is not ("docs/changelog.md" or "docs/changelog-archive.md" or "docs/astral-log.md" or "docs/lessons.md" or "docs/spec-findings.md"))
                 .Order(StringComparer.Ordinal));
 
         Assert.True(pages.Count >= 15, $"only {pages.Count} pages were found under docs/");

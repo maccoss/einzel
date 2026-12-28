@@ -542,20 +542,34 @@ public static partial class StudyCommand
     /// before its manifest, or edited since, is reported by <c>einzel verify</c>.
     /// </para>
     /// </remarks>
-    private static string WriteManifest<T>(
+    private static IReadOnlyList<string> Store<T>(
         ProjectLayout project,
+        StudyDocument study,
         string studyPath,
         string kind,
         string modelPath,
         string modelText,
-        string schemaVersion,
-        string transportMode,
-        long seed,
+        ModelDocument document,
         ExtensionObjective.Provenance? extension,
-        DateTimeOffset timestampUtc,
         IReadOnlyDictionary<string, string> inputHashes,
+        Action? writeStudy,
         T outcome)
     {
+        if (writeStudy is not null)
+        {
+            writeStudy();
+            inputHashes = WithStudy(inputHashes, project, studyPath);
+        }
+
+        Directory.CreateDirectory(project.Results);
+
+        var stem = Path.GetFileNameWithoutExtension(studyPath);
+        var manifestPath = Path.Combine(project.Results, $"{stem}.{kind}.manifest.json");
+        var outcomePath = Path.Combine(project.Results, $"{stem}.{kind}.json");
+        var written = ArtifactFiles.Utf8(CommandJson.Write(outcome));
+
+        ArtifactFiles.Write(null, outcomePath, written);
+
         var manifest = new RunManifest
         {
             ModelHash = ModelHash.Of(modelText),
@@ -567,37 +581,28 @@ public static partial class StudyCommand
             // hold the same content.
             ModelPath = RunManifest.Portable(
                 Path.GetRelativePath(project.Root, modelPath)),
-            SchemaVersion = schemaVersion,
+            SchemaVersion = document.SchemaVersion,
             EngineVersion = EngineBuild.Version,
             SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
-            TransportMode = transportMode,
+            TransportMode = document.Transport?.Mode ?? "trajectory",
             ComputePath = ComputeLedger.Path,
-            Seeds = [seed],
+            Seeds = [study.Seed],
             Extensions = extension is null ? [] : [extension.Identity],
             Interpreter = extension?.Interpreter,
             Machine = Environment.MachineName,
-            CreatedUtc = timestampUtc.ToUniversalTime().ToString("O"),
-        };
+            CreatedUtc = DateTimeOffset.UtcNow.ToString("O"),
 
-        Directory.CreateDirectory(project.Results);
-
-        var stem = Path.GetFileNameWithoutExtension(studyPath);
-        var path = Path.Combine(project.Results, $"{stem}.{kind}.manifest.json");
-        var outcomePath = Path.Combine(project.Results, $"{stem}.{kind}.json");
-
-        // Hashed from the bytes this study wrote, not read back from the file, which another
-        // study of the same name may have replaced in between.
-        manifest = manifest with
-        {
+            // Hashed from the bytes this study wrote, not read back from the file, which another
+            // study of the same name may have replaced in between.
             ArtifactHashes = new SortedDictionary<string, string>(StringComparer.Ordinal)
             {
-                [RunManifest.Portable(Path.GetRelativePath(project.Root, outcomePath))] = ContentHash.OfArtifact(OutcomeBytes(outcome)),
+                [RunManifest.Portable(Path.GetRelativePath(project.Root, outcomePath))] = ContentHash.OfArtifact(written),
             },
         };
 
-        ArtifactFiles.Write(null, path, ArtifactFiles.Utf8(manifest.ToJson()));
+        ArtifactFiles.Write(null, manifestPath, ArtifactFiles.Utf8(manifest.ToJson()));
 
-        return Path.GetRelativePath(project.Root, path);
+        return [Path.GetRelativePath(project.Root, outcomePath), Path.GetRelativePath(project.Root, manifestPath)];
     }
 
     private static readonly JsonSerializerOptions Reading = new()
@@ -815,23 +820,9 @@ public static partial class StudyCommand
             Warnings = ledger.Collected,
         };
 
-        if (writeStudy is not null)
-        {
-            writeStudy();
-            inputHashes = WithStudy(inputHashes, project, absolute);
-        }
-
         return outcome with
         {
-            Artifacts =
-            [
-                Write(project, absolute, "sweep", outcome),
-                WriteManifest(
-                    project, absolute, "sweep", modelPath, modelText,
-                    document.SchemaVersion,
-                    document.Transport?.Mode ?? "trajectory", study.Seed, extension,
-                    DateTimeOffset.UtcNow, inputHashes, outcome),
-            ],
+            Artifacts = Store(project, study, absolute, "sweep", modelPath, modelText, document, extension, inputHashes, writeStudy, outcome),
         };
     }
 
@@ -1530,24 +1521,9 @@ public static partial class StudyCommand
             Artifacts = [],
         };
 
-        if (writeStudy is not null)
-        {
-            writeStudy();
-
-            inputHashes = WithStudy(inputHashes, project, absolute);
-        }
-
         return outcome with
         {
-            Artifacts =
-            [
-                Write(project, absolute, "scan", outcome),
-                WriteManifest(
-                    project, absolute, "scan", modelPath, modelText,
-                    document.SchemaVersion,
-                    document.Transport?.Mode ?? "trajectory", study.Seed, extension,
-                    DateTimeOffset.UtcNow, inputHashes, outcome),
-            ],
+            Artifacts = Store(project, study, absolute, "scan", modelPath, modelText, document, extension, inputHashes, writeStudy, outcome),
         };
     }
 
@@ -1679,23 +1655,9 @@ public static partial class StudyCommand
             Warnings = [.. result.Warnings, .. ledger.Collected],
         };
 
-        if (writeStudy is not null)
-        {
-            writeStudy();
-            inputHashes = WithStudy(inputHashes, project, absolute);
-        }
-
         return outcome with
         {
-            Artifacts =
-            [
-                Write(project, absolute, "boundary", outcome),
-                WriteManifest(
-                    project, absolute, "boundary", modelPath, modelText,
-                    document.SchemaVersion,
-                    document.Transport?.Mode ?? "trajectory", study.Seed, extension,
-                    DateTimeOffset.UtcNow, inputHashes, outcome),
-            ],
+            Artifacts = Store(project, study, absolute, "boundary", modelPath, modelText, document, extension, inputHashes, writeStudy, outcome),
         };
     }
 
@@ -1847,23 +1809,9 @@ public static partial class StudyCommand
             Warnings = ledger.Collected,
         };
 
-        if (writeStudy is not null)
-        {
-            writeStudy();
-            inputHashes = WithStudy(inputHashes, project, absolute);
-        }
-
         return outcome with
         {
-            Artifacts =
-            [
-                Write(project, absolute, "optimize", outcome),
-                WriteManifest(
-                    project, absolute, "optimize", modelPath, modelText,
-                    document.SchemaVersion,
-                    document.Transport?.Mode ?? "trajectory", study.Seed, extension,
-                    DateTimeOffset.UtcNow, inputHashes, outcome),
-            ],
+            Artifacts = Store(project, study, absolute, "optimize", modelPath, modelText, document, extension, inputHashes, writeStudy, outcome),
         };
     }
 
@@ -1934,18 +1882,5 @@ public static partial class StudyCommand
             Constraint = "a study says which figure of merit it records",
             Suggestion = $"one of: {string.Join(", ", FiguresOfMerit.All.Select(f => f.Name))}",
         });
-    }
-
-    private static byte[] OutcomeBytes<T>(T outcome) => ArtifactFiles.Utf8(CommandJson.Write(outcome));
-
-    private static string Write<T>(ProjectLayout project, string studyPath, string kind, T outcome)
-    {
-        Directory.CreateDirectory(project.Results);
-
-        var stem = Path.GetFileNameWithoutExtension(studyPath);
-        var path = Path.Combine(project.Results, $"{stem}.{kind}.json");
-        ArtifactFiles.Write(null, path, OutcomeBytes(outcome));
-
-        return Path.GetRelativePath(project.Root, path);
     }
 }

@@ -560,7 +560,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         return null;
     }
 
-    private bool Do(Func<string, (string Text, ParameterEditOutcome Outcome)> change, Func<string, string> command, string done)
+    private bool Do(Func<string, (string Text, NamedEditOutcome Outcome)> change, Func<string, string> command, string done)
     {
         try
         {

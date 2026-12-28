@@ -116,24 +116,6 @@ public sealed class ProjectLayout
 
         Directory.CreateDirectory(Scratch);
     }
-
-    /// <summary>Path of a model by name, without requiring the extension.</summary>
-    /// <param name="name">The model name or path.</param>
-    /// <returns>An absolute path to the model file.</returns>
-    /// <exception cref="ArgumentException"><paramref name="name"/> is null or blank.</exception>
-    public string ModelPath(string name)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-
-        if (Path.IsPathRooted(name) || name.Contains('/', StringComparison.Ordinal)
-            || name.Contains('\\', StringComparison.Ordinal))
-        {
-            return Path.GetFullPath(name, Root);
-        }
-
-        var withExtension = name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? name : name + ".json";
-        return Path.Combine(Models, withExtension);
-    }
 }
 
 /// <summary>Identity of the running build.</summary>

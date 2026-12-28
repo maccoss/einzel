@@ -51,7 +51,7 @@ public static partial class Program
             return (int)ExitCode.ValidationFailure;
         }
 
-        return FinishPlane(options, PlaneCommand.Add(options.Positional[1], at, facing, options.Value("name")));
+        return Finish(options, PlaneCommand.Add(options.Positional[1], at, facing, options.Value("name")));
     }
 
     private static int PlaneRename(CommandLine options)
@@ -62,34 +62,15 @@ public static partial class Program
         }
 
         return options.Value("name") is { } name
-            ? FinishPlane(options, PlaneCommand.Rename(model, plane, name))
+            ? Finish(options, PlaneCommand.Rename(model, plane, name))
             : UsageRefusal(options, PlaneUsage, "plane rename needs --name", FlagPath.Of("name"));
     }
 
     private static int PlaneRemove(CommandLine options) =>
         WhichPlane(options, "remove", out var model, out var plane)
-            ? FinishPlane(options, PlaneCommand.Remove(model, plane))
+            ? Finish(options, PlaneCommand.Remove(model, plane))
             : (int)ExitCode.ValidationFailure;
 
-    private static bool WhichPlane(CommandLine options, string action, out string model, out string plane)
-    {
-        model = options.Positional.Count > 1 ? options.Positional[1] : string.Empty;
-        plane = options.Value("plane") ?? string.Empty;
-
-        if (model.Length > 0 && plane.Length > 0)
-        {
-            return true;
-        }
-
-        UsageRefusal(
-            options, PlaneUsage, $"plane {action} needs {(model.Length == 0 ? "a model" : "--plane")}", model.Length == 0 ? "/args" : FlagPath.Of("plane"));
-        return false;
-    }
-
-    private static int FinishPlane(CommandLine options, (string Text, PlaneEditOutcome Outcome) edit)
-    {
-        var outcome = edit.Outcome;
-
-        return Written(options, edit.Text, outcome, outcome.ModelPath, outcome.Applied, outcome.Changed, [], outcome.Errors);
-    }
+    private static bool WhichPlane(CommandLine options, string action, out string model, out string plane) =>
+        TryPartFlag(options, "plane", PlaneUsage, $"plane {action}", out model, out plane);
 }

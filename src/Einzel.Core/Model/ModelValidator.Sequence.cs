@@ -546,12 +546,6 @@ public static partial class ModelValidator
         return phases;
     }
 
-    /// <summary>Where an element declares its stages, for an error path (AGT-3).</summary>
-    private static string StagePath(FieldDocument field, int index) =>
-        field.Solve3d?.Stages is { Count: > 0 }
-            ? $"/fields/{index}/solve3d/stages"
-            : $"/fields/{index}/solve/stages";
-
     /// <summary>This element's electrodes, as they stand during each phase.</summary>
     /// <remarks>
     /// Every element gets the same timeline, so a stage's parameter reaches every

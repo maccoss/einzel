@@ -2,6 +2,7 @@ using System.Globalization;
 
 using Einzel.Commands;
 using Einzel.Core.Errors;
+using Einzel.Project;
 
 namespace Einzel.Shell.Presentation;
 
@@ -282,22 +283,6 @@ public sealed class ShellSession
     /// <summary>Every action this session has taken, as command lines.</summary>
     public IReadOnlyList<ShellAction> Actions => _actions;
 
-    /// <summary>Validates the model as it stands.</summary>
-    /// <returns>What the command object reported.</returns>
-    /// <remarks>
-    /// The shell does not know what makes a model valid and must not learn: UI-1 puts
-    /// validation rules outside it, so this is a call to the same command object the CLI
-    /// runs and the MCP server exposes.
-    /// </remarks>
-    public ValidateOutcome Validate()
-    {
-        Journal.Reconcile();
-
-        Record($"einzel validate {Quoted(Journal.ModelPath)}", entry: null);
-
-        return RunCommand.Validate(Journal.ModelPath);
-    }
-
     /// <summary>Applies an edit made in the window.</summary>
     /// <param name="description">What the person did, in a phrase.</param>
     /// <param name="content">The document as they want it.</param>
@@ -410,51 +395,10 @@ public sealed class ShellSession
         }
     }
 
-    /// <summary>Runs the preview tier over the model as it stands.</summary>
-    /// <returns>The action, and the outcome under it.</returns>
-    /// <remarks>
-    /// AGT-5's cheap loop, which is what a window wants while somebody drags a slider.
-    /// GRD-5 marks the result permanently, and the shell must show that mark rather than
-    /// tidy it away - a preview number that looks like a run number is the failure the
-    /// tier exists to prevent.
-    /// </remarks>
-    public (ShellAction Action, PreviewOutcome Outcome) Preview()
-    {
-        Journal.Reconcile();
-
-        var outcome = PreviewCommand.Execute(Journal.ModelPath);
-
-        return (Record($"einzel preview {Quoted(Journal.ModelPath)}", entry: null), outcome);
-    }
-
     /// <summary>
     /// The fields this session has solved, which a redraw reuses when only voltages changed.
     /// </summary>
     public HeldSolves Solves { get; } = new();
-
-    /// <summary>Reads what the interactive viewport should draw.</summary>
-    /// <returns>The paths, or none with a reason (RND-8).</returns>
-    /// <remarks>
-    /// <para>
-    /// Recorded as <c>einzel render still</c> rather than invented as a verb of its own.
-    /// Amendment 25 requires every shell action to be expressible as a CLI invocation, and a
-    /// still draws from this very outcome, so it draws whatever the window does. It was
-    /// <c>render section</c>, which flies one ion and refuses the several species the window
-    /// draws: the journal then held a line that could not be run.
-    /// </para>
-    /// <para>
-    /// The window flies nothing itself: UI-1 puts physics outside the shell, so this is a
-    /// call to the same command object anything else would use.
-    /// </para>
-    /// </remarks>
-    public ViewportOutcome Viewport()
-    {
-        Journal.Reconcile();
-
-        RecordRedraw();
-
-        return ViewportCommand.Execute(Journal.ModelPath);
-    }
 
     private void RecordRedraw() => Record($"einzel render still {Quoted(Journal.ModelPath)}", entry: null);
 
@@ -499,43 +443,6 @@ public sealed class ShellSession
 
     /// <summary>How much of the last redraw was its field, read once that redraw is done.</summary>
     public TimeSpan FieldTook { get; private set; }
-
-    /// <summary>Runs the model's transport, handing each frame back as it is drawn.</summary>
-    /// <param name="frames">
-    /// Told each frame. Called on a background thread, so a caller binding to it marshals.
-    /// </param>
-    /// <param name="wanted">
-    /// Whether a frame is wanted now, given the steps taken and the wall-clock seconds
-    /// since the last one. Asked once per step, so it must be cheap.
-    /// </param>
-    /// <param name="stopping">Watched for a request to give up.</param>
-    /// <returns>The bundle the finished run leaves.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="frames"/> is null.</exception>
-    /// <remarks>
-    /// <para>
-    /// <b>Watching is what one does instead of waiting.</b> <see cref="ViewportAsync"/>
-    /// stops after the first phase because somebody is staring at a window; this walks the
-    /// whole timeline, because the reason to start it is to see what the instrument does to
-    /// a packet over all of it. A TIMS elution is twenty minutes, and twenty minutes of
-    /// watching is a different proposition from twenty minutes of a frozen window.
-    /// </para>
-    /// <para>
-    /// <b>Cancellation is checked rather than enforced.</b> A density step is not
-    /// interruptible part way, so what stopping does is decline to take the next one - the
-    /// run then ends where it stands and returns what it has. The alternative, aborting the
-    /// thread, would leave the solver's buffers in a state nothing could describe.
-    /// </para>
-    /// </remarks>
-    public Task<ViewportOutcome> WatchAsync(
-        Action<ViewportOutcome> frames,
-        Func<int, double, bool> wanted,
-        CancellationToken stopping = default)
-    {
-        ArgumentNullException.ThrowIfNull(frames);
-        ArgumentNullException.ThrowIfNull(wanted);
-
-        return WatchAsync(new Relay(frames, wanted, stopping), stopping);
-    }
 
     /// <summary>Runs the model's transport, telling a progress listener as it goes.</summary>
     /// <param name="progress">
@@ -609,52 +516,6 @@ public sealed class ShellSession
         }
 
         public void Reached(ViewportOutcome frame) => inner.Reached(frame);
-    }
-
-    /// <summary>Passes frames on, and declines them when nobody is waiting for one.</summary>
-    private sealed class Relay(
-        Action<ViewportOutcome> frames,
-        Func<int, double, bool> wanted,
-        CancellationToken stopping) : ViewportCommand.IViewportProgress
-    {
-        private readonly System.Diagnostics.Stopwatch _clock =
-            System.Diagnostics.Stopwatch.StartNew();
-
-        private double _lastAt = double.NegativeInfinity;
-
-        public bool Wants(int steps, double timeSeconds)
-        {
-            stopping.ThrowIfCancellationRequested();
-
-            return wanted(steps, _clock.Elapsed.TotalSeconds - _lastAt);
-        }
-
-        public void Reached(ViewportOutcome frame)
-        {
-            _lastAt = _clock.Elapsed.TotalSeconds;
-
-            frames(frame);
-        }
-    }
-
-    /// <summary>Runs the model and reports its figures by §12's accuracy class.</summary>
-    /// <param name="preview">
-    /// Whether to use the preview tier, which is cheaper, writes nothing, and is
-    /// permanently marked (AGT-5, GRD-5).
-    /// </param>
-    /// <returns>The figures, grouped.</returns>
-    /// <remarks>
-    /// Recorded as the invocation that produced it, which for a full run writes a manifest
-    /// and a result. That is correct rather than a side effect to apologize for: Amendment
-    /// 25 requires every shell action to be expressible as a command line, and a view that
-    /// computed the same numbers without leaving the record behind would be a capability
-    /// the command line does not have.
-    /// </remarks>
-    public ResultsOutcome Results(bool preview = false)
-    {
-        var path = StartResults(preview);
-
-        return ResultsCommand.Execute(path, preview);
     }
 
     /// <summary>
@@ -815,21 +676,14 @@ public sealed class ShellSession
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        Journal.Reconcile();
-
-        Record(
+        return StudyAsync(
             string.Create(
                 CultureInfo.InvariantCulture,
                 $"einzel scan {Quoted(Journal.ModelPath)} --parameter {Quoted(request.Parameter)} --from {request.From:R} --to {request.To:R} --points {request.Points} --figure {request.FigureOfMerit}")
                 + (request.Also is { } also ? " --also " + Quoted(string.Create(CultureInfo.InvariantCulture, $"{also.Parameter}={also.From:R}:{also.To:R}")) : string.Empty)
-                + (request.Logarithmic ? " --log" : string.Empty)
-                + (request.Ions is { } ions ? string.Create(CultureInfo.InvariantCulture, $" --ions {ions}") : string.Empty),
-            entry: null);
-
-        var path = Journal.ModelPath;
-
-        return Task.Run(() => StudyCommand.Scan(
-            path, request, PlotCommand.ProjectOf(path), dryRun: false, reached, stopping));
+                + (request.Logarithmic ? " --log" : string.Empty),
+            request.Ions,
+            (path, project) => StudyCommand.Scan(path, request, project, dryRun: false, reached, stopping));
     }
 
     /// <summary>Finds where a figure crosses a value, without holding the caller's thread.</summary>
@@ -843,19 +697,12 @@ public sealed class ShellSession
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        Journal.Reconcile();
-
-        Record(
+        return StudyAsync(
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"einzel boundary {Quoted(Journal.ModelPath)} --parameter {Quoted(request.Parameter)} --from {request.From:R} --to {request.To:R} --figure {request.FigureOfMerit} --threshold {request.Threshold:R} --inside {request.Inside}")
-                + (request.Ions is { } ions ? string.Create(CultureInfo.InvariantCulture, $" --ions {ions}") : string.Empty),
-            entry: null);
-
-        var path = Journal.ModelPath;
-
-        return Task.Run(() => StudyCommand.Boundary(
-            path, request, PlotCommand.ProjectOf(path), dryRun: false, reached, stopping));
+                $"einzel boundary {Quoted(Journal.ModelPath)} --parameter {Quoted(request.Parameter)} --from {request.From:R} --to {request.To:R} --figure {request.FigureOfMerit} --threshold {request.Threshold:R} --inside {request.Inside}"),
+            request.Ions,
+            (path, project) => StudyCommand.Boundary(path, request, project, dryRun: false, reached, stopping));
     }
 
     /// <summary>Builds instruments within tolerances, without holding the caller's thread.</summary>
@@ -869,21 +716,14 @@ public sealed class ShellSession
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        Journal.Reconcile();
-
-        Record(
+        return StudyAsync(
             string.Create(
                 CultureInfo.InvariantCulture,
                 $"einzel sweep {Quoted(Journal.ModelPath)} --figure {request.FigureOfMerit} --draws {request.Draws} --seed {request.Seed}")
                 + string.Concat(request.Tolerances.Select(t => " --tolerance " + Quoted(string.Create(CultureInfo.InvariantCulture, $"{t.Parameter}={t.HalfWidth:R}"))))
-                + (request.Normal ? " --normal" : string.Empty)
-                + (request.Ions is { } ions ? string.Create(CultureInfo.InvariantCulture, $" --ions {ions}") : string.Empty),
-            entry: null);
-
-        var path = Journal.ModelPath;
-
-        return Task.Run(() => StudyCommand.Sweep(
-            path, request, PlotCommand.ProjectOf(path), dryRun: false, reached, stopping));
+                + (request.Normal ? " --normal" : string.Empty),
+            request.Ions,
+            (path, project) => StudyCommand.Sweep(path, request, project, dryRun: false, reached, stopping));
     }
 
     /// <summary>Looks for the best value of one parameter or several, without holding the caller's thread.</summary>
@@ -897,22 +737,29 @@ public sealed class ShellSession
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        Journal.Reconcile();
-
-        Record(
+        return StudyAsync(
             string.Create(
                 CultureInfo.InvariantCulture,
                 $"einzel optimize {Quoted(Journal.ModelPath)} --parameter {Quoted(request.Parameter)} --from {request.From:R} --to {request.To:R} --figure {request.FigureOfMerit} --look {request.Look} --tries {request.Tries}")
                 + string.Concat(request.Also.Select(a => " --also " + Quoted(string.Create(CultureInfo.InvariantCulture, $"{a.Parameter}={a.From:R}:{a.To:R}"))))
                 + (request.Sense is { } sense ? $" --sense {sense}" : string.Empty)
-                + (request.Target is { } target ? string.Create(CultureInfo.InvariantCulture, $" --target {target:R}") : string.Empty)
-                + (request.Ions is { } ions ? string.Create(CultureInfo.InvariantCulture, $" --ions {ions}") : string.Empty),
+                + (request.Target is { } target ? string.Create(CultureInfo.InvariantCulture, $" --target {target:R}") : string.Empty),
+            request.Ions,
+            (path, project) => StudyCommand.Optimize(path, request, project, dryRun: false, reached, stopping));
+    }
+
+    // Written down with every number in it, so that the study can be made again from the line alone.
+    private Task<T> StudyAsync<T>(string command, int? ions, Func<string, ProjectLayout, T> study)
+    {
+        Journal.Reconcile();
+
+        Record(
+            command + (ions is { } flown ? string.Create(CultureInfo.InvariantCulture, $" --ions {flown}") : string.Empty),
             entry: null);
 
         var path = Journal.ModelPath;
 
-        return Task.Run(() => StudyCommand.Optimize(
-            path, request, PlotCommand.ProjectOf(path), dryRun: false, reached, stopping));
+        return Task.Run(() => study(path, PlotCommand.ProjectOf(path)));
     }
 
     /// <summary>The scans and searches of this model the project has stored, newest first.</summary>
@@ -1284,22 +1131,6 @@ public sealed class ShellSession
         watchedFrame
             ? "saved " + written + " - drawn from the model as a still draws it: the packet is the model's own instant, not the watched frame on the screen"
             : "saved " + written;
-
-    /// <summary>Reads REG-2's dimensionless numbers along the model's own path.</summary>
-    /// <returns>The profile, and where the selected description does not hold.</returns>
-    /// <remarks>
-    /// Recorded as <c>einzel run</c>, because that is the invocation whose output carries
-    /// the same numbers - a run reports them at the worst point in the gas, and this
-    /// reports them where the ion actually goes. The window computes none of it: UI-1 puts
-    /// physics outside the shell, and a viewport or an inspector deciding for itself where
-    /// a regime boundary lies would be a second copy of spec figure 4.
-    /// </remarks>
-    public RegimeProfile Regime()
-    {
-        var path = StartRegime();
-
-        return RegimeCommand.Execute(path);
-    }
 
     /// <summary>Reads REG-2's numbers along the path, without holding the caller's thread.</summary>
     /// <param name="doing">

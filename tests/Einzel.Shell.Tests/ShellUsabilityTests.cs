@@ -112,7 +112,7 @@ public sealed class ShellUsabilityTests(ITestOutputHelper output) : IDisposable
         lease.Dispose();
         Assert.False(gate.Busy);
 
-        Assert.True(session.Validate().Valid);
+        Assert.True(RunCommand.Validate(session.Journal.ModelPath).Valid);
 
         var again = gate.TryBegin(HeavyRun.Watch);
         Assert.NotNull(again);
@@ -299,7 +299,7 @@ public sealed class ShellUsabilityTests(ITestOutputHelper output) : IDisposable
 
         Assert.True(File.Exists(destination));
         Assert.Equal(CatalogCommand.Read("template", "einzel-lens"), File.ReadAllText(destination));
-        Assert.True(session.Validate().Valid);
+        Assert.True(RunCommand.Validate(session.Journal.ModelPath).Valid);
 
         var path = Path.GetFullPath(destination);
 
@@ -318,7 +318,7 @@ public sealed class ShellUsabilityTests(ITestOutputHelper output) : IDisposable
 
         var session = ShellSession.New(destination, ModelSource.Example, "free-flight", Tester);
 
-        Assert.True(session.Validate().Valid);
+        Assert.True(RunCommand.Validate(session.Journal.ModelPath).Valid);
 
         // Quoted, because the path has a space and the line is meant to be run.
         Assert.Equal(

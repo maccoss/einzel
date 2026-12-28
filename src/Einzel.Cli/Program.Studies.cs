@@ -3,6 +3,7 @@ using System.Globalization;
 using Einzel.Commands;
 using Einzel.Core.Errors;
 using Einzel.Core.Results;
+using Einzel.Io;
 using Einzel.Project;
 using Einzel.Render;
 
@@ -28,16 +29,12 @@ public static partial class Program
             return (int)ExitCode.ValidationFailure;
         }
 
-        var given = Path.GetFullPath(options.Positional[0]);
-        var layout = new ProjectLayout(options.PathValue(PathOption.Project) ?? InferProjectRoot(given));
-        var saying = Saying();
-
-        void Progress(SweepProgress reached) =>
-            saying(() => string.Create(CultureInfo.InvariantCulture, $"{reached.Done} of {reached.Of} instruments"));
-
-        var outcome = Described(request is not null, () => request is null
-            ? StudyCommand.Sweep(given, layout, options.Has("dry-run"), Progress)
-            : StudyCommand.Sweep(given, request, layout, options.Has("dry-run"), Progress));
+        var outcome = Studied<SweepRequest, SweepProgress, SweepOutcome>(
+            options,
+            request,
+            reached => string.Create(CultureInfo.InvariantCulture, $"{reached.Done} of {reached.Of} instruments"),
+            (study, project, dry, progress) => StudyCommand.Sweep(study, project, dry, progress),
+            (model, asked, project, dry, progress) => StudyCommand.Sweep(model, asked, project, dry, progress));
 
         if (options.Has("json"))
         {
@@ -52,12 +49,7 @@ public static partial class Program
                 invariant,
                 $"would sweep {outcome.Draws} draws of {outcome.FigureOfMerit.Name} over {outcome.ModelPath}"));
 
-            if (request is not null)
-            {
-                Console.Out.WriteLine($"would write {outcome.StudyPath}");
-            }
-
-            return (int)ExitCode.Success;
+            return WouldWrite(request is not null, outcome.StudyPath);
         }
 
         Console.Out.WriteLine(string.Create(
@@ -74,11 +66,7 @@ public static partial class Program
                 + $"{distribution.Unit} ({distribution.Uncertainty.ConfidenceLevel:P0} CI)"));
 
             // GRD-2: warnings travel to every surface, including this one.
-            foreach (var warning in distribution.Warnings)
-            {
-                var stream = warning.Suppressible ? Console.Out : Console.Error;
-                stream.WriteLine($"  [{warning.Severity}] {warning.Code}: {warning.Message}");
-            }
+            Warn(distribution.Warnings);
         }
 
         // What the draws themselves earned, which is a different set: the
@@ -111,12 +99,7 @@ public static partial class Program
             }
         }
 
-        Console.Out.WriteLine();
-
-        foreach (var artifact in outcome.Artifacts)
-        {
-            Console.Out.WriteLine($"wrote {artifact}");
-        }
+        Wrote(outcome.Artifacts);
 
         return (int)ExitCode.Success;
     }
@@ -140,16 +123,12 @@ public static partial class Program
             return (int)ExitCode.ValidationFailure;
         }
 
-        var given = Path.GetFullPath(options.Positional[0]);
-        var layout = new ProjectLayout(options.PathValue(PathOption.Project) ?? InferProjectRoot(given));
-        var saying = Saying();
-
-        void Progress(ScanProgress reached) =>
-            saying(() => string.Create(CultureInfo.InvariantCulture, $"{reached.Done} of {reached.Points} points"));
-
-        var outcome = Described(request is not null, () => request is null
-            ? StudyCommand.Scan(given, layout, options.Has("dry-run"), Progress)
-            : StudyCommand.Scan(given, request, layout, options.Has("dry-run"), Progress));
+        var outcome = Studied<ScanRequest, ScanProgress, ScanOutcome>(
+            options,
+            request,
+            reached => string.Create(CultureInfo.InvariantCulture, $"{reached.Done} of {reached.Points} points"),
+            (study, project, dry, progress) => StudyCommand.Scan(study, project, dry, progress),
+            (model, asked, project, dry, progress) => StudyCommand.Scan(model, asked, project, dry, progress));
 
         if (options.Has("json"))
         {
@@ -165,12 +144,7 @@ public static partial class Program
                 $"would scan {outcome.Parameter}{(outcome.Against is { } and ? " and " + and.Parameter : string.Empty)} over {outcome.FigureOfMerit.Name} in "
                 + $"{outcome.ModelPath}"));
 
-            if (request is not null)
-            {
-                Console.Out.WriteLine($"would write {outcome.StudyPath}");
-            }
-
-            return (int)ExitCode.Success;
+            return WouldWrite(request is not null, outcome.StudyPath);
         }
 
         Console.Out.WriteLine(string.Create(
@@ -222,12 +196,7 @@ public static partial class Program
 
         Warn(outcome.Warnings);
 
-        Console.Out.WriteLine();
-
-        foreach (var artifact in outcome.Artifacts)
-        {
-            Console.Out.WriteLine($"wrote {artifact}");
-        }
+        Wrote(outcome.Artifacts);
 
         return (int)ExitCode.Success;
     }
@@ -278,12 +247,9 @@ public static partial class Program
             return true;
         }
 
-        foreach (var (flag, given, why) in needed)
+        if (!HasAll(options, "a search", needed))
         {
-            if (!given)
-            {
-                return Refuse(options, flag, $"a search described on the command line needs --{flag}, which {why}.");
-            }
+            return false;
         }
 
         request = new OptimizeRequest(
@@ -329,12 +295,9 @@ public static partial class Program
             return true;
         }
 
-        foreach (var (flag, given, why) in needed)
+        if (!HasAll(options, "a scan", needed))
         {
-            if (!given)
-            {
-                return Refuse(options, flag, $"a scan described on the command line needs --{flag}, which {why}.");
-            }
+            return false;
         }
 
         if (also.Count > 1)
@@ -367,16 +330,12 @@ public static partial class Program
             return (int)ExitCode.ValidationFailure;
         }
 
-        var given = Path.GetFullPath(options.Positional[0]);
-        var layout = new ProjectLayout(options.PathValue(PathOption.Project) ?? InferProjectRoot(given));
-        var saying = Saying();
-
-        void Progress(BoundaryProgress reached) =>
-            saying(() => string.Create(CultureInfo.InvariantCulture, $"{reached.Done} tried, of {reached.AtMost} at most"));
-
-        var outcome = Described(request is not null, () => request is null
-            ? StudyCommand.Boundary(given, layout, options.Has("dry-run"), Progress)
-            : StudyCommand.Boundary(given, request, layout, options.Has("dry-run"), Progress));
+        var outcome = Studied<BoundaryRequest, BoundaryProgress, BoundaryOutcome>(
+            options,
+            request,
+            reached => string.Create(CultureInfo.InvariantCulture, $"{reached.Done} tried, of {reached.AtMost} at most"),
+            (study, project, dry, progress) => StudyCommand.Boundary(study, project, dry, progress),
+            (model, asked, project, dry, progress) => StudyCommand.Boundary(model, asked, project, dry, progress));
 
         if (options.Has("json"))
         {
@@ -393,12 +352,7 @@ public static partial class Program
                 $"would bisect for {outcome.Parameter} where {outcome.FigureOfMerit.Name} crosses "
                 + $"{outcome.Threshold:G6} in {outcome.ModelPath}"));
 
-            if (request is not null)
-            {
-                Console.Out.WriteLine($"would write {outcome.StudyPath}");
-            }
-
-            return (int)ExitCode.Success;
+            return WouldWrite(request is not null, outcome.StudyPath);
         }
 
         if (outcome.Boundary is { } boundary)
@@ -439,12 +393,7 @@ public static partial class Program
 
         Warn(outcome.Warnings);
 
-        Console.Out.WriteLine();
-
-        foreach (var artifact in outcome.Artifacts)
-        {
-            Console.Out.WriteLine($"wrote {artifact}");
-        }
+        Wrote(outcome.Artifacts);
 
         return outcome.Converged ? (int)ExitCode.Success : (int)ExitCode.ConvergenceFailure;
     }
@@ -482,16 +431,12 @@ public static partial class Program
             return (int)ExitCode.ValidationFailure;
         }
 
-        var given = Path.GetFullPath(options.Positional[0]);
-        var layout = new ProjectLayout(options.PathValue(PathOption.Project) ?? InferProjectRoot(given));
-        var saying = Saying();
-
-        void Progress(SearchProgress reached) =>
-            saying(() => string.Create(CultureInfo.InvariantCulture, $"{reached.Done} tried, of {reached.AtMost} at most"));
-
-        var outcome = Described(request is not null, () => request is null
-            ? StudyCommand.Optimize(given, layout, options.Has("dry-run"), Progress)
-            : StudyCommand.Optimize(given, request, layout, options.Has("dry-run"), Progress));
+        var outcome = Studied<OptimizeRequest, SearchProgress, OptimizeOutcome>(
+            options,
+            request,
+            reached => string.Create(CultureInfo.InvariantCulture, $"{reached.Done} tried, of {reached.AtMost} at most"),
+            (study, project, dry, progress) => StudyCommand.Optimize(study, project, dry, progress),
+            (model, asked, project, dry, progress) => StudyCommand.Optimize(model, asked, project, dry, progress));
 
         if (options.Has("json"))
         {
@@ -507,12 +452,7 @@ public static partial class Program
                 $"would {(outcome.Target is { } aim ? string.Create(CultureInfo.InvariantCulture, $"come near {aim:G8} {outcome.FigureOfMerit.Unit} of") : outcome.Sense.ToLowerInvariant())} {outcome.FigureOfMerit.Name} "
                 + $"by {outcome.Algorithm} over {outcome.ModelPath}");
 
-            if (request is not null)
-            {
-                Console.Out.WriteLine($"would write {outcome.StudyPath}");
-            }
-
-            return (int)ExitCode.Success;
+            return WouldWrite(request is not null, outcome.StudyPath);
         }
 
         foreach (var (name, measured) in outcome.Best)
@@ -537,11 +477,7 @@ public static partial class Program
             $"{outcome.Algorithm}: {outcome.Evaluations} evaluations, {outcome.Failures} failed, "
             + $"converged {outcome.Converged}"));
 
-        foreach (var warning in outcome.Objective.Warnings)
-        {
-            var stream = warning.Suppressible ? Console.Out : Console.Error;
-            stream.WriteLine($"  [{warning.Severity}] {warning.Code}: {warning.Message}");
-        }
+        Warn(outcome.Objective.Warnings);
 
         // What the evaluations earned on the way. An optimizer walks towards
         // whatever scores best, so a corner of the box where the solve stops
@@ -549,12 +485,7 @@ public static partial class Program
         // silently.
         Warn(outcome.Warnings);
 
-        Console.Out.WriteLine();
-
-        foreach (var artifact in outcome.Artifacts)
-        {
-            Console.Out.WriteLine($"wrote {artifact}");
-        }
+        Wrote(outcome.Artifacts);
 
         return (int)(outcome.Converged ? ExitCode.Success : ExitCode.ConvergenceFailure);
     }
@@ -584,6 +515,16 @@ public static partial class Program
         foreach (var warning in warnings)
         {
             var stream = warning.IsSuppressible ? Console.Out : Console.Error;
+            stream.WriteLine($"  [{warning.Severity}] {warning.Code}: {warning.Message}");
+        }
+    }
+
+    /// <summary>The same for warnings already in the shape a result is written in.</summary>
+    private static void Warn(IReadOnlyList<WarningJson> warnings)
+    {
+        foreach (var warning in warnings)
+        {
+            var stream = warning.Suppressible ? Console.Out : Console.Error;
             stream.WriteLine($"  [{warning.Severity}] {warning.Code}: {warning.Message}");
         }
     }

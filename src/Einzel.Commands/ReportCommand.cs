@@ -405,29 +405,6 @@ public static class ReportCommand
         return new ReportOutcome(layout.Root, runs, [.. Figures(layout)], warnings);
     }
 
-    /// <summary>Accounts for the project a model belongs to.</summary>
-    /// <param name="modelPath">Any model in it.</param>
-    /// <returns>The account.</returns>
-    /// <exception cref="ArgumentException"><paramref name="modelPath"/> is blank.</exception>
-    /// <remarks>
-    /// The walk lives here rather than in the caller for the reason
-    /// <see cref="ProjectCommand.ForModel"/> gives, and falls back to the model's own
-    /// directory rather than the working directory - the correction
-    /// <c>InferProjectRoot</c> needed after a study wrote into whatever tree the caller
-    /// happened to be standing in.
-    /// </remarks>
-    public static ReportOutcome ForModel(string modelPath)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
-
-        var absolute = Path.GetFullPath(modelPath);
-
-        return Execute(
-            ProjectLayout.Find(absolute)?.Root
-            ?? Path.GetDirectoryName(absolute)
-            ?? ".");
-    }
-
     /// <summary>One run, from its manifest and whatever answer sits beside it.</summary>
     private static ReportedRun Describe(ProjectLayout layout, VerifiedResult verified)
     {

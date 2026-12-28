@@ -9,6 +9,8 @@ using Einzel.Core.Units;
 using Einzel.Io;
 using Einzel.Project;
 
+using static Einzel.Commands.Refusal;
+
 namespace Einzel.Commands;
 
 /// <summary>A test of one figure of a model: written, changed or taken away.</summary>
@@ -244,14 +246,6 @@ public static class ExpectCommand
             return null;
         }
     }
-
-    private static EinzelException Refused(string flag, string constraint, string suggestion) => new(new EinzelError
-    {
-        Code = ErrorCodes.ValueOutOfBounds,
-        Path = FlagPath.Of(flag),
-        Constraint = constraint,
-        Suggestion = suggestion,
-    });
 
     /// <summary>What is expected, in another unit of its kind.</summary>
     /// <param name="expectation">What is expected.</param>

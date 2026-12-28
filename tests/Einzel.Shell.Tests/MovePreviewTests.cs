@@ -33,11 +33,11 @@ public sealed class MovePreviewTests(ITestOutputHelper output) : IDisposable
     [InlineData(null)]
     [InlineData("high-x")]
     [InlineData("low-y")]
-    public void ThePictureDuringTheDragIsThePictureAfterTheDrop(string? face)
+    public async Task ThePictureDuringTheDragIsThePictureAfterTheDrop(string? face)
     {
         var (path, session, editor) = Opened("einzel-lens", "center");
         var before = File.ReadAllBytes(path);
-        var unmoved = session.Viewport();
+        var unmoved = await session.ViewportAsync();
         var actions = session.Actions.Count;
         var step = new ElectrodeStep('x', 1.5, face is null ? [1.5, 0.0, 0.0] : [0.0, 0.0, 0.0]) { Face = face };
 

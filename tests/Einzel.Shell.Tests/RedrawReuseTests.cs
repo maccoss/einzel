@@ -82,7 +82,7 @@ public sealed class RedrawReuseTests(ITestOutputHelper output) : IDisposable
         Assert.Equal((2, 1), (session.Solves.Solved, session.Solves.Reused));
 
         // And nothing but the redraw uses what is held.
-        _ = session.Viewport();
+        _ = await session.ResultsAsync(preview: true);
         Assert.Equal((2, 1), (session.Solves.Solved, session.Solves.Reused));
     }
 

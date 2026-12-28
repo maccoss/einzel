@@ -718,16 +718,5 @@ public static class MeshUncertainty
     }
 
     private static Geometry3D Declared(CompiledSolvedField3D volume, double ratio) =>
-        new(
-            volume.MinX, volume.MinY, volume.MinZ,
-            volume.MaxX, volume.MaxY, volume.MaxZ,
-            volume.CellSize * ratio,
-            volume.Electrodes,
-            volume.Tolerance)
-        {
-            Drives = volume.Drives,
-            Stages = volume.Stages,
-            Faces = Geometry3D.FacesOf(volume.Faces),
-            ReflectAboutX = volume.ReflectAboutX,
-        };
+        Geometry3D.Of(volume) with { CellSize = volume.CellSize * ratio };
 }

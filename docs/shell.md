@@ -332,7 +332,7 @@ the smallest potential**, because a graded ring stack (a funnel, a mobility tunn
 fractions of a volt beside rings at tens of volts in a continuous chain, with no gap anywhere,
 and is drawn as it always was. **A model whose electrodes lie within a decade of each other is
 drawn exactly as before** - the linear color branch is the expression every picture used, asserted
-to the bit, and its levels the evenly spaced ones. Which shipped models bend is in the changelog.
+to the bit, and its levels the evenly spaced ones. Which shipped models bend is in the changelog archive.
 
 ### One line geometry for the whole bundle
 

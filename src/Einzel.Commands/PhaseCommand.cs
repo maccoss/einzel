@@ -39,7 +39,7 @@ public sealed record PhaseListOutcome(string ModelPath, IReadOnlyList<DeclaredPh
 /// <param name="Changed">What changed, a line each.</param>
 /// <param name="Errors">Why it was not applied, or what was wrong with the model before it.</param>
 public sealed record PhaseEditOutcome(
-    string ModelPath, string Action, string Name, int Place, bool Applied, IReadOnlyList<string> Changed, IReadOnlyList<EinzelError> Errors);
+    string ModelPath, string Action, string Name, int Place, bool Applied, IReadOnlyList<string> Changed, IReadOnlyList<EinzelError> Errors) : IEditOutcome;
 
 /// <summary>What to change about a phase. Anything left null stays as it is.</summary>
 public sealed record PhaseChange
@@ -175,45 +175,32 @@ public static class PhaseCommand
     private static double Tidy(double value) =>
         double.Parse(value.ToString("G12", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
 
-    private sealed class Editing
+    private sealed class Editing : ModelEditing
     {
-        private readonly JsonObject _root;
-        private readonly bool _stood;
         private readonly Dictionary<string, Quantity> _values;
-        private readonly List<string> _changed = [];
 
         // Where the timeline is written: the model's own, or the one element's that has it.
         private readonly JsonObject _holder;
         private readonly string _key;
 
         public Editing(string modelPath)
+            : base(modelPath)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
-
-            ModelPath = Path.GetFullPath(modelPath);
-
-            var document = ModelJson.Parse(File.ReadAllText(ModelPath));
-            var before = ModelValidator.Validate(document, null, Path.GetDirectoryName(ModelPath));
-
-            _stood = before.IsValid;
-            _values = (before.Model?.Parameters ?? ParameterSurface.Resolve(document.Parameters, null, []))
+            _values = (Before.Model?.Parameters ?? ParameterSurface.Resolve(Document.Parameters, null, []))
                 ?.Values().ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal) ?? [];
-            _root = JsonNode.Parse(ModelJson.Write(document))!.AsObject();
 
-            var solves = (_root["fields"] as JsonArray ?? []).OfType<JsonObject>()
+            var solves = (Root["fields"] as JsonArray ?? []).OfType<JsonObject>()
                 .SelectMany(f => new[] { f["solve"] as JsonObject, f["solve3d"] as JsonObject }).OfType<JsonObject>();
 
-            (_holder, _key) = _root["sequence"] is null && solves.FirstOrDefault(s => s["stages"] is JsonArray { Count: > 0 }) is { } staged
+            (_holder, _key) = Root["sequence"] is null && solves.FirstOrDefault(s => s["stages"] is JsonArray { Count: > 0 }) is { } staged
                 ? (staged, "stages")
-                : (_root, "sequence");
+                : (Root, "sequence");
             Phases = _holder[_key] as JsonArray ?? [];
         }
 
-        public string ModelPath { get; }
-
         public JsonArray Phases { get; }
 
-        private JsonObject Parameters => _root["parameters"] as JsonObject ?? [];
+        private JsonObject Parameters => Root["parameters"] as JsonObject ?? [];
 
         private string NameOf(int at) => (string?)Phases[at]!["name"] ?? string.Create(CultureInfo.InvariantCulture, $"stage {at}");
 
@@ -325,7 +312,7 @@ public static class PhaseCommand
 
             Phases.Insert(at, made);
             _holder[_key] = Phases;
-            _changed.Add($"added {name}, {(at == 0 ? "at the start" : $"after {NameOf(at - 1)}")}");
+            Say($"added {name}, {(at == 0 ? "at the start" : $"after {NameOf(at - 1)}")}");
         }
 
         private bool Taken(string name) => Enumerable.Range(0, Phases.Count).Any(i => NameOf(i) == name);
@@ -339,7 +326,7 @@ public static class PhaseCommand
                 Require(!string.IsNullOrWhiteSpace(name), "rename", "a phase's name has something in it", "say what it is for, as in 'fill'");
                 Require(!Taken(name), "rename", $"the model has a phase called '{name}' already", "give this one another name");
 
-                _changed.Add($"{NameOf(at)} is called {name}");
+                Say($"{NameOf(at)} is called {name}");
                 phase["name"] = name;
             }
 
@@ -353,7 +340,7 @@ public static class PhaseCommand
                 var unit = was is null ? "us" : (string?)phase["duration"]?["unit"] ?? "us";
 
                 phase["duration"] = new JsonObject { ["value"] = Tidy(Quantity.From(duration, "us").In(unit)), ["unit"] = unit };
-                _changed.Add($"{NameOf(at)} lasts {Said(duration)} us" + (was is { } before ? $", from {Said(before)}" : string.Empty));
+                Say($"{NameOf(at)} lasts {Said(duration)} us" + (was is { } before ? $", from {Said(before)}" : string.Empty));
             }
 
             foreach (var (setting, value) in change.Holds)
@@ -377,7 +364,7 @@ public static class PhaseCommand
                     phase["mode"] = mode;
                 }
 
-                _changed.Add($"{NameOf(at)} follows ions {(mode == ModelsOwn ? "as the model does" : $"by {mode}")}");
+                Say($"{NameOf(at)} follows ions {(mode == ModelsOwn ? "as the model does" : $"by {mode}")}");
             }
         }
 
@@ -396,7 +383,7 @@ public static class PhaseCommand
                     phase.Remove(block);
                 }
 
-                _changed.Add($"{NameOf(at)} no longer {(block == "set" ? "sets" : "ramps")} {setting}");
+                Say($"{NameOf(at)} no longer {(block == "set" ? "sets" : "ramps")} {setting}");
                 return;
             }
 
@@ -425,7 +412,7 @@ public static class PhaseCommand
             }
 
             there[setting] = new JsonObject { ["value"] = to, ["unit"] = unit };
-            _changed.Add($"{NameOf(at)} {(block == "set" ? "sets" : "ramps")} {setting} to {Said(to)}{(unit is "" or "1" ? string.Empty : " " + unit)}");
+            Say($"{NameOf(at)} {(block == "set" ? "sets" : "ramps")} {setting} to {Said(to)}{(unit is "" or "1" ? string.Empty : " " + unit)}");
         }
 
         /// <summary>The free parameters that say what an electrode holds, and nothing about where one is, the ions or the gas.</summary>
@@ -449,7 +436,7 @@ public static class PhaseCommand
         {
             var (holds, places) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
 
-            foreach (var element in (_root["fields"] as JsonArray ?? []).OfType<JsonObject>())
+            foreach (var element in (Root["fields"] as JsonArray ?? []).OfType<JsonObject>())
             {
                 if ((element["solve"] ?? element["solve3d"]) is not JsonObject solve)
                 {
@@ -470,7 +457,7 @@ public static class PhaseCommand
             }
 
             // The ion's mass may set a voltage, and it is the ion's: a phase that changed it would change the voltage alone.
-            foreach (var (key, value) in _root.Where(p => p.Key is not ("fields" or "parameters" or "sequence")))
+            foreach (var (key, value) in Root.Where(p => p.Key is not ("fields" or "parameters" or "sequence")))
             {
                 Reach(value, places);
             }
@@ -523,20 +510,18 @@ public static class PhaseCommand
             if (action == "remove")
             {
                 Phases.RemoveAt(at);
-                _changed.Add($"removed {name}");
+                Say($"removed {name}");
 
                 if (Phases.Count == 0)
                 {
                     _holder.Remove(_key);
-                    _changed.Add("the instrument holds one state throughout");
+                    Say("the instrument holds one state throughout");
                 }
             }
 
-            var document = ModelJson.Parse(_root.ToJsonString());
-            var after = ModelValidator.Validate(document, null, Path.GetDirectoryName(ModelPath));
-            var applied = after.IsValid || !_stood;
+            var (text, applied, changed, errors) = Finished();
 
-            return (ModelJson.Write(document), new PhaseEditOutcome(ModelPath, action, name, at + 1, applied, applied ? _changed : [], after.Errors));
+            return (text, new PhaseEditOutcome(ModelPath, action, name, at + 1, applied, changed, errors));
         }
     }
 }

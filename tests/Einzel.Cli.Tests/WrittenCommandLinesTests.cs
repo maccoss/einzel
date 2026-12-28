@@ -105,7 +105,7 @@ public sealed class WrittenCommandLinesTests(ITestOutputHelper output)
     /// The pages that record what was the case when they were written - a changelog entry quotes
     /// the command line of its day - and are not instructions.
     /// </summary>
-    private static readonly string[] History = ["changelog.md", "astral-log.md"];
+    private static readonly string[] History = ["changelog.md", "changelog-archive.md", "astral-log.md"];
 
     /// <summary>The command lines in a text: each one's verb, as the registry keys it, and its flags.</summary>
     private static IEnumerable<(string Verb, IReadOnlyList<string> Flags)> CommandLines(string text)

@@ -75,16 +75,20 @@ The goal is to **build the software described in the specification**: a general,
 
 **The companion memo's MR-TOF is the first customer, not the design target.** It is a proof of concept that exercises the machinery end to end; the spec's own test of generality is §21 Phase 5 — "a second, unrelated instrument modeled by someone who did not write the code." Nothing device-specific may leak below `Einzel.Library` (architecture invariant 2). When adding capability, ask what it would take for a funnel or a quadrupole, not only for this analyzer.
 
-**Where the work is** — the stage-by-stage record of what has been built, measured and
-fixed — is kept in `docs/changelog.md` and imported here, so every session loads it at
-startup as though it were written in this file:
+**What was built, measured and fixed lately** is kept in `docs/changelog.md` and imported here,
+so every session loads it at startup as though it were written in this file:
 
 @docs/changelog.md
 
-**Add new entries to `docs/changelog.md`, not here.** GitHub Copilot's pull-request review
-reads this file as its instructions, and while the record lived here it failed on every pull
-request with "Prompt too big": 420 KB against a limit of about 110,000 tokens. The import
+**Add new entries to the end of `docs/changelog.md`, not here.** GitHub Copilot's pull-request
+review reads this file as its instructions, and while the record lived here it failed on every
+pull request with "Prompt too big": 420 KB against a limit of about 110,000 tokens. The import
 keeps the record in every Claude session and out of Copilot's prompt.
+
+**Everything earlier is in `docs/changelog-archive.md`, which nothing loads.** At 1.1 MB the
+record was filling a session before any work was done. Search the archive before redoing something
+or asking why a number is what it is. A test holds `docs/changelog.md` under 100 KB: when it
+fails, move the oldest entries to the end of the archive.
 
 **`SPEC.md` is the living specification** — see the note at the top of this file for what it holds and when to update it.
 

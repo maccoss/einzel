@@ -75,6 +75,33 @@ public sealed record Geometry3D(
     /// </remarks>
     public double? ReflectAboutX { get; init; }
 
+    /// <summary>The geometry a compiled solve declares, all of it.</summary>
+    /// <param name="solve">The compiled solve.</param>
+    /// <returns>The geometry.</returns>
+    /// <remarks>
+    /// The one place a declaration is copied field by field, because a copy leaves out whatever was
+    /// added last and says nothing: there were sixteen, and a pilot that had quietly grounded every
+    /// face was timing a problem nobody asked about. A caller that wants another cell size, or no
+    /// drives, says so with <c>with</c>.
+    /// </remarks>
+    public static Geometry3D Of(Core.Model.CompiledSolvedField3D solve)
+    {
+        ArgumentNullException.ThrowIfNull(solve);
+
+        return new Geometry3D(
+            solve.MinX, solve.MinY, solve.MinZ,
+            solve.MaxX, solve.MaxY, solve.MaxZ,
+            solve.CellSize,
+            solve.Electrodes,
+            solve.Tolerance)
+        {
+            Drives = solve.Drives,
+            Stages = solve.Stages,
+            Faces = FacesOf(solve.Faces),
+            ReflectAboutX = solve.ReflectAboutX,
+        };
+    }
+
     /// <summary>The six faces a compiled solve declares, in this type's own terms.</summary>
     /// <param name="declared">The compiled faces, or empty for a grounded box.</param>
     /// <returns>Six conditions, or empty.</returns>

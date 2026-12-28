@@ -54,7 +54,7 @@ public sealed class MovePreview
     /// <param name="modelPath">The model document.</param>
     /// <param name="electrode">The electrode.</param>
     /// <param name="step">How far it, or one face of it, has been taken.</param>
-    /// <returns>The picture <see cref="ShellSession.Viewport"/> would give after the same change, or why there is none.</returns>
+    /// <returns>The picture <see cref="ShellSession.ViewportAsync"/> would give after the same change, or why there is none.</returns>
     /// <remarks>
     /// Not journaled, because nothing is done: the change is, when the electrode is dropped. Both halves are
     /// the commands' own, what <c>einzel electrode</c> would write and the redraw after it.

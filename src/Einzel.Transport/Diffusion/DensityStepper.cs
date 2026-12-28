@@ -10,35 +10,25 @@ public enum StepScheme
     Implicit,
 }
 
-/// <summary>What one step did, beyond moving the density.</summary>
+/// <summary>What one step did, beyond moving the density and filling the run's own ledger of what each surface took.</summary>
 /// <param name="Collected">Ions that reached a collecting edge.</param>
-/// <param name="Absorbed">Ions lost, by the name of the surface that took them.</param>
 /// <param name="Sweeps">Gauss-Seidel sweeps taken, zero on the explicit path.</param>
 /// <param name="SweepChange">
-/// The largest change the last sweep made to any cell, relative to the largest
-/// density.
+/// The largest change the last sweep made to any cell, relative to the largest density.
 /// </param>
 /// <remarks>
+/// <para>
 /// <b>A change rather than a residual, named as one.</b> The stopping criterion is how
 /// much the last sweep moved the answer, not the norm of <c>b - Ax</c>. For a monotone
 /// iteration on an M-matrix - which this is - the two are proportional and the change
 /// bounds the remaining error by a factor of one over one minus the convergence rate;
 /// the true residual would cost an extra pass over the grid. Calling it a residual
 /// would invite a reader to assume the stronger quantity.
-/// </remarks>
-public readonly record struct StepReport(
-    double Collected,
-    IReadOnlyList<(string Where, double Ions)> Absorbed,
-    int Sweeps,
-    double SweepChange);
-
-/// <summary>What one step did, for a run that keeps its own ledger of what each surface took.</summary>
-/// <param name="Collected">Ions that reached a collecting edge.</param>
-/// <param name="Sweeps">Gauss-Seidel sweeps taken, zero on the explicit path.</param>
-/// <param name="SweepChange">The largest relative change the last sweep made.</param>
-/// <remarks>
+/// </para>
+/// <para>
 /// No list of what was absorbed: that is in the caller's ledger, which the next step empties,
 /// and a report carrying it would change under a step taken after it was kept.
+/// </para>
 /// </remarks>
 internal readonly record struct StepTotals(double Collected, int Sweeps, double SweepChange);
 
@@ -86,32 +76,6 @@ public static class DensityStepper
     /// used all of them is visible rather than silently worse.
     /// </remarks>
     public const int MaximumSweeps = 200;
-
-    /// <summary>Advances the density by one step.</summary>
-    /// <param name="density">The density now.</param>
-    /// <param name="next">Where the new density is written.</param>
-    /// <param name="faces">The assembled flux operator.</param>
-    /// <param name="absorbers">Cells inside a conductor.</param>
-    /// <param name="scheme">Which time discretization to use.</param>
-    /// <param name="dt">The step, in seconds.</param>
-    /// <param name="tolerance">Relative sweep change the implicit solve stops at.</param>
-    /// <returns>What the step did.</returns>
-    /// <exception cref="ArgumentNullException">Any reference argument is null.</exception>
-    public static StepReport Advance(
-        DensityField density,
-        DensityField next,
-        FaceCoefficients faces,
-        AbsorbingCells absorbers,
-        StepScheme scheme,
-        double dt,
-        double tolerance = 1e-10)
-    {
-        var ledger = new StepLedger();
-        var step = Advance(density, next, faces, absorbers, scheme, dt, ledger, tolerance);
-
-        // A copy, so that the report is what this step did and nothing a later one does.
-        return new StepReport(step.Collected, [.. ledger], step.Sweeps, step.SweepChange);
-    }
 
     /// <summary>Advances the density by one step, writing what each surface took into a ledger the caller keeps.</summary>
     /// <param name="density">The density now.</param>

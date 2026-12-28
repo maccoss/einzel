@@ -460,14 +460,5 @@ public sealed class SharedFaceCorpusTests(ITestOutputHelper output) : IDisposabl
         Fields = [.. model.Fields.Select((f, k) => k == index ? f with { Solve = solve } : f)],
     };
 
-    private static Geometry3D Volume(CompiledSolvedField3D solve) => new(
-        solve.MinX, solve.MinY, solve.MinZ,
-        solve.MaxX, solve.MaxY, solve.MaxZ,
-        solve.CellSize, solve.Electrodes, solve.Tolerance)
-    {
-        Drives = solve.Drives,
-        Stages = solve.Stages,
-        Faces = Geometry3D.FacesOf(solve.Faces),
-        ReflectAboutX = solve.ReflectAboutX,
-    };
+    private static Geometry3D Volume(CompiledSolvedField3D solve) => Geometry3D.Of(solve);
 }

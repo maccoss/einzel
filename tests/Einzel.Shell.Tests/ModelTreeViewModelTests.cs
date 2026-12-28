@@ -357,13 +357,13 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
     /// keyboard out of their box, so the rows must be the same objects afterwards.
     /// </remarks>
     [Fact]
-    public void RefreshingTheHistoryLeavesTheRowsAlone()
+    public async Task RefreshingTheHistoryLeavesTheRowsAlone()
     {
         var (session, tree) = Open();
 
         var rows = tree.Parameters.ToList();
 
-        _ = session.Viewport();
+        _ = await session.ViewportAsync();
         tree.RefreshHistory();
 
         Assert.Equal(rows, tree.Parameters);

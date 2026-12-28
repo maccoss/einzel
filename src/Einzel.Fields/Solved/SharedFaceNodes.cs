@@ -215,12 +215,6 @@ public sealed record SharedFaceNodes(
             WarningSeverity.Qualified);
     }
 
-    /// <summary>The finding as a list of warnings: one, or none when there was nothing.</summary>
-    /// <param name="found">The finding, or null.</param>
-    /// <returns>A list to put on a <see cref="SolveReport"/>.</returns>
-    internal static IReadOnlyList<ValidityWarning> Warnings(SharedFaceNodes? found) =>
-        found is null ? [] : [found.ToWarning()];
-
     /// <summary>
     /// The inclusive range of node indices along one axis that can lie within a closed
     /// interval, widened by a node at each end so rounding cannot shave one off.

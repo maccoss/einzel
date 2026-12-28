@@ -271,6 +271,30 @@ public sealed class IonCommandTests : IDisposable
         Assert.Equal(500.0, (double)JsonNode.Parse(IonCommand.Remove(path, "2").Text)!["ion"]!["massToCharge"]!["value"]!);
     }
 
+    /// <summary>An ion whose name is blank goes by its number, wherever it is listed, and can be given that as its name.</summary>
+    [Theory]
+    [InlineData("ion 2", "dimer")]
+    [InlineData("#2", "ion 2")]
+    public void ABlankNameIsPutRight(string which, string name)
+    {
+        var path = Model("einzel-lens");
+        File.WriteAllText(path, IonCommand.Add(path, 900.0).Text);
+        var root = Read(path);
+        root["species"]![1]!["name"] = " ";
+        File.WriteAllText(path, root.ToJsonString());
+        Assert.Equal(["ion 1", "ion 2"], IonCommand.Kinds(path).Select(k => k.Name));
+
+        var (text, outcome) = IonCommand.Rename(path, which, name);
+        Assert.Single(outcome.Changed);
+        Assert.Empty(outcome.Errors);
+        Assert.Equal(name, (string?)JsonNode.Parse(text)!["species"]![1]!["name"]);
+
+        // Its own name again changes nothing, and another's is still another's.
+        File.WriteAllText(path, text);
+        Assert.Empty(IonCommand.Rename(path, which == "#2" ? which : name, name).Outcome.Changed);
+        Assert.Throws<EinzelException>(() => IonCommand.Rename(path, "#2", "ion 1"));
+    }
+
     /// <summary>A beam and the packet it adds to are two things, and the first ion keeps both.</summary>
     [Fact]
     public void ABeamKeepsThePacketItStartsWith()

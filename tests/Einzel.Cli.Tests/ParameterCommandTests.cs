@@ -254,7 +254,7 @@ public sealed class ParameterCommandTests : IDisposable
         var path = Model("einzel-lens");
         var written = File.ReadAllText(path);
 
-        string Then(Func<string, (string Text, ParameterEditOutcome Outcome)> edit)
+        string Then(Func<string, (string Text, NamedEditOutcome Outcome)> edit)
         {
             var text = edit(path).Text;
             File.WriteAllText(path, text);

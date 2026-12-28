@@ -1693,6 +1693,43 @@ public static class RunCommand
         };
     }
 
+    /// <summary>What produced a run: the model, its inputs, the engine and the machine (GRD-7).</summary>
+    /// <param name="validation">What the run was made from.</param>
+    /// <param name="project">Where the result belongs, which paths are written relative to.</param>
+    /// <param name="inputHashes">The files it read, as they were when it read them.</param>
+    /// <param name="schemaVersion">
+    /// From the read the run was made from, not a fresh one: see <c>Execute</c>. A valid outcome
+    /// parsed the document, so it carries the version.
+    /// </param>
+    /// <param name="transportMode">How the ions were followed.</param>
+    /// <param name="timestampUtc">When.</param>
+    /// <returns>The manifest, with no artifact in it yet.</returns>
+    private static RunManifest ManifestOf(
+        ValidateOutcome validation,
+        ProjectLayout project,
+        IReadOnlyDictionary<string, string> inputHashes,
+        string schemaVersion,
+        string transportMode,
+        DateTimeOffset timestampUtc) => new()
+    {
+        ModelHash = validation.ModelHash,
+        InputHashes = RunInputs.Checked(inputHashes, project.Root),
+
+        // Which model, as distinct from which content. Without it verify has to find
+        // the model by searching for one that still hashes to the recorded value, and
+        // editing the model that was actually run then makes its drift disappear -
+        // the result re-attaches to whatever else still matches.
+        ModelPath = RunManifest.Portable(
+            Path.GetRelativePath(project.Root, validation.ModelPath)),
+        SchemaVersion = schemaVersion,
+        EngineVersion = EngineBuild.Version,
+        SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
+        TransportMode = transportMode,
+        ComputePath = ComputeLedger.Path,
+        Machine = Environment.MachineName,
+        CreatedUtc = timestampUtc.ToUniversalTime().ToString("O"),
+    };
+
     private static RunOutcome Sequenced(
         CompiledModel model,
         Fields.IElectrostaticField field,
@@ -1718,32 +1755,10 @@ public static class RunCommand
 
         watcher?.Discard();
 
-        var manifest = new RunManifest
-        {
-            ModelHash = validation.ModelHash,
-            InputHashes = RunInputs.Checked(inputHashes, project.Root),
-
-            // Which model, as distinct from which content. Without it verify has to find
-            // the model by searching for one that still hashes to the recorded value, and
-            // editing the model that was actually run then makes its drift disappear -
-            // the result re-attaches to whatever else still matches.
-            ModelPath = RunManifest.Portable(
-                Path.GetRelativePath(project.Root, validation.ModelPath)),
-            // From the read the run was made from, not a fresh one: see Execute. A valid
-            // outcome parsed the document, so it carries the version.
-            SchemaVersion = validation.SchemaVersion!,
-            EngineVersion = EngineBuild.Version,
-            SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
-
-            // Every mode the run used, in the order the phases used them. One mode
-            // recorded here would make a manifest claim to determine a run it does not
-            // describe, which is PRJ-3's whole subject.
-            TransportMode = string.Join(
-                " -> ", outcome.Phases.Select(p => p.Mode).Distinct(StringComparer.Ordinal)),
-            ComputePath = ComputeLedger.Path,
-            Machine = Environment.MachineName,
-            CreatedUtc = timestampUtc.ToUniversalTime().ToString("O"),
-        };
+        // Every mode the run used, in the order the phases used them. One mode
+        // recorded here would make a manifest claim to determine a run it does not
+        // describe, which is PRJ-3's whole subject.
+        var manifest = ManifestOf(validation, project, inputHashes, validation.SchemaVersion!, string.Join(" -> ", outcome.Phases.Select(p => p.Mode).Distinct(StringComparer.Ordinal)), timestampUtc);
 
         Directory.CreateDirectory(project.Results);
 
@@ -2044,22 +2059,7 @@ public static class RunCommand
         watcher?.Discard();
         var result = outcome.Result;
 
-        var manifest = new RunManifest
-        {
-            ModelHash = validation.ModelHash,
-            InputHashes = RunInputs.Checked(inputHashes, project.Root),
-            ModelPath = RunManifest.Portable(
-                Path.GetRelativePath(project.Root, validation.ModelPath)),
-            // From the read the run was made from, not a fresh one: see Execute. A valid
-            // outcome parsed the document, so it carries the version.
-            SchemaVersion = validation.SchemaVersion!,
-            EngineVersion = EngineBuild.Version,
-            SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
-            TransportMode = model.TransportMode,
-            ComputePath = ComputeLedger.Path,
-            Machine = Environment.MachineName,
-            CreatedUtc = timestampUtc.ToUniversalTime().ToString("O"),
-        };
+        var manifest = ManifestOf(validation, project, inputHashes, validation.SchemaVersion!, model.TransportMode, timestampUtc);
 
         Directory.CreateDirectory(project.Results);
 
@@ -2374,27 +2374,7 @@ public static class RunCommand
 
         var (spreadX, spreadY) = result.Density.Spread();
 
-        var manifest = new RunManifest
-        {
-            ModelHash = validation.ModelHash,
-            InputHashes = RunInputs.Checked(inputHashes, project.Root),
-
-            // Which model, as distinct from which content. Without it verify has to find
-            // the model by searching for one that still hashes to the recorded value, and
-            // editing the model that was actually run then makes its drift disappear -
-            // the result re-attaches to whatever else still matches.
-            ModelPath = RunManifest.Portable(
-                Path.GetRelativePath(project.Root, validation.ModelPath)),
-            // From the read the run was made from, not a fresh one: see Execute. A valid
-            // outcome parsed the document, so it carries the version.
-            SchemaVersion = validation.SchemaVersion!,
-            EngineVersion = EngineBuild.Version,
-            SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
-            TransportMode = model.TransportMode,
-            ComputePath = ComputeLedger.Path,
-            Machine = Environment.MachineName,
-            CreatedUtc = timestampUtc.ToUniversalTime().ToString("O"),
-        };
+        var manifest = ManifestOf(validation, project, inputHashes, validation.SchemaVersion!, model.TransportMode, timestampUtc);
 
         Directory.CreateDirectory(project.Results);
 
@@ -3127,25 +3107,7 @@ public static class RunCommand
             .. ProvenanceWarnings(model),
         ];
 
-        var manifest = new RunManifest
-        {
-            ModelHash = validation.ModelHash,
-            InputHashes = RunInputs.Checked(inputHashes, project.Root),
-
-            // Which model, as distinct from which content. Without it verify has to find
-            // the model by searching for one that still hashes to the recorded value, and
-            // editing the model that was actually run then makes its drift disappear -
-            // the result re-attaches to whatever else still matches.
-            ModelPath = RunManifest.Portable(
-                Path.GetRelativePath(project.Root, validation.ModelPath)),
-            SchemaVersion = schemaVersion,
-            EngineVersion = EngineBuild.Version,
-            SolverBehaviorVersion = EngineBuild.SolverBehaviorVersion,
-            TransportMode = model.TransportMode,
-            ComputePath = ComputeLedger.Path,
-            Machine = Environment.MachineName,
-            CreatedUtc = timestampUtc.ToUniversalTime().ToString("O"),
-        };
+        var manifest = ManifestOf(validation, project, inputHashes, schemaVersion, model.TransportMode, timestampUtc);
 
 
         // Assembled here rather than at the result, because the exported file must carry

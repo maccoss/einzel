@@ -50,18 +50,7 @@ public sealed class CutArmAllowanceTests(ITestOutputHelper output)
     {
         foreach (var solve in Compile(template).Fields.Select(f => f.Solve3D).OfType<CompiledSolvedField3D>())
         {
-            var geometry = new Geometry3D(
-                solve.MinX, solve.MinY, solve.MinZ,
-                solve.MaxX, solve.MaxY, solve.MaxZ,
-                solve.CellSize,
-                solve.Electrodes,
-                solve.Tolerance)
-            {
-                Drives = solve.Drives,
-                Stages = solve.Stages,
-                Faces = Geometry3D.FacesOf(solve.Faces),
-                ReflectAboutX = solve.ReflectAboutX,
-            };
+            var geometry = Geometry3D.Of(solve);
 
             var grid = GeometryBuilder3D.BuildGrid(geometry);
             var cuts = GeometryBuilder3D.BuildMask(geometry, grid).Cuts;
@@ -108,18 +97,7 @@ public sealed class CutArmAllowanceTests(ITestOutputHelper output)
     {
         foreach (var solve in Compile(template).Fields.Select(f => f.Solve3D).OfType<CompiledSolvedField3D>())
         {
-            var geometry = new Geometry3D(
-                solve.MinX, solve.MinY, solve.MinZ,
-                solve.MaxX, solve.MaxY, solve.MaxZ,
-                solve.CellSize,
-                solve.Electrodes,
-                solve.Tolerance)
-            {
-                Drives = solve.Drives,
-                Stages = solve.Stages,
-                Faces = Geometry3D.FacesOf(solve.Faces),
-                ReflectAboutX = solve.ReflectAboutX,
-            };
+            var geometry = Geometry3D.Of(solve);
 
             var grid = GeometryBuilder3D.BuildGrid(geometry);
             var mask = GeometryBuilder3D.BuildMask(geometry, grid);
