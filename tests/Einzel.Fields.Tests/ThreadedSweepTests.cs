@@ -46,6 +46,7 @@ public sealed class ThreadedSweepTests(ITestOutputHelper output)
             rows.Add("sphere", false, degree);
             rows.Add("mirrored", true, degree);
             rows.Add("mirrored", false, degree);
+            rows.Add("thin", null, degree);
         }
 
         return rows;
@@ -830,6 +831,7 @@ public sealed class ThreadedSweepTests(ITestOutputHelper output)
     {
         "plates" => SolveMemoryTests.Plates(0.0005),
         "sphere" => SolveMemoryTests.Sphere(0.000625),
+        "thin" => SolveMemoryTests.UprightSlab(0.064),
         _ => Mirrored(),
     };
 

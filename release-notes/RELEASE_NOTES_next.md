@@ -248,7 +248,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - `einzel estimate`, and the window's cost check, say how much memory the program may use while it runs as well as how much it needs, and time a density run on your computer instead of quoting a rate that had become up to twenty times too slow.
 - `einzel estimate` on a scan or a tolerance sweep allows for several instruments being worked out at once. It added up their times, and could say 14 minutes for a sweep that takes half a minute.
 - **Volume models with thick electrodes solve up to three times as fast**, and no longer slow down at some mesh sizes, which had also made their time estimates too short. They hold about half as much memory again, and
-  the last digits of their fields differ. Volume models with thin electrodes hold about a third less memory: `linear-ion-trap-3d` 112 MB where it was 170.
+  the last digits of their fields differ, so `einzel verify` reports that the solver has changed since an earlier run. Thin slabs between mirror faces gain the most, and some that did not converge now do. Volume models with thin electrodes hold about a third less memory: `linear-ion-trap-3d` 112 MB where it was 170.
 - **Solving a volume model is 1.2 to 2.4 times as fast on a 24-core machine**, most on models with thin
   electrodes such as `linear-ion-trap-3d` (10.2 to 4.3 s). The field is the same to the last bit on
   any number of processors. On a single processor small models are up to a quarter slower.

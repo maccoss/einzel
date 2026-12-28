@@ -216,6 +216,97 @@ public sealed class HierarchyFallbackTests(ITestOutputHelper output)
         Assert.InRange(cycles[1] - cycles[0], -3, 3);
     }
 
+    /// <summary>
+    /// A box thin on one axis between mirrors, whose descent stops at a bottom level thousands of
+    /// nodes across, takes as few cycles as any other.
+    /// </summary>
+    /// <remarks>
+    /// With only the bottom's few sweeps these ran out of their two hundred cycles, or took a
+    /// hundred, where the hierarchy rebuilt from the geometry had taken tens.
+    /// </remarks>
+    [Theory]
+    [InlineData(128, 128, "slab between mirrors")]
+    [InlineData(128, 128, "quarter of a slab")]
+    [InlineData(256, 32, "duct")]
+    [InlineData(512, 4, "rail")]
+    public void AThinBoxBetweenMirrorsConverges(int alongX, int alongY, string shape)
+    {
+        var (mirror, ground) = (EdgeCondition.Neumann, EdgeCondition.Dirichlet);
+        var quarter = shape.StartsWith("quarter", StringComparison.Ordinal);
+
+        var bar = new CompiledElectrode3D
+        {
+            Name = "bar", Shape = Electrode3DShape.Box,
+            MinX = quarter ? -1.0 : 50.3 * Cell, MaxX = (quarter ? 20.4 : 70.4) * Cell,
+            MinY = quarter || alongY == 4 ? -1.0 : 10.2 * Cell, MaxY = (alongY == 4 ? 1.6 : 20.6) * Cell,
+            MinZ = -1.0, MaxZ = 1.0,
+            Potential = Applied,
+        };
+
+        var geometry = new Geometry3D(0.0, 0.0, 0.0, alongX * Cell, alongY * Cell, 4 * Cell, Cell, [bar], 1e-8)
+        {
+            Faces = quarter
+                ? [mirror, ground, mirror, ground, mirror, mirror]
+                : [ground, ground, mirror, mirror, mirror, mirror],
+        };
+
+        var (_, report) = Solve(geometry, galerkin: null, shape);
+
+        output.WriteLine($"{report.Levels} level(s), the lowest {report.CoarsestNodes:N0} nodes, {report.Sweeps} sweeps");
+
+        Assert.True(report.CoarsestNodes > 2000, "the bottom is small, so this shows nothing");
+        Assert.True(report.Converged);
+        Assert.False(report.SwitchedHierarchy);
+        Assert.InRange(report.Cycles, 1, 15);
+    }
+
+    /// <summary>
+    /// A start that already meets the tolerance forms no coarse levels, which a sweep of
+    /// something the field does not depend on would pay for at every draw.
+    /// </summary>
+    [Fact]
+    public void AStartThatIsAlreadySolvedFormsNoLevels()
+    {
+        var geometry = Bar(20.3, 14.4);
+        var mask = GeometryBuilder3D.BuildMask(geometry, GeometryBuilder3D.BuildGrid(geometry));
+        var (solved, _) = PoissonSolver3D.Solve(mask, 1e-10);
+
+        using var reading = PhaseClock.Read(out var phases);
+
+        var (_, report) = PoissonSolver3D.Solve(mask, 1e-8, nearby: solved.Values.ToArray());
+
+        Assert.True(report.Converged);
+        Assert.Equal(0, report.Cycles);
+        Assert.Equal(mask.Grid.NodeCount, report.CoarsestNodes);
+        Assert.Equal(0, phases.Count("coarse-operators"));
+
+        // The control: a solve that has cycles to run does form them, under that name.
+        _ = PoissonSolver3D.Solve(mask, 1e-8);
+        Assert.Equal(1, phases.Count("coarse-operators"));
+    }
+
+    /// <summary>
+    /// A grid two cells deep on one axis has no coarse level to be formed either way, and a solve
+    /// of it that runs out of cycles says so rather than looking for one for ever.
+    /// </summary>
+    /// <remarks>
+    /// The grid is made here because a model's is never fewer than four cells deep.
+    /// </remarks>
+    [Fact]
+    public async Task ASolveWithNoOtherHierarchyStops()
+    {
+        var geometry = Bar(20.3, 14.4, thick: 2);
+        var mask = GeometryBuilder3D.BuildMask(geometry, new Grid3D(0.0, 0.0, 0.0, Cell, Cell, Cell, 65, 65, 3));
+
+        Assert.False(mask.Grid.CanCoarsen);
+
+        var (_, report) = await Task.Run(() => PoissonSolver3D.Solve(mask, 1e-10, maximumCycles: 1)).WaitAsync(TimeSpan.FromMinutes(1));
+
+        Assert.False(report.Converged);
+        Assert.Equal(1, report.Cycles);
+        Assert.False(report.SwitchedHierarchy);
+    }
+
     /// <summary>Metal too thin to hold a node still takes the hierarchy its memory was stated for.</summary>
     [Fact]
     public void MetalThatHoldsNoNodeIsStillMetal()

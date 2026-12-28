@@ -5502,7 +5502,7 @@ cannot load" call for three different things from a reader.
    **Wherever there is metal in the box, it is what the solver uses.** The choice was made on the
    size of the bottom level the cheap hierarchy could reach, which kept it for fat conductors,
    and there the cycles were 14 at one mesh and 72 at the next. So a study of such a model could
-   take three times its estimate. No solve takes more than 14 on these levels, and they hold 73
+   take three times its estimate. No solve measured took more than 15 on these levels, short of a rail thousands of cells long, and they hold 73
    bytes a node against 49 (129.5 until 2026-12-28). A box with nothing in it keeps the cheap one.
    `SolveReport.Galerkin` says which ran.
 

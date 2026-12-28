@@ -240,7 +240,8 @@ wrong one (deeper *rediscretized* coarsening was 30× faster and gave 486 V of 1
 
 **Any box with metal inside it is solved on them.** The solver used to pick by the size of the
 bottom the cheap hierarchy could reach, which says nothing of its cycles: 14 at one mesh and
-72 at the next, against 6 to 14 here. A box with nothing in it (every self-field solve in open space) keeps
+72 at the next, against 6 to 15 here (a box thin on one axis between mirrors has a large lowest
+level, which is solved by `CoarsestLevel3D` and not swept). A box with nothing in it (every self-field solve in open space) keeps
 the cheap one. The first level is formed from eleven planes of the fine operator at a time, so
 it costs 73 bytes a node against 49. `SolveReport.Galerkin` says which ran.
 

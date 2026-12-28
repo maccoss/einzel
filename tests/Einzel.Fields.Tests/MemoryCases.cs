@@ -65,6 +65,7 @@ internal static class MemoryCases
             "slabs" => () => GeometryBuilder3D.BuildField(SolveMemoryTests.Plates(size)).Field,
             "driven-slabs" => () => GeometryBuilder3D.BuildField(SolveMemoryTests.TwoChannelPlates(size)).Field,
             "sphere" => () => GeometryBuilder3D.BuildField(SolveMemoryTests.Sphere(size)).Field,
+            "upright-slab" => () => GeometryBuilder3D.BuildField(SolveMemoryTests.UprightSlab(size)).Field,
             "rods" => () => GeometryBuilder.Build(SolveMemoryTests.Rods(size)).Field,
             "driven-rods" => () => GeometryBuilder.Build(SolveMemoryTests.Rods(size, driven: true)).Field,
             // For GridArraysTests: more grid arrays than the room made for them before the baseline,

@@ -97,6 +97,35 @@ public sealed class SolveMemoryTests(MeasuredBuilds builds, ITestOutputHelper ou
         slope.AssertWithin(0.90, 1.02);
     }
 
+    /// <summary>
+    /// A box thin on x between mirrors, whose large bottom level is solved in earnest, against a
+    /// statement that charges what that holds.
+    /// </summary>
+    /// <remarks>
+    /// Thin on x and not on z, so that forming the first level from a few planes along z is
+    /// cheap and the peak is at the bottom: a sixth of the fine grid, seven fields of it.
+    /// </remarks>
+    [Fact]
+    public void AThinMirroredBoxIsChargedForSolvingItsBottom()
+    {
+        var slope = Slope("upright-slab", UprightSlab, 0.064, 0.128);
+
+        Assert.True(slope.Galerkin);
+        slope.AssertWithin(0.90, 1.02);
+    }
+
+    /// <summary>A bar through a slab four cells thick along x and square across, mirrors on its large faces.</summary>
+    internal static Geometry3D UprightSlab(double across) => new(
+        0.0, 0.0, 0.0, 0.002, across, across, 0.0005,
+        [Box("bar", -1.0, 0.0101, 0.0102, 1.0, 0.0153, 0.0154, 100.0)], 1e-8)
+    {
+        Faces =
+        [
+            EdgeCondition.Neumann, EdgeCondition.Neumann, EdgeCondition.Dirichlet,
+            EdgeCondition.Dirichlet, EdgeCondition.Dirichlet, EdgeCondition.Dirichlet,
+        ],
+    };
+
     /// <summary>The rediscretized hierarchy's peak, per node, three levels deep.</summary>
     /// <remarks>
     /// Asked for by name, as metal in a box is solved on the other: this one is what a box with

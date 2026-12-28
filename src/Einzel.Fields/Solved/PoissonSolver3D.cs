@@ -179,8 +179,9 @@ public static class PoissonSolver3D
         var work = new CycleWork();
 
         // Built once, not per cycle: the operator does not change while the solve runs,
-        // and forming it is the expensive part of using it.
-        var hierarchy = (galerkin ?? WorthGalerkin(mask))
+        // and forming it is the expensive part of using it. Not at all where the start already
+        // meets the tolerance, as in a sweep of something the field does not depend on.
+        var hierarchy = current > tolerance * initial && (galerkin ?? WorthGalerkin(mask))
             ? FormHierarchy(mask)
             : null;
 
@@ -230,8 +231,9 @@ public static class PoissonSolver3D
             // its bottom is small. Where it fails - stalls, or runs out of cycles - the one built
             // from the fine operator finishes the solve from where this one stopped, with a cycle
             // budget of its own. Only where the choice was the solver's: a caller that asked for
-            // one hierarchy by name gets that one's answer.
-            if (current <= tolerance * initial || hierarchy is not null || galerkin is not null)
+            // one hierarchy by name gets that one's answer. A grid that cannot coarsen has no
+            // other to finish on, and would come round here for ever.
+            if (current <= tolerance * initial || hierarchy is not null || galerkin is not null || !mask.Grid.CanCoarsen)
             {
                 break;
             }
@@ -259,7 +261,9 @@ public static class PoissonSolver3D
             {
                 Levels = hierarchy?.Levels ?? work.Levels,
                 Sweeps = work.Sweeps + (hierarchy?.Sweeps ?? 0L),
-                CoarsestNodes = hierarchy is null ? work.CoarsestNodes : hierarchy.Coarsest.NodeCount,
+                CoarsestNodes = cycles == 0
+                    ? mask.Grid.NodeCount
+                    : hierarchy is null ? work.CoarsestNodes : hierarchy.Coarsest.NodeCount,
                 Galerkin = hierarchy is not null,
                 SwitchedHierarchy = switched,
                 Device = card?.Card.Name,
@@ -444,7 +448,7 @@ public static class PoissonSolver3D
     /// geometry says beforehand: at 4.3 million nodes the segmented quadrupole took 72 cycles
     /// where the levels formed from the fine operator take 7, a block in a box 67 against 11,
     /// a ball beside it 61 against 10 - and at another cell size 14, or 28. No solve on the
-    /// levels formed from the operator took more than 14.
+    /// levels formed from the operator took more than 15, short of a rail thousands of cells long.
     /// </para>
     /// <para>
     /// <b>It used to be asked only where the other could not reach a small bottom level</b>, a

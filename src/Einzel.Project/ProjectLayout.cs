@@ -189,8 +189,13 @@ public static class EngineBuild
     /// 16: a packet under space charge counts its members still in flight at the end as confined.
     /// They were reported as none, so a packet held in a trap read 0 percent.
     /// </para>
+    /// <para>
+    /// 17: a volume with metal in it is always solved on the coarse levels formed from the fine
+    /// operator. Where it was solved on the ones rebuilt from the geometry, as <c>c-trap</c> and
+    /// <c>segmented-quadrupole</c> were, its field moves within the solver's tolerance.
+    /// </para>
     /// </remarks>
-    public const int SolverBehaviorVersion = 16;
+    public const int SolverBehaviorVersion = 17;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

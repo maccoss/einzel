@@ -1531,10 +1531,32 @@ holds only if the cycles do not depend on the mesh, and a sweep of the quadrupol
 nodes was billed 7 s and took 22. It is billed 16 now and takes 7.
 
 **So wherever there is metal inside the box the levels are formed from the operator.** No solve
-measured took more than 14 cycles on them. What is against it is memory, 73 bytes a node
+measured took more than 15 cycles on them, short of a rail 16,384 cells long and four across,
+which takes 26. What is against it is memory, 73 bytes a node
 against 49, and it was 129.5 until the first level was formed from a few planes of the fine
 operator at a time (below). A box with nothing in it coarsens to the same problem exactly, and
 keeps the levels rebuilt from the geometry: that is every self-field solve in open space.
+
+### The lowest level of a thin box is solved, not swept
+
+The descent stops when any one axis runs out, so a box 128 by 128 by 4 cells has its lowest
+level at 65 by 65 by 3 nodes. Between grounded faces the 24 sweeps it gets are a solve, since
+no node is far from a held one. **Between mirrors nothing near holds it**, each sweep carries
+the answer one node along, and such a box ran out of its 200 cycles. Where the sweeps leave more
+than a tenth of the residual the level is finished by stabilized biconjugate gradients
+(`CoarsestLevel3D`), whose steps grow with the level's width where sweeps grow with its square.
+
+| box, cells; large faces mirrored | rebuilt from the geometry | sweeps alone | finished |
+| --- | --- | --- | --- |
+| 128 x 128 x 4, a bar | 57 cycles, 1.4 s | 110, 0.6 s | 9, 0.2 s |
+| 128 x 128 x 4, a quarter of one | 33, 0.8 s | not in 200 | 7, 0.2 s |
+| 256 x 32 x 4 | 129, 5.6 s | not in 200 | 9, 0.2 s |
+| 512 x 512 x 4 | 169, 49 s | not in 200 | 9, 3.9 s |
+| 2048 x 4 x 4 | gave up at 66 percent | - | 13, 0.7 s |
+
+Its answer is taken only where it left less than the sweeps did. Over-relaxed sweeps were
+tried first, being simpler, and diverged where two mirrors meet. A box as deep on every axis has
+a lowest level of a few dozen nodes and never comes to this.
 
 ### A few planes of the fine operator at a time
 

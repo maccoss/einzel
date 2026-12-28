@@ -247,10 +247,10 @@ public static class SolveMemoryModel
             coefficients += GalerkinOperator3D.Entries * sizeof(double) * Size(level);
 
             // A right-hand side and a correction on every level come to, and on the lowest of
-            // them the residual and what it is carried down to.
+            // them the residual and what it is carried down to, or what solving the bottom takes.
             held += 2 * sizeof(double) * Size(level);
             largest = Math.Max(
-                largest, level == levels.Count - 1 ? held : held + (sizeof(double) * (Size(level) + Size(level + 1))));
+                largest, level == levels.Count - 1 ? held + (CoarsestLevel3D.FieldsHeld * sizeof(double) * Size(level)) : held + (sizeof(double) * (Size(level) + Size(level + 1))));
         }
 
         return VolumeMask + VolumeCutLinks + Fields + Math.Max(forming, coefficients + largest);

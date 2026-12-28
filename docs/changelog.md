@@ -362,4 +362,7 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   What stood against the Galerkin levels was memory, 129.5 bytes a node against 49, and most of it was the whole fine operator, stored to form one level and thrown away. It is taken eleven planes at a time now, the level is the same to the bit, and the peak is 72.5. The
   Astral went from 146 to 86 MiB and `linear-ion-trap-3d` from 170 to 112. Models that change levels, `c-trap` and `segmented-quadrupole` among those shipped, hold half as much again as they did, and their last digits move within the solver's tolerance.
 
+  Its review found three things. A box thin on one axis between mirrors stops descending at a level thousands of nodes across, whose 24 sweeps are no solve, and some that had converged ran out of cycles: that level is finished by stabilized biconjugate gradients
+  (`CoarsestLevel3D`), and a 512 by 512 by 4 slab that took 49 s takes 4. The levels are not formed where the starting field already meets the tolerance. And the solver-behavior version goes to 17, so `einzel verify` marks earlier runs of the models that moved.
+
   One thing was exact and is not: with both z faces mirrors, a structure that does not vary along z had no axial field at all, and has a part in a billion of the field across it. It falls with the tolerance.

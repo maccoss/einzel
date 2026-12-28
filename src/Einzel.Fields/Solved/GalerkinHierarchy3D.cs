@@ -58,8 +58,9 @@ public sealed class GalerkinHierarchy3D
     /// <summary>Sweeps at the bottom, where there is nowhere further to go.</summary>
     /// <remarks>
     /// A handful rather than the hundreds the rediscretized hierarchy needs, because
-    /// this one actually reaches a small grid: the bottom is a few dozen nodes rather
-    /// than the entire fine mesh.
+    /// this one reaches a small grid, a few dozen nodes, wherever the box is as deep on every
+    /// axis. Where it is thin on one the bottom can be thousands, and
+    /// <see cref="CoarsestLevel3D"/> finishes what these leave.
     /// </remarks>
     private const int CoarsestSweeps = 24;
 
@@ -183,6 +184,11 @@ public sealed class GalerkinHierarchy3D
             }
 
             Sweeps += CoarsestSweeps;
+
+            if (operatorAt.Grid.NodeCount > SmallestLevel)
+            {
+                Sweeps += CoarsestLevel3D.Finish(operatorAt, solution, rhs);
+            }
 
             return;
         }
@@ -335,9 +341,13 @@ public sealed class GalerkinHierarchy3D
     internal static void SmoothForTest(GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs) =>
         Smooth(op, solution, rhs);
 
-    /// <summary>The residual of a twenty-seven point row.</summary>
-    private static void Residual(
-        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs, ScalarField3D into)
+    /// <summary>The residual of a level, <c>rhs + A solution</c>.</summary>
+    /// <param name="op">The level.</param>
+    /// <param name="solution">What the operator is applied to.</param>
+    /// <param name="rhs">The right-hand side; null for none, which leaves the operator alone.</param>
+    /// <param name="into">Where to write it: nothing at a node with no equation.</param>
+    internal static void Residual(
+        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D? rhs, ScalarField3D into)
     {
         var grid = op.Grid;
 
@@ -365,18 +375,18 @@ public sealed class GalerkinHierarchy3D
     /// holding it is entered: the loop on one thread must allocate nothing.
     /// </remarks>
     private static void ResidualAcrossRows(
-        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs, ScalarField3D into, int degree) =>
+        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D? rhs, ScalarField3D into, int degree) =>
         SweepThreads.OverRows(op.Grid, degree, (j, k) => ResidualRow(op, solution, rhs, into, j, k));
 
     /// <summary>The residual along one row.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void ResidualRow(
-        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs, ScalarField3D into, int j, int k)
+        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D? rhs, ScalarField3D into, int j, int k)
     {
         var grid = op.Grid;
         var coefficients = op.Coefficients;
         var values = solution.Values;
-        var source = rhs.Values;
+        var source = rhs is null ? default : rhs.Values;
         var written = into.Values;
 
         Span<int> step = stackalloc int[GalerkinOperator3D.Entries];
@@ -408,7 +418,7 @@ public sealed class GalerkinHierarchy3D
             }
 
             // r = rhs - (-(A e)) = rhs + A e.
-            written[node] = source[node] + applied;
+            written[node] = source.IsEmpty ? applied : source[node] + applied;
         }
     }
 
