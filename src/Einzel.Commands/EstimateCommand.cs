@@ -85,8 +85,19 @@ public sealed record StudyEstimate
     /// <summary>How many trajectories one evaluation flies.</summary>
     public required int Members { get; init; }
 
-    /// <summary>What one evaluation costs, in seconds.</summary>
+    /// <summary>What one evaluation costs on its own, in seconds.</summary>
     public required double SecondsPerEvaluation { get; init; }
+
+    /// <summary>
+    /// How long the study takes, counted in evaluations made one after another. The study's
+    /// <see cref="EstimateOutcome.Seconds"/> is this times <see cref="SecondsPerEvaluation"/>.
+    /// </summary>
+    /// <remarks>
+    /// Less than <see cref="Evaluations"/> where some run at once, and not <see cref="InFlight"/> times
+    /// less: see <see cref="Sweeps.Parallelism.Elapsed"/>. A sweep's has the model as declared in it, which is
+    /// flown once before the draws.
+    /// </remarks>
+    public required double ElapsedEvaluations { get; init; }
 
     /// <summary>How many evaluations hold memory at once.</summary>
     /// <remarks>
@@ -2103,7 +2114,10 @@ public static class EstimateCommand
             ? compile + runSeconds - (flown * model.TrajectorySeconds) + (billed * flight)
             : compile + runSeconds;
 
-        var seconds = evaluations * perEvaluation;
+        // NOT THE COUNT. A scan and a sweep run their evaluations side by side, and one billed as
+        // though they queued was quoted 14 minutes for half a minute's work.
+        var elapsed = Elapsed(study, kind, evaluations);
+        var seconds = elapsed * perEvaluation;
 
         // Where the flights were sampled across the range, those are what the study bills, so a
         // model whose own pilot failed is measured by them; where nothing could be flown at all,
@@ -2137,7 +2151,10 @@ public static class EstimateCommand
         var basis = model.Basis
             + $" This is a study: {how} Each evaluation re-compiles the document "
             + $"({compile * 1000.0:F0} ms, measured) and {each}, so it costs "
-            + $"{perEvaluation:F2} s, and {evaluations} of them cost {Duration(seconds)}."
+            + $"{perEvaluation:F2} s, and {evaluations} of them cost {Duration(seconds)}"
+            + (elapsed < evaluations
+                ? string.Create(Inv, $": some run at once, which saves about the square root of how many do, so they take as long as {elapsed:F1} would one after another.")
+                : ".")
             + spread
             + (ceiling
                 ? " That count is a ceiling the search may stop short of."
@@ -2231,11 +2248,29 @@ public static class EstimateCommand
                 EvaluationsAreACeiling = ceiling,
                 Members = sequencedFlights ? billed : members,
                 SecondsPerEvaluation = perEvaluation,
+                ElapsedEvaluations = elapsed,
                 InFlight = inFlight,
                 MemoryMiBPerEvaluation = memoryPerEvaluation,
                 MemoryMiBHeld = starts.Held,
                 Basis = how,
             },
+        };
+    }
+
+    /// <summary>How long a study takes, counted in evaluations made one after another, asked of the drivers.</summary>
+    /// <param name="study">The study.</param>
+    /// <param name="kind">Which driver runs it.</param>
+    /// <param name="evaluations">How many evaluations it makes.</param>
+    /// <returns>The count. A search is one at a time but for the look over its range it may start with.</returns>
+    private static double Elapsed(StudyDocument study, string kind, int evaluations)
+    {
+        var look = kind == "optimization" ? Math.Clamp(study.Look, 0, evaluations) : 0;
+
+        return kind switch
+        {
+            "scan" => Sweeps.ParameterScan.Elapsed(evaluations, study.MaxParallelism),
+            "sweep" => Sweeps.ToleranceStudy.Elapsed(study.Draws, study.Channels?.Count ?? 0, study.OneAtATime, study.MaxParallelism),
+            _ => evaluations - look + Sweeps.Parallelism.Elapsed(look, study.MaxParallelism),
         };
     }
 

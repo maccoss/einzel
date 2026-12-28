@@ -32,4 +32,23 @@ public static class Parallelism
     /// </returns>
     public static int InFlight(int evaluations, int? maxParallelism) =>
         Math.Min(Degree(maxParallelism), Math.Max(1, evaluations));
+
+    /// <summary>How long a phase takes, counted in evaluations made one after another.</summary>
+    /// <param name="evaluations">How many evaluations the phase runs in parallel.</param>
+    /// <param name="maxParallelism">What the study declares, or null for one per processor.</param>
+    /// <returns>The count itself where they run one at a time, and otherwise less.</returns>
+    /// <remarks>
+    /// <para>
+    /// <b>The square root of how many run at once, which was measured and not derived.</b> They do not
+    /// go that many times as fast: a volume solve or a cloud on its own is already spread over the
+    /// processors, and solves side by side wait for the same memory. On a 24-core machine, told to use
+    /// 4 to 32 processors, four at once saved 1.5 to 2.7 times, eight 2 to 3, sixteen 3.4 to 5 and
+    /// thirty-two 6 to 11, over plane and volume models with one flight an evaluation and with many.
+    /// Stepping a density saved more, 5.9 times for eight, and meshes solved on one graphics card
+    /// less, 1.6 for four.
+    /// </para>
+    /// <para>More at once than there are processors saves nothing more.</para>
+    /// </remarks>
+    public static double Elapsed(int evaluations, int? maxParallelism) =>
+        evaluations / Math.Sqrt(Math.Min(InFlight(evaluations, maxParallelism), Environment.ProcessorCount));
 }
