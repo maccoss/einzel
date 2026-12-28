@@ -346,7 +346,7 @@ public static class FieldAssembly
 
     private sealed class Shared
     {
-        public CompiledModel? Model;
+        public (IReadOnlyList<CompiledField> Elements, double AccelerationPotentialSi)? Of;
         public (IElectrostaticField, IReadOnlyList<Core.Results.ValidityWarning>, IReadOnlyList<FieldLeaf>) Built;
     }
 
@@ -364,9 +364,9 @@ public static class FieldAssembly
     /// <see cref="Solved.SolveReuse"/>, which adds up other solutions.
     /// </para>
     /// <para>
-    /// One model's at a time, the last asked for. A model is the same one if it differs in nothing but its
-    /// ions, how carefully they are flown and the grid a density is stepped on, none of which the field
-    /// sees: a figure that flies a changed cloud asks for a copy.
+    /// One field at a time, the last asked for. Two models have the same one when they hold the same list of
+    /// field elements and the same accelerating potential, which are the two things <see cref="Assemble"/> is
+    /// handed: a figure that flies a changed cloud, or one species of a mixture, asks with a copy of the model.
     /// </para>
     /// </remarks>
     public static IDisposable ShareWithin()
@@ -420,44 +420,43 @@ public static class FieldAssembly
 
         if (Sharing.Value is not { } shared)
         {
-            return Assemble(model);
+            return Assemble(model.Fields, model.AccelerationPotentialSi);
         }
 
         lock (shared)
         {
-            if (shared.Model is not { } held
-                || (model with
-                {
-                    Cloud = held.Cloud,
-                    SpaceChargeMode = held.SpaceChargeMode,
-                    DensityGrid = held.DensityGrid,
-                    RelativeTolerance = held.RelativeTolerance,
-                }) != held)
+            if (shared.Of is not { } held
+                || !ReferenceEquals(held.Elements, model.Fields)
+                || held.AccelerationPotentialSi != model.AccelerationPotentialSi)
             {
-                (shared.Model, shared.Built) = (null, default);
-                (shared.Built, shared.Model) = (Assemble(model), model);
+                // Let go first, so that the two are never held together.
+                (shared.Of, shared.Built) = (null, default);
+                shared.Built = Assemble(model.Fields, model.AccelerationPotentialSi);
+                shared.Of = (model.Fields, model.AccelerationPotentialSi);
             }
 
             return shared.Built;
         }
     }
 
+    // Handed the two things a field is made from and not the model, so that what ShareWithin compares
+    // cannot fall behind what is read here.
     private static (IElectrostaticField Field, IReadOnlyList<Core.Results.ValidityWarning> Warnings, IReadOnlyList<FieldLeaf> Leaves)
-        Assemble(CompiledModel model)
+        Assemble(IReadOnlyList<CompiledField> declared, double accelerationPotentialSi)
     {
         if (BuildCount.Value is { } counted)
         {
             Interlocked.Increment(ref counted.Builds);
         }
 
-        var elements = new List<IElectrostaticField>(model.Fields.Count);
+        var elements = new List<IElectrostaticField>(declared.Count);
         var leaves = new List<FieldLeaf>();
         var magnets = new List<Magnetic.IMagneticField>();
         var warnings = new List<Core.Results.ValidityWarning>();
 
-        for (var index = 0; index < model.Fields.Count; index++)
+        for (var index = 0; index < declared.Count; index++)
         {
-            var element = model.Fields[index];
+            var element = declared[index];
 
             if (element.Kind == CompiledFieldKind.ImportedMagnetic)
             {
@@ -540,7 +539,7 @@ public static class FieldAssembly
                         + "fringe stands in for a real electrode's field decaying over about a bore radius; "
                         + "it is a declared shape, not the solved fringe of any geometry",
                         Core.Results.WarningSeverity.Provenance)
-                    : RegionStep(element, bounded, index, model.AccelerationPotentialSi));
+                    : RegionStep(element, bounded, index, accelerationPotentialSi));
             }
 
             switch (element.Kind)
@@ -625,7 +624,7 @@ public static class FieldAssembly
 
                 default:
                     throw new ArgumentOutOfRangeException(
-                        nameof(model), element.Kind, "unhandled field element kind");
+                        nameof(declared), element.Kind, "unhandled field element kind");
             }
 
         }

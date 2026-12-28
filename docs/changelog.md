@@ -11089,3 +11089,24 @@ Two findings from Stage 1 that bear on the spec:
 
   **`FLD-2` read Met and no sweep did it.** The residual check is written and tested, and nothing calls it but its tests: every draw is solved afresh, so there is no linearized field for it to judge. It is Partial, and the page that listed sensitivity fields among
   the studies says they are not one.
+
+- **The four speed and memory changes the assessment proposed, with every number the same.** 24 models were run before and after, two of them cut short, and their results compared key by key: no difference.
+
+  **A density step** forms what it multiplies by once for each step length, not at every sweep, and looks for losses only at faces that lose: `pnnl-ion-funnel` 168 s to 62 s, the TIMS models 1.6 to 2.6 times as fast. The well's cache held two points off
+  the density's plane that nothing read. An implicit run holds 40 bytes a node more for it, 288, and a driven one 16 fewer.
+
+  **One solve of each field.** `run` solved a warm cloud's field three times and `test` once for every test. A held field was recognized by the model it came from, and the cloud's turn-around is a copy of the model with another
+  cloud, so it never was. It is recognized by the declared fields and the accelerating potential.
+
+  **A plane's mask is shared among the processors** and each electrode asked only about nodes near it. `lcq-ion-trap` 21 s to 10 s, with the change above.
+
+  **The heap is closed up.** `linear-ion-trap-3d`'s process peaked at 948 MB for a run holding a fifth of that, and peaks at 293. One setting of the runtime's, for the command line and the MCP server; not for the window, which it could pause.
+
+  Tables in `docs/numerics.md` and `docs/pressure.md`.
+
+  **The estimate had to follow.** It billed a density at 2.4 million cell updates a second, a rate measured before several rounds of speeding it up, and refused `pnnl-ion-funnel` at 20 minutes for a run of one. It times the run's own first steps now, and allows for
+  what the review of its first version showed: later steps cost twice the first, and an implicit one goes from 3 sweeps to 8. A mixture is billed a density for each species; it was billed one.
+
+  **What the process may grow to is said beside what has to fit**: `estimate` gave 304 MiB for `ion-processor-3d`, which is right - it runs in a heap of 1.2 times that - and is not the 567 a task manager shows. `processMemoryMiB` says up to 683.
+
+  **`test` read a changed file once.** Tests of one model share it, recognized by its text, and a magnetic map or a mesh it names could change under it. What those files hold is compared too.

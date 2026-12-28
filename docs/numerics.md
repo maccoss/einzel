@@ -2562,6 +2562,42 @@ smallest model, where it is 0.2 s of times printed to 0.1.
 old and new taking turns, took 9.9 to 15.3 s before and 10.7 to 12.0 s now, with every point's answer the same. Another
 program was using about half the machine throughout, so this shows no loss and does not measure a gain.
 
+## A cross-section's mask, threaded and culled
+
+A plane solve's mask asked every electrode about every node, and every one of them again along each
+arm of each free node, on one thread. `lcq-ion-trap` spent 8.8 s of a 21 s run there. Each electrode is asked only about
+nodes within a cell of its box, and rows are shared among the processors. The nearest entry still wins and an
+earlier electrode still wins a tie, so the mask is the same one (`PlaneMaskTests` compares it with
+the definition on one thread and on eight).
+
+## What a run holds
+
+**A model's field was solved more than once.** With a warm cloud, `run` solved it for the nominal ion, for the cloud and for the
+cloud's turn-around, and `test` solved it for every test of a model. Each holds the field now while it works
+(`FieldAssembly.ShareWithin`). The key is the declared fields themselves and the accelerating
+potential, so a cloud with another seed shares and an edited model does not. `OneFieldARunTests` counts the solves.
+
+**The process held two to three times what the run did.** Solver arrays are large and short-lived. .NET keeps
+the room they leave open, for the next one, and by default does not close it up. `System.GC.ConserveMemory` at 5
+has a full collection close it once half the heap is holes. The command line and the MCP server set it. **The window does not**,
+because closing up a large heap can pause the program and the viewport is drawn on it.
+
+Whole runs, both changes and the threaded mask together, old and new one after the other, every number of the result the same:
+
+| model | time before | now | peak memory before | now |
+| --- | --- | --- | --- | --- |
+| `lcq-ion-trap` | 21.5 s | 10.1 s | 437 MB | 166 MB |
+| `ion-processor-3d` | 10.1 s | 6.4 s | 1,082 MB | 574 MB |
+| `linear-ion-trap-3d` | 8.9 s | 6.0 s | 948 MB | 293 MB |
+| `linear-ion-trap` | 2.3 s | 1.0 s | 91 MB | 67 MB |
+| `stellar-ion-trap` | 2.5 s | 1.1 s | 91 MB | 65 MB |
+| `astral-3d` | 7.0 s | 6.6 s | 333 MB | 306 MB |
+
+One run of each, on 32 threads, so a difference of a tenth is not a finding. Models that solve once and quickly are unchanged.
+
+`einzel estimate` states the live set, and the process is still larger: 304 MiB against 574 MB for
+`ion-processor-3d`, where it was 1,082. What is left is garbage not yet collected and the program itself.
+
 ## The finest level on a graphics card, measured
 
 `Einzel.Compute` holds the sweep, the residual and the two transfers of a volume solve's finest level as kernels, written with ILGPU.

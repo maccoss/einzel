@@ -217,7 +217,7 @@ public sealed class PonderomotiveWellCacheTests(ITestOutputHelper output)
     /// <b>Counted, and the count is the measurement.</b> A wall-clock bound is a statement
     /// about the machine (SPEC.md Amendment 27), so what is asserted is the number of
     /// times the driven field beneath the cycle average was asked for a value: the cache
-    /// removes every <c>ElectricFieldAt</c> and no <c>PotentialAt</c>, because the direct
+    /// removes every <c>ElectricFieldAt</c> and no <c>PotentialAt</c> in the plane, because the direct
     /// term is the cycle mean of the potential and needs its sixteen samples whatever the
     /// ramp moves.
     /// </para>
@@ -284,12 +284,13 @@ public sealed class PonderomotiveWellCacheTests(ITestOutputHelper output)
                 / cachedWatch.Elapsed.TotalMilliseconds:F2}x on an analytic drive");
 
         // The reference pays a cycle of the field at each of seven points per node
-        // per assembly. The cache pays once; equality of the immutable RF definition
+        // per assembly. The cache pays once, and at five: a density is stepped in a plane, so it
+        // holds nothing off it. Equality of the immutable RF definition
         // replaces spatial probes, which could miss a changing localized drive.
         Assert.Equal(7 * 16 * nodes * reference.Assemblies, referenceCounter.Fields);
-        Assert.Equal(7 * 16 * nodes, cachedCounter.Fields);
+        Assert.Equal(5 * 16 * nodes, cachedCounter.Fields);
 
-        // And neither saves a single potential evaluation, which is the half of the
+        // And the cache itself saves no potential evaluation at the points it holds, which is the half of the
         // inference that prompted this that was wrong: the direct term is the cycle mean
         // of the potential and is exactly what a DC ramp moves.
         //
@@ -300,8 +301,8 @@ public sealed class PonderomotiveWellCacheTests(ITestOutputHelper output)
         // the weights - so on the shipped front end the direct term's cost fell 7.7x. The
         // counts below are the fallback's, and are still the right thing to pin here because
         // what this test is about is the WELL cache rather than the direct term.
-        Assert.Equal(referenceCounter.Potentials, cachedCounter.Potentials);
-        Assert.Equal(7 * 16 * nodes * reference.Assemblies, cachedCounter.Potentials);
+        Assert.Equal(7 * 16 * nodes * reference.Assemblies, referenceCounter.Potentials);
+        Assert.Equal(5 * 16 * nodes * cached.Assemblies, cachedCounter.Potentials);
     }
 
     private static IdealQuadrupoleRf Quadrupole(double amplitudeVolts) =>

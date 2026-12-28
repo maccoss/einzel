@@ -37,13 +37,18 @@ public sealed class PlaneMaskTests(ITestOutputHelper output)
 
     /// <summary>Every arm of every free node holds the nearest entry of the definition, to the bit.</summary>
     [Theory]
-    [InlineData(0.00025)]
-    [InlineData(0.0001)]
-    public void EveryCutLinkIsTheNearestEntryOverEveryElectrode(double cell)
+    [InlineData(0.00025, 1)]
+    [InlineData(0.0001, 1)]
+    [InlineData(0.00025, 8)]
+    [InlineData(0.0001, 8)]
+    public void EveryCutLinkIsTheNearestEntryOverEveryElectrode(double cell, int threads)
     {
         var solve = Mixed(cell);
         var grid = GeometryBuilder.BuildGrid(solve);
+
+        SweepThreads.ForTest.Value = new SweepThreads.Forced(threads, 0);
         var mask = GeometryBuilder.BuildMask(solve, grid);
+        SweepThreads.ForTest.Value = null;
 
         Assert.NotNull(mask.Cuts);
 
@@ -104,6 +109,61 @@ public sealed class PlaneMaskTests(ITestOutputHelper output)
         Assert.Equal(0, wrong);
     }
 
+    /// <summary>
+    /// Every node inside metal holds its electrode's potential and no other is held, and what the
+    /// mask counted is what is there, on one thread and on eight.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(8)]
+    public void EveryFixedNodeIsInMetalAndCounted(int threads)
+    {
+        var solve = Mixed(0.0001);
+        var grid = GeometryBuilder.BuildGrid(solve);
+
+        SweepThreads.ForTest.Value = new SweepThreads.Forced(threads, 0);
+        var mask = GeometryBuilder.BuildMask(solve, grid);
+        SweepThreads.ForTest.Value = null;
+
+        var (held, interior, cuts, cutsInside, smallest) = (0, 0, 0, 0, 1.0);
+
+        for (var j = 0; j < grid.CountY; j++)
+        {
+            for (var i = 0; i < grid.CountX; i++)
+            {
+                var edge = i == 0 || j == 0 || i == grid.CountX - 1 || j == grid.CountY - 1;
+                var grounded = j == 0 || i == grid.CountX - 1 || j == grid.CountY - 1;
+                var owner = solve.Electrodes.LastOrDefault(e => e.Contains(grid.X(i), grid.Y(j)));
+
+                Assert.Equal(grounded || owner is not null, mask.IsFixed(i, j));
+
+                if (mask.IsFixed(i, j))
+                {
+                    Assert.Equal(owner?.Potential ?? 0.0, mask.ValueAt(i, j));
+                    held++;
+                    interior += edge ? 0 : 1;
+                }
+
+                foreach (var (_, _, direction) in Arms)
+                {
+                    var fraction = mask.Cuts!.Fraction(i, j, direction);
+
+                    cuts += fraction < 1.0 ? 1 : 0;
+                    cutsInside += fraction < 1.0 && !edge ? 1 : 0;
+                    smallest = Math.Min(smallest, fraction);
+                }
+            }
+        }
+
+        Assert.Equal(held, mask.FixedCount);
+        Assert.Equal(interior, mask.InteriorFixedCount);
+        // Two arms of the open edge are cut, above and below the plate that crosses it.
+        Assert.Equal(cutsInside + 2, cuts);
+        Assert.Equal(cuts, mask.Cuts!.CutCount);
+        Assert.Equal(cutsInside, mask.Cuts.InteriorCutCount);
+        Assert.Equal(smallest, mask.Cuts.SmallestFraction);
+    }
+
     /// <summary>Building a plane mask allocates the arrays it keeps and next to nothing else.</summary>
     [Fact]
     public void APlaneMaskAllocatesOnlyWhatItKeeps()
@@ -113,9 +173,14 @@ public sealed class PlaneMaskTests(ITestOutputHelper output)
 
         double PerNode()
         {
+            // On one thread, since the count is of the calling thread's own.
+            SweepThreads.ForTest.Value = new SweepThreads.Forced(1, 0);
+
             var before = GC.GetAllocatedBytesForCurrentThread();
             var built = GeometryBuilder.BuildMask(solve, grid);
             var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            SweepThreads.ForTest.Value = null;
 
             Assert.True(built.Cuts?.CutCount > 0, "no arm was cut, so no entry test was run");
 
@@ -135,7 +200,7 @@ public sealed class PlaneMaskTests(ITestOutputHelper output)
         Assert.InRange(cheapest, kept, kept + 1.0);
     }
 
-    /// <summary>Four disks and a slab, the disks at two potentials, in a 16 mm box.</summary>
+    /// <summary>Four disks, a slab, a five-sided outline, a plate with a hole and one across the open left edge, in a 16 mm box.</summary>
     private static CompiledSolvedField Mixed(double cell) => new()
     {
         MinX = -0.008,
@@ -144,6 +209,7 @@ public sealed class PlaneMaskTests(ITestOutputHelper output)
         MaxY = 0.008,
         CellSize = cell,
         Tolerance = 1e-10,
+        LeftEdge = BoundaryKind.Neumann,
         Electrodes =
         [
             .. SolveMemoryTests.Rods(cell).Electrodes,
@@ -156,6 +222,49 @@ public sealed class PlaneMaskTests(ITestOutputHelper output)
                 MinY = -0.00071,
                 MaxY = 0.00064,
                 Potential = 37.0,
+            },
+            new CompiledElectrode
+            {
+                Name = "crossing",
+                Shape = ElectrodeShape.Rectangle,
+                MinX = -0.0091,
+                MaxX = -0.00733,
+                MinY = -0.00027,
+                MaxY = 0.00034,
+                Potential = 8.0,
+            },
+            new CompiledElectrode
+            {
+                Name = "outline",
+                Shape = ElectrodeShape.Polygon,
+                Vertices = [(-0.00231, -0.00713), (0.00187, -0.00677), (0.00143, -0.00519), (0.00011, -0.00611), (-0.00197, -0.00533)],
+                MinX = -0.00231,
+                MaxX = 0.00187,
+                MinY = -0.00713,
+                MaxY = -0.00519,
+                Potential = -61.0,
+            },
+            new CompiledElectrode
+            {
+                Name = "holed",
+                Shape = ElectrodeShape.Rectangle,
+                MinX = -0.00233,
+                MaxX = 0.00219,
+                MinY = 0.00541,
+                MaxY = 0.00723,
+                Potential = 19.0,
+                Holes =
+                [
+                    new CompiledElectrode
+                    {
+                        Name = "hole",
+                        Shape = ElectrodeShape.Disk,
+                        CenterX = 0.00017,
+                        CenterY = 0.00631,
+                        Radius = 0.00053,
+                        Potential = 0.0,
+                    },
+                ],
             },
         ],
     };

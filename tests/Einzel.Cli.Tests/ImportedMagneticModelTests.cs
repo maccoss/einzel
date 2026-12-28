@@ -37,7 +37,7 @@ public sealed class ImportedMagneticModelTests(ITestOutputHelper output) : IDisp
     }
 
     /// <summary>An ImageData file of one array, every node holding the same numbers.</summary>
-    private static string Vti(
+    internal static string Vti(
         string sample = "0 0 0.5",
         int nx = 3,
         int ny = 3,

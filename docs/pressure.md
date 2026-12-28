@@ -439,8 +439,26 @@ stability limits, both computable from the mesh, the mobility and the field.
 
 **Step counts exact in both**, because `estimate` and `run` call the same function —
 an estimate computed by a second implementation of the step rule is an estimate of
-that implementation. Wall time is deliberately conservative by ~20%, from a measured
-2.4 million cell updates per second against 2.4–3.0 observed.
+that implementation. (The seconds in the table are from the machine and the stepper of the
+time; the steps are what it is about.)
+
+**The time of a step is measured, on the machine that asks.** `estimate` takes the run's own
+first steps, over its own grid and through its own field, in a phase that ramps where there is
+one, and times them. It used to quote 2.4 million cell updates a second, measured once; the
+shipped funnel now steps 46 million, so a run of a minute was estimated at 20 and refused.
+The first steps are the cheapest, because a pass over the grid slows as the packet spreads and
+an implicit step comes to need more sweeps (3 at the start of the PNNL funnel, 7.9 over all of
+it), and what is billed allows for both:
+
+| | estimated | ran |
+| --- | --- | --- |
+| `tims-analyzer`, explicit | 21.7 s | 20.6 s |
+| `pnnl-ion-funnel`, implicit | 67.3 s | 61.9 s |
+| the TIMS tandem's first 82 µs, implicit and ramped | 9.9 s | 6.3 s |
+| the TIMS front end's first 37 µs, implicit and ramped | 11.6 s | 5.1 s |
+
+A ramp is billed over, up to three times. With `--no-calibrate` nothing is timed, and 20
+million a second is quoted.
 
 The drift limit needs the field. Where every element is analytic that is free to
 sample, so it is included and the estimate is exact; where anything must be solved it
@@ -564,8 +582,8 @@ gradient was wrong.
 A ramped diffusive phase re-samples its coefficients and rebuilds its face
 operator at every step, and where the field is driven every sample is a cycle
 average: **one pass over the potential for the direct term and one over
-the field for the well** (two until 2026-12-24, when the cycle it samples was kept), at each of seven points per node — the node itself and
-the two ends of the central difference on each axis. An elution scan holds every
+the field for the well** (two until 2026-12-24, when the cycle it samples was kept), at each of five points per node — the node itself and
+the two ends of the central difference on each of the grid's two axes (seven until 2026-12-27: the pair off the plane was worked out and nothing read it). An elution scan holds every
 RF amplitude and walks only the DC, so the *oscillating* field is the same at
 every step and so is its mean square. Only the direct term moves.
 
@@ -581,13 +599,13 @@ A DC-only ramp can reuse the well; an RF change cannot. `DiffusionResult.WellReb
 rides out beside `Assemblies`, per phase in `einzel run --json`, because a saving
 nothing reports is a saving nobody can check.
 
-**Seven points, not one**, and that is what makes the saving free of consequence.
+**Five points, not one**, and that is what makes the saving free of consequence.
 Caching only the node value would force the central difference to be split into a
 direct part and a well part, and `(D+ + W+) - (D- + W-)` is not bit-identically
-`(D+ - D-) + (W+ - W-)`. Holding the well at all seven lets the difference be
+`(D+ - D-) + (W+ - W-)`. Holding the well at all five lets the difference be
 taken exactly as the field takes it.
 
-The following is the **historical benchmark with the former probe guard**, not a
+The following is the **historical benchmark with the former probe guard, at seven points**, not a
 new timing claim for definition-based invalidation.
 
 | Synthetic DC ramp, 129 x 33 nodes, 20 steps | cached | reference |
@@ -1294,6 +1312,26 @@ load-bearing property is not the stability:
 > however far from converged it is. A scheme that went negative on the way would be
 > unusable however stable it was, because a negative density is a quantity that has
 > stopped meaning anything.
+
+**What a sweep multiplies by is worked out once.** `dt b` for each face and `1 + dt Σ a` change
+only when the step or the operator does, and a sweep used to form them again for every cell, four
+faces at a time, with a test at each of whether the face leaves and whether the cell is metal. A
+`FaceCoefficients` keeps them for the step it was last asked for. The ledger of what left walks a list
+of the faces that leave, not every face of the grid, and the explicit step has its four faces written
+out. The answer is the same to the last bit (`DensityStepTests` compares every node, the
+sweep count and every loss with a step written from the definition).
+
+| model | before | now | |
+| --- | --- | --- | --- |
+| `pnnl-ion-funnel`, a whole run | 168.1 s | 61.6 s | 2.7x |
+| `tims-analyzer`, a whole run | 52.5 s | 20.5 s | 2.6x |
+| `tims-front-end`, its first 60,000 steps | 122.1 s | 54.6 s | 2.2x |
+| `tims-tandem`, its first 60,000 steps | 83.5 s | 50.8 s | 1.6x |
+
+The last two are of a trial of this change; their whole runs take hours and were not repeated. With every phase cut to
+0.8 and 1.5 percent of its length, and the field's solve in the time, the finished code took 13.9 s for 20.1 and 16.4 s for 23.5.
+
+It costs an implicit run 40 bytes a node a species, which `einzel estimate` charges.
 
 ### It pays where Courant binds and costs where diffusion does
 

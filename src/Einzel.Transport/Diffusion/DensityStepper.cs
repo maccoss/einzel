@@ -161,7 +161,7 @@ public static class DensityStepper
 
         if (scheme == StepScheme.Explicit)
         {
-            Forward(density, next, faces, absorbers, dt);
+            faces.StepForward(density.Values, next.Values, absorbers, dt, density.Grid.CountY);
 
             ledgerAt = density;
         }
@@ -172,59 +172,9 @@ public static class DensityStepper
             ledgerAt = next;
         }
 
-        var collected = Ledger(ledgerAt, density, faces, absorbers, dt, ledger);
+        var collected = Ledger(ledgerAt, density, faces, dt, ledger);
 
         return new StepTotals(collected, sweeps, change);
-    }
-
-    private static void Forward(
-        DensityField density,
-        DensityField next,
-        FaceCoefficients faces,
-        AbsorbingCells absorbers,
-        double dt)
-    {
-        var grid = density.Grid;
-
-        for (var j = 0; j < grid.CountY; j++)
-        {
-            for (var i = 0; i < grid.CountX; i++)
-            {
-                var cell = (j * grid.CountX) + i;
-
-                // A cell inside metal holds nothing. Skipped rather than stepped,
-                // because a conductor that computed an outward flux would be a
-                // conductor that emits - and it is emptied at every step rather than
-                // only at the start, which is what makes an electrode a boundary for
-                // the whole run instead of only for the seed.
-                if (absorbers.Blocks(cell))
-                {
-                    next[i, j] = 0.0;
-                    continue;
-                }
-
-                var here = density[i, j];
-                var outward = 0.0;
-
-                for (var face = 0; face < FaceCoefficients.Faces; face++)
-                {
-                    // A leaving face reads the far density as zero, which is what the
-                    // old code said by assigning there = 0 for an open edge or a
-                    // neighbor inside metal.
-                    var neighbor = faces.Leaves(cell, face)
-                        ? -1
-                        : faces.Neighbor(cell, face, grid.CountY);
-
-                    var there = neighbor < 0
-                        ? 0.0
-                        : density[neighbor % grid.CountX, neighbor / grid.CountX];
-
-                    outward += faces.Flux(cell, face, here, there);
-                }
-
-                next[i, j] = Math.Max(0.0, here - (dt * outward));
-            }
-        }
     }
 
     private static (int Sweeps, double Change) Solve(
@@ -264,54 +214,11 @@ public static class DensityStepper
         // smoother is: the two colors are independent within a sweep, so the update
         // does not depend on the order cells are visited and the result is
         // reproducible whatever the loop does.
+        var (pull, diagonal) = faces.Prepare(dt, absorbers, grid.CountY);
+
         while (sweeps < MaximumSweeps)
         {
-            change = 0.0;
-
-            for (var color = 0; color < 2; color++)
-            {
-                for (var j = 0; j < grid.CountY; j++)
-                {
-                    for (var i = (j + color) % 2; i < grid.CountX; i += 2)
-                    {
-                        var cell = (j * grid.CountX) + i;
-
-                        if (absorbers.Blocks(cell))
-                        {
-                            continue;
-                        }
-
-                        var gathered = density[i, j];
-
-                        for (var face = 0; face < FaceCoefficients.Faces; face++)
-                        {
-                            if (faces.Leaves(cell, face))
-                            {
-                                continue;
-                            }
-
-                            var neighbor = faces.Neighbor(cell, face, grid.CountY);
-
-                            if (neighbor >= 0)
-                            {
-                                gathered += dt * faces.In(cell, face)
-                                    * next[neighbor % grid.CountX, neighbor / grid.CountX];
-                            }
-                        }
-
-                        // Every quantity here is non-negative - the densities, the
-                        // coefficients and the step - so the iterate cannot go
-                        // negative at any sweep count. That is the property the whole
-                        // scheme rests on.
-                        var updated = gathered / (1.0 + (dt * faces.Outward(cell)));
-
-                        change = Math.Max(change, Math.Abs(updated - next[i, j]));
-
-                        next[i, j] = updated;
-                    }
-                }
-            }
-
+            change = Sweep(density.Values, next.Values, pull, diagonal, grid.CountX, grid.CountY);
             sweeps++;
 
             if (change <= tolerance * largest)
@@ -321,6 +228,56 @@ public static class DensityStepper
         }
 
         return (sweeps, change / largest);
+    }
+
+    /// <summary>One red-black sweep, both colors.</summary>
+    /// <returns>The largest change it made to any cell.</returns>
+    /// <remarks>
+    /// Every quantity here is non-negative - the densities, the coefficients and the step - so
+    /// the iterate cannot go negative at any sweep count. That is the property the whole scheme
+    /// rests on. A face that leads nowhere pulls zero, and is multiplied by the cell's own
+    /// density rather than asked about.
+    /// </remarks>
+    private static double Sweep(
+        double[] was, double[] next, double[] pull, double[] diagonal, int countX, int countY)
+    {
+        var change = 0.0;
+
+        for (var color = 0; color < 2; color++)
+        {
+            for (var j = 0; j < countY; j++)
+            {
+                for (var i = (j + color) % 2; i < countX; i += 2)
+                {
+                    var cell = (j * countX) + i;
+                    var divisor = diagonal[cell];
+
+                    // Inside metal: every other cell divides by one or more.
+                    if (divisor == 0.0)
+                    {
+                        continue;
+                    }
+
+                    var f = cell * FaceCoefficients.Faces;
+                    var gathered = was[cell];
+
+                    // In the order of FaceCoefficients.Offsets, which is the order the sum has
+                    // always been made in.
+                    gathered += pull[f] * next[i + 1 < countX ? cell + 1 : cell];
+                    gathered += pull[f + 1] * next[i > 0 ? cell - 1 : cell];
+                    gathered += pull[f + 2] * next[j + 1 < countY ? cell + countX : cell];
+                    gathered += pull[f + 3] * next[j > 0 ? cell - countX : cell];
+
+                    var updated = gathered / divisor;
+
+                    change = Math.Max(change, Math.Abs(updated - next[cell]));
+
+                    next[cell] = updated;
+                }
+            }
+        }
+
+        return change;
     }
 
     /// <summary>
@@ -336,7 +293,6 @@ public static class DensityStepper
         DensityField at,
         DensityField density,
         FaceCoefficients faces,
-        AbsorbingCells absorbers,
         double dt,
         StepLedger absorbed)
     {
@@ -346,47 +302,29 @@ public static class DensityStepper
 
         absorbed.Clear();
 
-        for (var j = 0; j < grid.CountY; j++)
+        foreach (var leaving in faces.LeavingFaces)
         {
-            var volume = density.CellVolume(j);
+            var (cell, face) = (leaving / FaceCoefficients.Faces, leaving % FaceCoefficients.Faces);
 
-            for (var i = 0; i < grid.CountX; i++)
+            // The same expression the stepper uses, not Out times the
+            // density: (w*s*b)*n and w*(s*(b*n)) differ in the last bit, and
+            // the point of the factored form is that they do not have to.
+            var flux = faces.Flux(cell, face, at.Values[cell], 0.0);
+
+            if (flux <= 0.0)
             {
-                var cell = (j * grid.CountX) + i;
+                continue;
+            }
 
-                if (absorbers.Blocks(cell))
-                {
-                    continue;
-                }
+            var ions = flux * dt * density.CellVolume(cell / grid.CountX);
 
-                for (var face = 0; face < FaceCoefficients.Faces; face++)
-                {
-                    if (!faces.Leaves(cell, face))
-                    {
-                        continue;
-                    }
-
-                    // The same expression the stepper uses, not Out times the
-                    // density: (w*s*b)*n and w*(s*(b*n)) differ in the last bit, and
-                    // the point of the factored form is that they do not have to.
-                    var flux = faces.Flux(cell, face, at[i, j], 0.0);
-
-                    if (flux <= 0.0)
-                    {
-                        continue;
-                    }
-
-                    var leaving = flux * dt * volume;
-
-                    if (faces.Collects(cell, face))
-                    {
-                        collected += leaving;
-                    }
-                    else
-                    {
-                        absorbed.Add(faces.NameOf(cell, face)!, leaving);
-                    }
-                }
+            if (faces.Collects(cell, face))
+            {
+                collected += ions;
+            }
+            else
+            {
+                absorbed.Add(faces.NameOf(cell, face)!, ions);
             }
         }
 

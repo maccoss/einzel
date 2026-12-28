@@ -10,8 +10,8 @@ namespace Einzel.Transport.Diffusion;
 /// An unknown field therefore rebuilds rather than silently keeping a stale well.</remarks>
 internal sealed class PonderomotiveWellCache
 {
-    /// <summary>The offsets the well is held at: the node, then plus and minus on each axis.</summary>
-    private const int Offsets = 7;
+    /// <summary>The offsets the well is held at: the node, then plus and minus along x and along y.</summary>
+    private const int Offsets = 5;
 
     private readonly Grid2D _grid;
     private readonly double[][] _well;
@@ -81,10 +81,10 @@ internal sealed class PonderomotiveWellCache
     /// </remarks>
     public double PotentialAt(int node, in Vec3 position) => Total(0, node, in position);
 
-    /// <summary>The effective field at a node, in volts per meter.</summary>
+    /// <summary>The effective field at a node, in volts per meter, in the plane of the density grid.</summary>
     /// <param name="node">The node's flat index.</param>
     /// <param name="position">The node's position, in meters.</param>
-    /// <returns>The field vector.</returns>
+    /// <returns>The field's x and y, with z zero: a density is stepped in a plane and nothing reads it.</returns>
     /// <remarks>
     /// Written out rather than delegated, because it has to be the same arithmetic in
     /// the same order as <see cref="PonderomotiveField.ElectricFieldAt"/> - a central
@@ -101,10 +101,7 @@ internal sealed class PonderomotiveWellCache
         var y = (Total(3, node, position + new Vec3(0.0, h, 0.0))
             - Total(4, node, position - new Vec3(0.0, h, 0.0))) / (2.0 * h);
 
-        var z = (Total(5, node, position + new Vec3(0.0, 0.0, h))
-            - Total(6, node, position - new Vec3(0.0, 0.0, h))) / (2.0 * h);
-
-        return new Vec3(-x, -y, -z);
+        return new Vec3(-x, -y, 0.0);
     }
 
     private double Total(int offset, int node, in Vec3 position) =>
@@ -131,16 +128,11 @@ internal sealed class PonderomotiveWellCache
                 var xMinus = point - new Vec3(h, 0.0, 0.0);
                 var yPlus = point + new Vec3(0.0, h, 0.0);
                 var yMinus = point - new Vec3(0.0, h, 0.0);
-                var zPlus = point + new Vec3(0.0, 0.0, h);
-                var zMinus = point - new Vec3(0.0, 0.0, h);
 
                 _well[1][node] = field.WellAt(in xPlus);
                 _well[2][node] = field.WellAt(in xMinus);
                 _well[3][node] = field.WellAt(in yPlus);
                 _well[4][node] = field.WellAt(in yMinus);
-                _well[5][node] = field.WellAt(in zPlus);
-                _well[6][node] = field.WellAt(in zMinus);
-
             }
         }
 

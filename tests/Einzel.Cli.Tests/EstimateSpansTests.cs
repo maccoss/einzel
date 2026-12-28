@@ -108,6 +108,62 @@ public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
+    /// Asked to, an estimate times the run's own density steps; asked not to, or where the run has too
+    /// few to time, it says it is quoting a rate. Every species steps a density, so two cost twice one.
+    /// </summary>
+    [Fact]
+    public void ADensitysStepsAreTimedOnThisMachine()
+    {
+        var path = Model("tube-plain", document => document["transport"]!["maximumFlightTime"] =
+            JsonNode.Parse("""{ "value": 1, "unit": "ms" }"""));
+
+        var timed = EstimateCommand.Execute(path, calibrate: true);
+        var quoted = EstimateCommand.Execute(path, calibrate: false);
+
+        output.WriteLine($"timed {timed.DensitySeconds:G4} s, quoted {quoted.DensitySeconds:G4} s");
+        output.WriteLine(timed.Basis);
+
+        Assert.Contains("us a step, measured on this machine by taking the first ", timed.Basis, StringComparison.Ordinal);
+        Assert.DoesNotContain("documented rate: no steps", timed.Basis, StringComparison.Ordinal);
+        Assert.Contains("the documented rate: no steps were timed", quoted.Basis, StringComparison.Ordinal);
+
+        // A few steps in all: there is nothing to time, and the estimate says so and still answers.
+        var brief = EstimateCommand.Execute(
+            Model("tube-plain", document => document["transport"]!["maximumFlightTime"] = JsonNode.Parse("""{ "value": 1, "unit": "ns" }""")),
+            calibrate: true);
+
+        Assert.Contains("over too soon to time its steps", brief.Basis, StringComparison.Ordinal);
+        Assert.True(brief.DensitySeconds > 0.0);
+
+        var two = EstimateCommand.Execute(
+            Model("tube-plain", document =>
+            {
+                var ion = document["ion"]!;
+                var transport = document["transport"]!.AsObject();
+                var mobility = transport["mobility"];
+                transport.Remove("mobility");
+
+                document["species"] = new JsonArray(Member("one"), Member("two"));
+                document.AsObject().Remove("ion");
+
+                JsonNode Member(string name)
+                {
+                    var member = ion.DeepClone().AsObject();
+                    member["name"] = name;
+                    member["mobility"] = mobility?.DeepClone();
+                    member["population"] = 100;
+                    return member;
+                }
+            }),
+            calibrate: false);
+        var one = EstimateCommand.Execute(Model("tube-plain"), calibrate: false);
+
+        // Not twice to the digit: a mixture's step is worked out from the mobility the gas gives the
+        // ion rather than the declared one, which is 8 percent off it here.
+        Assert.InRange(two.DensitySeconds / one.DensitySeconds, 1.7, 2.1);
+    }
+
+    /// <summary>
     /// Calibrated, the trajectory share keeps its line in the basis beside the density's, and the
     /// pilot is scaled to the time the run spends as trajectories.
     /// </summary>
@@ -904,9 +960,9 @@ public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
     /// reported, and the gate refuses.
     /// </summary>
     /// <remarks>
-    /// The Astral's declared volume solve takes seconds, over the second an estimate spends on a
-    /// pilot. Asked of which coarsenings a pilot was requested at, so a declared-resolution attempt
-    /// shows whatever it reports.
+    /// The Astral's declared volume solve is near the second an estimate spends on a pilot, and which
+    /// side of it depends on the machine, so the budget is set here. Asked of which coarsenings a
+    /// pilot was requested at, so a declared-resolution attempt shows whatever it reports.
     /// </remarks>
     [Fact]
     public void ADearDeclaredSolveIsNotFlownForAPilot()
@@ -917,6 +973,7 @@ public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
 
         EstimateOutcome outcome;
 
+        using (EstimateCommand.DeclaredPilotSolveBudgetForTest(1e-3))
         using (EstimateCommand.PilotsForTestBy(coarsening =>
         {
             asked.Add(coarsening);

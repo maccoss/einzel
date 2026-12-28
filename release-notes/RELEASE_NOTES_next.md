@@ -241,6 +241,10 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 
 ## Performance
 
+- **Diffusion runs are 1.6 to 2.7 times as fast.** A run of the PNNL ion funnel went from 168 s to 62 s. Results are the same to the last digit.
+- **Most traps and volume models run in half to two thirds of the time and hold a third to a half of the memory.** `lcq-ion-trap` went from 21 s to 10 s,
+  and `linear-ion-trap-3d` from 948 MB to 293 MB. A run solves its field once where it solved it up to three times, and several tests of one model share one solve.
+- `einzel estimate`, and the window's cost check, say how much memory the program may use while it runs as well as how much it needs, and time a density run on your computer instead of quoting a rate that had become up to twenty times too slow.
 - **Solving a volume model is 1.2 to 2.4 times as fast on a 24-core machine**, most on models with thin
   electrodes such as `linear-ion-trap-3d` (10.2 to 4.3 s). The field is the same to the last bit on
   any number of processors. On a single processor small models are up to a quarter slower.
