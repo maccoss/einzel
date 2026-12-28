@@ -123,7 +123,11 @@ public sealed class StudyWarningTests : IDisposable
         // difference between a corner of the tolerance box and a study to discard.
         Assert.Contains("evaluations)", missed.GetProperty("message").GetString()!, StringComparison.Ordinal);
 
-        Assert.Equal(string.Empty, stderr);
+        // Nothing but how far it has got, which a sweep says every half minute: this one takes a second,
+        // and took 37 on a busy runner.
+        Assert.All(
+            stderr.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries),
+            line => Assert.Matches("^[0-9]+ of 2 instruments$", line));
     }
 
     [Fact]
