@@ -11072,3 +11072,20 @@ Two findings from Stage 1 that bear on the spec:
   **Three versions of the test for the second passed with the fault put back**, each for a reason about the pool and not about the runner. A wait on an event is one the pool makes up for with another thread; a task started from a pool thread is kept in that thread's own queue and run as soon as it waits; and blockers started from a pool thread sit in that queue too, and leave the shared one empty. They sleep, go to the shared queue, and the question is asked from outside.
 
   **Not explained: a file being replaced was missing from a listing of its folder**, 22 times in 300 replacements, in one of the 70 GitHub Windows runs looked at. 15,000 replacements here, two thirds of them with every processor busy, missed it in no listing, and nor did the 1,800 that got through while another reader kept opening the file. The test now asks the file itself when a listing lacks it, and says which of the two it was. That is weaker by the instant between the two questions; with the file deleted before each replacement it still failed five times out of five.
+
+- **An assessment of the whole code base, and the defects it turned up.** Every one had been there for some time with the tests green.
+
+  **A dry run that reported a failure, and one that reported none.** `boundary` and `optimize` with `--dry-run --json` exited 4, a search that did not converge, having searched for nothing; the printed form exited 0. And a dry run of a study file naming
+  a parameter the model does not have printed its plan and exited 0 where the run refuses it. `scan` had been put right for this, alone. All four compile the model and bind what they vary before a dry run answers.
+
+  **A cloud's collisions said nothing.** The ion that `run` studies reports what its gas knew of itself: a rate bound exceeded, a collision drawn outside an imported file. A cloud reports it through a sink, and `run` gives it none, so a cloud wider
+  than the file had a transmission with no word of it while the nominal ion, which never left, was clean. A packet flown together dropped it from studies as well. The flight carries it now, as it carries what the integrator gave up on. This is the seam
+  `GasPressureSurfaceTests` says has broken four times, and its own test used one ion.
+
+  **Flush is flush to rounding.** Two rectangles of a cross-section meeting at 0.1 + 0.2 and at 0.3 mm were refused as sharing metal; two polygons were too. The volume check allowed for it. Each is held to a part in 10^12 of the coordinates. **The test
+  for that found the opposite fault**: two outlines of one height that overlap end to end have every corner on the other's edge and no edge crossing another, and were passed. The middles of the edges are asked too.
+
+  A hole of no thickness was refused in the plane and accepted in a volume, where it cut nothing. The regime's drive frequency was that of the first generator written; it is now that of the fastest one that feeds an electrode in some phase, so one declared and left at 0 V does not hide the collisions. A field added up from held solutions kept one warning of each code, whatever the others said.
+
+  **`FLD-2` read Met and no sweep did it.** The residual check is written and tested, and nothing calls it but its tests: every draw is solved afresh, so there is no linearized field for it to judge. It is Partial, and the page that listed sensitivity fields among
+  the studies says they are not one.

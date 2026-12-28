@@ -261,7 +261,7 @@ public static class AgentSuite
                 return checks;
             }
 
-            // A 500 Da singly charged ion at 2 kV covers 300 mm in 15.269 us. The
+            // A 500 Da singly charged ion at 2 kV covers 300 mm in 10.798 us. The
             // number is arithmetic, not a golden file: v = sqrt(2qV/m), t = L/v.
             var flight = FiguresOfMerit.Evaluator("flightTime")(model);
 

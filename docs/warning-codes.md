@@ -622,7 +622,7 @@ More than one collision per RF cycle.
 
 - **Severity:** ValidityViolation (a completed `run` exits 2)
 - **Raised by:** `run`
-- **When:** `CollisionsPerRfCycle > 1`; the pseudopotential picture does not apply to trajectories.
+- **When:** `CollisionsPerRfCycle > 1`, counted against the fastest generator that feeds an electrode in some phase; the pseudopotential picture does not apply to trajectories.
 - **What to do:** Use the diffusive mode with the effective potential, or lower the pressure.
 - **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:252`
 

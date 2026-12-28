@@ -328,4 +328,81 @@ public sealed class DeclaredFlightTests(ITestOutputHelper output) : IDisposable
 
         Assert.Equal("MaximumFlightTimeReached", gas.Outcome);
     }
+
+    /// <summary>
+    /// The regime is judged at the fastest generator whichever is declared first: the slow one
+    /// first made collisions a cycle too many, and the fast one's were never counted.
+    /// </summary>
+    [Fact]
+    public void EveryGeneratorIsAskedForItsFrequency()
+    {
+        Directory.CreateDirectory(_root);
+
+        var path = Path.Combine(_root, "two-generators.json");
+
+        Assert.Equal(0, Program.Main(["new", path, "--from-template", "linear-ion-trap"]));
+
+        double Highest(bool reversed)
+        {
+            var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+            var solve = document["fields"]![0]!["solve"]!;
+            var drives = solve["drives"]!.AsArray().Select(d => d!.DeepClone());
+
+            solve["drives"] = new System.Text.Json.Nodes.JsonArray([.. reversed ? drives.Reverse() : drives]);
+
+            var compiled = Einzel.Core.Model.ModelValidator.Validate(Einzel.Io.ModelJson.Parse(document.ToJsonString()));
+
+            Assert.True(compiled.IsValid, string.Join("; ", compiled.Errors.Select(e => e.Constraint)));
+
+            return RunCommand.DriveFrequency(compiled.Model!);
+        }
+
+        Assert.True(Highest(reversed: false) > 0.0);
+        Assert.Equal(Highest(reversed: false), Highest(reversed: true));
+    }
+
+    /// <summary>
+    /// A generator that is declared and switched off sets no cycle to count collisions against. The
+    /// guide's fast one is at 0 V until it is asked for, and the wave's own is six times slower.
+    /// Switched on in one phase only, or at the end of a ramp only, it counts.
+    /// </summary>
+    [Fact]
+    public void AnIdleGeneratorIsNotAskedForItsFrequency()
+    {
+        Directory.CreateDirectory(_root);
+
+        var path = Path.Combine(_root, "idle-generator.json");
+
+        Assert.Equal(0, Program.Main(["new", path, "--from-template", "traveling-wave-guide"]));
+
+        double Highest(double confineVolts, string? stages = null)
+        {
+            var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+
+            document["parameters"]!["confineAmplitude"]!["value"] = confineVolts;
+
+            if (stages is not null)
+            {
+                document["fields"]![0]!["solve"]!["stages"] = System.Text.Json.Nodes.JsonNode.Parse(stages);
+            }
+
+            var compiled = Einzel.Core.Model.ModelValidator.Validate(Einzel.Io.ModelJson.Parse(document.ToJsonString()));
+
+            Assert.True(compiled.IsValid, string.Join("; ", compiled.Errors.Select(e => e.Constraint)));
+
+            return RunCommand.DriveFrequency(compiled.Model!);
+        }
+
+        const string On = "{ \"confineAmplitude\": { \"value\": 40.0, \"unit\": \"V\" } }";
+        const string Hold = "{ \"name\": \"hold\", \"duration\": { \"value\": 5, \"unit\": \"us\" } }";
+
+        string Then(string how) =>
+            $"[ {Hold}, {{ \"name\": \"confine\", \"duration\": {{ \"value\": 5, \"unit\": \"us\" }}, \"{how}\": {On} }} ]";
+
+        Assert.Equal(0.5e6, Highest(0.0), 1.0);
+        Assert.Equal(3.0e6, Highest(40.0), 1.0);
+        Assert.Equal(0.5e6, Highest(0.0, $"[ {Hold} ]"), 1.0);
+        Assert.Equal(3.0e6, Highest(0.0, Then("set")), 1.0);
+        Assert.Equal(3.0e6, Highest(0.0, Then("ramp")), 1.0);
+    }
 }

@@ -24,15 +24,15 @@ that has drifted is worse than none, because it is trusted.
 
 | | Requirements |
 | --- | --- |
-| **Met**, with evidence | 84 |
-| **Partial**, with a stated gap | 18 |
+| **Met**, with evidence | 83 |
+| **Partial**, with a stated gap | 19 |
 | **Not built** | 14 |
 | **Unverified** — plausible but unmeasured | 2 |
 | Total tagged in r06 | 118 |
 
 A count is a weak summary: seven of the 14 not built are the update mechanism's version floor,
 its pins and its reports, four are the Python runtime and the in-process extension runner, two
-are Gmsh, and the 84 met are spread across the parts that carry numbers. The useful reading is the
+are Gmsh, and the 83 met are spread across the parts that carry numbers. The useful reading is the
 register, not the total.
 
 **This table had drifted badly, and a test now counts it.** It read 64 / 14 / 37 / 3
@@ -2697,7 +2697,7 @@ in a table.
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
 | `FLD-1` | For each perturbation channel p , cache ∂Φ/∂p by finite difference over a full re-solve. | **Met, with a stated floor** | Cached shape derivatives, validated to 6.5e-6 of the closed form at a 0.11-cell step. **Only after cut cells**: the first spike failed, see Amendment 5. **And cut cells are necessary rather than sufficient.** A perturbation whose own signal is below the solve's field error cannot be differenced for at all - the Astral's 200 micron mirror convergence is an anisotropy of 2.9e-4 against roughly 0.4% of second-order field error, and the solved answer ranged over 3.54, 0.011 and -0.57 of the closed form on gap width alone. Where the perturbation is a **rigid motion** it can be applied as a coordinate transform on the solved field instead, which is exact: 5.4e-20. Two boundary kinds also matter and only one has cut cells - a metal-to-metal edge has Dirichlet nodes both sides and no vacuum node to carry a sub-cell crossing. See Amendment 36. |
-| `FLD-2` | Every sweep runs a stratified validation subset; if the maximum residual exceeds | **Met** | The residual is an ordinary Taylor remainder, quadratic in the perturbation to three figures. The limit is (delta/L)^2, so 1 ppm holds to delta/L about 1e-3. |
+| `FLD-2` | Every sweep runs a stratified validation subset; if the maximum residual exceeds | **Partial** | **No sweep runs the check, and this row read Met.** `SensitivityFields.Check` computes the residual and tests hold it; `einzel sweep`, `optimize` and `scan` solve every draw afresh, so nothing they report rests on a linearized field and there is nothing for the check to refuse. It is owed the day a sweep is offered the linearized route. The residual is an ordinary Taylor remainder, quadratic in the perturbation to three figures. The limit is (delta/L)^2, so 1 ppm holds to delta/L about 1e-3. |
 | `FLD-3` | Field caches are keyed by content hash over geometry, mesh, symmetry declaration, boundary conditions, and the solver-behavior version — the last term is ... | **Met** | Caches keyed by content hash including the solver-behavior version. |
 
 ### Gas (§9)

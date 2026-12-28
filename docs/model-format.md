@@ -270,7 +270,8 @@ another potential shares no metal with the plate; and in a drawing.
   a hole it is the hole's own depth at that point, which is never more than the distance to
   the nearest metal and can be less: 0.5 mm where the rim is 2.06 mm away, half a
   millimeter above the plate in the example. Whether a point is in the metal is exact.
-- A hole that does not reach its electrode is refused, since it cuts nothing; a mistake
+- A hole that does not reach its electrode is refused, since it cuts nothing, and so is one
+  with no thickness along some axis; a mistake
   inside a hole is located there (`.../subtract/0/radius`); and a stage that moves or
   resizes a hole is refused as one that moves the electrode is.
 - A hole narrower than the electrode is its smallest feature, for the mesh warnings and

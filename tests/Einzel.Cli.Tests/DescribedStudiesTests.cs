@@ -308,4 +308,54 @@ public sealed class DescribedStudiesTests : IDisposable
         // The third and the ninety-eighth of 101, half way on to the next: 2.5 and 97.5 in a hundred.
         Assert.Contains("come within +0.00065 and +0.951 us of that", PlotCommand.SaidSpread(lopsided), StringComparison.Ordinal);
     }
+
+    /// <summary>A search asked only what it would do has not failed to converge, whichever way the answer is written.</summary>
+    [Theory]
+    [InlineData("boundary", "--threshold", "10")]
+    [InlineData("optimize", "--tries", "60")]
+    public void ADryRunHasNotFailedToConverge(string verb, string flag, string value)
+    {
+        string[] line = [verb, Model(), "--parameter", "turningDepth", "--from", "45", "--to", "75", "--figure", "flightTime", flag, value, "--dry-run"];
+        var before = Console.Out;
+
+        try
+        {
+            Console.SetOut(TextWriter.Null);
+            Assert.Equal((0, 0), (Program.Main(line), Program.Main([.. line, "--json"])));
+        }
+        finally
+        {
+            Console.SetOut(before);
+        }
+    }
+
+    /// <summary>A dry run of a study file refuses the parameter the run would refuse, at the same place and in the same words.</summary>
+    [Theory]
+    [InlineData("scan", "\"scan\": { \"parameter\": \"noSuch\", \"from\": 45, \"to\": 75, \"unit\": \"mm\", \"points\": 3 }")]
+    [InlineData("sweep", "\"draws\": 3, \"channels\": [ { \"parameter\": \"noSuch\", \"halfWidth\": 1, \"unit\": \"mm\" } ]")]
+    [InlineData("boundary", "\"boundary\": { \"parameter\": \"noSuch\", \"from\": 45, \"to\": 75, \"unit\": \"mm\", \"threshold\": 10 }")]
+    [InlineData("optimize", "\"variables\": [ { \"parameter\": \"noSuch\", \"minimum\": 45, \"maximum\": 55, \"unit\": \"mm\" } ]")]
+    public void ADryRunRefusesWhatTheRunRefuses(string verb, string block)
+    {
+        Model();
+
+        var study = Study("noSuch.json");
+
+        File.WriteAllText(study, $$"""
+            { "schemaVersion": "0.1", "name": "noSuch", "model": "../models/reflectron.json", "figureOfMerit": "flightTime", {{block}} }
+            """);
+
+        EinzelError Refused(bool dry) => Assert.Throws<EinzelException>(() => _ = verb switch
+        {
+            "scan" => (object)StudyCommand.Scan(study, new ProjectLayout(_root), dry),
+            "sweep" => StudyCommand.Sweep(study, new ProjectLayout(_root), dry),
+            "boundary" => StudyCommand.Boundary(study, new ProjectLayout(_root), dry),
+            _ => StudyCommand.Optimize(study, new ProjectLayout(_root), dry),
+        }).Error;
+
+        var (dry, real) = (Refused(true), Refused(false));
+
+        Assert.Equal((real.Path, real.Constraint), (dry.Path, dry.Constraint));
+        Assert.Contains("'noSuch'", dry.Constraint, StringComparison.Ordinal);
+    }
 }

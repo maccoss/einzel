@@ -524,9 +524,8 @@ different discretization and was not attempted.
 **Not covered.** The slack is the field mesh's. The diffusive mode's absorber and seed raster
 on the density grid (`DiffusionRun`) still classifies a density-grid node with the exact
 `Contains`, so a conductor face on a density-grid row is absorbing or not by the last bit
-there; and the FLD-1 sensitivity solve (`SensitivityFields.SolveAt`) discards its solve report,
-so no mesh warning reaches a sensitivity field, which is the consumer most likely to move a
-face across a plane of nodes. Both are left for their own change.
+there. That is left for its own change. The FLD-1 sensitivity solve, which discarded its
+solve report, returns it now.
 
 **What says so now.** `mesh.face-beside-node-plane` (`FaceBesideNodePlane`, qualified, not
 suppressible) is raised when a face lies within the cut links' minimum fraction - a

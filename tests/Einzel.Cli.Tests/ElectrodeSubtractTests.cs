@@ -320,4 +320,41 @@ public sealed class ElectrodeSubtractTests(ITestOutputHelper output) : IDisposab
             Console.SetError(previousError);
         }
     }
+
+    /// <summary>A sheet cuts nothing, and is refused as a line is in the plane; the same shape with a thickness is a hole.</summary>
+    [Theory]
+    [InlineData("halfGap", false)]
+    [InlineData("halfGap + plateThickness", true)]
+    public void AHoleWithNoThicknessIsRefused(string upper, bool cuts)
+    {
+        foreach (var shape in new[] { "cylinder", "box" })
+        {
+            var hole = new JsonObject { ["shape"] = shape };
+
+            if (shape == "box")
+            {
+                (hole["minX"], hole["maxX"]) = (Length("-boreRadius"), Length("boreRadius"));
+                (hole["minY"], hole["maxY"]) = (Length("-boreRadius"), Length("boreRadius"));
+                (hole["minZ"], hole["maxZ"]) = (Length("halfGap"), Length(upper));
+            }
+            else
+            {
+                hole = Bore();
+                (hole["lower"], hole["upper"]) = (Length("halfGap"), Length(upper));
+            }
+
+            var model = Plates((_, electrodes) => Upper(electrodes)["subtract"] = new JsonArray(hole));
+
+            if (cuts)
+            {
+                Assert.Equal(0, Invoke("validate", model).Exit);
+                continue;
+            }
+
+            var refusal = Assert.Single(Errors(Validate(model)));
+
+            Assert.EndsWith("/electrodes/1/subtract/0", refusal.Path, StringComparison.Ordinal);
+            output.WriteLine(refusal.Constraint);
+        }
+    }
 }

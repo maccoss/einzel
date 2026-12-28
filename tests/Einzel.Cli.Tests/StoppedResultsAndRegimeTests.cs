@@ -551,18 +551,27 @@ public sealed class StoppedResultsAndRegimeTests(ITestOutputHelper output) : IDi
     public void AStopAfterTheCoarserRunsLastReportIsHeard()
     {
         using var stopping = new CancellationTokenSource();
+        var (again, after) = (false, 0);
 
-        // An interval nothing reaches, so all that is said of the second run is that it begins.
+        // An interval nothing reaches, so the second run says that it begins and that it has taken a
+        // step, and no more. A stop is listened for before a line is passed on, so one asked for on
+        // hearing the last of them is heard by nothing in the run.
         Assert.Throws<ResultsStoppedException>(() => ResultsCommand.Execute(
             DriftTube(),
             progress: new RunProgress(1e9, line =>
             {
                 if (line.Contains("stepping the density again", StringComparison.Ordinal))
                 {
-                    // After this has returned, since what asks for a stop while it is told something is heard there.
-                    stopping.CancelAfter(1);
+                    again = true;
+                }
+                else if (again)
+                {
+                    after++;
+                    stopping.Cancel();
                 }
             }),
             stopping: stopping.Token));
+
+        Assert.Equal(1, after);
     }
 }

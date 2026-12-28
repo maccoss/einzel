@@ -370,6 +370,34 @@ public static partial class ModelValidator
                 continue;
             }
 
+            // The shape's own extents and not its bounds, which a tilt gives a thickness to.
+            var thinnest = compiled.Shape switch
+            {
+                Electrode3DShape.Box => Math.Min(
+                    compiled.MaxX - compiled.MinX,
+                    Math.Min(compiled.MaxY - compiled.MinY, compiled.MaxZ - compiled.MinZ)),
+                Electrode3DShape.Cylinder => Math.Min(2.0 * compiled.Radius, Math.Abs(compiled.Upper - compiled.Lower)),
+                _ => 2.0 * compiled.Radius,
+            };
+
+            // As in the plane: a sheet as an electrode is a thin plate, and as a hole is nothing.
+            if (thinnest <= 0.0)
+            {
+                errors.Add(new EinzelError
+                {
+                    Code = ErrorCodes.ValueOutOfBounds,
+                    Path = at,
+                    Constraint =
+                        $"this shape is cut out of electrode '{electrode.Name}' and has no inside: "
+                        + "it is no thicker than a sheet, so it cuts nothing",
+                    Observed = new ObservedValue(thinnest, "m"),
+                    Suggestion = "give the hole a thickness along every axis, or remove it",
+                });
+
+                refused = true;
+                continue;
+            }
+
             var cut = compiled.Bounds;
 
             if (cut.MinX > bounds.MaxX || cut.MaxX < bounds.MinX

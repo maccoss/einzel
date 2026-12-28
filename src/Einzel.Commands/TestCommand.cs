@@ -131,7 +131,6 @@ public sealed record TestOutcome
     /// <summary>How many passed.</summary>
     public int Passed => Tests.Count(t => t.Passed);
 
-    /// <summary>Whether every test passed.</summary>
     /// <summary>Whether every test passed, and there was at least one.</summary>
     /// <remarks>
     /// The count matters as much as the verdict. "Every test passed" over an empty

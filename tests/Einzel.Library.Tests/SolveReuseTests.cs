@@ -81,6 +81,54 @@ public sealed class SolveReuseTests(ITestOutputHelper output)
         Assert.Equal((1, 0), (cache.Solved, cache.Reused));
     }
 
+    /// <summary>
+    /// A field added up from two solves carries what each of them said. Two warnings of one code that
+    /// say different things are two warnings, and one both of them gave is one.
+    /// </summary>
+    [Fact]
+    public void ASumOfTwoSolvesKeepsWhatEachOfThemWarned()
+    {
+        var cache = new SolveReuse();
+
+        using (cache.Use())
+        {
+            Keep(1.0, 0.0, "both", "the first alone");
+            Keep(0.0, 1.0, "both", "the second alone");
+
+            Assert.True(cache.TryCombine(Mask(3.0, 2.0), 1e-9, out ScalarField2D? sum, out var report, out _));
+            Assert.NotNull(sum);
+
+            Assert.Equal(
+                ["both", "the first alone", "the second alone"],
+                report!.Warnings.Where(w => w.Code == "test.said").Select(w => w.Message).Order());
+        }
+
+        static DirichletMask Mask(double left, double right)
+        {
+            var mask = new DirichletMask(new Grid2D(0.0, 0.0, 1e-3, 9, 9));
+
+            mask.Fix(0, 4, left);
+            mask.Fix(8, 4, right);
+            return mask;
+        }
+
+        void Keep(double left, double right, params string[] said)
+        {
+            var mask = Mask(left, right);
+
+            cache.Remember(
+                mask,
+                1e-9,
+                new ScalarField2D(mask.Grid),
+                new SolveReport(true, 1, 1.0, 0.0, 0.1)
+                {
+                    Warnings = [.. said.Select(message =>
+                        new Einzel.Core.Results.ValidityWarning(
+                            "test.said", message, Einzel.Core.Results.WarningSeverity.Qualified))],
+                });
+        }
+    }
+
     [Fact]
     public void AMovedElectrodeIsAnotherGeometryAndIsSolved()
     {
