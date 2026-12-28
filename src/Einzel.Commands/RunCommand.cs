@@ -2599,20 +2599,43 @@ public static class RunCommand
         return smallest > 0.0 ? smallest : 1.0;
     }
 
-    /// <summary>The highest frequency any generator runs at, or zero when the model is not driven.</summary>
+    /// <summary>The highest frequency of any generator that feeds an electrode, or zero when the model is not driven.</summary>
+    /// <remarks>
+    /// The fastest, because that is the one that confines and the collisions are counted against its
+    /// cycle. One that no electrode takes anything from, in any phase, is a line in the document and
+    /// not a drive: counted, an idle fast one made the cycle short and hid the violation. Read from
+    /// the compiled taps, which a tap of zero volts never becomes.
+    /// </remarks>
     internal static double DriveFrequency(CompiledModel model)
     {
         var highest = 0.0;
 
         foreach (var element in model.Fields)
         {
-            foreach (var drive in (element.Solve?.Drives ?? []).Concat(element.Solve3D?.Drives ?? []))
+            if (element.Solve is { } flat)
             {
-                highest = Math.Max(highest, drive.FrequencyHz);
+                Feeding(flat.Drives, flat.Electrodes
+                    .Concat(flat.Stages.SelectMany(stage => stage.Electrodes.Concat(stage.EndElectrodes ?? [])))
+                    .SelectMany(electrode => electrode.Taps));
+            }
+
+            if (element.Solve3D is { } volume)
+            {
+                Feeding(volume.Drives, volume.Electrodes
+                    .Concat(volume.Stages.SelectMany(stage => stage.Electrodes.Concat(stage.EndElectrodes ?? [])))
+                    .SelectMany(electrode => electrode.Taps));
             }
         }
 
         return highest;
+
+        void Feeding(IReadOnlyList<CompiledDrive> drives, IEnumerable<CompiledTap> taps)
+        {
+            foreach (var tap in taps)
+            {
+                highest = Math.Max(highest, drives[tap.Drive].FrequencyHz);
+            }
+        }
     }
 
     /// <summary>Attaches warnings to a result, since GRD-2 makes them travel with it.</summary>

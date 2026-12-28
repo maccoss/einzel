@@ -11085,7 +11085,7 @@ Two findings from Stage 1 that bear on the spec:
   **Flush is flush to rounding.** Two rectangles of a cross-section meeting at 0.1 + 0.2 and at 0.3 mm were refused as sharing metal; two polygons were too. The volume check allowed for it. Each is held to a part in 10^12 of the coordinates. **The test
   for that found the opposite fault**: two outlines of one height that overlap end to end have every corner on the other's edge and no edge crossing another, and were passed. The middles of the edges are asked too.
 
-  A hole of no thickness was refused in the plane and accepted in a volume, where it cut nothing. The regime's drive frequency was that of the first generator written. A field added up from held solutions kept one warning of each code, whatever the others said.
+  A hole of no thickness was refused in the plane and accepted in a volume, where it cut nothing. The regime's drive frequency was that of the first generator written; it is now that of the fastest one that feeds an electrode in some phase, so one declared and left at 0 V does not hide the collisions. A field added up from held solutions kept one warning of each code, whatever the others said.
 
   **`FLD-2` read Met and no sweep did it.** The residual check is written and tested, and nothing calls it but its tests: every draw is solved afresh, so there is no linearized field for it to judge. It is Partial, and the page that listed sensitivity fields among
   the studies says they are not one.
