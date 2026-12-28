@@ -137,8 +137,8 @@ public sealed class StudyEstimateShapeTests(ITestOutputHelper output) : IDisposa
             + $"{study.SecondsPerEvaluation * 1000:F2} ms per evaluation. The reported "
             + "trajectorySeconds is not the flight the per-evaluation figure was built from");
 
-        // And the total is still exactly the count times the unit cost.
-        Assert.Equal(study.Evaluations * study.SecondsPerEvaluation, costed.Seconds, 9);
+        // And the total is still exactly the unit cost times how many evaluations' time the study takes.
+        Assert.Equal(study.ElapsedEvaluations * study.SecondsPerEvaluation, costed.Seconds, 9);
     }
 
     /// <summary>A diffusive study is not charged for trajectories it never flies.</summary>

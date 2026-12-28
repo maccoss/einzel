@@ -179,9 +179,9 @@ public static partial class Program
             var bound = study.EvaluationsAreACeiling ? " at most" : string.Empty;
 
             Console.Out.WriteLine(string.Create(
-                invariant, $"{study.Kind,-13} {study.Evaluations} evaluations{bound}"));
+                invariant, $"{study.Kind,-13} {study.Evaluations} evaluations{bound}{(study.ElapsedEvaluations < study.Evaluations ? $", in the time of {study.ElapsedEvaluations:F1}" : string.Empty)}"));
 
-            // Beside the count, because the time multiplies by that and the memory by this.
+            // Beside the count, because the memory multiplies by this.
             var held = study.MemoryMiBHeld > 0.0 ? $", and {EstimateCommand.MemorySize(study.MemoryMiBHeld)} of fields to start from" : string.Empty;
 
             Console.Out.WriteLine(string.Create(

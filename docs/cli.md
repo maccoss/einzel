@@ -1946,9 +1946,10 @@ and a model names no model, which is exact and needs no schema version.
 ```
 field 0  Solved2D       513x33           0.25 s      2.5 MiB
 per eval      0.75 s  (one solve, 9 trajectories)
-scan          31 evaluations
-total         23.15 s, peak 2.5 MiB
-process       up to 80.0 MiB while there is memory to spare
+scan          31 evaluations, in the time of 12.1
+in flight     16 at once, 2.5 MiB each
+total         9 s, peak 40.0 MiB
+process       up to 155.0 MiB while there is memory to spare
 ```
 
 **The multiplier costs nothing.** Every driver states its own extent — a scan its points,
@@ -1956,8 +1957,30 @@ a sweep its draws, an optimizer and a bisection their evaluation ceilings — so
 arithmetic over numbers already in the file. A ceiling is reported *as* a ceiling, because
 a scan computes every point it declares while a search stops when it converges.
 
+**Evaluations that run at once are not billed as though they queued.** A scan's points, a sweep's
+draws and channels, and the places an optimization looks at first run side by side, up to
+`maxParallelism` or one per processor. They do not go that many times as fast, since a volume solve
+or a cloud on its own is already spread over the processors and solves side by side share the
+memory. Measured on a 24-core machine held to 4, 8, 16 and 32 processors, on four instruments, as
+many at once saved 1.5 to 2.7 times, 2 to 3, 3.4 to 5 and 6 to 11. Eight densities at once saved 5.9
+times, and four meshes on one graphics card 1.6. The least is billed, since an estimate that runs
+under is the worse one: seven tenths of the square root of how many run, which is 1.4, 2, 2.8 and 4.
+
+| 24 instruments (`einzel-lens` 64), 32 processors | billed before | billed | took |
+|---|---:|---:|---:|
+| `einzel-lens` | 11.6 s | 3.8 s | 1.6 s |
+| `segmented-quadrupole` | 10.5 s | 4.3 s | 3.3 s |
+| `c-trap` | 39.4 s | 13.4 s | 5.9 s |
+| `linear-ion-trap` | 17.0 s | 7.2 s | 1.9 s |
+| `ion-funnel` | 25.6 s | 8.0 s | 2.2 s |
+| `astral-3d` | 146 s | 49 s | 22 s |
+
+What is still over is one evaluation's price, which a small mesh's rate is stretched to give.
+`--json` has the two counts as `evaluations` and `elapsedEvaluations`; a scan's
+and a sweep's second has in it the instrument as declared, worked out once by itself before the rest.
+
 **The two terms scale differently.** An evaluation solves the field once and flies every
-ensemble member through it, so a study costs `evaluations x (solve + members x flight)`.
+ensemble member through it, so a study costs `elapsedEvaluations x (solve + members x flight)`.
 Multiplying the model's own total by the evaluation count charges a whole solve per
 member — 4.8x over on the shipped mirror pair at nine members.
 

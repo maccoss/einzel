@@ -73,11 +73,11 @@ internal sealed class StudyProject : IDisposable
             + $"{{ \"parameter\": \"boardGap\", \"halfWidth\": 0.1, \"unit\": \"mm\" }} ] }}"));
 
     /// <summary>An optimization of the cap potential.</summary>
-    public string Optimization() => Study(
+    public string Optimization(int look = 0, int budget = 25) => Study(
         "{ \"schemaVersion\": \"0.1\", \"name\": \"focus\", \"model\": \"MODEL\", "
         + "\"figureOfMerit\": \"flightTime\", \"maxParallelism\": 8, \"variables\": [ "
         + "{ \"parameter\": \"capPotential\", \"minimum\": 4.6, \"maximum\": 5.0, \"unit\": \"kV\" } ], "
-        + "\"algorithm\": \"nelderMead\", \"maximumEvaluations\": 25 }");
+        + "\"algorithm\": \"nelderMead\", \"maximumEvaluations\": " + budget.ToString(CultureInfo.InvariantCulture) + ", \"look\": " + look.ToString(CultureInfo.InvariantCulture) + " }");
 
     /// <summary>A boundary search along the cap potential.</summary>
     public string Boundary() => Study(
@@ -256,6 +256,48 @@ public sealed class StudyMemoryEstimateTests(ITestOutputHelper output) : IDispos
         Assert.Equal(sets * potential, starts.Study.MemoryMiBHeld, 9);
         Assert.Equal(plain.MemoryMiB + (4 * potential) + (sets * potential), starts.MemoryMiB, 9);
         Assert.Contains("for the draws to start from", starts.Basis, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Evaluations that run at once take less time than as many one after another, by the least that was measured: the scan's
+    /// points, the sweep's draws and then its channels, and the places a search looks at. The model as declared runs alone first.
+    /// </summary>
+    [Fact]
+    public void WhatRunsAtOnceIsNotBilledAsThoughItQueued()
+    {
+        StudyEstimate Of(string path)
+        {
+            var costed = EstimateCommand.ForStudy(path, calibrate: false);
+            var study = costed.Study!;
+            output.WriteLine($"{study.Kind}: {study.Evaluations} in the time of {study.ElapsedEvaluations:F2}");
+            Assert.Equal(study.ElapsedEvaluations * study.SecondsPerEvaluation, costed.Seconds, 9);
+            Assert.Equal(study.ElapsedEvaluations < study.Evaluations, costed.Basis.Contains("some run at once", StringComparison.Ordinal));
+
+            return study;
+        }
+
+        double Saved(int atOnce) => Math.Max(1.0, 0.7 * Math.Sqrt(Math.Min(atOnce, Environment.ProcessorCount)));
+
+        Assert.Equal(1.0 + 9.0, Of(_project.Scan(points: 9, maxParallelism: 1)).ElapsedEvaluations);
+        Assert.Equal(1.0 + (9.0 / Saved(4)), Of(_project.Scan(points: 9, maxParallelism: 4)).ElapsedEvaluations, 12);
+
+        // More at once than there are processors saves no more.
+        Assert.Equal(1.0 + (9000.0 / Saved(int.MaxValue)), Of(_project.Scan(points: 9000, maxParallelism: 5000)).ElapsedEvaluations, 9);
+
+        Assert.Equal(1.0 + 6.0 + 6.0, Of(_project.Sweep(draws: 6, oneAtATime: true, maxParallelism: 1)).ElapsedEvaluations);
+        Assert.Equal(1.0 + (6.0 / Saved(4)) + (6.0 / Saved(3)), Of(_project.Sweep(draws: 6, oneAtATime: true, maxParallelism: 4)).ElapsedEvaluations, 12);
+        Assert.Equal(1.0 + (6.0 / Saved(4)), Of(_project.Sweep(draws: 6, oneAtATime: false, maxParallelism: 4)).ElapsedEvaluations, 12);
+
+        Assert.Equal(25.0, Of(_project.Optimization()).ElapsedEvaluations);
+        Assert.Equal(17.0 + (8.0 / Saved(8)), Of(_project.Optimization(look: 8)).ElapsedEvaluations, 12);
+
+        // A look the budget cuts short is after the start all the same, and holds no more than are left.
+        var cut = Of(_project.Optimization(look: 8, budget: 6));
+        Assert.Equal(1.0 + (5.0 / Saved(5)), cut.ElapsedEvaluations, 12);
+        Assert.Equal(5, cut.InFlight);
+
+        var edge = Of(_project.Boundary());
+        Assert.Equal(edge.Evaluations, edge.ElapsedEvaluations);
     }
 
     /// <summary>The searches evaluate one point at a time, so they hold one evaluation.</summary>

@@ -102,6 +102,15 @@ public static class ToleranceStudy
             Parallelism.InFlight(draws, maxParallelism),
             oneAtATime ? Parallelism.InFlight(channels, maxParallelism) : 1);
 
+    /// <summary>How long a sweep takes, counted in evaluations made one after another.</summary>
+    /// <param name="draws">The draws the sweep declares.</param>
+    /// <param name="channels">The channels it perturbs.</param>
+    /// <param name="oneAtATime">Whether it attributes one channel at a time.</param>
+    /// <param name="maxParallelism">What the study declares, or null for one per processor.</param>
+    /// <returns>The nominal, which runs alone, then the draws, and two for each channel attributed.</returns>
+    public static double Elapsed(int draws, int channels, bool oneAtATime, int? maxParallelism) =>
+        1.0 + Parallelism.Elapsed(draws, maxParallelism) + (oneAtATime ? 2.0 * Parallelism.Elapsed(channels, maxParallelism) : 0.0);
+
     /// <summary>Runs a study.</summary>
     /// <param name="document">The model to perturb.</param>
     /// <param name="channels">The parameters to vary, and by how much.</param>

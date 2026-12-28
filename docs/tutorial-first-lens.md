@@ -567,7 +567,7 @@ Estimate it first, then run it:
 $ einzel estimate studies/focus-vs-voltage.json
 field 0  Solved2D       1025x65          0.09 s      9.0 MiB
 per eval      0.17 s  (one solve, 3 trajectories)
-scan          9 evaluations
+scan          9 evaluations, in the time of 5.3
 in flight     9 at once, 9.0 MiB each
 total         1 s, peak 81.0 MiB
 process       up to 237.0 MiB while there is memory to spare
@@ -593,7 +593,9 @@ wrote results\focus-vs-voltage.scan.json
 wrote results\focus-vs-voltage.scan.manifest.json
 ```
 
-The points ran in parallel, and the scan took 1.1 s against the estimated 1 s.
+The points ran in parallel, which the estimate allows for: the model as it
+stands, and then nine at once, are billed as 5.3 one after another. How many run at once is
+how many processors your computer has, so yours may differ. Here the scan took 1.1 s against the estimated 1 s.
 The 500 V and 600 V rows match the single runs in step 9.
 
 How to read the rest:

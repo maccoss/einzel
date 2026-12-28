@@ -64,6 +64,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
             (quoted, _, lines) => VersionThenCommit(quoted, lines, @"^ok engine ", @"$")),
         new(new(@"^ok runtime\b"), "the runtime's patch version is this machine's", RuntimeMajor),
         new(new(@"^ok platform\b"), "doctor's account of this machine"),
+        new(new(@"^(?:scan|sweep) \d+ evaluations, in the time of\b"), "how long they take together follows from how many cores there are", InTheTimeOf),
         new(new(@"^in flight\b"), "how many evaluations run at once is how many cores there are", InFlight),
         new(new(@"^total\b"), "a time rounded to a second, and a peak that is the memory of however many run at once", Total),
         new(new(@"^process\b"), "how far the program itself may grow, which its collector's settings decide and a test's do not share", Process),
@@ -194,6 +195,35 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
         return written.Groups[2].Value == printed.Groups[2].Value
             ? null
             : $"and the command printed {printed.Groups[2].Value} MiB each";
+    }
+
+    /// <summary>
+    /// "scan N evaluations, in the time of T": N is the study's and is compared; T is what the page's own N and
+    /// its own "in flight" make it, since the machine's are others. A machine of one or two processors prints no T.
+    /// </summary>
+    private static string? InTheTimeOf(string quoted, Command command, IReadOnlyList<string> lines)
+    {
+        var written = InTheTimeOfLine().Match(Normalize(quoted));
+        var parallel = command.Quoted.Select(q => InFlightLine().Match(Normalize(q))).FirstOrDefault(m => m.Success);
+
+        if (!written.Success || parallel is null)
+        {
+            return "and it is not of the form 'scan N evaluations, in the time of T' above an 'in flight' line";
+        }
+
+        var said = written.Groups[1].Value;
+
+        if (!lines.Any(l => InTheTimeOfLine().Match(l) is { Success: true } printed && printed.Groups[1].Value == said))
+        {
+            return $"and the command printed no '{said}'";
+        }
+
+        var together = 1.0 + (double.Parse(written.Groups[2].Value, CultureInfo.InvariantCulture)
+            / Math.Max(1.0, 0.7 * Math.Sqrt(double.Parse(parallel.Groups[1].Value, CultureInfo.InvariantCulture))));
+
+        return Math.Abs(double.Parse(written.Groups[3].Value, CultureInfo.InvariantCulture) - together) <= 0.051
+            ? null
+            : $"and the page's own 'in flight' line makes it {together.ToString("0.0", CultureInfo.InvariantCulture)}";
     }
 
     /// <summary>
@@ -555,6 +585,15 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
 
         Assert.Equal(holds, Total(total, command, ["in flight 4 at once, 8.6 MiB each", "total 2 s, peak 34.4 MiB"]) is null);
     }
+
+    /// <summary>How long a study's evaluations take together follows from how many the page has in flight, and their count is held.</summary>
+    [Theory]
+    [InlineData("scan 9 evaluations, in the time of 5.3", "scan 9 evaluations, in the time of 7.4", true)]
+    [InlineData("scan 9 evaluations, in the time of 5.3", "scan 9 evaluations", true)]
+    [InlineData("scan 9 evaluations, in the time of 4.3", "scan 9 evaluations, in the time of 4.3", false)]
+    [InlineData("scan 9 evaluations, in the time of 5.3", "scan 10 evaluations, in the time of 5.5", false)]
+    public void WhatRunsTogetherIsThePagesOwnArithmetic(string quoted, string printed, bool holds) =>
+        Assert.Equal(holds, InTheTimeOf(quoted, new Command([], ["in flight 9 at once, 8.6 MiB each", quoted]), [printed]) is null);
 
     /// <summary>What the program may grow to follows from the peak the page quotes above it.</summary>
     [Theory]
@@ -1057,6 +1096,9 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
 
     [GeneratedRegex(@"^in flight (\d+) at once, (\d+(?:\.\d+)?) MiB each$")]
     private static partial Regex InFlightLine();
+
+    [GeneratedRegex(@"^((?:scan|sweep) (\d+) evaluations)(?:, in the time of (\d+\.\d))?$")]
+    private static partial Regex InTheTimeOfLine();
 
     [GeneratedRegex(@"^decimated to (\S+) mm; trajectory \d+ points to \d+$")]
     private static partial Regex DecimationLine();

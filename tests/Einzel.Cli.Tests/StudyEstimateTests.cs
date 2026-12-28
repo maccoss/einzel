@@ -116,9 +116,9 @@ public sealed class StudyEstimateTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(points, study.Evaluations);
             Assert.Equal("scan", study.Kind);
 
-            // Exact to rounding: the total is the count times the unit cost, and is not
-            // arrived at any other way.
-            Assert.Equal(study.Evaluations * study.SecondsPerEvaluation, costed.Seconds, 9);
+            // Exact to rounding: the total is how many evaluations' time it takes times the unit
+            // cost, and is not arrived at any other way.
+            Assert.Equal(study.ElapsedEvaluations * study.SecondsPerEvaluation, costed.Seconds, 9);
         }
     }
 

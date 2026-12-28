@@ -344,3 +344,12 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   **Off unless asked for**: a draw is not the bits a run of that instrument gives, and flat models gain nothing. `linear-ion-trap` and `ion-funnel` took 0.3 to 0.4 s longer of 2 to 3.
 
   Comparing the two ways found that the same sweep asked for again with the flag was refused, as a study somebody else had written: which way it is solved is one of the things asking again changes.
+
+- **`einzel estimate` no longer bills a study's evaluations as though they queued.** It multiplied one by the count, so a tolerance sweep that takes half a minute on 24 cores was quoted 14.
+
+  Dividing by how many run at once would be as wrong the other way. A volume solve and a cloud are spread over the processors on their own, and solves side by side share the memory. Measured on four instruments held to 4, 8, 16 and 32 processors,
+  running as many at once saved 1.5 to 2.7 times, 2 to 3, 3.4 to 5 and 6 to 11. The least is billed, seven tenths of the square root, since a gate is better told too much than too little. `Parallelism.Elapsed` says so once, beside the rule for how many run, and each driver says which of its phases run together. Six sweeps are now billed 1.3 to 3.8 times what
+  they took, where it was 3 to 12. What is left is one evaluation's price, stretched from a small mesh's.
+
+  Reading it over found what the count alone had hidden: a scan works out the model as declared before its points and was not billed for it, which is one in a hundred of a long scan and a quarter of a short one with its points side by side; and a search whose first look used
+  up its budget was billed as though the start had been looked at too.
