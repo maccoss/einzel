@@ -132,9 +132,10 @@ public sealed class PlaneMaskTests(ITestOutputHelper output)
             for (var i = 0; i < grid.CountX; i++)
             {
                 var edge = i == 0 || j == 0 || i == grid.CountX - 1 || j == grid.CountY - 1;
+                var grounded = j == 0 || i == grid.CountX - 1 || j == grid.CountY - 1;
                 var owner = solve.Electrodes.LastOrDefault(e => e.Contains(grid.X(i), grid.Y(j)));
 
-                Assert.Equal(edge || owner is not null, mask.IsFixed(i, j));
+                Assert.Equal(grounded || owner is not null, mask.IsFixed(i, j));
 
                 if (mask.IsFixed(i, j))
                 {
@@ -156,6 +157,8 @@ public sealed class PlaneMaskTests(ITestOutputHelper output)
 
         Assert.Equal(held, mask.FixedCount);
         Assert.Equal(interior, mask.InteriorFixedCount);
+        // Two arms of the open edge are cut, above and below the plate that crosses it.
+        Assert.Equal(cutsInside + 2, cuts);
         Assert.Equal(cuts, mask.Cuts!.CutCount);
         Assert.Equal(cutsInside, mask.Cuts.InteriorCutCount);
         Assert.Equal(smallest, mask.Cuts.SmallestFraction);
@@ -197,7 +200,7 @@ public sealed class PlaneMaskTests(ITestOutputHelper output)
         Assert.InRange(cheapest, kept, kept + 1.0);
     }
 
-    /// <summary>Four disks, a slab, a five-sided outline and a plate with a hole, in a 16 mm box.</summary>
+    /// <summary>Four disks, a slab, a five-sided outline, a plate with a hole and one across the open left edge, in a 16 mm box.</summary>
     private static CompiledSolvedField Mixed(double cell) => new()
     {
         MinX = -0.008,
@@ -206,6 +209,7 @@ public sealed class PlaneMaskTests(ITestOutputHelper output)
         MaxY = 0.008,
         CellSize = cell,
         Tolerance = 1e-10,
+        LeftEdge = BoundaryKind.Neumann,
         Electrodes =
         [
             .. SolveMemoryTests.Rods(cell).Electrodes,
@@ -218,6 +222,16 @@ public sealed class PlaneMaskTests(ITestOutputHelper output)
                 MinY = -0.00071,
                 MaxY = 0.00064,
                 Potential = 37.0,
+            },
+            new CompiledElectrode
+            {
+                Name = "crossing",
+                Shape = ElectrodeShape.Rectangle,
+                MinX = -0.0091,
+                MaxX = -0.00733,
+                MinY = -0.00027,
+                MaxY = 0.00034,
+                Potential = 8.0,
             },
             new CompiledElectrode
             {

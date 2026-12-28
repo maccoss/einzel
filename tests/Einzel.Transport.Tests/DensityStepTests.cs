@@ -59,12 +59,14 @@ public sealed class DensityStepTests
 
         for (var cell = 0; cell < cells; cell++)
         {
-            density.Values[cell] = absorbers.Blocks(cell) ? 0.0 : 1e9 * random.NextDouble();
+            // In the metal too, where a step must neither keep it nor let it out.
+            density.Values[cell] = 1e9 * random.NextDouble();
         }
 
         FaceCoefficients? faces = null;
         var ledger = new StepLedger();
         var steps = 0;
+        var step = 0.0;
 
         for (var assembly = 0; assembly < 2; assembly++)
         {
@@ -72,8 +74,12 @@ public sealed class DensityStepTests
                 density, grid, Drawn(-50, 50), Drawn(-50, 50), Drawn(-20, 20), Drawn(-20, 20), Drawn(0.5e-3, 2e-3),
                 Drawn(-0.1, 0.1), 0.025, Edges, absorbers, faces);
 
-            var largest = Enumerable.Range(0, cells).Max(faces.Outward);
-            var step = scheme == StepScheme.Explicit ? 0.4 / largest : 30.0 / largest;
+            // The same length after the operator is assembled again, as in a ramp: what was worked
+            // out for that length is then of an operator that is gone.
+            if (assembly == 0)
+            {
+                step = (scheme == StepScheme.Explicit ? 0.2 : 30.0) / Enumerable.Range(0, cells).Max(faces.Outward);
+            }
 
             foreach (var dt in (double[])[step, step, 0.3 * step, step])
             {
