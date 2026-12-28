@@ -1948,7 +1948,7 @@ field 0  Solved2D       513x33           0.25 s      2.5 MiB
 per eval      0.75 s  (one solve, 9 trajectories)
 scan          31 evaluations, in the time of 7.8
 in flight     16 at once, 2.5 MiB each
-total         5.81 s, peak 40.0 MiB
+total         6 s, peak 40.0 MiB
 process       up to 155.0 MiB while there is memory to spare
 ```
 
