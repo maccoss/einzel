@@ -426,7 +426,7 @@ takes a row of nodes off its first ring's inner face at the entrance wall). No r
 lies on a column - the node columns and the faces differ by a fixed remainder at these
 pitches, so it is none and not few - and it trades for no `mesh.face-beside-node-plane`. It
 is a different solve, and it moved numbers: the funnel's single ion, whose exit radius was
-never mesh-converged, most of all (`docs/pressure.md`); the changelog has every one. The
+never mesh-converged, most of all (`docs/pressure.md`); the changelog archive has every one. The
 two Paul trap examples, whose ring is a rectangle, carry it a cell past the wall and are the
 same solve and the same flight to the bit. The einzel lens is left as it is because the first
 tutorial teaches its reader to clear this warning on it. The Paul trap template's ring is an
@@ -1386,7 +1386,7 @@ of a sum is not exactly the sum of the continuations where a node sits on the li
 
 Every flight through a volume solve that passes within two cells of a conductor moves, so
 the solver-behavior version is 13. On the shipped volume templates almost nothing does:
-see `docs/changelog.md`.
+see `docs/changelog-archive.md`.
 
 **What a dense scan finds beside an edge (measured 2026-12-11, not fixed).** The potential
 outside a conductor is nowhere above what the conductor holds, and the test that held the

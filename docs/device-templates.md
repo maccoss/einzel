@@ -4454,7 +4454,7 @@ measured at. A longer scan resolves more: the reference ion reads R = 24.9 / 35.
 8 / 16 / 32 ms of scan on the shipped mesh, eluting at 0.835 / 0.893 / 0.932 of its
 quasi-static field. Only the 8 ms scan has a mesh ladder, so the longer two are floors and
 their ratios overstate the gain. Details and the three defects found on the way are in
-`docs/changelog.md`.
+`docs/changelog-archive.md`.
 
 With the packet's own charge (`spaceCharge: meanField`) and the beam raised: at 1e8 ions a
 second 1.2e6 ions are stored, all of them elute, and the peak is 500 us wide where it was 190;
