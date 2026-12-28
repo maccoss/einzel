@@ -148,9 +148,12 @@ public sealed class NeumannFaceTests(ITestOutputHelper output)
         output.WriteLine($"  faces grounded   {groundedNear,14:F4} V/m");
         output.WriteLine($"  ratio            {Math.Abs(groundedNear / Math.Max(Math.Abs(mirroredNear), 1e-30)):E2}");
 
-        // A geometry invariant along z has no axial field. Not small: zero, to round-off.
+        // A geometry invariant along z has no axial field: none but what the solve's tolerance
+        // leaves, a part in a billion of the field across, which falls with the tolerance.
+        var across = Math.Abs(mirrored.ElectricFieldAt(new Vec3(0.002, 0.002, 0.005)).Y);
+
         Assert.True(
-            Math.Abs(mirroredNear) < 1e-6,
+            Math.Abs(mirroredNear) < 1e-8 * across,
             $"with both z faces mirrored the structure repeats forever along z, so the axial "
             + $"field must vanish - it was {mirroredNear:E3} V/m");
 
@@ -178,7 +181,7 @@ public sealed class NeumannFaceTests(ITestOutputHelper output)
             "the off-axis sample must see a real transverse field, or comparing the two "
             + "places proves nothing");
 
-        Assert.Equal(offAxisMiddle.Y, offAxisNear.Y, 6);
+        Assert.Equal(offAxisMiddle.Y, offAxisNear.Y, 1e-8 * across);
     }
 
     /// <summary>A tilt on a shape that cannot be tilted is refused, not dropped.</summary>

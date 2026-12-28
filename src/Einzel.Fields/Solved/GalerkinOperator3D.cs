@@ -129,6 +129,62 @@ public sealed class GalerkinOperator3D
         return built;
     }
 
+    /// <summary>How many coarse planes are formed from one part of the fine operator.</summary>
+    /// <remarks>
+    /// Four, whose columns see eleven fine planes between them. Fewer hand the threads too little
+    /// at once; more only hold more.
+    /// </remarks>
+    private const int PlanesAtOnce = 4;
+
+    /// <summary>The most fine planes <see cref="Form(DirichletMask3D, Grid3D)"/> holds rows of at once.</summary>
+    /// <remarks>A column reads the fine rows within two nodes of its own.</remarks>
+    internal const int FinePlanesHeld = (2 * (PlanesAtOnce - 1)) + 1 + (2 * 2);
+
+    /// <summary>
+    /// The same operator to the bit, worked out from the geometry with only a few planes of the
+    /// fine operator in hand at a time.
+    /// </summary>
+    /// <param name="fineMask">The fine geometry.</param>
+    /// <param name="coarse">The coarse grid.</param>
+    /// <returns>The coarse operator.</returns>
+    /// <remarks>
+    /// The fine operator is 64 bytes a node, the largest thing a volume solve ever held, and it was
+    /// wanted for nothing but this. A column is a function of the fine rows near it, so the planes
+    /// can be taken a few at a time and forgotten.
+    /// </remarks>
+    internal static GalerkinOperator3D Form(DirichletMask3D fineMask, Grid3D coarse)
+    {
+        ArgumentNullException.ThrowIfNull(fineMask);
+        ArgumentNullException.ThrowIfNull(coarse);
+
+        var grid = fineMask.Grid;
+        var built = new GalerkinOperator3D(coarse);
+        var part = OperatorStencil3D.PartOf(grid, FinePlanesHeld);
+        var degree = SweepThreads.DegreeFor(grid.NodeCount);
+        var windows = new System.Collections.Concurrent.ConcurrentBag<Window>();
+
+        for (var from = 0; from < coarse.CountZ; from += PlanesAtOnce)
+        {
+            var planes = Math.Min(PlanesAtOnce, coarse.CountZ - from);
+
+            part.MoveTo(
+                fineMask,
+                Math.Max(0, (2 * from) - 2),
+                Math.Min(grid.CountZ - 1, (2 * (from + planes - 1)) + 2));
+
+            SweepThreads.OverRows(
+                coarse,
+                from,
+                planes,
+                degree,
+                () => windows.TryTake(out var used) ? used : new Window(copyRepeats: true),
+                (cj, ck, window) => FormRow(built, part, fineMask, window, cj, ck),
+                windows.Add);
+        }
+
+        return built;
+    }
+
     /// <summary>The columns of one row of coarse nodes, from the fine operator.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void FormRow(
@@ -136,7 +192,7 @@ public sealed class GalerkinOperator3D
     {
         for (var ci = 0; ci < built.Grid.CountX; ci++)
         {
-            if (window.Repeat.Written(built, fine.ArmsOfAll, OperatorStencil3D.Arms, fine.Grid, ci, cj, ck))
+            if (window.Repeat.Written(built, fine.ArmsOfAll, fine.FirstNode, OperatorStencil3D.Arms, fine.Grid, ci, cj, ck))
             {
                 continue;
             }
@@ -200,7 +256,7 @@ public sealed class GalerkinOperator3D
     {
         for (var ci = 0; ci < built.Grid.CountX; ci++)
         {
-            if (window.Repeat.Written(built, fine._coefficient, Entries, fine.Grid, ci, cj, ck))
+            if (window.Repeat.Written(built, fine._coefficient, 0, Entries, fine.Grid, ci, cj, ck))
             {
                 continue;
             }
@@ -242,6 +298,7 @@ public sealed class GalerkinOperator3D
         /// <summary>Writes the column from the one kept, where it is the same column.</summary>
         /// <param name="built">The level being formed.</param>
         /// <param name="rows">The fine level's coefficients, node by node.</param>
+        /// <param name="firstNode">The node whose coefficients come first.</param>
         /// <param name="perNode">How many each node has.</param>
         /// <param name="fine">The fine grid.</param>
         /// <param name="ci">The coarse column, along x.</param>
@@ -249,7 +306,7 @@ public sealed class GalerkinOperator3D
         /// <param name="ck">Along z.</param>
         /// <returns>Whether it was written.</returns>
         public bool Written(
-            GalerkinOperator3D built, ReadOnlySpan<double> rows, int perNode, Grid3D fine, int ci, int cj, int ck)
+            GalerkinOperator3D built, ReadOnlySpan<double> rows, int firstNode, int perNode, Grid3D fine, int ci, int cj, int ck)
         {
             _pending = false;
 
@@ -261,12 +318,12 @@ public sealed class GalerkinOperator3D
                 return false;
             }
 
-            var center = rows.Slice(fine.Index(i, j, k) * perNode, perNode);
+            var center = rows.Slice((fine.Index(i, j, k) - firstNode) * perNode, perNode);
 
             if (!_held || !Bits(center).SequenceEqual(Bits(_rows.AsSpan(0, perNode))))
             {
                 // Not the kept rows. They are worth keeping instead if they are all alike.
-                if (center.Contains(0.0) || !AllAre(center, rows, perNode, fine, i, j, k))
+                if (center.Contains(0.0) || !AllAre(center, rows, firstNode, perNode, fine, i, j, k))
                 {
                     return false;
                 }
@@ -286,7 +343,7 @@ public sealed class GalerkinOperator3D
             {
                 for (var dj = -Reach; dj <= Reach; dj++)
                 {
-                    var run = rows.Slice(fine.Index(i - Reach, j + dj, k + dk) * perNode, perNode * Across);
+                    var run = rows.Slice((fine.Index(i - Reach, j + dj, k + dk) - firstNode) * perNode, perNode * Across);
 
                     if (!Bits(run).SequenceEqual(Bits(_rows.AsSpan(0, perNode * Across))))
                     {
@@ -333,7 +390,7 @@ public sealed class GalerkinOperator3D
         }
 
         private static bool AllAre(
-            ReadOnlySpan<double> row, ReadOnlySpan<double> rows, int perNode, Grid3D fine, int i, int j, int k)
+            ReadOnlySpan<double> row, ReadOnlySpan<double> rows, int firstNode, int perNode, Grid3D fine, int i, int j, int k)
         {
             for (var dk = -Reach; dk <= Reach; dk++)
             {
@@ -341,7 +398,7 @@ public sealed class GalerkinOperator3D
                 {
                     for (var di = -Reach; di <= Reach; di++)
                     {
-                        var other = rows.Slice(fine.Index(i + di, j + dj, k + dk) * perNode, perNode);
+                        var other = rows.Slice((fine.Index(i + di, j + dj, k + dk) - firstNode) * perNode, perNode);
 
                         if (!Bits(other).SequenceEqual(Bits(row)))
                         {

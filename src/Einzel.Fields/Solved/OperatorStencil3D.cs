@@ -41,7 +41,12 @@ public sealed class OperatorStencil3D
 
     private readonly double[] _diagonal;
     private readonly double[] _arm;
-    private readonly double[] _known;
+    private readonly double[]? _known;
+
+    // The planes held, and the first node of them: all of the grid, unless this is a part.
+    private int _firstPlane;
+    private int _planes;
+    private int _firstNode;
 
     private OperatorStencil3D(Grid3D grid)
     {
@@ -50,6 +55,57 @@ public sealed class OperatorStencil3D
         _diagonal = GridArrays.New<double>(grid.NodeCount);
         _arm = GridArrays.New<double>(grid.NodeCount * Arms);
         _known = GridArrays.New<double>(grid.NodeCount);
+        _planes = grid.CountZ;
+    }
+
+    private OperatorStencil3D(Grid3D grid, int planes)
+    {
+        Grid = grid;
+
+        var nodes = grid.CountX * grid.CountY * planes;
+
+        _diagonal = GridArrays.New<double>(nodes);
+        _arm = GridArrays.New<double>(nodes * Arms);
+    }
+
+    /// <summary>An operator with room for some of a grid's planes and holding none yet.</summary>
+    /// <param name="grid">The grid.</param>
+    /// <param name="planes">The most planes along z it is to hold at once.</param>
+    /// <returns>The operator, to be put over planes by <see cref="MoveTo"/>.</returns>
+    /// <remarks>
+    /// Without <see cref="Known"/>, which a coarse operator has no use for: it is right-hand side
+    /// and not matrix.
+    /// </remarks>
+    internal static OperatorStencil3D PartOf(Grid3D grid, int planes) => new(grid, Math.Min(planes, grid.CountZ));
+
+    /// <summary>Puts a part over other planes, keeping the rows of those it already holds.</summary>
+    /// <param name="mask">The geometry.</param>
+    /// <param name="first">The first plane to hold, no lower than the one held now.</param>
+    /// <param name="last">The last.</param>
+    internal void MoveTo(DirichletMask3D mask, int first, int last)
+    {
+        var plane = Grid.CountX * Grid.CountY;
+        var kept = Math.Max(0, _firstPlane + _planes - first);
+
+        if (kept > 0)
+        {
+            var from = (first - _firstPlane) * plane;
+
+            Array.Copy(_diagonal, from, _diagonal, 0, kept * plane);
+            Array.Copy(_arm, from * Arms, _arm, 0, kept * plane * Arms);
+        }
+
+        _firstPlane = first;
+        _planes = last - first + 1;
+        _firstNode = first * plane;
+
+        // A row is written only where there is an equation, so what was here is cleared first.
+        var wanted = (_planes - kept) * plane;
+
+        Array.Clear(_diagonal, kept * plane, wanted);
+        Array.Clear(_arm, kept * plane * Arms, wanted * Arms);
+
+        AssemblePlanes(mask, null, first + kept, _planes - kept);
     }
 
     /// <summary>The grid this operator is over.</summary>
@@ -70,23 +126,29 @@ public sealed class OperatorStencil3D
     /// <summary>The coefficient on a node's own value.</summary>
     /// <param name="node">The node index.</param>
     /// <returns>The diagonal, which is positive for a free node and zero for a fixed one.</returns>
-    public double Diagonal(int node) => _diagonal[node];
+    public double Diagonal(int node) => _diagonal[node - _firstNode];
 
-    /// <summary>The six arms of every node, in the order of <see cref="Directions"/>.</summary>
+    /// <summary>The node whose arms come first in <see cref="ArmsOfAll"/>: the grid's first, unless this is a part.</summary>
+    internal int FirstNode => _firstNode;
+
+    /// <summary>The six arms of every node held, in the order of <see cref="Directions"/>.</summary>
     internal ReadOnlySpan<double> ArmsOfAll => _arm;
 
     /// <summary>The coefficient on a free neighbor's value.</summary>
     /// <param name="node">The node index.</param>
     /// <param name="arm">Which arm, indexing <see cref="Directions"/>.</param>
     /// <returns>A non-negative coefficient, zero where the arm leads to a known value.</returns>
-    public double Arm(int node, int arm) => _arm[(node * Arms) + arm];
+    public double Arm(int node, int arm) => _arm[((node - _firstNode) * Arms) + arm];
 
     /// <summary>
     /// What the known values around a node contribute to its right-hand side.
     /// </summary>
     /// <param name="node">The node index.</param>
     /// <returns>The sum of coefficient times potential over cut arms and fixed neighbors.</returns>
-    public double Known(int node) => _known[node];
+    /// <exception cref="InvalidOperationException">This holds part of a grid, without right-hand sides.</exception>
+    public double Known(int node) => _known is null
+        ? throw new InvalidOperationException("part of an operator holds no right-hand sides")
+        : _known[node];
 
     /// <summary>
     /// Assembles the operator from a mask, reading exactly what the smoother reads.
@@ -116,19 +178,26 @@ public sealed class OperatorStencil3D
     {
         ArgumentNullException.ThrowIfNull(mask);
 
+        var built = new OperatorStencil3D(mask.Grid);
+
+        built.AssemblePlanes(mask, potential, 0, mask.Grid.CountZ);
+
+        return built;
+    }
+
+    /// <summary>Works out the rows of some planes, which must be among those held and empty.</summary>
+    private void AssemblePlanes(DirichletMask3D mask, ScalarField3D? potential, int first, int count)
+    {
         var grid = mask.Grid;
-        var built = new OperatorStencil3D(grid);
 
         var aspectY = (grid.SpacingX / grid.SpacingY) * (grid.SpacingX / grid.SpacingY);
         var aspectZ = (grid.SpacingX / grid.SpacingZ) * (grid.SpacingX / grid.SpacingZ);
 
         // Each node's row is written from the mask alone, so the rows can be taken in any order.
-        SweepThreads.OverRows(
-            grid,
-            SweepThreads.DegreeFor(grid.NodeCount),
-            (j, k) => AssembleRow(built, mask, potential, aspectY, aspectZ, j, k));
-
-        return built;
+        SweepThreads.Over(
+            count * grid.CountY,
+            SweepThreads.DegreeFor((long)count * grid.CountY * grid.CountX),
+            row => AssembleRow(this, mask, potential, aspectY, aspectZ, row % grid.CountY, first + (row / grid.CountY)));
     }
 
     /// <summary>The rows of the nodes along x at one (j, k).</summary>
@@ -152,7 +221,7 @@ public sealed class OperatorStencil3D
 
         for (var i = 0; i < grid.CountX; i++)
         {
-            var node = grid.Index(i, j, k);
+            var node = grid.Index(i, j, k) - built._firstNode;
 
             if (mask.IsFixed(i, j, k))
             {
@@ -198,7 +267,11 @@ public sealed class OperatorStencil3D
             }
 
             built._diagonal[node] = diagonal;
-            built._known[node] = known;
+
+            if (built._known is { } knowns)
+            {
+                knowns[node] = known;
+            }
         }
     }
 

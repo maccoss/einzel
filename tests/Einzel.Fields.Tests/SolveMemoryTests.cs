@@ -34,9 +34,10 @@ public sealed class WatchedInProcess;
 /// <c>einzel estimate</c> reported 48 bytes a node for every solve, from a comment listing
 /// three fields and some restriction buffers, and nothing measured it. A volume solve held
 /// five times that: the conductor mask and cut links storing all six arms of every node were
-/// 105 bytes a node before a field was allocated, and the Galerkin hierarchy stores the fine
-/// operator and forms its first coarse level from it. The Astral at a 1 mm cell was billed
-/// 3.1 GiB and needed 15. With the cut links stored over the cut arms alone it needs about 9.5.
+/// 105 bytes a node before a field was allocated, and the Galerkin hierarchy stored the fine
+/// operator to form its first coarse level from. The Astral at a 1 mm cell was billed 3.1 GiB
+/// and needed 15. With the cut links stored over the cut arms alone, and the fine operator a few
+/// planes at a time, it needs under 5.
 /// </para>
 /// <para>
 /// <b>Read from inside the build, at each allocation</b> (<see cref="LiveSet"/>): a build's
@@ -82,22 +83,61 @@ public sealed class SolveMemoryTests(MeasuredBuilds builds, ITestOutputHelper ou
     {
         var slope = Slope("slabs", Plates, 0.0005, 0.00025);
 
-        Assert.True(slope.Galerkin, "thin slabs leave the rediscretized hierarchy a bottom the size of the mesh");
+        Assert.True(slope.Galerkin, "metal in a box takes the levels formed from the operator");
         slope.AssertWithin(0.90, 1.02);
     }
 
-    /// <summary>The rediscretized hierarchy's peak, per node, against a fat sphere at two meshes.</summary>
-    /// <remarks>
-    /// At 35,937 and 274,625 nodes rather than 4,913 and 35,937, as it was sized when the live
-    /// set was sampled and the smaller pair's slope scattered by 50 kB in 1.3 MiB.
-    /// </remarks>
+    /// <summary>The same against a fat sphere, whose mesh is as deep on every axis.</summary>
     [Fact]
-    public void ARediscretizedBuildHoldsWhatItsStatementSays()
+    public void ASphereHoldsWhatItsStatementSays()
     {
         var slope = Slope("sphere", Sphere, 0.000625, 0.0003125);
 
-        Assert.False(slope.Galerkin, "a fat sphere coarsens to a small bottom and keeps the cheap hierarchy");
+        Assert.True(slope.Galerkin);
         slope.AssertWithin(0.90, 1.02);
+    }
+
+    /// <summary>
+    /// A box thin on x between mirrors, whose large bottom level is solved in earnest, against a
+    /// statement that charges what that holds.
+    /// </summary>
+    /// <remarks>
+    /// Thin on x and not on z, so that forming the first level from a few planes along z is
+    /// cheap and the peak is at the bottom: a sixth of the fine grid, seven fields of it.
+    /// </remarks>
+    [Fact]
+    public void AThinMirroredBoxIsChargedForSolvingItsBottom()
+    {
+        var slope = Slope("upright-slab", UprightSlab, 0.064, 0.128);
+
+        Assert.True(slope.Galerkin);
+        slope.AssertWithin(0.90, 1.02);
+    }
+
+    /// <summary>A bar through a slab four cells thick along x and square across, mirrors on its large faces.</summary>
+    internal static Geometry3D UprightSlab(double across) => new(
+        0.0, 0.0, 0.0, 0.002, across, across, 0.0005,
+        [Box("bar", -1.0, 0.0101, 0.0102, 1.0, 0.0153, 0.0154, 100.0)], 1e-8)
+    {
+        Faces =
+        [
+            EdgeCondition.Neumann, EdgeCondition.Neumann, EdgeCondition.Dirichlet,
+            EdgeCondition.Dirichlet, EdgeCondition.Dirichlet, EdgeCondition.Dirichlet,
+        ],
+    };
+
+    /// <summary>The rediscretized hierarchy's peak, per node, three levels deep.</summary>
+    /// <remarks>
+    /// Asked for by name, as metal in a box is solved on the other: this one is what a box with
+    /// nothing in it takes, which is every self-field solve in open space.
+    /// </remarks>
+    [Fact]
+    public void ARediscretizedSolveSeveralLevelsDeepHoldsWhatItsStatementSays()
+    {
+        var reading = DirectSlope("ball-deep", 0.016, 0.032);
+
+        Assert.Equal(3, reading.Levels);
+        reading.AssertWithin(0.90, 1.02);
     }
 
     /// <summary>
@@ -115,9 +155,9 @@ public sealed class SolveMemoryTests(MeasuredBuilds builds, ITestOutputHelper ou
     /// <para>
     /// <b>Driven through <see cref="PoissonSolver3D.Solve"/> with the hierarchy forced</b>
     /// (<see cref="MemoryCases.Direct"/>), at
-    /// one cell size with the box doubled, rather than through a template: a rediscretized solve
-    /// with no coarse level is chosen by the solver only below twenty thousand nodes, too small
-    /// to measure, while the arithmetic is the same on any grid with the same descent.
+    /// one cell size with the box doubled, rather than through a template: the solver
+    /// does not choose this hierarchy for a box with metal in it, while the arithmetic is the same
+    /// on any grid with the same descent.
     /// </para>
     /// </remarks>
     [Fact]
@@ -304,9 +344,7 @@ public sealed class SolveMemoryTests(MeasuredBuilds builds, ITestOutputHelper ou
     [Fact]
     public void AThinVolumeIsChargedItsRealFirstCoarseLevel()
     {
-        // 32.768 m by 4 mm by 4 mm at 1 mm: 32768 intervals by 4 by 4. A box filling the cross
-        // section is 2 mm in half-width, so it is still resolved at the first coarse level and
-        // the bottom - 147,465 nodes - leaves the Galerkin hierarchy as the cheaper one.
+        // 32.768 m by 4 mm by 4 mm at 1 mm: 32768 intervals by 4 by 4.
         var thin = new Geometry3D(
             0.0, 0.0, 0.0, 32.768, 0.004, 0.004, 0.001,
             [Box("rail", 0.0, 0.0, 0.0, 0.010, 0.004, 0.004, 100.0)]);
@@ -314,19 +352,20 @@ public sealed class SolveMemoryTests(MeasuredBuilds builds, ITestOutputHelper ou
         var plan = GeometryBuilder3D.Memory(thin);
 
         Assert.Equal(32769L * 5 * 5, plan.Nodes);
-        Assert.True(plan.Galerkin, "a 147,465-node bottom is above the rediscretized limit");
+        Assert.True(plan.Galerkin, "a box with metal in it takes the hierarchy formed from the operator");
 
         const double firstLevel = (16385.0 * 3 * 3) / (32769.0 * 5 * 5);
         // The mask 9; the cut links' index 1.5 and a quarter of a 16-byte cut arm billed; the
-        // fields 24 and the stored stencil 64. Forming the level takes nothing a node.
-        const double expected = 9 + 1.5 + (0.25 * 16) + 24 + 64 + (27.0 * 8 * firstLevel);
+        // fields 24; and the fine operator's row 56, on every node, since five planes are fewer
+        // than are held at once.
+        const double expected = 9 + 1.5 + (0.25 * 16) + 24 + 56 + (27.0 * 8 * firstLevel);
 
         output.WriteLine(
             $"first level {firstLevel:F4} of the fine grid: {plan.PeakBytes / plan.Nodes:F2} B/node, "
             + $"against {SolveMemoryModel.VolumeGalerkinPeak:F2} for an eighth");
 
         Assert.Equal(expected, plan.PeakBytes / plan.Nodes, 9);
-        Assert.InRange(expected - SolveMemoryModel.VolumeGalerkinPeak, 11.8, 11.9);
+        Assert.True(expected > SolveMemoryModel.VolumeGalerkinPeak + 50, "a mesh of five planes is held whole while the level is formed");
     }
 
     /// <summary>
@@ -552,23 +591,23 @@ public sealed class SolveMemoryTests(MeasuredBuilds builds, ITestOutputHelper ou
     /// stalling - since what the statement says is held at its most is held in a particular
     /// cycle, and a solve that never reached it would be measured against the wrong figure.
     /// </remarks>
+    internal static (double Stated, double Real, long Nodes, int Levels) DirectPlan(string kind, double size)
+    {
+        var geometry = MemoryCases.Direct[kind].Geometry(size);
+        var grid = GeometryBuilder3D.BuildGrid(geometry);
+        var mask = GeometryBuilder3D.BuildMask(geometry, grid);
+        var levels = PoissonSolver3D.RediscretizedLevels(grid, mask.SmallestFeature, mask.InteriorFixedCount > 0);
+        var stated = SolveMemoryModel.VolumeRediscretizedPeakOn(grid, levels) * grid.NodeCount;
+        var real = stated - (SolveMemoryModel.VolumeCutLinks * grid.NodeCount) + (mask.Cuts?.Bytes ?? 0);
+
+        return (stated, real, grid.NodeCount, levels.Count);
+    }
+
     private SlopeReading DirectSlope(string kind, double small, double large)
     {
         var direct = MemoryCases.Direct[kind];
-
-        (double Stated, double Real, long Nodes, int Levels) Plan(Geometry3D g)
-        {
-            var grid = GeometryBuilder3D.BuildGrid(g);
-            var mask = GeometryBuilder3D.BuildMask(g, grid);
-            var levels = PoissonSolver3D.RediscretizedLevels(grid, mask.SmallestFeature, mask.InteriorFixedCount > 0);
-            var stated = SolveMemoryModel.VolumeRediscretizedPeakOn(grid, levels) * grid.NodeCount;
-            var real = stated - (SolveMemoryModel.VolumeCutLinks * grid.NodeCount) + (mask.Cuts?.Bytes ?? 0);
-
-            return (stated, real, grid.NodeCount, levels.Count);
-        }
-
-        var planSmall = Plan(direct.Geometry(small));
-        var planLarge = Plan(direct.Geometry(large));
+        var planSmall = DirectPlan(kind, small);
+        var planLarge = DirectPlan(kind, large);
 
         MeasuredBuild[] measured = [builds.Optimized(output, kind, small), builds.Optimized(output, kind, large)];
         var peakSmall = measured[0].Peak;

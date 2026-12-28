@@ -37,14 +37,13 @@ public sealed record SolveMemory(
 /// quoted 48 bytes a node for every solve - potential, right-hand side, residual and "the
 /// correction and restriction buffers" - and a volume solve held five times that. What it
 /// left out is the geometry: a conductor mask, and cut links that were six arms of two
-/// doubles a node, 96 bytes before a single field was allocated. The Galerkin hierarchy then
-/// assembles the fine operator as a stored stencil of eight doubles a node, and holds it while
-/// it forms the first coarse level.
+/// doubles a node, 96 bytes before a single field was allocated.
 /// </para>
 /// <para>
-/// <b>Forming that level used to take three arrays over the fine grid, 20 bytes a node.</b> It
-/// now works in a window of seven nodes a side for each thread, a few kilobytes whatever the
-/// grid, so there is no term for it and the Galerkin peak is 20 lower than it was.
+/// <b>The Galerkin hierarchy used to store the whole fine operator to form its first level</b>, 64
+/// bytes a node, and three arrays over the fine grid beside it, 20. It holds eleven planes of the
+/// operator now, and a window of seven nodes a side for each thread, so the peak is the cycles'
+/// own and 57 bytes a node lower.
 /// </para>
 /// <para>
 /// <b>The cut links are now stored over the cut arms alone</b>, which took them from 96 bytes
@@ -59,8 +58,10 @@ public sealed record SolveMemory(
 /// </para>
 /// <list type="table">
 /// <item><description>
-/// volume, Galerkin: astral-3d at 1.12 M and 8.68 M nodes, <b>132.2</b> and <b>128.4</b> bytes
-/// a node, on one processor; <b>150.8</b> and <b>148.2</b> while forming the first coarse level
+/// volume, Galerkin: two slabs and a sphere from 36 k to 275 k nodes, <b>71.0</b> and <b>70.8</b>
+/// bytes a node against the same stated with their real cut arms (<c>SolveMemoryTests</c>). While
+/// the first coarse level was formed from the whole fine operator, astral-3d at 1.12 M and 8.68 M
+/// nodes, <b>132.2</b> and <b>128.4</b> on one processor; <b>150.8</b> and <b>148.2</b> while forming the first coarse level
 /// took three scratch arrays over the fine grid, <b>241.8</b> and <b>240.9</b> with dense cut links
 /// </description></item>
 /// <item><description>
@@ -150,33 +151,34 @@ public static class SolveMemoryModel
     /// <summary>The potential, the right-hand side and the residual.</summary>
     public const double Fields = 3 * sizeof(double);
 
-    /// <summary>The fine operator as a stored stencil: diagonal, six arms, and the known term.</summary>
-    public const double VolumeStencil = (1 + 6 + 1) * sizeof(double);
+    /// <summary>One node's row of the fine operator, a few planes of which are held at a time.</summary>
+    public const double VolumeStencilRow = (1 + 6) * sizeof(double);
 
     /// <summary>
-    /// The first coarse Galerkin level: twenty-seven coefficients on an eighth of the nodes,
-    /// which is what it comes to on a grid many cells deep on every axis.
+    /// Every coarse Galerkin level: twenty-seven coefficients a node, on an eighth of the nodes,
+    /// a sixty-fourth and so on, which is what they come to on a grid many cells deep on every axis.
     /// </summary>
     /// <remarks>
     /// A coarse grid keeps one node more than half on each axis, so its first level is more
     /// than an eighth of the fine one, and much more where an axis is thin: 32769 by 5 by 5
     /// coarsens to 16385 by 3 by 3, which is 38.9 bytes a fine node rather than 27.
-    /// <see cref="VolumeGalerkinPeakOn"/> charges a particular grid's real first level.
+    /// <see cref="VolumeGalerkinPeakOn"/> charges a particular grid's real levels.
     /// </remarks>
-    public const double GalerkinFirstLevel = 27.0 * sizeof(double) / 8.0;
+    public const double GalerkinLevels = 27.0 * sizeof(double) / 7.0;
 
     /// <summary>
-    /// A volume solve on the Galerkin hierarchy, at its peak: while the first coarse level is
-    /// being formed from the fine stencil.
+    /// A volume solve on the Galerkin hierarchy, at its peak: in a cycle, as the first coarse
+    /// level's residual is carried down.
     /// </summary>
     /// <remarks>
-    /// 129.5 bytes a node on a deep grid; 131.3 on the Astral at 1.12 M nodes, against a measured
-    /// 132.2. It was 149.5 with three scratch arrays over the fine grid, and 240 with the cut links
-    /// stored densely. Once that level is formed the stencil is garbage, before any deeper level
-    /// is built, and the solve holds about 80.
+    /// 72.5 bytes a node on a deep grid: the coarse levels, and on the first of them a right-hand
+    /// side, a correction and a residual, and on the second a right-hand side. It was 129.5 while
+    /// the first level was formed from the whole of the fine operator, 64 bytes a node, 149.5 with
+    /// three scratch arrays over the fine grid, and 240 with the cut links stored densely.
     /// </remarks>
     public const double VolumeGalerkinPeak =
-        VolumeMask + VolumeCutLinks + Fields + VolumeStencil + GalerkinFirstLevel;
+        VolumeMask + VolumeCutLinks + Fields + GalerkinLevels
+        + (3 * sizeof(double) / 8.0) + (sizeof(double) / 64.0);
 
     /// <summary>
     /// A volume solve on the rediscretized hierarchy, at its peak, on a grid many cells deep on
@@ -218,8 +220,8 @@ public static class SolveMemoryModel
         + (sizeof(double) / 8.0) + (VolumeMask / 7.0);
 
     /// <summary>
-    /// <see cref="VolumeGalerkinPeak"/> on a particular grid, its first coarse level charged at
-    /// the size that grid's coarsening really gives.
+    /// <see cref="VolumeGalerkinPeak"/> on a particular grid: the larger of forming the first
+    /// coarse level and the largest instant of a cycle, its levels at the sizes they really are.
     /// </summary>
     /// <param name="grid">The finest grid.</param>
     /// <returns>Bytes per finest-level node at the peak.</returns>
@@ -228,10 +230,30 @@ public static class SolveMemoryModel
     {
         ArgumentNullException.ThrowIfNull(grid);
 
-        var firstLevel = grid.CanCoarsen ? (double)grid.Coarsen().NodeCount / grid.NodeCount : 0.0;
+        var levels = GalerkinHierarchy3D.LevelsBelow(grid);
 
-        return VolumeMask + VolumeCutLinks + Fields + VolumeStencil
-            + (GalerkinOperator3D.Entries * sizeof(double) * firstLevel);
+        double Size(int level) => level < levels.Count ? (double)levels[level].NodeCount / grid.NodeCount : 0.0;
+
+        // The first level beside the few planes of the fine operator it is being formed from.
+        var forming = (VolumeStencilRow * Math.Min(GalerkinOperator3D.FinePlanesHeld, grid.CountZ) / grid.CountZ)
+            + (GalerkinOperator3D.Entries * sizeof(double) * Size(0));
+
+        var coefficients = 0.0;
+        var held = 0.0;
+        var largest = 0.0;
+
+        for (var level = 0; level < levels.Count; level++)
+        {
+            coefficients += GalerkinOperator3D.Entries * sizeof(double) * Size(level);
+
+            // A right-hand side and a correction on every level come to, and on the lowest of
+            // them the residual and what it is carried down to, or what solving the bottom takes.
+            held += 2 * sizeof(double) * Size(level);
+            largest = Math.Max(
+                largest, level == levels.Count - 1 ? held + (CoarsestLevel3D.FieldsHeld * sizeof(double) * Size(level)) : held + (sizeof(double) * (Size(level) + Size(level + 1))));
+        }
+
+        return VolumeMask + VolumeCutLinks + Fields + Math.Max(forming, coefficients + largest);
     }
 
     /// <summary>

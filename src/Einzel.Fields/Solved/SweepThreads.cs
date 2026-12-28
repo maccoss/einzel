@@ -104,10 +104,29 @@ internal static class SweepThreads
     /// <param name="space">Makes a thread's working space.</param>
     /// <param name="row">As for the other overload, with the space of the thread it is on.</param>
     internal static void OverRows<TSpace>(
-        Grid3D grid, int degree, Func<TSpace> space, Action<int, int, TSpace> row)
+        Grid3D grid, int degree, Func<TSpace> space, Action<int, int, TSpace> row) =>
+        OverRows(grid, 0, grid.CountZ, degree, space, row, static _ => { });
+
+    /// <summary>The same over some of a grid's planes, handing each thread's space back at the end.</summary>
+    /// <typeparam name="TSpace">What a thread works in.</typeparam>
+    /// <param name="grid">The grid whose rows are visited.</param>
+    /// <param name="first">The first plane along z.</param>
+    /// <param name="planes">How many planes.</param>
+    /// <param name="degree">The most threads to use at once; one visits them here, in order.</param>
+    /// <param name="space">Makes or finds a thread's working space.</param>
+    /// <param name="row">As for the other overloads.</param>
+    /// <param name="done">Takes back a space no thread will use again.</param>
+    internal static void OverRows<TSpace>(
+        Grid3D grid,
+        int first,
+        int planes,
+        int degree,
+        Func<TSpace> space,
+        Action<int, int, TSpace> row,
+        Action<TSpace> done)
     {
         var countY = grid.CountY;
-        var rows = countY * grid.CountZ;
+        var rows = countY * planes;
 
         if (degree <= 1)
         {
@@ -115,8 +134,10 @@ internal static class SweepThreads
 
             for (var index = 0; index < rows; index++)
             {
-                row(index % countY, index / countY, only);
+                row(index % countY, first + (index / countY), only);
             }
+
+            done(only);
 
             return;
         }
@@ -128,10 +149,10 @@ internal static class SweepThreads
             space,
             (index, _, own) =>
             {
-                row(index % countY, index / countY, own);
+                row(index % countY, first + (index / countY), own);
                 return own;
             },
-            static _ => { });
+            done);
     }
 
     /// <summary>Runs <paramref name="body"/> once for each index below a count.</summary>

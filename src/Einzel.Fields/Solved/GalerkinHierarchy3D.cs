@@ -58,8 +58,9 @@ public sealed class GalerkinHierarchy3D
     /// <summary>Sweeps at the bottom, where there is nowhere further to go.</summary>
     /// <remarks>
     /// A handful rather than the hundreds the rediscretized hierarchy needs, because
-    /// this one actually reaches a small grid: the bottom is a few dozen nodes rather
-    /// than the entire fine mesh.
+    /// this one reaches a small grid, a few dozen nodes, wherever the box is as deep on every
+    /// axis. Where it is thin on one the bottom can be thousands, and
+    /// <see cref="CoarsestLevel3D"/> finishes what these leave.
     /// </remarks>
     private const int CoarsestSweeps = 24;
 
@@ -85,18 +86,43 @@ public sealed class GalerkinHierarchy3D
     /// electrode through the coefficients, so it descends until the grid runs out.
     /// </para>
     /// </remarks>
-    public static GalerkinHierarchy3D Build(GalerkinOperator3D first, double halfH2, int floor = 64)
+    public static GalerkinHierarchy3D Build(GalerkinOperator3D first, double halfH2, int floor = SmallestLevel)
     {
         ArgumentNullException.ThrowIfNull(first);
 
         var levels = new List<GalerkinOperator3D>(8) { first };
 
-        while (levels[^1].Grid.CanCoarsen && levels[^1].Grid.NodeCount > floor)
+        while (GoesBelow(levels[^1].Grid, floor))
         {
             levels.Add(GalerkinOperator3D.Form(levels[^1], levels[^1].Grid.Coarsen()));
         }
 
         return new GalerkinHierarchy3D([.. levels], halfH2);
+    }
+
+    /// <summary>A level of this many nodes or fewer has none below it.</summary>
+    private const int SmallestLevel = 64;
+
+    private static bool GoesBelow(Grid3D grid, int floor) => grid.CanCoarsen && grid.NodeCount > floor;
+
+    /// <summary>The grids <see cref="Build"/> forms levels on, which a memory statement adds up.</summary>
+    /// <param name="finest">The solve's own grid, which is none of them.</param>
+    /// <returns>Each level's grid in order; empty where the grid cannot coarsen at all.</returns>
+    internal static IReadOnlyList<Grid3D> LevelsBelow(Grid3D finest)
+    {
+        var levels = new List<Grid3D>();
+
+        if (finest.CanCoarsen)
+        {
+            levels.Add(finest.Coarsen());
+
+            while (GoesBelow(levels[^1], SmallestLevel))
+            {
+                levels.Add(levels[^1].Coarsen());
+            }
+        }
+
+        return levels;
     }
 
     /// <summary>
@@ -159,18 +185,16 @@ public sealed class GalerkinHierarchy3D
 
             Sweeps += CoarsestSweeps;
 
+            if (operatorAt.Grid.NodeCount > SmallestLevel)
+            {
+                Sweeps += CoarsestLevel3D.Finish(operatorAt, solution, rhs);
+            }
+
             return;
         }
 
-        var residual = new ScalarField3D(operatorAt.Grid);
-
-        Residual(operatorAt, solution, rhs, residual);
-
         var below = _levels[level + 1].Grid;
-
-        // No halfH2 here: the operator already carries it, so restricting the residual
-        // of one Galerkin level onto the next is a plain transfer.
-        var coarseRhs = Restrict(residual, operatorAt.Grid, below, null);
+        var coarseRhs = RestrictedResidual(operatorAt, solution, rhs, below);
 
         var correction = new ScalarField3D(below);
 
@@ -184,6 +208,24 @@ public sealed class GalerkinHierarchy3D
         }
 
         Sweeps += PostSmooth;
+    }
+
+    /// <summary>A level's residual carried to the one below, the residual itself dead on return.</summary>
+    /// <remarks>
+    /// A frame of its own for the reason the other hierarchy's has one: code not yet optimized
+    /// would keep the residual through everything the cycle does below.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static ScalarField3D RestrictedResidual(
+        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs, Grid3D below)
+    {
+        var residual = new ScalarField3D(op.Grid);
+
+        Residual(op, solution, rhs, residual);
+
+        // No halfH2 here: the operator already carries it, so restricting the residual
+        // of one Galerkin level onto the next is a plain transfer.
+        return Restrict(residual, op.Grid, below, null);
     }
 
     /// <summary>Gauss-Seidel on a twenty-seven point row, in two passes by parity.</summary>
@@ -299,9 +341,13 @@ public sealed class GalerkinHierarchy3D
     internal static void SmoothForTest(GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs) =>
         Smooth(op, solution, rhs);
 
-    /// <summary>The residual of a twenty-seven point row.</summary>
-    private static void Residual(
-        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs, ScalarField3D into)
+    /// <summary>The residual of a level, <c>rhs + A solution</c>.</summary>
+    /// <param name="op">The level.</param>
+    /// <param name="solution">What the operator is applied to.</param>
+    /// <param name="rhs">The right-hand side; null for none, which leaves the operator alone.</param>
+    /// <param name="into">Where to write it: nothing at a node with no equation.</param>
+    internal static void Residual(
+        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D? rhs, ScalarField3D into)
     {
         var grid = op.Grid;
 
@@ -329,18 +375,18 @@ public sealed class GalerkinHierarchy3D
     /// holding it is entered: the loop on one thread must allocate nothing.
     /// </remarks>
     private static void ResidualAcrossRows(
-        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs, ScalarField3D into, int degree) =>
+        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D? rhs, ScalarField3D into, int degree) =>
         SweepThreads.OverRows(op.Grid, degree, (j, k) => ResidualRow(op, solution, rhs, into, j, k));
 
     /// <summary>The residual along one row.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void ResidualRow(
-        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D rhs, ScalarField3D into, int j, int k)
+        GalerkinOperator3D op, ScalarField3D solution, ScalarField3D? rhs, ScalarField3D into, int j, int k)
     {
         var grid = op.Grid;
         var coefficients = op.Coefficients;
         var values = solution.Values;
-        var source = rhs.Values;
+        var source = rhs is null ? default : rhs.Values;
         var written = into.Values;
 
         Span<int> step = stackalloc int[GalerkinOperator3D.Entries];
@@ -372,7 +418,7 @@ public sealed class GalerkinHierarchy3D
             }
 
             // r = rhs - (-(A e)) = rhs + A e.
-            written[node] = source[node] + applied;
+            written[node] = source.IsEmpty ? applied : source[node] + applied;
         }
     }
 

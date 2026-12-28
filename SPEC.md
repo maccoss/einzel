@@ -4882,8 +4882,8 @@ the UI and render threads.
    estimate's memory figure was 48 bytes a node and a volume solve held 240 on the Galerkin
    hierarchy (GRD-8's row; `docs/cli.md`), so the Astral at a 1 mm cell needed 15.3 GiB and not
    3.1. With the cut links stored over their cut arms it was 149.5 and 9.5 GiB, and since forming
-   the first coarse level takes no scratch over the fine grid it is 129.5 and **8.3 GiB** - a live set
-   within reach of a 16 GB machine, though not with the slack an unconstrained collector takes.
+   the first coarse level takes a few planes of the fine operator and not all of it, it is 72.5 and
+   **4.7 GiB** - a live set within reach of a 16 GB machine.
    Ranked here, above distribution and below the device work, because each remaining item is
    small.
 
@@ -4891,7 +4891,7 @@ the UI and render threads.
      cut.**~~ - **done: 1.5 bytes a node and 16 a cut arm**, a byte naming each node's cut arms,
      an `int` counting the cut arms before every eighth node, and the fractions and potentials
      packed in node order. The Galerkin peak went to 149.5 on a deep grid (150.8 measured on the
-     Astral at 4 mm; 129.5 and 132.2 now) and the rediscretized one 51.2 (47.8 to 48.7). **The design question was
+     Astral at 4 mm; 72.5 now) and the rediscretized one 51.2 (47.8 to 48.7). **The design question was
      the read, and it came out faster rather than merely as cheap**: a node's six arms are one
      byte read, a cut arm a rank over an eight-node block, and a sweep no longer streams 96 bytes
       a node it does not use - the smoother runs 1.2x faster on the Astral and 1.4x on the
@@ -4907,11 +4907,11 @@ the UI and render threads.
      denser geometry is under-billed by 16 bytes a cut arm past it. The density falls as the
      mesh refines, so that is a coarse-mesh risk, where a solve is smallest.
    - **The 64 M-node limit wants restating, and the branch it waited on has landed** (#48, as
-     `VolumeMesh.MaximumNodes`). At the true cost it is 8.9 GiB on the Galerkin hierarchy, six
+     `VolumeMesh.MaximumNodes`). At the true cost it is 4.3 GiB on the Galerkin hierarchy, three
      times what its message says (14.3 GiB while the cut links stored every arm), and memory is
      a property of the machine rather than the document, so validation should refuse only what
-     the code cannot index (about 358 M nodes on the Galerkin hierarchy, whose stored stencil is
-     `node * 6` in an `int`; the cut links no longer are).
+     the code cannot index (about 636 M nodes on the Galerkin hierarchy, whose first level is
+     twenty-seven entries for an eighth of them).
      The estimate now carries the machine comparison. Recorded in `docs/cli.md`; not yet changed.
    - ~~**A sequence that crosses into a diffusive phase is billed nothing for its density.**~~
      **Fixed**: the estimate asks `CompiledModel.Modes`, the question the run's fork asks, and a
@@ -5499,12 +5499,12 @@ cannot load" call for three different things from a reader.
    applied; the two hierarchies agree to 1.1e-7 to 4.0e-7 relative, the tolerance both
    were driven to.
 
-   **Neither hierarchy dominates, so the solver picks.** Galerkin is 11.9× on the slabs,
-   4.6× on four rods and **0.64× on a sphere** — a loss, because there the cheap
-   hierarchy already reached a 4,913-node bottom and the 27-point stencil and the
-   assembly are pure overhead. What separates the cases is the size of the bottom the
-   cheap hierarchy can reach, which needs no solve to evaluate, so that is what the
-   choice is made on. `SolveReport.Galerkin` says which ran.
+   **Wherever there is metal in the box, it is what the solver uses.** The choice was made on the
+   size of the bottom level the cheap hierarchy could reach, which kept it for fat conductors,
+   and there the cycles were 14 at one mesh and 72 at the next. So a study of such a model could
+   take three times its estimate. No solve measured took more than 15 on these levels, short of a rail thousands of cells long, and they hold 73
+   bytes a node against 49 (129.5 until 2026-12-28). A box with nothing in it keeps the cheap one.
+   `SolveReport.Galerkin` says which ran.
 
    Still to do: the two-dimensional solver has the same seam and does not need it (it
    already reaches 9 to 99 nodes), and the 3-D corpus example is now affordable and not

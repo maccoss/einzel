@@ -28,6 +28,9 @@ internal static class MemoryCases
         // A sphere three cells across: resolved by one coarsening and not by two.
         ["ball-one-level"] = new(length => SolveMemoryTests.Ball(length, radius: 0.0015, cell: 0.0005), 2, false),
 
+        // A sphere nine cells across: three levels, each an eighth of the one above or a little more.
+        ["ball-deep"] = new(length => SolveMemoryTests.Ball(length, radius: 0.0045, cell: 0.0005), 2, false),
+
         // No conductor, thin on two axes: two levels that shrink by much less than an eighth.
         ["thin"] = new(length => new Geometry3D(0.0, -0.004, -0.004, length, 0.004, 0.004, 0.001, []), 2, true),
     };
@@ -62,6 +65,7 @@ internal static class MemoryCases
             "slabs" => () => GeometryBuilder3D.BuildField(SolveMemoryTests.Plates(size)).Field,
             "driven-slabs" => () => GeometryBuilder3D.BuildField(SolveMemoryTests.TwoChannelPlates(size)).Field,
             "sphere" => () => GeometryBuilder3D.BuildField(SolveMemoryTests.Sphere(size)).Field,
+            "upright-slab" => () => GeometryBuilder3D.BuildField(SolveMemoryTests.UprightSlab(size)).Field,
             "rods" => () => GeometryBuilder.Build(SolveMemoryTests.Rods(size)).Field,
             "driven-rods" => () => GeometryBuilder.Build(SolveMemoryTests.Rods(size, driven: true)).Field,
             // For GridArraysTests: more grid arrays than the room made for them before the baseline,
