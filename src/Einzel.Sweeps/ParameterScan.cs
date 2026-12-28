@@ -305,8 +305,8 @@ public static class ParameterScan
     /// <summary>How long a scan takes, counted in evaluations made one after another.</summary>
     /// <param name="points">The points the scan declares.</param>
     /// <param name="maxParallelism">What the study declares, or null for one per processor.</param>
-    /// <returns>The count, as <see cref="Parallelism.Elapsed"/> gives it.</returns>
-    public static double Elapsed(int points, int? maxParallelism) => Parallelism.Elapsed(points, maxParallelism);
+    /// <returns>The model as declared, which runs alone, then the points.</returns>
+    public static double Elapsed(int points, int? maxParallelism) => 1.0 + Parallelism.Elapsed(points, maxParallelism);
 
     /// <summary>Checks that a scan names free parameters and covers a real range of each.</summary>
     /// <param name="surface">The model's parameter surface.</param>

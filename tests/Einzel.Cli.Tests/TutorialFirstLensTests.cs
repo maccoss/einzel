@@ -198,8 +198,8 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// "scan N evaluations, in the time of T": N is the study's and is compared; T is the page's own N over the square
-    /// root of the page's own "in flight", since the machine's is another. A machine of one processor prints no T.
+    /// "scan N evaluations, in the time of T": N is the study's and is compared; T is what the page's own N and
+    /// its own "in flight" make it, since the machine's are others. A machine of one or two processors prints no T.
     /// </summary>
     private static string? InTheTimeOf(string quoted, Command command, IReadOnlyList<string> lines)
     {
@@ -218,8 +218,8 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
             return $"and the command printed no '{said}'";
         }
 
-        var together = double.Parse(written.Groups[2].Value, CultureInfo.InvariantCulture)
-            / Math.Sqrt(double.Parse(parallel.Groups[1].Value, CultureInfo.InvariantCulture));
+        var together = 1.0 + (double.Parse(written.Groups[2].Value, CultureInfo.InvariantCulture)
+            / Math.Max(1.0, 0.7 * Math.Sqrt(double.Parse(parallel.Groups[1].Value, CultureInfo.InvariantCulture))));
 
         return Math.Abs(double.Parse(written.Groups[3].Value, CultureInfo.InvariantCulture) - together) <= 0.051
             ? null
@@ -588,10 +588,10 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
 
     /// <summary>How long a study's evaluations take together follows from how many the page has in flight, and their count is held.</summary>
     [Theory]
-    [InlineData("scan 9 evaluations, in the time of 3.0", "scan 9 evaluations, in the time of 4.5", true)]
-    [InlineData("scan 9 evaluations, in the time of 3.0", "scan 9 evaluations", true)]
-    [InlineData("scan 9 evaluations, in the time of 3.4", "scan 9 evaluations, in the time of 3.4", false)]
-    [InlineData("scan 9 evaluations, in the time of 3.0", "scan 10 evaluations, in the time of 3.2", false)]
+    [InlineData("scan 9 evaluations, in the time of 5.3", "scan 9 evaluations, in the time of 7.4", true)]
+    [InlineData("scan 9 evaluations, in the time of 5.3", "scan 9 evaluations", true)]
+    [InlineData("scan 9 evaluations, in the time of 4.3", "scan 9 evaluations, in the time of 4.3", false)]
+    [InlineData("scan 9 evaluations, in the time of 5.3", "scan 10 evaluations, in the time of 5.5", false)]
     public void WhatRunsTogetherIsThePagesOwnArithmetic(string quoted, string printed, bool holds) =>
         Assert.Equal(holds, InTheTimeOf(quoted, new Command([], ["in flight 9 at once, 8.6 MiB each", quoted]), [printed]) is null);
 
