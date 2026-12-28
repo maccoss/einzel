@@ -244,7 +244,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
         }
 
         var peak = double.Parse(total.Groups[1].Value, CultureInfo.InvariantCulture);
-        var grown = EstimateOutcome.ProcessMemory(peak, new Dictionary<string, object> { ["GCConserveMem"] = 5L });
+        var grown = Einzel.Commands.EstimateOutcome.ProcessMemory(peak, new Dictionary<string, object> { ["GCConserveMem"] = 5L });
 
         return Math.Abs(double.Parse(written.Groups[1].Value, CultureInfo.InvariantCulture) - grown) <= 0.1 + (0.01 * grown)
             ? null
