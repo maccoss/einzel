@@ -232,6 +232,12 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - `einzel test` goes on after a test that asks for something that cannot be answered, and says which failed and why.
 - An extension that had answered is no longer refused for having returned nothing, which could happen when two copies of
   Einzel started one at the same moment, or when the computer was busy.
+- `einzel boundary` and `einzel optimize` with `--dry-run --json` exit 0. They had exited as a search that did not converge.
+- A dry run of a sweep, a boundary search or an optimization refuses a parameter the model does not have, as the run does.
+- A cloud whose ions met gas outside an imported pressure or flow file says so on its transmission, with or without space charge.
+- Two electrodes of a cross-section that touch are not refused as overlapping because of rounding, and two polygons of one height that
+  overlap end to end are refused. A hole of no thickness in a volume electrode is refused.
+- The regime is judged at the fastest of an instrument's RF generators, not at the first one written.
 
 ## Performance
 

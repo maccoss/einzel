@@ -14,7 +14,8 @@ Nothing in it knows what a mirror or a quadrupole is.
   stability edge is made of.
 - **Sensitivity fields** (`SensitivityFields`) — FLD-1's cached derivative of
   potential with respect to each channel, so a perturbed geometry is a weighted
-  sum rather than a solve.
+  sum rather than a solve. **A library type and not a study**: no verb uses it, and
+  every draw of a sweep is solved afresh.
 - **Optimization** (`Optimizer`) — Nelder–Mead and CMA-ES over the declared
   parameter surface.
 

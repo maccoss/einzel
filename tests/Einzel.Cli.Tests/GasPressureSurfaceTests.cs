@@ -796,4 +796,50 @@ public sealed class GasPressureSurfaceTests : IDisposable
 
         Assert.Contains("gas.pressure-imported", warnings);
     }
+
+    /// <summary>
+    /// A cloud wider than the imported field says so on what is read off the cloud, where the
+    /// nominal ion never leaves it and has nothing to say.
+    /// </summary>
+    /// <remarks>
+    /// The run flew its cloud with nowhere for this to go, and a packet flown together dropped
+    /// it from the studies too.
+    /// </remarks>
+    [Theory]
+    [InlineData("none")]
+    [InlineData("direct")]
+    public void ACloudWiderThanTheImportedFieldSaysSo(string spaceCharge)
+    {
+        Project();
+        WriteField("short.vti", _ => 0.005);
+
+        var path = BeyondTheField(version: "0.5");
+        var model = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+
+        // The field is 20 mm across and ends at x = 50 mm: the axis stays inside it and a
+        // cloud with 8 mm of spread does not.
+        model["detector"]!["planePoint"]!["value"] = new System.Text.Json.Nodes.JsonArray(45, 0, 0);
+        model["transport"]!["spaceCharge"] = spaceCharge;
+        model["source"]!["cloud"] = System.Text.Json.Nodes.JsonNode.Parse(
+            """{ "ions": 60, "seed": 1, "transverseSpread": { "value": 8, "unit": "mm" } }""");
+        File.WriteAllText(path, model.ToJsonString());
+
+        var (exitCode, stdout, stderr) = Run("run", path, "--json");
+
+        Assert.True(exitCode == 0, stdout + stderr);
+
+        var run = JsonDocument.Parse(stdout).RootElement;
+
+        static List<string?> Codes(JsonElement figure) =>
+            [.. figure.GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("code").GetString())];
+
+        Assert.DoesNotContain("gas.pressure-extrapolated", Codes(run.GetProperty("flightTime")));
+        Assert.Single(Codes(run.GetProperty("ensemble").GetProperty("transmission")), c => c == "gas.pressure-extrapolated");
+
+        var told = new List<string>();
+
+        Einzel.Commands.FiguresOfMerit.Evaluator("transmission", report: w => told.Add(w.Code))(Compile(path));
+
+        Assert.Contains("gas.pressure-extrapolated", told);
+    }
 }

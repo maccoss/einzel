@@ -758,6 +758,28 @@ public static partial class FiguresOfMerit
             report);
     }
 
+    /// <summary>What the gas of any ion in a cloud said of itself, once for the cloud: to the sink, and for the flight to carry.</summary>
+    /// <remarks>
+    /// Carried and not only sent, because a run flies its cloud with no sink. The nominal ion is
+    /// one path through the gas; a member of the cloud that left an imported pressure field, where
+    /// the nominal ion did not, said so to nobody.
+    /// </remarks>
+    private static IReadOnlyList<Core.Results.ValidityWarning> Scattering(
+        IReadOnlyList<Transport.Collisions.CollisionSampler?> samplers, Action<Core.Results.ValidityWarning>? report)
+    {
+        var found = FlightTimeStudy.CollisionWarnings(
+            samplers.Any(s => s?.BoundExceeded == true),
+            samplers.Any(s => s?.SampledOutsideDensity == true),
+            samplers.Any(s => s?.SampledOutsideFlow == true));
+
+        if (report is not null)
+        {
+            Forward(found, report);
+        }
+
+        return found;
+    }
+
     /// <summary>One trajectory, with its convergence study.</summary>
     private static TrajectoryResult? Single(
         CompiledModel model, Action<Core.Results.ValidityWarning>? report = null)
@@ -1235,8 +1257,6 @@ public static partial class FiguresOfMerit
                 tally.SurfaceOf(result.Outcome, result.FinalState.Position, result.StruckSurface),
                 result.FlightTimeSeconds) { Position = result.FinalState.Position });
 
-            ForwardCollisions(sampler, report);
-
             if (!result.Outcome.Completed())
             {
                 gaveUp.Add((result.Outcome, result.FlightTimeSeconds));
@@ -1313,7 +1333,7 @@ public static partial class FiguresOfMerit
             Events = events,
             ArrivedAt = tally.ArrivedAt(),
             DetectorWarnings = tally.Warning() is { } beyond ? [beyond] : [],
-            Warnings = Unfinished(gaveUp, cloud.Length, together: false, report),
+            Warnings = [.. Unfinished(gaveUp, cloud.Length, together: false, report), .. Scattering(samplers, report)],
             Finished = gaveUp.Count == 0,
             FlightThreads = flownBy.Distinct().Count(),
         };
@@ -1697,7 +1717,7 @@ public static partial class FiguresOfMerit
             Events = events,
             ArrivedAt = tally.ArrivedAt(),
             DetectorWarnings = tally.Warning() is { } beyond ? [beyond] : [],
-            Warnings = [.. Unfinished(gaveUp, launched, together: true, report), .. selfField],
+            Warnings = [.. Unfinished(gaveUp, launched, together: true, report), .. Scattering(samplers ?? [], report), .. selfField],
             Finished = gaveUp.Count == 0,
         };
     }

@@ -309,7 +309,7 @@ public sealed class SolveReuse
             Reused = true,
             Warnings =
             [
-                .. used.SelectMany(s => s.Report.Warnings).DistinctBy(w => w.Code),
+                .. used.SelectMany(s => s.Report.Warnings).DistinctBy(w => (w.Code, w.Message)),
                 new ValidityWarning(
                     "field.reused",
                     $"this field was added up from {used.Count} solution(s) of the same geometry held "

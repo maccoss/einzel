@@ -380,7 +380,8 @@ public static partial class Program
 
         if (options.Has("json"))
         {
-            return Emit(outcome, outcome.Converged ? ExitCode.Success : ExitCode.ConvergenceFailure);
+            // A dry run looked for nothing, so it has not failed to find it.
+            return Emit(outcome, outcome.Converged || options.Has("dry-run") ? ExitCode.Success : ExitCode.ConvergenceFailure);
         }
 
         var invariant = CultureInfo.InvariantCulture;
@@ -494,7 +495,8 @@ public static partial class Program
 
         if (options.Has("json"))
         {
-            return Emit(outcome, outcome.Converged ? ExitCode.Success : ExitCode.ConvergenceFailure);
+            // A dry run looked for nothing, so it has not failed to find it.
+            return Emit(outcome, outcome.Converged || options.Has("dry-run") ? ExitCode.Success : ExitCode.ConvergenceFailure);
         }
 
         var invariant = CultureInfo.InvariantCulture;

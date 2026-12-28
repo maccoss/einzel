@@ -315,4 +315,37 @@ public sealed class ElectrodeOverlapTests(ITestOutputHelper output)
         Assert.Contains("during 'elute'", error.Constraint, StringComparison.Ordinal);
         Assert.Contains("60 V", error.Constraint, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Two faces written two ways are one face: 0.1 + 0.2 is not 0.3 to the last bit, and a
+    /// pair flush there shares no metal. A pair that shares a nanometer does.
+    /// </summary>
+    [Fact]
+    public void FlushToRoundingIsTouchingAndANanometerIsNot()
+    {
+        const double sum = (0.1 + 0.2) * 1e-3;
+        const double written = 0.3e-3;
+
+        // The premise: the first reaches past where the second starts, by rounding alone.
+        Assert.True(sum > written);
+
+        CompiledElectrode Outline(string name, double minX, double maxX, double potential) => new()
+        {
+            Name = name,
+            Shape = ElectrodeShape.Polygon,
+            Vertices = [(minX, 0.0), (maxX, 0.0), (maxX, 1e-3), (minX, 1e-3)],
+            Potential = potential,
+        };
+
+        // Taller than the first, so an edge of each could cross one of the other.
+        var right = Box("right", written, -1e-3, 1e-3, 2e-3, potential: 5.0);
+
+        Assert.Empty(Check(Box("left", 0.0, 0.0, sum, 1e-3), right));
+        Assert.Empty(Check(Outline("left", 0.0, sum, 0.0), right));
+        Assert.Empty(Check(Outline("left", 0.0, sum, 0.0), Outline("right", written, 1e-3, 5.0)));
+
+        Assert.Single(Check(Box("left", 0.0, 0.0, written + 1e-9, 1e-3), right));
+        Assert.Single(Check(Outline("left", 0.0, written + 1e-9, 0.0), right));
+        Assert.Single(Check(Outline("left", 0.0, written + 1e-9, 0.0), Outline("right", written, 1e-3, 5.0)));
+    }
 }

@@ -328,4 +328,36 @@ public sealed class DeclaredFlightTests(ITestOutputHelper output) : IDisposable
 
         Assert.Equal("MaximumFlightTimeReached", gas.Outcome);
     }
+
+    /// <summary>
+    /// The regime is judged at the fastest generator whichever is declared first: the slow one
+    /// first made collisions a cycle too many, and the fast one's were never counted.
+    /// </summary>
+    [Fact]
+    public void EveryGeneratorIsAskedForItsFrequency()
+    {
+        Directory.CreateDirectory(_root);
+
+        var path = Path.Combine(_root, "two-generators.json");
+
+        Assert.Equal(0, Program.Main(["new", path, "--from-template", "linear-ion-trap"]));
+
+        double Highest(bool reversed)
+        {
+            var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+            var solve = document["fields"]![0]!["solve"]!;
+            var drives = solve["drives"]!.AsArray().Select(d => d!.DeepClone());
+
+            solve["drives"] = new System.Text.Json.Nodes.JsonArray([.. reversed ? drives.Reverse() : drives]);
+
+            var compiled = Einzel.Core.Model.ModelValidator.Validate(Einzel.Io.ModelJson.Parse(document.ToJsonString()));
+
+            Assert.True(compiled.IsValid, string.Join("; ", compiled.Errors.Select(e => e.Constraint)));
+
+            return RunCommand.DriveFrequency(compiled.Model!);
+        }
+
+        Assert.True(Highest(reversed: false) > 0.0);
+        Assert.Equal(Highest(reversed: false), Highest(reversed: true));
+    }
 }

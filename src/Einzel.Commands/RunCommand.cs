@@ -2599,21 +2599,16 @@ public static class RunCommand
         return smallest > 0.0 ? smallest : 1.0;
     }
 
-    /// <summary>The drive frequency, or zero when the model is not driven.</summary>
+    /// <summary>The highest frequency any generator runs at, or zero when the model is not driven.</summary>
     internal static double DriveFrequency(CompiledModel model)
     {
         var highest = 0.0;
 
         foreach (var element in model.Fields)
         {
-            if (element.Solve?.Drive is { } flat)
+            foreach (var drive in (element.Solve?.Drives ?? []).Concat(element.Solve3D?.Drives ?? []))
             {
-                highest = Math.Max(highest, flat.FrequencyHz);
-            }
-
-            if (element.Solve3D?.Drive is { } volume)
-            {
-                highest = Math.Max(highest, volume.FrequencyHz);
+                highest = Math.Max(highest, drive.FrequencyHz);
             }
         }
 

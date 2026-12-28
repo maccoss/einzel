@@ -717,6 +717,13 @@ public static partial class StudyCommand
         var channels = StudyBinding.Channels(study);
         var modelText = File.ReadAllText(modelPath);
         var document = StudyBinding.Of(study, ModelJson.Parse(modelText));
+        var surface = Surface(document, modelPath);
+
+        // Before a dry run answers, so that it refuses what the sweep would.
+        for (var k = 0; k < channels.Count; k++)
+        {
+            channels[k].Bind(surface, $"/channels/{k}");
+        }
 
         var planned = new SweepOutcome
         {
@@ -1444,14 +1451,7 @@ public static partial class StudyCommand
         var document = StudyBinding.Of(study, ModelJson.Parse(modelText));
 
         // Before a dry run lists every value of both, so that it refuses what the scan would.
-        var compiled = ModelValidator.Validate(document, null, Path.GetDirectoryName(modelPath));
-
-        if (compiled.Model is not { } varied || !compiled.IsValid)
-        {
-            throw new EinzelException(compiled.Errors);
-        }
-
-        _ = ParameterScan.Bind(varied.Parameters, axis, against);
+        _ = ParameterScan.Bind(Surface(document, modelPath), axis, against);
 
         var unit = study.Scan!.Unit!;
         var all = axis.Points * (against?.Points ?? 1);
@@ -1595,6 +1595,9 @@ public static partial class StudyCommand
         var (axis, threshold, sense, resolution, budget) = StudyBinding.Boundary(study);
         var modelText = File.ReadAllText(modelPath);
         var document = StudyBinding.Of(study, ModelJson.Parse(modelText));
+
+        // Before a dry run answers, so that it refuses what the search would.
+        axis.Bind(Surface(document, modelPath), "/boundary");
 
         var unit = study.Boundary!.Unit!;
         var inside = sense.ToString().ToLowerInvariant();
@@ -1756,8 +1759,12 @@ public static partial class StudyCommand
         var modelText = File.ReadAllText(modelPath);
         var document = StudyBinding.Of(study, ModelJson.Parse(modelText));
 
+        // Before a dry run answers, so that it refuses what the search would.
+        var ranges = Ranges(study, variables, document, modelPath);
+
         var planned = new OptimizeOutcome
         {
+            Ranges = ranges,
             StudyPath = absolute,
             ModelPath = modelPath,
             FigureOfMerit = figure,
@@ -1778,11 +1785,8 @@ public static partial class StudyCommand
             return planned;
         }
 
-        var ranges = Ranges(study, variables, document, Path.GetDirectoryName(modelPath));
         var scales = ranges.ToDictionary(r => r.Key, r => 1.0 / Core.Units.Quantity.From(1.0, r.Value.Unit).SiValue, StringComparer.Ordinal);
         var figureUnit = Core.Units.Quantity.From(1.0, figure.Unit).SiValue;
-
-        planned = planned with { Ranges = ranges };
 
         SearchRow Row(OptimizationTry t) => new(
             t.Parameters.ToDictionary(p => p.Key, p => p.Value * scales[p.Key], StringComparer.Ordinal), t.FigureOfMerit / figureUnit, t.Failure);
@@ -1865,20 +1869,14 @@ public static partial class StudyCommand
 
     /// <summary>What each parameter is searched over, in the unit the study gives it or the one the model declares it in.</summary>
     private static Dictionary<string, SearchRange> Ranges(
-        StudyDocument study, IReadOnlyList<DesignVariable> variables, ModelDocument document, string? directory)
+        StudyDocument study, IReadOnlyList<DesignVariable> variables, ModelDocument document, string modelPath)
     {
-        var validation = ModelValidator.Validate(document, null, directory);
-
-        if (!validation.IsValid)
-        {
-            throw new EinzelException(validation.Errors);
-        }
-
+        var surface = Surface(document, modelPath);
         var ranges = new Dictionary<string, SearchRange>(StringComparer.Ordinal);
 
         for (var k = 0; k < variables.Count; k++)
         {
-            var (parameter, low, high) = variables[k].Bind(validation.Model!.Parameters, $"/variables/{k}");
+            var (parameter, low, high) = variables[k].Bind(surface, $"/variables/{k}");
             var declared = study.Variables![k].Unit ?? document.Parameters?.GetValueOrDefault(parameter.Name)?.Unit;
             var unit = string.IsNullOrWhiteSpace(declared) ? "1" : declared;
             var scale = Core.Units.Quantity.From(1.0, unit).SiValue;
@@ -1887,6 +1885,15 @@ public static partial class StudyCommand
         }
 
         return ranges;
+    }
+
+    /// <summary>The settings a study may vary, from its model compiled as the study will compile it.</summary>
+    /// <exception cref="EinzelException">The model does not validate.</exception>
+    private static ParameterSurface Surface(ModelDocument document, string modelPath)
+    {
+        var validation = ModelValidator.Validate(document, null, Path.GetDirectoryName(modelPath));
+
+        return validation is { IsValid: true, Model: { } model } ? model.Parameters : throw new EinzelException(validation.Errors);
     }
 
     /// <summary>The inputs with the study just written among them, which the manifest vouches for as it does for one read from its file.</summary>

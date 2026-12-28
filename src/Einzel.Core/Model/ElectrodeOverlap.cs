@@ -270,16 +270,18 @@ public static class ElectrodeOverlap
 
     /// <summary>
     /// Whether two polygons share interior: an edge of one crosses an edge of the
-    /// other properly, or a vertex of one lies strictly inside the other.
+    /// other properly, or a vertex or the middle of an edge of one lies strictly inside the other.
     /// </summary>
     /// <remarks>
     /// Proper crossings and strict containment, so two polygons sharing an edge -
     /// the two halves of a slotted rod with the slot closed, say - are tangent
     /// rather than overlapping, which is the same allowance two touching disks get.
-    /// A vertex exactly on the other's surface counts as touching.
+    /// A vertex on the other's surface, to rounding, counts as touching.
     /// </remarks>
     private static bool PolygonPolygon(IReadOnlyList<(double X, double Y)> a, IReadOnlyList<(double X, double Y)> b)
     {
+        var slack = Slack(a, b);
+
         for (var i = 0; i < a.Count; i++)
         {
             var (ax, ay) = a[i];
@@ -292,16 +294,27 @@ public static class ElectrodeOverlap
                 var d2 = ((bx - ax) * (dy - ay)) - ((by - ay) * (dx - ax));
                 var d3 = ((dx - cx) * (ay - cy)) - ((dy - cy) * (ax - cx));
                 var d4 = ((dx - cx) * (by - cy)) - ((dy - cy) * (bx - cx));
-                if (((d1 > 0.0 && d2 < 0.0) || (d1 < 0.0 && d2 > 0.0))
-                    && ((d3 > 0.0 && d4 < 0.0) || (d3 < 0.0 && d4 > 0.0)))
+
+                // Each is a distance from the other's line times that line's length, so each
+                // is held to the slack times that length: an end this near is on the line.
+                var nearA = slack * Math.Sqrt(((bx - ax) * (bx - ax)) + ((by - ay) * (by - ay)));
+                var nearC = slack * Math.Sqrt(((dx - cx) * (dx - cx)) + ((dy - cy) * (dy - cy)));
+
+                if (((d1 > nearA && d2 < -nearA) || (d1 < -nearA && d2 > nearA))
+                    && ((d3 > nearC && d4 < -nearC) || (d3 < -nearC && d4 > nearC)))
                 {
                     return true;
                 }
             }
         }
 
-        return StrictlyInside(a, b) || StrictlyInside(b, a);
+        // The middles of the edges too: two outlines of one height overlapping end to end have
+        // every corner on the other's edge, and no edge crosses another.
+        return StrictlyInside([.. a, .. Middles(a)], b) || StrictlyInside([.. b, .. Middles(b)], a);
     }
+
+    private static IEnumerable<(double X, double Y)> Middles(IReadOnlyList<(double X, double Y)> outline) =>
+        outline.Select((p, k) => (0.5 * (p.X + outline[(k + 1) % outline.Count].X), 0.5 * (p.Y + outline[(k + 1) % outline.Count].Y)));
 
     private static bool StrictlyInside(IReadOnlyList<(double X, double Y)> points, IReadOnlyList<(double X, double Y)> outline)
     {
@@ -338,8 +351,20 @@ public static class ElectrodeOverlap
         return (dx * dx) + (dy * dy) < reach * reach * (1.0 - 1e-12);
     }
 
-    private static bool RectangleRectangle(CompiledElectrode a, CompiledElectrode b) =>
-        a.MinX < b.MaxX && b.MinX < a.MaxX && a.MinY < b.MaxY && b.MinY < a.MaxY;
+    /// <summary>
+    /// Whether two rectangles share area. Flush is allowed as tangency is, and flush is to
+    /// rounding: a face at 0.1 + 0.2 and one at 0.3 are the same face written two ways.
+    /// </summary>
+    private static bool RectangleRectangle(CompiledElectrode a, CompiledElectrode b)
+    {
+        var slack = Slack(Corners(a), Corners(b));
+
+        return a.MinX < b.MaxX - slack && b.MinX < a.MaxX - slack && a.MinY < b.MaxY - slack && b.MinY < a.MaxY - slack;
+    }
+
+    /// <summary>How near two surfaces are the same surface: rounding, at the size of the coordinates it happens in.</summary>
+    private static double Slack(IReadOnlyList<(double X, double Y)> a, IReadOnlyList<(double X, double Y)> b) =>
+        1e-12 * a.Concat(b).Max(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Y)));
 
     private static bool DiskRectangle(CompiledElectrode disk, CompiledElectrode rectangle)
     {
