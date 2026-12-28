@@ -138,7 +138,7 @@ public abstract class NamedListViewModel
                 var (text, outcome) = change(path);
                 name = outcome.Name;
 
-                return new(text, outcome.Applied ? outcome.Changed[^1] : string.Empty, outcome.Applied, outcome.Errors);
+                return new(text, outcome is { Applied: true, Changed: [.., var last] } ? last : string.Empty, outcome.Applied, outcome.Errors);
             },
             path => name.Contains('"', StringComparison.Ordinal) ? null : command(path));
 

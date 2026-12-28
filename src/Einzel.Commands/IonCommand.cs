@@ -78,7 +78,7 @@ public static class IonCommand
             [
                 .. species.Select((s, i) => new IonKind(
                     i + 1,
-                    s?.Name ?? string.Create(CultureInfo.InvariantCulture, $"ion {i + 1}"),
+                    NamedListEditing.NameOf(s?.Name, "ion", i),
                     Of(string.Create(CultureInfo.InvariantCulture, $"species/{i}/massToCharge")))),
             ]
             : [new IonKind(1, string.Empty, Of("ion/massToCharge"))];

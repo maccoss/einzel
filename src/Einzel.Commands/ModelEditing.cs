@@ -134,9 +134,10 @@ internal abstract class NamedListEditing(string modelPath, string noun, string a
 
     /// <summary>Refuses a name that is blank or that another has.</summary>
     /// <param name="name">The name.</param>
-    public void Free(string name)
+    /// <param name="but">The place of the one it is for, from 0, or null for one that is not in the list yet.</param>
+    public void Free(string name, int? but = null)
     {
-        if (string.IsNullOrWhiteSpace(name) || Taken(name))
+        if (string.IsNullOrWhiteSpace(name) || Taken(name, but))
         {
             throw Refused(
                 "name",
@@ -156,9 +157,10 @@ internal abstract class NamedListEditing(string modelPath, string noun, string a
         var at = Find(which);
         var was = NameAt(at);
 
-        if (name != was)
+        // By what is written, not by what it goes by: one with a blank name may be given the name it goes by.
+        if (name != (string?)Items[at]!["name"])
         {
-            Free(name);
+            Free(name, at);
             Items[at]!["name"] = name;
             Say($"called {was} {name}");
         }
@@ -191,7 +193,7 @@ internal abstract class NamedListEditing(string modelPath, string noun, string a
         return (text, new NamedEditOutcome(ModelPath, action, name, applied, changed, errors));
     }
 
-    private bool Taken(string name) => Enumerable.Range(0, Items.Count).Any(i => NameAt(i) == name);
+    private bool Taken(string name, int? but = null) => Enumerable.Range(0, Items.Count).Any(i => i != but && NameAt(i) == name);
 
     private int Find(string which)
     {

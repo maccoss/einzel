@@ -66,6 +66,29 @@ public sealed class IonKindsTests : IDisposable
         Assert.Empty(ions.Rows);
     }
 
+    /// <summary>Ions whose names are blank are listed by number, and are named and removed here, which mends the model.</summary>
+    [Fact]
+    public void IonsWithBlankNamesAreNamedAndRemoved()
+    {
+        var path = Path.Combine(_root, "lens.json");
+        ProjectCommands.New(path, "template", "einzel-lens");
+
+        foreach (var name in new[] { "first", "second" })
+        {
+            File.WriteAllText(path, IonCommand.Add(path, 900.0, name: name).Text);
+        }
+
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"first\"", "\"\"", StringComparison.Ordinal).Replace("\"second\"", "\"\"", StringComparison.Ordinal));
+
+        var ions = new IonKindsViewModel(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+        Assert.Equal(["ion 1", "ion 2", "ion 3"], ions.Rows.Select(k => k.Name));
+        Assert.False(ions.Rename(ions.Rows[1], "ion 3"));
+        Assert.True(ions.Rename(ions.Rows[1], "dimer"), ions.Refused);
+        Assert.True(ions.Remove(ions.Rows[2]), ions.Refused);
+        Assert.Equal(["ion 1", "dimer"], ions.Rows.Select(k => k.Name));
+        Assert.True(Einzel.Core.Model.ModelValidator.Validate(Einzel.Io.ModelJson.Parse(File.ReadAllText(path)), null, _root).IsValid);
+    }
+
     /// <summary>What is not taken changes nothing and is said, and what changes nothing says nothing.</summary>
     [Fact]
     public void WhatIsNotTakenIsSaid()
