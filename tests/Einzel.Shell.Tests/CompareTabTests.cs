@@ -190,7 +190,7 @@ public sealed class CompareTabTests : IDisposable
         var element = estimate.Elements[0] with { Seconds = 90.0 };
 
         Assert.Equal(
-            "A run takes about 2 min here, and 3.0 MiB of memory. Most of that is solving the field.",
+            "A run takes about 2 min here, and 3.0 MiB of memory, or up to 85.5 MiB if this computer has it to spare. Most of that is solving the field.",
             EstimateCommand.Say(estimate with { Seconds = 100.0, MemoryMiB = 3.0, Elements = [element], TrajectoryMeasured = true }));
         Assert.EndsWith(
             "Most of that is following the ions.",

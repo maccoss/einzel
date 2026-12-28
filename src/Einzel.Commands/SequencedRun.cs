@@ -609,6 +609,21 @@ public static class SequencedRun
     }
 
     /// <summary>
+    /// What a density is stepped through at a time after a phase began, for a phase that moves the
+    /// field: read afresh at every step, by the run and by the estimate that times its steps.
+    /// </summary>
+    internal static Func<double, IElectrostaticField> Moving(
+        IElectrostaticField field, double startedAt, IonSpecies species, Mobility mobility, BackgroundGas gas) =>
+        elapsed =>
+        {
+            // Unbounded and safe: held at its operating point on the next line, where it reports
+            // no switch and so never reads one.
+            var now = Instant(field, startedAt + elapsed);
+            _ = DiffusionRun.Effective(ref now, species, mobility, gas, startedAt + elapsed);
+            return now;
+        };
+
+    /// <summary>
     /// Whether the field a species steps through differs between a phase's start and one tick
     /// inside its end, at the packet's center or the corners of the grid.
     /// </summary>
@@ -1151,14 +1166,7 @@ public static class SequencedRun
 
             if (Moves(field, density, grid, startedAt, end, species, mobility, gas))
             {
-                fieldAt = elapsed =>
-                {
-                    // Unbounded and safe: held at its operating point on the next line, where
-                    // it reports no switch and so never reads one.
-                    var now = Instant(field, startedAt + elapsed);
-                    _ = DiffusionRun.Effective(ref now, species, mobility, gas, startedAt + elapsed);
-                    return now;
-                };
+                fieldAt = Moving(field, startedAt, species, mobility, gas);
             }
         }
 

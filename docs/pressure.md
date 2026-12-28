@@ -439,8 +439,26 @@ stability limits, both computable from the mesh, the mobility and the field.
 
 **Step counts exact in both**, because `estimate` and `run` call the same function —
 an estimate computed by a second implementation of the step rule is an estimate of
-that implementation. Wall time is deliberately conservative by ~20%, from a measured
-2.4 million cell updates per second against 2.4–3.0 observed.
+that implementation. (The seconds in the table are from the machine and the stepper of the
+time; the steps are what it is about.)
+
+**The time of a step is measured, on the machine that asks.** `estimate` takes the run's own
+first steps, over its own grid and through its own field, in a phase that ramps where there is
+one, and times them. It used to quote 2.4 million cell updates a second, measured once; the
+shipped funnel now steps 46 million, so a run of a minute was estimated at 20 and refused.
+The first steps are the cheapest, because a pass over the grid slows as the packet spreads and
+an implicit step comes to need more sweeps (3 at the start of the PNNL funnel, 7.9 over all of
+it), and what is billed allows for both:
+
+| | estimated | ran |
+| --- | --- | --- |
+| `tims-analyzer`, explicit | 21.7 s | 20.6 s |
+| `pnnl-ion-funnel`, implicit | 67.3 s | 61.9 s |
+| the TIMS tandem's first 82 µs, implicit and ramped | 9.9 s | 6.3 s |
+| the TIMS front end's first 37 µs, implicit and ramped | 11.6 s | 5.1 s |
+
+A ramp is billed over, up to three times. With `--no-calibrate` nothing is timed, and 20
+million a second is quoted.
 
 The drift limit needs the field. Where every element is analytic that is free to
 sample, so it is included and the estimate is exact; where anything must be solved it

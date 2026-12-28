@@ -92,4 +92,55 @@ public sealed class OneFieldARunTests : IDisposable
 
         Assert.Equal(3, builds.Builds);
     }
+
+    /// <summary>
+    /// A file the model reads, written again between two tests, is read again: its numbers are
+    /// compiled into the model, whose own text says only where they are.
+    /// </summary>
+    [Fact]
+    public void AFileAModelReadsIsNotRememberedPastAChange()
+    {
+        var map = Path.Combine(_root, "models", "map.vti");
+
+        File.WriteAllText(map, Map(0.5));
+
+        var document = JsonNode.Parse(ExampleModels.Read("cyclotron"))!;
+        document["schemaVersion"] = "0.30";
+        document["fields"] = JsonNode.Parse("""[ { "type": "importedMagnetic", "file": "map.vti", "fileUnit": "T" } ]""");
+        File.WriteAllText(_model, document.ToJsonString());
+
+        foreach (var kept in Directory.GetFiles(_project.Tests, "*.json", SearchOption.AllDirectories))
+        {
+            File.Delete(kept);
+        }
+
+        foreach (var name in (string[])["first", "second", "third"])
+        {
+            File.WriteAllText(
+                Path.Combine(_project.Tests, name + ".json"),
+                """{ "model": "../models/lens.json", "expect": [ { "figureOfMerit": "flightTime", "value": 1.0, "unit": "us", "tolerance": 0.01 } ] }""");
+        }
+
+        var outcome = TestCommand.Execute(
+            _root,
+            (_, done, _) =>
+            {
+                if (done == 1)
+                {
+                    File.WriteAllText(map, Map(0.25));
+                }
+            },
+            CancellationToken.None);
+
+        Assert.All(outcome.Tests, t => Assert.Null(t.Failure));
+
+        var took = outcome.Tests.Select(t => t.Assertions[0].Observed!.Value).ToList();
+
+        // Half the field, and nearly twice the time round.
+        Assert.InRange(took[1] / took[0], 1.7, 2.1);
+        Assert.Equal(took[1], took[2]);
+
+        static string Map(double tesla) => ImportedMagneticModelTests.Vti(
+            "0 0 " + tesla.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
 }

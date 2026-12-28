@@ -148,9 +148,30 @@ public sealed record EstimateOutcome
     /// of a real run is higher - 1.6x on the Astral at 4 mm, and 2.1 to 4.5x on the plane and
     /// volume templates <c>tools/memory-harness</c> measures - and it gives that back under
     /// pressure: the same Astral solve completed under a hard heap limit 7 percent above this.
+    /// What the process may reach is <see cref="ProcessMemoryMiB"/>.
     /// </para>
     /// </remarks>
     public required double MemoryMiB { get; init; }
+
+    /// <summary>What the whole process may grow to while there is memory to spare, in mebibytes.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>What a task manager shows, and an upper figure.</b> <see cref="MemoryMiB"/> is what has to
+    /// fit: runs of the shipped templates and of five meshed finer, from 1 MiB to 4.2 GiB, never went
+    /// past 75 MiB and twice that, and six under a hard heap limit all finished in 1.2 times it. The 75 is the program itself, and the
+    /// rest is arrays the collector has not taken back yet.
+    /// </para>
+    /// <para>
+    /// <b>Of the process that is estimating</b>, since the collector's setting decides it: the
+    /// command line and the server ask it to conserve memory and the window does not, where the
+    /// largest reached 3.4 times.
+    /// </para>
+    /// </remarks>
+    public double ProcessMemoryMiB => ProcessMemory(MemoryMiB, GC.GetConfigurationVariables());
+
+    /// <summary>What a process holding <paramref name="live"/> may grow to, under a collector set as <paramref name="collector"/> says.</summary>
+    internal static double ProcessMemory(double live, IReadOnlyDictionary<string, object> collector) =>
+        75.0 + (live * (collector.TryGetValue("GCConserveMem", out var set) && Convert.ToInt64(set, System.Globalization.CultureInfo.InvariantCulture) > 0 ? 2.0 : 3.5));
 
     /// <summary>Whether this exceeds the cost threshold and should be confirmed.</summary>
     public required bool AboveThreshold { get; init; }
@@ -339,12 +360,129 @@ public static class EstimateCommand
     /// Cell updates per second for a diffusive step, in millions.
     /// </summary>
     /// <remarks>
-    /// Measured on this codebase: 2.4 to 3.0 million across grids from 129 by 33 to
-    /// 257 by 129. The low figure is used, for the same reason the solve estimate
-    /// uses its high one - an estimate that runs under is worse than one that runs
-    /// over, because the first is discovered by waiting.
+    /// Used only where no trial steps are timed (<see cref="TimeSteps"/>). Whole runs of the shipped
+    /// funnel and TIMS analyzer step 46 to 56 million on the workstation this was measured on; less
+    /// than half of that is used, for a slower machine, because an estimate that runs under is worse
+    /// than one that runs over: the first is discovered by waiting. It was 2.4, from a stepper that
+    /// recomputed two exponentials a face a step.
     /// </remarks>
-    private const double MegaCellsPerSecond = 2.4;
+    private const double MegaCellsPerSecond = 20.0;
+
+    /// <summary>How long the timed steps of a density have to take before their time is believed, in milliseconds.</summary>
+    private const double StepPilotMs = 60.0;
+
+    /// <summary>
+    /// Times the run's own density steps, over its own grid, through its own field.
+    /// </summary>
+    /// <param name="model">The model, whose timeline says which phase to step in.</param>
+    /// <param name="grid">The density grid.</param>
+    /// <param name="built">The solved field.</param>
+    /// <param name="gas">The gas.</param>
+    /// <param name="species">The ion.</param>
+    /// <param name="mobility">Its mobility.</param>
+    /// <param name="spanSeconds">The time the run steps over, which bounds the steps there are to take.</param>
+    /// <returns>
+    /// Seconds a step takes over a whole run, how many steps were timed, how long one of those took,
+    /// and how far the repeats spread; null where the run has too few to time.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// <b>The difference between two short runs</b>, one of a single step and one of many, so that
+    /// what a run does once - seeding, sampling the field at every node, averaging the RF - is not
+    /// read as the price of a step.
+    /// </para>
+    /// <para>
+    /// <b>In a phase that moves the field, where there is one.</b> A ramp samples the field and
+    /// assembles the operator again at every step, which costs several times the step, and the
+    /// step count this multiplies is the whole timeline's.
+    /// </para>
+    /// <para>
+    /// <b>The first steps are the cheapest</b>, so what they took is not what is billed. Every pass
+    /// slows as the packet spreads (<see cref="LaterSteps"/>), and an implicit step comes to need
+    /// more sweeps (<see cref="SweepsPerStep"/>) - which is billed where a step is its sweeps, and
+    /// not in a ramp, where it is the assembly.
+    /// </para>
+    /// </remarks>
+    private static (double SecondsPerStep, int Steps, double Timed, double Spread)? TimeSteps(
+        CompiledModel model,
+        Grid2D grid,
+        Fields.IElectrostaticField built,
+        Transport.Collisions.BackgroundGas gas,
+        Transport.IonSpecies species,
+        Transport.Diffusion.Mobility mobility,
+        double spanSeconds)
+    {
+        var cylindrical = model.Fields.Any(f => f.Solve?.Symmetry == SolveSymmetry.Cylindrical);
+        var density = DiffusionRun.Seed(model, grid, cylindrical);
+        var (absorbers, _) = DiffusionRun.Absorb(model, grid, density);
+        var edges = DiffusionRun.EdgesFor(model, grid);
+
+        // The phases by their first and last instants, two of each (DiffusiveInstants).
+        var instants = DiffusiveInstants(model.Phases);
+        var startedAt = instants[0];
+        var span = spanSeconds;
+        Func<double, Fields.IElectrostaticField>? fieldAt = null;
+
+        for (var k = 0; k + 1 < instants.Count && built is Fields.ITimeVaryingField; k += 2)
+        {
+            if (SequencedRun.Moves(built, density, grid, instants[k], Math.BitIncrement(instants[k + 1]), species, mobility, gas))
+            {
+                startedAt = instants[k];
+                span = instants[k + 1] - startedAt;
+                fieldAt = SequencedRun.Moving(built, startedAt, species, mobility, gas);
+                break;
+            }
+        }
+
+        var seen = SequencedRun.Instant(built, startedAt);
+        _ = DiffusionRun.Effective(ref seen, species, mobility, gas, startedAt);
+
+        Transport.Diffusion.DiffusionResult Step(int most) => Transport.Diffusion.DriftDiffusion.Run(
+            density, seen, gas, mobility, species, span, edges, absorbers, most,
+            model.DensityStep.IsImplicit ? Transport.Diffusion.StepScheme.Implicit : Transport.Diffusion.StepScheme.Explicit,
+            model.DensityStep.IsImplicit ? model.DensityStep.Gain : 1.0,
+            fieldAt: fieldAt);
+
+        static long Passes(Transport.Diffusion.DiffusionResult took) => Math.Max(took.Sweeps, took.Steps);
+
+        var first = 0L;
+        var once = CheapestMilliseconds(() => first = Passes(Step(1)));
+
+        for (var most = 9; ; most *= 4)
+        {
+            var steps = 0;
+            var passes = 0L;
+
+            void Many()
+            {
+                var took = Step(most);
+                (steps, passes) = (took.Steps, Passes(took));
+            }
+
+            // Once, to find how many are enough to time, and only those again for the cheapest.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Many();
+
+            var (milliseconds, spread) = clock.Elapsed.TotalMilliseconds - once >= StepPilotMs
+                ? Repeat(Many)
+                : (0.0, 0.0);
+
+            if (milliseconds - once >= StepPilotMs && passes > first)
+            {
+                var timed = (milliseconds - once) / 1000.0 / (steps - 1);
+                var sweeps = (passes - first) / (double)(steps - 1);
+                var later = model.DensityStep.IsImplicit && fieldAt is null ? Math.Max(1.0, SweepsPerStep / sweeps) : 1.0;
+
+                return (timed * later * LaterSteps, steps - 1, timed, spread);
+            }
+
+            if (steps < most)
+            {
+                // The whole run is over in less than it takes to time it.
+                return null;
+            }
+        }
+    }
 
     /// <summary>What a diffusive run holds per density node and per species: the arrays it keeps.</summary>
     /// <remarks>
@@ -468,14 +606,25 @@ public static class EstimateCommand
     /// Gauss-Seidel sweeps an implicit density step is assumed to take.
     /// </summary>
     /// <remarks>
-    /// Measured at 3.0 on the shipped funnel at gains from 4 to 256 and 4.9 at 1024,
-    /// and it is <em>not</em> a property of the gain: what decides it is how far past
+    /// Over the whole of the shipped PNNL funnel's run, 7.9. Its first steps take about 3, while the
+    /// packet is compact, which is also what a short run of the funnel measured at gains from 4
+    /// to 256 (4.9 at 1024) and what was billed here until a whole run was compared.
+    /// It is <em>not</em> a property of the gain: what decides it is how far past
     /// the diffusion limit the step lands, and on a problem already at that limit it
     /// reaches 88.7. So this is the figure for the case the implicit scheme exists for
     /// - a drift-limited driven structure - and the basis says as much rather than
     /// implying the number is general.
     /// </remarks>
-    private const double SweepsPerStep = 3.0;
+    private const double SweepsPerStep = 8.0;
+
+    /// <summary>What a pass over the grid costs over a whole run, against the first ones, which are those timed.</summary>
+    /// <remarks>
+    /// The same arithmetic on every cell at every step, and it slows as the packet spreads: on the
+    /// shipped TIMS analyzer the first 14,000 of 70,001 steps take about 200 us each and the last
+    /// 40,000 about 340, against 142 for the ones an estimate times. A sweep of the PNNL funnel's
+    /// implicit steps is 270 against 134.
+    /// </remarks>
+    private const double LaterSteps = 2.2;
 
     /// <summary>How many times to repeat a pilot before taking the cheapest.</summary>
     private const int PilotAttempts = 5;
@@ -1380,6 +1529,7 @@ public static class EstimateCommand
         double? diffusiveMemory = null;
         var cycleAveraged = false;
         var densitySeconds = 0.0;
+        var stepSpread = 0.0;
 
         // Whenever the run steps a density anywhere, not only when the model's own mode is
         // diffusive: a trajectory model whose sequence enters a diffusive phase holds the same
@@ -1393,12 +1543,14 @@ public static class EstimateCommand
             var diffusive = Diffusive(
                 model,
                 spans.DiffusiveSeconds,
+                calibrate,
                 snapshots);
 
             seconds += diffusive.Seconds;
             densitySeconds = diffusive.Seconds;
             diffusiveMemory = diffusive.MemoryMiB;
             cycleAveraged = diffusive.Averaged;
+            stepSpread = diffusive.Spread;
             basis = basis.Length > 0 ? basis + " " + diffusive.Basis : diffusive.Basis;
         }
 
@@ -1425,7 +1577,7 @@ public static class EstimateCommand
             memory = Math.Max(memory, CompanionPeakMiB(model, plans));
         }
 
-        var firmness = Math.Max(planeRate.Item3, volumeRate.Item3);
+        var firmness = Math.Max(stepSpread, Math.Max(planeRate.Item3, volumeRate.Item3));
 
         if (firmness > 0.0)
         {
@@ -2336,17 +2488,17 @@ public static class EstimateCommand
     {
         ArgumentNullException.ThrowIfNull(outcome);
 
-        var memory = MemorySize(outcome.MemoryMiB);
+        var memory = $"{MemorySize(outcome.MemoryMiB)} of memory, or up to {MemorySize(outcome.ProcessMemoryMiB)} if this computer has it to spare";
 
         if (!outcome.TrajectoryMeasured)
         {
             return $"A run takes longer than {Duration(outcome.Seconds)}, and how much longer is not known: a trial flight did not "
-                + $"get far enough to time. It needs {memory} of memory.";
+                + $"get far enough to time. It needs {memory}.";
         }
 
         if (outcome.Seconds < 1.0)
         {
-            return $"A run takes less than a second here, and {memory} of memory.";
+            return $"A run takes less than a second here, and {memory}.";
         }
 
         var field = outcome.Elements.Sum(e => e.Seconds);
@@ -2356,7 +2508,7 @@ public static class EstimateCommand
             : outcome.DensitySeconds > ions ? (outcome.DensitySeconds, "following the density of the ions")
             : (ions, "following the ions");
 
-        return $"A run takes about {Duration(outcome.Seconds)} here, and {memory} of memory. "
+        return $"A run takes about {Duration(outcome.Seconds)} here, and {memory}. "
             + (most >= 0.5 * outcome.Seconds ? "Most" : "The largest part") + $" of that is {what}."
             + (outcome.PilotSpread >= 0.005
                 ? string.Create(Inv, $" Timed more than once, the same work differed by {outcome.PilotSpread * 100.0:F0}%, and on a busy computer it differs by more.")
@@ -3107,9 +3259,10 @@ public static class EstimateCommand
     /// </remarks>
     /// <param name="model">The model.</param>
     /// <param name="spanSeconds">How long the density is stepped for (<see cref="Spans"/>).</param>
+    /// <param name="calibrate">Whether to time the run's own steps on this machine (<see cref="TimeSteps"/>).</param>
     /// <param name="snapshots">How many instants the density is recorded at.</param>
-    private static (double Seconds, double MemoryMiB, string Basis, bool Averaged) Diffusive(
-        CompiledModel model, double spanSeconds, int snapshots = 0)
+    private static (double Seconds, double MemoryMiB, string Basis, bool Averaged, double Spread) Diffusive(
+        CompiledModel model, double spanSeconds, bool calibrate, int snapshots = 0)
     {
         var grid = DiffusionRun.GridFor(model);
 
@@ -3267,15 +3420,16 @@ public static class EstimateCommand
 
         var steps = Math.Max(1.0, Math.Ceiling(spanSeconds / step));
 
-        // Measured at 3.0 on the shipped funnel across gains from 4 to 256, rising to
-        // 4.9 at 1024. A sweep costs about what an explicit step costs - it is the
-        // same pass over the same coefficients - so this is the multiplier on the work
-        // and not a small correction.
+        // A sweep costs about what an explicit step costs - it is the same pass over the same
+        // coefficients - so this is the multiplier on the work and not a small correction.
         var sweeps = implicitly ? SweepsPerStep : 1.0;
 
-        var cells = steps * sweeps * grid.NodeCount;
+        var speciesCount = Math.Max(1, model.Species.Count);
+        var timed = calibrate ? TimeSteps(model, grid, built, gas, species, declaredMobility, spanSeconds) : null;
 
-        var seconds = cells / (MegaCellsPerSecond * 1e6);
+        // Each species steps a density of its own.
+        var seconds = speciesCount * steps
+            * (timed?.SecondsPerStep ?? sweeps * grid.NodeCount / (MegaCellsPerSecond * 1e6));
 
         // Measured, not the two density fields this used to count. A step holds the seed, the
         // density and the next one, six stored coefficients a node and the face operator -
@@ -3283,7 +3437,6 @@ public static class EstimateCommand
         // the run holds more than those name.
         // Once per declared species: each steps its own density through its own coefficients,
         // face operator and well, and nothing of the working set is shared between them.
-        var speciesCount = Math.Max(1, model.Species.Count);
         var memory = DiffusiveMemoryMiB(model, grid, averaged, snapshots);
         var selfField = SelfFieldBytes(model);
 
@@ -3304,13 +3457,18 @@ public static class EstimateCommand
             + $"{stable:G3} s set by {limit}, "
             + (implicitly
                 ? $"stepped implicitly at {model.DensityStep.Gain:N0}x that - {step:G3} s - so "
-                    + $"about {steps:N0} steps at an assumed {sweeps:F1} Gauss-Seidel sweeps each "
-                    + "over "
+                    + $"about {steps:N0} steps"
+                    + (timed is null ? $" at an assumed {sweeps:F1} Gauss-Seidel sweeps each" : string.Empty)
+                    + " over "
                 : $"so about {steps:N0} steps over ")
             + $"{spanSeconds * 1e6:G4} us"
             + (model.NeedsSequencedTransport ? " of diffusive phases" : string.Empty)
-            + $", at {MegaCellsPerSecond:G2} million cell "
-            + "updates per second measured on this codebase. "
+            + (timed is { } pilot
+                ? string.Create(
+                    Inv,
+                    $", at {pilot.Timed * 1e6:G3} us a step, measured on this machine by taking the first {pilot.Steps:N0}, and billed at {pilot.SecondsPerStep * 1e6:G3} because later ones cost more as the packet spreads. ")
+                : $", at {MegaCellsPerSecond:G2} million cell updates per second, the documented rate: "
+                    + (calibrate ? "the whole run is over too soon to time its steps. " : "no steps were timed. "))
             + $"Both stability limits are included. The field was solved to get the drift one, "
             + $"which cost {solveWatch.Elapsed.TotalSeconds:F2} s of this estimate - a diffusive "
             + "run cannot be cheaper than its own solve, so that is bounded by the run's floor, "
@@ -3318,14 +3476,15 @@ public static class EstimateCommand
             + $"Sampled at {instants.Count} instant(s) - zero, or each diffusive phase's start and end - through "
             + "the cycle-averaged field the run drifts through, not the instantaneous one."
             + (implicitly
-                ? " The sweep count is the one quantity here that is not knowable in advance - it "
-                    + "depends on how far past the DIFFUSION limit the step lands, not on the gain "
-                    + "itself - so this is an order of magnitude where the explicit estimate is "
-                    + "exact."
+                ? " How many Gauss-Seidel sweeps a step takes is the one quantity here that is not "
+                    + "knowable in advance - it depends on how far past the DIFFUSION limit the step "
+                    + "lands, not on the gain itself, and rises as the packet spreads - so "
+                    + "this is an order of magnitude where the explicit estimate counts the steps exactly."
                 : string.Empty)
             + " Note that the diffusion coefficient goes as one over pressure: a thinner gas is "
             + "MORE expensive here, not less",
-            averaged);
+            averaged,
+            timed?.Spread ?? 0.0);
     }
 
     /// <summary>What a diffusive run holds over its density grid, in mebibytes.</summary>

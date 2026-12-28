@@ -190,6 +190,10 @@ public static partial class Program
         Console.Out.WriteLine(string.Create(
             invariant, $"total         {EstimateCommand.Duration(outcome.Seconds)}, peak {EstimateCommand.MemorySize(outcome.MemoryMiB)}"));
 
+        // The peak is what has to fit, and is not what a task manager shows.
+        Console.Out.WriteLine(string.Create(
+            invariant, $"process       up to {EstimateCommand.MemorySize(outcome.ProcessMemoryMiB)} while there is memory to spare"));
+
         Console.Out.WriteLine();
         Console.Out.WriteLine($"basis: {outcome.Basis}");
 

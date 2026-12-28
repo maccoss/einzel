@@ -201,9 +201,26 @@ public static class TestCommand
     /// <summary>The model the last test was of, with the text it was compiled from.</summary>
     /// <remarks>
     /// Several tests of one model are the ordinary project, and each compiled it anew and so solved
-    /// its field anew. By the text as well as the path: the file may be edited while tests run.
+    /// its field anew. By the text as well as the path: the file may be edited while tests run. And
+    /// by what the files it reads hold - a magnetic map, a part's mesh, a gas flow, recorded ions -
+    /// which are compiled into the model and change without its text changing.
     /// </remarks>
-    private sealed record LastModel(string Path, string Text, CompiledModel Model);
+    private sealed record LastModel(string Path, string Text, string Inputs, CompiledModel Model);
+
+    /// <summary>What each file a model reads holds, or null where one of them cannot be read.</summary>
+    private static string? InputsOf(ModelDocument document, string modelPath)
+    {
+        try
+        {
+            return string.Join('\n', RunInputs.ImportedPaths(document)
+                .Select(named => Path.GetFullPath(named, Path.GetDirectoryName(modelPath)!))
+                .Select(file => $"{file} {ContentHash.OfInputFile(file)}"));
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
 
     private static TestResult RunOne(ProjectLayout layout, string path, ref LastModel? last)
     {
@@ -246,17 +263,21 @@ public static class TestCommand
         {
             var text = File.ReadAllText(modelPath);
 
-            if (last is null || last.Path != modelPath || last.Text != text)
+            var document = Io.ModelJson.Parse(text);
+
+            // Read before the model is compiled: a file changed in between is then seen as changed.
+            var inputs = InputsOf(document, modelPath);
+
+            if (last is null || inputs is null || last.Path != modelPath || last.Text != text || last.Inputs != inputs)
             {
-                var validation = ModelValidator.Validate(
-                    Io.ModelJson.Parse(text), null, Path.GetDirectoryName(modelPath));
+                var validation = ModelValidator.Validate(document, null, Path.GetDirectoryName(modelPath));
 
                 if (!validation.IsValid)
                 {
                     return Broken(relative, test.Name ?? name, $"the model does not validate: {validation.Errors[0].Constraint}");
                 }
 
-                last = new LastModel(modelPath, text, validation.Model!);
+                last = new LastModel(modelPath, text, inputs ?? string.Empty, validation.Model!);
             }
 
             model = last.Model;

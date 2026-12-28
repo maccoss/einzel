@@ -1948,6 +1948,7 @@ field 0  Solved2D       513x33           0.25 s      2.5 MiB
 per eval      0.75 s  (one solve, 9 trajectories)
 scan          31 evaluations
 total         23.15 s, peak 2.5 MiB
+process       up to 80.0 MiB while there is memory to spare
 ```
 
 **The multiplier costs nothing.** Every driver states its own extent — a scan its points,
@@ -2441,7 +2442,12 @@ the residual in a frame of its own, Debug reads what Release reads.
 lazily when memory is plentiful: the Astral at 4 mm reached 390 bytes a node of heap against a
 live 242. It gives that back when it has to - under a hard heap limit the same build completed
 at 279 MiB and ran out at 275, against a live peak of 259 - so the live set plus a few percent
-is the floor, and the basis line says the working set runs higher. When the peak is more than
+is the floor, and the basis line says the working set runs higher. **The figure to expect is
+printed beside the peak**, `process  up to ...`, and is `processMemoryMiB` in the JSON: 75 MiB
+for the program and twice the peak, which no run of a shipped template passed, nor five meshed
+finer to 4.2 GiB (`ion-processor-3d`: 304 MiB has to fit, up to 683 may be used, 567 was). It is
+the figure for the process that is asked. The window does not have the collector conserve
+memory, which would pause it, and there it is 3.5 times. When the peak is more than
 half of what this process may use, the basis says what share it is, and that it will not fit
 if it is over.
 

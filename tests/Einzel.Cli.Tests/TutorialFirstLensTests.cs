@@ -66,6 +66,7 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
         new(new(@"^ok platform\b"), "doctor's account of this machine"),
         new(new(@"^in flight\b"), "how many evaluations run at once is how many cores there are", InFlight),
         new(new(@"^total\b"), "a time rounded to a second, and a peak that is the memory of however many run at once", Total),
+        new(new(@"^process\b"), "how far the program itself may grow, which its collector's settings decide and a test's do not share", Process),
         new(new(@"^basis:"), "the estimate's account of its own pilot, which takes one of two wordings by how long the pilot ran", Basis),
         new(new(@"^engine\b"), "the commit, and a hash of the model text",
             (quoted, _, lines) => VersionThenCommit(quoted, lines, @"^engine ", @", model sha256:[0-9a-f]+")),
@@ -226,6 +227,28 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
         return Math.Abs(peak - product) <= 0.01 * product
             ? null
             : $"and the page's own 'in flight' line makes the peak {product.ToString("0.0", CultureInfo.InvariantCulture)} MiB";
+    }
+
+    /// <summary>
+    /// "process up to P MiB while there is memory to spare": what the program's own settings make of
+    /// the peak on the page's line above, since this test's process has the collector's ordinary ones.
+    /// </summary>
+    private static string? Process(string quoted, Command command, IReadOnlyList<string> lines)
+    {
+        var written = ProcessLine().Match(Normalize(quoted));
+        var total = command.Quoted.Select(q => TotalLine().Match(Normalize(q))).FirstOrDefault(m => m.Success);
+
+        if (!written.Success || total is null || !lines.Any(l => ProcessLine().IsMatch(l)))
+        {
+            return "and one of the two is not of the form 'process up to P MiB while there is memory to spare', under a total";
+        }
+
+        var peak = double.Parse(total.Groups[1].Value, CultureInfo.InvariantCulture);
+        var grown = EstimateOutcome.ProcessMemory(peak, new Dictionary<string, object> { ["GCConserveMem"] = 5L });
+
+        return Math.Abs(double.Parse(written.Groups[1].Value, CultureInfo.InvariantCulture) - grown) <= 0.1 + (0.01 * grown)
+            ? null
+            : $"and the page's own peak makes it {grown.ToString("0.0", CultureInfo.InvariantCulture)} MiB";
     }
 
     /// <summary>
@@ -531,6 +554,18 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
         var command = new Command([], ["in flight 9 at once, 8.6 MiB each", total]);
 
         Assert.Equal(holds, Total(total, command, ["in flight 4 at once, 8.6 MiB each", "total 2 s, peak 34.4 MiB"]) is null);
+    }
+
+    /// <summary>What the program may grow to follows from the peak the page quotes above it.</summary>
+    [Theory]
+    [InlineData("process up to 93.0 MiB while there is memory to spare", true)]
+    [InlineData("process up to 106.4 MiB while there is memory to spare", false)]
+    public void WhatTheProcessMayGrowToFollowsFromThePagesPeak(string line, bool holds)
+    {
+        var command = new Command([], ["total 0 s, peak 9.0 MiB", line]);
+
+        Assert.Equal(holds, Process(line, command, ["process up to 106.4 MiB while there is memory to spare"]) is null);
+        Assert.NotNull(Process(line, command, ["total 0 s, peak 9.0 MiB"]));
     }
 
     /// <summary>
@@ -1028,6 +1063,9 @@ public sealed partial class TutorialFirstLensTests(ITestOutputHelper output)
 
     [GeneratedRegex(@"^total \d+(?:\.\d+)? (?:s|min|h|days), peak (\d+(?:\.\d+)?) MiB$")]
     private static partial Regex TotalLine();
+
+    [GeneratedRegex(@"^process up to (\d+(?:\.\d+)?) MiB while there is memory to spare$")]
+    private static partial Regex ProcessLine();
 
     /// <summary>
     /// What marks a sentence of the estimate's account as this machine's: that it was measured
