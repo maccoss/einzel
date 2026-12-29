@@ -376,7 +376,12 @@ public static partial class FiguresOfMerit
 
         void Earn(Core.Results.ValidityWarning warning)
         {
-            earned.Add(warning);
+            // What gas the ion was in is the run's to say, once, and not each figure's of it.
+            if (!warning.Code.StartsWith("regime.", StringComparison.Ordinal))
+            {
+                earned.Add(warning);
+            }
+
             report?.Invoke(warning);
         }
 
@@ -3074,6 +3079,9 @@ public static partial class FiguresOfMerit
 
             Forward(fieldWarnings, report);
             field = built;
+
+            // A study ranks by the figure alone, and one flown where ions have no trajectories said nothing of it.
+            Forward(DeclaredFlight.RegimeWarnings(model, DeclaredFlight.GasFor(model), () => built), report);
         }
 
         var species = IonSpecies.FromModel(model);

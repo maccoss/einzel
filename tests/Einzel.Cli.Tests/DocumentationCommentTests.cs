@@ -28,7 +28,6 @@ public sealed class DocumentationCommentTests(ITestOutputHelper output)
         "src/Einzel.Commands/RunCommand.cs|private static IReadOnlyList<ValidityWarning> GridResolutionWarnings(",
         "src/Einzel.Commands/RunCommand.cs|private static List<ValidityWarning> ProvenanceWarnings(CompiledModel model)",
         "src/Einzel.Commands/RunCommand.cs|public static bool Eluted(double collected, double launched)",
-        "src/Einzel.Commands/RunCommand.cs|internal static double SmallestAperture(CompiledModel model)",
         "src/Einzel.Commands/SequencedRun.cs|private static IEnumerable<Vec3> Probes(DensityField density, Grid2D grid)",
         "src/Einzel.Commands/TestCommand.cs|public bool AllPassed => Tests.Count > 0 && Tests.All(t => t.Passed);",
         "src/Einzel.Core/Model/ModelValidator.Transport.cs|private static CompiledDensityStep DensityStep(",

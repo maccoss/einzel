@@ -200,7 +200,7 @@ you:
   solver-behavior version, seeds and machine. `einzel verify` tells you which
   stored results no longer match their model.
 - **Regime checks.** With a gas declared, every run reports the Knudsen number,
-  mean free path and collisions per flight, and gives a non-suppressible warning
+  the ion's and the gas's mean free paths and collisions per flight, and gives a non-suppressible warning
   (and exit code 2) when trajectory integration is used outside its validity.
 
 Exit codes distinguish validation failures, regime violations, cost-gate refusals,

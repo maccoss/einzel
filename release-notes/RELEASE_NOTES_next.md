@@ -308,10 +308,16 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - **Change...** beside a setting worked out from others goes to the setting while a search is typed.
 - A resolving power in Results says when it is of few ions, or of the ones that arrived and not of all that were launched, as a run does.
 - A study or a project test of a density no longer gives a transit time, a width or a mobility resolving power where less than a millionth of the ions are there to have one.
-- **An ion that flew out of a trap through a slot with no detector behind it is no longer counted as confined.** It is listed as "left the instrument". Runs, scans and tests of `confined` and `meanKineticEnergy` on such models give different numbers, and `einzel verify` marks earlier runs.
+- **An ion that flew out of a trap through a slot with no detector behind it is no longer counted as confined.** It is listed as "left the instrument". Runs, scans and tests of `confined` and `meanKineticEnergy` on such models give different numbers, and `einzel verify` marks earlier runs. The phases of a sequence that alternates with a density count them too, and ions beyond the density's grid when they become one.
 - The picture stays on the instrument when ions fly out of it. It had zoomed out to hold flights meters long.
 - The Sequence tab says what a phase changes on every supply an electrode is on, and of fields with no electrodes. Of a phase that only turned on a second generator it had said that nothing changes.
 - The Sequence tab's lists and buttons tell a screen reader which phase they belong to.
+- **Traps in thin gas are no longer warned that the gas flows as a fluid.** The check compared the ion's free path with the instrument's size, where it is the gas's own that decides. Results, `einzel regime` and the Gas check tab now give both; `--json` has
+  `gasMeanFreePathMm`, and `knudsen` and `apertureMm` have new values.
+- The collisions a run reports per flight and per RF cycle count the gas's motion. For a slow or trapped ion they had been up to a thousand times too few. The flights themselves have not changed.
+- How far an ion goes between collisions is given for the speed it has. For one that has cooled it had been up to ten times too far. In a gas that flows, it and the collisions are of the ion's speed through the gas.
+- Scans, searches, tolerance checks and project tests of ions in a gas say when the gas is outside what flying ions can describe, as a run does.
+- An ion standing in a gas jet several times faster than sound is hit as often as it should be. Results in such a jet change.
 
 ## Performance
 

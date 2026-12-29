@@ -209,7 +209,7 @@ public static class MeshCommand
                     // What a run says of the ion and of its packet as a whole, and on no one figure (GRD-2): the same on either mesh.
                     var arrives = found.GetValueOrDefault((ion, "flightTime")) is { } time ? Core.Units.Quantity.From(time.Value, time.Unit).SiValue : (double?)null;
 
-                    earned.AddRange(DeclaredFlight.RegimeWarnings(one, DeclaredFlight.GasFor(one), arrives));
+                    earned.AddRange(DeclaredFlight.RegimeWarnings(one, DeclaredFlight.GasFor(one), () => field, arrives));
 
                     if (arrives is not null && one.Gas.IsPresent)
                     {

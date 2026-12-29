@@ -254,8 +254,8 @@ public sealed class CollisionSampler
     private double Bound(double speedSi)
     {
         // The rate rises with the relative speed even where the cross section falls with it, the
-        // power being below one, so the fastest meeting bounds every slower one.
-        var fastest = speedSi + (ThermalHeadroom * _gas.ThermalSpeedSi);
+        // power being below one, so the fastest meeting bounds every slower one. Head on into a jet it is the jet's speed faster.
+        var fastest = speedSi + (ThermalHeadroom * _gas.ThermalSpeedSi) + (_gas.IsFlowing ? _gas.FastestBulkSpeedSi : 0.0);
 
         return _gas.HighestNumberDensitySi * _gas.CrossSectionAtSi(_ionMass, fastest) * fastest;
     }

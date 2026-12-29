@@ -295,13 +295,16 @@ public sealed record RegimeJson
     /// <summary>Which collision description was used.</summary>
     public required string CollisionModel { get; init; }
 
-    /// <summary>Ion mean free path, in millimeters.</summary>
+    /// <summary>How far the ion goes between collisions, in millimeters.</summary>
     public required double MeanFreePathMm { get; init; }
 
-    /// <summary>The length the Knudsen number was taken against, in millimeters.</summary>
+    /// <summary>How far a molecule of the gas goes before it meets another, in millimeters.</summary>
+    public required double GasMeanFreePathMm { get; init; }
+
+    /// <summary>How wide the space the gas is in is, in millimeters.</summary>
     public required double ApertureMm { get; init; }
 
-    /// <summary>Mean free path over that length. Below 1 the gas is a continuum.</summary>
+    /// <summary>The gas's own free path over that width. Below 1 it flows as a fluid.</summary>
     public required double Knudsen { get; init; }
 
     /// <summary>Expected collisions over the flight.</summary>
@@ -2119,7 +2122,7 @@ public static class RunCommand
         var gas = resolved;
 
         var regime = Transport.Collisions.RegimeDiagnostics.Measure(
-            gas, IonSpecies.FromModel(model), 1.0, result.ElapsedSeconds, SmallestAperture(model));
+            gas, IonSpecies.FromModel(model), 0.0, result.ElapsedSeconds, GasSpace(model, field));
 
         var artifacts = new List<string> { Path.GetRelativePath(project.Root, manifestPath) };
 
@@ -2218,6 +2221,7 @@ public static class RunCommand
                     PressureMbar = regime.PressureMbar,
                     CollisionModel = model.Gas.Model,
                     MeanFreePathMm = regime.MeanFreePathM * 1e3,
+                    GasMeanFreePathMm = regime.GasMeanFreePathM * 1e3,
                     ApertureMm = regime.ApertureM * 1e3,
                     Knudsen = regime.Knudsen,
                     CollisionsPerFlight = regime.CollisionsPerFlight,
@@ -2399,7 +2403,7 @@ public static class RunCommand
         var gas = resolved;
 
         var regime = Transport.Collisions.RegimeDiagnostics.Measure(
-            gas, IonSpecies.FromModel(model), 1.0, result.ElapsedSeconds, SmallestAperture(model));
+            gas, IonSpecies.FromModel(model), 0.0, result.ElapsedSeconds, GasSpace(model, field));
 
         var run = new RunOutcome
         {
@@ -2440,6 +2444,7 @@ public static class RunCommand
                     PressureMbar = regime.PressureMbar,
                     CollisionModel = model.Gas.Model,
                     MeanFreePathMm = regime.MeanFreePathM * 1e3,
+                    GasMeanFreePathMm = regime.GasMeanFreePathM * 1e3,
                     ApertureMm = regime.ApertureM * 1e3,
                     Knudsen = regime.Knudsen,
                     CollisionsPerFlight = regime.CollisionsPerFlight,
@@ -2539,49 +2544,68 @@ public static class RunCommand
     }
 
     /// <summary>
-    /// The shortest side of the smallest box a field is solved in, in meters: what the Knudsen number is taken against.
+    /// How wide the space the gas is in is, in meters: what its free path is compared with.
     /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="field">Its assembled field, which knows where the metal is.</param>
+    /// <returns>The width, in meters.</returns>
     /// <remarks>
     /// <para>
-    /// A gas is a continuum on the scale of an aperture long before it is one on the scale of a
-    /// flight tube, so the length wanted is that of the tightest opening the ions pass. This is
-    /// not that: nothing here looks at the metal. Metal lies inside its box, so this length is the
-    /// longer of the two, the number comes out too small and never too large, and
-    /// <c>regime.knudsen-continuum</c> is given too readily.
+    /// Twice the distance to the nearest metal, at the widest place on the straight way from where the ions start to the detector:
+    /// the space between the rods of a trap, the bore of a tube. The widest, because a gas is a fluid there first; by a slot's
+    /// width a gas that flows would be called one that does not.
     /// </para>
     /// <para>
-    /// The way from the source to the detector where no field is solved. Internal because the regime inspector
-    /// takes the same length: two of them would let a run and an inspection of it disagree.
+    /// Never more than the shortest side of the box the field is solved in, taken whole where a half of it is solved, the widest of them where there are several, which is
+    /// the answer where the way is clear of metal, and the way itself where no field is solved. Internal because the regime inspector
+    /// takes the same width: two of them would let a run and an inspection of it disagree.
     /// </para>
     /// </remarks>
-    internal static double SmallestAperture(CompiledModel model)
+    internal static double GasSpace(CompiledModel model, IElectrostaticField field)
     {
-        var smallest = double.PositiveInfinity;
+        var box = 0.0;
 
         foreach (var element in model.Fields)
         {
             if (element.Solve is { } flat)
             {
-                smallest = Math.Min(smallest, Math.Min(flat.MaxX - flat.MinX, flat.MaxY - flat.MinY));
+                // A round box is a radius high and twice that wide.
+                var height = flat.Symmetry == SolveSymmetry.Cylindrical ? 2.0 * Math.Max(Math.Abs(flat.MinY), Math.Abs(flat.MaxY)) : flat.MaxY - flat.MinY;
+
+                box = Math.Max(box, Math.Min(Long(flat.MinX, flat.MaxX, flat.ReflectAboutX), height));
             }
 
             if (element.Solve3D is { } volume)
             {
-                smallest = Math.Min(
-                    smallest,
-                    Math.Min(
-                        volume.MaxX - volume.MinX,
-                        Math.Min(volume.MaxY - volume.MinY, volume.MaxZ - volume.MinZ)));
+                box = Math.Max(box, Math.Min(Long(volume.MinX, volume.MaxX, volume.ReflectAboutX), Math.Min(volume.MaxY - volume.MinY, volume.MaxZ - volume.MinZ)));
             }
         }
 
-        if (double.IsPositiveInfinity(smallest))
+        var way = model.DetectorPoint - model.SourcePosition;
+        var most = box > 0.0 ? box : way.Length;
+
+        if (field is IConductorBounded metal)
         {
-            smallest = (model.DetectorPoint - model.SourcePosition).Length;
+            var widest = 0.0;
+
+            for (var i = 0; i <= PlacesLookedAt; i++)
+            {
+                var at = model.SourcePosition + (i / (double)PlacesLookedAt * way);
+
+                widest = Math.Max(widest, 2.0 * metal.SignedDistanceToConductor(in at));
+            }
+
+            most = widest > 0.0 ? Math.Min(most, widest) : most;
         }
 
-        return smallest > 0.0 ? smallest : 1.0;
+        return most > 0.0 ? most : 1.0;
+
+        // With its reflection, where half of it is solved.
+        static double Long(double min, double max, double? mirror) =>
+            mirror is { } at ? Math.Max(max, (2.0 * at) - min) - Math.Min(min, (2.0 * at) - max) : max - min;
     }
+
+    private const int PlacesLookedAt = 32;
 
     /// <summary>The highest frequency of any generator that feeds an electrode, or zero when the model is not driven.</summary>
     /// <remarks>
@@ -3080,9 +3104,9 @@ public static class RunCommand
         var regime = Transport.Collisions.RegimeDiagnostics.Measure(
             gas,
             species,
-            Math.Max(launch.Velocity.Length, 1.0),
+            gas.SpeedThroughSi(launch.Position, launch.Velocity),
             finest.FlightTimeSeconds,
-            SmallestAperture(model),
+            GasSpace(model, field),
             DriveFrequency(model));
 
         var regimeWarnings = Transport.Collisions.RegimeDiagnostics.ForTrajectoryMode(gas, regime);
@@ -3181,6 +3205,7 @@ public static class RunCommand
                     PressureMbar = regime.PressureMbar,
                     CollisionModel = model.Gas.Model,
                     MeanFreePathMm = regime.MeanFreePathM * 1e3,
+                    GasMeanFreePathMm = regime.GasMeanFreePathM * 1e3,
                     ApertureMm = regime.ApertureM * 1e3,
                     Knudsen = regime.Knudsen,
                     CollisionsPerFlight = regime.CollisionsPerFlight,

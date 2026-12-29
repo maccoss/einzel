@@ -687,7 +687,7 @@ public static class ViewportCommand
         // it flew the gas, a picture claiming to be the run's flight dropped both.
         for (var part = 0; part < parts.Count; part++)
         {
-            foreach (var warning in DeclaredFlight.RegimeWarnings(parts[part], gas))
+            foreach (var warning in DeclaredFlight.RegimeWarnings(parts[part], gas, () => field))
             {
                 Said(part, warning);
             }

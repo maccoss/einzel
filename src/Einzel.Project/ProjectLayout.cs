@@ -281,8 +281,13 @@ public static class EngineBuild
     /// 18: an ion still flying when the time ran out, outside everything the model describes and with nothing ahead of it, has left the
     /// instrument. It was counted as confined, and in the mean energy of what is held.
     /// </para>
+    /// <para>
+    /// 19: the Knudsen number a run in gas stores is of the gas's own free path over the space it is in, and the collisions are
+    /// counted at the speed between the ion and the gas. No flight moves but in a gas that flows, whose collisions are drawn under
+    /// a bound that has the flow in it: the same rate, by other draws.
+    /// </para>
     /// </remarks>
-    public const int SolverBehaviorVersion = 18;
+    public const int SolverBehaviorVersion = 19;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

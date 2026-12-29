@@ -625,3 +625,26 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   Its review: a polarizability given in the same command as the gas's name was written over by the name, when the name came second. A name goes first now, whatever the order, and the command says what came with it and what was left that is another gas's: a cross section and a mobility. A gas chosen to be drawn to its ions was given nitrogen's
   polarizability whatever it was, eight times helium's.
+
+- **Whether a gas flows is asked of the gas and not of the ion.** The Knudsen number was the ion's mean free path over the shortest side of the box the field is solved in, and every shipped trap at 0.004 mbar of helium carried a warning that its gas was a
+  continuum. An ion is a far larger target than a helium atom: it goes 7 mm there where helium goes 49, between rods 7.5 apart. The gas's own path is taken from its measured viscosity (Berg and Moldover 2012, eleven gases), over the widest space between
+  metal on the way from the source to the detector.
+
+  | | Was | Is |
+  | --- | --- | --- |
+  | `linear-ion-trap`, 0.004 mbar of helium | 0.24 | 6.6 |
+  | `lcq-ion-trap`, 0.002 mbar | 0.62 | 6.0 |
+  | A funnel at 2 mbar | 0.014 over 1.5 mm | 0.0028 over 11.8 |
+
+  **The question put to the user had been about the length**, slot or bore or box, and a branch that measured every opening along the path is dropped. With the right free path none of the three lengths warns for a trap, and all of them do for a funnel.
+
+  **An ion at rest was never hit.** Printing the two paths side by side showed the ion's as infinite where it stood still. The rate was the cross section times the ion's own speed, and a cooled ion is slower than the helium: `linear-ion-trap-held` reported 0.03 collisions in a flight that
+  has 36. It is taken at the speed between the two now, within 2 percent of the average over the gas. The flights were always right, since the sampler draws its own neutrals; it was what a run says of them, and whether `regime.collisions-outrun-rf` is raised.
+
+- **The review of the gas check found it missing from every study, and half wrong about round boxes.** A scan, a search and a project's test of ions flown at 1 mbar gave their figure and said nothing of the gas, which a run of the same model calls outside its validity. They say it now, once, and where the flight's own length
+  is not known the collisions are counted over "the longest flight allowed". A round box was taken for as wide as its radius, and a mirrored one for as long as the half that is solved, which made the Knudsen number up to twice too large.
+
+  **"How far the ion goes between collisions" was not that.** It was 1/(n sigma), which only an ion faster than the gas goes. One that has cooled in helium goes a tenth of it, 0.6 mm and not 7 in `linear-ion-trap`. It is the ion's speed over the rate of its collisions now, so the two numbers agree, and counted over 60 ions left to
+  the gas they do. In a gas that flows, both are of the speed between the ion and the gas: one carried by a jet had been given the collisions of an ion shot through it.
+
+  **An ion standing in a very fast jet lost collisions.** The rate they are drawn under allowed for the gas's warmth and not its flow. It was flagged when it happened (`collisions.rate-underestimated`), and does not now.

@@ -90,8 +90,10 @@ diffusive mode does not move. Left out, it is zero and every run is what it was 
 | drift against Mason-Schamp with the declared cross section | 1.026 ± 0.020 |
 | mean free path a run reports, m/z 524.3 at rest to 12 km/s, against the average over the gas | within 2 percent |
 
-The mean free path, the Knudsen number and the collisions per cycle are taken at the speed an ion typically meets an atom at, the root of its own speed
-squared plus the gas's mean square. At rest that is the gas's motion alone.
+The ion's mean free path and its collisions per flight and per cycle are taken at the speed an ion typically meets an atom at, the root of its own speed
+squared plus the gas's. At rest that is the gas's motion alone. In a gas that flows the ion's own speed is its speed through the gas, so one carried by a jet is at rest. The path is that speed, never less than the gas's warmth gives the
+ion, over the rate: 1/(n sigma) for a fast ion, and a tenth of it for one of 500 Da cooled in helium. The collisions of an ion with a declared cross section were counted at the ion's own speed until 2026-12-29, which has an ion at rest never hit:
+`linear-ion-trap-held` said 0.03 for a flight in which there are 36. Counted against the average over the gas, they are within 2 percent.
 
 `CrossSectionSpeedTests`, `CrossSectionSpeedDocumentTests`. **Not modeled**: the energy that goes into the ion, so a run says
 nothing of fragmentation.
@@ -163,17 +165,40 @@ been checked at all.
 | --- | --- | --- |
 | `regime.trajectory-above-validity` | ValidityViolation | above 10⁻² mbar: no trajectories exist here |
 | `regime.overlap-band` | Qualified | 10⁻³ to 10⁻² mbar: both descriptions run, neither is obviously right |
-| `regime.knudsen-continuum` | Qualified | mean free path below the shortest side of the box the field is solved in |
+| `regime.knudsen-continuum` | Qualified | the gas's own mean free path below the width of the space it is in |
 | `regime.collisions-outrun-rf` | ValidityViolation | more than one collision per drive cycle |
 | `regime.model-below-validity` | Qualified | hard spheres above 10⁻⁵ mbar |
 | `regime.model-above-validity` | Qualified | Langevin capture below 10⁻⁵ mbar |
 
 None is suppressible; GRD-3 allows only advisories to be silenced and none of these
-is advice. The Knudsen number is taken against the **shortest side of the box the field
-is solved in**. That is not the tightest opening the ions pass, which is what matters: a gas
-is a continuum on the scale of an aperture long before it is one on the scale of a flight
-tube. The opening is inside the box and so never wider, which means that the number is
-too small, never too large, and that the warning is given too readily.
+is advice.
+
+### Which free path, over which length
+
+Two different things collide, and they answer two different questions.
+
+| | What it is | What it decides |
+| --- | --- | --- |
+| **The ion's free path** | how far the ion goes before it hits a gas molecule | whether the gas cools the ion, scatters it, or stops it following the RF |
+| **The gas's own free path** | how far a gas molecule goes before it hits another | whether the gas flows as a fluid, so that its flow has to be known |
+
+The Knudsen number is the second. The ion is by far the larger target: in the 0.004 mbar of helium in `linear-ion-trap` an ion of 150 square angstroms goes 7 mm at most, and 0.6 once it has cooled, and a helium atom goes 49, across a space of
+7.5. The ion is cooled there and the helium crosses from wall to wall. Until 2026-12-29 the number was made of the ion's path, over the shortest side of the box the field is solved in, and every shipped trap at 0.002 to
+0.004 mbar said its gas was a continuum.
+
+The gas's path is from its measured viscosity, (viscosity / pressure) sqrt(pi k T / 2 m), so no molecular diameter is assumed. The viscosities of eleven gases, and how each goes with temperature, are Table 1 of
+[Berg and Moldover, 2012](https://doi.org/10.1063/1.4765368). They are found by the molecule's mass. A gas that is not among them, carbon dioxide for one, is given the shortest path of those that are, and the warning says so.
+
+| Gas at 25 C | Path times pressure | At 0.004 mbar |
+| --- | --- | --- |
+| hydrogen | 12.4 mm Pa | 31 mm |
+| helium | 19.6 mm Pa | 49 mm |
+| nitrogen | 6.62 mm Pa | 17 mm |
+| xenon | 3.96 mm Pa | 9.9 mm |
+
+The length is **the width of the space between the metal**: twice the distance to the nearest metal, at the widest place on the straight way from the source to the detector, and never more than the shortest side of the
+box the field is solved in, a round box being twice its radius across and a mirrored one twice as long as what is solved. It is the widest place and not the tightest because a gas is a fluid in a wide space at a pressure where it is not one in a slot: by the quarter millimeter of a trap's slot, a gas that flows
+between its rods would be passed. What an ion meets on its way through the slot is a matter of its own free path. The straight way is a simplification, and can miss a wider space off to the side of it.
 
 **A regime violation gets its own exit code.** `run` returns 2 (`RegimeViolation`)
 rather than 4 (`ConvergenceFailure`) when one is present, because it explains the
@@ -283,8 +308,8 @@ flow, and a stationary gas has no such push.
 
 Neither is a bug. Both are the reason this device wants the diffusive mode rather
 than a longer ceiling. At the 2 mbar a funnel actually runs at, the regime check
-reports a mean free path of **21.4 µm**, a Knudsen number of **0.0143**, and **29
-collisions per RF cycle** — an ion that never completes an oscillation, so the
+reports that an ion goes **4 to 22 µm** between collisions, a Knudsen number of **0.0028** over 11.8 mm, twice the way from
+where the ions start to the nearest ring, and **29 collisions per RF cycle** — an ion that never completes an oscillation, so the
 pseudopotential the whole device is designed around does not exist for it.
 
 ## Statistical diffusion, the second mode
