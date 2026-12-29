@@ -229,6 +229,7 @@ public sealed partial class MainWindow
     private void ShowAdding(bool show)
     {
         this.FindControl<Border>("AddCard")!.IsVisible = show && _editor is not null;
+        PutCards();
 
         if (!show || _editor is null)
         {
@@ -368,7 +369,45 @@ public sealed partial class MainWindow
                 ElectrodeDrag.Outline(scene, _electrodes.Hidden, selected, target, _step, matrix, width, height),
                 ElectrodeHandles.Of(scene, _electrodes.Hidden, selected, target, _step, matrix, width, height))
             : null;
+
+        PutCards();
     }
+
+    /// <summary>Stands the cards on the side of the picture where they do not cover what they are about.</summary>
+    private void PutCards()
+    {
+        var (width, height) = (_host.Bounds.Width, _host.Bounds.Height);
+
+        // Mid drag the thing is where the hand has it, and the card stays.
+        if (Dragged || _view is not { } view || _drawn is not { } scene || view.CurrentMatrix(width / Math.Max(1.0, height)) is not { } matrix)
+        {
+            return;
+        }
+
+        var cards = this.FindControl<StackPanel>("Cards")!;
+        var (about, outline) = _places?.Selected is { } mark
+            ? ((object?)(mark.Kind, mark.Name), ViewportMarks.Outline(scene, mark, null, view.OnFlights(matrix), width, height))
+            : _electrodes.Selected is { } selected && _editor?.Target is { } target
+            ? ((selected.Name, selected.Element, Moving), ElectrodeDrag.Outline(scene, _electrodes.Hidden, selected, target, null, matrix, width, height))
+            : (null, []);
+
+        // Now, and not at the next layout: it would be seen on one side and then on the other. All of it, since measuring the
+        // cards alone gives the size they had before a row was shown: what is above a changed control is told of it by a layout.
+        cards.UpdateLayout();
+
+        var side = _side.For(about, outline, cards.DesiredSize.Width, cards.DesiredSize.Height, width, this.FindControl<Border>("AddCard")!.IsVisible)
+            ? HorizontalAlignment.Right
+            : HorizontalAlignment.Left;
+
+        cards.HorizontalAlignment = side;
+
+        foreach (var card in cards.Children)
+        {
+            card.HorizontalAlignment = side;
+        }
+    }
+
+    private readonly CardSide _side = new();
 
     private void DragElectrode(Avalonia.Point at)
     {

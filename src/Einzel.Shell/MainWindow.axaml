@@ -807,7 +807,7 @@
           </StackPanel>
         </Border>
 
-        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Spacing="6">
+        <StackPanel x:Name="Cards" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Spacing="6">
           <!-- A distance being measured: above the other cards, since it is what the clicks are for while it is out. -->
           <Border x:Name="MeasureCard" IsVisible="False"
                   HorizontalAlignment="Left" MaxWidth="360"
