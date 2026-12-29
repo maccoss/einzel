@@ -49,11 +49,29 @@ public sealed partial class MainWindow
             };
         }
 
+        // A warning is listed on several tabs.
+        AddHandler(Button.ClickEvent, OnGoes, RoutingStrategies.Bubble);
+
         _parameters.AddHandler(Button.ClickEvent, (_, e) =>
         {
-            if (e.Source is Button { DataContext: ParameterRow { Removable: true } row })
+            switch ((e.Source as Button)?.DataContext)
             {
-                Settle(tree => tree.Remove(row));
+                case ParameterRow { Elsewhere: true } row when _tree?.WorkedOutFrom(row) is { } from:
+                    // Listed where the search is cleared, which choosing the group that is chosen already does not do.
+                    this.FindControl<TextBox>("ParameterSearch")!.Text = string.Empty;
+                    this.FindControl<ListBox>("SettingGroups")!.SelectedItem = ParameterRow.Instrument;
+
+                    if (!from.Editable)
+                    {
+                        this.FindControl<CheckBox>("ShowCalculated")!.IsChecked = true;
+                    }
+
+                    GoTo(from.Name);
+                    break;
+
+                case ParameterRow { Removable: true } row:
+                    Settle(tree => tree.Remove(row));
+                    break;
             }
         }, RoutingStrategies.Bubble);
     }

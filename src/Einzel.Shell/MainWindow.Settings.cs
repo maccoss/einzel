@@ -164,9 +164,28 @@ public sealed partial class MainWindow
 
     /// <summary>Puts the cursor in a setting's box, once an edit has made the rows again.</summary>
     private void GoTo(string name) => Dispatcher.UIThread.Post(
-        () => _parameters.GetVisualDescendants().OfType<TextBox>()
-            .FirstOrDefault(box => box.DataContext is ParameterRow row && row.Name == name && row.Editable)?.Focus(),
+        () => _parameters.GetVisualDescendants().OfType<Control>()
+            .FirstOrDefault(box => box is TextBox or ComboBox && box.DataContext is ParameterRow row && row.Name == name && box.IsEffectivelyVisible)?.Focus(),
         DispatcherPriority.Background);
+
+    /// <summary>Goes to the setting a warning says to change, from its button.</summary>
+    private void OnGoes(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (e.Source is not Button { DataContext: string label } button || !button.Classes.Contains("goes"))
+        {
+            return;
+        }
+
+        if (_tree?.Called(label) is not { } row)
+        {
+            _status.Text = $"This model has no \"{label}\" to set.";
+            return;
+        }
+
+        this.FindControl<TextBox>("ParameterSearch")!.Text = string.Empty;
+        this.FindControl<ListBox>("SettingGroups")!.SelectedItem = row.Group;
+        GoTo(row.Name);
+    }
 
     private void OnValueTyped(object? sender, TextChangedEventArgs e)
     {

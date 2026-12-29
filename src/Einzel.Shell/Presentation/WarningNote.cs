@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.RegularExpressions;
 
 using Einzel.Commands;
 using Einzel.Core.Results;
@@ -11,7 +12,7 @@ namespace Einzel.Shell.Presentation;
 /// used and what to change, and not the code to look that up by. The message has the numbers and
 /// the code is what the documentation is indexed by, so both are one press away.
 /// </remarks>
-public sealed class WarningNote : INotifyPropertyChanged
+public sealed partial class WarningNote : INotifyPropertyChanged
 {
     private bool _open;
 
@@ -26,8 +27,12 @@ public sealed class WarningNote : INotifyPropertyChanged
         Severity = warning.Severity;
         Says = words.Says;
         Do = Words.Advice(words.Do ?? string.Empty);
+        Settings = [.. Quoted().Matches(words.Do ?? string.Empty).Select(m => m.Groups[1].Value)];
         Detail = $"{warning.Message} ({warning.Code})";
     }
+
+    [GeneratedRegex("\"([^\"]+)\"")]
+    private static partial Regex Quoted();
 
     /// <inheritdoc />
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -40,6 +45,9 @@ public sealed class WarningNote : INotifyPropertyChanged
 
     /// <summary>What to do about it, or nothing.</summary>
     public string Do { get; }
+
+    /// <summary>The settings it says to change, as the list of settings calls them, each with a button that goes to it.</summary>
+    public IReadOnlyList<string> Settings { get; }
 
     /// <summary>The engine's own words, with the numbers, and the code.</summary>
     public string Detail { get; private init; }

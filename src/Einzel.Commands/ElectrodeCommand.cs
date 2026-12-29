@@ -111,8 +111,8 @@ public sealed record NewElectrode(string Shape, IReadOnlyList<double> AtMm)
     /// <summary>The axis a cylinder runs along: <c>x</c>, <c>y</c> or <c>z</c>.</summary>
     public string? Axis { get; init; }
 
-    /// <summary>What it holds, in volts.</summary>
-    public double Volts { get; init; }
+    /// <summary>What it holds: a number of volts, or a formula over the model's settings.</summary>
+    public ElectrodeVolts Volts { get; init; }
 
     /// <summary>The STL or STEP file a part is read from.</summary>
     public string? File { get; init; }
@@ -796,7 +796,6 @@ public static partial class ElectrodeCommand
             Require(
                 wanted.AtMm.Count == dimensions && wanted.AtMm.All(double.IsFinite), FlagPath.Of("at-mm"),
                 $"the middle is {dimensions} numbers here", dimensions == 3 ? "give x,y,z in millimeters" : "give x,y in millimeters");
-            Require(double.IsFinite(wanted.Volts), FlagPath.Of("volts"), "a potential is a finite number", "give it in volts");
 
             var name = wanted.Name ?? FreshName(solve, wanted.Shape);
             var stem = Stem(name);
@@ -880,7 +879,7 @@ public static partial class ElectrodeCommand
             }
 
             var potential = Unused(stem + "Potential");
-            Parameters[potential] = Setting(wanted.Volts, "V", $"The potential of '{name}'.");
+            Parameters[potential] = Held(wanted.Volts, $"The potential of '{name}'.");
             electrode["potential"] = Formula(potential);
 
             Append(solve, electrode);

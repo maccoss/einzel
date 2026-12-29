@@ -47,7 +47,11 @@ public sealed class FieldSettingsTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void AdviceNamesSettingsAsTheyAreListed()
     {
-        var settings = Settings(Example("drift-tube-diffusion")).Values.Concat(Settings(Example("single-stage-reflectron")).Values).ToList();
+        var density = Example("drift-tube-diffusion");
+        var settings = Settings(density).Values.Concat(Settings(Example("single-stage-reflectron")).Values).ToList();
+        var longSteps = ModelSettings.With(File.ReadAllText(density), "transport/densityStep/scheme", "implicit");
+
+        settings.AddRange(ModelSettings.Of(ModelJson.Parse(longSteps), null));
         var advised = 0;
 
         foreach (var code in WarningWords.Codes)
@@ -59,11 +63,11 @@ public sealed class FieldSettingsTests(ITestOutputHelper output) : IDisposable
             {
                 advised++;
                 var value = named.Groups[2].Value;
-                Assert.True(settings.Exists(s => s.Label == named.Groups[1].Value && s.Choices?.Contains(value) == true), $"{code}: {named.Value}");
+                Assert.True(settings.Exists(s => s.Label == named.Groups[1].Value && (value.Length > 0 ? s.Choices?.Contains(value) == true : s.Choices is null)), $"{code}: {named.Value}");
             }
         }
 
-        Assert.True(advised >= 8, $"{advised}");
+        Assert.True(advised >= 30, $"{advised}");
     }
 
     /// <summary>

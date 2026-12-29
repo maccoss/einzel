@@ -191,6 +191,11 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - `einzel regime model.json` says between where and where along a flight the gas makes the way it is calculated doubtful. It is what the window's Gas check does.
 - What an electrode holds can be a formula: type `= rod RF` in its box in the window, or `einzel electrode set --rf-volts "= rodRF"`. One setting then drives as many electrodes as follow it.
 - Typing in the Scan tab's lists goes to the entry that starts with it, such as `m/z`.
+- A new electrode's potential can be a formula, in the window's form and with `einzel electrode add --volts "=9 * ringStepVolts"`, so an end plate can follow the rings before it from the start.
+- A setting that is worked out from others has a **Change...** button that goes to the one it is worked out from.
+- **Advice beside a result names the setting to change, and has a button that goes to its box.** "Launch more ions" is `Raise "ions flown"`, with **Go to ions flown**.
+- Scan says under the figure chosen what it is. The focusing coefficients are called "focusing |C1|", |C2| and |C3|, on graphs too: they are magnitudes, and never cross zero.
+- A number with no unit says what it is a number of, in the window and in `einzel outline`: an energy spread is "part of the energy: 0.01 is 1 %".
 
 ## Bug Fixes
 - `einzel boundary` reads its threshold in the figure's own unit, as it prints it: 20 for a flight time is 20 us. It had
@@ -286,6 +291,11 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - **Scan it...** offers a range round the value a setting has now.
 - The boxes for a hole follow an electrode that is moved while they are open, and what is typed for one of an electrode's voltages stays when the other is set.
 - A STEP file with a coordinate no part could have is refused. It was read without end.
+- A number typed over a formula is taken when the model does not work with it yet, and what is then wrong is said. Two settings that have to change together could be changed in one order and not in the other.
+- What is wrong with a form for a new electrode is said on the form, and not on the card of the one selected.
+- An uncertainty too small for the digits shown is given as "give or take 3.2E-07". It read "72.4524 to 72.4524".
+- A box left empty in the Scan tab is said to be empty.
+- **Change...** beside a setting worked out from others goes to the setting while a search is typed.
 
 ## Performance
 
@@ -314,3 +324,4 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - `einzel ext register` no longer writes over an extension of which only one file is there.
 - A model whose phase gives a value to a parameter worked out by a formula does not validate. The value was never used.
 - In `--json`, the severity of a warning or an error is its name (`"Qualified"`, `"Error"`) from every command, where some wrote a number, and whether a warning may be silenced is `suppressible`, where some wrote `isSuppressible`.
+- An energy spread (`energyFractionSpread`) of 1 or more does not validate. It is a fraction of the energy, and 5 for "5 eV" or "5 percent" had been flown as five times the energy.

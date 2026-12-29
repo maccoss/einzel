@@ -878,6 +878,46 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         Assert.All(tree.Parameters.Where(r => r.Scannable), r => Assert.True(scan.Vary(r.Name), r.Name));
     }
 
+    /// <summary>What the figure chosen is stands under its name, in whole sentences and in no word only the file or the specification has.</summary>
+    [Fact]
+    public void EveryFigureIsDescribedUnderItsName()
+    {
+        foreach (var figure in FiguresOfMerit.All)
+        {
+            var said = ScanViewModel.InShort(figure.Description);
+
+            Assert.True(said.Length is > 20 and < 420 && figure.Description.StartsWith(said, StringComparison.Ordinal) && said[^1] == '.', $"{figure.Name}: {said}");
+            Assert.DoesNotMatch("[a-z][A-Z][a-z]", said);
+            Assert.DoesNotContain("The same", said, StringComparison.Ordinal);
+            Assert.True(said.Length == figure.Description.Length || figure.Description[said.Length] == ' ', figure.Name);
+        }
+
+        Assert.Equal("It is a. Then b.", ScanViewModel.InShort("It is a. Then b."));
+        Assert.Equal("a in 1 + b + ..., where b is c. Zero is good.", ScanViewModel.InShort("a in 1 + b + ..., where b is c. Zero is good. X" + new string('x', 300) + "."));
+        Assert.Equal("a in 1 + b + .... Zero is 0.5 good.", ScanViewModel.InShort("a in 1 + b + .... Zero is 0.5 good."));
+
+        // One that is a magnitude says that it is.
+        Assert.All(FiguresOfMerit.All.Where(f => f.Name.StartsWith("focusingC", StringComparison.Ordinal)), f => Assert.StartsWith("Magnitude of", ScanViewModel.InShort(f.Description), StringComparison.Ordinal));
+    }
+
+    /// <summary>A box nobody has come to yet is said to be empty, and one with a word in it is told what is wrong with the word.</summary>
+    [Fact]
+    public void AnEmptyBoxIsSaidToBeEmpty()
+    {
+        var scan = new ScanViewModel(Open("--from-template", "einzel-lens"));
+        scan.Refresh();
+        scan.Kind = StudyKind.Edge;
+        scan.Threshold = " ";
+
+        Assert.Null(scan.EdgeRequest());
+        Assert.EndsWith(", and nothing is typed yet", scan.Status, StringComparison.Ordinal);
+
+        scan.Threshold = "high ";
+
+        Assert.Null(scan.EdgeRequest());
+        Assert.EndsWith(", written with a point, and 'high' is not one", scan.Status, StringComparison.Ordinal);
+    }
+
     /// <summary>The range offered for a setting goes round the value it has now, and one that was typed is left.</summary>
     [Fact]
     public void TheRangeOfferedFollowsTheValue()

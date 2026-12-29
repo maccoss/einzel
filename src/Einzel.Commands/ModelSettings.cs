@@ -46,6 +46,10 @@ public sealed record SettingOutline(
     /// <remarks>How many ions fly, how many charges one carries and a choice of words are not steps along a range.</remarks>
     public bool Variable { get; init; }
 
+    /// <summary>What a number with no unit is a number of, in a few words, or null for one whose unit or name says it.</summary>
+    /// <remarks>5 typed for an energy spread, by somebody who meant 5 eV or 5 percent, flew ions at nineteen times their energy.</remarks>
+    public string? Reads { get; init; }
+
     /// <summary>The most it may be, in its unit; null where nothing says.</summary>
     public double? Maximum { get; init; }
 }
@@ -124,6 +128,9 @@ public static partial class ModelSettings
         public double? Maximum { get; init; }
 
         public IReadOnlyList<string>? Choices { get; init; }
+
+        /// <summary>What a number with no unit is a number of.</summary>
+        public string? Reads { get; init; }
 
         /// <summary>The word a run takes where the model gives none.</summary>
         public string Word { get; init; } = None;
@@ -592,10 +599,10 @@ public static partial class ModelSettings
                 "The half-angle of the cone the ions' directions fill.") { Minimum = 0 };
             yield return new("/source/cloud/energyFractionSpread", Ions, "energy spread", Kind.Number, "1", 0,
                 "How widely the ions' energies are scattered, as a fraction of the energy: 0.01 is one percent (one standard deviation).")
-                { Minimum = 0, Optional = false };
+                { Minimum = 0, Optional = false, Reads = "part of the energy: 0.01 is 1 %" };
             yield return new("/source/energyFraction", Ions, "energy offset", Kind.Number, "1", 0,
                 "How far the ions' energy is from what the accelerating voltage gives, as a fraction of it: 0.03 is three percent more, and -0.03 three "
-                + "percent less.") { Optional = false };
+                + "percent less.") { Optional = false, Reads = "part of the energy: 0.03 is 3 % more" };
 
             // One ion is flown from the middle and at zero, and nothing of it is drawn.
             if (document.Source.Cloud is { Ions: > 1 })
@@ -623,7 +630,7 @@ public static partial class ModelSettings
             for (var i = 0; i < (recorded.Rotate?.Count ?? 0); i++)
             {
                 yield return new($"/source/recorded/rotate/{i}/halfTurns", Ions, $"ions turned about {recorded.Rotate![i].About}", Kind.Quantity, "1", null,
-                    "How far the recorded ions and the way they move are turned about the point that is put at their start, in half turns: 0.5 is 90 degrees.") { Optional = false };
+                    "How far the recorded ions and the way they move are turned about the point that is put at their start, in half turns: 0.5 is 90 degrees.") { Optional = false, Reads = "half turns: 0.5 is 90 degrees" };
             }
 
             yield return new("/source/recorded/population", Ions, "ions in the packet", Kind.Whole, "1", null,
@@ -763,7 +770,7 @@ public static partial class ModelSettings
             {
                 yield return new(DensityGain, Flight, "density step length", Kind.Number, "1", null,
                     "How many of the short steps one long one stands for. The error grows with it: about 0.1 percent at 64 and 0.4 at 256 on the shipped "
-                    + "ion funnel.") { Minimum = 1 };
+                    + "ion funnel.") { Minimum = 1, Reads = "times the short step" };
             }
         }
 
@@ -777,7 +784,7 @@ public static partial class ModelSettings
                 Choices = [None, .. modes.Contains("trajectory") && document.Source?.Recorded is null ? ["direct", "pic"] : Array.Empty<string>(), .. modes.Contains(Density) ? ["meanField"] : Array.Empty<string>()],
             };
         yield return new("/transport/relativeTolerance", Flight, "accuracy of the flight", Kind.Number, "1", null,
-            "The error allowed in each step of a flight, as a fraction. Smaller is more exact and slower.") { Minimum = 0, Optional = false };
+            "The error allowed in each step of a flight, as a fraction. Smaller is more exact and slower.") { Minimum = 0, Optional = false, Reads = "error allowed in a step: smaller is more exact" };
     }
 
     private static IEnumerable<Definition> RecordingPlane(string at, string called) =>
@@ -827,7 +834,7 @@ public static partial class ModelSettings
                 "How the mobility changes as the field is stronger: by this times the square of the field over the gas's density, in townsend. Less than zero for "
                 + "one that falls.") { Optional = false };
             yield return new(at + "/mobility/validToTownsend", Gas, "mobility holds up to" + of, Kind.Number, "1", 50,
-                "The strongest field over density, in townsend, the mobility was measured at. A run that goes past it says so.") { Minimum = 0, Optional = false };
+                "The strongest field over density, in townsend, the mobility was measured at. A run that goes past it says so.") { Minimum = 0, Optional = false, Reads = "in townsend" };
         }
     }
 
@@ -908,6 +915,7 @@ public static partial class ModelSettings
             Maximum = d.Maximum,
             Variable = d.Kind is Kind.Quantity or Kind.Component && formula is null && (value ?? d.Default) is not null
                 && (node is not null || Find(root, Block(d)) is not null),
+            Reads = d.Reads,
         };
     }
 

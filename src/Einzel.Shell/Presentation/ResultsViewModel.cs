@@ -43,11 +43,9 @@ public sealed class FigureRow : INotifyPropertyChanged
         ExpectedWithin = Usual;
 
         // From a value to itself is no range, whether nothing was compared or there is nothing to be unsure of: the basis says which.
-        Uncertainty = measured.Lower.Equals(measured.Upper)
-            ? string.Empty
-            : string.Create(
-                CultureInfo.InvariantCulture,
-                $"{Number(measured.Lower)} to {Number(measured.Upper)}, at {measured.ConfidenceLevel:P0}");
+        Uncertainty = IntervalWords.Of(measured.Value, measured.Lower, measured.Upper, Number) is { } interval
+            ? string.Create(CultureInfo.InvariantCulture, $"{interval}, at {measured.ConfidenceLevel:P0}")
+            : string.Empty;
 
         Evidence = measured.Basis;
 

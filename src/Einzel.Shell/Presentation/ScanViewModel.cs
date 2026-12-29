@@ -54,7 +54,7 @@ public sealed record FoundBest(string Parameter, double Value, string Text);
 /// says both.
 /// </para>
 /// </remarks>
-public sealed class ScanViewModel
+public sealed partial class ScanViewModel
 {
     private readonly ShellSession _session;
 
@@ -132,6 +132,36 @@ public sealed class ScanViewModel
     }
 
     private FigureOfMeritInfo? _figure;
+
+    /// <summary>What the figure chosen is: as many whole sentences of its description as are read at a glance, and one at least.</summary>
+    public string FigureAbout => _figure is { } figure ? InShort(figure.Description) : string.Empty;
+
+    /// <summary>The start of a figure's description, in whole sentences.</summary>
+    /// <param name="description">The description.</param>
+    /// <returns>As many sentences as are read at a glance, and one at least.</returns>
+    public static string InShort(string description)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+
+        const int glance = 260;
+        var end = 0;
+
+        foreach (var stop in SentenceEnd().Matches(description).Select(m => m.Index + 1))
+        {
+            if (end > 0 && stop > glance)
+            {
+                break;
+            }
+
+            end = stop;
+        }
+
+        return end > 0 ? description[..end] : description;
+    }
+
+    // A full stop before a capital or at the end, and not one of an ellipsis's.
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<!\.\.)\.(?=\s\p{Lu}|$)|(?<=\.\.\.)\.(?=\s\p{Lu}|$)")]
+    private static partial System.Text.RegularExpressions.Regex SentenceEnd();
 
     /// <summary>The goals as they are offered, in the order of <see cref="SearchGoal"/>.</summary>
     public static IReadOnlyList<string> Goals { get; } = ["the largest", "the smallest", "the nearest to"];
@@ -425,7 +455,7 @@ public sealed class ScanViewModel
 
             if (target is null)
             {
-                Say($"what {Words.Of(Figure!.Name)} should come near to is {NumberOf(Figure.Unit)}, written with a point, and '{Target}' is not one");
+                Say($"what {Words.Of(Figure!.Name)} should come near to is {NumberOf(Figure.Unit)}, {NotOne(Target)}");
                 return null;
             }
         }
@@ -485,7 +515,7 @@ public sealed class ScanViewModel
 
         if (Number(Threshold) is not { } threshold)
         {
-            Say($"the value for {Words.Of(Figure!.Name)} to cross is {NumberOf(Figure.Unit)}, written with a point, and '{Threshold}' is not one");
+            Say($"the value for {Words.Of(Figure!.Name)} to cross is {NumberOf(Figure.Unit)}, {NotOne(Threshold)}");
             return null;
         }
 
@@ -509,7 +539,7 @@ public sealed class ScanViewModel
         {
             if (Number(row.HalfWidth) is not { } half || half < 0.0)
             {
-                Say($"the tolerance of {Words.Of(row.Parameter.Name)} is {NumberOf(row.Parameter.Unit)}, written with a point, and '{row.HalfWidth}' is not one");
+                Say($"the tolerance of {Words.Of(row.Parameter.Name)} is {NumberOf(row.Parameter.Unit)}, {NotOne(row.HalfWidth)}");
                 return null;
             }
 
@@ -560,6 +590,10 @@ public sealed class ScanViewModel
 
     private static string NumberOf(string unit) => unit is "1" or "" ? "a number" : $"a number of {unit}";
 
+    // What is said of a box that holds no number: "'' is not one" is no help to somebody who has not come to it yet.
+    private static string NotOne(string typed) =>
+        string.IsNullOrWhiteSpace(typed) ? "and nothing is typed yet" : $"written with a point, and '{typed.Trim()}' is not one";
+
     private (double From, double To)? Range()
     {
         if (Parameter is null || Figure is null)
@@ -570,13 +604,13 @@ public sealed class ScanViewModel
 
         if (Number(From) is not { } from)
         {
-            Say($"the start of the range is {NumberOf(Parameter.Unit)}, written with a point, and '{From}' is not one");
+            Say($"the start of the range is {NumberOf(Parameter.Unit)}, {NotOne(From)}");
             return null;
         }
 
         if (Number(To) is not { } to)
         {
-            Say($"the end of the range is {NumberOf(Parameter.Unit)}, written with a point, and '{To}' is not one");
+            Say($"the end of the range is {NumberOf(Parameter.Unit)}, {NotOne(To)}");
             return null;
         }
 

@@ -115,7 +115,7 @@ public static class WarningWords
             "That is the answer if it was meant to be held or lost. If not, see where it ended."),
         ["detector.arrivals-beyond-instrument"] = new(
             "Some ions counted as detected crossed the detector's plane outside the instrument: they left through its side, or spread wider than it after its end.",
-            "Give the detector a radius."),
+            "Give a \"detector radius\"."),
         ["detector.arrived-at-further-plane"] = new("The ion ended on one of the further detectors, so the time shown is the time to that one."),
         ["detector.missed"] = new(
             "The ion passed the detector outside its edge.",
@@ -123,34 +123,34 @@ public static class WarningWords
         ["detector.radius-as-strip"] = new("This model is a cross-section, so the detector's radius was used as the half-width of a long strip and not as a disk."),
         ["ensemble.degenerate"] = new(
             "Every ion of the cloud is the same, so this is one ion counted many times.",
-            "Give the source a temperature or a size."),
+            "Give an \"ion temperature\", a \"beam width\" or an \"energy spread\"."),
         ["ensemble.integration-incomplete"] = new(
             "The calculation gave up on some of the ions part way, so they are counted as lost when they were not.",
             "Look for very sharp field changes where they stopped, or use a finer mesh."),
-        ["ensemble.resampling-failed"] = new("There were too few usable ions to work out an uncertainty.", "Launch more ions."),
-        ["ensemble.small-sample"] = new("The uncertainty comes from very few ions.", "Launch more ions."),
-        ["ensemble.too-small-to-resample"] = new("There were too few ions to work out an uncertainty.", "Launch more ions."),
+        ["ensemble.resampling-failed"] = new("There were too few usable ions to work out an uncertainty.", "Raise \"ions flown\"."),
+        ["ensemble.small-sample"] = new("The uncertainty comes from very few ions.", "Raise \"ions flown\"."),
+        ["ensemble.too-small-to-resample"] = new("There were too few ions to work out an uncertainty.", "Raise \"ions flown\"."),
         ["ENSEMBLE_INCOMPLETE"] = new("Some ions did not reach the detector, so the peak is only of those that did.", "See where the others were lost."),
-        ["ENSEMBLE_SMALL"] = new("Fewer than 100 ions arrived, so the peak's shape is uncertain.", "Launch more ions."),
+        ["ENSEMBLE_SMALL"] = new("Fewer than 100 ions arrived, so the peak's shape is uncertain.", "Raise \"ions flown\"."),
         ["focusing.fit-residual"] = new(
             "This focusing number is not well determined: its error is a large share of its value.",
             "Use a narrower range of energies."),
-        ["focusing.indeterminate"] = new("There were too few different energies to work out this focusing number.", "Launch more ions, so that more energies are flown."),
+        ["focusing.indeterminate"] = new("There were too few different energies to work out this focusing number.", "Raise \"ions flown\", so that more energies are."),
         ["mobility.peak-outside-ramp"] = new("The ions came out before or after the ramp and not during it.", "Lengthen the ramp or the time simulated."),
         ["mobility.peak-unresolved"] = new("All the ions came out within one time step, so the peak has no width that can be measured.", "Use a smaller time step."),
         ["mobility.resolving-power-definition"] = new("Resolving power here is the voltage at the peak divided by the peak's width in volts, as if the peak were bell-shaped. Check that a published value is defined the same way."),
-        ["PEAK_UNRESOLVED"] = new("All the ions arrived at the same instant, so the peak has no width.", "If they should not have, give the source a temperature, a size or a spread of energy."),
-        ["results.no-cloud"] = new("The source launches one ion, so there is no peak and no transmission.", "Give the source a cloud of ions."),
+        ["PEAK_UNRESOLVED"] = new("All the ions arrived at the same instant, so the peak has no width.", "If they should not have, give an \"ion temperature\", a \"packet length\" or an \"energy spread\"."),
+        ["results.no-cloud"] = new("The source launches one ion, so there is no peak and no transmission.", "Raise \"ions flown\" to 300 or so, and give an \"ion temperature\" or an \"energy spread\"."),
         ["results.no-envelope"] = new("Some numbers are left out because they do not apply to this model or its ions."),
         ["spectrum.peak-at-band-edge"] = new("The strongest frequency is at the edge of the range searched, so the true one may be outside it.", "Search a wider range."),
         ["spectrum.record-cut"] = new("The frequency is of the first part of the flight only, because the record of where the ion was filled up.", "Shorten the flight, or read the frequency as that of its beginning."),
-        ["spectrum.short-record"] = new("The ion was followed too briefly to pin down its frequency.", "Hold it for longer."),
+        ["spectrum.short-record"] = new("The ion was followed too briefly to pin down its frequency.", "Raise \"longest flight\"."),
 
         // The gas.
         ["collisions.rate-underestimated"] = new(
             "Some ions moved faster than the collision model allows for, so they had too few collisions and the result is off by an unknown amount.",
             "Lower the voltages if the ions need not be so fast."),
-        ["collisions.single-ion-interval"] = new("This is the time of one ion with one set of random collisions. Another would take a different time.", "To see the spread, fly a cloud of ions and look at when they arrive."),
+        ["collisions.single-ion-interval"] = new("This is the time of one ion with one set of random collisions. Another would take a different time.", "To see the spread, raise \"ions flown\" and look at when they arrive."),
         ["collisions.sequence-leg"] = new("How many collisions the ions had in this phase."),
         ["gas.flow-extrapolated"] = new("Some ions went outside the region the gas flow file covers, where the flow at its edge was used.", "Use a file that covers the whole path."),
         ["gas.pressure-extrapolated"] = new("Some ions went outside the region the gas pressure file covers, where the pressure at its edge was used.", "Use a file that covers the whole path."),
@@ -163,7 +163,7 @@ public static class WarningWords
         ["regime.collisions-outrun-rf"] = new(
             "The ions hit gas more than once in every cycle of the RF, so following them one by one is not a good description here.",
             "Set \"what is followed\" to diffusion, or lower the pressure."),
-        ["regime.comparison-incomplete"] = new("Fewer than half the ions arrived in time, so the two ways of calculating cannot be compared.", "Allow a longer flight, or raise the field."),
+        ["regime.comparison-incomplete"] = new("Fewer than half the ions arrived in time, so the two ways of calculating cannot be compared.", "Raise \"longest flight\", or raise the field."),
         ["regime.comparison-mismatched-mechanism"] = new("The two calculations use different models of an ion hitting gas, so they would differ even if both were right.", "Use the hard-sphere gas model for both, or give the mobility yourself."),
         ["regime.comparison-outside-band"] = new("At this pressure only one of the two ways of calculating is right, so a difference between them says which is wrong and not how good either is."),
         ["regime.comparison-unmatched-boundaries"] = new("One calculation has walls and the other does not, so they are of different instruments.", "Add the electrodes or walls to the model."),
@@ -184,7 +184,7 @@ public static class WarningWords
         ["density.not-compared"] = new("There is no telling how far off the figures read from the density are, so they are left out.", "Use at least eight intervals along each axis of the density grid."),
         ["diffusion.implicit-not-paying"] = new("The faster way of stepping the density turned out slower for this model.", "Set \"density steps\" back to explicit."),
         ["diffusion.implicit-step"] = new("The density was stepped in long steps, which trades a little accuracy for speed."),
-        ["diffusion.implicit-unconverged"] = new("Some of the density's long steps were not worked out fully, so ions may be gained or lost.", "Use a smaller gain for the density step."),
+        ["diffusion.implicit-unconverged"] = new("Some of the density's long steps were not worked out fully, so ions may be gained or lost.", "Lower \"density step length\"."),
         ["diffusion.packet-resolution"] = new("How many mesh cells wide the starting packet is."),
         ["diffusion.packet-under-resolved"] = new("The starting packet is only a few mesh cells wide, so it spreads more than it should.", "Use more intervals in the density grid."),
         ["mobility.derived"] = new("The ion's mobility was worked out from its size and not measured.", "Give a measured mobility if you have one."),
@@ -196,7 +196,7 @@ public static class WarningWords
 
         // Ions fed in, and several kinds of ion.
         ["beam.continuous"] = new("Ions kept being added during the run, so the counts include them and there is no transit time."),
-        ["beam.source-in-conductor"] = new("Part of the beam starts inside an electrode and is not added.", "Move the source, or make the beam narrower."),
+        ["beam.source-in-conductor"] = new("Part of the beam starts inside an electrode and is not added.", "Move the source, or lower \"beam width\"."),
         ["mixture.flown-apart"] = new("Each kind of ion was flown on its own, so they do not push on each other.", "To include that, set \"ions push on each other\" to direct."),
         ["mixture.flown-together"] = new("All the kinds of ion were flown together and push on each other."),
         ["mixture.populations"] = new("Several kinds of ion were followed at once."),
@@ -205,21 +205,21 @@ public static class WarningWords
         // The ions' own charge.
         ["spacecharge.approaching"] = new("The packet is nearly dense enough for the ions' own charge to matter."),
         ["spacecharge.charge-outside-grid"] = new("Some ions were outside the box the packet's own charge is worked out in, so their push is only roughly right.", "Make the box larger, or set \"ions push on each other\" to direct."),
-        ["spacecharge.clumps"] = new("Each ion flown stands for so many that they knock each other about, as the real ones would not. A trapped cloud spreads and its peaks move.", "Fly more ions, or put fewer in the packet."),
-        ["spacecharge.clumps-unjudged"] = new("Each ion flown stands for several, and whether they knock each other about as the real ones would not could not be judged, because the packet starts with no thermal motion.", "Give the cloud its temperature, or fly more ions and see that the answer stays."),
+        ["spacecharge.clumps"] = new("Each ion flown stands for so many that they knock each other about, as the real ones would not. A trapped cloud spreads and its peaks move.", "Raise \"ions flown\", or lower \"ions in the packet\"."),
+        ["spacecharge.clumps-unjudged"] = new("Each ion flown stands for several, and whether they knock each other about as the real ones would not could not be judged, because the packet starts with no thermal motion.", "Give the \"ion temperature\", or raise \"ions flown\" and see that the answer stays."),
         ["spacecharge.grid-resolution"] = new("How the mesh for the packet's own charge compares with the distance between ions."),
         ["spacecharge.grid-thin"] = new("The packet is thinner than one cell of the mesh its own charge is worked out on, so its push is too weak.", "Use more nodes, or set \"ions push on each other\" to direct."),
         ["spacecharge.ignored"] = new(
             "The ions' own charge could change when they arrive by more than a part in a million, and it is left out.",
-            "Set \"ions push on each other\" to direct, or use fewer ions."),
+            "Set \"ions push on each other\" to direct, or lower \"ions in the packet\"."),
         ["spacecharge.image-charges"] = new("The charge the packet draws onto the electrodes is included, and this is how large it was."),
         ["spacecharge.macroparticle-collisions"] = new("Each ion flown stands for many, and they all hit the gas together."),
         ["spacecharge.mean-field"] = new("The ions' own charge is included, as an average over the cloud."),
         ["spacecharge.modeled"] = new("The ions push on each other in this run."),
-        ["spacecharge.point-packet"] = new("Many ions start at exactly the same point, where the push between them has no limit.", "Give the source a size."),
+        ["spacecharge.point-packet"] = new("Many ions start at exactly the same point, so there is no telling how much their charge would change. It is left out.", "Give a \"beam width\" or a \"packet length\". If there is one ion at a time, set \"ions in the packet\" to 1."),
         ["spacecharge.self-field-unconverged"] = new("The field of the ions' own charge was not worked out to the accuracy asked for.", "Use a finer density grid."),
         ["spacecharge.sequenced-packet"] = new("The ions' own charge is included and is worked out again at the start of each phase."),
-        ["spacecharge.softening"] = new("How close two of the ions flown have to be before their push on each other is weakened. If that is wider than the packet, their charge is hardly felt.", "Fly more ions."),
+        ["spacecharge.softening"] = new("How close two of the ions flown have to be before their push on each other is weakened. If that is wider than the packet, their charge is hardly felt.", "Raise \"ions flown\"."),
         ["spacecharge.solve-unconverged"] = new("The field of the packet's own charge was not worked out to the accuracy asked for. This should not happen.", "Please report it."),
 
         // Phases.

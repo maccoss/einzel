@@ -1101,15 +1101,11 @@ public static class ReportCommand
         var lower = measured.Uncertainty.Lower * scale;
         var upper = measured.Uncertainty.Upper * scale;
 
-        if (!double.IsFinite(lower) || !double.IsFinite(upper) || upper - lower <= 0.0)
-        {
-            return null;
-        }
-
         var culture = System.Globalization.CultureInfo.InvariantCulture;
 
-        return $"{lower.ToString("G7", culture)} to {upper.ToString("G7", culture)} "
-            + $"({measured.Uncertainty.ConfidenceLevel.ToString("P0", culture)})";
+        return IntervalWords.Of(measured.Value * scale, lower, upper, x => x.ToString("G7", culture)) is { } interval
+            ? $"{interval} ({measured.Uncertainty.ConfidenceLevel.ToString("P0", culture)})"
+            : null;
     }
 
     /// <summary>

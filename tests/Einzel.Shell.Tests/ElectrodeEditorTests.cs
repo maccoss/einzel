@@ -718,6 +718,31 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.Equal(made, File.ReadAllText(_path));
     }
 
+    /// <summary>The form for a new electrode takes a formula as a card does, and says on itself, and not on the selected electrode's card, what it refuses.</summary>
+    [Fact]
+    public void ANewElectrodeCanFollowASetting()
+    {
+        var tree = new ModelTreeViewModel(_session);
+        Assert.True(tree.Add("ring step", "10", "V"), tree.Status);
+
+        var (element, volume, _) = _editor.Elements[0];
+        var shape = ElectrodeCommand.Shapes(volume)[0];
+        ElectrodeField[] Filled(string volts) => [.. _editor.Form(element, shape).Select(f => new ElectrodeField(f.Key, f.Label, f.Key == "volts" ? volts : f.Key == "name" ? "back" : f.Value))];
+
+        _editor.Select(Clicked("center"));
+        Assert.False(_editor.Add(element, shape, Filled("many")));
+        Assert.Equal(("Potential is a number, and 'many' is not one. Or start with = for a formula.", true, true), (_editor.Status, _editor.Refused, _editor.StatusOfAdding));
+
+        // Typed over, it is the card's own again.
+        Assert.False(_editor.SetVolts(null, "many"));
+        Assert.False(_editor.StatusOfAdding);
+
+        Assert.True(_editor.Add(element, shape, Filled("= 9 * ring step")), _editor.Status);
+        Assert.False(_editor.StatusOfAdding);
+        Assert.Equal("9 * ringStep", ElectrodeCommand.List(_path).Electrodes.Single(e => e.Name == "back").Formula);
+        Assert.Contains("--volts \"= 9 * ringStep\"", _session.Actions[^1].Command, StringComparison.Ordinal);
+    }
+
     /// <summary>What a formula gives already is said to come from it, where the box had been left as it was with no word.</summary>
     [Fact]
     public void TheValueAFormulaGivesIsSaidToBeTheFormulas()

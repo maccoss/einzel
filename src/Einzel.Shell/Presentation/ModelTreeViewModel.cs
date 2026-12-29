@@ -44,8 +44,12 @@ public sealed partial class ParameterRow(ParameterOutline outline)
             Choices = setting.Choices ?? [],
             Choice = setting.Choice,
             Scannable = setting.Variable,
+            Reads = setting.Reads ?? string.Empty,
         };
     }
+
+    /// <summary>What a number with no unit is a number of, or empty.</summary>
+    public string Reads { get; private init; } = string.Empty;
 
     /// <summary>What it is listed with.</summary>
     public string Group { get; private init; } = Instrument;
@@ -145,6 +149,12 @@ public sealed partial class ParameterRow(ParameterOutline outline)
     /// <summary>Whether it is one of the model's own settings that is worked out from others, whose formula may be typed over.</summary>
     public bool Tied => !Editable && Declared;
 
+    /// <summary>Whether it is worked out from settings of the group <see cref="Instrument"/>, which is where it is changed.</summary>
+    public bool Elsewhere => !Editable && !Declared;
+
+    /// <summary>What the button that goes there does, for a reader that cannot see where it is.</summary>
+    public string Leads => $"Change what {Label} is worked out from";
+
     /// <summary>What its box holds: the value, or the formula as somebody would type it.</summary>
     public string InBox => Tied ? "= " + Shown : Shown;
 
@@ -157,8 +167,8 @@ public sealed partial class ParameterRow(ParameterOutline outline)
     /// <summary>What the box a formula is in holds, for the same reason.</summary>
     public string Works => $"formula of {Label}";
 
-    /// <summary>The line under the row: its bounds, or what a setting that is not the model's own is calculated from.</summary>
-    public string Detail => Editable || Tied ? (Held ? "each phase sets this: see " + ModelSettings.Phases : Declared ? Bounds : string.Empty)
+    /// <summary>The line under the row: its bounds, what a number with no unit is of, or what a setting that is not the model's own is calculated from.</summary>
+    public string Detail => Editable || Tied ? (Held ? "each phase sets this: see " + ModelSettings.Phases : Declared ? Bounds : Reads)
         : "= " + Shown + (Declared ? string.Empty : ", under " + Instrument);
 
     /// <summary>What somebody pointing at the row, or typing in it, is told: the name as the document has it, and what it means.</summary>
@@ -192,7 +202,7 @@ public sealed partial class ParameterRow(ParameterOutline outline)
     /// aloud, so it is said as what it means.
     /// </para>
     /// </remarks>
-    public string Help => Name + ", " + (Unit.Length > 0 && Unit != "1" ? "in " + Unit : "dimensionless")
+    public string Help => Name + ", " + (Unit.Length > 0 && Unit != "1" ? "in " + Unit : Reads.Length > 0 ? Reads : "dimensionless")
         + (Bounds.Length > 0 ? ", " + Bounds : string.Empty);
 
     /// <summary>The SI unit a declared unit reduces to, as a suffix.</summary>
@@ -250,7 +260,7 @@ public enum ParameterEdit
 /// taint-never-block rule the rest of the platform follows, applied to input.
 /// </para>
 /// </remarks>
-public sealed class ModelTreeViewModel : INotifyPropertyChanged
+public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
 {
     private readonly ShellSession _session;
     private string _status = string.Empty;
@@ -517,6 +527,31 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
             path => string.Create(CultureInfo.InvariantCulture, $"einzel parameter add {path} --name {name} --unit \"{of}\" --value {value:R}"),
             $"Added. Nothing uses {name} until a formula does: type one in another setting's box, such as = {name} * 2");
     }
+
+    /// <summary>The setting to change for one that is worked out from the model's own: the first its formula names.</summary>
+    /// <param name="row">The setting worked out.</param>
+    /// <returns>The one to change, itself worked out where it is a formula; null where the formula names none.</returns>
+    public ParameterRow? WorkedOutFrom(ParameterRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        return Name().Matches(row.Shown).Select(m => Parameters.FirstOrDefault(p => p.Declared && p.Name == m.Value)).FirstOrDefault(p => p is not null);
+    }
+
+    /// <summary>The setting a piece of advice names, in this model.</summary>
+    /// <param name="label">What the advice calls it, which is what the list does.</param>
+    /// <returns>Its row; the first ion's where each kind of ion has its own; or null where this model has none.</returns>
+    public ParameterRow? Called(string label)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(label);
+
+        var given = Parameters.Where(p => !p.Declared).ToList();
+
+        return given.Find(p => p.Label == label) ?? given.Find(p => p.Label.StartsWith(label + " of ", StringComparison.Ordinal));
+    }
+
+    [GeneratedRegex("[A-Za-z_][A-Za-z0-9_]*")]
+    private static partial Regex Name();
 
     /// <summary>Takes out a setting nothing uses.</summary>
     /// <param name="row">The setting.</param>

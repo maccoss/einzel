@@ -218,7 +218,7 @@ public static partial class ModelSettings
             {
                 yield return new($"{at}/{drive}/dutyCycle", Field, "part of the cycle at the higher voltage" + called + of, Kind.Number, "1", 0.5,
                     "0.5 is as long at one voltage as at the other. Away from it the RF acts as though a steady voltage were added.")
-                    { Minimum = 0 };
+                    { Minimum = 0, Reads = "0.5 is half of it" };
             }
         }
     }

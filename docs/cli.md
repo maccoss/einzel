@@ -175,7 +175,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel detector turn <model.json> --facing x,y,z [--plane <plane>]` | Face it another way |
 | `einzel parameter add <model.json> --name <name> --unit <unit> --value <v>` | A parameter of the model's own, or with `--formula` one worked out from others (see "Working a parameter out from others") |
 | `einzel parameter tie <model.json> --name <name> --formula <formula>` | Have one worked out from others |
-| `einzel parameter free <model.json> --name <name> [--value <v>]` | Have one hold a number again: what its formula comes to, or the one given |
+| `einzel parameter free <model.json> --name <name> [--value <v>]` | Have one hold a number again: what its formula comes to, or the one given, which is written whether or not the model validates with it, as `outline --set` does |
 | `einzel parameter remove <model.json> --name <name>` | Take out one nothing uses |
 | `einzel gas flow <model.json> --file <flow.vti>` | Read the gas's velocity from a flow calculation's file (see "A gas from a flow calculation") |
 | `einzel gas pressure <model.json> --file <pressure.vti> --unit <unit>` | Read its pressure from one |
@@ -478,7 +478,7 @@ parameter named after it (`guardCenterX`, `guardPotential`), so they are in `ein
 set and can be scanned. `add` takes a `rectangle` or a `disk` in a cross-section (a ring, where the
 section is turned about its axis: `--inner-mm` and `--outer-mm` are then the radius of its bore and of its outside, each a parameter
 such as `guardInnerRadius`, and `--at-mm` and `--size-mm` are one number each, along the axis) and a `box`, `sphere` or `cylinder` in a volume. It gives a
-constant potential; `set --rf-volts` then drives it. `copy` gives the new
+constant potential, a number of volts or a formula such as `"= 9 * ringStepVolts"`; `set --rf-volts` then drives it. `copy` gives the new
 one its own copy of each setting only the original used, and shares the rest. `remove` takes out
 the settings nothing uses any more, and leaves every other electrode called what it was: one with no
 name of its own goes by its place in the list, and is given that name when an earlier one is removed.

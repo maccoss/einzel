@@ -114,12 +114,12 @@ public static partial class Words
             WrittenValue().Replace(suggestion, m => m.Groups["value"].Value.Contains("...", StringComparison.Ordinal)
                 ? "a value and its unit"
                 : (m.Groups["value"].Value.Trim('[', ']') + " " + m.Groups["unit"].Value.Replace("...", "and their unit", StringComparison.Ordinal)).TrimEnd()),
-            "${held}");
+            m => m.Groups["place"] is { Success: true, Value: var place } ? Row(place) is { } row ? $"\"{row}\"" : place : m.Groups["held"].Value);
 
     [GeneratedRegex("""\{"value": (?<value>\[[^\]]*\]|[^,{}]+)(?:, "unit": "(?<unit>[^"]*)")?\}""")]
     private static partial Regex WrittenValue();
 
-    [GeneratedRegex("""\{"[A-Za-z]+": (?<held>[^{}"]+)\}""")]
+    [GeneratedRegex("""\{"[A-Za-z]+": (?<held>[^{}"]+)\}|(?<![\w/.:\\])(?<place>(?:/[A-Za-z0-9]+)+)""")]
     private static partial Regex Wrapped();
 
     /// <summary>What is wrong with a model, and where to put it right.</summary>
@@ -143,11 +143,35 @@ public static partial class Words
         }
 
         // A setting is one of the rows beside the picture, which is nearer than the text.
-        var name = error.Path.Trim('/');
-        var label = name.Contains('/', StringComparison.Ordinal) ? ModelSettings.LabelOf(name) : name;
-
         return said
-            + (label != name ? $" (the setting \"{label}\")." : place.Length > 0 ? $" (in the text: {place})." : ".");
+            + (Row(error.Path) is { } row ? $" (the setting{(row.Contains(',', StringComparison.Ordinal) ? "s" : string.Empty)} \"{row}\")."
+                : place.Length > 0 ? $" (in the text: {place})." : ".");
+    }
+
+    /// <summary>What the settings list calls a place in the document, or null where it has no row.</summary>
+    /// <param name="place">The place, as a refusal gives it: <c>/source/position</c>.</param>
+    /// <returns>The row's name, or the three of a vector as <c>start x, y, z</c>.</returns>
+    public static string? Row(string place)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+
+        const string parameters = "/parameters/";
+
+        if (place.StartsWith(parameters, StringComparison.Ordinal))
+        {
+            return place.IndexOf('/', parameters.Length) < 0 && place.Length > parameters.Length ? Of(place[parameters.Length..]) : null;
+        }
+
+        var name = place.Trim('/');
+
+        if (!name.Contains('/', StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return ModelSettings.LabelOf(name) is var one && one != name ? one
+            : ModelSettings.LabelOf(name + "/x") is var first && first != name + "/x" && first.EndsWith(" x", StringComparison.Ordinal) ? first + ", y, z"
+            : null;
     }
 
     /// <summary>Why a point of a study has no value, without the code and the place in the file its stored line starts with.</summary>

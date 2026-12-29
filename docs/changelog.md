@@ -524,3 +524,27 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   the lines out of the source. The flags are in the lines and the helper gives what stands between a flag and its value.
 
   **A STEP file with a digit too many was read without end**: a point at 1e98 made a part whose faces were cut finer until they were small. A point farther than 1e7 of the file's units is refused.
+
+- **A new electrode takes a formula for its potential too**, in the window's form and as `einzel electrode add --volts "= 9 * ringStepVolts"`. Found by building a reflectron from the empty round box: the plate behind a stack of rings stepped in voltage is
+  one step above the last of them, and the form took a number only. Why the form refused something was also written on the card of whichever electrode was selected.
+
+  **The detector could not be moved behind the source.** Its place is a formula in that box. The row said "= detectorX, under Instrument", where calculated settings are hidden, and **Change...** goes to it now. Then a number typed over the formula was refused, because the
+  detector still faced the other way, while a number typed over a number is always taken with what is wrong said beside it. So two settings that had to change together could be changed in one order and not in the other. A number is a number now, and so is
+  `einzel parameter free --value`; a formula that leaves the model invalid is still refused. The advice was to reverse `/detector/normal`, which is three rows of the list: it says "detector faces x, y, z".
+
+  **The figure a mirror is tuned by is a magnitude, and nothing in the window said so.** "focusing C1" went up with the mirror's voltage where the coefficient of an ideal one goes down, which looked like an error in the physics. The flight times at three energies give -0.079 and -0.125, and
+  the figure 0.079 and 0.125. A search for where it crosses zero could never have ended. It is "focusing |C1|" now, on graphs too, and Scan says under the figure chosen what it is.
+
+  An interval whose ends are written alike says how wide it is: a flight time had "72.4524 to 72.4524" beside it, in the window and on the report's page, and has "give or take 3.2E-07".
+
+  **The reflectron that found these was built in the window alone**, from an empty round box: nine rings, a back plate that follows them, and a search over the voltage. |C1| goes from 0.079 to 5E-6 at 16.96 V a ring, once the field-free path is short enough to have a focus.
+
+- **An energy spread of 5 was taken as five times the energy.** The row had no unit, so 5 eV or 5 percent was what anybody would mean, and 300 ions of 100 eV flew at up to 1,908 with nothing said. A number with no unit has what it is a number of
+  under it now, in the window and in `einzel outline`: "part of the energy: 0.01 is 1 %". A spread of 1 or more is refused, as an offset of -1 was: one ion in six would be drawn with less than no energy, and those are launched at rest. A test takes every such setting of every template.
+
+- **Advice has a button that goes to the setting it names.** Twenty of the warnings said to launch more ions, give the source a size or use a smaller gain, and the list calls those "ions flown", "beam width" and "density step length", in two of its five groups. They are named as the list
+  names them, and pressing **Go to beam width** puts the cursor in the box. `spacecharge.point-packet` read as though the push between ions had been worked out and was infinite; it says that it is left out and that there is no telling how much it would change.
+
+- **A number typed over a formula could end the window.** `ParameterCommand.Free` takes a number the model does not work with yet, and says what is then wrong. It had dropped the sentence for what changed, since an edit that is refused has none, and the window
+  read the last of an empty list outside anything that catches. Typing 3 over each formula of four shipped instruments does it for at least one in every one of them; a test types it over every formula there is. **Change...** beside a calculated setting did nothing while
+  a search was typed and Instrument was the group chosen: choosing the group that is chosen changes nothing, and it was the change that cleared the search.

@@ -52,7 +52,7 @@ public sealed class WarningNoteTests
     [Fact]
     public void AdviceCallsAChoiceWhatTheListDoes()
     {
-        Assert.Equal("Set \"ions push on each other\" to \"yes, every pair\", or use fewer ions.", new WarningNote(new("spacecharge.ignored", "m", WarningSeverity.ValidityViolation)).Do);
+        Assert.Equal("Set \"ions push on each other\" to \"yes, every pair\", or lower \"ions in the packet\".", new WarningNote(new("spacecharge.ignored", "m", WarningSeverity.ValidityViolation)).Do);
 
         var named = 0;
 
@@ -74,6 +74,39 @@ public sealed class WarningNoteTests
         }
 
         Assert.True(named >= 8, $"{named}");
+    }
+
+    /// <summary>A setting the advice names has a button, and the button a row to go to; a word to set it to is not one.</summary>
+    [Fact]
+    public void AdviceLeadsToTheSettingItNames()
+    {
+        Assert.Equal(["ions push on each other", "ions in the packet"], new WarningNote(new("spacecharge.ignored", "m", WarningSeverity.ValidityViolation)).Settings);
+        Assert.Empty(new WarningNote(new("beam.continuous", "m", WarningSeverity.Provenance)).Settings);
+
+        var root = Directory.CreateTempSubdirectory("einzel-goes-").FullName;
+
+        try
+        {
+            var path = Path.Combine(root, "lens.json");
+            Assert.Equal(0, Einzel.Cli.Program.Main(["new", path, "--from-template", "einzel-lens"]));
+
+            var tree = new ModelTreeViewModel(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+            tree.Refresh();
+
+            Assert.Equal("source/cloud/ions", tree.Called("ions flown")!.Name);
+            Assert.Null(tree.Called("density step length"));
+
+            // Two kinds of ion have an m/z each, and the first one's is gone to.
+            Assert.Equal(0, Einzel.Cli.Program.Main(["ion", "add", path, "--name", "heavy", "--mz", "800"]));
+            tree = new ModelTreeViewModel(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+            tree.Refresh();
+
+            Assert.StartsWith("m/z of ", tree.Called("m/z")!.Label, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     /// <summary>A status line has the first thing wrong and what to do, counts the rest, and is silent about what is not wrong.</summary>

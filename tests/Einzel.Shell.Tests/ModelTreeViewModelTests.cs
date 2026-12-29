@@ -378,7 +378,7 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.False(tree.Valid);
         Assert.Equal(4, tree.Parameters.Count(p => p.Declared));
         Assert.Equal("500", Row(tree, "turningDepth").Shown);
-        Assert.Contains("turningDepth", tree.Status, StringComparison.Ordinal);
+        Assert.Contains("(the setting \"turning depth\")", tree.Status, StringComparison.Ordinal);
         Assert.True(tree.CanUndo);
 
         Assert.True(tree.Undo());
@@ -406,6 +406,11 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
 
         Assert.Equal("turningDepth, in mm, 5 to 200 mm", Row(tree, "turningDepth").Help);
         Assert.Equal("capPotential, in kV, 0.1 to 20 kV", Row(tree, "capPotential").Help);
+
+        // One with no unit has what it is a number of under it, and read out.
+        var spread = Row(tree, "source/cloud/energyFractionSpread");
+        Assert.Equal("part of the energy: 0.01 is 1 %", spread.Detail);
+        Assert.Equal("source/cloud/energyFractionSpread, part of the energy: 0.01 is 1 %, at least 0", spread.Help);
     }
 
     /// <summary>A redraw is listed as a command without rebuilding the rows.</summary>
@@ -716,6 +721,9 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         var energy = tree.Listed.Single(row => row.Name == "source/accelerationPotential");
         Assert.False(energy.Editable);
         Assert.EndsWith(", under Instrument", energy.Detail, StringComparison.Ordinal);
+        Assert.True(energy.Elsewhere);
+        Assert.Equal((ParameterRow.Instrument, true), (tree.WorkedOutFrom(energy)?.Group, energy.Shown.Contains(tree.WorkedOutFrom(energy)!.Name, StringComparison.Ordinal)));
+        Assert.All(tree.Parameters.Where(p => p.Declared || p.Editable), p => Assert.False(p.Elsewhere));
 
         tree.Search = "gas";
 
@@ -789,6 +797,43 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
 
         Assert.Equal(1.0, range.Step);
         Assert.Equal((1.0, 11.0), (range.Low, range.High));
+    }
+
+    /// <summary>
+    /// A number typed over any formula of any shipped instrument is kept or refused with a reason, whatever it does to the model. One that the
+    /// model does not validate with had been thrown out of the box it was typed in, which ends the window.
+    /// </summary>
+    [Theory]
+    [InlineData("einzel-lens")]
+    [InlineData("lcq-ion-trap")]
+    [InlineData("quadrupole-rf")]
+    [InlineData("empty-round-box")]
+    public void ANumberTypedOverAFormulaIsNeverThrown(string template)
+    {
+        Directory.CreateDirectory(_root);
+
+        var path = Path.Combine(_root, "typed.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", path, "--from-template", template]));
+
+        var start = File.ReadAllText(path);
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var tree = new ModelTreeViewModel(session);
+        var broken = 0;
+
+        foreach (var name in tree.Parameters.Where(p => p.Declared && !p.Editable).Select(p => p.Name).ToList())
+        {
+            tree.Commit(tree.Parameters.Single(p => p.Name == name), "3");
+            Assert.True(tree.Parameters.Single(p => p.Name == name).Editable, name);
+            Assert.NotEqual(start, File.ReadAllText(path));
+            Assert.NotEmpty(tree.Status);
+            broken += tree.Valid ? 0 : 1;
+
+            tree.Undo();
+            Assert.Equal(start, File.ReadAllText(path));
+        }
+
+        output.WriteLine($"{broken} left the model invalid");
+        Assert.True(broken > 0);
     }
 
     /// <summary>A model whose file has gone, or is another program's for now, says so at the next edit. Thrown out of a click it would end the window.</summary>

@@ -240,7 +240,7 @@ public static partial class Program
             || !TryNumberFlag(options, "outer-mm", "a radius in millimeters", out var outer)
             || !TryNumberFlag(options, "radius-mm", "a length in millimeters", out var radius)
             || !TryNumberFlag(options, "length-mm", "a length in millimeters", out var length)
-            || !TryNumberFlag(options, "volts", "a potential in volts", out var volts)
+            || !TryVoltsFlag(options, "volts", "a potential in volts", out var volts)
             || !TryChoiceFlag(options, "axis", ["x", "y", "z"], out var axis)
             || !TryChoiceFlag(options, "file-unit", ElectrodeCommand.PartUnits, out var fileUnit)
             || !TryElement(options, out var element))
@@ -451,6 +451,7 @@ public static partial class Program
         Console.Error.WriteLine(
             !applied ? $"not done, and {path} is as it was: the model would not validate"
             : dry ? $"would write {path} - nothing was written"
+            : errors.Count > 0 ? $"wrote {path}, and the model does not validate as it is now"
             : $"wrote {path}");
 
         return (int)(errors.Count == 0 ? ExitCode.Success : ExitCode.ValidationFailure);

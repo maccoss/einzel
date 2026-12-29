@@ -213,7 +213,8 @@ public static partial class Program
                     + (setting.Choices is { } words ? "  " + string.Join(" | ", words)
                         : !setting.Editable ? "  (derived)"
                         : !setting.Declared ? "  (not declared)"
-                        : string.Empty));
+                        : string.Empty)
+                    + (setting.Reads is { } reads ? $"  ({reads})" : string.Empty));
             }
         }
 

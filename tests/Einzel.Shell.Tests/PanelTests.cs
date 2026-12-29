@@ -74,7 +74,8 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
             FiguresOfMerit.All.Select(f => Words.Of(f.Name)).Order(StringComparer.Ordinal),
             results.Rows.OfType<FigureRow>().Select(f => f.Label).Concat(absent.Which.Split(", ")).Order(StringComparer.Ordinal));
         Assert.Contains(session.Actions, a => a.Command == $"einzel run {session.Journal.ModelPath}");
-        Assert.Contains(" to ", flight.Uncertainty, StringComparison.Ordinal);
+        Assert.StartsWith("give or take ", flight.Uncertainty, StringComparison.Ordinal);
+        Assert.All(results.Rows.OfType<FigureRow>().Where(r => r.Uncertainty.Contains(" to ", StringComparison.Ordinal)), r => Assert.NotEqual(r.Uncertainty.Split(' ')[0], r.Uncertainty.Split(' ')[2].TrimEnd(',')));
         Assert.Contains(results.Rows, r => r is FigureClassHeader { Heading: "About one packet's arrival", Beside: "", Tip: "Accuracy class T" });
     }
 

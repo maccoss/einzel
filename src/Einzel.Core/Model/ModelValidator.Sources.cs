@@ -928,15 +928,17 @@ public static partial class ModelValidator
             return null;
         }
 
-        if (cloud.EnergyFractionSpread < 0.0 || !double.IsFinite(cloud.EnergyFractionSpread))
+        // One of the whole energy or more has one ion in six drawn with less than none, and launched at rest. It is a percentage or a number
+        // of electronvolts that was meant.
+        if (cloud.EnergyFractionSpread < 0.0 || cloud.EnergyFractionSpread >= 1.0 || !double.IsFinite(cloud.EnergyFractionSpread))
         {
             errors.Add(new EinzelError
             {
                 Code = ErrorCodes.ValueOutOfBounds,
                 Path = "/source/cloud/energyFractionSpread",
-                Constraint = "an energy spread is a non-negative fraction of the nominal energy",
+                Constraint = "an energy spread is a fraction of the nominal energy, from 0 and less than 1",
                 Observed = new ObservedValue(cloud.EnergyFractionSpread, "1"),
-                Suggestion = "use 0.01 for one percent, or omit it for a monoenergetic cloud",
+                Suggestion = "use 0.01 for one percent, or omit it for a monoenergetic cloud; for a spread in eV, divide it by the energy in eV",
             });
 
             return null;

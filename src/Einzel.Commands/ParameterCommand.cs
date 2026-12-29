@@ -119,7 +119,10 @@ public static class ParameterCommand
     /// <param name="modelPath">The model document.</param>
     /// <param name="name">The parameter.</param>
     /// <param name="value">The number, in its own unit, or null for what the formula comes to.</param>
-    /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
+    /// <returns>
+    /// The document as it would be, and what changed. Nothing is written. A number given is applied whether or not the model
+    /// validates with it, as <c>einzel outline --set</c> does, and what is wrong is among the errors.
+    /// </returns>
     /// <exception cref="EinzelException">There is no such parameter, or it holds a number already.</exception>
     public static (string Text, NamedEditOutcome Outcome) Free(string modelPath, string name, double? value = null)
     {
@@ -138,9 +141,15 @@ public static class ParameterCommand
 
         parameter.Remove("expression");
         parameter["value"] = number;
-        edit.Say(string.Create(CultureInfo.InvariantCulture, $"{name} is {number:G6}, and no longer worked out"));
 
-        return edit.Finish("free", name);
+        var said = string.Create(CultureInfo.InvariantCulture, $"{name} is {number:G6}, and no longer worked out");
+        edit.Say(said);
+
+        var (text, outcome) = edit.Finish("free", name);
+
+        // A number typed is taken as one typed over another number is, and what is wrong with the model then is said: two settings that have to
+        // change together could otherwise be changed in one order and not in the other.
+        return (text, value is null ? outcome : outcome with { Applied = true, Changed = [said] });
     }
 
     /// <summary>Removes a parameter nothing uses.</summary>

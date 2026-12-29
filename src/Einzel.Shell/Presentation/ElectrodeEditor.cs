@@ -48,8 +48,11 @@ public sealed partial class ElectrodeEditor
     public string Status
     {
         get;
-        private set => (field, _said) = (value, _session.Journal.Entries.Count);
+        private set => (field, _said, StatusOfAdding) = (value, _session.Journal.Entries.Count, false);
     } = string.Empty;
+
+    /// <summary>Whether <see cref="Status"/> is why the form for a new electrode was refused, which is no business of the selected one's card.</summary>
+    public bool StatusOfAdding { get; private set; }
 
     /// <summary>Whether <see cref="Status"/> is why something was not done, rather than a note on what was.</summary>
     public bool Refused => Status.Length > 0 && !_noted;
@@ -461,9 +464,9 @@ public sealed partial class ElectrodeEditor
         ArgumentNullException.ThrowIfNull(part);
         ArgumentNullException.ThrowIfNull(form);
 
-        if (Numbers(form) is not { } numbers)
+        if (Numbers(form) is not { } numbers || Volts(form) is not { } volts)
         {
-            return false;
+            return OfTheForm(false);
         }
 
         // Left as it was filled in, it is where the file puts it to the last digit, and not where a box rounded it to.
@@ -476,7 +479,7 @@ public sealed partial class ElectrodeEditor
         {
             Name = name.Length == 0 ? null : name,
             Element = element,
-            Volts = numbers["volts"],
+            Volts = volts,
             File = part.File,
             FileUnit = unit,
             CopyFile = copy,
@@ -510,7 +513,7 @@ public sealed partial class ElectrodeEditor
             }
         }
 
-        return did;
+        return OfTheForm(did);
     }
 
     /// <summary>Adds the electrode a form describes.</summary>
@@ -522,9 +525,9 @@ public sealed partial class ElectrodeEditor
     {
         ArgumentNullException.ThrowIfNull(form);
 
-        if (Numbers(form) is not { } numbers)
+        if (Numbers(form) is not { } numbers || Volts(form) is not { } volts)
         {
-            return false;
+            return OfTheForm(false);
         }
 
         double[]? Several(string key) => numbers.ContainsKey(key + "0")
@@ -543,17 +546,39 @@ public sealed partial class ElectrodeEditor
             RadiusMm = One("radius"),
             LengthMm = One("length"),
             Axis = form.FirstOrDefault(f => f.Key == "axis")?.Value.Trim(),
-            Volts = numbers["volts"],
+            Volts = volts,
         };
 
-        return Do(
+        return OfTheForm(Do(
             () => ElectrodeCommand.Add(_session.Journal.ModelPath, wanted),
             path => $"einzel electrode add {path} --shape {shape} --element {element} --at-mm {Written(wanted.AtMm)} --volts {Written(wanted.Volts)}"
                 + (wanted.Name is { } called ? $" --name{ShellSession.Given(called)}" : string.Empty)
                 + (wanted.SizeMm is { } size ? $" --size-mm {Written(size)}" : string.Empty)
                 + (wanted.InnerMm is { } inner ? $" --inner-mm {Written(inner)} --outer-mm {Written(wanted.OuterMm!.Value)}" : string.Empty)
                 + (wanted.RadiusMm is { } radius ? $" --radius-mm {Written(radius)}" : string.Empty)
-                + (wanted.LengthMm is { } length ? $" --length-mm {Written(length)} --axis {wanted.Axis}" : string.Empty));
+                + (wanted.LengthMm is { } length ? $" --length-mm {Written(length)} --axis {wanted.Axis}" : string.Empty)));
+    }
+
+    // What is said of adding one is about the form, and not about the electrode whose card is up.
+    private bool OfTheForm(bool did)
+    {
+        StatusOfAdding = !did;
+        return did;
+    }
+
+    // What the form's potential box holds, or null with what is wrong with it said.
+    private ElectrodeVolts? Volts(IReadOnlyList<ElectrodeField> form)
+    {
+        var field = form.First(f => f.Key == "volts");
+
+        if (Volts(field.Value) is { } volts)
+        {
+            return volts;
+        }
+
+        _noted = false;
+        Status = $"{field.Label.Split(',')[0]} is a number, and '{field.Value.Trim()}' is not one. Or start with = for a formula.";
+        return null;
     }
 
     // What is typed in a form's boxes, or null with the first that is no number said.
@@ -561,7 +586,7 @@ public sealed partial class ElectrodeEditor
     {
         var numbers = new Dictionary<string, double>(StringComparer.Ordinal);
 
-        foreach (var field in form.Where(f => f.Key is not ("name" or "axis")))
+        foreach (var field in form.Where(f => f.Key is not ("name" or "axis" or "volts")))
         {
             if (Number(field.Value) is not { } value)
             {
