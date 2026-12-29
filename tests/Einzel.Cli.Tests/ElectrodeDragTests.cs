@@ -182,11 +182,13 @@ public sealed class ElectrodeDragTests
         Assert.Equal(stands.Top - 8 - 0.48, outward.Top, 0.05);
         Assert.Equal(stands.Bottom + 8 + 0.48, outward.Bottom, 0.05);
 
-        var moved = ViewportCommand.ExecuteText(room.Path, ElectrodeCommand.Move(room.Path, "center", [0, 2]).Text);
-        var wider = ElectrodeDrag.Outline(
+        // Moved in, as redrawn. Out would be cut off by the wall of the box, which the ring goes 0.208 mm into: that much more of it shows.
+        var inward = Box([0, -2, 0]);
+        var moved = ViewportCommand.ExecuteText(room.Path, ElectrodeCommand.Move(room.Path, "center", [0, -2]).Text);
+        var narrower = ElectrodeDrag.Outline(
             moved, null, ViewportElectrodes.Of(moved).Single(e => e.Name == "center"), declared, null, matrix, Wide, High);
-        Assert.Equal(outward.Top, wider.SelectMany(l => l.Where((_, i) => i % 2 == 1)).Min(), 0.1);
-        Assert.Equal(outward.Bottom, wider.SelectMany(l => l.Where((_, i) => i % 2 == 1)).Max(), 0.1);
+        Assert.Equal(inward.Top, narrower.SelectMany(l => l.Where((_, i) => i % 2 == 1)).Min() + (4 * 0.208), 0.1);
+        Assert.Equal(inward.Bottom, narrower.SelectMany(l => l.Where((_, i) => i % 2 == 1)).Max() - (4 * 0.208), 0.1);
 
         // As the redrawn model has it.
         File.WriteAllText(room.Path, ElectrodeCommand.Move(room.Path, "center", [2, 0]).Text);
