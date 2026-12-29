@@ -380,6 +380,11 @@ public static partial class Program
                 Console.Error.WriteLine($"        {why}");
             }
 
+            if (model.OnlySome is { } some)
+            {
+                Console.Error.WriteLine($"        {some}");
+            }
+
             foreach (var drift in model.Drift)
             {
                 Console.Error.WriteLine($"        {drift}");

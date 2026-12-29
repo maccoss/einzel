@@ -28,7 +28,23 @@ public sealed record ProjectModel(
     bool Ran,
     bool Current,
     IReadOnlyList<string> Drift,
-    IReadOnlyList<string> Notes);
+    IReadOnlyList<string> Notes)
+{
+    /// <summary>How many stored results name it.</summary>
+    public int Results { get; init; }
+
+    /// <summary>Which of them no longer stand, by the name of the run or the study.</summary>
+    /// <remarks>A model run again after an edit has a run that stands beside the studies of it from before, and it is those that are to be done again.</remarks>
+    public IReadOnlyList<string> Outdated { get; init; } = [];
+
+    /// <summary>Which results no longer stand, as a sentence, or null where all do or none do.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? OnlySome => Outdated.Count == 0 || Outdated.Count == Results
+        ? null
+        : string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"{Results - Outdated.Count} of {Results} results still {(Results - Outdated.Count == 1 ? "stands" : "stand")}; to be run again: {string.Join(", ", Outdated)}");
+}
 
 /// <summary>A stored result whose model is gone.</summary>
 /// <param name="Manifest">The manifest, relative to the project root.</param>
@@ -268,7 +284,19 @@ public static class ProjectCommand
             [.. results.SelectMany(r => r.Drift).Distinct(StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal)],
             [.. results.SelectMany(r => r.Notes).Distinct(StringComparer.Ordinal)
-                .Order(StringComparer.Ordinal)]);
+                .Order(StringComparer.Ordinal)])
+        {
+            Results = results.Count,
+            Outdated = [.. results.Where(r => !r.Current).Select(r => Called(r.Manifest)).Order(StringComparer.Ordinal)],
+        };
+
+        static string Called(string manifest)
+        {
+            const string Ending = ".manifest.json";
+            var name = Path.GetFileName(manifest);
+
+            return name.EndsWith(Ending, StringComparison.OrdinalIgnoreCase) ? name[..^Ending.Length] : name;
+        }
     }
 
     /// <summary>One validation error as a single line.</summary>

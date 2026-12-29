@@ -30,9 +30,10 @@ public sealed class ProjectRow
             !model.Valid ? ("invalid", "bad")
             : !model.Ran ? ("not run", "neutral")
             : model.Current ? ("current", "good")
-            : ("stale", "warn");
+            : (model.OnlySome is null ? "stale" : "partly stale", "warn");
 
         Detail = model.Problem
+            ?? model.OnlySome
             ?? (model.Drift.Count > 0 ? string.Join("; ", model.Drift) : null)
             ?? (model.Notes.Count > 0 ? string.Join("; ", model.Notes) : null)
             ?? (model.Ran ? "the stored result still stands" : "no stored result");
@@ -68,7 +69,7 @@ public sealed class ProjectRow
     /// <summary>Whether the window has this one open.</summary>
     public bool Open { get; }
 
-    /// <summary>invalid, not run, stale or current.</summary>
+    /// <summary>invalid, not run, stale, partly stale or current.</summary>
     public string State { get; }
 
     /// <summary>How the state should read: bad, warn, neutral or good.</summary>

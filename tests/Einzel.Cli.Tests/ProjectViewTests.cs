@@ -152,6 +152,20 @@ public sealed class ProjectViewTests(ITestOutputHelper output) : IDisposable
         Assert.False(stale.Current);
         Assert.NotEmpty(stale.Drift);
         Assert.Equal(1, edited.Drifted);
+        Assert.Equal((1, null), (stale.Results, stale.OnlySome));
+
+        // Scanned and run after the edit, and edited and run again: the run stands, and it is the scan that does not.
+        StudyCommand.Scan(model, new ScanRequest("ion/massToCharge", 400, 600, "flightTime", 2), new Einzel.Project.ProjectLayout(_root));
+        Assert.Equal(0, Cli("run", model).ExitCode);
+        Assert.Null(Assert.Single(ProjectCommand.Execute(_root).Models, m => m.Ran).OnlySome);
+
+        Edit(model);
+        Assert.Equal(0, Cli("run", model).ExitCode);
+
+        var partly = Assert.Single(ProjectCommand.Execute(_root).Models, m => m.Ran);
+        Assert.False(partly.Current);
+        Assert.Equal("1 of 2 results still stands; to be run again: refl-ion-massToCharge-flightTime.scan", partly.OnlySome);
+        Assert.Contains("to be run again: refl-ion-massToCharge", Cli("project", _root).Stderr, StringComparison.Ordinal);
     }
 
     /// <summary>
