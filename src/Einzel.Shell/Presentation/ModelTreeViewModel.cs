@@ -36,7 +36,7 @@ public sealed partial class ParameterRow(ParameterOutline outline)
 
         return new ParameterRow(new ParameterOutline(
             setting.Path, setting.Value, setting.Expression, setting.Unit, setting.ResolvedSi,
-            setting.Minimum, null, setting.Description, setting.Editable))
+            setting.Minimum, setting.Maximum, setting.Description, setting.Editable))
         {
             Label = setting.Label,
             Group = setting.Group,
@@ -621,11 +621,11 @@ public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
                 return false;
             }
 
-            _session.Edit(outcome.Changed[^1], text, command(ShellSession.Quoted(_session.Journal.ModelPath)));
+            _session.Edit(outcome.Changed is [.., var last] ? last : $"{outcome.Action} {outcome.Name}", text, command(ShellSession.Quoted(_session.Journal.ModelPath)));
         }
-        catch (EinzelException refusal)
+        catch (Exception refusal) when (ElectrodeEditor.Unreadable(refusal))
         {
-            Status = Because(refusal.Error);
+            Status = $"Not done: {Words.Refusal(refusal)}";
             return false;
         }
 
@@ -660,9 +660,9 @@ public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
         {
             with = ModelSettings.ToGoWith(File.ReadAllText(_session.Journal.ModelPath), row.Name, row.Choices[index]);
         }
-        catch (EinzelException refusal)
+        catch (Exception refusal) when (ElectrodeEditor.Unreadable(refusal))
         {
-            Status = refusal.Error.Constraint;
+            Status = Words.Refusal(refusal);
 
             return ParameterEdit.Refused;
         }
@@ -737,7 +737,7 @@ public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
 
             _session.Edit(described, edited!);
         }
-        catch (EinzelException refusal)
+        catch (Exception refusal) when (ElectrodeEditor.Unreadable(refusal))
         {
             // AGT-3's error is already a recovery instruction, so the window shows it
             // rather than writing its own.
@@ -767,7 +767,7 @@ public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
         {
             step();
         }
-        catch (EinzelException nothing)
+        catch (Exception nothing) when (ElectrodeEditor.Unreadable(nothing))
         {
             // Looking for the step may have found the file changed by something else, and what is on show is not that.
             if (_session.Journal.Content != shown)
@@ -775,7 +775,7 @@ public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
                 Refresh();
             }
 
-            Status = nothing.Error.Constraint;
+            Status = ElectrodeEditor.Why(nothing);
 
             return false;
         }
@@ -784,6 +784,9 @@ public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
 
         return true;
     }
+
+    // Whether the model has been read once, so that there is something to leave on show.
+    private bool _read;
 
     /// <summary>Re-reads the model, the journal, and the commands.</summary>
     /// <remarks>
@@ -794,8 +797,20 @@ public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
     /// </remarks>
     public void Refresh()
     {
-        var outline = OutlineCommand.Execute(_session.Journal.ModelPath);
+        OutlineOutcome outline;
 
+        try
+        {
+            outline = OutlineCommand.Execute(_session.Journal.ModelPath);
+        }
+        catch (Exception gone) when (_read && ElectrodeEditor.Unreadable(gone))
+        {
+            // Deleted, or held by another program, while it was open: said, and what was last read stays on show. One that never opened has nothing to stay.
+            Status = $"The model can no longer be read: {Words.Refusal(gone)}";
+            return;
+        }
+
+        _read = true;
         Parameters.Clear();
 
         foreach (var parameter in outline.Parameters)

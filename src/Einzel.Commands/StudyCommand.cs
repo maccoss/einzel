@@ -985,7 +985,7 @@ public static partial class StudyCommand
                 Path = at,
                 Constraint = outline.Settings.FirstOrDefault(s => s.Path == ModelSettings.Named(name)) is not { } setting
                     ? outline.Parameters.Any(p => p.Name == name)
-                        ? $"every phase gives '{name}' a value of its own, so varying the one outside them would change nothing"
+                        ? StudyBinding.Held(name)
                         : $"the model has no parameter or setting '{name}'"
                     : setting.Expression is { } formula
                         ? $"'{name}' is worked out as '{formula}', so its value is the formula's"
@@ -1012,7 +1012,7 @@ public static partial class StudyCommand
     /// <summary>What a study of a model can vary: its free parameters, and then the settings outside them.</summary>
     private static IEnumerable<ParameterOutline> Varied(OutlineOutcome outline) =>
         outline.Parameters.Where(p => p is { Editable: true, Value: not null, HeldByPhases: false }).Concat(outline.Settings.Where(s => s.Variable).Select(
-            s => new ParameterOutline(s.Path, s.Value, null, s.Unit, s.ResolvedSi, s.Minimum, null, s.Description, true)));
+            s => new ParameterOutline(s.Path, s.Value, null, s.Unit, s.ResolvedSi, s.Minimum, s.Maximum, s.Description, true)));
 
     /// <summary>Describes a search for the best value of one parameter, and runs it.</summary>
     /// <param name="modelPath">The model.</param>

@@ -644,7 +644,9 @@ public sealed class UnknownFlagTests(ITestOutputHelper output)
             foreach (Match literal in Regex.Matches(text, "\"einzel ([a-z][a-z-]*(?: [^\"]*)?)\""))
             {
                 // An interpolated hole is one word: a path, a name - or, named `flag`, a flag.
-                var words = Regex.Replace(literal.Groups[1].Value, @"\{(?!flag\})[^}]*\}", "x").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                // One that follows a flag with no space between brings its own separator.
+                var spaced = Regex.Replace(literal.Groups[1].Value, @"(--[a-z][a-z-]*)\{", "$1 {");
+                var words = Regex.Replace(spaced, @"\{(?!flag\})[^}]*\}", "x").Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
                 if (!VerbFlags.ByVerb.ContainsKey(words[0]) && VerbFlags.Family(words[0]) is null)
                 {

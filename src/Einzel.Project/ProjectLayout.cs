@@ -72,8 +72,8 @@ public sealed class ProjectLayout
         return null;
     }
 
-    /// <summary>The project a file belongs to: the one it sits in, or its own folder where it sits in none.</summary>
-    /// <param name="path">The file.</param>
+    /// <summary>The project a file belongs to: the one it sits in, or the folder of its model where it sits in none.</summary>
+    /// <param name="path">The file, or a folder.</param>
     /// <returns>The project.</returns>
     /// <exception cref="ArgumentException"><paramref name="path"/> is null or blank.</exception>
     /// <remarks>
@@ -88,8 +88,26 @@ public sealed class ProjectLayout
 
         var full = Path.GetFullPath(path);
 
-        return Find(full) ?? new ProjectLayout(Path.GetDirectoryName(full) ?? full);
+        if (Find(full) is { } project)
+        {
+            return project;
+        }
+
+        if (Directory.Exists(full))
+        {
+            return new ProjectLayout(full);
+        }
+
+        var beside = Path.GetDirectoryName(full) ?? full;
+
+        // A study written for a model in a plain folder is in that folder's studies/, and its results are with the model's.
+        return Kept.Contains(Path.GetFileName(beside), StringComparer.OrdinalIgnoreCase) && Path.GetDirectoryName(beside) is { } above && !LooksLikeAModel(full)
+            ? new ProjectLayout(above)
+            : new ProjectLayout(beside);
     }
+
+    // The folders made beside a model for what is kept with it, whose files are read by path.
+    private static readonly string[] Kept = ["studies", "tests", "figures"];
 
     /// <summary>The project root, as an absolute path.</summary>
     public string Root { get; }

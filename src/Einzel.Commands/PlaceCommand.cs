@@ -73,7 +73,7 @@ public static class PlaceCommand
     /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
     /// <remarks>
     /// All three parts at once: written one at a time, the way from x to z goes through a direction of no length, which is refused.
-    /// A detector the ions would then start behind is swung round to be as far ahead of them as it was, since no flight reaches the
+    /// A detector the ions would then start behind is swung round to be as far from them as it was, since no flight reaches the
     /// back of one, and one without an edge has no other way it can be moved first.
     /// </remarks>
     /// <exception cref="EinzelException">There is no such thing, or the way is not one.</exception>
@@ -175,14 +175,16 @@ public static class PlaceCommand
             if (kind == PlaceKind.Detector && name is null && Before.Model is { } model)
             {
                 var normal = new Vec3(facing[0], facing[1], facing[2]).Normalized();
-                var ahead = Vec3.Dot(model.SourcePosition - model.DetectorPoint, model.DetectorNormal);
+                // How far apart they are, and not how far along the way it faces: turned a quarter it faces past the ions, a hair ahead of them.
+                var ahead = (model.SourcePosition - model.DetectorPoint).Length;
 
-                if (Vec3.Dot(model.SourcePosition - model.DetectorPoint, normal) <= 0.0 && ahead > 0.0)
+                // In the plane is where one turned a quarter leaves the source, and rounding puts it on either side.
+                if (Vec3.Dot(model.SourcePosition - model.DetectorPoint, normal) <= 1e-9 * ahead && Vec3.Dot(model.SourcePosition - model.DetectorPoint, model.DetectorNormal) > 0.0)
                 {
                     var by = model.SourcePosition - (normal * ahead) - model.DetectorPoint;
 
                     Move(vector, "detector", called, [.. new[] { by.X, by.Y, by.Z }.Select(d => Tidy(1e3 * d))]);
-                    Say($"{called} is swung round the ion source, {(1e3 * ahead).ToString("G6", CultureInfo.InvariantCulture)} mm ahead of it as before");
+                    Say($"{called} is swung round the ion source, {(1e3 * ahead).ToString("G6", CultureInfo.InvariantCulture)} mm from it as before");
                 }
             }
 
