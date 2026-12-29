@@ -27,7 +27,7 @@ public sealed partial class WarningNote : INotifyPropertyChanged
         Severity = warning.Severity;
         Says = words.Says;
         Do = Words.Advice(words.Do ?? string.Empty);
-        Settings = [.. Quoted().Matches(words.Do ?? string.Empty).Select(m => m.Groups[1].Value).Distinct(StringComparer.Ordinal)];
+        Settings = [.. Quoted().Matches(words.Do ?? string.Empty).Select(m => m.Groups[1].Value)];
         Detail = $"{warning.Message} ({warning.Code})";
     }
 
