@@ -78,6 +78,39 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(results.Rows, r => r is FigureClassHeader { Heading: "About one packet's arrival", Beside: "", Tip: "Accuracy class T" });
     }
 
+    /// <summary>
+    /// What qualifies every figure is said once above them, and each still says that it is qualified: with a sentence
+    /// under each, nothing that qualifies a number is lost and none is said twice.
+    /// </summary>
+    [Fact]
+    public async Task WhatQualifiesEveryFigureIsSaidOnceAboveThem()
+    {
+        var path = Path.Combine(_root, "deflected.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["outline", path, "--set", "platePotential=60"]));
+
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var results = new ResultsViewModel(session);
+
+        Assert.True(await results.RefreshAsync(preview: false), results.Status);
+
+        var above = Assert.Single(results.Rows.OfType<OfAllFigures>());
+        var figures = results.Rows.OfType<FigureRow>().ToList();
+
+        output.WriteLine(above.Says + "\n" + string.Join("\n", figures.Select(f => f.Name + ": " + f.Warnings)));
+        Assert.Same(above, results.Rows[0]);
+        Assert.Contains("crossed the detector's plane outside the instrument", above.Says, StringComparison.Ordinal);
+        Assert.True(figures.Count > 2);
+        Assert.All(figures, f => Assert.EndsWith("s said above of them all.", f.Warnings, StringComparison.Ordinal));
+        Assert.All(figures, f => Assert.DoesNotContain("outside the instrument", f.Warnings, StringComparison.Ordinal));
+        Assert.Contains(figures, f => f.Warnings == "As said above of them all.");
+
+        // One of them has something of its own, which is not said of the rest.
+        Assert.Contains(figures, f => f.Warnings.Contains("leaves out the error", StringComparison.Ordinal));
+        Assert.DoesNotContain("leaves out the error", above.Says, StringComparison.Ordinal);
+        Assert.All(figures, f => Assert.False(string.IsNullOrEmpty(f.WarnedInFull)));
+    }
+
     /// <summary>A quick look says that a run gives the rest, and gives no range where it compared nothing.</summary>
     [Fact]
     public async Task AQuickLookSaysWhatItLeftOut()

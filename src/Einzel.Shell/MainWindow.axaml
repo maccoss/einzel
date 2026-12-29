@@ -1092,6 +1092,12 @@
                         </StackPanel>
                       </Grid>
                     </DataTemplate>
+                    <DataTemplate x:DataType="presentation:OfAllFigures">
+                      <StackPanel Margin="6,4,2,6">
+                        <TextBlock Text="Of all the figures below" FontSize="11" FontWeight="Bold" Foreground="#E08A70" />
+                        <TextBlock Text="{Binding Says}" FontSize="11" Foreground="#E08A70" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </DataTemplate>
                     <DataTemplate x:DataType="presentation:AbsentFigures">
                       <StackPanel Margin="6,2,2,6">
                         <TextBlock Text="{Binding Why}" FontSize="11" Foreground="#C8C8C8" TextWrapping="Wrap" />
