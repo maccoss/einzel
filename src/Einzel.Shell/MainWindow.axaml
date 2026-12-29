@@ -861,6 +861,16 @@
                 <!-- A box for each thing it holds, filled in from what is selected. `einzel electrode set`. -->
                 <StackPanel x:Name="ElectrodeSetting" Spacing="4" />
                 <TextBlock x:Name="SettingAbout" FontSize="12" Foreground="#505860" TextWrapping="Wrap" IsVisible="False" />
+                <!-- `einzel electrode set`, with a generator to make. -->
+                <ToggleButton x:Name="AnotherDrive" Content="Another frequency..." IsVisible="False"
+                              ToolTip.Tip="Drive this electrode at a second frequency beside the RF, as an ion trap does to throw ions out. The other electrodes then have a box for it too." />
+                <StackPanel x:Name="DriveCard" Spacing="6" IsVisible="False" Margin="8,0,0,0">
+                  <ItemsControl x:Name="DriveFields" Width="250" HorizontalAlignment="Left" />
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button x:Name="DriveNow" Content="Add it" MinWidth="56" />
+                    <Button x:Name="DriveCancel" Content="Cancel" MinWidth="56" />
+                  </StackPanel>
+                </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <ToggleButton x:Name="MoveElectrode" Content="Change" MinWidth="56"
                                 ToolTip.Tip="Move, resize, rename, copy, repeat or remove this electrode, or cut a hole in it. While this is in, drag the electrode in the picture and it goes along whichever of its axes the mouse follows; drag one of the handles round it and that side goes." />

@@ -22,7 +22,7 @@ public sealed class ProjectWorkTests : IDisposable
     private ShellSession Project() => ShellSession.NewProject(In("project"), Person);
 
     /// <summary>What a journaled line does when somebody runs it.</summary>
-    private static int Replay(string line)
+    internal static int Replay(string line)
     {
         Assert.StartsWith("einzel ", line, StringComparison.Ordinal);
 

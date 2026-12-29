@@ -15,7 +15,7 @@ public static partial class Program
         + "       einzel electrode move <model.json> --name <name> --by-mm x,y[,z]\n"
         + "       einzel electrode resize <model.json> --name <name> --face low-x|high-x|low-y|high-y|low-z|high-z|radius --grow-mm <d>\n"
         + "       einzel electrode turn <model.json> --name <name> --about x|y|z --degrees <d>\n"
-        + "       einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator> | --rf-mhz <f>]]\n"
+        + "       einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator>] [--rf-mhz <f>]]\n"
         + "       einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]\n"
         + "       einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]\n"
         + "                            --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]\n"

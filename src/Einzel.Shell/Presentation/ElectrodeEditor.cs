@@ -241,6 +241,51 @@ public sealed partial class ElectrodeEditor
     /// <summary>The frequency a field's first generator is made with, in megahertz: a middling one, and a setting from then on.</summary>
     public const double FirstMegahertz = 1.0;
 
+    /// <summary>Whether another generator can be given to the selected electrode's field, beside those it has.</summary>
+    public bool TakesAnother => Target is { Supplies.Count: > 0 } t && (t.Volts is not null || t.Copies > 1);
+
+    /// <summary>The boxes another generator is made from.</summary>
+    /// <returns>Its name, its frequency, and what the selected electrode has from it.</returns>
+    /// <remarks>It starts a tenth of the way to the frequency the first one is made with, where ions held by that one may swing.</remarks>
+    public IReadOnlyList<ElectrodeField> GeneratorForm() =>
+    [
+        new("name", "Name", Enumerable.Range(1, 99).Select(i => i == 1 ? "excite" : $"excite{i}").First(name => Target?.Supplies.Any(s => s.Drive == name) != true)),
+        new("frequency", "Frequency, MHz", Written(FirstMegahertz / 10.0)),
+        new("amplitude", "Amplitude here, V", string.Empty),
+    ];
+
+    /// <summary>Makes another generator for the selected electrode's field, and connects the electrode to it.</summary>
+    /// <param name="form">The boxes, filled in.</param>
+    /// <returns>Whether the model changed.</returns>
+    /// <remarks>
+    /// The other electrodes have a box for it from then on. A pair driven against each other is one given an amplitude and the other
+    /// the same with a minus sign.
+    /// </remarks>
+    public bool AddGenerator(IReadOnlyList<ElectrodeField> form)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+
+        if (Target is not { } t || !TakesAnother)
+        {
+            return false;
+        }
+
+        string Typed(string key) => form.FirstOrDefault(f => f.Key == key)?.Value?.Trim() ?? string.Empty;
+
+        if (Number(Typed("frequency")) is not { } frequency || Volts(Typed("amplitude")) is not { } volts)
+        {
+            _noted = false;
+            Status = "Another frequency needs a number of megahertz, and the volts this electrode has at it.";
+            return false;
+        }
+
+        var called = Typed("name");
+
+        return Do(
+            () => ElectrodeCommand.SetVolts(_session.Journal.ModelPath, t.Name, null, volts, called, t.Element, frequency),
+            path => $"einzel electrode set {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --rf-volts {Written(volts)} --drive {ShellSession.Quoted(called)} --rf-mhz {Written(frequency)}");
+    }
+
     /// <summary>What works out one of the things the selected electrode holds, as the settings list writes it; null where it is a number of its own.</summary>
     /// <param name="drive">Which, of <see cref="Holds"/>.</param>
     /// <returns>An equals sign and the formula, or null.</returns>

@@ -46,6 +46,7 @@ public sealed partial class MainWindow
 
         WireHoles();
         WireRows();
+        WireDrives();
 
         var adding = this.FindControl<ToggleButton>("AddElectrode")!;
         var where = this.FindControl<ComboBox>("AddTo")!;
@@ -114,6 +115,7 @@ public sealed partial class MainWindow
 
         ShowFaces();
         ShowHolds();
+        ShowDriveForm();
         ShowGhost();
         this.FindControl<Button>("RemoveElectrode")!.IsVisible = _editor?.Target is not null;
         this.FindControl<Button>("MoveBy")!.IsVisible = this.FindControl<Button>("CopyBy")!.IsVisible = _editor?.Target?.Axes.Length > 0;
@@ -279,6 +281,50 @@ public sealed partial class MainWindow
 
             Edited(made);
         };
+    }
+
+    // The electrode the boxes for another generator were made for.
+    private (string Name, int Element)? _driven;
+
+    private void WireDrives()
+    {
+        var another = this.FindControl<ToggleButton>("AnotherDrive")!;
+
+        this.FindControl<ItemsControl>("DriveFields")!.ItemTemplate = this.FindControl<ItemsControl>("AddFields")!.ItemTemplate;
+        another.IsCheckedChanged += (_, _) => ShowDriveForm();
+        this.FindControl<Button>("DriveCancel")!.Click += (_, _) => another.IsChecked = false;
+        this.FindControl<Button>("DriveNow")!.Click += (_, _) =>
+        {
+            var made = _editor?.AddGenerator(this.FindControl<ItemsControl>("DriveFields")!.ItemsSource as IReadOnlyList<ElectrodeField> ?? []);
+
+            if (made == true)
+            {
+                another.IsChecked = false;
+            }
+
+            Edited(made);
+        };
+    }
+
+    /// <summary>Shows the boxes for another generator while one is being made, made afresh for another electrode and kept for the same one.</summary>
+    private void ShowDriveForm()
+    {
+        var another = this.FindControl<ToggleButton>("AnotherDrive")!;
+        var target = _editor is { TakesAnother: true, Target: { } t } ? (t.Name, t.Element) : ((string, int)?)null;
+        var show = another.IsChecked == true && target is not null;
+
+        another.IsVisible = target is not null;
+        this.FindControl<StackPanel>("DriveCard")!.IsVisible = show;
+
+        if (!show)
+        {
+            _driven = null;
+        }
+        else if (_driven != target)
+        {
+            _driven = target;
+            Items("DriveFields", _editor!.GeneratorForm());
+        }
     }
 
     /// <summary>One form at a time: asking for either puts the other away.</summary>
