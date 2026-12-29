@@ -13,7 +13,7 @@ public static partial class Program
         + "from starts the model's ions as another model's run recorded them at a plane, in results/<model>.crossings.csv\n"
         + "(einzel plane add). they are put where the model's ions started before and turned to set off the way those did;\n"
         + "--in-place leaves them where they were recorded. list says what the project has recorded.\n"
-        + "move keeps the formula that places it, as einzel electrode move does. --ion is for an ion with a source of its own.\n"
+        + "move keeps the formula that places it. --ion is for an ion with a source of its own.\n"
         + "each takes [--json], and all but list take [--dry-run]\n";
 
     private static int Source(string[] args, CommandLine options)
