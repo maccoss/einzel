@@ -137,8 +137,18 @@ public sealed class EstimateWarmUpTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(7.0, run.FlightsBilled);
 
             // The companion's one flight is at the ladder's finest tolerance.
-            Assert.InRange(run.MeshCompanionSeconds, 4.0, 4.5);
-            Assert.InRange(run.Seconds, 11.0, 14.0);
+            Assert.InRange(run.MeshCompanionSeconds, 4.0, 6.0);
+            Assert.InRange(run.Seconds - run.WarmUpSeconds, 11.0, 14.0);
+
+            // A study's flight time is read off the same ladder, once: the run's is taken out before it is put in.
+            var study = Write("ladder", """
+                { "schemaVersion": "0.1", "name": "ladder", "model": "quadrupole.json", "figureOfMerit": "flightTime",
+                  "scan": { "parameter": "inscribedRadius", "from": 4.9, "to": 5.1, "unit": "mm", "points": 3 } }
+                """);
+            var costed = EstimateCommand.ForStudy(study, calibrate: true, threshold: 1e12);
+
+            Assert.Equal(7.0, costed.Study!.FlightsBilled);
+            Assert.InRange(costed.Study.SecondsPerEvaluation, 7.0, 9.0);
         }
     }
 

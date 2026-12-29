@@ -530,6 +530,9 @@ public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
             Assert.True(flown.TrajectoryMeasured);
             Assert.Equal(3.0, flown.TrajectorySeconds, 9);
             Assert.NotEmpty(model.Phases);
+
+            // A run walked phase by phase flies its ion once and no convergence ladder.
+            Assert.Equal(1.0, flown.FlightsBilled);
         }
     }
 

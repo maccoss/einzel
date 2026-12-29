@@ -270,7 +270,7 @@ public sealed class StudyMemoryEstimateTests(ITestOutputHelper output) : IDispos
             var costed = EstimateCommand.ForStudy(path, calibrate: false);
             var study = costed.Study!;
             output.WriteLine($"{study.Kind}: {study.Evaluations} in the time of {study.ElapsedEvaluations:F2}");
-            Assert.Equal(study.ElapsedEvaluations * study.SecondsPerEvaluation, costed.Seconds, 9);
+            Assert.Equal((study.ElapsedEvaluations * study.SecondsPerEvaluation) + costed.WarmUpSeconds, costed.Seconds, 9);
             Assert.Equal(study.ElapsedEvaluations < study.Evaluations, costed.Basis.Contains("some run at once", StringComparison.Ordinal));
 
             return study;
