@@ -94,6 +94,50 @@ public sealed class CheckMeshTests : IDisposable
         Assert.Contains("no mesh to check", await new ResultsViewModel(Lens("single-stage-reflectron")).CheckMeshAsync(), StringComparison.Ordinal);
     }
 
+    /// <summary>What qualifies the figures is said once: not above them where a run has it beside them, and what is of the finer mesh as that mesh's.</summary>
+    [Theory]
+    [InlineData("20", "meet exactly on a line of the mesh", false)]
+    [InlineData("7.9687", "just misses a line of the mesh", true)]
+    public async Task WhatQualifiesItIsSaidOnce(string radius, string says, bool onlyFiner)
+    {
+        var session = Lens();
+        var path = session.Journal.ModelPath;
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        document["fields"]![0]!["solve"]!["electrodes"]![1]!["maxY"]!["value"] = double.Parse(radius, System.Globalization.CultureInfo.InvariantCulture);
+        File.WriteAllText(path, document.ToJsonString());
+
+        var results = new ResultsViewModel(session);
+        var before = await results.CheckMeshAsync();
+        Assert.Contains(says, before, StringComparison.Ordinal);
+        Assert.Equal(onlyFiner, before[before.IndexOf("On the finer mesh:", StringComparison.Ordinal)..].Contains(says, StringComparison.Ordinal));
+
+        var record = WarningNote.Of(MeshCommand.Execute(path).Warnings).Where(n => n.ForTheRecord).ToList();
+        Assert.All(record, note => Assert.DoesNotContain(note.Says, before, StringComparison.Ordinal));
+
+        Assert.True(await results.RefreshAsync(preview: false));
+        Assert.Equal(onlyFiner, (await results.CheckMeshAsync()).Contains(says, StringComparison.Ordinal));
+        Assert.Equal(!onlyFiner, results.Warnings.Any(w => w.Says.Contains(says, StringComparison.Ordinal)));
+    }
+
+    /// <summary>With several kinds of ion, each row says how far its own ion's figure moves.</summary>
+    [Fact]
+    public async Task EachKindOfIonHasItsOwn()
+    {
+        var session = Lens();
+        var path = session.Journal.ModelPath;
+        File.WriteAllText(path, IonCommand.Add(path, 600, name: "heavy").Text);
+        session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+
+        var results = new ResultsViewModel(session);
+        Assert.True(await results.RefreshAsync(preview: false));
+        await results.CheckMeshAsync();
+
+        var times = Figures(results).Where(r => r.Name == "flightTime").ToList();
+        Assert.Equal(2, times.Count);
+        Assert.NotEqual(times[0].FinerMesh, times[1].FinerMesh);
+        Assert.All(times, row => Assert.StartsWith(row.Value.Split(' ')[0][..4], row.FinerMesh, StringComparison.Ordinal));
+    }
+
     /// <summary>A check that was stopped says so, and writes nothing beside the figures.</summary>
     [Fact]
     public async Task AStoppedCheckLeavesTheFigures()

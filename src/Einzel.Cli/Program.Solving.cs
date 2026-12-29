@@ -735,7 +735,7 @@ public static partial class Program
             }
         }
 
-        Warn(outcome.Warnings);
+        Warn([.. outcome.Warnings, .. outcome.FinerWarnings.Select(w => w with { Message = "at half the cell size: " + w.Message })]);
 
         return (int)ExitCode.Success;
 

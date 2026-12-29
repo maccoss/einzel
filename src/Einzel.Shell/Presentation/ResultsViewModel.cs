@@ -4,6 +4,7 @@ using System.Globalization;
 
 using Einzel.Commands;
 using Einzel.Core.Errors;
+using Einzel.Core.Results;
 
 namespace Einzel.Shell.Presentation;
 
@@ -461,10 +462,14 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
             }
 
             // What the run of it said already is in the list below, or beside the figure it is of.
-            var onShow = Warnings.Select(n => n.Says).Concat(Rows.OfType<FigureRow>().SelectMany(row => row.Said));
+            var onShow = Warnings.Select(n => n.Says).Concat(Rows.OfType<FigureRow>().SelectMany(row => row.Said)).ToHashSet(StringComparer.Ordinal);
+            var own = New(outcome.Warnings);
+            var finer = New(outcome.FinerWarnings);
 
-            return MeshCommand.Say(outcome)
-                + string.Concat(WarningNote.Of(outcome.Warnings).Where(n => !n.ForTheRecord).Select(n => n.Says).Except(onShow, StringComparer.Ordinal).Select(says => " " + says));
+            return MeshCommand.Say(outcome) + own + (finer.Length > 0 ? " On the finer mesh:" + finer : string.Empty);
+
+            string New(IEnumerable<ValidityWarning> warnings) => string.Concat(
+                WarningNote.Of(warnings).Where(n => !n.ForTheRecord).Select(n => n.Says).Where(onShow.Add).Select(says => " " + says));
         }
         catch (EinzelException refusal)
         {

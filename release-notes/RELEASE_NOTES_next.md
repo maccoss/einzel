@@ -196,6 +196,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - **Advice beside a result names the setting to change, and has a button that goes to its box.** "Launch more ions" is `Raise "ions flown"`, with **Go to ions flown**.
 - Scan says under the figure chosen what it is. The focusing coefficients are called "focusing |C1|", |C2| and |C3|, on graphs too: they are magnitudes, and never cross zero.
 - A number with no unit says what it is a number of, in the window and in `einzel outline`: an energy spread is "part of the energy: 0.01 is 1 %".
+- **Check mesh**, on the Results tab, says whether the answers depend on the mesh. It works every figure out again at half the cell size and writes beside each one how far it moved, and above them which moved by
+  more than their uncertainty. `einzel mesh model.json` does the same.
 
 ## Bug Fixes
 - `einzel boundary` reads its threshold in the figure's own unit, as it prints it: 20 for a flight time is 20 us. It had

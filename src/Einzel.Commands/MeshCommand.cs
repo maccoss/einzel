@@ -42,9 +42,13 @@ public sealed record MeshFigure(string Name, string? Ion, FigureEnvelope? AsGive
 /// <param name="ModelPath">The model.</param>
 /// <param name="Meshes">Its solved fields.</param>
 /// <param name="Figures">Its figures, those of one kind of ion together.</param>
-/// <param name="Warnings">What qualifies the comparison (GRD-2).</param>
+/// <param name="Warnings">What qualifies the comparison, and the figures on the model's own mesh (GRD-2).</param>
 public sealed record MeshOutcome(
-    string ModelPath, IReadOnlyList<CheckedMesh> Meshes, IReadOnlyList<MeshFigure> Figures, IReadOnlyList<ValidityWarning> Warnings);
+    string ModelPath, IReadOnlyList<CheckedMesh> Meshes, IReadOnlyList<MeshFigure> Figures, IReadOnlyList<ValidityWarning> Warnings)
+{
+    /// <summary>What qualifies the figures at half the cell size and not those on the model's own mesh.</summary>
+    public IReadOnlyList<ValidityWarning> FinerWarnings { get; init; } = [];
+}
 
 /// <summary>Works a model's figures out again at half the cell size, and says how far each one moves.</summary>
 /// <remarks>
@@ -97,11 +101,11 @@ public static class MeshCommand
                 "halve the cell size and the density cells and run it again");
         }
 
-        var warnings = new List<ValidityWarning>();
+        var (warnings, ofTheFiner) = (new List<ValidityWarning>(), new List<ValidityWarning>());
         var meshes = Meshes(model);
 
         var given = Figures(model, own: true, warnings);
-        var finer = Figures(MeshUncertainty.AtCells(model, 0.5), own: false, warnings);
+        var finer = Figures(MeshUncertainty.AtCells(model, 0.5), own: false, ofTheFiner);
 
         List<MeshFigure> figures =
         [
@@ -120,7 +124,11 @@ public static class MeshCommand
                 WarningSeverity.Qualified));
         }
 
-        return new MeshOutcome(path, meshes, figures, [.. warnings.DistinctBy(w => (w.Code, w.Message, w.Severity))]);
+        return new MeshOutcome(path, meshes, figures, [.. warnings.DistinctBy(w => (w.Code, w.Message, w.Severity))])
+        {
+            // By code: the numbers in what they say differ from one mesh to the other.
+            FinerWarnings = [.. ofTheFiner.DistinctBy(w => (w.Code, w.Severity)).ExceptBy(warnings.Select(w => (w.Code, w.Severity)), w => (w.Code, w.Severity))],
+        };
 
         Dictionary<(int Ion, string Name), FigureEnvelope> Figures(CompiledModel on, bool own, List<ValidityWarning> earned)
         {

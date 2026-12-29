@@ -29,6 +29,7 @@ public sealed class MeshCommandTests(ITestOutputHelper output) : IDisposable
     {
         Directory.CreateDirectory(Path.Combine(_root, "models"));
         var path = Path.Combine(_root, "models", $"{name}.json");
+        File.Delete(path);
         ProjectCommands.New(path, kind, name, dryRun: false);
 
         if (edit is not null)
@@ -108,6 +109,8 @@ public sealed class MeshCommandTests(ITestOutputHelper output) : IDisposable
         Assert.Equal((mesh.Nodes, mesh.FinerNodes), (NodesOf(path), NodesOf(Path.Combine(_root, "models", "finer.json"))));
         Assert.Contains(doing, line => line.Contains(mesh.FinerNodes.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
         Assert.DoesNotContain(found.Warnings, w => w.Code == MeshCommand.CollisionsDifferCode);
+        Assert.DoesNotContain(found.Warnings.Concat(found.FinerWarnings), w => w.Code == MeshUncertainty.NotInIntervalCode);
+        Assert.Empty(found.FinerWarnings.Select(w => (w.Code, w.Severity)).Intersect(found.Warnings.Select(w => (w.Code, w.Severity))));
     }
 
     /// <summary>Two kinds of ion each have their own, pushing on each other or not, and it is what a run gives them.</summary>
@@ -219,6 +222,23 @@ public sealed class MeshCommandTests(ITestOutputHelper output) : IDisposable
         Assert.Null(gone.Moved);
         Assert.Equal("no value on the finer mesh", MeshCommand.Move(gone));
         Assert.Equal("a value only on the finer mesh", MeshCommand.Move(come));
+    }
+
+    /// <summary>What a mesh found of itself is said of that mesh: the tube's face just misses a line that only the finer one has.</summary>
+    [Fact]
+    public void WhatOnlyTheFinerMeshFoundIsSaidOfIt()
+    {
+        // 20 mm across in 128 intervals, of which the 51st is on no line of the 64 the model's own has.
+        var path = New("example", "einzel-lens", model => model["fields"]![0]!["solve"]!["electrodes"]![1]!["maxY"]!["value"] = (51 * 20.0 / 128) - 5e-5);
+        var found = MeshCommand.Execute(path);
+
+        Assert.DoesNotContain(found.Warnings, w => w.Code == "mesh.face-beside-node-plane");
+        Assert.Single(found.FinerWarnings, w => w.Code == "mesh.face-beside-node-plane");
+
+        // And one both have is said once, of the model's own.
+        var both = MeshCommand.Execute(New("example", "einzel-lens", model => model["fields"]![0]!["solve"]!["electrodes"]![1]!["maxY"]!["value"] = 20));
+        Assert.Contains(both.Warnings, w => w.Code == "mesh.node-on-shared-face");
+        Assert.DoesNotContain(both.FinerWarnings, w => w.Code == "mesh.node-on-shared-face");
     }
 
     /// <summary>In a gas the two flights meet other molecules, and that is said.</summary>
