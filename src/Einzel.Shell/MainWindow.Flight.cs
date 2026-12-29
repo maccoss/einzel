@@ -44,6 +44,9 @@ public sealed partial class MainWindow
         Text("FlightName", ion?.Title ?? string.Empty);
         Text("FlightSays", ion is null ? string.Empty : string.Join(Environment.NewLine, ion.Lines()));
 
+        // Read by the time something else is selected too, and the two cards together cover a good part of the picture.
+        this.FindControl<TextBlock>("FlightHint")!.IsVisible = _electrodes.Selected is null && _places?.Selected is null;
+
         var behind = this.FindControl<Button>("FlightBehind")!;
         behind.Content = _flight.BehindText;
         behind.IsVisible = _flight.Behind is not null;
