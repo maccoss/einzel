@@ -213,6 +213,25 @@ public static class ModelSchemaWriter
             return new JsonObject { ["type"] = "number" };
         }
 
+        // A number or a formula. A number is what almost every document has.
+        if (type == typeof(RatioValue))
+        {
+            return new JsonObject
+            {
+                ["anyOf"] = new JsonArray
+                {
+                    new JsonObject { ["type"] = "number" },
+                    new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["properties"] = new JsonObject { ["expression"] = new JsonObject { ["type"] = "string" } },
+                        ["required"] = new JsonArray { "expression" },
+                        ["additionalProperties"] = false,
+                    },
+                },
+            };
+        }
+
         // A dictionary keyed by name: the parameter surface, and nothing else so
         // far. Its values get the same treatment as anything else.
         if (Dictionary(type) is { } valueType)

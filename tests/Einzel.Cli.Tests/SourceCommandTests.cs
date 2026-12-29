@@ -59,6 +59,8 @@ public sealed class SourceCommandTests : IDisposable
         Assert.Null(recorded.Rotate);
         Assert.Null(recorded.Direction);
 
+        Assert.StartsWith("the ions start as another run recorded them", FiguresOfMerit.WhyNone("turnAroundTime", Compiled(second)), StringComparison.Ordinal);
+
         var whole = Ensemble(First);
         var half = Ensemble(second);
         Assert.Equal(whole.Arrived, half.Arrived);

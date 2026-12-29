@@ -565,6 +565,19 @@ public static partial class ModelValidator
         }
     }
 
+    private static double? TryRatio(RatioValue value, string path, IReadOnlyDictionary<string, Quantity> p, List<EinzelError> errors)
+    {
+        try
+        {
+            return value.Resolve(path, p);
+        }
+        catch (EinzelException failure)
+        {
+            errors.Add(failure.Error.At(path));
+            return null;
+        }
+    }
+
     private static Vec3? TryVector(
         VectorValue? value, string path, Dimension expected,
         IReadOnlyDictionary<string, Quantity> p, List<EinzelError> errors)

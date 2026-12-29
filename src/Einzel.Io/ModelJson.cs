@@ -121,6 +121,8 @@ public static class ModelJson
                         + "model that validates and answers a different question"
                     : IsNotJson(failure)
                     ? "a comma, a quote or a bracket is missing or left over here, or just before"
+                    : failure.Message.Contains(RatioValueConverter.Forms, StringComparison.Ordinal)
+                    ? "it has no unit: write one percent as 0.01"
                     : "check that quantities are written as {\"value\": ..., \"unit\": \"...\"}",
             }, failure);
         }

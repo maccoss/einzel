@@ -207,11 +207,21 @@ public static class ToleranceStudy
 
         var solved = startFromSolved ? new SolvedPotentials() : null;
 
+        var why = string.Empty;
+
         double? Nominal()
         {
             using var keeping = solved is null ? null : SolveStarts.Keeping(solved);
 
-            return evaluate(baseline);
+            try
+            {
+                return evaluate(baseline);
+            }
+            catch (NoFigureException none)
+            {
+                why = ": " + none.Message;
+                return null;
+            }
         }
 
         var nominal = Nominal()
@@ -219,7 +229,7 @@ public static class ToleranceStudy
             {
                 Code = Core.Errors.ErrorCodes.ConvergenceFailed,
                 Path = "/",
-                Constraint = "the unperturbed model did not produce a figure of merit",
+                Constraint = "the unperturbed model did not produce a figure of merit" + why,
                 Suggestion = "a study cannot attribute variance about a nominal that does not exist",
             });
 

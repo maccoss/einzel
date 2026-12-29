@@ -5,6 +5,7 @@ using Einzel.Core.Results;
 using Einzel.Io;
 using Einzel.Project;
 using Einzel.Render;
+using Einzel.Sweeps;
 using Einzel.Transport.Integration;
 
 namespace Einzel.Commands;
@@ -755,7 +756,7 @@ public static class PlotCommand
             Reference = scan.Nominal is { } nominal && double.IsFinite(nominal)
                 ? new PlotReference("at the model's own value", nominal)
                 : null,
-            Gaps = [.. scan.Points.Where(p => p.FigureOfMerit is null).Select(p => new PlotGap(p.Value, p.Failure ?? "it ran, and this figure does not exist for it"))],
+            Gaps = [.. scan.Points.Where(p => p.FigureOfMerit is null).Select(p => new PlotGap(p.Value, p.Failure ?? NoFigureException.Unexplained))],
             Notes =
             [
                 string.Create(CultureInfo.InvariantCulture, $"{found} of {scan.Points.Count} points gave a value"),
@@ -799,7 +800,7 @@ public static class PlotCommand
             Gaps =
             [
                 .. scan.Points.Where(p => p.FigureOfMerit is null)
-                    .Select(p => new PlotGap(p.Value, p.Failure ?? "it ran, and this figure does not exist for it") { Y = p.Against }),
+                    .Select(p => new PlotGap(p.Value, p.Failure ?? NoFigureException.Unexplained) { Y = p.Against }),
             ],
             Notes =
             [
@@ -914,7 +915,7 @@ public static class PlotCommand
             ],
             Reference = search.Target is { } aim ? new PlotReference("asked for", aim) : null,
             Gaps = [.. search.Tried.Select((t, k) => (t, k)).Where(p => p.t.FigureOfMerit is null)
-                .Select(p => new PlotGap(p.k + 1, p.t.Failure ?? "it ran, and this figure does not exist for it"))],
+                .Select(p => new PlotGap(p.k + 1, p.t.Failure ?? NoFigureException.Unexplained))],
             Best = BestOf(search),
             Notes =
             [

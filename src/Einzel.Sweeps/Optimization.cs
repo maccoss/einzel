@@ -685,7 +685,7 @@ internal sealed class SearchProblem
 
         return raw is { } value && double.IsFinite(value)
             ? new OptimizationTry(physical, value, null)
-            : new OptimizationTry(physical, null, failure ?? "it ran, and this figure does not exist for it");
+            : new OptimizationTry(physical, null, failure ?? NoFigureException.Unexplained);
     }
 
     /// <summary>Enters what was found at a place in the search's own record.</summary>

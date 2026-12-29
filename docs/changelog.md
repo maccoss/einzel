@@ -573,3 +573,20 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   A mesh as fine as fits has no finer one. That was refused after the first solve, for a cell size nobody had asked for, and is refused first now with the smallest that can be checked. A second electrode's finding on the finer mesh was dropped where the first had the same code. A crossing at 1e-14 mm had "trebled".
   A field read from a file was called a formula.
+
+- **The spread of the energies can be scanned**, and the offset, and either can be a formula: schema 0.37. What a reflectron is judged by is what its resolving power does as the energies spread, and the list of what a study can vary had neither. Every other magnitude has a
+  unit and so is a block that can hold a formula; these two have none and were bare numbers. A number still reads and is written as one.
+
+  On the reflectron built in the window: 6,712 at a spread of 0.2 %, 5,499 at 1.3 %, 3,369 at 3 %. The check of it is a free flight, which takes one over the root of the energy, to 1e-9.
+
+  The test that varying a setting is editing it compared a model's settings and left the energy offset out of what it compared, so it could not have seen this one do nothing.
+
+- **A point of a study with no figure says why.** It said "it ran, and this figure does not exist for it", on the graph and in the window, and the format's own description of the field had promised "the ion was lost on rodYPlus" since it was written. Scanning a mirror's voltage now gives
+  "none of the 300 ions reached the detector: 300 hit 'back'", and a filter's m/z "it hit 'rodXMinus'". What the model has none of is said as well: no RF for a secular frequency, one ion where the figure is of a cloud, an ion that starts on the axis for where it crosses it.
+
+  **A test of it found a number that should not have been there.** A scan of a drift tube's time limit gave a transit time for a run stopped long before anything arrived: the mean over some 1e-200 of an ion. Results left such a figure out and a study
+  or a project's test did not, since the check was in Results. It is in the figures now, for the width of what an emptied tube holds as well.
+
+  It is read off the flight the figure was asked of, which the evaluation now keeps to its end, so for most it costs one more ion at most; where part of an energy scan was lost, the scan is flown again. A tolerance check refused for want of a nominal figure, and a search whose start has none, give it too. `einzel run` of one ion said it "ended as StruckElectrode" and not on what; it names the electrode.
+
+  **Three of the reasons were not so.** A density's figure had one sentence each: "no peak of ions came out during the ramp" was said of a run with no ramp, and of one whose peak was narrower than a step. It is what reading the figure found now, or what the model lacks. And an ion that takes a hundred cycles of the RF to turn round "does not swing": a secular frequency is looked for from 0.02 to 0.9 of the drive's, and it says that.

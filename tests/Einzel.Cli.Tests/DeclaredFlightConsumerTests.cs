@@ -39,6 +39,7 @@ public sealed partial class DeclaredFlightConsumerTests(ITestOutputHelper output
         "src/Einzel.Commands/DeclaredFlight.cs",
         "src/Einzel.Commands/EstimateCommand.cs",
         "src/Einzel.Commands/FiguresOfMerit.Envelopes.cs",
+        "src/Einzel.Commands/FiguresOfMerit.WhyNone.cs",
         "src/Einzel.Commands/FiguresOfMerit.cs",
         "src/Einzel.Commands/ModeComparison.cs",
         "src/Einzel.Commands/PreviewCommand.cs",

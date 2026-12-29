@@ -650,7 +650,7 @@ public static partial class FiguresOfMerit
             "turnAroundTime" => model => TurnAround(model, report),
             "emittance" => model => PacketEmittance(model, report)?.Wider.GeometricM,
             "normalizedEmittance" => model => PacketEmittance(model, report)?.Wider.NormalizedM,
-            "spotSize" => model => model.Cloud.IsCloud ? Spot(FlyCloud(model, report).AtPlane) : null,
+            "spotSize" => model => model.Cloud.IsCloud ? Spot(SharedCloud(model, report).AtPlane) : null,
             "confined" => model => Confined(model, energySpread, ions, report),
             "meanKineticEnergy" => model => MeanKineticEnergy(model, report),
             "transitTime" => model => Transit(model, report),
@@ -1343,17 +1343,7 @@ public static partial class FiguresOfMerit
             // Named by surface where a surface is known, and by mechanism where it
             // is not - an ion that ran out of flight time was lost as surely as one
             // that hit metal, and ACC-5 asks for both.
-            var channel = result.Outcome switch
-            {
-                // Reached the plane and missed a detector that declares its radius: past
-                // the detector, so it is neither an arrival nor still in flight.
-                TrajectoryOutcome.StopConditionMet => tally.MissedChannelAt(result.FinalState.Position),
-                TrajectoryOutcome.StruckElectrode => result.StruckSurface ?? "an electrode",
-                TrajectoryOutcome.MaximumFlightTimeReached => StillInFlight,
-                TrajectoryOutcome.MaximumStepsExceeded => "step limit reached",
-                TrajectoryOutcome.StepSizeUnderflow => "step size underflow",
-                _ => "unknown",
-            };
+            var channel = Channel(result.Outcome, result.StruckSurface, result.FinalState.Position, tally);
 
             losses[channel] = losses.GetValueOrDefault(channel) + 1;
 
@@ -1727,15 +1717,7 @@ public static partial class FiguresOfMerit
 
             // The same channels the independent path names, so a loss itemization
             // reads the same whether or not the ions pushed on each other.
-            var channel = member.Outcome switch
-            {
-                TrajectoryOutcome.StopConditionMet => tally.MissedChannelAt(member.FinalState.Position),
-                TrajectoryOutcome.StruckElectrode => member.StruckSurface ?? "an electrode",
-                TrajectoryOutcome.MaximumFlightTimeReached => StillInFlight,
-                TrajectoryOutcome.MaximumStepsExceeded => "step limit reached",
-                TrajectoryOutcome.StepSizeUnderflow => "step size underflow",
-                _ => "unknown",
-            };
+            var channel = Channel(member.Outcome, member.StruckSurface, member.FinalState.Position, tally);
 
             losses[channel] = losses.GetValueOrDefault(channel) + 1;
 
@@ -1873,7 +1855,7 @@ public static partial class FiguresOfMerit
             return null;
         }
 
-        var flight = FlyCloud(model, report);
+        var flight = SharedCloud(model, report);
 
         return flight.AtPlane.Count >= 3 ? Emittance.FromPacket(flight.AtPlane) : null;
     }
@@ -1947,9 +1929,11 @@ public static partial class FiguresOfMerit
 
         var run = DiffusiveRun(model, report);
 
-        if (run.Arrivals.Count == 0 || run.Collected <= 0.0)
+        if (run.Arrivals.Count == 0 || !RunCommand.Eluted(run.Collected, run.Launched))
         {
-            // Nothing arrived, so there is no transit to average. Null rather than
+            // Nothing arrived, so there is no transit to average. A held packet leaks a stream
+            // of values hundreds of orders below one ion, and a mean of when they came is no
+            // arrival either (RunCommand.Eluted). Null rather than
             // zero: zero is a real answer and a caller cannot tell the two apart.
             return null;
         }
@@ -2292,7 +2276,7 @@ public static partial class FiguresOfMerit
 
         var run = DiffusiveRun(model, report);
 
-        if (run.Arrivals.Count == 0 || run.Collected <= 0.0)
+        if (run.Arrivals.Count == 0 || !RunCommand.Eluted(run.Collected, run.Launched))
         {
             // Nothing arrived, so there is no peak. Null rather than zero: zero is a real
             // answer here (a ramp that reached nought exactly at the peak) and a caller
@@ -2332,7 +2316,7 @@ public static partial class FiguresOfMerit
         if (!inside)
         {
             report?.Invoke(new Core.Results.ValidityWarning(
-                "mobility.peak-outside-ramp",
+                PeakOutsideRamp,
                 $"the arrival peak at {peak * 1e6:F1} us fell "
                 + (peak < rampStart
                     ? $"before the ramp began at {rampStart * 1e6:F1} us"
@@ -2351,7 +2335,7 @@ public static partial class FiguresOfMerit
             // Every arrival fell in one step, so the peak has no width to read a resolving
             // power off - which is a width below the step, not an infinite resolving power.
             report?.Invoke(new Core.Results.ValidityWarning(
-                "mobility.peak-unresolved",
+                PeakUnresolved,
                 "every arrival fell within one step of the density solver, so the peak has no "
                 + "measurable width and no resolving power is reported. Refine the density "
                 + "step - a smaller implicit gain - so the peak spans several steps",
@@ -2431,7 +2415,7 @@ public static partial class FiguresOfMerit
         var density = run.Final
             ?? throw new InvalidOperationException("a plain diffusive run ends with a density");
 
-        if (!(density.Population() > 0.0))
+        if (!RunCommand.Eluted(density.Population(), run.Launched))
         {
             // Nothing left to have a width. Null rather than zero, which is a real answer
             // and would read as a perfectly confined packet rather than an absent one -
@@ -2650,6 +2634,16 @@ public static partial class FiguresOfMerit
         }
     }
 
+    /// <summary>The slowest a secular motion is looked for, as a part of the drive's frequency.</summary>
+    private const double SlowestSecular = 0.02;
+
+    /// <summary>And the fastest.</summary>
+    private const double FastestSecular = 0.90;
+
+    // Why there is no mobility resolving power, where ions did come out.
+    private const string PeakOutsideRamp = "mobility.peak-outside-ramp";
+    private const string PeakUnresolved = "mobility.peak-unresolved";
+
     private static double? Secular(
         CompiledModel model, int axis, Action<Core.Results.ValidityWarning>? report = null) =>
         SecularLine(model, axis, report) is { } line ? Magnitude(line.Peak, report) : null;
@@ -2692,7 +2686,7 @@ public static partial class FiguresOfMerit
         try
         {
             var spectrum = Analysis.SecularSpectrum.From(
-                recorder.Samples, axis, 0.02 / period, 0.90 / period, 4000);
+                recorder.Samples, axis, SlowestSecular / period, FastestSecular / period, 4000);
 
             return Of(spectrum.Peak(), recorder);
         }
@@ -2891,7 +2885,7 @@ public static partial class FiguresOfMerit
     {
         var species = IonSpecies.FromModel(model);
 
-        return MeanEnergy(species)(FlyCloud(model, report).Remaining);
+        return MeanEnergy(species)(SharedCloud(model, report).Remaining);
     }
 
     /// <summary>The mean kinetic energy of some ions, in joules.</summary>
