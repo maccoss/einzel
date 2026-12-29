@@ -293,6 +293,9 @@ public sealed class ParameterCommandTests : IDisposable
     {
         var path = Model("empty-round-box");
 
+        // What changed is said though what is then wrong is said too.
+        Assert.Equal(["detectorX is 2, and no longer worked out"], ParameterCommand.Free(path, "detectorX", 2).Outcome.Changed);
+
         Assert.Equal((int)Einzel.Core.Errors.ExitCode.ValidationFailure, Program.Main(["parameter", "free", path, "--name", "detectorX", "--value", "2"]));
         Assert.Equal(2.0, ModelJson.Parse(File.ReadAllText(path)).Parameters!["detectorX"].Value);
 

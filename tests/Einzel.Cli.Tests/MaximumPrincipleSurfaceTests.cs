@@ -146,7 +146,7 @@ public sealed class MaximumPrincipleSurfaceTests : IDisposable
             document.RootElement.GetProperty("warnings").EnumerateArray(),
             w => w.GetProperty("code").GetString() == Code);
 
-        Assert.False(warning.GetProperty("isSuppressible").GetBoolean());
+        Assert.False(warning.GetProperty("suppressible").GetBoolean());
         Assert.StartsWith(
             "field element 0 (solved2d): 1 of ",
             warning.GetProperty("message").GetString(),
@@ -308,7 +308,7 @@ public sealed class MaximumPrincipleSurfaceTests : IDisposable
             warnings.EnumerateArray(),
             w => w.GetProperty("code").GetString() == Code);
 
-        Assert.False(warning.GetProperty("isSuppressible").GetBoolean());
+        Assert.False(warning.GetProperty("suppressible").GetBoolean());
         Assert.Contains("evaluations)", warning.GetProperty("message").GetString()!, StringComparison.Ordinal);
     }
 }

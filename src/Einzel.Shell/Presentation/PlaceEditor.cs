@@ -204,7 +204,7 @@ public sealed class PlaceEditor
     };
 
     private static string Which(PlacedMark mark) =>
-        mark.Name is { } name ? $" --{(mark.Kind == PlaceKind.Source ? "ion" : "plane")} {ShellSession.Quoted(name)}" : string.Empty;
+        mark.Name is { } name ? $" --{(mark.Kind == PlaceKind.Source ? "ion" : "plane")}{ShellSession.Given(name)}" : string.Empty;
 
     private bool Do(Func<string, (string Text, NamedEditOutcome Outcome)> change, Func<string, string> command)
     {

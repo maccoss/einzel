@@ -151,6 +151,19 @@ public static partial class ModelValidator
             return null;
         }
 
+        if (electrode.RotateAbout is not (null or "origin" or "middle"))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"{path}/rotateAbout",
+                Constraint = $"mesh '{name}' is turned about its file's origin or about its own middle",
+                Observed = new ObservedValue(0.0, electrode.RotateAbout),
+                Suggestion = "give \"origin\" or \"middle\"; \"origin\" when omitted",
+            });
+            return null;
+        }
+
         if (meshDirectory is null && !Path.IsPathRooted(electrode.File))
         {
             errors.Add(new EinzelError
@@ -284,16 +297,34 @@ public static partial class ModelValidator
             return null;
         }
 
+        // Turned about its middle, the middle stays where it was.
+        var (shiftX, shiftY, shiftZ) = electrode.RotateAbout == "middle" && !turn.IsIdentity ? Swing(mesh, scale, turn) : default;
+
         return common with
         {
             Shape = Electrode3DShape.Mesh,
             Mesh = mesh,
             Scale = scale,
             Turn = turn,
-            OffsetX = offsetX.Value.SiValue,
-            OffsetY = offsetY.Value.SiValue,
-            OffsetZ = offsetZ.Value.SiValue,
+            OffsetX = offsetX.Value.SiValue + shiftX,
+            OffsetY = offsetY.Value.SiValue + shiftY,
+            OffsetZ = offsetZ.Value.SiValue + shiftZ,
         };
+    }
+
+    /// <summary>How far turning a part about its file's origin carries its middle, taken back.</summary>
+    /// <param name="mesh">The part, as its file has it.</param>
+    /// <param name="scale">How many times that size it is.</param>
+    /// <param name="turn">How it is turned.</param>
+    /// <returns>What to move it by for its middle to stay where it was, in meters.</returns>
+    public static (double X, double Y, double Z) Swing(Geometry.TriangleMesh mesh, double scale, in Geometry.Rotation3 turn)
+    {
+        ArgumentNullException.ThrowIfNull(mesh);
+
+        var (x, y, z) = (0.5 * scale * (mesh.MinX + mesh.MaxX), 0.5 * scale * (mesh.MinY + mesh.MaxY), 0.5 * scale * (mesh.MinZ + mesh.MaxZ));
+        var (turnedX, turnedY, turnedZ) = turn.Apply(x, y, z);
+
+        return (x - turnedX, y - turnedY, z - turnedZ);
     }
 
     /// <summary>The shapes a hole may be: the convex ones, whose stretch of a segment is one interval.</summary>
@@ -467,6 +498,7 @@ public static partial class ModelValidator
                 : electrode.Scale is not null ? "scale"
                 : electrode.ChordTolerance is not null ? "chordTolerance"
                 : electrode.Rotate is not null ? "rotate"
+                : electrode.RotateAbout is not null ? "rotateAbout"
                 : null;
 
             if (stray is not null)

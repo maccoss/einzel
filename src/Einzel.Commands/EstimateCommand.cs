@@ -2061,6 +2061,11 @@ public static class EstimateCommand
             _ => (SolveMemory?)null,
         })];
 
+    /// <summary>What a model's fields take while they are solved, in mebibytes.</summary>
+    /// <param name="model">The validated model.</param>
+    /// <returns>The peak, in mebibytes.</returns>
+    internal static double FieldMemoryMiB(CompiledModel model) => Timeline(Plans(model), null);
+
     /// <summary>A model's peak, in mebibytes, from what its elements hold and its density run.</summary>
     /// <param name="plans">Each element's statement, in document order, as <see cref="Plans"/> gives them.</param>
     /// <param name="diffusiveMiB">What a diffusive run holds over the solved fields, or null for none.</param>
