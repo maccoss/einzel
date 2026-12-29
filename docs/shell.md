@@ -1684,7 +1684,7 @@ The picture has marked the source, the detector and the recording planes for a l
 the setting that placed it. A click on the lines of one opens a card: what it is, where, and which way it faces. **It is dragged from
 there by those lines**, or moved by typing how far. A recording plane has **Remove**. There is no Move button to press first, as an
 electrode has: a mark is a few lines, so nobody takes hold of one meaning to turn the picture. The hand shows where it can be taken hold of,
-and the line at the foot of the window names the mark the pointer is on.
+and the line at the foot of the window names the mark the pointer is on. Where two stand at one place, as the sources of two kinds of ion may, a click on the one selected goes on to the other.
 
 What is written is what `einzel source move`, `einzel detector move` and `einzel plane move` write (`docs/cli.md`), and those lines are
 journaled (`PlaceEditorTests`). A drag goes along one axis and in round steps, as an electrode's does, and the picture follows it. It follows on some

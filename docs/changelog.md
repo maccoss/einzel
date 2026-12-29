@@ -390,3 +390,6 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   Looking also found that a drop that was refused put the source back and did not say why.
 
   A drag of one is followed from the fields already held, so some models too slow to follow an electrode follow this.
+
+  Its review found five more. The first drag after adding an electrode selected that electrode. A distance typed for one mark was used on the next, along an axis whose box was not even shown. A mark covered by a cut was found through it.
+  Of two sources at one place only the first could be selected. And **Remove** pressed twice took out a second plane, where one is called "1": a name that is gone was read as a number.

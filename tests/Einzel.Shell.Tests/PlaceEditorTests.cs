@@ -72,10 +72,25 @@ public sealed class PlaceEditorTests : IDisposable
         Assert.Equal(was + 3.0, _editor.Selected!.PointMm[0], 9);
 
         Assert.True(_editor.Remove());
+
+        // Gone at once: pressed again before the picture is drawn, nothing else is taken out.
+        Assert.Null(_editor.Selected);
+        Assert.False(_editor.Remove());
         _editor.Show(ViewportCommand.Execute(_path));
         Assert.Null(_editor.Selected);
         Assert.Equal(string.Empty, _editor.Hint);
         Assert.False(_editor.MoveBy([1.0, 0.0, 0.0]));
+    }
+
+    /// <summary>What is typed for an axis the card has no box for goes nowhere.</summary>
+    [Fact]
+    public void OnlyTheAxesOfferedAreMovedAlong()
+    {
+        _editor.Click(Mark(PlaceKind.Detector));
+        Assert.Equal("x", _editor.Selected!.Axes);
+        Assert.True(_editor.Move("1", "5", "not a number"), _editor.Refused);
+        Assert.EndsWith("--by-mm 1,0,0", _session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.False(_editor.Move("", "5", ""));
     }
 
     /// <summary>What was typed that is no distance says so and changes nothing; the next click clears it.</summary>

@@ -1655,6 +1655,12 @@ public sealed partial class MainWindow : Window, IDisposable
         }
         else if (_dragFrom is not null && _drag == ViewportDrag.Electrode)
         {
+            // A click on the mark selected goes on to another that is there too, which could not be got at otherwise.
+            if (_placing && !_dragging && _view?.MarkAt(_dragStart.X, _dragStart.Y, _places?.Selected) is { } next)
+            {
+                _places?.Click(next);
+            }
+
             DropElectrode(moved: _dragging);
         }
         else if (_dragFrom is not null && _drag == ViewportDrag.Turn && !_dragging && _view is { } clicked)

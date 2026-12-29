@@ -86,10 +86,11 @@ public static class ViewportMarks
     /// <param name="heightPx">Its height.</param>
     /// <param name="xPx">The place, from the left.</param>
     /// <param name="yPx">From the top.</param>
-    /// <returns>The nearest within reach that can be seen there, or null.</returns>
+    /// <param name="after">One already selected, which another within reach comes after: two may stand at one place.</param>
+    /// <returns>The nearest within reach that can be seen there, or the next farther one than that selected and then the nearest again; null for none.</returns>
     public static PlacedMark? At(
         ViewportOutcome scene, IReadOnlyList<PictureLayer> picture, double[] camera, double[] marks,
-        double widthPx, double heightPx, double xPx, double yPx)
+        double widthPx, double heightPx, double xPx, double yPx, PlacedMark? after = null)
     {
         ArgumentNullException.ThrowIfNull(picture);
         ArgumentNullException.ThrowIfNull(camera);
@@ -101,23 +102,34 @@ public static class ViewportMarks
             .OrderBy(m => m.Nearest.Px)
             .ToList();
 
-        // Drawn over the metal, what is behind it can be seen, and is there to be taken hold of.
-        if (near.Count == 0 || picture.Any(layer => layer.Behind))
+        if (near.Count == 0)
         {
-            return near.FirstOrDefault().Mark;
+            return null;
         }
 
-        var solid = picture.Where(layer => layer.WritesDepth && layer.Meshes.Count > 0).ToList();
+        // Drawn over the metal, what is behind it can be seen, and is there to be taken hold of. Nothing is drawn over a cut.
+        var over = picture.TakeWhile(layer => !layer.Behind).Count();
+        var solid = picture.Skip(over < picture.Count ? over : 0).Where(layer => layer.WritesDepth && layer.Meshes.Count > 0).ToList();
 
         // Asked at the point of the line and not at the pointer: beside a line that runs along an electrode's edge the pointer may be on the metal.
-        return near.FirstOrDefault(m =>
+        var seen = near.Where(m =>
         {
             var (x, y, z) = m.Nearest.Clip;
             var hit = ViewportPick.At(solid, camera, widthPx / heightPx, x, y, (0.0, 0.0, 0.0));
 
             return !hit.OnSurface
                 || z <= (camera[2] * hit.PointMm.X) + (camera[6] * hit.PointMm.Y) + (camera[10] * hit.PointMm.Z) + camera[14] + 1e-6;
-        }).Mark;
+        }).Select(m => m.Mark);
+
+        if (after is null)
+        {
+            return seen.FirstOrDefault();
+        }
+
+        var all = seen.ToList();
+
+        // One that is not among them is at minus one, and the nearest comes after it.
+        return all.Count == 0 ? null : all[(all.FindIndex(after.Same) + 1) % all.Count];
     }
 
     /// <summary>A mark's lines where a drag would put it, on the picture.</summary>
