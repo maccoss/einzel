@@ -312,7 +312,7 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
             Assert.Equal("/source/energyFraction", Assert.Single(errors).Path);
         }
 
-        foreach (var wrong in new[] { "\"3 %\"", "{}", """{ "value": 0.03, "unit": "1" }""", """{ "expression": 3 }""" })
+        foreach (var wrong in new[] { "\"3 %\"", "{}", """{ "value": 0.03, "unit": "1" }""", """{ "expression": 3 }""", """{ "formula": "off" }""" })
         {
             var refused = Assert.Throws<EinzelException>(() => With(wrong, out _)).Error;
 

@@ -286,6 +286,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - What is wrong with a form for a new electrode is said on the form, and not on the card of the one selected.
 - An uncertainty too small for the digits shown is given as "give or take 3.2E-07". It read "72.4524 to 72.4524".
 - A box left empty in the Scan tab is said to be empty.
+- A study or a project test of a density no longer gives a transit time, a width or a mobility resolving power where less than a millionth of the ions are there to have one.
 
 ## Performance
 

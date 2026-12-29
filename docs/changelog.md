@@ -543,4 +543,7 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 - **A point of a study with no figure says why.** It said "it ran, and this figure does not exist for it", on the graph and in the window, and the format's own description of the field had promised "the ion was lost on rodYPlus" since it was written. Scanning a mirror's voltage now gives
   "none of the 300 ions reached the detector: 300 hit 'back'", and a filter's m/z "it hit 'rodXMinus'". What the model has none of is said as well: no RF for a secular frequency, one ion where the figure is of a cloud, an ion that starts on the axis for where it crosses it.
 
+  **A test of it found a number that should not have been there.** A scan of a drift tube's time limit gave a transit time for a run stopped long before anything arrived: the mean over some 1e-200 of an ion. Results left such a figure out and a study
+  or a project's test did not, since the check was in Results. It is in the figures now, for the width of what an emptied tube holds as well.
+
   It is read off the flight the figure was asked of, which the evaluation now keeps to its end, so it costs one more ion at most. A tolerance check refused for want of a nominal figure, and a search whose start has none, give it too. `einzel run` of one ion said it "ended as StruckElectrode" and not on what; it names the electrode.
