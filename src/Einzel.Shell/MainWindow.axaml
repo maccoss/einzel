@@ -1322,6 +1322,8 @@
                   </ComboBox.ItemTemplate>
                 </ComboBox>
               </Grid>
+              <!-- What it is and which way is good: the name alone does not say that a coefficient is a magnitude. -->
+              <TextBlock x:Name="ScanFigureAbout" FontSize="11" Foreground="#9FB0C0" TextWrapping="Wrap" Margin="54,0,0,4" />
 
               <Grid x:Name="ScanGoalRow" ColumnDefinitions="54,*">
                 <TextBlock Text="Best is" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />

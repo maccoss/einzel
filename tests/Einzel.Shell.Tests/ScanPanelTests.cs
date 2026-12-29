@@ -877,4 +877,26 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(scan.Parameters.Select(p => p.Name).Order(), tree.Parameters.Where(r => r.Scannable).Select(r => r.Name).Order());
         Assert.All(tree.Parameters.Where(r => r.Scannable), r => Assert.True(scan.Vary(r.Name), r.Name));
     }
+
+    /// <summary>What the figure chosen is stands under its name, in whole sentences and in no word only the file or the specification has.</summary>
+    [Fact]
+    public void EveryFigureIsDescribedUnderItsName()
+    {
+        foreach (var figure in FiguresOfMerit.All)
+        {
+            var said = ScanViewModel.InShort(figure.Description);
+
+            Assert.True(said.Length is > 20 and < 420 && figure.Description.StartsWith(said, StringComparison.Ordinal) && said[^1] == '.', $"{figure.Name}: {said}");
+            Assert.DoesNotMatch("[a-z][A-Z][a-z]", said);
+            Assert.DoesNotContain("The same", said, StringComparison.Ordinal);
+            Assert.True(said.Length == figure.Description.Length || figure.Description[said.Length] == ' ', figure.Name);
+        }
+
+        Assert.Equal("It is a. Then b.", ScanViewModel.InShort("It is a. Then b."));
+        Assert.Equal("a in 1 + b + ..., where b is c. Zero is good.", ScanViewModel.InShort("a in 1 + b + ..., where b is c. Zero is good. X" + new string('x', 300) + "."));
+        Assert.Equal("a in 1 + b + .... Zero is 0.5 good.", ScanViewModel.InShort("a in 1 + b + .... Zero is 0.5 good."));
+
+        // One that is a magnitude says that it is.
+        Assert.All(FiguresOfMerit.All.Where(f => f.Name.StartsWith("focusingC", StringComparison.Ordinal)), f => Assert.StartsWith("Magnitude of", ScanViewModel.InShort(f.Description), StringComparison.Ordinal));
+    }
 }

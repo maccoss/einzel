@@ -54,7 +54,7 @@ public sealed record FoundBest(string Parameter, double Value, string Text);
 /// says both.
 /// </para>
 /// </remarks>
-public sealed class ScanViewModel
+public sealed partial class ScanViewModel
 {
     private readonly ShellSession _session;
 
@@ -132,6 +132,36 @@ public sealed class ScanViewModel
     }
 
     private FigureOfMeritInfo? _figure;
+
+    /// <summary>What the figure chosen is: as many whole sentences of its description as are read at a glance, and one at least.</summary>
+    public string FigureAbout => _figure is { } figure ? InShort(figure.Description) : string.Empty;
+
+    /// <summary>The start of a figure's description, in whole sentences.</summary>
+    /// <param name="description">The description.</param>
+    /// <returns>As many sentences as are read at a glance, and one at least.</returns>
+    public static string InShort(string description)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+
+        const int glance = 260;
+        var end = 0;
+
+        foreach (var stop in SentenceEnd().Matches(description).Select(m => m.Index + 1))
+        {
+            if (end > 0 && stop > glance)
+            {
+                break;
+            }
+
+            end = stop;
+        }
+
+        return end > 0 ? description[..end] : description;
+    }
+
+    // A full stop before a capital or at the end, and not one of an ellipsis's.
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<!\.\.)\.(?=\s\p{Lu}|$)|(?<=\.\.\.)\.(?=\s\p{Lu}|$)")]
+    private static partial System.Text.RegularExpressions.Regex SentenceEnd();
 
     /// <summary>The goals as they are offered, in the order of <see cref="SearchGoal"/>.</summary>
     public static IReadOnlyList<string> Goals { get; } = ["the largest", "the smallest", "the nearest to"];

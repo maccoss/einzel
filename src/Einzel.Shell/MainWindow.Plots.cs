@@ -202,6 +202,7 @@ public sealed partial class MainWindow
         ShowKind();
         ShowTarget();
 
+        Show("ScanFigureAbout", scan.FigureAbout);
         this.FindControl<TextBlock>("ScanUnit")!.Text = scan.Parameter?.Unit is { } unit and not "1" ? unit : string.Empty;
     }
 

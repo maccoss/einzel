@@ -22,6 +22,12 @@ public static partial class NameWords
             return ModelSettings.LabelOf(name);
         }
 
+        // These are magnitudes, and are never less than zero: "focusing C1" on an axis had somebody look for where it crosses it.
+        if (Coefficient().Match(name) is { Success: true } coefficient)
+        {
+            return $"focusing |{coefficient.Groups[1].Value}|";
+        }
+
         var words = string.Join(' ', Word().Matches(name).Select(m =>
             m.Value.Length > 1 && char.IsAscii(m.Value[0]) && m.Value.Skip(1).Any(char.IsLower)
                 ? m.Value.ToLowerInvariant()
@@ -30,6 +36,9 @@ public static partial class NameWords
         // A name with no letter or digit in it is still the name.
         return words.Length > 0 ? words : name;
     }
+
+    [GeneratedRegex("^focusing(C[1-3])$")]
+    private static partial Regex Coefficient();
 
     // A run of capitals before a capitalized word (DCVolts is DC, Volts) or before none (rodRF is rod, RF), a capital with
     // the digits or lower-case letters after it, or a run of anything that is not a capital or a gap.

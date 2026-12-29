@@ -14,7 +14,7 @@ public sealed class WordsTests
     [InlineData("rodRF2", "rod RF2")]
     [InlineData("detectorX", "detector X")]
     [InlineData("launchX", "launch X")]
-    [InlineData("focusingC2", "focusing C2")]
+    [InlineData("focusingC2", "focusing |C2|")]
     [InlineData("driftDCVolts", "drift DC volts")]
     [InlineData("hpLength", "hp length")]
     [InlineData("v12", "v12")]
