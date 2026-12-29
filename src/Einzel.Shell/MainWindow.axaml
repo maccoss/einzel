@@ -787,6 +787,13 @@
             <StackPanel x:Name="AddForm" Spacing="7">
               <ComboBox x:Name="AddTo" HorizontalAlignment="Stretch" AutomationProperties.Name="Which field to add it to" />
               <ComboBox x:Name="AddShape" HorizontalAlignment="Stretch" AutomationProperties.Name="Shape" />
+              <StackPanel x:Name="AddPart" Spacing="7" IsVisible="False">
+                <Button x:Name="ChoosePart" Content="Choose file..."
+                        ToolTip.Tip="A solid part from a CAD program, saved as STL or STEP" />
+                <TextBlock x:Name="PartSays" FontSize="12" Foreground="#505860" TextWrapping="Wrap" />
+                <ComboBox x:Name="PartUnit" HorizontalAlignment="Stretch" PlaceholderText="Its lengths are in..."
+                          AutomationProperties.Name="What the file's lengths are in" />
+              </StackPanel>
               <ItemsControl x:Name="AddFields">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="presentation:ElectrodeField">

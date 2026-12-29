@@ -20,6 +20,8 @@ public static partial class Program
         + "       einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]\n"
         + "                            --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]\n"
         + "                            for a ring: --at-mm x --size-mm x --inner-mm <r> --outer-mm <r>\n"
+        + "       einzel electrode add <model.json> --shape mesh --file <part.stl|part.step> --volts <v> [--name <name>]\n"
+        + "                            [--file-unit mm|cm|m|um|in] [--at-mm x,y,z] [--copy]\n"
         + "       einzel electrode rename <model.json> --name <name> --as <name>\n"
         + "       einzel electrode remove <model.json> --name <name>\n"
         + "each but list also takes [--element <n>] [--dry-run], and all take [--json]\n";
@@ -182,12 +184,20 @@ public static partial class Program
             || !TryNumberFlag(options, "length-mm", "a length in millimeters", out var length)
             || !TryNumberFlag(options, "volts", "a potential in volts", out var volts)
             || !TryChoiceFlag(options, "axis", ["x", "y", "z"], out var axis)
+            || !TryChoiceFlag(options, "file-unit", ElectrodeCommand.PartUnits, out var fileUnit)
             || !TryElement(options, out var element))
         {
             return (int)ExitCode.ValidationFailure;
         }
 
-        foreach (var (flag, given) in new (string, bool)[] { ("shape", shape is not null), ("at-mm", at is not null), ("volts", volts is not null) })
+        // A part has a place already, which is where its file puts it.
+        var part = shape == "mesh";
+        var file = options.Value("file");
+
+        foreach (var (flag, given) in new (string, bool)[]
+        {
+            ("shape", shape is not null), ("file", file is not null || !part), ("at-mm", at is not null || part), ("volts", volts is not null),
+        })
         {
             if (!given)
             {
@@ -195,7 +205,7 @@ public static partial class Program
             }
         }
 
-        return Finish(options, ElectrodeCommand.Add(options.Positional[1], new NewElectrode(shape!, at!)
+        return Finish(options, ElectrodeCommand.Add(options.Positional[1], new NewElectrode(shape!, at ?? [])
         {
             Name = options.Value("name"),
             Element = element,
@@ -206,6 +216,9 @@ public static partial class Program
             LengthMm = length,
             Axis = axis,
             Volts = volts!.Value,
+            File = file,
+            FileUnit = fileUnit,
+            CopyFile = options.Has("copy"),
         }));
     }
 
@@ -306,7 +319,8 @@ public static partial class Program
     {
         var outcome = edit.Outcome;
 
-        return Written(options, edit.Text, outcome, outcome.ModelPath, outcome.Applied, outcome.Changed, outcome.Notes, outcome.Errors);
+        return Written(
+            options, edit.Text, outcome, outcome.ModelPath, outcome.Applied, outcome.Changed, outcome.Notes, outcome.Errors, o => FileCopy.Beside(o.Copy));
     }
 
     /// <summary>Writes the model an edit made, unless it was refused or only asked about, and reports it.</summary>

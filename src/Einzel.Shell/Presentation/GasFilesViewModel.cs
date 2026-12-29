@@ -209,11 +209,11 @@ public sealed class GasFilesViewModel
         {
             try
             {
-                copy = GasFieldCommand.Outside(model, file);
+                copy = FileCopy.Outside(model, file);
 
                 var import = GasFieldCommand.Import(model, field, file, array, unit, copy);
 
-                GasFieldCommand.Place(import.Outcome);
+                import.Outcome.Copy?.Place();
                 made = import;
             }
             catch (Exception refused) when (ElectrodeEditor.Unreadable(refused))
@@ -243,7 +243,7 @@ public sealed class GasFilesViewModel
         {
             try
             {
-                GasFieldCommand.TakeBack(outcome);
+                outcome.Copy?.TakeBack();
             }
             catch (Exception kept) when (ElectrodeEditor.Unreadable(kept))
             {

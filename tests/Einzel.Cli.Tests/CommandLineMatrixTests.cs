@@ -215,6 +215,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["drive"] = ("rf", null),
         ["phase"] = ("trap", null),
         ["ion"] = ("1", null),
+        ["file-unit"] = ("mm", "furlong"),
         ["file"] = ("{root}/models/gas.vti", null),
         ["unit"] = ("Pa", null),
         ["value"] = ("2", "2mm"),
@@ -256,6 +257,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("export", "box-mm")] = [Model, "--dry-run", "--composite"],
         [("export", "step-mm")] = [Model, "--dry-run", "--composite"],
         [("export", "at-us")] = [Model, "--dry-run", "--composite"],
+        [("electrode add", "file")] = ["{root}/models/box.json", "--dry-run", "--shape", "mesh", "--file-unit", "mm", "--volts", "0"],
+        [("electrode add", "file-unit")] = ["{root}/models/box.json", "--dry-run", "--shape", "mesh", "--file", "{root}/models/plate.stl", "--volts", "0"],
+        [("electrode add", "copy")] = ["{root}/models/box.json", "--dry-run", "--shape", "mesh", "--file", "{root}/models/plate.stl", "--file-unit", "mm", "--volts", "0"],
         [("electrode add", "shape")] = ["{root}/models/lens.json", "--dry-run", "--at-mm", "15,10", "--size-mm", "1,1", "--volts", "0"],
         [("electrode add", "at-mm")] = ["{root}/models/lens.json", "--dry-run", "--shape", "rectangle", "--size-mm", "1,1", "--volts", "0"],
         [("electrode add", "size-mm")] = ["{root}/models/lens.json", "--dry-run", "--shape", "rectangle", "--at-mm", "15,10", "--volts", "0"],
@@ -369,6 +373,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("render surface", "samples")] = ("41x9", "5x"),
         [("render surface", "camera")] = ("-35,-32", "-35,-95"),
         [("electrode add", "at-mm")] = ("15,10", "1"),
+        [("electrode add", "file")] = ("{root}/models/plate.stl", "{root}/models/gas.vti"),
         [("electrode add", "name")] = ("made", null),
         [("electrode copy", "by-mm")] = ("0,0.1", "1"),
         [("electrode set", "name")] = ("rodXPlus", null),
@@ -612,6 +617,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(0, Program.Main(["parameter", "add", tied, "--name", "spare", "--unit", "mm", "--value", "2"]));
         Assert.Equal(0, Program.Main(["parameter", "tie", tied, "--name", "gap", "--formula", "boreRadius"]));
         Assert.Equal(0, Program.Main(["expect", Path.Combine(_root, "models", "lens.json"), "--figure", "flightTime"]));
+
+        // A part to put in the empty box.
+        File.WriteAllText(Path.Combine(_root, "models", "plate.stl"), ElectrodePartTests.Block([40.0, -12.0, -5.0], [44.0, -6.0, 5.0]));
 
         // One whose gas has a flow and a pressure from a file already, to take out and to put in again.
         var gassy = Path.Combine(_root, "models", "gassy.json");

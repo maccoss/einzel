@@ -66,10 +66,10 @@ public sealed record ElectrodeListOutcome(string ModelPath, IReadOnlyList<Declar
 
 /// <summary>An electrode to add.</summary>
 /// <param name="Shape">
-/// <c>rectangle</c> or <c>disk</c> in a cross-section, <c>box</c>, <c>sphere</c> or <c>cylinder</c> in a
-/// volume.
+/// <c>rectangle</c> or <c>disk</c> in a cross-section, <c>box</c>, <c>sphere</c>, <c>cylinder</c> or <c>mesh</c>, a part
+/// read from a file, in a volume.
 /// </param>
-/// <param name="AtMm">Its middle in millimeters: x and y, and z in a volume.</param>
+/// <param name="AtMm">Its middle in millimeters: x and y, and z in a volume. Empty for a part left where its file puts it.</param>
 public sealed record NewElectrode(string Shape, IReadOnlyList<double> AtMm)
 {
     /// <summary>Its name, or null for one made from its shape.</summary>
@@ -101,6 +101,15 @@ public sealed record NewElectrode(string Shape, IReadOnlyList<double> AtMm)
 
     /// <summary>What it holds, in volts.</summary>
     public double Volts { get; init; }
+
+    /// <summary>The STL or STEP file a part is read from.</summary>
+    public string? File { get; init; }
+
+    /// <summary>What the file's lengths are in: one of <see cref="ElectrodeCommand.PartUnits"/>. Null where the file says, as a STEP file does.</summary>
+    public string? FileUnit { get; init; }
+
+    /// <summary>Whether a file outside the model's project is copied to beside the model.</summary>
+    public bool CopyFile { get; init; }
 }
 
 /// <summary>What changing a model's electrodes did, or why it was not done.</summary>
@@ -119,6 +128,9 @@ public sealed record ElectrodeEditOutcome(
 {
     /// <summary>Whether the declaration is a repeated set, whose copies are named <c>name-0</c>, <c>name-1</c>.</summary>
     public bool Repeated { get; init; }
+
+    /// <summary>The file that has to be copied for the model to find it, and where to, or null where none is.</summary>
+    public FileCopy? Copy { get; init; }
 }
 
 /// <summary>
@@ -157,7 +169,7 @@ public static partial class ElectrodeCommand
     /// <param name="volume">Whether the element is a volume rather than a cross-section.</param>
     /// <returns>Their names, as the document spells them.</returns>
     public static IReadOnlyList<string> Shapes(bool volume) =>
-        volume ? ["box", "cylinder", "sphere"] : ["rectangle", "disk"];
+        volume ? ["box", "cylinder", "sphere", "mesh"] : ["rectangle", "disk"];
 
     /// <summary>Every electrode a model declares.</summary>
     /// <param name="modelPath">The model document.</param>
@@ -757,6 +769,14 @@ public static partial class ElectrodeCommand
             Require(
                 Shapes(volume).Contains(wanted.Shape, StringComparer.Ordinal), FlagPath.Of("shape"),
                 $"a {(volume ? "volume" : "cross-section")} takes no '{wanted.Shape}'", $"it takes {string.Join(", ", Shapes(volume))}");
+
+            if (wanted.Shape == "mesh")
+            {
+                return AddPart(wanted, element, solve);
+            }
+
+            Require(
+                wanted.File is null, FlagPath.Of("file"), $"a {wanted.Shape} is not read from a file", "a part that is has --shape mesh");
             Require(
                 wanted.AtMm.Count == dimensions && wanted.AtMm.All(double.IsFinite), FlagPath.Of("at-mm"),
                 $"the middle is {dimensions} numbers here", dimensions == 3 ? "give x,y,z in millimeters" : "give x,y in millimeters");
@@ -1014,8 +1034,15 @@ public static partial class ElectrodeCommand
         public (string Text, ElectrodeEditOutcome Outcome) Finish(string action, Target target)
         {
             var document = ModelJson.Parse(_root.ToJsonString());
-            var text = ModelJson.Write(document);
             var after = ModelValidator.Validate(document, null, Path.GetDirectoryName(_path));
+
+            if (_named is not null)
+            {
+                target.Electrode["file"] = _named;
+                document = ModelJson.Parse(_root.ToJsonString());
+            }
+
+            var text = ModelJson.Write(document);
             var repeated = target.Electrode["repeat"] is not null;
             var notes = _notes;
             var errors = after.Errors;
@@ -1103,6 +1130,7 @@ public static partial class ElectrodeCommand
             return (text, new ElectrodeEditOutcome(_path, action, target.Name, target.Element, copies, applied, _changed, notes, errors)
             {
                 Repeated = repeated,
+                Copy = applied ? _copy : null,
             });
         }
 

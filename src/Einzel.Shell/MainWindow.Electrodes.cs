@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 
 using Einzel.Commands;
 using Einzel.Shell.Presentation;
@@ -51,10 +52,18 @@ public sealed partial class MainWindow
         where.SelectionChanged += (_, _) => FillShapes();
         shape.SelectionChanged += (_, _) => FillForm();
         this.FindControl<Button>("AddNow")!.Click += (_, _) => AddElectrodeNow();
+        this.FindControl<Button>("ChoosePart")!.Click += (_, _) => _ = ChoosePartAsync();
+
+        var unit = this.FindControl<ComboBox>("PartUnit")!;
+
+        unit.ItemsSource = PartPicker.Units;
+        unit.SelectionChanged += (_, _) => _ = ReadPartAsync(p => p.InAsync(unit.SelectedIndex));
         this.FindControl<Button>("AddCancel")!.Click += (_, _) => adding.IsChecked = false;
     }
 
     private string? By(string axis) => this.FindControl<TextBox>("By" + axis)!.Text;
+
+    private readonly PartPicker _part = new();
 
     private bool Dragged => _grabbed is not null || _handle is not null || _placing;
 
@@ -292,11 +301,52 @@ public sealed partial class MainWindow
 
         try
         {
-            Items("AddFields", _editor!.Form(to.Element, shape));
+            var part = shape == "mesh";
+
+            this.FindControl<StackPanel>("AddPart")!.IsVisible = part;
+            this.FindControl<Button>("AddNow")!.IsEnabled = !part || _part.Look is not null;
+            this.FindControl<ComboBox>("PartUnit")!.IsVisible = _part.AsksUnit;
+            Show("PartSays", _part.Refused ? null : _part.Says);
+            Show("AddStatus", part && _part.Refused ? _part.Says : null);
+            Items("AddFields", part ? ElectrodeEditor.Form(_part.Look) : _editor!.Form(to.Element, shape));
         }
         finally
         {
             _fillingForm = false;
+        }
+    }
+
+    private async Task ChoosePartAsync()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "A part to add as an electrode",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Parts, STL or STEP") { Patterns = ["*.stl", "*.step", "*.stp", "*.p21"] }, FilePickerFileTypes.All,
+            ],
+        }).ConfigureAwait(true);
+
+        if (files is [var file] && file.TryGetLocalPath() is { } path)
+        {
+            this.FindControl<ComboBox>("PartUnit")!.SelectedIndex = -1;
+            await ReadPartAsync(p => p.OfferAsync(path)).ConfigureAwait(true);
+        }
+    }
+
+    private async Task ReadPartAsync(Func<PartPicker, Task<bool>> read)
+    {
+        var reading = read(_part);
+
+        if (!reading.IsCompleted)
+        {
+            FillForm();
+        }
+
+        if (await reading.ConfigureAwait(true) && AddingShape == "mesh")
+        {
+            FillForm();
         }
     }
 
@@ -309,7 +359,8 @@ public sealed partial class MainWindow
             return;
         }
 
-        var added = _editor.Add(to.Element, shape, form);
+        var added = shape != "mesh" ? _editor.Add(to.Element, shape, form)
+            : _part.Look is { } part && _editor.Add(to.Element, part, _part.Unit, form);
 
         if (added)
         {

@@ -339,6 +339,7 @@ public sealed partial class ElectrodeEditor
     {
         ("rectangle", true) => "ring",
         ("disk", true) => "ring of round wire",
+        ("mesh", _) => "part from a file",
         _ => shape,
     };
 
@@ -390,6 +391,81 @@ public sealed partial class ElectrodeEditor
         return form;
     }
 
+    /// <summary>The boxes to fill in for a part read from a file, filled in with where its file puts it.</summary>
+    /// <param name="part">The part.</param>
+    /// <returns>The boxes, in order; none while the part cannot be read.</returns>
+    public static IReadOnlyList<ElectrodeField> Form(PartLook? part) => part is not { AsksUnit: false } ? [] :
+    [
+        new("name", "Name", Path.GetFileNameWithoutExtension(part.File)),
+        new("volts", "Potential, V", "0"),
+        .. Enumerable.Range(0, 3).Select(a => new ElectrodeField("at" + a, $"Middle {"xyz"[a]}, mm", Placed(part, a))),
+    ];
+
+    private static string Placed(PartLook part, int axis) => Written(Math.Round(0.5 * (part.LowMm[axis] + part.HighMm[axis]), 4) + 0.0);
+
+    /// <summary>Adds a part read from a file, copied to beside the model where the model's project does not reach it.</summary>
+    /// <param name="element">The field element it goes in.</param>
+    /// <param name="part">The part.</param>
+    /// <param name="unit">What its lengths were said to be in, or null where its file says.</param>
+    /// <param name="form">The boxes as filled in.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Add(int element, PartLook part, string? unit, IReadOnlyList<ElectrodeField> form)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        ArgumentNullException.ThrowIfNull(form);
+
+        if (Numbers(form) is not { } numbers)
+        {
+            return false;
+        }
+
+        // Left as it was filled in, it is where the file puts it to the last digit, and not where a box rounded it to.
+        var moved = Enumerable.Range(0, 3).Any(a => form.First(f => f.Key == "at" + a).Value.Trim() != Placed(part, a));
+        var name = form.First(f => f.Key == "name").Value.Trim();
+        var copy = FileCopy.Outside(_session.Journal.ModelPath, part.File);
+        FileCopy? placed = null;
+
+        var wanted = new NewElectrode("mesh", moved ? [.. Enumerable.Range(0, 3).Select(a => numbers["at" + a])] : [])
+        {
+            Name = name.Length == 0 ? null : name,
+            Element = element,
+            Volts = numbers["volts"],
+            File = part.File,
+            FileUnit = unit,
+            CopyFile = copy,
+        };
+
+        var did = Do(
+            () =>
+            {
+                var made = ElectrodeCommand.Add(_session.Journal.ModelPath, wanted);
+
+                made.Outcome.Copy?.Place();
+                placed = made.Outcome.Copy;
+
+                return made;
+            },
+            path => $"einzel electrode add {path} --shape mesh --file {ShellSession.Quoted(part.File)} --element {element} --volts {Written(wanted.Volts)}"
+                + (unit is null ? string.Empty : $" --file-unit {unit}")
+                + (moved ? $" --at-mm {Written(wanted.AtMm)}" : string.Empty)
+                + (wanted.Name is { } called ? $" --name {ShellSession.Quoted(called)}" : string.Empty)
+                + (copy ? " --copy" : string.Empty));
+
+        if (!did && placed is not null)
+        {
+            try
+            {
+                placed.TakeBack();
+            }
+            catch (Exception kept) when (Unreadable(kept))
+            {
+                Status += $" {Path.GetFileName(placed.To)} was copied to beside the model, and could not be taken away again.";
+            }
+        }
+
+        return did;
+    }
+
     /// <summary>Adds the electrode a form describes.</summary>
     /// <param name="element">The field element it goes in.</param>
     /// <param name="shape">The shape.</param>
@@ -399,18 +475,9 @@ public sealed partial class ElectrodeEditor
     {
         ArgumentNullException.ThrowIfNull(form);
 
-        var numbers = new Dictionary<string, double>(StringComparer.Ordinal);
-
-        foreach (var field in form.Where(f => f.Key is not ("name" or "axis")))
+        if (Numbers(form) is not { } numbers)
         {
-            if (Number(field.Value) is not { } value)
-            {
-                _noted = false;
-                Status = $"{field.Label.Split(',')[0]} is a number, and '{field.Value.Trim()}' is not one.";
-                return false;
-            }
-
-            numbers[field.Key] = value;
+            return false;
         }
 
         double[]? Several(string key) => numbers.ContainsKey(key + "0")
@@ -440,6 +507,26 @@ public sealed partial class ElectrodeEditor
                 + (wanted.InnerMm is { } inner ? $" --inner-mm {Written(inner)} --outer-mm {Written(wanted.OuterMm!.Value)}" : string.Empty)
                 + (wanted.RadiusMm is { } radius ? $" --radius-mm {Written(radius)}" : string.Empty)
                 + (wanted.LengthMm is { } length ? $" --length-mm {Written(length)} --axis {wanted.Axis}" : string.Empty));
+    }
+
+    // What is typed in a form's boxes, or null with the first that is no number said.
+    private Dictionary<string, double>? Numbers(IReadOnlyList<ElectrodeField> form)
+    {
+        var numbers = new Dictionary<string, double>(StringComparer.Ordinal);
+
+        foreach (var field in form.Where(f => f.Key is not ("name" or "axis")))
+        {
+            if (Number(field.Value) is not { } value)
+            {
+                _noted = false;
+                Status = $"{field.Label.Split(',')[0]} is a number, and '{field.Value.Trim()}' is not one.";
+                return null;
+            }
+
+            numbers[field.Key] = value;
+        }
+
+        return numbers;
     }
 
     private NewElectrode? Suggested(int element, string shape)
@@ -482,7 +569,8 @@ public sealed partial class ElectrodeEditor
             if (!outcome.Applied)
             {
                 var why = outcome.Errors[0];
-                Status = $"Not done, because then {Of(why)}.";
+                Status = $"Not done, because then {Of(why)}."
+                    + (why.Path.StartsWith("/fields/", StringComparison.Ordinal) && why.Suggestion is { } how ? $" {char.ToUpperInvariant(how[0])}{how[1..]}." : string.Empty);
                 return false;
             }
 
