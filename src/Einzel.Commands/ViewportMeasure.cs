@@ -218,7 +218,7 @@ public static class ViewportMeasure
     /// <summary>The point of the surfaces' edges nearest to a place on the picture, or null where none is within reach.</summary>
     /// <remarks>
     /// <b>Near on the picture is not near.</b> The two faces of a plate seen square on are at one place there, and so is the image of a lens across a mirror
-    /// seen along the axis. A face has to be near in millimeters too, the one behind is not asked for where its axis points at the viewer, and of two edges
+    /// seen along the axis. The one behind is not asked for where their axis points at the viewer, and of two edges
     /// that look the same the one that is nearer is taken.
     /// </remarks>
     private static (string Name, (double X, double Y, double Z) At, string Exact)? OnEdge(
@@ -243,11 +243,11 @@ public static class ViewportMeasure
 
                     // Of a pair that points at the viewer only the one in front can be what was clicked, and right there: the drawing is a little short of it.
                     var facing = !turned && view.Shows(a) < 0.1;
-                    var (reach, most) = facing ? (Math.Min(ReachPx, view.Off(at) + 0.5), double.PositiveInfinity) : (ReachPx, 3.0 * ReachPx / view.PxPerMm);
+                    var reach = facing ? Math.Min(ReachPx, view.Off(at) + 0.5) : ReachPx;
                     var pair = !facing ? [low[a], high[a]] : new[] { view.Matrix[(4 * a) + 2] < 0.0 ? high[a] : low[a] };
                     var declared = Declared(surface, at);
                     var faces = pair
-                        .Where(face => (!turned || face > 0.0) && Math.Abs(face - declared[a]) <= most)
+                        .Where(face => !turned || face > 0.0)
                         .Select(face => Onto(surface, declared, a, face))
                         .OfType<double[]>()
                         .Select(to => (To: to, At: Placed(surface, at, to)))

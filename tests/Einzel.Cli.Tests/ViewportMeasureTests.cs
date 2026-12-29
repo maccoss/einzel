@@ -143,6 +143,9 @@ public sealed class ViewportMeasureTests(ITestOutputHelper output) : IDisposable
         Assert.Equal((source[0], source[1], source[2]), start.PointMm);
         Assert.Equal("the ion source", start.On);
 
+        // Inside its tube and not drawn over it, it is the tube that is clicked.
+        Assert.NotEqual("the ion source", At(lens, (0.0, 0.0), (source[0], source[1], source[2]), 2.0, 1.0)!.On);
+
         var open = At(scene, (0.0, 0.0), (2.5, 2.5, 0.0))!;
         Assert.Null(open.On);
         Assert.Equal((2.5, 2.5, 0.0), (Math.Round(open.PointMm.X, 9), Math.Round(open.PointMm.Y, 9), Math.Round(open.PointMm.Z, 9)));
@@ -181,6 +184,11 @@ public sealed class ViewportMeasureTests(ITestOutputHelper output) : IDisposable
         var on = At(scene, (0.0, 0.0), middle)!;
         output.WriteLine($"{on} from {string.Join(" ", end.Low)} to {string.Join(" ", end.High)}");
         Assert.Equal(end.High[2], on.PointMm.Z, 9);
+
+        // From the side, a little off the line where it is nearest the viewer: that line is no edge, and the place clicked is kept.
+        var beside = At(scene, (0.0, 90.0), (middle.X + 0.15, -20.0, 0.5 * (end.Low[2] + end.High[2])))!;
+        output.WriteLine($"{beside}");
+        Assert.Equal(middle.X + 0.15, beside.PointMm.X, 6);
 
         // And on a cut through it, square on, at its edge or not, it is on the cut.
         var cut = CuttingPlane.Make(scene, "xy", 0.7);
