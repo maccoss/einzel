@@ -283,4 +283,23 @@ public sealed class ParameterCommandTests : IDisposable
         static (string, string)? Said(string before, string after) =>
             ParameterCommand.Between(before, after) is var (action, arguments) ? (action, string.Join(' ', arguments)) : null;
     }
+
+    /// <summary>
+    /// A number over a formula is taken as a number over a number is, though the model does not validate with it yet: a detector is moved to the
+    /// other side of the source and turned round in whichever order they are thought of.
+    /// </summary>
+    [Fact]
+    public void ANumberOverAFormulaIsTakenAndWhatIsThenWrongIsSaid()
+    {
+        var path = Model("empty-round-box");
+
+        Assert.Equal((int)Einzel.Core.Errors.ExitCode.ValidationFailure, Program.Main(["parameter", "free", path, "--name", "detectorX", "--value", "2"]));
+        Assert.Equal(2.0, ModelJson.Parse(File.ReadAllText(path)).Parameters!["detectorX"].Value);
+
+        File.WriteAllText(path, OutlineCommand.With(path, "detector/normal/x", "1"));
+        Assert.Equal(0, Program.Main(["validate", path]));
+
+        // A formula that leaves it invalid is still not taken, and nor is anything else that was not typed as a value.
+        Assert.False(ParameterCommand.Tie(path, "detectorX", "0.5 * boxLength").Outcome.Applied);
+    }
 }

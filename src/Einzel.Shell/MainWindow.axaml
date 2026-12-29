@@ -520,6 +520,8 @@
                   <DockPanel>
                     <Button DockPanel.Dock="Right" Content="Remove" IsVisible="{Binding Removable}" AutomationProperties.Name="{Binding Removes}"
                             ToolTip.Tip="Nothing in the model uses this setting" FontSize="10" MinHeight="18" Padding="6,0" />
+                    <Button DockPanel.Dock="Right" Content="Change..." IsVisible="{Binding Elsewhere}" AutomationProperties.Name="{Binding Leads}"
+                            ToolTip.Tip="Go to the setting this is worked out from" FontSize="10" MinHeight="18" Padding="6,0" />
                     <TextBlock Text="{Binding Detail}" FontSize="10" Foreground="#7E8A96"
                                TextWrapping="Wrap"
                                IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

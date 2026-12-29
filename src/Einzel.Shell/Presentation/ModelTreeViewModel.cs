@@ -145,6 +145,12 @@ public sealed partial class ParameterRow(ParameterOutline outline)
     /// <summary>Whether it is one of the model's own settings that is worked out from others, whose formula may be typed over.</summary>
     public bool Tied => !Editable && Declared;
 
+    /// <summary>Whether it is worked out from settings of the group <see cref="Instrument"/>, which is where it is changed.</summary>
+    public bool Elsewhere => !Editable && !Declared;
+
+    /// <summary>What the button that goes there does, for a reader that cannot see where it is.</summary>
+    public string Leads => $"Change what {Label} is worked out from";
+
     /// <summary>What its box holds: the value, or the formula as somebody would type it.</summary>
     public string InBox => Tied ? "= " + Shown : Shown;
 
@@ -250,7 +256,7 @@ public enum ParameterEdit
 /// taint-never-block rule the rest of the platform follows, applied to input.
 /// </para>
 /// </remarks>
-public sealed class ModelTreeViewModel : INotifyPropertyChanged
+public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
 {
     private readonly ShellSession _session;
     private string _status = string.Empty;
@@ -517,6 +523,19 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
             path => string.Create(CultureInfo.InvariantCulture, $"einzel parameter add {path} --name {name} --unit \"{of}\" --value {value:R}"),
             $"Added. Nothing uses {name} until a formula does: type one in another setting's box, such as = {name} * 2");
     }
+
+    /// <summary>The setting to change for one that is worked out from the model's own: the first its formula names.</summary>
+    /// <param name="row">The setting worked out.</param>
+    /// <returns>The one to change, itself worked out where it is a formula; null where the formula names none.</returns>
+    public ParameterRow? WorkedOutFrom(ParameterRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        return Name().Matches(row.Shown).Select(m => Parameters.FirstOrDefault(p => p.Declared && p.Name == m.Value)).FirstOrDefault(p => p is not null);
+    }
+
+    [GeneratedRegex("[A-Za-z_][A-Za-z0-9_]*")]
+    private static partial Regex Name();
 
     /// <summary>Takes out a setting nothing uses.</summary>
     /// <param name="row">The setting.</param>

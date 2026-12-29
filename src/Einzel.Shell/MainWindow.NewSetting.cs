@@ -51,9 +51,22 @@ public sealed partial class MainWindow
 
         _parameters.AddHandler(Button.ClickEvent, (_, e) =>
         {
-            if (e.Source is Button { DataContext: ParameterRow { Removable: true } row })
+            switch ((e.Source as Button)?.DataContext)
             {
-                Settle(tree => tree.Remove(row));
+                case ParameterRow { Elsewhere: true } row when _tree?.WorkedOutFrom(row) is { } from:
+                    this.FindControl<ListBox>("SettingGroups")!.SelectedItem = ParameterRow.Instrument;
+
+                    if (!from.Editable)
+                    {
+                        this.FindControl<CheckBox>("ShowCalculated")!.IsChecked = true;
+                    }
+
+                    GoTo(from.Name);
+                    break;
+
+                case ParameterRow { Removable: true } row:
+                    Settle(tree => tree.Remove(row));
+                    break;
             }
         }, RoutingStrategies.Bubble);
     }

@@ -378,7 +378,7 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.False(tree.Valid);
         Assert.Equal(4, tree.Parameters.Count(p => p.Declared));
         Assert.Equal("500", Row(tree, "turningDepth").Shown);
-        Assert.Contains("turningDepth", tree.Status, StringComparison.Ordinal);
+        Assert.Contains("(the setting \"turning depth\")", tree.Status, StringComparison.Ordinal);
         Assert.True(tree.CanUndo);
 
         Assert.True(tree.Undo());
@@ -716,6 +716,9 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         var energy = tree.Listed.Single(row => row.Name == "source/accelerationPotential");
         Assert.False(energy.Editable);
         Assert.EndsWith(", under Instrument", energy.Detail, StringComparison.Ordinal);
+        Assert.True(energy.Elsewhere);
+        Assert.Equal((ParameterRow.Instrument, true), (tree.WorkedOutFrom(energy)?.Group, energy.Shown.Contains(tree.WorkedOutFrom(energy)!.Name, StringComparison.Ordinal)));
+        Assert.All(tree.Parameters.Where(p => p.Declared || p.Editable), p => Assert.False(p.Elsewhere));
 
         tree.Search = "gas";
 

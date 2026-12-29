@@ -165,7 +165,7 @@ public sealed partial class MainWindow
     /// <summary>Puts the cursor in a setting's box, once an edit has made the rows again.</summary>
     private void GoTo(string name) => Dispatcher.UIThread.Post(
         () => _parameters.GetVisualDescendants().OfType<TextBox>()
-            .FirstOrDefault(box => box.DataContext is ParameterRow row && row.Name == name && row.Editable)?.Focus(),
+            .FirstOrDefault(box => box.DataContext is ParameterRow row && row.Name == name && box.IsEffectivelyVisible)?.Focus(),
         DispatcherPriority.Background);
 
     private void OnValueTyped(object? sender, TextChangedEventArgs e)

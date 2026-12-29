@@ -496,3 +496,7 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
 - **A new electrode takes a formula for its potential too**, in the window's form and as `einzel electrode add --volts "= 9 * ringStepVolts"`. Found by building a reflectron from the empty round box: the plate behind a stack of rings stepped in voltage is
   one step above the last of them, and the form took a number only. Why the form refused something was also written on the card of whichever electrode was selected.
+
+  **The detector could not be moved behind the source.** Its place is a formula in that box. The row said "= detectorX, under Instrument", where calculated settings are hidden, and **Change...** goes to it now. Then a number typed over the formula was refused, because the
+  detector still faced the other way, while a number typed over a number is always taken with what is wrong said beside it. So two settings that had to change together could be changed in one order and not in the other. A number is a number now, and so is
+  `einzel parameter free --value`; a formula that leaves the model invalid is still refused. The advice was to reverse `/detector/normal`, which is three rows of the list: it says "detector faces x, y, z".

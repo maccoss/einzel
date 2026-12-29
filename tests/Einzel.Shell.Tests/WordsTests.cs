@@ -67,6 +67,9 @@ public sealed class WordsTests
     [InlineData("supply {\"value\": ..., \"unit\": \"...\"}", "supply a value and its unit")]
     [InlineData("supply {\"value\": [1, 0, 0]}", "supply 1, 0, 0")]
     [InlineData("raise it above {n}", "raise it above {n}")]
+    [InlineData("reverse /detector/normal, or move the source", "reverse \"detector faces x, y, z\", or move the source")]
+    [InlineData("shorten /transport/maximumFlightTime or see /nothing/of/ours", "shorten \"longest flight\" or see /nothing/of/ours")]
+    [InlineData("a file such as C:/models/source/position or 5 m/s", "a file such as C:/models/source/position or 5 m/s")]
     public void AValueIsAdvisedAsItIsTyped(string engine, string window)
     {
         Assert.Equal(window, Words.AsTyped(engine));
@@ -77,10 +80,11 @@ public sealed class WordsTests
 
     /// <summary>What is wrong with a model is said first, and then where in its text.</summary>
     [Theory]
-    [InlineData("/source/position", "the source starts inside 'plate'.", "The source starts inside 'plate' (in the text: source / position).")]
+    [InlineData("/source/position", "the source starts inside 'plate'.", "The source starts inside 'plate' (the settings \"start x, y, z\").")]
+    [InlineData("/fields/0/solve/electrodes/2", "two electrodes share metal", "Two electrodes share metal (in the text: fields / 0 / solve / electrodes / 2).")]
     [InlineData("/", "a model has a source", "A model has a source.")]
     [InlineData("/transport/gas/mass", "a gas must declare the mass of one neutral", "A gas must declare the mass of one neutral (the setting \"gas molecule mass\").")]
-    [InlineData("/parameters/boreRadius", "boreRadius is more than 5 mm", "boreRadius is more than 5 mm (in the text: parameters / boreRadius).")]
+    [InlineData("/parameters/boreRadius", "boreRadius is more than 5 mm", "boreRadius is more than 5 mm (the setting \"bore radius\").")]
     public void WhatIsWrongComesBeforeWhereItIs(string path, string constraint, string expected) =>
         Assert.Equal(expected, Words.Problem(new Einzel.Core.Errors.EinzelError { Code = "X", Path = path, Constraint = constraint }));
 

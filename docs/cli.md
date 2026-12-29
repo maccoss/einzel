@@ -175,7 +175,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel detector turn <model.json> --facing x,y,z [--plane <plane>]` | Face it another way |
 | `einzel parameter add <model.json> --name <name> --unit <unit> --value <v>` | A parameter of the model's own, or with `--formula` one worked out from others (see "Working a parameter out from others") |
 | `einzel parameter tie <model.json> --name <name> --formula <formula>` | Have one worked out from others |
-| `einzel parameter free <model.json> --name <name> [--value <v>]` | Have one hold a number again: what its formula comes to, or the one given |
+| `einzel parameter free <model.json> --name <name> [--value <v>]` | Have one hold a number again: what its formula comes to, or the one given, which is written whether or not the model validates with it, as `outline --set` does |
 | `einzel parameter remove <model.json> --name <name>` | Take out one nothing uses |
 | `einzel gas flow <model.json> --file <flow.vti>` | Read the gas's velocity from a flow calculation's file (see "A gas from a flow calculation") |
 | `einzel gas pressure <model.json> --file <pressure.vti> --unit <unit>` | Read its pressure from one |

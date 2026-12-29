@@ -451,6 +451,7 @@ public static partial class Program
         Console.Error.WriteLine(
             !applied ? $"not done, and {path} is as it was: the model would not validate"
             : dry ? $"would write {path} - nothing was written"
+            : errors.Count > 0 ? $"wrote {path}, and the model does not validate as it is now"
             : $"wrote {path}");
 
         return (int)(errors.Count == 0 ? ExitCode.Success : ExitCode.ValidationFailure);
