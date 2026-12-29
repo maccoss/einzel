@@ -57,7 +57,10 @@ public sealed class PlaceEditor
     /// <returns>Whether the model changed.</returns>
     public bool Move(string? x, string? y, string? z)
     {
-        if (ElectrodeEditor.Distances(out var why, x, y, z) is { } by)
+        // Only the axes the card has a box for: a move along another would be written into the model and seen nowhere.
+        string? Offered(char axis, string? typed) => Selected?.Axes.Contains(axis, StringComparison.Ordinal) == true ? typed : null;
+
+        if (ElectrodeEditor.Distances(out var why, Offered('x', x), Offered('y', y), Offered('z', z)) is { } by)
         {
             return MoveBy(by);
         }
@@ -80,9 +83,20 @@ public sealed class PlaceEditor
 
     /// <summary>Takes a recording plane out of the model.</summary>
     /// <returns>Whether the model changed.</returns>
-    public bool Remove() => Removable && Selected is { Name: { } name } mark && Do(
-        path => PlaneCommand.Remove(path, name),
-        path => $"einzel plane remove {path}{Which(mark)}");
+    /// <remarks>It is not selected from then on, though the picture still has it: a second press would find its name gone and might read it as another's number.</remarks>
+    public bool Remove()
+    {
+        var removed = Removable && Selected is { Name: { } name } mark && Do(
+            path => PlaneCommand.Remove(path, name),
+            path => $"einzel plane remove {path}{Which(mark)}");
+
+        if (removed)
+        {
+            Selected = null;
+        }
+
+        return removed;
+    }
 
     /// <summary>What a drag has done so far, in words.</summary>
     /// <param name="step">The drag, or null where it cannot go any way the view shows.</param>

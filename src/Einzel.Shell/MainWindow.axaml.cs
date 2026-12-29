@@ -1666,6 +1666,12 @@ public sealed partial class MainWindow : Window, IDisposable
         }
         else if (_dragFrom is not null && _drag == ViewportDrag.Electrode)
         {
+            // A click on the mark selected goes on to another that is there too, which could not be got at otherwise.
+            if (_placing && !_dragging && _view?.MarkAt(_dragStart.X, _dragStart.Y, _places?.Selected) is { } next)
+            {
+                _places?.Click(next);
+            }
+
             DropElectrode(moved: _dragging);
         }
         else if (_dragFrom is not null && _drag == ViewportDrag.Turn && !_dragging && _view is { } clicked)
@@ -1684,11 +1690,13 @@ public sealed partial class MainWindow : Window, IDisposable
 
             // One thing at a time. A mark is a few lines, so where the pointer is on one it is what was meant.
             // So is a flight, and its card goes on to the electrode, which a wide beam may cover.
-            _places?.Click(clicked.MarkAt(_dragStart.X, _dragStart.Y));
+            var mark = clicked.MarkAt(_dragStart.X, _dragStart.Y);
+            var electrode = mark is null ? clicked.ElectrodeAt(x, y) : null;
+            var ion = mark is null && !Moving ? clicked.FlightAt(_dragStart.X, _dragStart.Y) : null;
 
-            var electrode = _places?.Selected is null ? clicked.ElectrodeAt(x, y) : null;
-            _flight.Click(_places?.Selected is null && !Moving ? clicked.FlightAt(_dragStart.X, _dragStart.Y) : null, electrode);
-            _electrodes.Click(_flight.Selected is null ? electrode : null);
+            _places?.Click(mark);
+            _flight.Click(ion, electrode, mark is not null);
+            _electrodes.Click(ion is null ? electrode : null);
         }
 
         EndDrag();
@@ -1953,7 +1961,6 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             // One made by adding it is selected when it is drawn, whatever was before.
             _places?.Click(null);
-            _flight.Click(null);
         }
 
         if (_view is { } view && !ReferenceEquals(view.HiddenElectrodes, _electrodes.Hidden))

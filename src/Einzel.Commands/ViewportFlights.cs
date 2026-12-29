@@ -41,7 +41,8 @@ public sealed record PickedFlight(int Path, TrajectoryPath Flight, int Of, doubl
         return Flight.GaveUp ? $"The calculation stopped at {at}, before its flight was finished, so where its path ends means nothing."
             : Flight.End switch
             {
-                PathEnd.Arrived => $"It reached the detector at {at}.",
+                // Which of several, since that is what is asked of an instrument that has them.
+                PathEnd.Arrived => Flight.Surface is { } on ? $"It was detected on {on} at {at}." : $"It reached the detector at {at}.",
                 PathEnd.Lost => $"It was lost at {at}: it {Flight.Ended}.",
                 _ => $"It was still in flight when the run ended, at {at}.",
             };
@@ -85,7 +86,15 @@ public static class ViewportFlights
             .Where(n => n.Found is { } found && found.Px <= ReachPx)
             .ToList();
 
-        var seen = ViewportMarks.Seen(picture, camera, widthPx / heightPx);
+        if (near.Count == 0)
+        {
+            return null;
+        }
+
+        // The metal beside the pointer and no other: a packet in a tube is thousands of paths, each of which is asked about.
+        var (clipX, clipY) = ((2.0 * xPx / widthPx) - 1.0, 1.0 - (2.0 * yPx / heightPx));
+        var beside = ViewportPick.Beside(picture, camera, clipX, clipY, 2.0 * (ReachPx + 1.0) / widthPx, 2.0 * (ReachPx + 1.0) / heightPx);
+        var seen = ViewportMarks.Seen(beside, camera, widthPx / heightPx);
 
         foreach (var (p, found) in near.OrderBy(n => n.Found!.Value.Px).ThenBy(n => n.Path))
         {

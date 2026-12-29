@@ -86,10 +86,11 @@ public static class ViewportMarks
     /// <param name="heightPx">Its height.</param>
     /// <param name="xPx">The place, from the left.</param>
     /// <param name="yPx">From the top.</param>
-    /// <returns>The nearest within reach that can be seen there, or null.</returns>
+    /// <param name="after">One already selected, which another within reach comes after: two may stand at one place.</param>
+    /// <returns>The nearest within reach that can be seen there, or the next farther one than that selected and then the nearest again; null for none.</returns>
     public static PlacedMark? At(
         ViewportOutcome scene, IReadOnlyList<PictureLayer> picture, double[] camera, double[] marks,
-        double widthPx, double heightPx, double xPx, double yPx)
+        double widthPx, double heightPx, double xPx, double yPx, PlacedMark? after = null)
     {
         ArgumentNullException.ThrowIfNull(picture);
         ArgumentNullException.ThrowIfNull(camera);
@@ -101,28 +102,36 @@ public static class ViewportMarks
             .OrderBy(m => m.Nearest.Px)
             .ToList();
 
-        var seen = Seen(picture, camera, widthPx / heightPx);
+        if (near.Count == 0)
+        {
+            return null;
+        }
 
-        return near.FirstOrDefault(m => seen(m.Nearest.Clip)).Mark;
+        // Asked at the point of the line and not at the pointer: beside a line that runs along an electrode's edge the pointer may be on the metal.
+        var shows = Seen(picture, camera, widthPx / heightPx);
+        var seen = near.Where(m => shows(m.Nearest.Clip)).Select(m => m.Mark);
+
+        if (after is null)
+        {
+            return seen.FirstOrDefault();
+        }
+
+        var all = seen.ToList();
+
+        // One that is not among them is at minus one, and the nearest comes after it.
+        return all.Count == 0 ? null : all[(all.FindIndex(after.Same) + 1) % all.Count];
     }
 
     /// <summary>Whether a point of a line of the picture can be seen, and so be taken hold of.</summary>
-    /// <remarks>
-    /// Asked at the point of the line and not at the pointer: beside a line that runs along an electrode's edge the pointer may be on the metal.
-    /// </remarks>
     /// <param name="picture">The picture's layers, as drawn.</param>
     /// <param name="camera">The matrix it is drawn with.</param>
     /// <param name="aspect">Its width over its height.</param>
     /// <returns>Answers it for a point in clip coordinates.</returns>
     internal static Func<(double X, double Y, double Z), bool> Seen(IReadOnlyList<PictureLayer> picture, double[] camera, double aspect)
     {
-        // Drawn over the metal, what is behind it can be seen.
-        if (picture.Any(layer => layer.Behind))
-        {
-            return _ => true;
-        }
-
-        var solid = picture.Where(layer => layer.WritesDepth && layer.Meshes.Count > 0).ToList();
+        // Drawn over the metal, what is behind it can be seen. Nothing is drawn over a cut.
+        var over = picture.TakeWhile(layer => !layer.Behind).Count();
+        var solid = picture.Skip(over < picture.Count ? over : 0).Where(layer => layer.WritesDepth && layer.Meshes.Count > 0).ToList();
 
         return at =>
         {

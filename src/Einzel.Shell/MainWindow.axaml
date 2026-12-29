@@ -941,7 +941,7 @@
             <StackPanel Spacing="5">
               <SelectableTextBlock x:Name="FlightName" FontSize="14" FontWeight="SemiBold" Foreground="#7A1FA2" TextWrapping="Wrap" />
               <SelectableTextBlock x:Name="FlightSays" FontSize="12" Foreground="#303840" TextWrapping="Wrap" />
-              <TextBlock Text="Click elsewhere on its path to see it there." FontSize="12" Foreground="#505860" TextWrapping="Wrap" />
+              <TextBlock Text="Click elsewhere on its path to see it there, or on the background to let it go. Move an electrode, the source or the detector to see what becomes of this ion." FontSize="12" Foreground="#505860" TextWrapping="Wrap" />
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Button x:Name="FlightPlay" Content="Play from here"
                         ToolTip.Tip="Play the ions from this instant. This card follows the ion as it goes." />

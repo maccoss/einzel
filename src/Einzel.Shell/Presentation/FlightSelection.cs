@@ -11,7 +11,10 @@ public sealed class FlightSelection
 {
     private ViewportOutcome? _scene;
 
-    /// <summary>The ion, at the place its card is about, or null.</summary>
+    // As it was asked for. A tried picture may have no such ion, or lose it before that instant, and the one after it has both again.
+    private PickedFlight? _asked;
+
+    /// <summary>The ion, at the place its card is about, or null where none was clicked or the picture has not got it.</summary>
     public PickedFlight? Selected { get; private set; }
 
     /// <summary>The electrode its line was clicked in front of, or that hides it, or null.</summary>
@@ -23,27 +26,51 @@ public sealed class FlightSelection
 
     /// <summary>Takes a click.</summary>
     /// <param name="ion">The ion there, or null where the click was on none.</param>
-    /// <param name="behind">The electrode there as well.</param>
-    public void Click(PickedFlight? ion, ElectrodeHolding? behind = null) => (Selected, Behind) = (ion, ion is null ? null : behind);
+    /// <param name="electrode">The electrode there as well.</param>
+    /// <param name="mark">Whether a source, a detector or a plane is what was clicked.</param>
+    /// <remarks>
+    /// An ion stays selected when an electrode or a mark is clicked after it: what they are clicked for is to be moved, and what that does to the ion is
+    /// the question. A click on nothing lets it go.
+    /// </remarks>
+    public void Click(PickedFlight? ion, ElectrodeHolding? electrode = null, bool mark = false)
+    {
+        Behind = ion is null ? null : electrode;
 
-    /// <summary>Takes in a scene, tried or kept: the same ion at the same instant is still the one selected.</summary>
-    /// <param name="scene">The scene, or null.</param>
+        if (ion is not null || (electrode is null && !mark))
+        {
+            _asked = ion;
+            Resolve();
+        }
+    }
+
+    /// <summary>Takes that the electrode behind it has been gone to.</summary>
+    public void WentBehind() => Behind = null;
+
+    /// <summary>Takes in a scene, tried or kept: the same ion at the instant asked for is still the one selected, wherever the picture has it.</summary>
+    /// <param name="scene">The scene, or null, which forgets the ion.</param>
     public void Show(ViewportOutcome? scene)
     {
-        if (!ReferenceEquals(scene, _scene))
+        if (ReferenceEquals(scene, _scene))
         {
-            _scene = scene;
-            Click(scene is not null && Selected is { } was ? ViewportFlights.Same(scene, was) : null);
+            return;
         }
+
+        (_scene, Behind) = (scene, null);
+        _asked = scene is null ? null : _asked;
+        Resolve();
     }
 
     /// <summary>Goes along the path to an instant, where the ions are being played.</summary>
     /// <param name="us">The instant, in microseconds, or null where they are not.</param>
     public void Follow(double? us)
     {
-        if (us is { } at && _scene is { } scene && Selected is { } ion && ion.AtUs != at)
+        if (us is { } at && _asked is { } ion && ion.AtUs != at)
         {
-            Selected = ViewportFlights.On(scene, ion.Path, at);
+            _asked = ion with { AtUs = at };
+            Resolve();
         }
     }
+
+    // By which ion it is and never by its place in a list: the picture clicked may be the one before this scene, still on the screen.
+    private void Resolve() => Selected = _asked is { } ion && _scene is { } scene ? ViewportFlights.Same(scene, ion) : null;
 }

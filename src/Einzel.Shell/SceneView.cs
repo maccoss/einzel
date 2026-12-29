@@ -466,10 +466,11 @@ public sealed class SceneView : OpenGlControlBase
     /// <summary>The source, detector or recording plane marked at a place on the viewport.</summary>
     /// <param name="xPx">Pixels from the left.</param>
     /// <param name="yPx">Pixels from the top.</param>
+    /// <param name="after">One already selected, to go on from where several are.</param>
     /// <returns>The mark, or null where none can be seen there.</returns>
-    public PlacedMark? MarkAt(double xPx, double yPx) =>
+    public PlacedMark? MarkAt(double xPx, double yPx, PlacedMark? after = null) =>
         Scene is { } scene && Bounds is { Width: > 0.0, Height: > 0.0 } bounds && CurrentMatrix(bounds.Width / bounds.Height) is { } matrix
-            ? ViewportMarks.At(scene, _picture, matrix, OnFlights(matrix), bounds.Width, bounds.Height, xPx, yPx)
+            ? ViewportMarks.At(scene, _picture, matrix, OnFlights(matrix), bounds.Width, bounds.Height, xPx, yPx, after)
             : null;
 
     /// <summary>The ion whose path is at a place on the viewport.</summary>
@@ -480,22 +481,6 @@ public sealed class SceneView : OpenGlControlBase
         Scene is { } scene && Bounds is { Width: > 0.0, Height: > 0.0 } bounds && CurrentMatrix(bounds.Width / bounds.Height) is { } matrix
             ? ViewportFlights.At(scene, _picture, matrix, OnFlights(matrix), bounds.Width, bounds.Height, xPx, yPx)
             : null;
-
-    /// <summary>The ion selected, whose path the overlay draws over the picture, or null.</summary>
-    public PickedFlight? SelectedFlight
-    {
-        get => _selectedFlight;
-        set
-        {
-            if (!ReferenceEquals(_selectedFlight, value))
-            {
-                _selectedFlight = value;
-                FramingChanged?.Invoke(this, EventArgs.Empty);
-            }
-        }
-    }
-
-    private PickedFlight? _selectedFlight;
 
     /// <summary>The place a distance would be measured from at a place on the viewport.</summary>
     /// <param name="xPx">Pixels from the left.</param>

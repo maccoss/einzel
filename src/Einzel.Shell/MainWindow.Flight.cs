@@ -21,7 +21,12 @@ public sealed partial class MainWindow
             }
         };
 
-        this.FindControl<Button>("FlightBehind")!.Click += (_, _) => _electrodes.Click(_flight.Behind);
+        this.FindControl<Button>("FlightBehind")!.Click += (_, _) =>
+        {
+            var behind = _flight.Behind;
+            _flight.WentBehind();
+            _electrodes.Click(behind);
+        };
     }
 
     /// <summary>Takes in whatever scene is on the screen now, tried or kept, or none.</summary>
@@ -43,9 +48,6 @@ public sealed partial class MainWindow
         behind.Content = _flight.BehindText;
         behind.IsVisible = _flight.Behind is not null;
 
-        if (_view is { } view)
-        {
-            view.SelectedFlight = ion;
-        }
+        _ions?.Select(ion);
     }
 }

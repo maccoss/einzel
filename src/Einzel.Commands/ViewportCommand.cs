@@ -63,6 +63,9 @@ public sealed record TrajectoryPath(
     /// <summary>What the model calls the ion; null where it declares one ion, which has no name.</summary>
     public string? Species { get; init; }
 
+    /// <summary>What it ended on, where that has a name: an electrode, or a detector's further plane; null for the detector's own plane.</summary>
+    public string? Surface { get; init; }
+
     /// <summary>Which of its kind it is, counted from one in the order the run flies them; zero for a path made by hand.</summary>
     public int Member { get; init; }
 
@@ -2606,6 +2609,7 @@ public static class ViewportCommand
         {
             End = end,
             GaveUp = gaveUp,
+            Surface = tally.SurfaceOf(flown.Result.Outcome, flown.Result.FinalState.Position, flown.Result.StruckSurface),
             MeanEnergyEv = lasted > 0.0 ? overTime / lasted : null,
             TimesUs = times,
 

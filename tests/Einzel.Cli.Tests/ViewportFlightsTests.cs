@@ -124,6 +124,63 @@ public sealed class ViewportFlightsTests(ITestOutputHelper output) : IDisposable
         Assert.Equal($"Ion 3 of {many.Count}", ViewportFlights.On(fewer, 0, 1.0).Title);
     }
 
+    /// <summary>What it ended on is carried from the run: the electrode of a loss, and nothing for a detector that is one plane.</summary>
+    [Fact]
+    public void WhatItEndedOnIsCarried()
+    {
+        var file = Model("einzel-lens");
+        Assert.Null(ViewportCommand.Execute(file).Trajectories[0].Surface);
+
+        var document = JsonNode.Parse(File.ReadAllText(file))!;
+        document["source"]!["cloud"] = JsonNode.Parse("""{ "ions": 40, "seed": 4, "transverseSpread": { "value": 2.2, "unit": "mm" } }""");
+        File.WriteAllText(file, document.ToJsonString());
+
+        var lost = ViewportCommand.Execute(file).Trajectories.Where(t => t.End == PathEnd.Lost).ToList();
+        Assert.NotEmpty(lost);
+        Assert.All(lost, t => Assert.Equal(t.Fate, t.Surface));
+
+        // Of two planes, the one it crossed.
+        var marks = Path.Combine(_root, "marks.json");
+        File.WriteAllText(marks, PlaceCommandTests.WithMarks());
+        var arrived = ViewportCommand.Execute(marks).Trajectories.Where(t => t.End == PathEnd.Arrived).ToList();
+        output.WriteLine(string.Join(", ", arrived.Select(t => t.Surface ?? "-")));
+        Assert.NotEmpty(arrived);
+        Assert.All(arrived, t => Assert.Equal(t.PointsMm[^1][0] < 0.0 ? "back" : null, t.Surface));
+    }
+
+    /// <summary>The metal beside a place answers for every point there as the whole of it does, and a packet behind metal takes no longer than the pointer can wait.</summary>
+    [Fact]
+    public void TheMetalBesideAPlaceAnswersAsTheWholeDoes()
+    {
+        var scene = ViewportCommand.Execute(Model("einzel-lens"));
+        var matrix = new ViewportCamera(scene, ViewportPicture.Views["iso"]).Matrix(Wide / High);
+        var picture = ViewportPicture.Compose(scene);
+        var (hits, misses) = (0, 0);
+
+        for (var i = 0; i < 40; i++)
+        {
+            var (x, y) = (-0.9 + (0.045 * i), 0.6 * Math.Sin(i));
+            var beside = ViewportPick.Beside(picture, matrix, x, y, 0.02, 0.03);
+
+            foreach (var (dx, dy) in new[] { (0.0, 0.0), (0.019, 0.029), (-0.019, 0.01) })
+            {
+                var (whole, part) = (ViewportPick.At(picture, matrix, 1.5, x + dx, y + dy, (0, 0, 0)), ViewportPick.At(beside, matrix, 1.5, x + dx, y + dy, (0, 0, 0)));
+
+                Assert.Equal(whole.OnSurface, part.OnSurface);
+                Assert.Equal(whole.OnSurface ? whole.PointMm : default, part.OnSurface ? part.PointMm : default);
+                (hits, misses) = whole.OnSurface ? (hits + 1, misses) : (hits, misses + 1);
+            }
+        }
+
+        Assert.True(hits > 5 && misses > 5, $"{hits} hits, {misses} misses");
+
+        var crowd = scene with { Trajectories = [.. Enumerable.Repeat(scene.Trajectories[0], 2400)] };
+        var middle = scene.Trajectories[0].PointsMm[scene.Trajectories[0].PointsMm.Count / 2];
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(At(crowd, middle, through: false));
+        output.WriteLine($"{clock.Elapsed.TotalMilliseconds:0} ms with the picture composed");
+    }
+
     /// <summary>Each way a flight ends has a sentence of its own.</summary>
     [Fact]
     public void WhatBecameOfItIsSaid()
@@ -135,6 +192,8 @@ public sealed class ViewportFlightsTests(ITestOutputHelper output) : IDisposable
 
         Assert.Contains("it ended on center.", Said(PathEnd.Lost, "center"), StringComparison.Ordinal);
         Assert.Contains("it missed the detector.", Said(PathEnd.Lost, "missed the detector"), StringComparison.Ordinal);
+        var on = scene with { Trajectories = [scene.Trajectories[0] with { Surface = "dynodeLeft" }] };
+        Assert.StartsWith("It was detected on dynodeLeft at ", ViewportFlights.On(on, 0, 0.0).Lines()[^1], StringComparison.Ordinal);
         Assert.StartsWith("It was still in flight when the run ended, at ", Said(PathEnd.Unfinished, "x"), StringComparison.Ordinal);
         Assert.StartsWith("The calculation stopped at ", Said(PathEnd.Unfinished, "x", gaveUp: true), StringComparison.Ordinal);
     }

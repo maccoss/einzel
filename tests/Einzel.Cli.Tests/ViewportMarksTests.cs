@@ -63,6 +63,55 @@ public sealed class ViewportMarksTests : IDisposable
 
         Assert.Equal([null, "heavy"], marks.Select(m => m.Name));
         Assert.Equal(marks[0].PointMm, marks[1].PointMm);
+
+        // The first drawn is found, and with either selected the other is.
+        var scene = ViewportCommand.Execute(path);
+        var matrix = Matrix(scene);
+        var upright = ViewportPicture.Marks(scene)[0].Lines[0].PointsMm;
+        var (x, y) = Pixel(matrix, upright[0], upright[1], upright[2]);
+        PlacedMark? At(PlacedMark? after, double off = 0.0) => ViewportMarks.At(scene, [], matrix, matrix, Wide, High, x + off, y, after);
+
+        Assert.True(marks[0].Same(At(null)));
+        Assert.True(marks[1].Same(At(marks[0])));
+        Assert.True(marks[0].Same(At(marks[1])));
+        Assert.True(marks[0].Same(At(marks[0] with { Name = "another" })));
+        Assert.Null(At(marks[0], -400.0));
+    }
+
+    /// <summary>What a cut covers is not found through it, though what the metal hides is drawn over the metal.</summary>
+    [Fact]
+    public void WhatACutCoversIsNotFound()
+    {
+        var scene = Lens();
+        var matrix = Matrix(scene);
+        var cut = CuttingPlane.Make(scene, "xy", 0.0).Facing(matrix);
+        var (covered, clear) = (0, 0);
+
+        foreach (var line in ViewportPicture.EndMarks(scene))
+        {
+            for (var i = 0; i + 2 < line.PointsMm.Count; i += 3)
+            {
+                var (px, py, pz) = (line.PointsMm[i], line.PointsMm[i + 1], line.PointsMm[i + 2]);
+                var (x, y) = Pixel(matrix, px, py, pz);
+                var picture = ViewportPicture.Compose(scene, cut: cut, throughMetal: true);
+                var face = ViewportPick.At([picture.Single(l => l.Name == "cut")], matrix, Wide / High, (2.0 * x / Wide) - 1.0, 1.0 - (2.0 * y / High), (0, 0, 0));
+
+                // Well behind the face, and at a place where nothing nearer the viewer is within reach.
+                double Depth(double x, double y, double z) => (matrix[2] * x) + (matrix[6] * y) + (matrix[10] * z);
+                var behind = face.OnSurface && Depth(px, py, pz) - Depth(face.PointMm.X, face.PointMm.Y, face.PointMm.Z) > 0.01;
+
+                if (behind && ViewportMarks.At(scene, picture, matrix, matrix, Wide, High, x, y) is null)
+                {
+                    covered++;
+                }
+                else if (!behind && ViewportMarks.At(scene, picture, matrix, matrix, Wide, High, x, y) is not null)
+                {
+                    clear++;
+                }
+            }
+        }
+
+        Assert.True(covered > 0 && clear > 0, $"{covered} covered and {clear} clear");
     }
 
     /// <summary>Where every ion has a source of its own, each is named, the first too, and the one they do not use is not marked.</summary>

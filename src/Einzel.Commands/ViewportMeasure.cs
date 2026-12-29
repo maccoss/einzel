@@ -8,7 +8,11 @@ namespace Einzel.Commands;
 /// <param name="PointMm">Where it is, in millimeters.</param>
 /// <param name="On">What it is on, in words, or null where there is nothing.</param>
 /// <param name="Decimals">How many digits after the point a millimeter is worth at the scale the picture is drawn at.</param>
-public sealed record MeasuredPoint((double X, double Y, double Z) PointMm, string? On, int Decimals);
+public sealed record MeasuredPoint((double X, double Y, double Z) PointMm, string? On, int Decimals)
+{
+    /// <summary>The axes, of "xyz", along which it is where the model declares something and not where a hand clicked.</summary>
+    public string Exact { get; init; } = string.Empty;
+}
 
 /// <summary>The straight line between two places on the picture.</summary>
 /// <param name="From">Where it starts.</param>
@@ -23,7 +27,13 @@ public sealed record MeasuredLine(MeasuredPoint From, MeasuredPoint To)
         [To.PointMm.X - From.PointMm.X, To.PointMm.Y - From.PointMm.Y, To.PointMm.Z - From.PointMm.Z];
 
     /// <summary>Its length, in words.</summary>
-    public string Length => Said(LengthMm) + " mm";
+    /// <remarks>
+    /// Between two declared places as declared, whatever a pixel is worth. A step the other way that is less than the picture shows is left out, as it is
+    /// from <see cref="Lines"/>: nobody clicks twice at one height.
+    /// </remarks>
+    public string Length => Enumerable.Range(0, 3).All(a => Exactly(a) || Rounded(a) == 0.0)
+        ? Text(Math.Sqrt(Enumerable.Range(0, 3).Sum(a => Rounded(a) * Rounded(a))), Declared)
+        : Text(LengthMm, Decimals);
 
     /// <summary>What it goes between and how far along each axis, in words, a line each.</summary>
     /// <returns>The lines.</returns>
@@ -32,12 +42,24 @@ public sealed record MeasuredLine(MeasuredPoint From, MeasuredPoint To)
         .. From.On is null && To.On is null ? Array.Empty<string>()
             : From.On == To.On ? [$"Both ends on {From.On}"]
             : [$"From {From.On ?? "open space"} to {To.On ?? "open space"}"],
-        $"x {Said(ByMm[0])}, y {Said(ByMm[1])}, z {Said(ByMm[2])} mm",
+        $"x {Said(0)}, y {Said(1)}, z {Said(2)} mm",
     ];
 
+    // What a declared length is shown to, in digits after the point.
+    private const int Declared = 6;
+
+    // The coarser of the two: turned and enlarged between the clicks, the line is no better than its worse end.
+    private int Decimals => Math.Min(From.Decimals, To.Decimals);
+
+    private bool Exactly(int axis) => From.Exact.Contains("xyz"[axis], StringComparison.Ordinal) && To.Exact.Contains("xyz"[axis], StringComparison.Ordinal);
+
     // Rounded first, so that a millionth the other way is not "-0".
-    private string Said(double mm) =>
-        (Math.Round(mm, Math.Max(From.Decimals, To.Decimals)) + 0.0).ToString("0.######", CultureInfo.InvariantCulture);
+    private double Rounded(int axis) => Math.Round(ByMm[axis], Exactly(axis) ? Declared : Decimals, MidpointRounding.AwayFromZero) + 0.0;
+
+    private string Said(int axis) => Rounded(axis).ToString("0.######", CultureInfo.InvariantCulture);
+
+    private static string Text(double mm, int decimals) =>
+        Math.Round(mm, decimals, MidpointRounding.AwayFromZero).ToString("0.######", CultureInfo.InvariantCulture) + " mm";
 }
 
 /// <summary>Finds the places a distance is measured between, and where the line between them is drawn.</summary>
@@ -81,14 +103,20 @@ public static class ViewportMeasure
         var matrix = camera.Matrix(aspect);
         var decimals = ViewportReading.DecimalsFor(matrix);
 
-        if (ViewportMarks.At(scene, picture, matrix, marks, widthPx, heightPx, xPx, yPx) is { } mark
-            && Apart(marks, widthPx, heightPx, (mark.PointMm[0], mark.PointMm[1], mark.PointMm[2]), xPx, yPx) <= ReachPx)
+        // Its middle, whether or not a line of it runs there: a detector with a radius is drawn as a circle.
+        var shows = ViewportMarks.Seen(picture, matrix, aspect);
+
+        if (ViewportMarks.Of(scene)
+            .Select(m => (Mark: m, At: (X: m.PointMm[0], Y: m.PointMm[1], Z: m.PointMm[2])))
+            .Select(m => (m.Mark, m.At, Px: Apart(marks, widthPx, heightPx, m.At, xPx, yPx)))
+            .Where(m => m.Px <= ReachPx)
+            .OrderBy(m => m.Px)
+            .FirstOrDefault(m => shows(ViewportMarks.Clip(marks, m.At.X, m.At.Y, m.At.Z))) is { Mark: { } mark } taken)
         {
-            return new MeasuredPoint(
-                (mark.PointMm[0], mark.PointMm[1], mark.PointMm[2]), "the " + char.ToLowerInvariant(mark.Title[0]) + mark.Title[1..], decimals);
+            return new MeasuredPoint(taken.At, "the " + char.ToLowerInvariant(mark.Title[0]) + mark.Title[1..], decimals) { Exact = "xyz" };
         }
 
-        (PickedPoint Picked, ElectrodeHolding? Metal) Look(double x, double y)
+        (PickedPoint Picked, ElectrodeHolding? Metal) Seen(double x, double y)
         {
             var (clipX, clipY) = ((2.0 * x / widthPx) - 1.0, 1.0 - (2.0 * y / heightPx));
             var picked = ViewportReading.Picked(picture, camera, aspect, clipX, clipY);
@@ -96,29 +124,49 @@ public static class ViewportMeasure
             return (picked, ViewportElectrodes.At(scene, hidden, picked, cut));
         }
 
-        var here = Look(xPx, yPx);
+        var here = Seen(xPx, yPx);
 
         // Just off an electrode is meant for its edge as much as just on it is.
         var beside = here.Metal is not null ? [here]
-            : Enumerable.Range(0, 8).Select(i => Look(
+            : Enumerable.Range(0, 8).Select(i => Seen(
                 xPx + (0.6 * ReachPx * Math.Cos(0.25 * Math.PI * i)), yPx + (0.6 * ReachPx * Math.Sin(0.25 * Math.PI * i))));
 
         var shown = ViewportPicture.Shown(scene, hidden);
 
-        // Under the pointer, as deep as a point beside it: what is taken from beside is which electrode and how far away.
-        (double X, double Y, double Z) Under((double X, double Y, double Z) p) => ViewportPick.Unproject(
-            matrix, (2.0 * xPx / widthPx) - 1.0, 1.0 - (2.0 * yPx / heightPx), (matrix[2] * p.X) + (matrix[6] * p.Y) + (matrix[10] * p.Z) + matrix[14]);
+        // Under the pointer, as deep as a point beside it: what is taken from beside is which electrode and how far away. On a cut it is where the pointer meets the plane.
+        (double X, double Y, double Z) Under(PickedPoint beside)
+        {
+            (double X, double Y, double Z) Deep(double depth) => ViewportPick.Unproject(matrix, (2.0 * xPx / widthPx) - 1.0, 1.0 - (2.0 * yPx / heightPx), depth);
+
+            var p = beside.PointMm;
+            var depth = (matrix[2] * p.X) + (matrix[6] * p.Y) + (matrix[10] * p.Z) + matrix[14];
+
+            if (On(beside) is not { } plane)
+            {
+                return Deep(depth);
+            }
+
+            var (a, b) = (Deep(depth), Deep(depth + 1.0));
+            var (from, by) = (plane.On(a.X, a.Y, a.Z), plane.On(b.X, b.Y, b.Z) - plane.On(a.X, a.Y, a.Z));
+
+            return by == 0.0 ? p : Deep(depth + ((plane.Level - from) / by));
+        }
+
+        // The plane a point is on, which an edge taken from there must be on too.
+        ViewportCut? On(PickedPoint p) => p is { OnSurface: true, Layer: "cut" } ? cut : null;
+
+        var view = new Look(matrix, widthPx, heightPx, xPx, yPx);
 
         // A copy across a mirror and the pieces of a board carry one name, and each has edges of its own.
         var edges = beside.Where(b => b.Metal is not null).Select(b => (b.Metal!.Name, Edge: OnEdge(
             shown.Where(s => s.Holding is { } h && h.Name == b.Metal.Name && h.Element == b.Metal.Element),
-            Under(b.Picked.PointMm), matrix, widthPx, heightPx, xPx, yPx))).Where(e => e.Edge is not null).ToList();
+            Under(b.Picked), view, On(b.Picked)))).Where(e => e.Edge is not null).ToList();
 
         if (edges.Count > 0)
         {
-            var (name, edge) = edges.MinBy(e => Apart(matrix, widthPx, heightPx, e.Edge!.Value.At, xPx, yPx));
+            var (name, edge) = edges.MinBy(e => view.Off(e.Edge!.Value.At));
 
-            return new MeasuredPoint(edge!.Value.At, name, decimals);
+            return new MeasuredPoint(edge!.Value.At, name, decimals) { Exact = edge.Value.Exact };
         }
 
         if (here.Metal is { } on)
@@ -132,8 +180,8 @@ public static class ViewportMeasure
         }
 
         // A cross-section looked at end on has its metal drawn as outlines, which nothing can be picked by.
-        return OnEdge(shown.Where(s => s.RimsMm.Count > 0), open, matrix, widthPx, heightPx, xPx, yPx) is { } outline
-            ? new MeasuredPoint(outline.At, outline.Name, decimals)
+        return OnEdge(shown.Where(s => s.RimsMm.Count > 0), open, view, On(here.Picked)) is { } outline
+            ? new MeasuredPoint(outline.At, outline.Name, decimals) { Exact = outline.Exact }
             : new MeasuredPoint(
                 open, scene.Probe?.At(0, new Vec3(open.X, open.Y, open.Z), 0.0) is { Status: ProbeStatus.InsideConductor } inside ? inside.Conductor : null, decimals);
     }
@@ -153,42 +201,157 @@ public static class ViewportMeasure
             0.5 * heightPx * (1.0 - (matrix[1] * point.X) - (matrix[5] * point.Y) - (matrix[9] * point.Z) - matrix[13]));
     }
 
-    /// <summary>The point of the surfaces' edges nearest to a place on the picture, or null where none is within reach.</summary>
-    private static (string Name, (double X, double Y, double Z) At)? OnEdge(
-        IEnumerable<ConductorSurface> surfaces, (double X, double Y, double Z) point, double[] matrix, double widthPx, double heightPx, double xPx, double yPx)
+    /// <summary>A place on a picture, and how far from it others are.</summary>
+    private readonly record struct Look(double[] Matrix, double WidthPx, double HeightPx, double XPx, double YPx)
     {
-        (double Px, string Name, (double, double, double) At)? best = null;
+        /// <summary>How many pixels a millimeter is, across the line of sight.</summary>
+        public double PxPerMm => 0.5 * HeightPx * Math.Sqrt((Matrix[1] * Matrix[1]) + (Matrix[5] * Matrix[5]) + (Matrix[9] * Matrix[9]));
 
-        double Off(double[] at) => Apart(matrix, widthPx, heightPx, (at[0], at[1], at[2]), xPx, yPx);
+        /// <summary>How many pixels from the place a point is drawn.</summary>
+        public double Off((double X, double Y, double Z) point) => Apart(Matrix, WidthPx, HeightPx, point, XPx, YPx);
+
+        /// <summary>How much of an axis's length this view shows: one across the line of sight and nothing along it.</summary>
+        public double Shows(int axis) =>
+            Math.Sqrt(Math.Pow(0.5 * WidthPx * Matrix[4 * axis], 2) + Math.Pow(0.5 * HeightPx * Matrix[(4 * axis) + 1], 2)) / PxPerMm;
+    }
+
+    /// <summary>The point of the surfaces' edges nearest to a place on the picture, or null where none is within reach.</summary>
+    /// <remarks>
+    /// <b>Near on the picture is not near.</b> The two faces of a plate seen square on are at one place there, and so is the image of a lens across a mirror
+    /// seen along the axis. A face has to be near in millimeters too, the one behind is not asked for where its axis points at the viewer, and of two edges
+    /// that look the same the one that is nearer is taken.
+    /// </remarks>
+    private static (string Name, (double X, double Y, double Z) At, string Exact)? OnEdge(
+        IEnumerable<ConductorSurface> surfaces, (double X, double Y, double Z) point, Look view, ViewportCut? plane)
+    {
+        var found = new List<(double Px, double Mm, string Name, (double X, double Y, double Z) At, string Exact)>();
+
+        bool Stays((double X, double Y, double Z) at) =>
+            plane is null || Math.Abs(plane.On(at.X, at.Y, at.Z) - plane.Level) <= 1e-6 * (1.0 + Math.Abs(plane.Level));
 
         foreach (var surface in surfaces)
         {
-            double[] at = [point.X, point.Y, point.Z];
-            var moved = false;
+            var (at, exact, moved) = (point, string.Empty, false);
 
-            // One of each pair, the nearer: both sides of a thin plate may be within reach.
-            foreach (var pair in Faces(surface))
+            // One of each pair of opposite faces, the nearer: both sides of a thin plate may be within reach.
+            if (surface.CornersMm is var (low, high) && surface.OffMm is not null)
             {
-                var to = pair.Select(move => move(at)).MinBy(Off)!;
-
-                if (Off(to) <= ReachPx)
+                // How deep a cross-section is drawn is the picture's own choice, so its ends are not faces.
+                for (var a = 0; a < low.Length; a++)
                 {
-                    (at, moved) = (to, true);
+                    var turned = surface.Ring && a == 1;
+
+                    // Of a pair that points at the viewer only the one in front can be what was clicked, and right there: the drawing is a little short of it.
+                    var facing = !turned && view.Shows(a) < 0.1;
+                    var (reach, most) = facing ? (Math.Min(ReachPx, view.Off(at) + 0.5), double.PositiveInfinity) : (ReachPx, 3.0 * ReachPx / view.PxPerMm);
+                    var pair = !facing ? [low[a], high[a]] : new[] { view.Matrix[(4 * a) + 2] < 0.0 ? high[a] : low[a] };
+                    var declared = Declared(surface, at);
+                    var faces = pair
+                        .Where(face => (!turned || face > 0.0) && Math.Abs(face - declared[a]) <= most)
+                        .Select(face => Onto(surface, declared, a, face))
+                        .OfType<double[]>()
+                        .Select(to => (To: to, At: Placed(surface, at, to)))
+                        .Where(f => view.Off(f.At) <= reach && Stays(f.At))
+                        .OrderBy(f => Math.Round(2.0 * view.Off(f.At))).ThenBy(f => Far(f.At, at))
+                        .ToList();
+
+                    if (faces.Count > 0)
+                    {
+                        exact = Known(surface, declared, faces[0], a, exact);
+                        (at, moved) = (faces[0].At, true);
+                    }
                 }
             }
 
-            if (!moved && OnRim(surface, at) is { } rim && Off(rim) <= ReachPx)
+            if (!moved && (OnProfile(surface, at) ?? OnRim(surface, [at.X, at.Y, at.Z])) is { } rim && view.Off((rim[0], rim[1], rim[2])) <= ReachPx && Stays((rim[0], rim[1], rim[2])))
             {
-                (at, moved) = (rim, true);
+                (at, moved) = ((rim[0], rim[1], rim[2]), true);
             }
 
-            if (moved && (best is null || Off(at) < best.Value.Px))
+            if (moved)
             {
-                best = (Off(at), surface.Name, (at[0], at[1], at[2]));
+                found.Add((view.Off(at), Far(at, point), surface.Name, at, exact));
             }
         }
 
-        return best is { } found ? (found.Name, found.At) : null;
+        return found.Count == 0 ? null
+            : found.OrderBy(f => Math.Round(2.0 * f.Px)).ThenBy(f => f.Mm).Select(f => (f.Name, f.At, f.Exact)).First();
+    }
+
+    /// <summary>A place in the coordinates an electrode is declared in: x and the distance from the axis for one turned about it.</summary>
+    private static double[] Declared(ConductorSurface surface, (double X, double Y, double Z) at) =>
+        surface.Ring ? [at.X, Math.Sqrt((at.Y * at.Y) + (at.Z * at.Z))] : [at.X, at.Y, at.Z];
+
+    /// <summary>The other way: a place declared, on the same side of the axis as another.</summary>
+    private static (double X, double Y, double Z) Placed(ConductorSurface surface, (double X, double Y, double Z) beside, double[] to)
+    {
+        if (!surface.Ring)
+        {
+            return (to[0], to[1], to[2]);
+        }
+
+        var from = Math.Sqrt((beside.Y * beside.Y) + (beside.Z * beside.Z));
+
+        return from > 0.0 ? (to[0], beside.Y * to[1] / from, beside.Z * to[1] / from) : (to[0], to[1], 0.0);
+    }
+
+    /// <summary>The axes a place is known along after a move, of what the move put it at and what was known before.</summary>
+    private static string Known(ConductorSurface surface, double[] from, (double[] To, (double X, double Y, double Z) At) moved, int axis, string before)
+    {
+        bool Put(int a) => a == axis || moved.To[a] != from[a];
+
+        if (!surface.Ring)
+        {
+            return string.Concat("xyz".Where((c, a) => Put(a) || before.Contains(c, StringComparison.Ordinal)));
+        }
+
+        // A distance from the axis is a place along y or z only where the other is nothing.
+        return string.Concat("xyz".Where((c, a) => before.Contains(c, StringComparison.Ordinal)
+            || (a == 0 ? Put(0) : Put(1) && Math.Abs(a == 1 ? moved.At.Z : moved.At.Y) < 1e-9)));
+    }
+
+    /// <summary>The nearest point of the surface of a body turned about the axis, in the plane through the axis a point is in.</summary>
+    private static double[]? OnProfile(ConductorSurface surface, (double X, double Y, double Z) at)
+    {
+        if (!surface.Ring || surface.OffMm is not { } off)
+        {
+            return null;
+        }
+
+        var place = Declared(surface, at);
+
+        // Down the slope of its distance, which is one in one: a step lands on a straight side, and a few on a curved one.
+        for (var step = 0; step < 12; step++)
+        {
+            var d = off(place[0], place[1], 0.0);
+
+            if (Math.Abs(d) < 1e-9)
+            {
+                break;
+            }
+
+            const double H = 1e-5;
+            var (gx, gr) = (
+                (off(place[0] + H, place[1], 0.0) - off(place[0] - H, place[1], 0.0)) / (2.0 * H),
+                (off(place[0], place[1] + H, 0.0) - off(place[0], place[1] - H, 0.0)) / (2.0 * H));
+            var square = (gx * gx) + (gr * gr);
+
+            if (!(square > 1e-6))
+            {
+                return null;
+            }
+
+            place = [place[0] - (d * gx / square), Math.Abs(place[1] - (d * gr / square))];
+        }
+
+        if (!(Math.Abs(off(place[0], place[1], 0.0)) < 1e-6))
+        {
+            return null;
+        }
+
+        var (x, y, z) = Placed(surface, at, place);
+
+        return [x, y, z];
     }
 
     /// <summary>The nearest point of a cross-section's outline, at the depth asked about.</summary>
@@ -216,86 +379,99 @@ public static class ViewportMeasure
         return best?.At;
     }
 
-    /// <summary>For each pair of opposite faces of a surface that stand square to an axis, what putting a point on either makes of the point.</summary>
-    private static IEnumerable<Func<double[], double[]>[]> Faces(ConductorSurface surface)
-    {
-        // A printed board has no faces, and its outline is found as any other is.
-        if (surface.CornersMm is not var (low, high))
-        {
-            yield break;
-        }
-
-        // How deep a cross-section is drawn is the picture's own choice, so its ends are not faces.
-        for (var a = 0; a < (surface.Ring ? 1 : low.Length); a++)
-        {
-            yield return [Onto(surface, a, low[a], end: false), Onto(surface, a, high[a], end: true)];
-        }
-
-        if (surface.Ring)
-        {
-            // One that reaches the axis has no bore.
-            yield return [.. new[] { low[1], high[1] }.Where(r => r > 0.0).Select<double, Func<double[], double[]>>(r => p =>
-            {
-                var from = Math.Sqrt((p[1] * p[1]) + (p[2] * p[2]));
-
-                return from > 0.0 ? [p[0], p[1] * r / from, p[2] * r / from] : p;
-            })];
-        }
-    }
-
-    /// <summary>Puts a point onto a face, and not only level with it: the side of a round rod touches its box along a line.</summary>
+    /// <summary>Puts a place onto a face of the box round an electrode, where the electrode is there: the side of a round rod touches its box along a line.</summary>
+    /// <param name="surface">The electrode's surface.</param>
+    /// <param name="from">The place, as the electrode is declared: x and the distance from the axis for one turned about it.</param>
+    /// <param name="axis">The axis the face is square to.</param>
+    /// <param name="face">Where the face is along it.</param>
+    /// <returns>The place level with it where that is on the electrode, or slid along the face to where it is; null where that finds none.</returns>
     /// <remarks>
-    /// The electrode's own distance says whether level with it is on it. The drawing is asked only where it is not, since the corners of a volume are
-    /// drawn cut off by up to a cell of its mesh.
+    /// The electrode's own distance is asked and never the drawing, whose corners are cut off by up to a cell of its mesh.
     /// </remarks>
-    private static Func<double[], double[]> Onto(ConductorSurface surface, int axis, double face, bool end)
+    private static double[]? Onto(ConductorSurface surface, double[] from, int axis, double face)
     {
-        var vertices = surface.VerticesMm;
-        var drawn = end ? double.MinValue : double.MaxValue;
+        var (low, high) = surface.CornersMm!.Value;
+        var near = 1e-7 * (1.0 + Math.Abs(face));
+        var free = Enumerable.Range(0, low.Length).Where(a => a != axis).ToList();
+        double[] level = [.. from.Select((v, a) => a < low.Length ? Math.Clamp(v, low[a], high[a]) : v)];
+        level[axis] = face;
 
-        for (var i = axis; i < vertices.Count; i += 3)
+        double Off(double[] q) => surface.OffMm!(q[0], q[1], surface.Ring ? 0.0 : q[2]);
+
+        double[] With(double[] q, int a, double value)
         {
-            drawn = end ? Math.Max(drawn, vertices[i]) : Math.Min(drawn, vertices[i]);
-        }
-
-        double[] low = [double.MaxValue, double.MaxValue, double.MaxValue];
-        double[] high = [double.MinValue, double.MinValue, double.MinValue];
-        var near = 1e-6 * (1.0 + Math.Abs(face));
-
-        for (var i = 0; i + 2 < vertices.Count; i += 3)
-        {
-            for (var a = 0; a < 3 && Math.Abs(vertices[i + axis] - drawn) <= near; a++)
-            {
-                low[a] = Math.Min(low[a], vertices[i + a]);
-                high[a] = Math.Max(high[a], vertices[i + a]);
-            }
-        }
-
-        // Where the side is curved the drawing falls short of it, between two vertices: its middle is where it touches.
-        for (var a = 0; a < 3 && Math.Abs(drawn - face) > near; a++)
-        {
-            if (a < 2 || surface.RimsMm.Count == 0)
-            {
-                low[a] = high[a] = 0.5 * (low[a] + high[a]);
-            }
-        }
-
-        return p =>
-        {
-            double[] to = [.. p];
-            to[axis] = face;
-
-            // Inside only where the metal runs on past the box it is solved in, whose edge is then its face.
-            if (surface.Ring || surface.OffMm?.Invoke(to[0], to[1], to[2]) <= near)
-            {
-                return to;
-            }
-
-            to = [.. p.Select((v, i) => Math.Clamp(v, low[i], high[i]))];
-            to[axis] = face;
+            double[] to = [.. q];
+            to[a] = value;
             return to;
-        };
+        }
+
+        // Inside only where the metal runs on past the box it is solved in, whose edge is then its face.
+        if (Off(level) <= near)
+        {
+            return level;
+        }
+
+        // Where along one axis it is nearest: its middle, for all that are the same either side, and otherwise closed in on.
+        double[] Nearest(double[] q, int a)
+        {
+            if (Off(With(q, a, 0.5 * (low[a] + high[a]))) <= near)
+            {
+                return With(q, a, 0.5 * (low[a] + high[a]));
+            }
+
+            var (lo, hi) = (low[a], high[a]);
+
+            for (var i = 0; i < 80; i++)
+            {
+                var (one, two) = (lo + ((hi - lo) / 3.0), hi - ((hi - lo) / 3.0));
+                (lo, hi) = Off(With(q, a, one)) <= Off(With(q, a, two)) ? (lo, two) : (one, hi);
+            }
+
+            return With(q, a, 0.5 * (lo + hi));
+        }
+
+        // One axis at a time, which leaves a place along a rod where it was.
+        var slid = new List<double[]>();
+
+        foreach (var a in free)
+        {
+            var there = Nearest(level, a);
+
+            if (Off(there) > near)
+            {
+                continue;
+            }
+
+            // Back toward where it came from as far as the electrode goes; a curved side has only the one place.
+            var (on, off) = (there[a], level[a]);
+
+            for (var i = 0; i < 60; i++)
+            {
+                var middle = 0.5 * (on + off);
+                (on, off) = Off(With(level, a, middle)) <= near ? (middle, off) : (on, middle);
+            }
+
+            slid.Add(Math.Abs(on - there[a]) <= 0.02 * (high[a] - low[a]) ? there : With(level, a, on));
+        }
+
+        if (slid.Count > 0)
+        {
+            return slid.MinBy(q => free.Sum(a => Math.Abs(q[a] - level[a])));
+        }
+
+        // A ball touches at one point, off along both.
+        var tip = level;
+
+        for (var i = 0; i < 3; i++)
+        {
+            tip = free.Aggregate(tip, Nearest);
+        }
+
+        return Off(tip) <= near ? tip : null;
     }
+
+    private static double Far((double X, double Y, double Z) a, (double X, double Y, double Z) b) =>
+        Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2) + Math.Pow(a.Z - b.Z, 2));
 
     private static double Apart(double[] matrix, double widthPx, double heightPx, (double X, double Y, double Z) point, double xPx, double yPx)
     {

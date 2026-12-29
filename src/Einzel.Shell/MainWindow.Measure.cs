@@ -73,6 +73,8 @@ public sealed partial class MainWindow
             return;
         }
 
+        // The tab is in the panels that Picture only puts away.
+        this.FindControl<ToggleButton>("PictureOnly")!.IsChecked = false;
         _line.Between(line);
         this.FindControl<TabItem>("LineTab")!.IsSelected = true;
         ShowLine();

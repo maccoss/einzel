@@ -391,10 +391,17 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   A drag of one is followed from the fields already held, so some models too slow to follow an electrode follow this.
 
+  Its review found five more. The first drag after adding an electrode selected that electrode. A distance typed for one mark was used on the next, along an axis whose box was not even shown. A mark covered by a cut was found through it.
+  Of two sources at one place only the first could be selected. And **Remove** pressed twice took out a second plane, where one is called "1": a name that is gone was read as a number.
+
 - **A distance is measured by clicking two places on the picture**, and `einzel probe --line-mm` says how long its line is. Near an electrode's edge the edge is taken, where the model declares it.
 
   **The drawing is not where the metal is.** The first version took an edge from the drawn surface. A round rod's facets fall short of its side by 0.5 microns on the quadrupole and 11 on the linear trap's rod tip, and the corners of a volume electrode are drawn cut off
   by up to a cell. The surfaces carry the declared corners and the electrode's own distance now. A bore then read 10.1 mm for 10, because a click just off the metal borrowed its point from a pixel beside it and not from under the pointer.
+
+  Its review found six more, most of them a place that looked right on the screen and was somewhere else. In the side, top and end views an end could go through a plate to its far face. An ion trap's hyperbolic ring was measured on the box round it.
+  The side of a rod in a volume was found only near the middle of its length, since where the drawing touches the box was taken for a point; it is asked of the electrode's own distance now, and the drawing is not asked at all.
+  The middle of a round detector was not found, a gap of 0.25 mm read 0.2, and **Field along it** did nothing to be seen while the panels were put away.
 
   Hovering could not be tested the way the rest of the window is: Windows tells a window that the pointer has left as soon as a message says it is there and the real mouse is not. It was looked at in a build that ignores that.
 
@@ -403,3 +410,6 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   A line is a few pixels wide and a beam of them covers a lens, so electrodes under one could no longer be clicked. The ion's card has a button that goes on to the electrode.
 
   Finding the nearest of 2,400 paths took 40 ms at every move of the pointer. Shared among the processors it takes 21.
+
+  **The pages said an ion was followed while an electrode was dragged, and it could not be.** Its review tried it: an electrode has to be selected to be dragged, and selecting one let the ion go. Trying a setting worked, which is what had been looked at.
+  It also found that a trial in which the ion was lost sooner left the card at the wrong instant when it ended, that a click on a picture about to be replaced could stop the window, and that an ion caught by one of two dynodes only "reached the detector".

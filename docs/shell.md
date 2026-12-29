@@ -1684,7 +1684,7 @@ The picture has marked the source, the detector and the recording planes for a l
 the setting that placed it. A click on the lines of one opens a card: what it is, where, and which way it faces. **It is dragged from
 there by those lines**, or moved by typing how far. A recording plane has **Remove**. There is no Move button to press first, as an
 electrode has: a mark is a few lines, so nobody takes hold of one meaning to turn the picture. The hand shows where it can be taken hold of,
-and the line at the foot of the window names the mark the pointer is on.
+and the line at the foot of the window names the mark the pointer is on. Where two stand at one place, as the sources of two kinds of ion may, a click on the one selected goes on to the other.
 
 What is written is what `einzel source move`, `einzel detector move` and `einzel plane move` write (`docs/cli.md`), and those lines are
 journaled (`PlaceEditorTests`). A drag goes along one axis and in round steps, as an electrode's does, and the picture follows it. It follows on some
@@ -2184,7 +2184,9 @@ through the settings for a number that may be a formula. **Measure** is pressed 
 and how far along x, y and z. After the first click the line follows the pointer. A third click starts another, and **Done** or Esc puts the tool away.
 
 - **An end within seven pixels of an electrode's edge is on the edge.** A pixel of a whole lens is 0.2 mm, so two clicks by hand would read 5.8 for a gap of 6. The face is where
-  the model declares it: a round rod is drawn with flat facets, a little inside its own side, and a bore read off the drawing would be a little wide.
+  the model declares it: a round rod is drawn with flat facets, a little inside its own side, and a bore read off the drawing would be a little wide. A curved bore, as an ion trap's ring has, is taken on its curve.
+- **Between two edges the length shown is the declared one**, 0.25 mm and not 0.3, whatever a pixel is worth. Between places taken by hand it is rounded to what the picture shows.
+- **The face taken is the one that can be seen.** Square on, the front and back of a plate are at one place on the picture. On a cut, an end stays on the cut.
 - **The middle of a mark is taken the same way**, so where the ions start, or a detector, can be an end. Elsewhere it is the point the foot of the window reads: on the metal, on the cut, or on the plane z = 0.
 - **While it is out, a click only measures.** Nothing is selected or taken hold of, so a click meant for an edge cannot move the electrode. Dragging still turns the picture, and the
   line stays with the instrument, so the second place may be on its far side.
@@ -2205,6 +2207,8 @@ by the name of the electrode it ended on. Its whole path is drawn over the other
 
 - **An ion's number is its place in the run**, and not among those drawn: one that starts inside metal has no path, and the rest keep their numbers.
 - **It is followed.** While an electrode is dragged or a setting tried, the card and the path are of the same ion in the instrument as it would be, so moving an electrode until ion 31 gets past it is something that can be watched.
+  So it stays selected when an electrode, the source or the detector is clicked after it, and a click on the background lets it go. A tried value at which the ion has no path takes the card away until there is one again.
+- **Where a detector has several parts it says which**: "It was detected on dynodeLeft".
 - **Play from here** plays the ions from that instant, and the card goes along with the one selected: its place and energy at any instant is the play bar stopped there.
 - **Select ...** goes to the electrode at the place clicked. A wide beam covers most of a lens seen from the side, and a click there is on an ion.
 - What metal hides can be clicked while **Show hidden ions** is on, as the marks can.
