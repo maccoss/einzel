@@ -945,7 +945,7 @@ Python objectives will register into the same place when extensions land.
 | `emittance` | µm | Phase-space area of the arriving packet, wider transverse plane |
 | `normalizedEmittance` | µm | The same area against transverse momentum, so acceleration does not change it |
 | `spotSize` | mm | How small a spot the arriving ions make on the detector: their root-mean-square distance from their own middle |
-| `confined` | 1 | Fraction still inside when the run ends: struck nothing, reached no detector. What a trap is measured by |
+| `confined` | 1 | Fraction still inside when the run ends: struck nothing, reached no detector, did not fly out another way. What a trap is measured by |
 | `transitTime` | µs | Mean time for a diffusive run's density to reach the collecting boundary. What a density has instead of a flight time |
 | `mobilityResolvingPower` | 1 | K/dK of a trapped ion mobility analyzer's elution scan, read as V/dV: the ramped parameter at the arrival peak over how far it moves during the peak's Gaussian-equivalent FWHM. Needs a diffusive model whose sequence ramps exactly one parameter |
 | `axisCrossing` | mm | Where the nominal ion first crosses the x axis, as a position along x - for a lens fed a parallel ray, its focal point. Landed on exactly; none where the ion starts on the axis, never crosses it, or meets the plane off it (a skew ray). Refused for a run that steps a density |
@@ -1130,6 +1130,12 @@ One mechanism is the detector's own: where the model declares `detector.radius`,
 ion that crosses the plane outside it is listed as `missed the detector`. Where it
 declares none the plane collects everywhere, and a run that counted an ion which
 had left the solved geometry carries `detector.arrivals-beyond-instrument`.
+
+An ion still flying at the time ceiling is `still in flight at the time limit` where
+the instrument holds it or it is on its way to a detector, and `left the instrument`
+(`LeftInstrument` in the per-ion ledger) where it is outside every solved domain on a
+line that comes to neither. Only the first is counted by `confined`. A model that
+solves no field has no outside, and nothing leaves it.
 
 The list is empty for a model whose fields have no conductors, which is a
 statement rather than an omission: the analytic fields are expressions valid

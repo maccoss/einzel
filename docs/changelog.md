@@ -557,3 +557,11 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   The amber marks of a trap's ions were called "unfinished", which is what the calculation giving up was called too. They are "still flying" and "given up on". The box round a selected plate stood as far off it as the picture is deep, a thirtieth of how far the ions drift, and so three plates' width from a
   plate 1 mm thick. It is held to a tenth of the plate's own second side.
+
+- **An ion that flew out of a trap was counted as held in it.** `confined` was every ion still flying when the time ran out. A linear trap excited at 155 kHz, with a slot each side and a detector behind one, read 0.23: seven of thirty, all of them meters away on the side with no detector. It is 0,
+  and 0 at 150 kHz where it read 0.5, so the width of a resonance read off such a scan was wrong as well. `meanKineticEnergy` was partly of those ions.
+
+  An ion has left when it is outside the box every solved domain, the source and the detector lie in, on a line that neither goes back into the box nor comes to a detector. It is itemized as **left the instrument**, `LeftInstrument` in the ledger. One drifting to a detector plane is still in flight, and where the model
+  solves nothing, or along an axis its fields have no end on, nothing leaves. A straight line is asked about, so in a gas an ion a collision might have sent back is out too. Phases that alternate with a density keep their own count and do not ask. The solver-behavior version goes to 18, as it did for the last change to who is held.
+
+  **The picture had followed them.** Its frame takes in every flight, and one of meters made the trap a dot. Such a path is drawn to a tenth of the instrument's size beyond it and ends in the mark of a lost ion.
