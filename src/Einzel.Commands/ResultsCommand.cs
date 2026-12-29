@@ -242,7 +242,7 @@ public static class ResultsCommand
         // and an edit that left the model invalid failed after the run had finished.
         var text = File.ReadAllText(absolute);
 
-        var (figures, warnings, recorded) = preview
+        var (figures, warnings, recorded, reasons) = preview
             ? FromPreview(absolute)
             : FromRun(absolute, text, timestampUtc ?? DateTimeOffset.UtcNow, progress, stopping);
 
@@ -251,7 +251,7 @@ public static class ResultsCommand
             null,
             Path.GetDirectoryName(absolute)).Model;
 
-        var ofEach = figures.Select(f => Grouped(f, preview)).ToList();
+        var ofEach = figures.Select((f, i) => Grouped(f, preview, reasons.ElementAtOrDefault(i))).ToList();
         var stepsADensity = ran is not null && FiguresOfMerit.StepsADensity(ran);
 
         if (ran is { IsMixture: true })
@@ -285,7 +285,8 @@ public static class ResultsCommand
     }
 
     /// <summary>One ion's figures by the class of each, those it does not have among them.</summary>
-    private static List<FigureClass> Grouped(IReadOnlyDictionary<string, MeasuredJson> figures, bool preview)
+    private static List<FigureClass> Grouped(
+        IReadOnlyDictionary<string, MeasuredJson> figures, bool preview, IReadOnlyDictionary<string, string>? reasons)
     {
         var classes = new List<FigureClass>();
 
@@ -293,7 +294,7 @@ public static class ResultsCommand
         {
             var members = FiguresOfMerit.All
                 .Where(f => Named(f.Class) == name)
-                .Select(f => Report(f, figures, preview))
+                .Select(f => Report(f, figures, preview, reasons))
                 .ToList();
 
             if (members.Count > 0)
@@ -378,14 +379,14 @@ public static class ResultsCommand
 
     /// <summary>One figure, with its envelope or the reason there is none.</summary>
     private static ReportedFigure Report(
-        FigureOfMeritInfo figure, IReadOnlyDictionary<string, MeasuredJson> figures, bool preview) =>
+        FigureOfMeritInfo figure, IReadOnlyDictionary<string, MeasuredJson> figures, bool preview, IReadOnlyDictionary<string, string>? reasons) =>
         new(figure.Name,
             Named(figure.Class),
             figure.Description,
             figures.TryGetValue(figure.Name, out var measured) ? Envelope(figure.Name, measured) : null,
             figures.ContainsKey(figure.Name) ? null
                 : preview ? "a quick look gives the flight time alone, and a run gives those of these that the model has"
-                : "this run did not produce it");
+                : reasons?.GetValueOrDefault(figure.Name) ?? "this run did not produce it");
 
     /// <summary>The wire envelope, in the shape this command's callers see.</summary>
     internal static FigureEnvelope Envelope(string figure, MeasuredJson measured) =>
@@ -460,8 +461,9 @@ public static class ResultsCommand
             });
     }
 
-    /// <summary>What a full run produced for each kind of ion, by figure name, and what it recorded of each.</summary>
-    private static (IReadOnlyList<IReadOnlyDictionary<string, MeasuredJson>>, IReadOnlyList<ValidityWarning>, IReadOnlyList<IReadOnlyList<PlaneRecordJson>>)
+    /// <summary>What a full run produced for each kind of ion, by figure name, what it recorded of each, and why it has no more.</summary>
+    private static (IReadOnlyList<IReadOnlyDictionary<string, MeasuredJson>>, IReadOnlyList<ValidityWarning>, IReadOnlyList<IReadOnlyList<PlaneRecordJson>>,
+        IReadOnlyList<IReadOnlyDictionary<string, string>>)
         FromRun(
             string modelPath,
             string text,
@@ -545,6 +547,8 @@ public static class ResultsCommand
 
         List<Dictionary<string, MeasuredJson>> figures = [.. ions.Select(_ => new Dictionary<string, MeasuredJson>(StringComparer.Ordinal))];
 
+        var reasons = new List<IReadOnlyDictionary<string, string>>(ions.Count);
+
         // Eight of them build the field, and it is one field.
         using var once = Fields.FieldAssembly.ShareWithin();
         using var flown = FiguresOfMerit.ShareFlightsWithin();
@@ -602,6 +606,9 @@ public static class ResultsCommand
             {
                 figures[ion]["flightTime"] = run.Flown?[ion].FlightTime ?? run.FlightTime;
             }
+
+            HeardStop(stored, stopping);
+            reasons.Add(FiguresOfMerit.WhyNone(ions[ion], figures[ion].ContainsKey));
         }
 
         // The cloud says of itself what the one ion a flight time is of does not: how a push between ions was worked out, what the
@@ -616,11 +623,13 @@ public static class ResultsCommand
         return (
             figures,
             [.. run.FlightTime.Warnings.Concat(ofTheClouds).DistinctBy(w => (w.Code, w.Message)).Select(Warning), .. unplaced],
-            [.. (run.Flown?.Select(ion => ion.Recorded) ?? [run.Recorded]).Select(at => at ?? [])]);
+            [.. (run.Flown?.Select(ion => ion.Recorded) ?? [run.Recorded]).Select(at => at ?? [])],
+            reasons);
     }
 
     /// <summary>What the preview tier produced for each kind of ion, by figure name.</summary>
-    private static (IReadOnlyList<IReadOnlyDictionary<string, MeasuredJson>>, IReadOnlyList<ValidityWarning>, IReadOnlyList<IReadOnlyList<PlaneRecordJson>>)
+    private static (IReadOnlyList<IReadOnlyDictionary<string, MeasuredJson>>, IReadOnlyList<ValidityWarning>, IReadOnlyList<IReadOnlyList<PlaneRecordJson>>,
+        IReadOnlyList<IReadOnlyDictionary<string, string>>)
         FromPreview(string modelPath)
     {
         var preview = PreviewCommand.Execute(modelPath);
@@ -631,7 +640,7 @@ public static class ResultsCommand
                 .Select(time => new Dictionary<string, MeasuredJson>(StringComparer.Ordinal) { ["flightTime"] = time }),
         ];
 
-        return (figures, preview.FlightTime.Warnings.Select(Warning).ToList(), []);
+        return (figures, preview.FlightTime.Warnings.Select(Warning).ToList(), [], []);
     }
 
     /// <summary>A warning as it came off the wire.</summary>

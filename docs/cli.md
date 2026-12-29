@@ -236,7 +236,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `--speed <n>` | `render film` only: how many times the ordinary speed, at which a flight takes 8 s, or 3 s for each phase of a sequence up to 40 s in all. Every phase gets the same time on the screen, and the rate written on the frames changes with it |
 | `--fps <n>` | `render film`: frames a second, 1 to 50, and 20 unless given, or as many as fit where a slow film would be too long; `render animation`: any whole number. A film has at most 1,200 frames and 1.2 billion pixels in all of them, 1,000 a side at the most frames |
 | `--through-metal` | `render still` only: draw the part of a flight that metal hides, as a pale line over the metal, as the window does from the start; with `--color-ions mz` or `fate`, a paler form of the flight's own color |
-| `--color-ions energy\|mz\|fate` | `render still`, `render film` and, with `--ions` and not `energy`, `render surface`: what the flights and the ions on them are colored by. `energy` is the default; `mz` gives each mass-to-charge in the picture a color, which the output lists with the ion's name; `fate` is green arrived, dark red lost, amber unfinished |
+| `--color-ions energy\|mz\|fate` | `render still`, `render film` and, with `--ions` and not `energy`, `render surface`: what the flights and the ions on them are colored by. `energy` is the default; `mz` gives each mass-to-charge in the picture a color, which the output lists with the ion's name; `fate` is green arrived, dark red lost, amber still flying or given up on |
 | `--cut xy\|xz\|yz` | `render still` only: take away the metal in front of a plane and color the plane by the potential on it, on the electrodes' scale |
 | `--offset-mm <d>` | With `render still --cut`: where along the plane's normal it is; without it, through zero where the instrument is built round zero, else its middle |
 | `--cut-tilt <a>,<b>` | With `--cut`: turn the plane by so many degrees about its first axis (x for `xy` and `xz`, y for `yz`) and then about its second, up to 85 either way, about the middle of what it cuts. `--cut xz --cut-tilt 0,45` is the plane between the rods of a quadrupole along z |
@@ -470,7 +470,9 @@ field's generator, less than zero for the opposite phase; a field with several g
 electrode's potential uses is changed. Otherwise the electrode is given an offset (`rodYPlusAmplitudeOffset`) added to its
 formula, so one rod can be trimmed and still follow what sets the pair, and a note names the settings that change them all together. One
 that is not connected to a generator is connected. A field with no generator is given one by `--rf-mhz`, a sinusoid whose frequency is a new setting
-(`rfFrequency`), which the next electrode shares. A repeated electrode whose copies hold different potentials, and a
+(`rfFrequency`), which the next electrode shares. **A field can have a second generator beside its RF**, which is what resonance excitation, isolation and ejection in
+a trap are done with: `--drive excite --rf-mhz 0.1 --rf-volts 2` makes one called `excite`, with a frequency of its own (`exciteFrequency`), and every electrode then has an amplitude from each. A first
+generator that had no name is called `rf` from then on. A repeated electrode whose copies hold different potentials, and a
 printed board, have no one value and are refused with the settings to change.
 
 **What is added is made of settings**: its middle, its size and its potential each become a

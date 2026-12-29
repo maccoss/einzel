@@ -1888,7 +1888,7 @@ element and name together, since a name need be unique only within one solve. A 
 background clears it.
 
 **The crosses where flights stopped have a key under the picture**: green arrived, red lost,
-amber unfinished, each with how many drawn flights ended that way, and only those that occur
+amber still flying when the time ran out or given up on by the calculation, each with how many drawn flights ended that way, and only those that occur
 (`ViewportPicture.StopKey`). Three categories, not a ramp, so a swatch and a word each. Green,
 red and amber read as good, bad and a warning, and to nobody as "the integrator stopped first".
 

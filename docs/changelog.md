@@ -547,3 +547,13 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   or a project's test did not, since the check was in Results. It is in the figures now, for the width of what an emptied tube holds as well.
 
   It is read off the flight the figure was asked of, which the evaluation now keeps to its end, so it costs one more ion at most. A tolerance check refused for want of a nominal figure, and a search whose start has none, give it too. `einzel run` of one ion said it "ended as StruckElectrode" and not on what; it names the electrode.
+
+- **A linear ion trap was built from an empty box in the window, up to the resonance that ejects an ion, and there it stopped: a field could be given one generator and no second.** Ejection, isolation and excitation all put a small
+  voltage of another frequency beside the RF. The format has had `drives` for that all along, and the four shipped traps use it, so it could be had only by starting from one of them or writing the file. `electrode set --drive excite --rf-mhz 0.1 --rf-volts 2` makes
+  one, and **Another frequency...** on an electrode's card. The one there was has to have a name from then on and is called `rf`. Tried on every electrode of every shipped template: what the others hold is unchanged.
+
+  **Results says why each figure is missing**, with the reasons a study's points got. "This run did not produce it" stood over twenty names. Reading them as a list, over seven models, found three that were wrong and that no test of one figure at a time had shown: a trap of one ion was
+  told "no ion is still flying at the end: 1 was still in flight"; an ion in RF was told it does not swing along x, beside its secular frequency along x, since a list gives one of the two frequencies and a study either; and "none of the 1 ions".
+
+  The amber marks of a trap's ions were called "unfinished", which is what the calculation giving up was called too. They are "still flying" and "given up on". The box round a selected plate stood as far off it as the picture is deep, a thirtieth of how far the ions drift, and so three plates' width from a
+  plate 1 mm thick. It is held to a tenth of the plate's own second side.

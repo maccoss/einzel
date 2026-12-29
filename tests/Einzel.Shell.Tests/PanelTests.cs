@@ -63,16 +63,17 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(results.Rows, r => r is FigureClassHeader);
 
         // Everything measured, then everything that was not, with its reason.
-        var absent = Assert.IsType<AbsentFigures>(results.Rows[^1]);
+        var absent = results.Rows.OfType<AbsentFigures>().ToList();
 
-        Assert.Single(results.Rows.OfType<AbsentFigures>());
-        Assert.Equal("This run did not produce it", absent.Why);
-        Assert.Contains("axis crossing, ", absent.Which, StringComparison.Ordinal);
+        Assert.Equal(absent, results.Rows.TakeLast(absent.Count));
+        Assert.Equal(absent.Count, absent.Select(a => a.Why).Distinct(StringComparer.Ordinal).Count());
+        Assert.DoesNotContain(absent, a => a.Why == "This run did not produce it");
+        Assert.Contains("spot size", Assert.Single(absent, a => a.Why == "It is of a cloud of ions, and the model flies one").Which, StringComparison.Ordinal);
 
         // Each figure once, on its row or in the line.
         Assert.Equal(
             FiguresOfMerit.All.Select(f => Words.Of(f.Name)).Order(StringComparer.Ordinal),
-            results.Rows.OfType<FigureRow>().Select(f => f.Label).Concat(absent.Which.Split(", ")).Order(StringComparer.Ordinal));
+            results.Rows.OfType<FigureRow>().Select(f => f.Label).Concat(absent.SelectMany(a => a.Which.Split(", "))).Order(StringComparer.Ordinal));
         Assert.Contains(session.Actions, a => a.Command == $"einzel run {session.Journal.ModelPath}");
         Assert.StartsWith("give or take ", flight.Uncertainty, StringComparison.Ordinal);
         Assert.All(results.Rows.OfType<FigureRow>().Where(r => r.Uncertainty.Contains(" to ", StringComparison.Ordinal)), r => Assert.NotEqual(r.Uncertainty.Split(' ')[0], r.Uncertainty.Split(' ')[2].TrimEnd(',')));

@@ -51,6 +51,62 @@ public sealed class WhyNoFigureTests : IDisposable
     private static void Cloud(JsonNode model, int ions) =>
         model["source"]!["cloud"] = JsonNode.Parse($$"""{ "ions": {{ions}}, "seed": 3, "transverseSpread": { "value": 0.2, "unit": "mm" }, "temperature": { "value": 300, "unit": "K" } }""");
 
+    private static Dictionary<string, string?> Absent(string path) =>
+        ResultsCommand.Execute(path).Classes.SelectMany(c => c.Figures).Where(f => f.Measured is null).ToDictionary(f => f.Name, f => f.Absent, StringComparer.Ordinal);
+
+    /// <summary>Every figure a run's list has no number for says why, whatever kind of model it is.</summary>
+    /// <param name="template">A shipped model.</param>
+    /// <param name="ions">How many ions it is given, or none to leave it as it is.</param>
+    [Theory]
+    [InlineData("einzel-lens", 0)]
+    [InlineData("quadrupole-rf", 0)]
+    [InlineData("quadrupole-rf", 12)]
+    [InlineData("planar-mirror-pair", 0)]
+    [InlineData("ion-funnel", 0)]
+    [InlineData("empty-round-box", 2)]
+    public void EveryFigureOfAListSaysWhyItIsNotThere(string template, int ions)
+    {
+        var absent = Absent(Model("template", template, m =>
+        {
+            if (ions > 0)
+            {
+                Cloud(m, ions);
+            }
+        }));
+
+        Assert.NotEmpty(absent);
+        Assert.DoesNotContain("this run did not produce it", absent.Values);
+        Assert.Equal("it checks the calculation and not the instrument", absent["energyDrift"]);
+        Assert.Equal("it is of a density, and this run flies ions", absent["transitTime"]);
+        Assert.Equal(ions == 0, absent.GetValueOrDefault("confined") == "it is of a cloud of ions, and the model flies one");
+        Assert.Equal(ions == 0, absent.GetValueOrDefault("transmission") == "it is of a cloud of ions, and the model flies one");
+        Assert.Equal(ions == 2, absent.GetValueOrDefault("spotSize") == "every ion of the cloud reached the detector, and it takes three");
+    }
+
+    /// <summary>A trap's list says its ions are still in it, in one way for every figure of ions that arrive, and does not say that none is.</summary>
+    /// <param name="ions">How many it holds.</param>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void ATrapsListSaysItsIonsAreStillInIt(int ions)
+    {
+        var absent = Absent(Model("template", "linear-ion-trap", m => Cloud(m, ions)));
+        var spread = absent["arrivalSpread"]!;
+
+        Assert.Equal(
+            ions == 1 ? "the one ion of the cloud did not reach the detector: it was still in flight at the time limit"
+                : "none of the 4 ions reached the detector: 4 were still in flight at the time limit",
+            spread);
+        Assert.Equal(spread, absent["spotSize"]);
+        Assert.Equal(spread, absent["transmission"]);
+        Assert.Equal("the ion did not reach the detector: it was still in flight at the time limit", absent["focusingC1"]);
+        Assert.Equal("the model is driven with RF, and how fast its ions swing under that is their secular frequency", absent["oscillationFrequencyX"]);
+        Assert.Equal("the ion does not swing to and fro that way twice, which it takes to have a frequency", absent["secularFrequencyZ"]);
+        Assert.Equal(
+            ions == 1 ? "one ion was still flying at the end, and it takes two to say how far off their mean is" : null,
+            absent.GetValueOrDefault("meanKineticEnergy"));
+    }
+
     /// <summary>One ion is said to have hit the electrode a run says it hit.</summary>
     [Fact]
     public void OneIonIsSaidToHaveHitWhatItHit()

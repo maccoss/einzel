@@ -29,6 +29,26 @@ public static partial class FiguresOfMerit
         public CompiledModel? PartOf;
         public CloudFlight? Part;
         public IReadOnlyList<ValidityWarning> PartWarnings = [];
+
+        // What was found out of why figures have no value, which several of a list ask of one flight.
+        public CompiledModel? SaidOf;
+        public Dictionary<string, string?> Said = new(StringComparer.Ordinal);
+    }
+
+    /// <summary>A reason several figures share, worked out once where the caller shares.</summary>
+    private static string? Once(CompiledModel model, string about, Func<string?> find)
+    {
+        if (Flights.Value is not { } shared)
+        {
+            return find();
+        }
+
+        if (!ReferenceEquals(shared.SaidOf, model))
+        {
+            (shared.SaidOf, shared.Said) = (model, new(StringComparer.Ordinal));
+        }
+
+        return shared.Said.TryGetValue(about, out var said) ? said : shared.Said[about] = find();
     }
 
     private static readonly AsyncLocal<SharedFlights?> Flights = new();

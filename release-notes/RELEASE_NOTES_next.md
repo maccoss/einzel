@@ -198,6 +198,9 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - A number with no unit says what it is a number of, in the window and in `einzel outline`: an energy spread is "part of the energy: 0.01 is 1 %".
 - **Check mesh**, on the Results tab, says whether the answers depend on the mesh. It works every figure out again at half the cell size and writes beside each one how far it moved, and above them which moved by
   more than their uncertainty. `einzel mesh model.json` does the same.
+- **A field can have a second generator beside its RF**, for resonance excitation, isolation and ejection in a trap: **Another frequency...** on an electrode's card, or `einzel electrode set model.json --name plate --drive excite --rf-mhz 0.1 --rf-volts 2`.
+- Results says why each figure it has no number for is missing, such as "none of the 30 ions reached the detector: 30 were still in flight at the time limit".
+- Ions still in flight when the time runs out are marked "still flying" in the picture's key, apart from those the calculation gave up on.
 - **The energy spread and the energy offset can be scanned**, searched over and given tolerances, on the Scan tab and with `einzel scan model.json --parameter source/cloud/energyFractionSpread`. In a model's file either can be a formula
   (`{"expression": "energySpread"}`), which is schema 0.37.
 - A point of a scan, a search or a tolerance check that has no figure says why: how many ions reached the detector and what the others hit, or what the model would need to have the figure at all. `einzel run` names the electrode an ion ended on.
