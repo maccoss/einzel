@@ -491,6 +491,7 @@ public sealed partial class MainWindow
     {
         _dragged.Show(scene, cut, asked, _cut);
         _view?.ShowMoved(scene, _cut.Cut);
+        Measuring(scene);
         ShowCut();
         ShowLegend(scene);
         CutIfOwed();
@@ -524,6 +525,7 @@ public sealed partial class MainWindow
         }
 
         view.ShowMoved(scene, _cut.Cut);
+        Measuring(scene);
 
         // A run watched before the drag had left its last frame there, which is not in the scene.
         if (_watched is { } frame)

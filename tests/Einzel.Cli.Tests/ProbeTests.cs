@@ -120,6 +120,12 @@ public sealed class ProbeTests : IDisposable
         Assert.Equal("outside-domain", Sample(across, 3).GetProperty("status").GetString());
         Assert.Equal("ok", Sample(across, 1).GetProperty("status").GetString());
         Assert.Contains("probe.outside-domain", Codes(across));
+
+        // How long it is, measured from its start; a single point has no length.
+        using var slanted = Probe(model, "--line-mm", "1,2,3", "--to-mm", "4,6,15", "--samples", "2");
+        Assert.Equal(13.0, slanted.RootElement.GetProperty("lengthMm").GetDouble(), 12);
+        using var point = Probe(model, "--at-mm", "1,2,3");
+        Assert.False(point.RootElement.TryGetProperty("lengthMm", out _));
     }
 
     [Fact]

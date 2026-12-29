@@ -176,6 +176,8 @@
         -->
         <ToggleButton x:Name="ZoomBox" Content="Zoom box"
                       ToolTip.Tip="Drag a rectangle over the picture to enlarge that part. Holding Ctrl while dragging does the same." />
+        <ToggleButton x:Name="MeasureButton" Content="Measure"
+                      ToolTip.Tip="Click two places on the picture to see how far apart they are. Near the edge of an electrode it is taken at the edge. Esc puts it away." />
         <ToggleButton x:Name="PictureOnly" Content="Picture only"
                       ToolTip.Tip="Hide the panels either side and give the picture the whole window" />
         <!--
@@ -247,7 +249,7 @@
         -->
         <TextBlock Text="click an electrode, the source or the detector to ask about it or move it  ·  drag to turn  ·  wheel to zoom  ·  more..."
                    FontSize="11" Foreground="#8A8A8A" VerticalAlignment="Center"
-                   ToolTip.Tip="Click an electrode: its name and what it holds, and buttons to hide it or move it.&#x0a;Click the lines that mark where ions start, are detected or are recorded: what it is. Then drag it by those lines to move it.&#x0a;Drag anywhere else: turn the instrument about the spot under the cursor.&#x0a;Right-drag or Shift-drag: move the picture.&#x0a;Wheel: zoom toward the cursor.&#x0a;Ctrl-drag, or Zoom box and then drag: enlarge a rectangle.&#x0a;Double click on the instrument: bring that spot to the middle and enlarge it.&#x0a;Double click on the background, or Fit: fit the whole instrument again." />
+                   ToolTip.Tip="Click an electrode: its name and what it holds, and buttons to hide it or move it.&#x0a;Click the lines that mark where ions start, are detected or are recorded: what it is. Then drag it by those lines to move it.&#x0a;Drag anywhere else: turn the instrument about the spot under the cursor.&#x0a;Right-drag or Shift-drag: move the picture.&#x0a;Wheel: zoom toward the cursor.&#x0a;Ctrl-drag, or Zoom box and then drag: enlarge a rectangle.&#x0a;Measure and then two clicks: how far apart two places are.&#x0a;Double click on the instrument: bring that spot to the middle and enlarge it.&#x0a;Double click on the background, or Fit: fit the whole instrument again." />
       </WrapPanel>
     </Border>
 
@@ -798,6 +800,22 @@
         </Border>
 
         <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Spacing="6">
+          <!-- A distance being measured: above the other cards, since it is what the clicks are for while it is out. -->
+          <Border x:Name="MeasureCard" IsVisible="False"
+                  HorizontalAlignment="Left" MaxWidth="360"
+                  Background="#F2FFFFFF" BorderBrush="#C9CFD4" BorderThickness="1" CornerRadius="4" Padding="10,8">
+            <StackPanel Spacing="5">
+              <SelectableTextBlock x:Name="MeasureLength" FontSize="16" FontWeight="SemiBold" Foreground="#1050B0" IsVisible="False" />
+              <SelectableTextBlock x:Name="MeasureSays" FontSize="12" Foreground="#303840" TextWrapping="Wrap" IsVisible="False" />
+              <TextBlock x:Name="MeasureHint" FontSize="12" Foreground="#505860" TextWrapping="Wrap" />
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button x:Name="MeasureField" Content="Field along it"
+                        ToolTip.Tip="Draw the potential or the field's strength along this line, on the Line tab" />
+                <Button x:Name="MeasureDone" Content="Done" ToolTip.Tip="Put the measure away. Esc does the same." />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
           <!--
             The electrode clicked: its name, what it holds, and the way to take it out of the
             picture. Beside the viewport's panel rather than in it, so opening another model

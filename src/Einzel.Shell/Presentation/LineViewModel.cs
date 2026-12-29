@@ -146,6 +146,19 @@ public sealed class LineViewModel
         Draw();
     }
 
+    /// <summary>Takes a line measured on the picture, as one typed.</summary>
+    /// <param name="line">The line.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="line"/> is null.</exception>
+    public void Between(MeasuredLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+
+        static string At((double X, double Y, double Z) p) => Written(new Vec3(p.X, p.Y, p.Z));
+
+        (Way, From, To) = (Typed, At(line.From.PointMm), At(line.To.PointMm));
+        Draw();
+    }
+
     /// <summary>The command line that draws a line to a file, as the journal keeps it.</summary>
     /// <param name="modelPath">The model, written as it is to be typed.</param>
     /// <param name="request">The line.</param>
@@ -172,11 +185,12 @@ public sealed class LineViewModel
 
         if (ProbeLine.Across(scene, Way == 0 ? null : "xyz"[Way - 1].ToString()) is { } line)
         {
-            static string Place(Vec3 at) => string.Create(CultureInfo.InvariantCulture, $"{at.X:0.######}, {at.Y:0.######}, {at.Z:0.######}");
-
-            (From, To) = (Place(line.FromMm), Place(line.ToMm));
+            (From, To) = (Written(line.FromMm), Written(line.ToMm));
         }
     }
+
+    private static string Written(Vec3 at) => string.Create(
+        CultureInfo.InvariantCulture, $"{Math.Round(at.X, 6) + 0.0:0.######}, {Math.Round(at.Y, 6) + 0.0:0.######}, {Math.Round(at.Z, 6) + 0.0:0.######}");
 
     private void Draw()
     {

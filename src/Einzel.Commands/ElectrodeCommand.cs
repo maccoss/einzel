@@ -484,7 +484,8 @@ public static partial class ElectrodeCommand
         ];
     }
 
-    private static (double[] Low, double[] High)? PlaneBounds(CompiledElectrode e) => e.Shape switch
+    /// <summary>The corners of a cross-section's electrode as the model declares it, in millimeters; null for a printed board.</summary>
+    internal static (double[] Low, double[] High)? PlaneBounds(CompiledElectrode e) => e.Shape switch
     {
         ElectrodeShape.Rectangle => ([1e3 * e.MinX, 1e3 * e.MinY], [1e3 * e.MaxX, 1e3 * e.MaxY]),
         ElectrodeShape.Disk => (

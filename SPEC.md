@@ -3939,6 +3939,8 @@ underneath (`ElectrodeResizeTests` moves every face of one of each shape of ever
 underneath (`ElectrodeVoltsTests` sets every one of every shipped device and compares every other). A field with no generator is given its first the same way.
 **Where ions start, end and are recorded is clicked and dragged there too (2026-12-28)**, with `einzel source move`, `detector move` and `plane move`
 underneath (`PlaceCommandTests` moves each along each axis in every shipped device and example and compares every other, and all the metal).
+**A distance is measured there by clicking two places (2026-12-28)**, and is the length `einzel probe --line-mm` gives (`ViewportMeasureTests` clicks a pixel or
+four off the faces of a gap, a bore and a mirror image, and gets what the model declares).
 **A study varies the ion, the gas and the flight (2026-12-27)**, and not only declared parameters: `--parameter ion/massToCharge`, and m/z in the
 Scan tab's list (`SettingStudiesTests` compares each with the same edit made to the file, on every shipped device).
 **The phases are edited in the Sequence tab (2026-12-27)**, with `einzel phase` underneath (`PhaseCommandTests` has a phase change everything it is offered, on every shipped device).
