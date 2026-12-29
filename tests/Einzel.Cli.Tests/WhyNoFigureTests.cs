@@ -267,6 +267,8 @@ public sealed class WhyNoFigureTests : IDisposable
 
         var one = stepped with { Phases = [ramp with { Ramps = [ramp.Ramps[0]] }] };
         Assert.Equal("none of the ions had reached the detector when the run ended", Why("mobilityResolvingPower", one));
+        Assert.Equal("the ions came out before the ramp began or after it ended",
+            Why("mobilityResolvingPower", one, "mobility.resolving-power-definition", FiguresOfMerit.PeakOutsideRamp));
         Assert.Equal("all the ions came out within one step of the calculation, which gives their peak no width",
             Why("mobilityResolvingPower", one, "mobility.resolving-power-definition", "mobility.peak-unresolved"));
 
