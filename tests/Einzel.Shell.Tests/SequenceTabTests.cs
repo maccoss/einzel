@@ -112,6 +112,18 @@ public sealed class SequenceTabTests : IDisposable
         Assert.Equal(before, File.ReadAllText(path));
     }
 
+    /// <summary>Rings that come to one voltage are said together, and a stack each at its own is not read out ring by ring.</summary>
+    [Fact]
+    public void ALongStackIsNotReadOutRingByRing()
+    {
+        var (_, sequence, _) = Open("tims-tandem");
+        var transfer = sequence.Phases.Single(p => p.Name == "transfer").Changes;
+
+        Assert.StartsWith("as it starts: ring-0 to ring-35 (36 electrodes) -> 0 V; ring-36 -> ", transfer, StringComparison.Ordinal);
+        Assert.Matches("; and [0-9]+ more$", transfer);
+        Assert.True(transfer.Length < 240, transfer);
+    }
+
     /// <summary>Of two phases with one name, the one whose row was used is changed, and the journal says which by its number.</summary>
     [Fact]
     public void OfTwoPhasesWithOneNameTheRowsOwnIsChanged()

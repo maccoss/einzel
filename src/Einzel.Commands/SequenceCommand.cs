@@ -1,4 +1,5 @@
 using Einzel.Core.Errors;
+using Einzel.Core.Geometry;
 using Einzel.Core.Model;
 using Einzel.Core.Results;
 
@@ -8,8 +9,8 @@ namespace Einzel.Commands;
 /// <param name="Element">Which field element it belongs to.</param>
 /// <param name="Name">The name the model author gave it.</param>
 /// <param name="PotentialVolts">Its DC potential during this phase.</param>
-/// <param name="DriveAmplitudeVolts">Its drive amplitude, signed, or zero where static.</param>
-/// <param name="Changed">Whether either differs from the previous phase.</param>
+/// <param name="DriveAmplitudeVolts">Its amplitude off the first supply it is on, signed, or zero where static.</param>
+/// <param name="Changed">Whether anything it holds differs from where the previous phase left it.</param>
 /// <remarks>
 /// <b>Both the DC and the drive, because reading one is a mistake this project has made six
 /// times.</b> A quadrupole's rods hold zero volts of DC and all of their potential as drive,
@@ -21,7 +22,19 @@ public sealed record PhaseElectrode(
     string Name,
     double PotentialVolts,
     double DriveAmplitudeVolts,
-    bool Changed);
+    bool Changed)
+{
+    /// <summary>What it holds of every supply, and at the end of the phase where that ramps.</summary>
+    public required ElectrodeState State { get; init; }
+
+    /// <summary>What is new of it as the phase starts, in words; empty where nothing is.</summary>
+    public string News { get; init; } = string.Empty;
+}
+
+/// <summary>What a field with no electrodes is during one phase.</summary>
+/// <param name="Element">Which field element it is.</param>
+/// <param name="News">What is new of it as the phase starts, in words; empty where nothing is.</param>
+public sealed record PhaseField(string Element, string News);
 
 /// <summary>One state of the instrument, and how long it is held.</summary>
 /// <param name="Name">What the phase is for.</param>
@@ -40,7 +53,11 @@ public sealed record SequencePhase(
     string Mode,
     bool ModeChanged,
     IReadOnlyList<PhaseElectrode> Electrodes,
-    int ChangedCount);
+    int ChangedCount)
+{
+    /// <summary>The fields that have no electrodes: a uniform one, an ideal quadrupole's, a magnet's.</summary>
+    public IReadOnlyList<PhaseField> Fields { get; init; } = [];
+}
 
 /// <summary>The instrument as a timed state machine.</summary>
 /// <param name="ModelPath">The model, as an absolute path.</param>
@@ -112,7 +129,7 @@ public static class SequenceCommand
         }
 
         var phases = new List<SequencePhase>(model.Phases.Count);
-        Dictionary<string, (double Potential, double Drive)>? previous = null;
+        Dictionary<string, ElectrodeState>? previous = null;
         var previousMode = (string?)null;
 
         for (var index = 0; index < model.Phases.Count; index++)
@@ -120,13 +137,25 @@ public static class SequenceCommand
             var phase = model.Phases[index];
             var settings = Settings(model, index);
 
+            // Against where the phase before left it: one that ramped to 60 V and one that then holds 60 V
+            // are one voltage where they meet.
             var electrodes = settings
-                .Select(e => new PhaseElectrode(
-                    e.Key.Element,
-                    e.Key.Name,
-                    e.Value.Potential,
-                    e.Value.Drive,
-                    Changed(previous, e.Key.Key, e.Value)))
+                .Select(e =>
+                {
+                    var before = previous?.GetValueOrDefault(e.Key);
+                    var news = before is null ? string.Empty : e.State.Since(before.Ends ?? before);
+
+                    return new PhaseElectrode(
+                        e.Element,
+                        e.Name,
+                        e.State.LowestVolts,
+                        e.State.Drives.Count > 0 ? e.State.Drives[0].AmplitudeVolts : 0.0,
+                        news.Length > 0)
+                    {
+                        State = e.State,
+                        News = news,
+                    };
+                })
                 .ToList();
 
             phases.Add(new SequencePhase(
@@ -138,9 +167,12 @@ public static class SequenceCommand
                 previousMode is not null
                     && !string.Equals(previousMode, phase.Mode, StringComparison.Ordinal),
                 electrodes,
-                electrodes.Count(e => e.Changed)));
+                electrodes.Count(e => e.Changed))
+            {
+                Fields = Fields(model, index),
+            });
 
-            previous = settings.ToDictionary(e => e.Key.Key, e => e.Value, StringComparer.Ordinal);
+            previous = settings.ToDictionary(e => e.Key, e => e.State, StringComparer.Ordinal);
             previousMode = phase.Mode;
         }
 
@@ -179,70 +211,58 @@ public static class SequenceCommand
     /// rather than folded into the name so a reader can tell which is which without
     /// parsing a compound string.
     /// </remarks>
-    private static Dictionary<
-        (string Element, string Name, string Key), (double Potential, double Drive)>
-        Settings(CompiledModel model, int phase)
+    private static List<(string Element, string Name, string Key, ElectrodeState State)> Settings(CompiledModel model, int phase) =>
+    [
+        .. model.Fields.SelectMany((element, e) =>
+            (element.Solve is { } plane ? ViewportElectrodes.During(plane, phase)
+                : element.Solve3D is { } volume ? ViewportElectrodes.During(volume, phase)
+                : [])
+            .Select(held => (Named(e), held.Name, $"{e}/{held.Name}", held.State))),
+    ];
+
+    // A field element has no name of its own in the format, so it is identified by its position.
+    private static string Named(int element) => $"element {element + 1}";
+
+    /// <summary>What a phase changes of the fields that have no electrodes.</summary>
+    /// <remarks>
+    /// Left out, an instrument whose only field is a uniform one was said to change nothing from phase to
+    /// phase, which is the omission that looks like an answer.
+    /// </remarks>
+    private static List<PhaseField> Fields(CompiledModel model, int phase) =>
+    [
+        .. model.Fields.Select((element, e) => (Element: element, Place: e))
+            .Where(f => f.Element.Solve is null && f.Element.Solve3D is null && f.Element.Kind != CompiledFieldKind.FieldFree)
+            .Select(f => new PhaseField(
+                Named(f.Place),
+                phase == 0 || phase >= f.Element.Phases.Count ? string.Empty : Since(f.Element.Phases[phase - 1], f.Element.Phases[phase]))),
+    ];
+
+    private static string Since(CompiledField before, CompiledField now)
     {
-        var settings = new Dictionary<
-            (string, string, string), (double, double)>();
+        static string Amount(double value, string unit) =>
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{value + 0.0:G4} {unit}");
 
-        for (var e = 0; e < model.Fields.Count; e++)
+        static string Along(Vec3 value, string unit) => string.Create(
+            System.Globalization.CultureInfo.InvariantCulture, $"({value.X + 0.0:G4}, {value.Y + 0.0:G4}, {value.Z + 0.0:G4}) {unit}");
+
+        var news = new List<string>();
+
+        void Note(bool same, string text)
         {
-            var element = model.Fields[e];
-
-            // A field element has no name of its own in the format, so it is identified by
-            // its position - which is what a validation error would name it by too.
-            var where = $"element {e + 1}";
-
-            // The stage for this phase where the element has one, otherwise the electrodes
-            // as declared - an element no phase moves is static, which is a distinction
-            // rather than an oversight.
-            if (element.Solve is { } plane)
+            if (!same)
             {
-                var electrodes = phase < plane.Stages.Count
-                    ? plane.Stages[phase].Electrodes
-                    : plane.Electrodes;
-
-                foreach (var electrode in electrodes)
-                {
-                    settings[(where, electrode.Name, $"{e}/{electrode.Name}")] =
-                        (electrode.Potential, electrode.DriveAmplitude);
-                }
-            }
-
-            // Volume geometries carry stages too, and leaving them out would show a
-            // sequenced 3-D instrument as one that never changes - the shape of omission
-            // that is worse than a refusal, because it looks like an answer.
-            if (element.Solve3D is { } volume)
-            {
-                var electrodes = phase < volume.Stages.Count
-                    ? volume.Stages[phase].Electrodes
-                    : volume.Electrodes;
-
-                foreach (var electrode in electrodes)
-                {
-                    settings[(where, electrode.Name, $"{e}/{electrode.Name}")] =
-                        (electrode.Potential, electrode.DriveAmplitude);
-                }
+                news.Add(text);
             }
         }
 
-        return settings;
-    }
+        Note(before.Field == now.Field, Along(now.Field * 1e-3, "V/mm"));
+        Note(before.FluxDensity == now.FluxDensity, Along(now.FluxDensity, "T"));
+        Note(before.PotentialGradientSi == now.PotentialGradientSi, Amount(now.PotentialGradientSi * 1e-3, "V/mm"));
+        Note(before.DirectPotentialSi == now.DirectPotentialSi, Amount(now.DirectPotentialSi, "V"));
+        Note(before.DriveAmplitudeSi == now.DriveAmplitudeSi, Amount(now.DriveAmplitudeSi, "V drive"));
+        Note(before.DriveFrequencySi == now.DriveFrequencySi, Amount(now.DriveFrequencySi * 1e-6, "MHz"));
+        Note(before.CurvatureSi == now.CurvatureSi, "another curvature");
 
-    /// <summary>Whether an electrode moved since the phase before.</summary>
-    /// <remarks>
-    /// Exact comparison, not a tolerance. A stage sets a parameter and the electrodes fall
-    /// out of the expressions over it, so two phases that leave one alone produce the same
-    /// double - and a tolerance would hide a deliberate change of a millivolt while
-    /// claiming to filter noise there is none of.
-    /// </remarks>
-    private static bool Changed(
-        Dictionary<string, (double Potential, double Drive)>? previous,
-        string key,
-        (double Potential, double Drive) now) =>
-        previous is not null
-        && (!previous.TryGetValue(key, out var before)
-            || before.Potential != now.Potential
-            || before.Drive != now.Drive);
+        return string.Join(", ", news);
+    }
 }

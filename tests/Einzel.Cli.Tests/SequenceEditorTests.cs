@@ -228,4 +228,82 @@ public sealed class SequenceEditorTests(ITestOutputHelper output) : IDisposable
 
         Assert.Equal(outcome.Phases[^1].EndsAtUs, outcome.TotalUs, 9);
     }
+
+    private SequenceOutcome Changed(string template, Action<System.Text.Json.Nodes.JsonNode> change)
+    {
+        Assert.Equal(0, Cli("init", _root).ExitCode);
+
+        var path = Path.Combine(_root, "models", "changed.json");
+        var model = System.Text.Json.Nodes.JsonNode.Parse(Library.DeviceTemplates.Read(template))!;
+
+        change(model);
+        File.WriteAllText(path, model.ToJsonString());
+
+        return SequenceCommand.Execute(path);
+    }
+
+    private static System.Text.Json.Nodes.JsonNode Json(string text) => System.Text.Json.Nodes.JsonNode.Parse(text)!;
+
+    /// <summary>A phase that changes only the second of two supplies changes something, and says which.</summary>
+    /// <remarks>A trap that ejects by resonance does nothing else, and its phase was said to change nothing.</remarks>
+    [Fact]
+    public void AChangeOfTheSecondSupplyIsAChange()
+    {
+        var outcome = Changed("empty-flat-box", m =>
+        {
+            m["parameters"]!["kick"] = Json("""{ "value": 6, "unit": "V" }""");
+
+            var solve = m["fields"]![0]!["solve"]!;
+            solve["drives"] = Json("""[{ "name": "rf", "frequency": { "value": 1, "unit": "MHz" } }, { "name": "excite", "frequency": { "value": 155, "unit": "kHz" } }]""");
+            solve["electrodes"]![0]!["taps"] = Json("""[{ "drive": "rf", "amplitude": { "value": 600, "unit": "V" } }, { "drive": "excite", "amplitude": { "expression": "kick" } }]""");
+            m["sequence"] = Json("""
+                [{ "name": "hold", "duration": { "value": 200, "unit": "us" }, "set": { "kick": { "value": 0, "unit": "V" } } },
+                 { "name": "eject", "duration": { "value": 400, "unit": "us" } }]
+                """);
+        });
+
+        var electrode = Assert.Single(outcome.Phases[1].Electrodes);
+
+        Assert.Equal((true, "excite 6 V drive"), (electrode.Changed, electrode.News));
+        Assert.Equal(600.0, electrode.DriveAmplitudeVolts);
+        Assert.Equal([600.0, 6.0], electrode.State.Drives.Select(d => d.AmplitudeVolts));
+        Assert.Equal((0, 1), (outcome.Phases[0].ChangedCount, outcome.Phases[1].ChangedCount));
+    }
+
+    /// <summary>A phase starts from where the one before it ended, which is not where that one began if it ramped.</summary>
+    /// <param name="holds">What the second phase holds, the first having gone to 60 V.</param>
+    /// <param name="news">What is new of it.</param>
+    [Theory]
+    [InlineData(60, "")]
+    [InlineData(0, "0 V")]
+    public void APhaseIsComparedWithTheEndOfTheOneBefore(double holds, string news)
+    {
+        var outcome = Changed("empty-flat-box", m =>
+        {
+            m["parameters"]!["push"] = Json("""{ "value": 0, "unit": "V" }""");
+            m["fields"]![0]!["solve"]!["electrodes"]![0]!["potential"] = Json("""{ "expression": "push" }""");
+            m["sequence"] = Json($$"""
+                [{ "name": "ramp", "duration": { "value": 10, "unit": "us" }, "ramp": { "push": { "value": 60, "unit": "V" } } },
+                 { "name": "after", "duration": { "value": 10, "unit": "us" }, "set": { "push": { "value": {{holds}}, "unit": "V" } } }]
+                """);
+        });
+
+        Assert.Equal(60.0, outcome.Phases[0].Electrodes[0].State.Ends!.LowestVolts);
+        Assert.Equal(news, outcome.Phases[1].Electrodes[0].News);
+    }
+
+    /// <summary>A field with no electrodes is among what a phase changes.</summary>
+    [Fact]
+    public void AFieldWithNoElectrodesIsAmongWhatChanges()
+    {
+        var outcome = SequenceCommand.Execute(Example("sequenced-uniform"));
+
+        foreach (var phase in outcome.Phases)
+        {
+            output.WriteLine($"{phase.Name}: {string.Join("; ", phase.Fields)}");
+        }
+
+        Assert.All(outcome.Phases[0].Fields, f => Assert.Empty(f.News));
+        Assert.Contains(outcome.Phases.Skip(1).SelectMany(p => p.Fields), f => f.News.EndsWith(" V/mm", StringComparison.Ordinal));
+    }
 }

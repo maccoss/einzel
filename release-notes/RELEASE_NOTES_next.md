@@ -292,6 +292,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - A study or a project test of a density no longer gives a transit time, a width or a mobility resolving power where less than a millionth of the ions are there to have one.
 - **An ion that flew out of a trap through a slot with no detector behind it is no longer counted as confined.** It is listed as "left the instrument". Runs, scans and tests of `confined` and `meanKineticEnergy` on such models give different numbers, and `einzel verify` marks earlier runs.
 - The picture stays on the instrument when ions fly out of it. It had zoomed out to hold flights meters long.
+- The Sequence tab says what a phase changes on every supply an electrode is on, and of fields with no electrodes. Of a phase that only turned on a second generator it had said that nothing changes.
 
 ## Performance
 

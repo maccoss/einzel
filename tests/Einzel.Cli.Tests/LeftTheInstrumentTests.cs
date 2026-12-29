@@ -99,6 +99,17 @@ public sealed class LeftTheInstrumentTests : IDisposable
         Assert.Equal([new LossChannel(ending, 12)], Run(path).Ensemble!.Losses);
     }
 
+    /// <summary>A further plane is a detector to be on the way to as much as the first is.</summary>
+    [Fact]
+    public void AFurtherPlaneIsOnTheWayToo()
+    {
+        // Out to the left, where the second detector is a meter off.
+        var path = Box(-1.0, 0.0, m => m["detector"]!["planes"] = JsonNode.Parse(
+            """[{ "name": "far", "planePoint": { "value": [-1000, 0, 0], "unit": "mm" }, "normal": { "value": [1, 0, 0] } }]"""));
+
+        Assert.Equal([new LossChannel("still in flight at the time limit", 12)], Run(path).Ensemble!.Losses);
+    }
+
     /// <summary>Where a model solves nothing there is no box to be out of, and nothing is said to have left it.</summary>
     [Fact]
     public void EmptySpaceHasNoOutside()

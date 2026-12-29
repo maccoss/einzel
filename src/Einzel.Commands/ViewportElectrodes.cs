@@ -23,6 +23,47 @@ public sealed record ElectrodeState(
 {
     /// <summary>What it holds at the end of a phase that ramps; null where the phase holds.</summary>
     public ElectrodeState? Ends { get; init; }
+
+    /// <summary>What is different of this since another state, in a few words.</summary>
+    /// <param name="before">The other.</param>
+    /// <returns>Only what differs, off whichever supply; empty where nothing does.</returns>
+    /// <remarks>
+    /// Every supply, since a trap that ejects its ions changes the second of two and nothing else. It was said to
+    /// change nothing.
+    /// </remarks>
+    public string Since(ElectrodeState before)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+
+        var news = new List<string>();
+
+        if (LowestVolts != before.LowestVolts || HighestVolts != before.HighestVolts)
+        {
+            news.Add(LowestVolts == HighestVolts
+                ? string.Create(CultureInfo.InvariantCulture, $"{LowestVolts + 0.0:G4} V")
+                : string.Create(CultureInfo.InvariantCulture, $"{LowestVolts + 0.0:G4} to {HighestVolts + 0.0:G4} V"));
+        }
+
+        for (var i = 0; i < Math.Max(Drives.Count, before.Drives.Count); i++)
+        {
+            var (now, was) = (i < Drives.Count ? Drives[i] : null, i < before.Drives.Count ? before.Drives[i] : null);
+
+            if (now == was)
+            {
+                continue;
+            }
+
+            // One it was on and is on no longer is at nothing.
+            var supply = (now ?? was)!.Generator is { Length: > 0 } name ? $"{name} " : string.Empty;
+
+            news.Add(string.Create(CultureInfo.InvariantCulture, $"{supply}{(now?.AmplitudeVolts ?? 0.0) + 0.0:G4} V drive")
+                + (now is not null && was is not null && now.PhaseCycles != was.PhaseCycles
+                    ? string.Create(CultureInfo.InvariantCulture, $" at {now.PhaseCycles:G4} of a cycle")
+                    : string.Empty));
+        }
+
+        return string.Join(", ", news);
+    }
 }
 
 /// <summary>An electrode of the model, as a person pointing at it would ask about it.</summary>
@@ -114,6 +155,32 @@ public sealed record ElectrodeHolding(
 /// </remarks>
 public static class ViewportElectrodes
 {
+    /// <summary>What each electrode of a cross-section holds in one phase, whether or not that is what it held before.</summary>
+    /// <param name="solve">The solved geometry.</param>
+    /// <param name="phase">Which phase, from zero.</param>
+    internal static IEnumerable<(string Name, ElectrodeState State)> During(CompiledSolvedField solve, int phase) =>
+        phase < solve.Stages.Count
+            ? solve.Stages[phase].Electrodes.Select((e, i) =>
+                (e.Name, State(e, solve.Drives) with { Ends = solve.Stages[phase].EndElectrodes is { } end ? State(end[i], solve.Drives) : null }))
+            : solve.Electrodes.Select(e => (e.Name, State(e, solve.Drives)));
+
+    /// <summary>What each electrode of a volume holds in one phase.</summary>
+    /// <param name="solve">The solved geometry.</param>
+    /// <param name="phase">Which phase, from zero.</param>
+    internal static IEnumerable<(string Name, ElectrodeState State)> During(CompiledSolvedField3D solve, int phase) =>
+        phase < solve.Stages.Count
+            ? solve.Stages[phase].Electrodes.Select((e, i) =>
+                (e.Name, State(e, solve.Drives) with { Ends = solve.Stages[phase].EndElectrodes is { } end ? State(end[i], solve.Drives) : null }))
+            : solve.Electrodes.Select(e => (e.Name, State(e, solve.Drives)));
+
+    private static ElectrodeState State(CompiledElectrode e, IReadOnlyList<CompiledDrive> drives) =>
+        e.Shape == ElectrodeShape.EdgeProfile && e.Profile.Count > 0
+            ? new ElectrodeState(null, e.Profile.Min(k => k.Potential), e.Profile.Max(k => k.Potential), Driven(e.Taps, drives))
+            : new ElectrodeState(null, e.Potential, e.Potential, Driven(e.Taps, drives));
+
+    private static ElectrodeState State(CompiledElectrode3D e, IReadOnlyList<CompiledDrive> drives) =>
+        new(null, e.Potential, e.Potential, Driven(e.Taps, drives));
+
     /// <summary>What each electrode of a cross-section holds, in the order declared.</summary>
     /// <param name="solve">The solved geometry.</param>
     /// <param name="element">Which field element it is.</param>
@@ -122,13 +189,9 @@ public static class ViewportElectrodes
     {
         ArgumentNullException.ThrowIfNull(solve);
 
-        ElectrodeState State(CompiledElectrode e) => e.Shape == ElectrodeShape.EdgeProfile && e.Profile.Count > 0
-            ? new ElectrodeState(null, e.Profile.Min(k => k.Potential), e.Profile.Max(k => k.Potential), Driven(e.Taps, solve.Drives))
-            : new ElectrodeState(null, e.Potential, e.Potential, Driven(e.Taps, solve.Drives));
-
         return [.. solve.Electrodes.Select((e, i) => new ElectrodeHolding(
             e.Name, element, e.Transparent,
-            Timeline(State(e), [.. solve.Stages.Select(s => (s.Name, State(s.Electrodes[i]), s.EndElectrodes is { } end ? State(end[i]) : null))])))];
+            Timeline(State(e, solve.Drives), [.. solve.Stages.Select(s => (s.Name, State(s.Electrodes[i], solve.Drives), s.EndElectrodes is { } end ? State(end[i], solve.Drives) : null))])))];
     }
 
     /// <summary>What each electrode of a volume holds, in the order declared.</summary>
@@ -139,12 +202,9 @@ public static class ViewportElectrodes
     {
         ArgumentNullException.ThrowIfNull(solve);
 
-        ElectrodeState State(CompiledElectrode3D e) =>
-            new(null, e.Potential, e.Potential, Driven(e.Taps, solve.Drives));
-
         return [.. solve.Electrodes.Select((e, i) => new ElectrodeHolding(
             e.Name, element, e.Transparent,
-            Timeline(State(e), [.. solve.Stages.Select(s => (s.Name, State(s.Electrodes[i]), s.EndElectrodes is { } end ? State(end[i]) : null))])))];
+            Timeline(State(e, solve.Drives), [.. solve.Stages.Select(s => (s.Name, State(s.Electrodes[i], solve.Drives), s.EndElectrodes is { } end ? State(end[i], solve.Drives) : null))])))];
     }
 
     /// <summary>The electrodes of a picture, one entry each, in the order drawn.</summary>

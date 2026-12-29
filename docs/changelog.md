@@ -565,3 +565,6 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   solves nothing, or along an axis its fields have no end on, nothing leaves. A straight line is asked about, so in a gas an ion a collision might have sent back is out too. Phases that alternate with a density keep their own count and do not ask. The solver-behavior version goes to 18, as it did for the last change to who is held.
 
   **The picture had followed them.** Its frame takes in every flight, and one of meters made the trap a dot. Such a path is drawn to a tenth of the instrument's size beyond it and ends in the mark of a lost ion.
+
+  **The Sequence tab said "nothing changes as it starts" of the phase that ejected the ions.** It compared each electrode's DC and its amplitude off the first supply, and a resonance ejection changes the second. The card of an electrode reads every supply, and the timeline does by the same function now. The same comparison was with how
+  the phase before *began*, so one that carries on from the end of a ramp was said to change; and a field with no electrodes, a uniform one or a magnet, was left out. Electrodes that come to hold the same are said together, and a long list is cut short: `tims-tandem` read out some forty rings.
