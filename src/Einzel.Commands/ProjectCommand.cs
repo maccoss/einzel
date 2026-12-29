@@ -170,7 +170,8 @@ public static class ProjectCommand
 
         // A file under models/ that is not a model is reported as such rather than hidden, since it
         // is a thing to know about. In order, so that a listing does not change between runs (CLI-5).
-        var models = layout.ModelFiles().Select(file => Describe(layout, file, byModel)).ToList();
+        // One kept somewhere else that has been run is as much the project's, and its result may be out of date.
+        var models = layout.ModelFiles().Union(byModel.Keys.Select(m => Path.GetFullPath(m, layout.Root)), StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal).Select(file => Describe(layout, file, byModel)).ToList();
 
         var everRun = models.Count(m => m.Ran);
 

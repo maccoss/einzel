@@ -25,7 +25,11 @@ public static class CommandJson
         // A non-finite double is written as null rather than taking the whole
         // document down at the serializer. See FiniteDoubleConverter for why this
         // is a property of the surface rather than a guard on each field.
-        Converters = { new FiniteDoubleConverter(), new FiniteNullableDoubleConverter() },
+        //
+        // And a choice is written as its name. As a number it says nothing to whoever reads it, and changes
+        // meaning when somebody adds a choice above it: a warning's severity was "Qualified" from the verbs that
+        // had a wire type for it and 1 from the ones that did not. Numbers are still read, as older results have them.
+        Converters = { new FiniteDoubleConverter(), new FiniteNullableDoubleConverter(), new JsonStringEnumConverter() },
         WriteIndented = true,
         NewLine = "\n",
 

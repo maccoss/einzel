@@ -98,7 +98,7 @@ public sealed class RecordedSourceViewModel
             path => SourceCommand.From(path, one.File, one.Plane, one.Way, inPlace),
             path => one.Plane.Contains('"', StringComparison.Ordinal)
                 ? null
-                : $"einzel source from {path} --file {ShellSession.Quoted(one.File)} --plane {ShellSession.Quoted(one.Plane)} --way {one.Way}"
+                : $"einzel source from {path} --file {ShellSession.Quoted(one.File)} --plane{ShellSession.Given(one.Plane)} --way {one.Way}"
                     + (inPlace ? " --in-place" : string.Empty));
     }
 

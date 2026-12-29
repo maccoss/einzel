@@ -44,9 +44,12 @@ public sealed record ElectrodeState(
                 : string.Create(CultureInfo.InvariantCulture, $"{LowestVolts + 0.0:G4} to {HighestVolts + 0.0:G4} V"));
         }
 
-        for (var i = 0; i < Math.Max(Drives.Count, before.Drives.Count); i++)
+        // By name, since a supply at nothing is not in the list, and the next would be taken for it.
+        var (these, those) = (ByName(Drives), ByName(before.Drives));
+
+        foreach (var which in these.Keys.Union(those.Keys))
         {
-            var (now, was) = (i < Drives.Count ? Drives[i] : null, i < before.Drives.Count ? before.Drives[i] : null);
+            var (now, was) = (these.GetValueOrDefault(which), those.GetValueOrDefault(which));
 
             if (now == was)
             {
@@ -64,6 +67,12 @@ public sealed record ElectrodeState(
 
         return string.Join(", ", news);
     }
+
+    // One an electrode is wired to twice is told apart by which of the two it is.
+    private static Dictionary<(string Generator, int Which), ElectrodeDrive> ByName(IReadOnlyList<ElectrodeDrive> drives) => drives
+        .GroupBy(d => d.Generator, StringComparer.Ordinal)
+        .SelectMany(g => g.Select((d, i) => (Key: (g.Key, i), Drive: d)))
+        .ToDictionary(d => d.Key, d => d.Drive);
 }
 
 /// <summary>An electrode of the model, as a person pointing at it would ask about it.</summary>

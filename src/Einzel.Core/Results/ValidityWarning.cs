@@ -56,6 +56,8 @@ public sealed record ValidityWarning(string Code, string Message, WarningSeverit
     /// Whether a caller may silence this warning. True only for
     /// <see cref="WarningSeverity.Advisory"/>, per GRD-3.
     /// </summary>
+    /// <remarks>Written as <c>suppressible</c>, the name it has inside an envelope.</remarks>
+    [System.Text.Json.Serialization.JsonPropertyName("suppressible")]
     public bool IsSuppressible => Severity == WarningSeverity.Advisory;
 
     /// <summary>Renders the warning for a terminal.</summary>

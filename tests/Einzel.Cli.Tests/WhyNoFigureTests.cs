@@ -116,8 +116,11 @@ public sealed class WhyNoFigureTests : IDisposable
 
         Assert.Equal("it is of ions that are flown, and this run follows a density", reasons["resolvingPower"]);
         Assert.Equal("it is of ions that are flown, and this run follows a density", reasons["secularFrequencyX"]);
-        Assert.Equal("no peak of ions came out during the ramp", reasons["mobilityResolvingPower"]);
+        Assert.Equal("it is read against a setting that a phase ramps, and no phase ramps one", reasons["mobilityResolvingPower"]);
         Assert.DoesNotContain("transitTime", reasons.Keys);
+
+        // What was found as the figures were read goes before what can be told from the model.
+        Assert.Equal("found", FiguresOfMerit.WhyNone(density, _ => false, new Dictionary<string, string> { ["transitTime"] = "found" })["transitTime"]);
 
         var both = Compiled(Model("template", "tims-front-end")) with { TransportMode = "trajectory" };
 
@@ -242,6 +245,52 @@ public sealed class WhyNoFigureTests : IDisposable
         Assert.Equal(
             "none of the ions had reached the detector when the run ended",
             Reasons(Model("example", "drift-tube-diffusion"), "transport/maximumFlightTime", 0.01, 0.02, "transitTime")[0]);
+
+    /// <summary>What a density's figure needs and the model has not is what is said, and not that nothing arrived.</summary>
+    [Fact]
+    public void ADensitysFigureSaysWhatItNeeds()
+    {
+        var held = Compiled(Model("example", "drift-tube-diffusion"));
+        var stepped = Compiled(Model("template", "tims-tandem"));
+        var ramp = stepped.Phases.First(p => p.Ramps.Count > 0);
+        string? Why(string name, CompiledModel model, params string[] earned) => FiguresOfMerit.WhyNone(name, model, earned: earned);
+
+        Assert.True(FiguresOfMerit.StepsADensity(held) && FiguresOfMerit.StepsADensity(stepped));
+
+        Assert.Equal("ions are let in all the while, and an arrival does not say when that ion was",
+            Why("transitTime", held with { Cloud = held.Cloud with { RateIonsPerSecond = 1e6 } }));
+
+        Assert.Equal("it is read against a setting that a phase ramps, and no phase ramps one", Why("mobilityResolvingPower", held));
+        Assert.Equal("it is read against one ramp, and the phases have several", Why("mobilityResolvingPower", stepped with { Phases = [ramp, ramp] }));
+        Assert.Equal("it is read against a ramp, and the one there is ends where it starts",
+            Why("mobilityResolvingPower", stepped with { Phases = [ramp with { Ramps = [ramp.Ramps[0] with { End = ramp.Ramps[0].Start }] }] }));
+
+        var one = stepped with { Phases = [ramp with { Ramps = [ramp.Ramps[0]] }] };
+        Assert.Equal("none of the ions had reached the detector when the run ended", Why("mobilityResolvingPower", one));
+        Assert.Equal("all the ions came out within one step of the calculation, which gives their peak no width",
+            Why("mobilityResolvingPower", one, "mobility.resolving-power-definition", "mobility.peak-unresolved"));
+
+        Assert.Equal("how the ions lie at the end is not kept for a run with phases", Why("radialSpread", stepped));
+        Assert.Equal("no ions were left in the instrument when the run ended", Why("radialSpread", held));
+    }
+
+    /// <summary>An ion that swings more slowly than was looked for is not said not to swing.</summary>
+    [Fact]
+    public void AnIonThatSwingsTooSlowlyIsSaidToSwing()
+    {
+        // At 30 V where the template has 400, the well turns the ion in hundreds of cycles of the RF.
+        var path = Model("template", "paul-trap", m =>
+        {
+            m["parameters"]!["rfAmplitude"]!["value"] = 30;
+            m["parameters"]!["cycles"]!["value"] = 1000;
+        });
+
+        Assert.Equal("the ion swings along y more slowly or faster than was looked for, which is from 0.02 to 0.9 of the RF's frequency",
+            FiguresOfMerit.WhyNone("secularFrequencyY", Compiled(path)));
+
+        var still = Compiled(path) with { MaximumFlightTimeSi = 1e-6 };
+        Assert.Equal("the ion does not swing to and fro along y twice, which it takes to have a frequency", FiguresOfMerit.WhyNone("secularFrequencyY", still));
+    }
 
     /// <summary>Where only some of an energy scan arrive, it says how many.</summary>
     [Fact]

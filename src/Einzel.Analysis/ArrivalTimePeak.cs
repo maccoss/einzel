@@ -208,13 +208,20 @@ public sealed class ArrivalTimePeak
 
     /// <summary>Transmission: the fraction of launched ions that arrived.</summary>
     /// <returns>Transmission, with a binomial interval.</returns>
-    public Measured Transmission()
+    public Measured Transmission() => Fraction(Arrived, Launched);
+
+    /// <summary>A counted fraction of an ensemble, with its binomial interval.</summary>
+    /// <param name="counted">How many of them were counted.</param>
+    /// <param name="launched">How many there were.</param>
+    /// <returns>The fraction; nothing out of nothing is zero.</returns>
+    /// <remarks>None counted of a hundred is less than about one in a hundred, and not exactly none.</remarks>
+    public static Measured Fraction(int counted, int launched)
     {
-        var value = (double)Arrived / Launched;
+        var value = launched > 0 ? (double)counted / launched : 0.0;
 
         // Binomial standard error, floored so a perfect ensemble still reports an
         // interval rather than claiming certainty from a finite sample.
-        var error = Math.Max(Math.Sqrt(value * (1.0 - value) / Launched), 1.0 / Launched);
+        var error = Math.Max(Math.Sqrt(value * (1.0 - value) / Math.Max(1, launched)), 1.0 / Math.Max(1, launched));
         var quantity = Quantity.Number(value);
 
         return new Measured(
@@ -222,7 +229,7 @@ public sealed class ArrivalTimePeak
             // No wider than a fraction can be.
             UncertaintyInterval.Between(
                 Quantity.Number(Math.Max(0.0, value - error)), Quantity.Number(Math.Min(1.0, value + error)), 0.68),
-            new Evidence.Ensemble(Launched, Converged: Launched >= 100));
+            new Evidence.Ensemble(launched, Converged: launched >= 100));
     }
 
     /// <summary>The resolving power of a peak with no width: undefined, not zero.</summary>

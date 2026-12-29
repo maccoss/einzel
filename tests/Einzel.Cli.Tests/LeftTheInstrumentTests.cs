@@ -153,4 +153,55 @@ public sealed class LeftTheInstrumentTests : IDisposable
             Assert.InRange(p.TimesUs[^1], 0.1, 5.0);
         });
     }
+
+    /// <summary>One ion alone that left is said to have left, by a run and by a preview, and not that its integration ended.</summary>
+    [Fact]
+    public void OneIonThatLeftIsSaidTo()
+    {
+        var path = Box(-1.0, 0.0, m => m["source"]!.AsObject().Remove("cloud"));
+        var ran = Run(path).FlightTime!.Warnings;
+        var seen = PreviewCommand.Execute(path).FlightTime.Warnings;
+
+        Assert.All([ran, seen], all => Assert.StartsWith("the ion left the instrument", all.Single(w => w.Code == "TRAJECTORY_INCOMPLETE").Message, StringComparison.Ordinal));
+
+        File.Delete(path);
+
+        var held = Box(0.02, 1.0, m =>
+        {
+            m["source"]!.AsObject().Remove("cloud");
+            m["transport"]!["maximumFlightTime"] = JsonNode.Parse("""{ "value": 20, "unit": "us" }""");
+        });
+
+        Assert.StartsWith("an integration ended as", Run(held).FlightTime!.Warnings.Single(w => w.Code == "TRAJECTORY_INCOMPLETE").Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// In a sequence, an ion that leaves during a phase in which ions are flown is lost in it, and what is beyond the grid when they become a density
+    /// is lost there. Either way every ion launched is held, arrived or lost.
+    /// </summary>
+    /// <param name="heading">Which way along x they fly.</param>
+    /// <param name="microseconds">For how long.</param>
+    /// <param name="channel">What they are lost to.</param>
+    [Theory]
+    [InlineData(-1.0, 100.0, "left the instrument")]
+    [InlineData(1.0, 4.0, "outside the density's grid")]
+    public void InASequenceItIsLostInItsPhase(double heading, double microseconds, string channel)
+    {
+        var path = Box(heading, 0.0, m =>
+        {
+            m["transport"]!["gas"] = JsonNode.Parse("""{ "model": "hardSphere", "pressure": { "value": 0.003, "unit": "mbar" }, "temperature": { "value": 300, "unit": "K" }, "mass": { "value": 4.0026, "unit": "Da" }, "crossSection": { "value": 20, "unit": "angstrom^2" } }""");
+
+            // The ions start at 5 mm and have come no nearer than some 30 by then.
+            m["transport"]!["densityGrid"] = JsonNode.Parse("""{ "minX": { "value": 50, "unit": "mm" }, "maxX": { "value": 95, "unit": "mm" }, "minY": { "value": -5, "unit": "mm" }, "maxY": { "value": 5, "unit": "mm" }, "intervalsX": 16, "intervalsY": 16 }""");
+            m["sequence"] = JsonNode.Parse($$"""[{ "name": "fly", "duration": { "value": {{microseconds}}, "unit": "us" }, "mode": "trajectory" }, { "name": "cool", "duration": { "value": 0.0001, "unit": "us" }, "mode": "diffusion" }]""");
+        });
+
+        var sequence = Run(path).Sequence!;
+        var lost = Assert.Single(sequence.Losses);
+
+        Assert.Equal(channel, lost.Surface);
+        Assert.Equal(12.0, lost.Ions, 9);
+        Assert.Equal(heading > 0.0 ? 12.0 : 0.0, sequence.Phases[0].Population, 9);
+        Assert.Equal(0.0, sequence.Phases[1].Population, 9);
+    }
 }

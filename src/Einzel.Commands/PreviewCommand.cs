@@ -242,7 +242,7 @@ public static class PreviewCommand
                     ? new[] { excluded }
                     : [],
                 // The time is then when the flight was stopped and not when anything arrived.
-                .. FlightTimeStudy.EndedElsewhere(result.Outcome, result.StruckSurface) is { } elsewhere ? new[] { elsewhere } : [],
+                .. FlightTimeStudy.EndedElsewhere(result.Outcome, result.StruckSurface, new DetectorTally(model).HasLeft(result)) is { } elsewhere ? new[] { elsewhere } : [],
                 .. fieldWarnings,
                 .. detectorWarnings,
                 .. flightWarnings,

@@ -165,4 +165,22 @@ public sealed class CheckMeshTests : IDisposable
         Assert.False(results.MeshCheckStopped);
         Assert.All(Figures(results), row => Assert.NotEmpty(row.FinerMesh));
     }
+
+    /// <summary>A figure of one ion in a gas is shown with how far it moved, and neither as staying nor as moving too far.</summary>
+    [Fact]
+    public async Task OneIonInAGasIsShownWithNoVerdict()
+    {
+        var results = new ResultsViewModel(Lens());
+        Assert.True(await results.RefreshAsync(preview: false));
+        var row = Figures(results)[0];
+
+        FigureEnvelope At(double value) => new(value, "us", value - 0.1, value + 0.1, 0.68, "convergence", []);
+
+        row.Take(new MeshFigure(row.Name, null, At(1.0), At(2.0)) { OneHistory = true });
+        Assert.Equal((false, false, true), (row.MovesBeyond, row.StaysWithin, row.MovesForEither));
+        Assert.EndsWith("the mesh and the collisions together", row.FinerMesh, StringComparison.Ordinal);
+
+        row.Take(new MeshFigure(row.Name, null, At(1.0), At(1.0)) { OneHistory = true });
+        Assert.Equal((false, true, false), (row.MovesBeyond, row.StaysWithin, row.MovesForEither));
+    }
 }

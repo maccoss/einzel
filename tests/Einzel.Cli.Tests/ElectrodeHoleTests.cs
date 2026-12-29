@@ -244,6 +244,31 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    /// <summary>
+    /// An electrode moved along by a term after its half size is cut in its own middle. The term was read as part of the size, and the hole
+    /// went where the electrode would have been without it.
+    /// </summary>
+    [Theory]
+    [InlineData("plateCenterX - plateSizeX / 2 + plateSizeY", "plateCenterX + plateSizeX / 2 + plateSizeY")]
+    [InlineData("plateCenterX - plateSizeX / 2 - plateSizeY", "plateCenterX + plateSizeX / 2 - plateSizeY")]
+    [InlineData("plateCenterX - (plateSizeX + plateSizeX) / 4", "plateCenterX + (plateSizeX + plateSizeX) / 4")]
+    public void OneMovedAlongIsCutInItsOwnMiddle(string low, string high)
+    {
+        var path = New("empty-3d-box");
+        var model = JsonNode.Parse(File.ReadAllText(path), null, new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true })!.AsObject();
+        var plate = model["fields"]![0]!["solve3d"]!["electrodes"]![0]!;
+
+        (plate["minX"], plate["maxX"]) = (new JsonObject { ["expression"] = low }, new JsonObject { ["expression"] = high });
+        File.WriteAllText(path, model.ToJsonString());
+
+        Do(path, ElectrodeCommand.Cut(path, "plate", new NewHole { RadiusMm = 0.4, Through = "z" }));
+
+        var metal = Read(path).Fields[0].Solve3D!.Electrodes.Single();
+        var (middle, y) = (0.5 * (metal.Bounds.MinX + metal.Bounds.MaxX), 0.5 * (metal.Bounds.MinY + metal.Bounds.MaxY));
+        Assert.True(metal.SignedDistance(middle, y, 0.0) > 0.0);
+        Assert.True(metal.SignedDistance(middle + 0.0005, y, 0.0) < 0.0);
+    }
+
     /// <summary>A rod about the axis is cut across, where the bare 0 is its center.</summary>
     [Fact]
     public void ARodAboutTheAxisIsCutAcross()
@@ -284,6 +309,44 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output) : IDisposable
         Do(path, ElectrodeCommand.Repeat(path, "wedge", new ElectrodeRow(3, [12.0, 0.0, 0.0])));
 
         Assert.Contains("different places along x", Refused(() => ElectrodeCommand.Cut(path, "wedge", new NewHole { RadiusMm = 0.5, Through = "z", AtMm = [22.0, 6.0, 0.0] })).Constraint, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A hole beside the metal is refused where the metal does not fill its box, and one left to itself is put where there is some. The swept
+    /// rod of a C-trap was cut 5 mm from its metal, and the file said that it had a hole.
+    /// </summary>
+    [Fact]
+    public void OneThatTouchesNoMetalIsRefused()
+    {
+        var path = New("c-trap");
+        var error = Refused(() => ElectrodeCommand.Cut(path, "rodOuter", new NewHole { RadiusMm = 0.5, Through = "z", AtMm = [13.0, 13.0, 0.0] }));
+        Assert.Contains("touch no metal", error.Constraint, StringComparison.Ordinal);
+
+        var before = Read(path).Fields[0].Solve3D!.Electrodes.Single(e => e.Name == "rodOuter");
+        var place = ElectrodeCommand.SuggestHole(path, "rodOuter", 0, "z")!;
+        Assert.True(before.SignedDistance(1e-3 * place.AtMm[0], 1e-3 * place.AtMm[1], 1e-3 * place.AtMm[2]) < 0.0);
+
+        Do(path, ElectrodeCommand.Cut(path, "rodOuter", new NewHole { RadiusMm = 0.5, Through = "z" }));
+        var after = Read(path).Fields[0].Solve3D!.Electrodes.Single(e => e.Name == "rodOuter");
+        Assert.True(after.SignedDistance(1e-3 * place.AtMm[0], 1e-3 * place.AtMm[1], 1e-3 * place.AtMm[2]) > 0.0);
+
+        // In a hole already there, there is none to touch either, and round it there is.
+        Assert.Contains("touch no metal", Refused(() => ElectrodeCommand.Cut(path, "rodOuter", new NewHole { RadiusMm = 0.3, Through = "z", AtMm = place.AtMm })).Constraint, StringComparison.Ordinal);
+        Do(path, ElectrodeCommand.Cut(path, "rodOuter", new NewHole { RadiusMm = 0.6, Through = "z", AtMm = place.AtMm }));
+    }
+
+    /// <summary>A plate that is solid out to its outside has no bore to widen, and the way to give it one is said and works.</summary>
+    [Fact]
+    public void ASolidPlateAboutTheAxisSaysHowToGiveItABore()
+    {
+        var path = New("empty-round-box");
+        Do(path, ElectrodeCommand.Add(path, new NewElectrode("rectangle", [80.0]) { Name = "cap", SizeMm = [2.0], InnerMm = 0.0, OuterMm = 8.0 }));
+
+        var error = Refused(() => ElectrodeCommand.Cut(path, "cap", new NewHole { RadiusMm = 1.0 }));
+        Assert.Contains("--inner-mm", error.Suggestion, StringComparison.Ordinal);
+
+        var trap = New("paul-trap");
+        Assert.Contains("outline", Refused(() => ElectrodeCommand.Cut(trap, "ring", new NewHole { RadiusMm = 1.0 })).Suggestion, StringComparison.Ordinal);
     }
 
     /// <summary>What is no hole is refused with what to do about it.</summary>

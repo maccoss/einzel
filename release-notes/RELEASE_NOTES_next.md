@@ -197,7 +197,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - Scan says under the figure chosen what it is. The focusing coefficients are called "focusing |C1|", |C2| and |C3|, on graphs too: they are magnitudes, and never cross zero.
 - A number with no unit says what it is a number of, in the window and in `einzel outline`: an energy spread is "part of the energy: 0.01 is 1 %".
 - **Check mesh**, on the Results tab, says whether the answers depend on the mesh. It works every figure out again at half the cell size and writes beside each one how far it moved, and above them which moved by
-  more than their uncertainty. `einzel mesh model.json` does the same.
+  more than their uncertainty. `einzel mesh model.json` does the same. In a gas, a figure of one ion is given with no verdict, since other collisions move it too. A mesh whose finer one is too large is refused before anything is solved, with a cell
+  size that can be checked.
 - **A field can have a second generator beside its RF**, for resonance excitation, isolation and ejection in a trap: **Another frequency...** on an electrode's card, or `einzel electrode set model.json --name plate --drive excite --rf-mhz 0.1 --rf-volts 2`.
 - Results says why each figure it has no number for is missing, such as "none of the 30 ions reached the detector: 30 were still in flight at the time limit".
 - Ions still in flight when the time runs out are marked "still flying" in the picture's key, apart from those the calculation gave up on.
@@ -286,10 +287,26 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - What is wrong with a model is said before where it is, by the name of its setting where it has one, and advice in the window gives a value as it is typed and not as the file writes it.
 - The Gas check lists what makes a result invalid before what only qualifies it.
 - `einzel outline` shows every digit of a whole number. A random seed read `2.02401E+07`.
+- A part from a file that has been turned keeps its angle about its own middle, so the angle can be typed over, scanned or turned back without the part moving away (`rotateAbout` on a mesh, schema 0.37). A part with a hole cut in it is no longer turned without the hole.
+- A detector turned away from the ions and back again is where it was. It could end up on the ion source, and the flight was over at once.
+- Renaming an electrode the detector collects leaves the others that name covered still collected.
+- A hole that would touch no metal is refused, and one left to itself is put where the metal is.
+- An electrode that a phase of the sequence drives is no longer given a formula that quietly takes it away from the phase.
+- A study file of a parameter that every phase sets is refused. It gave the same answer at every point.
+- A study run by its path in a folder that is not a project stores its results where they were first stored, and a model kept outside `models/` is listed once it has been run.
+- A transmission of zero has an uncertainty, and the fraction of ions still held no longer runs above one or below nothing.
+- `einzel regime` exits 2 for a density in a gas too thin for one, and 1 for a model of several kinds of ion, which it does not answer about.
+- A length measured between ends written like `12e-1` is shown to the digits it has.
+- A model file that is deleted, or held by another program, while it is open is said to be so at the next change of a setting. The window closed.
+- **Scan it...** offers a range round the value a setting has now.
+- The boxes for a hole follow an electrode that is moved while they are open, and what is typed for one of an electrode's voltages stays when the other is set.
+- A STEP file with a coordinate no part could have is refused. It was read without end.
 - A number typed over a formula is taken when the model does not work with it yet, and what is then wrong is said. Two settings that have to change together could be changed in one order and not in the other.
 - What is wrong with a form for a new electrode is said on the form, and not on the card of the one selected.
 - An uncertainty too small for the digits shown is given as "give or take 3.2E-07". It read "72.4524 to 72.4524".
 - A box left empty in the Scan tab is said to be empty.
+- **Change...** beside a setting worked out from others goes to the setting while a search is typed.
+- A resolving power in Results says when it is of few ions, or of the ones that arrived and not of all that were launched, as a run does.
 - A study or a project test of a density no longer gives a transit time, a width or a mobility resolving power where less than a millionth of the ions are there to have one.
 - **An ion that flew out of a trap through a slot with no detector behind it is no longer counted as confined.** It is listed as "left the instrument". Runs, scans and tests of `confined` and `meanKineticEnergy` on such models give different numbers, and `einzel verify` marks earlier runs.
 - The picture stays on the instrument when ions fly out of it. It had zoomed out to hold flights meters long.
@@ -322,4 +339,5 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - `render section`, `render plot` and `probe` take the format from the name given to `--out`, and refuse one that ends in neither `.svg` nor `.pdf`.
 - `einzel ext register` no longer writes over an extension of which only one file is there.
 - A model whose phase gives a value to a parameter worked out by a formula does not validate. The value was never used.
+- In `--json`, the severity of a warning or an error is its name (`"Qualified"`, `"Error"`) from every command, where some wrote a number, and whether a warning may be silenced is `suppressible`, where some wrote `isSuppressible`.
 - An energy spread (`energyFractionSpread`) of 1 or more does not validate. It is a fraction of the energy, and 5 for "5 eV" or "5 percent" had been flown as five times the energy.

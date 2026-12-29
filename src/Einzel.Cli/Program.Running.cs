@@ -63,7 +63,8 @@ public static partial class Program
             var original = edited;
             var applied = new List<(string Name, string Value)>(assignments.Count);
 
-            foreach (var assignment in assignments)
+            // A gas brings what else is a gas's with it, and so goes before anything given beside it.
+            foreach (var assignment in assignments.OrderBy(a => GasIn(a) is null))
             {
                 var split = assignment?.IndexOf('=', StringComparison.Ordinal) ?? -1;
 
@@ -98,6 +99,9 @@ public static partial class Program
                 applied.Add((name, value));
             }
 
+            var aside = assignments.Select(GasIn).LastOrDefault(g => g is not null) is { } gas
+                ? ModelSettings.WithTheGas(edited, gas, [.. applied.Select(a => a.Name)]) : [];
+
             // CLI-4: --dry-run says what would be written and writes nothing. This wrote,
             // and two agents in the acceptance run hit it - one of them lost a model
             // mid-task to the flag they had reached for in order to be careful. A
@@ -111,6 +115,7 @@ public static partial class Program
                         $"would set {name} to {Shown(value)}");
                 }
 
+                Aside(aside);
                 Console.Error.WriteLine($"would write {model} - nothing was written");
                 wouldWrite = edited;
             }
@@ -145,9 +150,21 @@ public static partial class Program
                         $"set {name} to {Shown(value)}");
                 }
 
+                Aside(aside);
                 Console.Error.WriteLine($"wrote {model}");
             }
         }
+
+        static void Aside(IReadOnlyList<string> notes)
+        {
+            foreach (var note in notes)
+            {
+                Console.Error.WriteLine($"note: {note}");
+            }
+        }
+
+        static NamedGas? GasIn(string? assignment) =>
+            assignment?.IndexOf('=', StringComparison.Ordinal) is > 0 and var at && ModelSettings.IsGasMass(assignment[..at]) ? NamedGas.Called(assignment[(at + 1)..]) : null;
 
         var outline = OutlineCommand.Execute(model, wouldWrite);
 

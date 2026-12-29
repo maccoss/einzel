@@ -270,6 +270,28 @@ public sealed class SequenceEditorTests(ITestOutputHelper output) : IDisposable
         Assert.Equal((0, 1), (outcome.Phases[0].ChangedCount, outcome.Phases[1].ChangedCount));
     }
 
+    /// <summary>A phase that turns off the first of two supplies says that one is at nothing, and does not speak of the second.</summary>
+    /// <remarks>It said the second was at 6 V and then at 0, and of the first nothing: the two lists were compared by place.</remarks>
+    [Fact]
+    public void TurningOffTheFirstSupplyIsNotNewsOfTheSecond()
+    {
+        var outcome = Changed("empty-flat-box", m =>
+        {
+            m["parameters"]!["main"] = Json("""{ "value": 600, "unit": "V" }""");
+
+            var solve = m["fields"]![0]!["solve"]!;
+            solve["drives"] = Json("""[{ "name": "rf", "frequency": { "value": 1, "unit": "MHz" } }, { "name": "excite", "frequency": { "value": 155, "unit": "kHz" } }]""");
+            solve["electrodes"]![0]!["taps"] = Json("""[{ "drive": "rf", "amplitude": { "expression": "main" } }, { "drive": "excite", "amplitude": { "value": 6, "unit": "V" } }]""");
+            m["sequence"] = Json("""
+                [{ "name": "hold", "duration": { "value": 200, "unit": "us" } },
+                 { "name": "off", "duration": { "value": 10, "unit": "us" }, "set": { "main": { "value": 0, "unit": "V" } } },
+                 { "name": "on", "duration": { "value": 10, "unit": "us" }, "set": { "main": { "value": 300, "unit": "V" } } }]
+                """);
+        });
+
+        Assert.Equal(["rf 0 V drive", "rf 300 V drive"], outcome.Phases.Skip(1).Select(p => Assert.Single(p.Electrodes).News));
+    }
+
     /// <summary>A phase starts from where the one before it ended, which is not where that one began if it ramped.</summary>
     /// <param name="holds">What the second phase holds, the first having gone to 60 V.</param>
     /// <param name="news">What is new of it.</param>
@@ -305,5 +327,23 @@ public sealed class SequenceEditorTests(ITestOutputHelper output) : IDisposable
 
         Assert.All(outcome.Phases[0].Fields, f => Assert.Empty(f.News));
         Assert.Contains(outcome.Phases.Skip(1).SelectMany(p => p.Fields), f => f.News.EndsWith(" V/mm", StringComparison.Ordinal));
+    }
+
+    /// <summary>And so is its size, where that is what a phase sets.</summary>
+    [Fact]
+    public void AFieldThatChangesItsSizeIsSaidTo()
+    {
+        var path = Example("rf-quadrupole-confined");
+        var model = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+
+        (model["parameters"] ??= new System.Text.Json.Nodes.JsonObject())["bore"] = Json("""{ "value": 4, "unit": "mm" }""");
+        model["fields"]![0]!["inscribedRadius"] = Json("""{ "expression": "bore" }""");
+        model["sequence"] = Json("""
+            [{ "name": "wide", "duration": { "value": 10, "unit": "us" }, "set": { "bore": { "value": 5, "unit": "mm" } } },
+             { "name": "narrow", "duration": { "value": 10, "unit": "us" }, "set": { "bore": { "value": 3, "unit": "mm" } } }]
+            """);
+        File.WriteAllText(path, model.ToJsonString());
+
+        Assert.Equal("3 mm inscribed radius", SequenceCommand.Execute(path).Phases[1].Fields.Single().News);
     }
 }
