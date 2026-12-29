@@ -467,7 +467,7 @@ public static class ParameterScan
         {
             nominal = evaluate(baseline);
         }
-        catch (EinzelException)
+        catch (Exception none) when (none is EinzelException or NoFigureException)
         {
             nominal = null;
         }

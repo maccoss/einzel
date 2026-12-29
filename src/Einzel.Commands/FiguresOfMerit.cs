@@ -639,7 +639,7 @@ public static partial class FiguresOfMerit
             "turnAroundTime" => model => TurnAround(model, report),
             "emittance" => model => PacketEmittance(model, report)?.Wider.GeometricM,
             "normalizedEmittance" => model => PacketEmittance(model, report)?.Wider.NormalizedM,
-            "spotSize" => model => model.Cloud.IsCloud ? Spot(FlyCloud(model, report).AtPlane) : null,
+            "spotSize" => model => model.Cloud.IsCloud ? Spot(SharedCloud(model, report).AtPlane) : null,
             "confined" => model => Confined(model, energySpread, ions, report),
             "meanKineticEnergy" => model => MeanKineticEnergy(model, report),
             "transitTime" => model => Transit(model, report),
@@ -1332,17 +1332,7 @@ public static partial class FiguresOfMerit
             // Named by surface where a surface is known, and by mechanism where it
             // is not - an ion that ran out of flight time was lost as surely as one
             // that hit metal, and ACC-5 asks for both.
-            var channel = result.Outcome switch
-            {
-                // Reached the plane and missed a detector that declares its radius: past
-                // the detector, so it is neither an arrival nor still in flight.
-                TrajectoryOutcome.StopConditionMet => tally.MissedChannelAt(result.FinalState.Position),
-                TrajectoryOutcome.StruckElectrode => result.StruckSurface ?? "an electrode",
-                TrajectoryOutcome.MaximumFlightTimeReached => StillInFlight,
-                TrajectoryOutcome.MaximumStepsExceeded => "step limit reached",
-                TrajectoryOutcome.StepSizeUnderflow => "step size underflow",
-                _ => "unknown",
-            };
+            var channel = Channel(result.Outcome, result.StruckSurface, result.FinalState.Position, tally);
 
             losses[channel] = losses.GetValueOrDefault(channel) + 1;
 
@@ -1716,15 +1706,7 @@ public static partial class FiguresOfMerit
 
             // The same channels the independent path names, so a loss itemization
             // reads the same whether or not the ions pushed on each other.
-            var channel = member.Outcome switch
-            {
-                TrajectoryOutcome.StopConditionMet => tally.MissedChannelAt(member.FinalState.Position),
-                TrajectoryOutcome.StruckElectrode => member.StruckSurface ?? "an electrode",
-                TrajectoryOutcome.MaximumFlightTimeReached => StillInFlight,
-                TrajectoryOutcome.MaximumStepsExceeded => "step limit reached",
-                TrajectoryOutcome.StepSizeUnderflow => "step size underflow",
-                _ => "unknown",
-            };
+            var channel = Channel(member.Outcome, member.StruckSurface, member.FinalState.Position, tally);
 
             losses[channel] = losses.GetValueOrDefault(channel) + 1;
 
@@ -1862,7 +1844,7 @@ public static partial class FiguresOfMerit
             return null;
         }
 
-        var flight = FlyCloud(model, report);
+        var flight = SharedCloud(model, report);
 
         return flight.AtPlane.Count >= 3 ? Emittance.FromPacket(flight.AtPlane) : null;
     }
@@ -2880,7 +2862,7 @@ public static partial class FiguresOfMerit
     {
         var species = IonSpecies.FromModel(model);
 
-        return MeanEnergy(species)(FlyCloud(model, report).Remaining);
+        return MeanEnergy(species)(SharedCloud(model, report).Remaining);
     }
 
     /// <summary>The mean kinetic energy of some ions, in joules.</summary>

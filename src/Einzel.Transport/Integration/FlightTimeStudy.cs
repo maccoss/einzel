@@ -166,7 +166,7 @@ public static class FlightTimeStudy
 
         foreach (var run in runs)
         {
-            if (EndedElsewhere(run.Outcome) is { } elsewhere)
+            if (EndedElsewhere(run.Outcome, run.StruckSurface) is { } elsewhere)
             {
                 warnings.Add(elsewhere);
 
@@ -240,6 +240,7 @@ public static class FlightTimeStudy
 
     /// <summary>What a flight time says where the ion did not reach the stopping surface.</summary>
     /// <param name="outcome">How the integration ended.</param>
+    /// <param name="struck">The electrode it ended on, where that is known.</param>
     /// <returns>The warning, or null where the ion arrived.</returns>
     /// <remarks>
     /// The severity says which of two different things happened, because they
@@ -250,7 +251,7 @@ public static class FlightTimeStudy
     /// that underflowed its step floor or exhausted its step budget did not
     /// finish, and its numbers stop part way for a numerical reason.
     /// </remarks>
-    public static ValidityWarning? EndedElsewhere(TrajectoryOutcome outcome)
+    public static ValidityWarning? EndedElsewhere(TrajectoryOutcome outcome, string? struck = null)
     {
         if (outcome == TrajectoryOutcome.StopConditionMet)
         {
@@ -262,7 +263,7 @@ public static class FlightTimeStudy
         return new ValidityWarning(
             "TRAJECTORY_INCOMPLETE",
             completed
-                ? $"an integration ended as {outcome} rather than reaching the "
+                ? $"an integration ended as {outcome}{(struck is null ? string.Empty : $" on '{struck}'")} rather than reaching the "
                   + "stopping surface. The run is complete and this is its result: "
                   + "see the transmission, the itemized losses and, for a trap, the "
                   + "confined fraction"

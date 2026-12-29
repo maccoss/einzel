@@ -492,7 +492,19 @@ public static partial class StudyCommand
         {
             provenance = null;
             build = evaluation =>
-                FiguresOfMerit.Evaluator(name, energySpread, ions, evaluation.Add);
+            {
+                var figure = FiguresOfMerit.Evaluator(name, energySpread, ions, evaluation.Add);
+
+                return model =>
+                {
+                    // Held for as long as this evaluation, so that saying why there is no figure costs no second solve and no second cloud.
+                    using var once = FieldAssembly.ShareWithin();
+                    using var flown = FiguresOfMerit.ShareFlightsWithin();
+
+                    return figure(model) ?? throw new NoFigureException(
+                        FiguresOfMerit.WhyNone(name, model, energySpread, ions) ?? NoFigureException.Unexplained);
+                };
+            };
         }
         else
         {
