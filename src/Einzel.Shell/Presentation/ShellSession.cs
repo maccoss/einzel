@@ -1298,6 +1298,13 @@ public sealed class ShellSession
         return action;
     }
 
+    /// <summary>What a flag is given, with what stands between the two on a command line.</summary>
+    /// <remarks>
+    /// A space, or an equals sign where the value starts with two dashes: after a space that is taken for a flag of its own.
+    /// The flag itself stays spelled out in the line, where a test reads it.
+    /// </remarks>
+    internal static string Given(string value) => (value.StartsWith("--", StringComparison.Ordinal) ? "=" : " ") + Quoted(value);
+
     /// <summary>A path as a command line would carry it.</summary>
     /// <remarks>
     /// Quoted only where it needs to be, because the point of writing the command down is

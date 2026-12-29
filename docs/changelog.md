@@ -516,3 +516,11 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   **A count of none was exact.** `transmission` with nobody through was 0 with an interval of 0 to 0, and `confined` ran past 0 and 1. Both are `ArrivalTimePeak.Fraction`: of 200 ions, none is 0 to 0.005.
 
   `einzel regime` exited 0 for a density in too thin a gas, and 2, the code of a gas that fails, for a model of several ions it does not answer about.
+
+  **In the window itself.** A model whose file is deleted or held by another program threw out of the settings list at the next edit, which ends the window; it is said now, and what was read last stays on show. **Scan it...** kept a range round the value a setting had
+  before it was changed. The form for a hole kept the middle the electrode had before it was moved. Setting one of a rod's two voltages cleared what was typed for the other, and choosing another unit for a part cleared its name.
+
+  A name that starts with two dashes was journaled as `--name --first`, which the command line reads as two flags; it is `--name=--first`. The first way of writing that moved the flags out of the lines and into a helper, and `EveryCommandTheShellJournalsIsOneTheCliReads` failed at once: it reads
+  the lines out of the source. The flags are in the lines and the helper gives what stands between a flag and its value.
+
+  **A STEP file with a digit too many was read without end**: a point at 1e98 made a part whose faces were cut finer until they were small. A point farther than 1e7 of the file's units is refused.

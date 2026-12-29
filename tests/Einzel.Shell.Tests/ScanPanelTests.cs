@@ -877,4 +877,27 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(scan.Parameters.Select(p => p.Name).Order(), tree.Parameters.Where(r => r.Scannable).Select(r => r.Name).Order());
         Assert.All(tree.Parameters.Where(r => r.Scannable), r => Assert.True(scan.Vary(r.Name), r.Name));
     }
+
+    /// <summary>The range offered for a setting goes round the value it has now, and one that was typed is left.</summary>
+    [Fact]
+    public void TheRangeOfferedFollowsTheValue()
+    {
+        var session = Open("--from-template", "einzel-lens");
+        var tree = new ModelTreeViewModel(session);
+        var scan = Focus(session);
+
+        Assert.True(scan.Vary("boreRadius"));
+        Assert.True(tree.Set("boreRadius", 10));
+        scan.Refresh();
+        Assert.True(scan.Vary("boreRadius"));
+
+        var (from, to) = (double.Parse(scan.From, CultureInfo.CurrentCulture), double.Parse(scan.To, CultureInfo.CurrentCulture));
+        Assert.Equal((5.0, 15.0), (from, to));
+
+        scan.To = "11";
+        Assert.True(tree.Set("boreRadius", 6));
+        scan.Refresh();
+        Assert.True(scan.Vary("boreRadius"));
+        Assert.Equal((5.0, "11"), (double.Parse(scan.From, CultureInfo.CurrentCulture), scan.To));
+    }
 }

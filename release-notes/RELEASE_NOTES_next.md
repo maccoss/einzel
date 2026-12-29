@@ -282,6 +282,10 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - A transmission of zero has an uncertainty, and the fraction of ions still held no longer runs above one or below nothing.
 - `einzel regime` exits 2 for a density in a gas too thin for one, and 1 for a model of several kinds of ion, which it does not answer about.
 - A length measured between ends written like `12e-1` is shown to the digits it has.
+- A model file that is deleted, or held by another program, while it is open is said to be so at the next change of a setting. The window closed.
+- **Scan it...** offers a range round the value a setting has now.
+- The boxes for a hole follow an electrode that is moved while they are open, and what is typed for one of an electrode's voltages stays when the other is set.
+- A STEP file with a coordinate no part could have is refused. It was read without end.
 
 ## Performance
 

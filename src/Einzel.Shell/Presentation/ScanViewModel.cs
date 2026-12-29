@@ -281,8 +281,16 @@ public sealed class ScanViewModel
         }
 
         Parameter = parameter;
-        From = Text(parameter.From);
-        To = Text(parameter.To);
+        Suggest(parameter);
+    }
+
+    // The range last put in the boxes and not typed there.
+    private (string From, string To)? _suggested;
+
+    private void Suggest(ScanParameter parameter)
+    {
+        (From, To) = (Text(parameter.From), Text(parameter.To));
+        _suggested = (From, To);
 
         Offered?.Invoke(this, EventArgs.Empty);
     }
@@ -302,6 +310,12 @@ public sealed class ScanViewModel
         if (Kind == StudyKind.Tolerances)
         {
             Kind = StudyKind.Scan;
+        }
+
+        // Chosen already, it has the range round the value it had then. One that somebody typed is theirs.
+        if (chosen == Parameter && _suggested == (From, To))
+        {
+            Suggest(chosen);
         }
 
         Choose(chosen);
