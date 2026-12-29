@@ -218,6 +218,94 @@ public sealed class ElectrodeTurnTests : IDisposable
         Assert.True(ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.3 }).Outcome.Applied);
     }
 
+    // A right triangle 12 by 6 mm and 6 thick, whose own box's middle is (106, 3, 3): it has no symmetry to hide a drift.
+    private static string Wedge()
+    {
+        double[][] p = [[100, 0, 0], [112, 0, 0], [100, 6, 0], [100, 0, 6], [112, 0, 6], [100, 6, 6]];
+        int[][] faces = [[0, 2, 1], [3, 4, 5], [0, 1, 4], [0, 4, 3], [1, 2, 5], [1, 5, 4], [2, 0, 3], [2, 3, 5]];
+
+        return "solid wedge\n" + string.Concat(faces.Select(f => " facet normal 0 0 0\n  outer loop\n"
+            + string.Concat(f.Select(c => string.Create(CultureInfo.InvariantCulture, $"   vertex {p[c][0]:R} {p[c][1]:R} {p[c][2]:R}\n"))) + "  endloop\n endfacet\n")) + "endsolid wedge\n";
+    }
+
+    private string WithWedge()
+    {
+        var path = With(part: true, block => (block["file"], block["offsetX"]) = ("wedge.stl", new JsonObject { ["value"] = -54, ["unit"] = "mm" }));
+        File.WriteAllText(Path.Combine(_root, "wedge.stl"), Wedge());
+        return path;
+    }
+
+    private static double[] BoxOf(string path)
+    {
+        var box = Metal(path).Bounds;
+
+        return [.. new[] { box.MinX, box.MaxX, box.MinY, box.MaxY, box.MinZ, box.MaxZ }.Select(v => Math.Round(1e3 * v, 6))];
+    }
+
+    /// <summary>
+    /// A part turned and turned back is where it was, however lopsided, and typing over its angle turns it where it stands. It was turned about the
+    /// middle of the box it filled at the time, which moves in it as it turns, and by a move worked out once for one angle.
+    /// </summary>
+    [Fact]
+    public void APartsAngleIsAboutOnePointOfIt()
+    {
+        var path = WithWedge();
+        var before = BoxOf(path);
+
+        Turn(path, "z", 45.0);
+        var there = BoxOf(path);
+        Assert.NotEqual(before, there);
+        Turn(path, "z", -45.0);
+        Assert.Equal(before, BoxOf(path));
+
+        File.WriteAllText(path, OutlineCommand.WithParameter(path, "blockTurnedAboutZ", 45.0));
+        Assert.Equal(there, BoxOf(path));
+
+        // Half way round about its middle, the box is the same one.
+        File.WriteAllText(path, OutlineCommand.WithParameter(path, "blockTurnedAboutZ", 180.0));
+        Assert.Equal(before, BoxOf(path));
+    }
+
+    /// <summary>One written as turned about its file's origin stays where that put it, and the next turn is about its middle.</summary>
+    [Fact]
+    public void OneTurnedAboutItsFilesOriginStaysWhereThatPutIt()
+    {
+        var path = WithWedge();
+        var model = JsonNode.Parse(File.ReadAllText(path))!;
+        var block = model["fields"]![0]!["solve3d"]!["electrodes"]![0]!;
+
+        block["rotate"] = JsonNode.Parse("""[{ "about": "z", "halfTurns": { "value": 0.5, "unit": "1" } }]""");
+        (block["offsetX"], block["offsetY"]) = (JsonNode.Parse("""{ "value": 55, "unit": "mm" }"""), JsonNode.Parse("""{ "value": -100, "unit": "mm" }"""));
+        File.WriteAllText(path, model.ToJsonString());
+
+        var before = BoxOf(path);
+        Assert.Equal([49.0, 55.0, 0.0, 12.0], before[..4]);
+
+        Turn(path, "x", 180.0);
+        Assert.Equal(before, BoxOf(path));
+        Assert.Equal("middle", (string?)JsonNode.Parse(File.ReadAllText(path))!["fields"]![0]!["solve3d"]!["electrodes"]![0]!["rotateAbout"]);
+    }
+
+    /// <summary>A part with a hole cut in it is not turned without the hole, and what it is turned about is one of two words.</summary>
+    [Fact]
+    public void APartWithAHoleIsNotTurned()
+    {
+        var path = With(part: true);
+        var (text, cut) = ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.3 });
+        Assert.True(cut.Applied);
+        File.WriteAllText(path, text);
+
+        Assert.Contains("would not turn with it", Assert.Throws<EinzelException>(() => ElectrodeCommand.Turn(path, "block", "z", 90.0)).Error.Constraint, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, ElectrodeCommand.List(path).Electrodes.Single().Turns);
+
+        foreach (var part in new[] { true, false })
+        {
+            path = With(part, block => block["rotateAbout"] = part ? "center" : "middle");
+            Assert.Contains(
+                ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(path)), null, _root).Errors, e => e.Path.EndsWith("/rotateAbout", StringComparison.Ordinal));
+        }
+    }
+
     /// <summary>What the format cannot turn is refused with what to do about it, and so is a turn that is none.</summary>
     [Fact]
     public void WhatCannotBeTurnedSaysSo()

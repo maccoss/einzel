@@ -433,6 +433,51 @@ public sealed class ElectrodeVoltsTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("a phase of the sequence sets platePotential", refused.Error.Constraint, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Nor is an electrode taken from under a phase that drives it through a longer formula: the phase went on setting what no longer
+    /// reached it. One of several that a phase drives together may be, and is told.
+    /// </summary>
+    [Fact]
+    public void AnElectrodeAPhaseDrivesIsNotTakenFromItUnsaid()
+    {
+        var path = Model("empty-flat-box");
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        root["sequence"] = System.Text.Json.Nodes.JsonNode.Parse(
+            """[ { "name": "hold", "duration": { "value": 5, "unit": "us" }, "set": { "platePotential": { "value": 5, "unit": "V" } } } ]""");
+        root["parameters"]!["other"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "value": 7, "unit": "V" }""");
+        root["fields"]![0]!["solve"]!["electrodes"]![0]!["potential"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "expression": "(platePotential) + plateOffset" }""");
+        root["parameters"]!["plateOffset"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "value": 1, "unit": "V" }""");
+        File.WriteAllText(path, root.ToJsonString());
+
+        var refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.SetVolts(path, "plate", ElectrodeVolts.From("other")));
+        Assert.Contains("a phase of the sequence sets platePotential", refused.Error.Constraint, StringComparison.Ordinal);
+
+        // It still follows the phase.
+        Assert.True(ElectrodeCommand.SetVolts(path, "plate", ElectrodeVolts.From("other + platePotential")).Outcome.Applied);
+
+        var twin = root["fields"]![0]!["solve"]!["electrodes"]![0]!.DeepClone();
+        (twin["name"], twin["minX"], twin["maxX"]) = ("twin", System.Text.Json.Nodes.JsonNode.Parse("""{ "value": 10, "unit": "mm" }"""), System.Text.Json.Nodes.JsonNode.Parse("""{ "value": 11, "unit": "mm" }"""));
+        root["fields"]![0]!["solve"]!["electrodes"]!.AsArray().Add(twin);
+        File.WriteAllText(path, root.ToJsonString());
+
+        var outcome = ElectrodeCommand.SetVolts(path, "plate", ElectrodeVolts.From("other")).Outcome;
+        Assert.True(outcome.Applied);
+        Assert.Contains("a phase of the sequence sets platePotential, which 'plate' no longer follows", outcome.Notes);
+    }
+
+    /// <summary>A setting left with nothing to do is named.</summary>
+    [Fact]
+    public void ASettingLeftWithNothingToDoIsNamed()
+    {
+        var path = Model("empty-flat-box");
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        root["parameters"]!["other"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "value": 7, "unit": "V" }""");
+        root["fields"]![0]!["solve"]!["electrodes"]![0]!["potential"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "expression": "2 * platePotential" }""");
+        File.WriteAllText(path, root.ToJsonString());
+
+        Assert.Equal(["nothing uses the setting platePotential any longer"], ElectrodeCommand.SetVolts(path, "plate", ElectrodeVolts.From("other")).Outcome.Notes);
+    }
+
     /// <summary>A formula that cannot be worked out, or that is over a length, changes nothing and says why.</summary>
     [Theory]
     [InlineData("= noSuch * 2", "noSuch")]

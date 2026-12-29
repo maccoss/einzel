@@ -957,12 +957,32 @@ public static partial class ElectrodeCommand
                 collected || stem is null, FlagPath.Of("as"),
                 $"the detector collects every electrode called '{stem}', so '{to}' would become a part of it", "give another name");
 
-            for (var i = 0; i < collectors.Count; i++)
+            // A name there may be other electrodes' as well, and they go on being collected as they were.
+            var alongside = Solves().SelectMany(s => (s.Solve["electrodes"] as JsonArray ?? []).Select((e, i) => (Electrode: e as JsonObject, i)))
+                .Where(e => e.Electrode is not null && e.Electrode != target.Electrode)
+                .Select(e => (Name: NameOf(e.Electrode!, e.i), Several: e.Electrode!["repeat"] is not null)).ToList();
+
+            bool Others(string collector) => alongside.Exists(e => ViewportElectrodes.Covers(collector, e.Name)
+                || (e.Several && collector.StartsWith(e.Name + "-", StringComparison.Ordinal)));
+
+            Require(
+                !collected || !alongside.Exists(e =>
+                    ViewportElectrodes.Covers(to, e.Name) && !collectors.Any(c => ViewportElectrodes.Covers((string)c!, e.Name))), FlagPath.Of("as"),
+                $"the detector collects '{target.Name}', and would collect every electrode whose name starts with '{to}-' with it", "give another name");
+
+            foreach (var one in collectors.Select(c => (string?)c).OfType<string>().Where(c => c == target.Name
+                || (target.Electrode["repeat"] is not null && c.StartsWith(target.Name + "-", StringComparison.Ordinal))).ToList())
             {
-                if ((string?)collectors[i] is { } one && (one == target.Name
-                    || (target.Electrode["repeat"] is not null && one.StartsWith(target.Name + "-", StringComparison.Ordinal))))
+                var at = collectors.Select(c => (string?)c).ToList().IndexOf(one);
+
+                if (Others(one))
                 {
-                    collectors[i] = to + one[target.Name.Length..];
+                    collectors.Insert(at + 1, to + one[target.Name.Length..]);
+                    _changed.Add($"the detector collects {to + one[target.Name.Length..]}, and {one} as before");
+                }
+                else
+                {
+                    collectors[at] = to + one[target.Name.Length..];
                 }
             }
 

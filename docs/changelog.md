@@ -498,3 +498,21 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   **With it, a scan of m/z gives the filter's passband**: every ion from m/z 276 to 292 and none outside, in steps of 2, where the edges of Mathieu's first region at these voltages are 274 and 292.
 
   **m/z was nineteen presses of an arrow down the scan's list**, and typing it did nothing. The toolkit's lists do look for what is typed, in the text of their entries, and these entries are records. `TypeAhead` looks in what is shown.
+
+- **A review of the window from start to finish found seventeen faults outside the window itself**, each reproduced before it was fixed.
+
+  **An edit that lost something.** Turning a part from a file wrote a move worked out for one angle, so typing over the angle or scanning it swung the part about its file's origin, and turning there and back left it elsewhere. Schema 0.37 adds `rotateAbout`: `middle`
+  holds the middle of the file's own box still at any angle, and `einzel electrode turn` writes it. A part with a hole was turned without the hole. A detector turned a quarter and back ended on the ion source, and the run was over as it began: the quarter leaves the
+  source in the detector's plane, and rounding had it on the right side. Renaming an electrode the detector collects took away the others the same name covered. An electrode driven by a phase through any formula longer than one name could be given another formula, and the
+  phase went on setting what no longer reached it.
+
+  **A hole beside the metal.** Only the box round an electrode was asked, and a swept rod or a wedge does not fill its box. The electrode's own distance is asked now, along the hole.
+
+  **A study that varied nothing.** A parameter every phase sets was refused where a study is described and not where it is a file, and not at all where the timeline is a solve's own `stages`. `StudyBinding.Of` is where all four studies, their dry runs and the estimate come through, and it is asked there.
+
+  **Results in the wrong folder.** A study in a plain folder run by its own path wrote to `studies/results`, so what `einzel project` called out of date stayed so however often it was run. `ProjectLayout.Of` steps out of `studies`, `tests` and `figures`, unless the file is itself a model. `einzel ext` in a plain folder used the folder above it.
+  A model outside `models/` that has been run is listed with its results.
+
+  **A count of none was exact.** `transmission` with nobody through was 0 with an interval of 0 to 0, and `confined` ran past 0 and 1. Both are `ArrivalTimePeak.Fraction`: of 200 ions, none is 0 to 0.005.
+
+  `einzel regime` exited 0 for a density in too thin a gas, and 2, the code of a gas that fails, for a model of several ions it does not answer about.

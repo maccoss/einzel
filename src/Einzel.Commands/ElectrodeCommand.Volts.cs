@@ -178,6 +178,9 @@ public static partial class ElectrodeCommand
             var drives = DrivesOf(target.Solve);
 
             Require(
+                (string?)target.Electrode["shape"] != "edgeProfile", FlagPath.Of("name"),
+                $"'{target.Name}' is a printed board, which holds a different potential at each place along it, and none of them from a generator", "give the RF to an electrode that holds one");
+            Require(
                 drives.Length > 0, FlagPath.Of("rf-volts"), $"the field '{target.Name}' is in has no generator",
                 "give the frequency of one to make with --rf-mhz");
             Require(
@@ -260,6 +263,18 @@ public static partial class ElectrodeCommand
             var formula = typed.Trim().TrimStart('=').Trim();
             var was = Formula(holder[key]);
 
+            // A phase that drives it through a setting the new formula does not come from would go on setting that and change nothing here.
+            foreach (var lost in PhasedIn(was ?? "0").Except(PhasedIn(formula)))
+            {
+                var others = Solves().SelectMany(s => s.Solve["electrodes"] as JsonArray ?? []).OfType<JsonObject>()
+                    .Where(e => e != target.Electrode).Any(e => Expressions(e).Any(x => PhasedIn(x).Contains(lost)));
+
+                Require(
+                    others, FlagPath.Of(flag), $"a phase of the sequence sets {lost}, which gives '{target.Name}' its {about}",
+                    $"take {lost} out of the phases first, or have them set what the formula is over");
+                _notes.Add($"a phase of the sequence sets {lost}, which '{target.Name}' no longer follows");
+            }
+
             _changed.Add($"the {about} of {target.Name} is worked out as {formula}");
 
             // A setting that is this electrode's alone is what its author, or this command, made for the purpose.
@@ -279,6 +294,11 @@ public static partial class ElectrodeCommand
 
             // How far it was trimmed from the others is no use once it is worked out afresh.
             Sweep(ExpressionEvaluator.References(was ?? "0").Where(s => s.StartsWith(Stem(target.Name), StringComparison.Ordinal) && s.Contains("Offset", StringComparison.Ordinal)).ToList());
+
+            foreach (var left in ExpressionEvaluator.References(was ?? "0").Distinct(StringComparer.Ordinal).Where(s => Parameters.ContainsKey(s) && Uses(s) == 0 && !SetByAPhase(s)))
+            {
+                _notes.Add($"nothing uses the setting {left} any longer");
+            }
         }
 
         private void SetTo(
@@ -414,8 +434,12 @@ public static partial class ElectrodeCommand
         }
 
         // A setting a phase sets that a formula comes from, directly or through others; null where there is none.
-        private string? Phased(string expression)
+        private string? Phased(string expression) => PhasedIn(expression).FirstOrDefault();
+
+        // All of them.
+        private List<string> PhasedIn(string expression)
         {
+            var found = new List<string>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var left = new Queue<string>(ExpressionEvaluator.References(expression));
 
@@ -428,7 +452,7 @@ public static partial class ElectrodeCommand
 
                 if (SetByAPhase(name))
                 {
-                    return name;
+                    found.Add(name);
                 }
 
                 foreach (var under in Formula(declared) is { } own ? ExpressionEvaluator.References(own) : [])
@@ -437,7 +461,7 @@ public static partial class ElectrodeCommand
                 }
             }
 
-            return null;
+            return found;
         }
     }
 }

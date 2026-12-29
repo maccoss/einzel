@@ -45,6 +45,9 @@ public sealed record SettingOutline(
     /// <summary>Whether a study can vary it: a value with a unit, or a place along one axis, that no formula gives.</summary>
     /// <remarks>How many ions fly, how many charges one carries and a choice of words are not steps along a range.</remarks>
     public bool Variable { get; init; }
+
+    /// <summary>The most it may be, in its unit; null where nothing says.</summary>
+    public double? Maximum { get; init; }
 }
 
 /// <summary>The values a model gives outside its parameter surface, listed and set by name.</summary>
@@ -117,6 +120,8 @@ public static partial class ModelSettings
         string Path, string Group, string Label, Kind Kind, string Unit, double? Default, string Description)
     {
         public double? Minimum { get; init; }
+
+        public double? Maximum { get; init; }
 
         public IReadOnlyList<string>? Choices { get; init; }
 
@@ -900,6 +905,7 @@ public static partial class ModelSettings
         {
             // One left out can be varied from what a run takes for it, where the block it belongs in is there. A block
             // made to hold it would change the model: a cloud, where there was one ion.
+            Maximum = d.Maximum,
             Variable = d.Kind is Kind.Quantity or Kind.Component && formula is null && (value ?? d.Default) is not null
                 && (node is not null || Find(root, Block(d)) is not null),
         };
@@ -1063,6 +1069,11 @@ public static partial class ModelSettings
         if (definition?.Minimum is { } least)
         {
             declared["minimum"] = least;
+        }
+
+        if (definition?.Maximum is { } most)
+        {
+            declared["maximum"] = most;
         }
 
         parameters[name] = declared;

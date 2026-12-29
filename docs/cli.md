@@ -203,7 +203,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel verify [dir]` | Are the stored results still the answer? (GRD-10) |
 | `einzel report [dir]` | An account of what has been run, as one self-contained page (Amendment 43) |
 | `einzel compare <model.json> [--ions N]` | Run both transport modes on the same model and report where they disagree (REG-3) |
-| `einzel regime <model.json> [--samples N]` | Fly the ion and say between where and where along its path the way it is calculated does not hold in the gas (REG-2). Exits 2 where it does not. The window's Gas check |
+| `einzel regime <model.json> [--samples N]` | Fly the ion and say between where and where along its path the way it is calculated does not hold in the gas (REG-2). Exits 2 where it does not, and for a density where the gas is too thin for one. A model of several kinds of ion is refused, and exits 1. The window's Gas check |
 | `einzel export <model.json>` | Write the solved field as VTK ImageData for ParaView; `--composite` writes the summed field and E at one instant on a grid |
 | `einzel render section <model.json \| spec.json>` | Draw a plane through the instrument as line work |
 | `einzel render film <model.json>` | The same picture with its ions moving along their paths, as a GIF that slides and web pages play. The instant and the rate are written on every frame |
@@ -244,7 +244,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `--cut-lines positive\|negative` | With `--cut`: which face of the plane the equipotentials are drawn on - the face the normal points out of, or the other. Without it, the face toward the viewer. The window keeps the face it first opened toward however the camera turns afterwards, so its **Save picture...** names it |
 | `--hide <electrode>` | `render still` only, repeatable: leave an electrode out of the picture, by name or by the stem a repeated one's copies share (`--hide ring`). An electrode's own name hides that electrode alone: in a model with `lens` and `lens-ground`, `--hide lens` leaves `lens-ground` drawn, as the window's **Hide** does. The field, the flights and the other electrodes' colors are unchanged |
 | `--measure-mm x,y,z:x,y,z[:digits]` | `render still` and `render film`: draw a line between two places with its length, as the window's **Measure** does. The length has as many digits as the places are written with, or as many as given |
-| `--select-ion <n>` | `render still` and `render film`: draw the path of one ion over the others. Its number is its place in the run, from 1; `--ion <name>` says which kind, where there are several |
+| `--select-ion <n>` | `render still` and `render film`: draw the path of one ion over the others. Its number is its place in the run, from 1, where the files of a run (`crossings.csv`) count from 0; `--ion <name>` says which kind, where there are several |
 | `--select-at-us <t>` | `render still` with `--select-ion`: where on its path the ring round it is, in microseconds |
 | `--no-scale` | `render still` only: leave out the ruler, which is drawn by default in the corner the instrument covers least (and left out anyway when the picture is too small to hold it) |
 | `--progress [<seconds>]` | `run` and both render verbs: how often to say where the transport has got to, on stderr. Thirty seconds by default and when given bare, `0` for silence |
@@ -316,7 +316,7 @@ einzel detector move lens.json --by-mm -10,0
 - One moved where it cannot be, a source into an electrode for one, is refused with the reason, and the file is as it was.
 
 **`turn --facing x,y,z` points one another way**: the ions from a source, a detector's face, or the way through a plane that counts as forward. Only the direction of the
-three numbers matters, not their length. A detector turned to face away from the ions is swung round to the side they come to, as far ahead of the source as it was.
+three numbers matters, not their length. A detector turned to face away from the ions is swung round to the side they come to, as far from the source as it was. Turned away and back, it is where it was.
 
 ```
 einzel detector turn lens.json --facing -1,0.2,0
@@ -451,14 +451,15 @@ it. A repeated electrode is one declaration, so its copies go together, and one 
 (`ring-3`) names the set.
 
 **`turn` is about the electrode's own middle**, counterclockwise as seen looking back along the axis. The angle is a setting of the electrode's own, so it can be typed over or scanned, and
-the next turn about that axis changes it. A box and an imported part in a volume can be turned, and each copy of a repeated electrode turns about its own middle. The other shapes have no angle in the format,
+the next turn about that axis changes it. A box and an imported part in a volume can be turned (a part by its `rotateAbout`, schema 0.37), and each copy of a repeated electrode turns about its own middle. The other shapes have no angle in the format,
 and the refusal says what to do instead.
 
 **`cut` makes a hole that goes right through**, along the axis `--through` names: `--radius-mm` for a round one, `--size-mm a,b` for a rectangular one, in the order of the two axes it does not go along.
 Without `--through` it goes the way the electrode is thinnest, and without `--at-mm` it is where the line the ions set off along meets the metal, or in the middle where it does not.
 Its place is kept as a distance from the electrode's middle, in settings of its own (`plateHoleX`, `plateHoleRadius`), and it is written longer than the electrode is thick by its own width at each end. So it goes where the electrode goes, and
 stays open when that is made thicker. In a cross-section it goes along z. `fill` takes one out with its settings, and `list` says how many there are.
-A ring round the axis has a bore and cannot be cut, and nor can a swept shape, a printed board, or an electrode that is turned. An electrode with a hole in it cannot be turned either.
+A hole that would touch no metal is refused: a bent electrode, or a part from a file, does not fill the box it is in. Left to itself, a hole goes where the metal is deepest there.
+A ring round the axis has a bore and cannot be cut, and nor can a printed board or an electrode that is turned. An electrode with a hole in it cannot be turned either, a part from a file among them.
 
 **`repeat` makes an electrode the first of a row**: `--count` in all, each `--by-mm` from the one before, named `ring-0`, `ring-1` and so on. It stays one declaration, as in the shipped ion funnel, so the row is moved, resized and cut together, and its count
 and spacing are settings (`ringCount`, `ringPitchX`). `--step-volts` makes the potential of each that much higher than of the one before, and `--alternate` puts the RF of every other one in the opposite phase, as a

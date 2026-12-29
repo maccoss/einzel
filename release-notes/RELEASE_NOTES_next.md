@@ -272,6 +272,16 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - What is wrong with a model is said before where it is, by the name of its setting where it has one, and advice in the window gives a value as it is typed and not as the file writes it.
 - The Gas check lists what makes a result invalid before what only qualifies it.
 - `einzel outline` shows every digit of a whole number. A random seed read `2.02401E+07`.
+- A part from a file that has been turned keeps its angle about its own middle, so the angle can be typed over, scanned or turned back without the part moving away (`rotateAbout` on a mesh, schema 0.37). A part with a hole cut in it is no longer turned without the hole.
+- A detector turned away from the ions and back again is where it was. It could end up on the ion source, and the flight was over at once.
+- Renaming an electrode the detector collects leaves the others that name covered still collected.
+- A hole that would touch no metal is refused, and one left to itself is put where the metal is.
+- An electrode that a phase of the sequence drives is no longer given a formula that quietly takes it away from the phase.
+- A study file of a parameter that every phase sets is refused. It gave the same answer at every point.
+- A study run by its path in a folder that is not a project stores its results where they were first stored, and a model kept outside `models/` is listed once it has been run.
+- A transmission of zero has an uncertainty, and the fraction of ions still held no longer runs above one or below nothing.
+- `einzel regime` exits 2 for a density in a gas too thin for one, and 1 for a model of several kinds of ion, which it does not answer about.
+- A length measured between ends written like `12e-1` is shown to the digits it has.
 
 ## Performance
 

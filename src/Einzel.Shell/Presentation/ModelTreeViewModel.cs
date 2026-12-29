@@ -36,7 +36,7 @@ public sealed partial class ParameterRow(ParameterOutline outline)
 
         return new ParameterRow(new ParameterOutline(
             setting.Path, setting.Value, setting.Expression, setting.Unit, setting.ResolvedSi,
-            setting.Minimum, null, setting.Description, setting.Editable))
+            setting.Minimum, setting.Maximum, setting.Description, setting.Editable))
         {
             Label = setting.Label,
             Group = setting.Group,

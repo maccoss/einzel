@@ -32,7 +32,7 @@ public static partial class ModelSettings
                     // A name with a slash in it would be read as a place further in.
                     if (!Is(name))
                     {
-                        yield return PhaseValue($"{at}/{how}/{name}", called, value?.Unit);
+                        yield return Limited(PhaseValue($"{at}/{how}/{name}", called, value?.Unit), document.Parameters?.GetValueOrDefault(name));
                     }
                 }
             }
@@ -56,6 +56,31 @@ public static partial class ModelSettings
                 "What the setting is as the phase starts, whatever it is outside the phases.") { Optional = false };
     }
 
+    // A phase's value of a setting is held to what the setting itself is, in the unit the phase gives it in.
+    private static Definition Limited(Definition value, ParameterDocument? setting)
+    {
+        return setting is null ? value : value with { Minimum = Here(setting.Minimum), Maximum = Here(setting.Maximum) };
+
+        double? Here(double? limit)
+        {
+            if (limit is not { } given || string.Equals(setting.Unit ?? "1", value.Unit, StringComparison.Ordinal))
+            {
+                return limit;
+            }
+
+            try
+            {
+                var (of, to) = (Core.Units.Quantity.From(given, setting.Unit ?? "1"), Core.Units.Quantity.From(1.0, value.Unit));
+                return of.Dimension == to.Dimension ? of.In(value.Unit) : null;
+            }
+            catch (Exception unknown) when (unknown is ArgumentException or FormatException or KeyNotFoundException)
+            {
+                // The validator says so of the unit itself.
+                return null;
+            }
+        }
+    }
+
     // From the place alone, so the phase is numbered and not named.
     private static string? PhaseLabel(string name) => Pointer(name).Split('/')[1..] switch
     {
@@ -76,7 +101,11 @@ public static partial class ModelSettings
     /// </remarks>
     internal static IReadOnlySet<string> HeldByEveryPhase(ModelDocument document)
     {
-        if (document.Sequence is not { Count: > 0 } phases)
+        // The instrument has one timeline, wherever it is written, and every field follows it.
+        var phases = document.Sequence is { Count: > 0 } sequence ? sequence
+            : (document.Fields ?? []).Select(f => f?.Solve3d?.Stages is { Count: > 0 } volume ? volume : f?.Solve?.Stages).FirstOrDefault(s => s is { Count: > 0 });
+
+        if (phases is null)
         {
             return new HashSet<string>(StringComparer.Ordinal);
         }
