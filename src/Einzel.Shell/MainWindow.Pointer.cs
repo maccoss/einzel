@@ -42,15 +42,17 @@ public partial class MainWindow
                 }
 
                 var mark = !_measure.Active && _pointer is { } on ? _view?.MarkAt(on.X, on.Y) : null;
-                var reading = mark is null && _pointer is { } place && _view is { } view && width > 0.0 && height > 0.0
+                var ion = !_measure.Active && mark is null && _pointer is { } by ? _view?.FlightAt(by.X, by.Y) : null;
+                var reading = mark is null && ion is null && _pointer is { } place && _view is { } view && width > 0.0 && height > 0.0
                     ? ViewportGestures.Clip(place.X, place.Y, width, height) is var (x, y) ? view.ReadingAt(x, y) : null
                     : null;
 
                 var said = this.FindControl<TextBlock>("Pointer")!;
                 said.Text = mark is not null ? mark.Title + "   ·   click it to see what it is, and to move it"
+                    : ion is not null ? ion.Title + "   ·   click its path to see what became of it"
                     : reading is null ? string.Empty
                     : reading.Place + "   ·   " + reading.What;
-                said.IsVisible = mark is not null || reading is not null;
+                said.IsVisible = mark is not null || ion is not null || reading is not null;
             },
             DispatcherPriority.Background);
     }

@@ -3941,6 +3941,7 @@ underneath (`ElectrodeVoltsTests` sets every one of every shipped device and com
 underneath (`PlaceCommandTests` moves each along each axis in every shipped device and example and compares every other, and all the metal).
 **A distance is measured there by clicking two places (2026-12-28)**, and is the length `einzel probe --line-mm` gives (`ViewportMeasureTests` clicks a pixel or
 four off the faces of a gap, a bore and a mirror image, and gets what the model declares).
+**An ion's path is clicked there for what became of it (2026-12-28)**, by the electrode it ended on (`ViewportFlightsTests`), which is ACC-5's itemized loss asked of one ion.
 **A study varies the ion, the gas and the flight (2026-12-27)**, and not only declared parameters: `--parameter ion/massToCharge`, and m/z in the
 Scan tab's list (`SettingStudiesTests` compares each with the same edit made to the file, on every shipped device).
 **The phases are edited in the Sequence tab (2026-12-27)**, with `einzel phase` underneath (`PhaseCommandTests` has a phase change everything it is offered, on every shipped device).

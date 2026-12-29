@@ -59,6 +59,39 @@ public sealed class ScaleOverlay : Control
         _view.FramingChanged += (_, _) => Dispatcher.UIThread.Post(InvalidateVisual);
     }
 
+    /// <summary>The path of the ion selected, over everything, and where on it its card is about.</summary>
+    private void DrawFlight(DrawingContext context, double[] matrix, double width, double height)
+    {
+        if (_view.SelectedFlight is not { } ion)
+        {
+            return;
+        }
+
+        Point On(double x, double y, double z) => ViewportMeasure.Pixel(matrix, width, height, (x, y, z)) is var p ? new Point(p.X, p.Y) : default;
+
+        var line = new StreamGeometry();
+
+        using (var draw = line.Open())
+        {
+            var points = ion.Flight.PointsMm;
+            draw.BeginFigure(On(points[0][0], points[0][1], points[0][2]), isFilled: false);
+
+            for (var i = 1; i < points.Count; i++)
+            {
+                draw.LineTo(On(points[i][0], points[i][1], points[i][2]));
+            }
+
+            draw.EndFigure(isClosed: false);
+        }
+
+        // Pale under dark, so it shows on metal of any color and on white.
+        context.DrawGeometry(null, new Pen(Brushes.White, 4.0, lineJoin: PenLineJoin.Round), line);
+        context.DrawGeometry(null, new Pen(FlightInk, 1.6, lineJoin: PenLineJoin.Round), line);
+        context.DrawEllipse(Brushes.White, new Pen(FlightInk, 2.0), On(ion.Here.X, ion.Here.Y, ion.Here.Z), HandlePx, HandlePx);
+    }
+
+    private static readonly SolidColorBrush FlightInk = new(Color.FromRgb(0x7A, 0x1F, 0xA2));
+
     /// <summary>The line being measured, with its length beside its middle.</summary>
     private void DrawMeasured(DrawingContext context, double[] matrix, double width, double height)
     {
@@ -158,6 +191,7 @@ public sealed class ScaleOverlay : Control
             }
         }
 
+        DrawFlight(context, _view.OnFlights(matrix), width, height);
         DrawMeasured(context, matrix, width, height);
 
         if (ScaleIndicator.For(matrix, width, height, ScaleIndicator.TextHeightFor(width, height), picture: _view.Picture) is not { } ruler)

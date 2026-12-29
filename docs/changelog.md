@@ -397,3 +397,9 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   by up to a cell. The surfaces carry the declared corners and the electrode's own distance now. A bore then read 10.1 mm for 10, because a click just off the metal borrowed its point from a pixel beside it and not from under the pointer.
 
   Hovering could not be tested the way the rest of the window is: Windows tells a window that the pointer has left as soon as a message says it is there and the real mouse is not. It was looked at in a build that ignores that.
+
+- **A click on the path of an ion says which it is, where it was there and what became of it.** The same ion is followed while an electrode is dragged, and along its path while the ions are played.
+
+  A line is a few pixels wide and a beam of them covers a lens, so electrodes under one could no longer be clicked. The ion's card has a button that goes on to the electrode.
+
+  Finding the nearest of 2,400 paths took 40 ms at every move of the pointer. It is shared among the processors.

@@ -249,7 +249,7 @@
         -->
         <TextBlock Text="click an electrode, the source or the detector to ask about it or move it  ·  drag to turn  ·  wheel to zoom  ·  more..."
                    FontSize="11" Foreground="#8A8A8A" VerticalAlignment="Center"
-                   ToolTip.Tip="Click an electrode: its name and what it holds, and buttons to hide it or move it.&#x0a;Click the lines that mark where ions start, are detected or are recorded: what it is. Then drag it by those lines to move it.&#x0a;Drag anywhere else: turn the instrument about the spot under the cursor.&#x0a;Right-drag or Shift-drag: move the picture.&#x0a;Wheel: zoom toward the cursor.&#x0a;Ctrl-drag, or Zoom box and then drag: enlarge a rectangle.&#x0a;Measure and then two clicks: how far apart two places are.&#x0a;Double click on the instrument: bring that spot to the middle and enlarge it.&#x0a;Double click on the background, or Fit: fit the whole instrument again." />
+                   ToolTip.Tip="Click an electrode: its name and what it holds, and buttons to hide it or move it.&#x0a;Click the lines that mark where ions start, are detected or are recorded: what it is. Then drag it by those lines to move it.&#x0a;Click the path of an ion: which ion it is, where it was there and what became of it.&#x0a;Drag anywhere else: turn the instrument about the spot under the cursor.&#x0a;Right-drag or Shift-drag: move the picture.&#x0a;Wheel: zoom toward the cursor.&#x0a;Ctrl-drag, or Zoom box and then drag: enlarge a rectangle.&#x0a;Measure and then two clicks: how far apart two places are.&#x0a;Double click on the instrument: bring that spot to the middle and enlarge it.&#x0a;Double click on the background, or Fit: fit the whole instrument again." />
       </WrapPanel>
     </Border>
 
@@ -931,6 +931,23 @@
                         ToolTip.Tip="Stop recording ions at this plane. Undo puts it back." />
               </StackPanel>
               <TextBlock x:Name="PlaceStatus" FontSize="12" Foreground="#8A2A2A" TextWrapping="Wrap" IsVisible="False" />
+            </StackPanel>
+          </Border>
+
+          <!-- The ion whose path was clicked. -->
+          <Border x:Name="FlightCard" IsVisible="False"
+                  HorizontalAlignment="Left" MaxWidth="360"
+                  Background="#F2FFFFFF" BorderBrush="#C9CFD4" BorderThickness="1" CornerRadius="4" Padding="10,8">
+            <StackPanel Spacing="5">
+              <SelectableTextBlock x:Name="FlightName" FontSize="14" FontWeight="SemiBold" Foreground="#7A1FA2" TextWrapping="Wrap" />
+              <SelectableTextBlock x:Name="FlightSays" FontSize="12" Foreground="#303840" TextWrapping="Wrap" />
+              <TextBlock Text="Click elsewhere on its path to see it there." FontSize="12" Foreground="#505860" TextWrapping="Wrap" />
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button x:Name="FlightPlay" Content="Play from here"
+                        ToolTip.Tip="Play the ions from this instant. This card follows the ion as it goes." />
+                <Button x:Name="FlightBehind"
+                        ToolTip.Tip="Go to the electrode at the place clicked, which the path is drawn over" />
+              </StackPanel>
             </StackPanel>
           </Border>
         </StackPanel>

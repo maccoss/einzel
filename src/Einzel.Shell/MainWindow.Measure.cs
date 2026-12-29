@@ -57,11 +57,12 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>Takes in whatever scene is on the screen now, tried or kept, or none.</summary>
-    private void Measuring(ViewportOutcome? scene)
+    /// <summary>Takes in whatever scene is on the screen now, tried or kept, or none, for what is drawn over it.</summary>
+    private void OnScreen(ViewportOutcome? scene)
     {
         _measure.Show(scene);
         ShowMeasure();
+        Following(scene);
     }
 
     /// <summary>Opens the Line tab on the line measured.</summary>

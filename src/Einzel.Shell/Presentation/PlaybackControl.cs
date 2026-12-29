@@ -109,6 +109,20 @@ public sealed class PlaybackControl
         _seconds = 0.0;
     }
 
+    /// <summary>Opens the bar and plays from an instant of the flight.</summary>
+    /// <param name="us">The instant, in microseconds.</param>
+    public void From(double us)
+    {
+        if (Flights is not { } flights)
+        {
+            return;
+        }
+
+        _seconds = Math.Clamp(flights.SecondsAt(us), 0.0, flights.Seconds);
+        On = true;
+        Running = !AtEnd;
+    }
+
     /// <summary>Starts or stops the time; at the end, starts again from the beginning.</summary>
     public void Toggle()
     {

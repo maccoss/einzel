@@ -62,6 +62,12 @@ public sealed record TrajectoryPath(
 
     /// <summary>What the model calls the ion; null where it declares one ion, which has no name.</summary>
     public string? Species { get; init; }
+
+    /// <summary>Which of its kind it is, counted from one in the order the run flies them; zero for a path made by hand.</summary>
+    public int Member { get; init; }
+
+    /// <summary>How a lost ion ended, as the end of a sentence about it: "ended on rodXPlus", "missed the detector".</summary>
+    public string Ended => Fate.StartsWith("missed", StringComparison.Ordinal) ? Fate : "ended on " + Fate;
 }
 
 /// <summary>How a drawn flight ended, as a picture tells them apart.</summary>
@@ -648,7 +654,7 @@ public static class ViewportCommand
 
             if (PathOf(flown[ion]!, IonCloud.BirthTime(parts[part].Cloud, member), ions[part], pointsAPath, ref thinned, flightWarnings, tallies[part]) is { } path)
             {
-                paths.Add(model.IsFlownMixture ? path with { Species = model.Species[part].Name } : path);
+                paths.Add(path with { Species = model.IsFlownMixture ? model.Species[part].Name : null, Member = member + 1 });
             }
         }
 

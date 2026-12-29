@@ -2198,6 +2198,22 @@ changed; `einzel probe --line-mm ... --to-mm ...` gives the same length.
 pointer takes 2 to 6 ms. The line that follows the pointer was looked at in a build changed to ignore the pointer leaving, which a mouse driven by messages always seems to do.
 **Not done**: the edge of a hole cut in a volume electrode is not taken, only faces square to an axis and the outlines of cross-sections; and the line is not in a picture that is saved.
 
+### Clicking the path of an ion
+
+The picture draws every ion and said nothing of any one of them. A click on a path opens a card: which ion it is and its m/z, where it was at that place and when, its energy there, and what became of it,
+by the name of the electrode it ended on. Its whole path is drawn over the others with a ring at the place, and the foot of the window names the ion the pointer is on.
+
+- **An ion's number is its place in the run**, and not among those drawn: one that starts inside metal has no path, and the rest keep their numbers.
+- **It is followed.** While an electrode is dragged or a setting tried, the card and the path are of the same ion in the instrument as it would be, so moving an electrode until ion 31 gets past it is something that can be watched.
+- **Play from here** plays the ions from that instant, and the card goes along with the one selected: its place and energy at any instant is the play bar stopped there.
+- **Select ...** goes to the electrode at the place clicked. A wide beam covers most of a lens seen from the side, and a click there is on an ion.
+- What metal hides can be clicked while **Show hidden ions** is on, as the marks can.
+- An ion held in a trap comes by one place many times. The pass taken is the one whose line is nearest.
+
+`ViewportFlights` and `PickedFlight` in the command layer decide it all, and `FlightSelection` what is followed. Nothing is journaled, as nothing changes.
+
+**Checked in a live window** on the einzel lens with one ion and with a packet of 40. **Not done**: finding an ion by its number, and the ion selected is not marked in a picture that is saved.
+
 ### The Line tab: the field along a line
 
 What the potential does down the axis is the first graph anybody draws of a lens or a funnel, and it needed `einzel probe` and a

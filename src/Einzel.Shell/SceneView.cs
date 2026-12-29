@@ -472,6 +472,31 @@ public sealed class SceneView : OpenGlControlBase
             ? ViewportMarks.At(scene, _picture, matrix, OnFlights(matrix), bounds.Width, bounds.Height, xPx, yPx)
             : null;
 
+    /// <summary>The ion whose path is at a place on the viewport.</summary>
+    /// <param name="xPx">Pixels from the left.</param>
+    /// <param name="yPx">Pixels from the top.</param>
+    /// <returns>The ion where it is nearest to there, or null where no path can be seen.</returns>
+    public PickedFlight? FlightAt(double xPx, double yPx) =>
+        Scene is { } scene && Bounds is { Width: > 0.0, Height: > 0.0 } bounds && CurrentMatrix(bounds.Width / bounds.Height) is { } matrix
+            ? ViewportFlights.At(scene, _picture, matrix, OnFlights(matrix), bounds.Width, bounds.Height, xPx, yPx)
+            : null;
+
+    /// <summary>The ion selected, whose path the overlay draws over the picture, or null.</summary>
+    public PickedFlight? SelectedFlight
+    {
+        get => _selectedFlight;
+        set
+        {
+            if (!ReferenceEquals(_selectedFlight, value))
+            {
+                _selectedFlight = value;
+                FramingChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
+
+    private PickedFlight? _selectedFlight;
+
     /// <summary>The place a distance would be measured from at a place on the viewport.</summary>
     /// <param name="xPx">Pixels from the left.</param>
     /// <param name="yPx">Pixels from the top.</param>

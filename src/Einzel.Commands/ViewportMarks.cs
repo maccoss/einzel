@@ -101,23 +101,36 @@ public static class ViewportMarks
             .OrderBy(m => m.Nearest.Px)
             .ToList();
 
-        // Drawn over the metal, what is behind it can be seen, and is there to be taken hold of.
-        if (near.Count == 0 || picture.Any(layer => layer.Behind))
+        var seen = Seen(picture, camera, widthPx / heightPx);
+
+        return near.FirstOrDefault(m => seen(m.Nearest.Clip)).Mark;
+    }
+
+    /// <summary>Whether a point of a line of the picture can be seen, and so be taken hold of.</summary>
+    /// <remarks>
+    /// Asked at the point of the line and not at the pointer: beside a line that runs along an electrode's edge the pointer may be on the metal.
+    /// </remarks>
+    /// <param name="picture">The picture's layers, as drawn.</param>
+    /// <param name="camera">The matrix it is drawn with.</param>
+    /// <param name="aspect">Its width over its height.</param>
+    /// <returns>Answers it for a point in clip coordinates.</returns>
+    internal static Func<(double X, double Y, double Z), bool> Seen(IReadOnlyList<PictureLayer> picture, double[] camera, double aspect)
+    {
+        // Drawn over the metal, what is behind it can be seen.
+        if (picture.Any(layer => layer.Behind))
         {
-            return near.FirstOrDefault().Mark;
+            return _ => true;
         }
 
         var solid = picture.Where(layer => layer.WritesDepth && layer.Meshes.Count > 0).ToList();
 
-        // Asked at the point of the line and not at the pointer: beside a line that runs along an electrode's edge the pointer may be on the metal.
-        return near.FirstOrDefault(m =>
+        return at =>
         {
-            var (x, y, z) = m.Nearest.Clip;
-            var hit = ViewportPick.At(solid, camera, widthPx / heightPx, x, y, (0.0, 0.0, 0.0));
+            var hit = ViewportPick.At(solid, camera, aspect, at.X, at.Y, (0.0, 0.0, 0.0));
 
             return !hit.OnSurface
-                || z <= (camera[2] * hit.PointMm.X) + (camera[6] * hit.PointMm.Y) + (camera[10] * hit.PointMm.Z) + camera[14] + 1e-6;
-        }).Mark;
+                || at.Z <= (camera[2] * hit.PointMm.X) + (camera[6] * hit.PointMm.Y) + (camera[10] * hit.PointMm.Z) + camera[14] + 1e-6;
+        };
     }
 
     /// <summary>A mark's lines where a drag would put it, on the picture.</summary>
@@ -205,7 +218,7 @@ public static class ViewportMarks
     }
 
     // How far a place is from a stretch of line, and how much of the way along it the nearest point is.
-    private static (double Px, double Part) Along(double x0, double y0, double x1, double y1, double x, double y)
+    internal static (double Px, double Part) Along(double x0, double y0, double x1, double y1, double x, double y)
     {
         var (dx, dy) = (x1 - x0, y1 - y0);
         var square = (dx * dx) + (dy * dy);
@@ -214,7 +227,7 @@ public static class ViewportMarks
         return (Math.Sqrt(Math.Pow(x - x0 - (part * dx), 2) + Math.Pow(y - y0 - (part * dy), 2)), part);
     }
 
-    private static (double X, double Y, double Z) Clip(IReadOnlyList<double> m, double x, double y, double z) => (
+    internal static (double X, double Y, double Z) Clip(IReadOnlyList<double> m, double x, double y, double z) => (
         (m[0] * x) + (m[4] * y) + (m[8] * z) + m[12],
         (m[1] * x) + (m[5] * y) + (m[9] * z) + m[13],
         (m[2] * x) + (m[6] * y) + (m[10] * z) + m[14]);
