@@ -899,4 +899,22 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         // One that is a magnitude says that it is.
         Assert.All(FiguresOfMerit.All.Where(f => f.Name.StartsWith("focusingC", StringComparison.Ordinal)), f => Assert.StartsWith("Magnitude of", ScanViewModel.InShort(f.Description), StringComparison.Ordinal));
     }
+
+    /// <summary>A box nobody has come to yet is said to be empty, and one with a word in it is told what is wrong with the word.</summary>
+    [Fact]
+    public void AnEmptyBoxIsSaidToBeEmpty()
+    {
+        var scan = new ScanViewModel(Open("--from-template", "einzel-lens"));
+        scan.Refresh();
+        scan.Kind = StudyKind.Edge;
+        scan.Threshold = " ";
+
+        Assert.Null(scan.EdgeRequest());
+        Assert.EndsWith(", and nothing is typed yet", scan.Status, StringComparison.Ordinal);
+
+        scan.Threshold = "high ";
+
+        Assert.Null(scan.EdgeRequest());
+        Assert.EndsWith(", written with a point, and 'high' is not one", scan.Status, StringComparison.Ordinal);
+    }
 }

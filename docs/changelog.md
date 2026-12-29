@@ -503,3 +503,7 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   **The figure a mirror is tuned by is a magnitude, and nothing in the window said so.** "focusing C1" went up with the mirror's voltage where the coefficient of an ideal one goes down, which looked like an error in the physics. The flight times at three energies give -0.079 and -0.125, and
   the figure 0.079 and 0.125. A search for where it crosses zero could never have ended. It is "focusing |C1|" now, on graphs too, and Scan says under the figure chosen what it is.
+
+  An interval whose ends are written alike says how wide it is: a flight time had "72.4524 to 72.4524" beside it, in the window and on the report's page, and has "give or take 3.2E-07".
+
+  **The reflectron that found these was built in the window alone**, from an empty round box: nine rings, a back plate that follows them, and a search over the voltage. |C1| goes from 0.079 to 5E-6 at 16.96 V a ring, once the field-free path is short enough to have a focus.

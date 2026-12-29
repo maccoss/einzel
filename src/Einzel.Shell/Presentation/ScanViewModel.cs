@@ -441,7 +441,7 @@ public sealed partial class ScanViewModel
 
             if (target is null)
             {
-                Say($"what {Words.Of(Figure!.Name)} should come near to is {NumberOf(Figure.Unit)}, written with a point, and '{Target}' is not one");
+                Say($"what {Words.Of(Figure!.Name)} should come near to is {NumberOf(Figure.Unit)}, {NotOne(Target)}");
                 return null;
             }
         }
@@ -501,7 +501,7 @@ public sealed partial class ScanViewModel
 
         if (Number(Threshold) is not { } threshold)
         {
-            Say($"the value for {Words.Of(Figure!.Name)} to cross is {NumberOf(Figure.Unit)}, written with a point, and '{Threshold}' is not one");
+            Say($"the value for {Words.Of(Figure!.Name)} to cross is {NumberOf(Figure.Unit)}, {NotOne(Threshold)}");
             return null;
         }
 
@@ -525,7 +525,7 @@ public sealed partial class ScanViewModel
         {
             if (Number(row.HalfWidth) is not { } half || half < 0.0)
             {
-                Say($"the tolerance of {Words.Of(row.Parameter.Name)} is {NumberOf(row.Parameter.Unit)}, written with a point, and '{row.HalfWidth}' is not one");
+                Say($"the tolerance of {Words.Of(row.Parameter.Name)} is {NumberOf(row.Parameter.Unit)}, {NotOne(row.HalfWidth)}");
                 return null;
             }
 
@@ -576,6 +576,10 @@ public sealed partial class ScanViewModel
 
     private static string NumberOf(string unit) => unit is "1" or "" ? "a number" : $"a number of {unit}";
 
+    // What is said of a box that holds no number: "'' is not one" is no help to somebody who has not come to it yet.
+    private static string NotOne(string typed) =>
+        string.IsNullOrWhiteSpace(typed) ? "and nothing is typed yet" : $"written with a point, and '{typed.Trim()}' is not one";
+
     private (double From, double To)? Range()
     {
         if (Parameter is null || Figure is null)
@@ -586,13 +590,13 @@ public sealed partial class ScanViewModel
 
         if (Number(From) is not { } from)
         {
-            Say($"the start of the range is {NumberOf(Parameter.Unit)}, written with a point, and '{From}' is not one");
+            Say($"the start of the range is {NumberOf(Parameter.Unit)}, {NotOne(From)}");
             return null;
         }
 
         if (Number(To) is not { } to)
         {
-            Say($"the end of the range is {NumberOf(Parameter.Unit)}, written with a point, and '{To}' is not one");
+            Say($"the end of the range is {NumberOf(Parameter.Unit)}, {NotOne(To)}");
             return null;
         }
 
