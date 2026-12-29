@@ -820,5 +820,6 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
 
         // A gas is no pressure.
         Assert.Equal(ParameterEdit.Refused, tree.Commit(Row(tree, "transport/gas/pressure"), "helium"));
+        Assert.Contains("is in mbar", tree.Status, StringComparison.Ordinal);
     }
 }
