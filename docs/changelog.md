@@ -402,4 +402,4 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   A line is a few pixels wide and a beam of them covers a lens, so electrodes under one could no longer be clicked. The ion's card has a button that goes on to the electrode.
 
-  Finding the nearest of 2,400 paths took 40 ms at every move of the pointer. It is shared among the processors.
+  Finding the nearest of 2,400 paths took 40 ms at every move of the pointer. Shared among the processors it takes 21.

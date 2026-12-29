@@ -51,6 +51,11 @@ public sealed class FlightSelectionTests : IDisposable
         play.From(1e9);
         Assert.True(play.On && !play.Running);
 
+        // A click on an electrode alone is the electrode's.
+        selection.Click(null, ViewportElectrodes.Of(scene)[0]);
+        Assert.Null(selection.BehindText);
+        selection.Click(ViewportFlights.On(next, 0, middle));
+
         selection.Show(null);
         Assert.Null(selection.Selected);
         selection.Follow(1.0);
