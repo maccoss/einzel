@@ -356,7 +356,7 @@ public sealed partial class MainWindow
         // The scene the window was last given: the view takes it up only when it next draws, and
         // until then its own is the instrument before the move.
         view.Ghost = _places?.Selected is { } mark && _drawn is { } marked
-            ? (matrix, width, height) => (ViewportMarks.Outline(marked, mark, _step, view.OnFlights(matrix), width, height), [])
+            ? (matrix, width, height) => ViewportMarks.Selected(marked, mark, _step, view.OnFlights(matrix), width, height)
             : Moving && _editor?.Target is { } target && _electrodes.Selected is { } selected && _drawn is { } scene
             ? (matrix, width, height) => (
                 ElectrodeDrag.Outline(scene, _electrodes.Hidden, selected, target, _step, matrix, width, height),
@@ -375,7 +375,9 @@ public sealed partial class MainWindow
 
         var (across, down) = (at.X - _dragStart.X, at.Y - _dragStart.Y);
 
-        _step = _placing ? _places?.Selected is { } mark ? ViewportMarks.Drag(mark, matrix, width, height, across, down) : null
+        _step = _placing ? _places?.Selected is { } mark 
+                ? _turning && _drawn is { } marks ? ViewportMarks.Turn(marks, mark, matrix, width, height, across, down) : ViewportMarks.Drag(mark, matrix, width, height, across, down)
+                : null
             : _editor?.Target is not { } target ? null
             : _handle is { } handle ? ElectrodeHandles.Drag(handle, across, down)
             : _grabbed is { } grabbed ? ElectrodeDrag.Along(target, grabbed, matrix, width, height, across, down)
@@ -552,7 +554,7 @@ public sealed partial class MainWindow
     {
         var (step, placing) = (_step, _placing);
 
-        _placing = false;
+        _placing = _turning = false;
         _grabbed = null;
         _handle = null;
         _step = null;
@@ -566,7 +568,7 @@ public sealed partial class MainWindow
         ShowGhost();
 
         // Where it was dropped is on the screen already, or nearly; the redraw takes its place.
-        var made = moved && step is { Mm: not 0.0 } && !_gate.Busy ? placing ? _places?.MoveBy(step.ByMm) : _editor?.Make(step) : null;
+        var made = moved && step is { Mm: not 0.0 } && !_gate.Busy ? placing ? _places?.Make(step) : _editor?.Make(step) : null;
 
         if (made != true)
         {

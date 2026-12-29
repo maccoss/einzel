@@ -197,4 +197,27 @@ public sealed class PlaceEditorTests : IDisposable
         _editor.Show(ViewportCommand.Execute(_path));
         Assert.Empty(_editor.Refused);
     }
+
+    /// <summary>A drag of its handle is drawn while it is dragged, said in degrees, and made as the command that turns it.</summary>
+    [Fact]
+    public void ADragOfItsHandleTurnsIt()
+    {
+        var mark = Mark(PlaceKind.Source);
+        var step = new ElectrodeStep('z', 5.7, [0.0, 0.0, 0.0]) { Facing = [0.995, 0.0995, 0.0] };
+
+        _editor.Click(mark);
+        Assert.Equal("Ion source: turned 5.7\u00b0, (0.995, 0.1, 0)", _editor.Said(step));
+        Assert.False(step.Same(step with { Facing = null }));
+        Assert.False(step.Same(step with { Facing = [1.0, 0.0, 0.0] }));
+        Assert.True(step.Same(step with { Facing = [0.995, 0.0995, 0.0] }));
+
+        var during = PlaceEditor.Draw(_path, _session.Solves, mark, step, solve: true);
+        Assert.Null(during.Refused);
+        Assert.Equal(0.0995, ViewportMarks.Of(during.Scene!).First(mark.Same).Direction[1], 4);
+
+        Assert.True(_editor.Make(step), _editor.Refused);
+        Assert.EndsWith(" --facing 0.995,0.0995,0", _session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.True(_editor.Make(new ElectrodeStep('y', 0.1, [0.0, 0.1, 0.0])), _editor.Refused);
+        Assert.Contains(" move ", _session.Actions[^1].Command, StringComparison.Ordinal);
+    }
 }

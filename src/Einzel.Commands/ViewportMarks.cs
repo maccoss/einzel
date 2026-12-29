@@ -153,13 +153,15 @@ public static class ViewportMarks
         ArgumentNullException.ThrowIfNull(matrix);
 
         var by = step?.ByMm ?? [0.0, 0.0, 0.0];
+        var turned = Turning(mark, step);
 
         return
         [
             .. ViewportPicture.Marks(scene).Where(m => m.Mark.Same(mark)).Take(1).SelectMany(m => m.Lines).Select(line =>
                 (IReadOnlyList<double>)[.. Enumerable.Range(0, line.PointsMm.Count / 3).SelectMany(i =>
                 {
-                    var (x, y, _) = Clip(matrix, line.PointsMm[3 * i] + by[0], line.PointsMm[(3 * i) + 1] + by[1], line.PointsMm[(3 * i) + 2] + by[2]);
+                    var at = turned([line.PointsMm[3 * i], line.PointsMm[(3 * i) + 1], line.PointsMm[(3 * i) + 2]]);
+                    var (x, y, _) = Clip(matrix, at[0] + by[0], at[1] + by[1], at[2] + by[2]);
 
                     return new[] { 0.5 * widthPx * (1.0 + x), 0.5 * heightPx * (1.0 - y) };
                 })]),
@@ -197,6 +199,197 @@ public static class ViewportMarks
             mark.Axes.Select(axis => (axis, Enumerable.Range(0, 3).Select(a => "xyz"[a] == axis ? 1.0 : 0.0).ToArray())),
             matrix, widthPx, heightPx, acrossPx, downPx);
     }
+
+    /// <summary>The place to take hold of a mark by to turn it: at the end of its arrow.</summary>
+    /// <param name="scene">The scene drawn.</param>
+    /// <param name="mark">Which.</param>
+    /// <param name="step">What a drag has done to it, or null.</param>
+    /// <param name="matrix">The matrix its marks are drawn with.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <returns>The handle, or null where the mark points nearly at the viewer or away, so that a pixel would be many degrees.</returns>
+    public static ElectrodeHandle? TurnHandle(
+        ViewportOutcome scene, PlacedMark mark, ElectrodeStep? step, IReadOnlyList<double> matrix, double widthPx, double heightPx)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+        ArgumentNullException.ThrowIfNull(matrix);
+
+        var arm = Arm(scene, mark, matrix, widthPx, heightPx);
+        var by = step?.ByMm ?? [0.0, 0.0, 0.0];
+        double[] at = [mark.PointMm[0] + by[0], mark.PointMm[1] + by[1], mark.PointMm[2] + by[2]];
+        var (x, y) = Pixel(matrix, widthPx, heightPx, at, step?.Facing ?? mark.Direction, arm);
+        var (x0, y0) = Pixel(matrix, widthPx, heightPx, at, mark.Direction, 0.0);
+        var seen = Math.Sqrt(Math.Pow(x - x0, 2) + Math.Pow(y - y0, 2));
+
+        // While it is being turned it is shown wherever it has got to.
+        return step?.Facing is null && !(seen >= ElectrodeDrag.SeenAtLeast * arm * ElectrodeDrag.Scale(matrix, widthPx, heightPx))
+            ? null
+            : new ElectrodeHandle(TurnFace, x, y, 0.0, 0.0);
+    }
+
+    /// <summary>A mark that is selected, as it is drawn over the picture: its lines, the handle it is turned by, and a line joining the two.</summary>
+    /// <param name="scene">The scene drawn.</param>
+    /// <param name="mark">Which.</param>
+    /// <param name="step">What a drag has done to it, or null.</param>
+    /// <param name="matrix">The matrix its marks are drawn with.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <returns>The lines, and the handle where there is one.</returns>
+    public static (IReadOnlyList<IReadOnlyList<double>> Lines, IReadOnlyList<ElectrodeHandle> Handles) Selected(
+        ViewportOutcome scene, PlacedMark mark, ElectrodeStep? step, IReadOnlyList<double> matrix, double widthPx, double heightPx)
+    {
+        var lines = Outline(scene, mark, step, matrix, widthPx, heightPx);
+
+        if (TurnHandle(scene, mark, step, matrix, widthPx, heightPx) is not { } handle)
+        {
+            return (lines, []);
+        }
+
+        var by = step?.ByMm ?? [0.0, 0.0, 0.0];
+        var (x, y) = Pixel(matrix, widthPx, heightPx, [.. mark.PointMm.Zip(by, (p, b) => p + b)], mark.Direction, 0.0);
+
+        // A detector has no arrow of its own, and a handle standing off from it by itself belongs to nothing.
+        return ([.. lines, [x, y, handle.XPx, handle.YPx]], [handle]);
+    }
+
+    /// <summary>What the handle a mark is turned by has in place of a face.</summary>
+    public const string TurnFace = "turn";
+
+    /// <summary>The turn a drag of a mark's handle asks for.</summary>
+    /// <param name="scene">The scene drawn.</param>
+    /// <param name="mark">Which.</param>
+    /// <param name="matrix">The matrix the picture is drawn with.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <param name="acrossPx">How far right the mouse has gone.</param>
+    /// <param name="downPx">How far down.</param>
+    /// <returns>The turn: whole degrees about one of the model's axes, whichever brings the handle nearest the mouse, or onto an axis where it is near one.</returns>
+    /// <remarks>
+    /// About one axis at a time, as a move goes along one: a turn about the way the picture is looked at would leave a detector in a tilted view facing
+    /// a way nobody could have meant.
+    /// </remarks>
+    public static ElectrodeStep? Turn(
+        ViewportOutcome scene, PlacedMark mark, IReadOnlyList<double> matrix, double widthPx, double heightPx, double acrossPx, double downPx)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+        ArgumentNullException.ThrowIfNull(matrix);
+
+        var arm = Arm(scene, mark, matrix, widthPx, heightPx);
+        var longest = arm * ElectrodeDrag.Scale(matrix, widthPx, heightPx);
+        var (cx, cy) = Pixel(matrix, widthPx, heightPx, mark.PointMm, mark.Direction, 0.0);
+        var (hx, hy) = Pixel(matrix, widthPx, heightPx, mark.PointMm, mark.Direction, arm);
+        var (tx, ty) = (hx + acrossPx - cx, hy + downPx - cy);
+        var far = Math.Sqrt((tx * tx) + (ty * ty));
+
+        // It is the way the mouse is in that counts once it is past where the handle can reach.
+        if (far > longest)
+        {
+            (tx, ty) = (tx * longest / far, ty * longest / far);
+        }
+
+        var from = Unit(mark.Direction);
+        var best = (Score: double.PositiveInfinity, Axis: 0, Facing: from);
+
+        for (var axis = 0; axis < 3; axis++)
+        {
+            for (var degrees = -180; degrees <= 180; degrees++)
+            {
+                var facing = About(axis, degrees, from);
+                var (x, y) = Pixel(matrix, widthPx, heightPx, mark.PointMm, facing, arm);
+
+                // Two ways may look alike, one toward the viewer and one away: the smaller turn is meant.
+                var score = Math.Sqrt(Math.Pow(x - cx - tx, 2) + Math.Pow(y - cy - ty, 2)) + (0.01 * Math.Abs(degrees));
+
+                if (score < best.Score)
+                {
+                    best = (score, axis, facing);
+                }
+            }
+        }
+
+        var way = OntoAnAxis(best.Facing);
+        var turned = Math.Acos(Math.Clamp((from[0] * way[0]) + (from[1] * way[1]) + (from[2] * way[2]), -1.0, 1.0)) * 180.0 / Math.PI;
+
+        return new ElectrodeStep("xyz"[best.Axis], Math.Round(turned, 1), [0.0, 0.0, 0.0]) { Facing = way };
+    }
+
+    // Within three degrees of an axis is on it.
+    private static double[] OntoAnAxis(double[] way)
+    {
+        var axis = Enumerable.Range(0, 3).MaxBy(a => Math.Abs(way[a]));
+
+        return Math.Abs(way[axis]) >= Math.Cos(3.0 * Math.PI / 180.0)
+            ? [.. Enumerable.Range(0, 3).Select(a => a == axis ? Math.Sign(way[a]) : 0.0)]
+            : [.. way.Select(d => Math.Round(d, 6) + 0.0)];
+    }
+
+    private static double[] About(int axis, int degrees, double[] way)
+    {
+        var (c, s) = (double.CosPi(degrees / 180.0), double.SinPi(degrees / 180.0));
+        var (b, d) = ((axis + 1) % 3, (axis + 2) % 3);
+        double[] turned = [.. way];
+        (turned[b], turned[d]) = ((c * way[b]) - (s * way[d]), (s * way[b]) + (c * way[d]));
+
+        return turned;
+    }
+
+    private static double[] Unit(IReadOnlyList<double> way)
+    {
+        var length = Math.Sqrt(way.Sum(d => d * d));
+
+        return [.. way.Select(d => d / length)];
+    }
+
+    // How far out the handle is, in millimeters: past the end of the arrow, and far enough on the screen to be turned by.
+    private static double Arm(ViewportOutcome scene, PlacedMark mark, IReadOnlyList<double> matrix, double widthPx, double heightPx)
+    {
+        var way = Unit(mark.Direction);
+        var arrow = ViewportPicture.Marks(scene).Where(m => m.Mark.Same(mark)).Take(1).SelectMany(m => m.Lines)
+            .SelectMany(line => Enumerable.Range(0, line.PointsMm.Count / 3).Select(i => Enumerable.Range(0, 3).Sum(a => way[a] * (line.PointsMm[(3 * i) + a] - mark.PointMm[a]))))
+            .DefaultIfEmpty(0.0).Max();
+
+        return Math.Max(arrow + (ElectrodeHandles.StandoffPixels / ElectrodeDrag.Scale(matrix, widthPx, heightPx)), ShortestArmPx / ElectrodeDrag.Scale(matrix, widthPx, heightPx));
+    }
+
+    private const double ShortestArmPx = 48.0;
+
+    private static (double X, double Y) Pixel(
+        IReadOnlyList<double> matrix, double widthPx, double heightPx, IReadOnlyList<double> at, IReadOnlyList<double> way, double arm)
+    {
+        var d = Unit(way);
+        var (x, y, _) = Clip(matrix, at[0] + (arm * d[0]), at[1] + (arm * d[1]), at[2] + (arm * d[2]));
+
+        return (0.5 * widthPx * (1.0 + x), 0.5 * heightPx * (1.0 - y));
+    }
+
+    // Takes a point of a mark to where it is once the mark is turned: the least turn from the way it pointed to the way it does.
+    private static Func<double[], double[]> Turning(PlacedMark mark, ElectrodeStep? step)
+    {
+        if (step?.Facing is not { } facing)
+        {
+            return at => at;
+        }
+
+        var (from, to) = (Unit(mark.Direction), Unit(facing));
+        var along = (from[0] * to[0]) + (from[1] * to[1]) + (from[2] * to[2]);
+        var axis = "xyz".IndexOf(step.Axis, StringComparison.Ordinal);
+        double[] k = Cross(from, to);
+
+        return at =>
+        {
+            double[] q = [.. at.Zip(mark.PointMm, (a, p) => a - p)];
+            var once = Cross(k, q);
+            var twice = Cross(k, once);
+
+            // Right round, which no turn is the least of: about the axis it was turned about.
+            return along < -1.0 + 1e-9
+                ? [.. Enumerable.Range(0, 3).Select(a => mark.PointMm[a] + (a == axis ? q[a] : -q[a]))]
+                : [.. Enumerable.Range(0, 3).Select(a => mark.PointMm[a] + q[a] + once[a] + (twice[a] / (1.0 + along)))];
+        };
+    }
+
+    private static double[] Cross(double[] a, double[] b) =>
+        [(a[1] * b[2]) - (a[2] * b[1]), (a[2] * b[0]) - (a[0] * b[2]), (a[0] * b[1]) - (a[1] * b[0])];
 
     private static (double Px, (double X, double Y, double Z) Clip) Nearest(
         IReadOnlyList<PictureLine> lines, double[] matrix, double widthPx, double heightPx, double xPx, double yPx)

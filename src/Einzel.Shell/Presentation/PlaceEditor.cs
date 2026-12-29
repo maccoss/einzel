@@ -55,7 +55,7 @@ public sealed class PlaceEditor
     /// <returns>Whether the model changed.</returns>
     public bool Turn(int way)
     {
-        if (Selected is not { } mark || way < 0 || way >= Ways.Count || way == Way)
+        if (Selected is null || way < 0 || way >= Ways.Count || way == Way)
         {
             return false;
         }
@@ -63,15 +63,27 @@ public sealed class PlaceEditor
         double[] facing = [0.0, 0.0, 0.0];
         facing[way / 2] = way % 2 == 0 ? 1.0 : -1.0;
 
-        return Do(
-            path => PlaceCommand.Turn(path, mark.Kind, mark.Name, facing),
-            path => $"einzel {Verb(mark.Kind)} turn {path}{Which(mark)} --facing {string.Join(',', facing.Select(d => d.ToString("R", CultureInfo.InvariantCulture)))}");
+        return Turn(facing);
+    }
+
+    private bool Turn(IReadOnlyList<double> facing) => Selected is { } mark && Do(
+        path => PlaceCommand.Turn(path, mark.Kind, mark.Name, facing),
+        path => $"einzel {Verb(mark.Kind)} turn {path}{Which(mark)} --facing {string.Join(',', facing.Select(d => d.ToString("R", CultureInfo.InvariantCulture)))}");
+
+    /// <summary>Does what a drag asked for: moves it, or turns it.</summary>
+    /// <param name="step">The drag.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Make(ElectrodeStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+
+        return step.Facing is { } facing ? Turn(facing) : MoveBy(step.ByMm);
     }
 
     /// <summary>What to do with it, for the card.</summary>
     public string Hint => Selected is not { } mark ? string.Empty
-        : mark.Axes.Length == 3 ? "Drag it in the picture, or type how far in millimeters:"
-        : $"Drag it in the picture, or type how far in millimeters. It has no edge, so only {string.Join(" and ", mark.Axes.ToCharArray())} makes a difference:";
+        : mark.Axes.Length == 3 ? "Drag it in the picture, or the square at the end of its line to turn it. Or type how far in millimeters:"
+        : $"Drag it in the picture, or the square at the end of its line to turn it. Or type how far in millimeters. It has no edge, so only {string.Join(" and ", mark.Axes.ToCharArray())} makes a difference:";
 
     /// <summary>Whether it can be taken out from its card: a recording plane can, and a model cannot do without the others.</summary>
     public bool Removable => Selected?.Kind == PlaceKind.Plane;
@@ -149,6 +161,7 @@ public sealed class PlaceEditor
     /// <returns>What it is, how far it has gone and along which axis.</returns>
     public string Said(ElectrodeStep? step) => (Selected?.Title ?? string.Empty) + (step is null
         ? " cannot go any way this view shows. Turn the picture, or type how far."
+        : step.Facing is { } facing ? string.Create(CultureInfo.InvariantCulture, $": turned {step.Mm:0.#}\u00b0, {(Selected is { } mark ? (mark with { Direction = facing }).Heading : string.Empty)}")
         : string.Create(CultureInfo.InvariantCulture, $": {step.Mm:+0.######;-0.######;0} mm {step.Axis}"));
 
     /// <summary>Draws a session's model with one of these moved, changing nothing.</summary>
@@ -168,7 +181,9 @@ public sealed class PlaceEditor
 
         try
         {
-            var (text, outcome) = PlaceCommand.Move(modelPath, mark.Kind, mark.Name, step.ByMm);
+            var (text, outcome) = step.Facing is { } facing
+                ? PlaceCommand.Turn(modelPath, mark.Kind, mark.Name, facing)
+                : PlaceCommand.Move(modelPath, mark.Kind, mark.Name, step.ByMm);
 
             return outcome.Applied
                 ? new MovedPicture(held.Try(modelPath, text, solve), null, clock.Elapsed)

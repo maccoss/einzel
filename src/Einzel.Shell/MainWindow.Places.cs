@@ -13,6 +13,9 @@ public sealed partial class MainWindow
     // Whether the drag that is going on is of one of these.
     private bool _placing;
 
+    // By its handle, which turns it.
+    private bool _turning;
+
     // Whose card is open, so that what was typed for one is not left for the next.
     private PlacedMark? _placeShown;
     private bool _fillingPlace;
@@ -112,6 +115,16 @@ public sealed partial class MainWindow
 
         return !_gate.Busy && _places?.Selected is not null && _view is { Ghost: { } ghost } view
             && view.CurrentMatrix(width / Math.Max(1.0, height)) is { } matrix
-            && ViewportMarks.Holds(ghost(matrix, width, height).Lines, at.X, at.Y);
+            && (ViewportMarks.Holds(ghost(matrix, width, height).Lines, at.X, at.Y) || OnTurn(at));
+    }
+
+    /// <summary>Whether a place on the picture is on the handle the one selected is turned by.</summary>
+    private bool OnTurn(Avalonia.Point at)
+    {
+        var (width, height) = (_host.Bounds.Width, _host.Bounds.Height);
+
+        return _places?.Selected is not null && _view is { Ghost: { } ghost } view
+            && view.CurrentMatrix(width / Math.Max(1.0, height)) is { } matrix
+            && ElectrodeHandles.At(ghost(matrix, width, height).Handles, at.X, at.Y) is not null;
     }
 }

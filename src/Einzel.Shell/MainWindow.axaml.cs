@@ -1591,6 +1591,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _pivot = _drag == ViewportDrag.Turn ? view.Pick(clipX, clipY)?.PointMm : null;
         _placing = _drag == ViewportDrag.Electrode && placed;
+        _turning = _placing && OnTurn(point.Position);
         _handle = _drag == ViewportDrag.Electrode && !placed ? handle : null;
         _grabbed = _drag == ViewportDrag.Electrode && !placed && _handle is null ? view.Pick(clipX, clipY)?.PointMm : null;
 
