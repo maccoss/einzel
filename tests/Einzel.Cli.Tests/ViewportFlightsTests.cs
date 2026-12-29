@@ -78,10 +78,14 @@ public sealed class ViewportFlightsTests(ITestOutputHelper output) : IDisposable
             var ion = ViewportFlights.On(scene, p, -1.0);
 
             Assert.Equal(path.TimesUs[0], ion.AtUs);
-            Assert.Equal($"The ion of {path.Species}", ion.Title);
+            Assert.Equal(path.Species, ion.Title);
             Assert.Equal(path.PointsMm[^1][0], ViewportFlights.On(scene, p, 1e9).Here.X);
             Assert.Equal(p, ViewportFlights.Same(ViewportCommand.Execute(file), ion)!.Path);
         }
+
+        var two = scene with { Trajectories = [.. scene.Trajectories, scene.Trajectories[1] with { Member = 2 }] };
+        Assert.Equal("heavy, 2 of 2", ViewportFlights.On(two, 2, 0.0).Title);
+        Assert.Equal("ion 1", ViewportFlights.On(two, 0, 0.0).Title);
 
         Assert.Null(ViewportFlights.Same(ViewportCommand.Execute(Model("quadrupole-rf")), ViewportFlights.On(scene, 1, 0.0)));
     }

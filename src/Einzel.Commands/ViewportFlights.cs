@@ -16,8 +16,8 @@ public sealed record PickedFlight(int Path, TrajectoryPath Flight, int Of, doubl
     {
         (null, false) => "The ion",
         (null, true) => string.Create(CultureInfo.InvariantCulture, $"Ion {Flight.Member} of {Of}"),
-        ({ } kind, false) => $"The ion of {kind}",
-        ({ } kind, true) => string.Create(CultureInfo.InvariantCulture, $"{kind}, ion {Flight.Member} of {Of}"),
+        ({ } kind, false) => kind,
+        ({ } kind, true) => string.Create(CultureInfo.InvariantCulture, $"{kind}, {Flight.Member} of {Of}"),
     };
 
     /// <summary>Which it is, where it is and what became of it, a line each.</summary>
