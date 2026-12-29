@@ -410,6 +410,8 @@ public static class ViewportPicture
 
                     return new PictureLine(l.PointsMm, r, g, b);
                 }),
+                // Where ions start is inside something in most instruments, and what cannot be seen cannot be taken hold of.
+                .. ends.Select(l => new PictureLine(l.PointsMm, MarkBehindMetal.R, MarkBehindMetal.G, MarkBehindMetal.B)),
             ],
             1.0,
             WritesDepth: false) { Behind = true };
@@ -704,7 +706,12 @@ public static class ViewportPicture
     /// (<see cref="Framing"/>): a detector's disk can be the widest thing in a picture.
     /// </para>
     /// </remarks>
-    public static IReadOnlyList<PictureLine> EndMarks(ViewportOutcome outcome)
+    public static IReadOnlyList<PictureLine> EndMarks(ViewportOutcome outcome) => [.. Marks(outcome).SelectMany(mark => mark.Lines)];
+
+    /// <summary>The same lines, each mark's by itself with what it marks.</summary>
+    /// <param name="outcome">What the command layer produced.</param>
+    /// <returns>The marks, in the order drawn.</returns>
+    internal static IReadOnlyList<(PlacedMark Mark, IReadOnlyList<PictureLine> Lines)> Marks(ViewportOutcome outcome)
     {
         ArgumentNullException.ThrowIfNull(outcome);
 
@@ -714,6 +721,7 @@ public static class ViewportPicture
         }
 
         var (r, g, b) = ScaleIndicator.Ink;
+        var marks = new List<(PlacedMark Mark, IReadOnlyList<PictureLine> Lines)>();
         var lines = new List<PictureLine>();
         var span = ends.SpanMm;
 
@@ -765,11 +773,20 @@ public static class ViewportPicture
                 (neck.X - (barb * av.X), neck.Y - (barb * av.Y), neck.Z - (barb * av.Z))));
         }
 
+        // What was drawn since the last is this one's.
+        void Done(PlacedMark mark)
+        {
+            marks.Add((mark, lines));
+            lines = [];
+        }
+
         Source(ends.SourceMm, ends.LaunchDirection);
+        Done(new PlacedMark(PlaceKind.Source, ends.SourceIon, ends.SourceMm, ends.LaunchDirection, null));
 
         foreach (var source in ends.FurtherSources)
         {
             Source(source.PointMm, source.Direction);
+            Done(new PlacedMark(PlaceKind.Source, source.Ion, source.PointMm, source.Direction, null));
         }
 
         void Plane(IReadOnlyList<double> pointMm, IReadOnlyList<double> normal, double? radiusMm, bool through = false)
@@ -826,18 +843,21 @@ public static class ViewportPicture
         }
 
         Plane(ends.DetectorMm, ends.DetectorNormal, ends.DetectorRadiusMm);
+        Done(new PlacedMark(PlaceKind.Detector, null, ends.DetectorMm, ends.DetectorNormal, ends.DetectorRadiusMm));
 
         foreach (var plane in ends.FurtherPlanes)
         {
             Plane(plane.PointMm, plane.Normal, plane.RadiusMm);
+            Done(new PlacedMark(PlaceKind.Detector, plane.Name, plane.PointMm, plane.Normal, plane.RadiusMm));
         }
 
         foreach (var plane in ends.RecordingPlanes)
         {
             Plane(plane.PointMm, plane.Normal, radiusMm: null, through: true);
+            Done(new PlacedMark(PlaceKind.Plane, plane.Name, plane.PointMm, plane.Normal, null));
         }
 
-        return lines;
+        return marks;
     }
 
     /// <summary>The color of the mark where a flight the detector counted ended.</summary>
@@ -962,6 +982,9 @@ public static class ViewportPicture
 
         return ((clipX + 1.0) * widthPx / 2.0, (1.0 - clipY) * heightPx / 2.0);
     }
+
+    /// <summary>The color of a source's or a plane's mark where metal is in front of it: lighter than any flight, since it is not one.</summary>
+    public static readonly (double R, double G, double B) MarkBehindMetal = (0.93, 0.95, 0.97);
 
     /// <summary>How opaque the lines of the flights are while their ions are played along them.</summary>
     public const double PlayedPathOpacity = 0.35;

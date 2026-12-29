@@ -283,7 +283,7 @@ public sealed class FlightColoringTests(ITestOutputHelper output) : IDisposable
         var scene = Scene((200.0, "a", PathEnd.Arrived), (500.0, "b", PathEnd.Lost), (1200.0, "c", PathEnd.Unfinished));
 
         List<(double R, double G, double B)> Hidden(FlightColoring by) =>
-            [.. ViewportPicture.Compose(scene, throughMetal: true, coloredBy: by).Single(l => l.Behind).Lines.Select(l => (l.R, l.G, l.B)).Distinct()];
+            [.. ViewportPicture.Compose(scene, throughMetal: true, coloredBy: by).Single(l => l.Behind).Lines.Select(l => (l.R, l.G, l.B)).Where(color => color != ViewportPicture.MarkBehindMetal).Distinct()];
 
         Assert.Equal(ViewportPicture.ThroughMetal, Assert.Single(Hidden(FlightColoring.Energy)));
 

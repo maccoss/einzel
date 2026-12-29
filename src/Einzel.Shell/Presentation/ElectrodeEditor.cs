@@ -464,7 +464,22 @@ public sealed partial class ElectrodeEditor
 
     private double[]? Typed(params string?[] axes)
     {
+        if (Distances(out var why, axes) is { } by)
+        {
+            return by;
+        }
+
+        _noted = null;
+        Status = why;
+        return null;
+    }
+
+    /// <summary>The distances typed in a box for each axis, or null with why there are none.</summary>
+    internal static double[]? Distances(out string why, params string?[] axes)
+    {
         var by = new double[3];
+
+        why = string.Empty;
 
         for (var a = 0; a < 3; a++)
         {
@@ -475,8 +490,7 @@ public sealed partial class ElectrodeEditor
 
             if (Number(axes[a]!) is not { } value)
             {
-                _noted = null;
-                Status = $"How far is a number of millimeters, and '{axes[a]!.Trim()}' is not one.";
+                why = $"How far is a number of millimeters, and '{axes[a]!.Trim()}' is not one.";
                 return null;
             }
 
@@ -485,8 +499,7 @@ public sealed partial class ElectrodeEditor
 
         if (by.All(d => d == 0.0))
         {
-            _noted = null;
-            Status = "Type how far to go along at least one axis.";
+            why = "Type how far to go along at least one axis.";
             return null;
         }
 

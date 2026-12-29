@@ -4,6 +4,8 @@ using Einzel.Core.Errors;
 using Einzel.Core.Model;
 using Einzel.Core.Units;
 
+using static Einzel.Commands.ModelFormulas;
+
 namespace Einzel.Commands;
 
 /// <summary>Making an electrode larger or smaller at one of its faces.</summary>

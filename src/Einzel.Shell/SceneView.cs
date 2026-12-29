@@ -127,7 +127,7 @@ public sealed class SceneView : OpenGlControlBase
     }
 
     /// <summary>
-    /// The outline of the electrode being moved, where it is or would go, as lines in pixels, and the
+    /// The outline of the electrode being moved, or of the mark that is selected, where it is or would go, as lines in pixels, and the
     /// handles its faces are taken hold of by, for a
     /// matrix, a width and a height; null when none is. Asked by the overlay each time it draws, so
     /// it follows the camera.
@@ -461,6 +461,16 @@ public sealed class SceneView : OpenGlControlBase
     public ElectrodeHolding? ElectrodeAt(double clipX, double clipY) =>
         Scene is { } scene && _camera is { } camera && Bounds is { Width: > 0.0, Height: > 0.0 }
             ? ViewportElectrodes.Under(scene, _drawnHidden, _picture, camera, Bounds.Width / Bounds.Height, clipX, clipY, _drawnCut)
+            : null;
+
+    /// <summary>The source, detector or recording plane marked at a place on the viewport.</summary>
+    /// <param name="xPx">Pixels from the left.</param>
+    /// <param name="yPx">Pixels from the top.</param>
+    /// <param name="after">One already selected, to go on from where several are.</param>
+    /// <returns>The mark, or null where none can be seen there.</returns>
+    public PlacedMark? MarkAt(double xPx, double yPx, PlacedMark? after = null) =>
+        Scene is { } scene && Bounds is { Width: > 0.0, Height: > 0.0 } bounds && CurrentMatrix(bounds.Width / bounds.Height) is { } matrix
+            ? ViewportMarks.At(scene, _picture, matrix, OnFlights(matrix), bounds.Width, bounds.Height, xPx, yPx, after)
             : null;
 
     /// <summary>What is at a place on the viewport: where it is, and the potential or the electrode there.</summary>

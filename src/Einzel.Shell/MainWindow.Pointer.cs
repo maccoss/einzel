@@ -34,13 +34,16 @@ public partial class MainWindow
                 _reading = false;
 
                 var (width, height) = (_host.Bounds.Width, _host.Bounds.Height);
-                var reading = _pointer is { } place && _view is { } view && width > 0.0 && height > 0.0
+                var mark = _pointer is { } on ? _view?.MarkAt(on.X, on.Y) : null;
+                var reading = mark is null && _pointer is { } place && _view is { } view && width > 0.0 && height > 0.0
                     ? ViewportGestures.Clip(place.X, place.Y, width, height) is var (x, y) ? view.ReadingAt(x, y) : null
                     : null;
 
                 var said = this.FindControl<TextBlock>("Pointer")!;
-                said.Text = reading is null ? string.Empty : reading.Place + "   ·   " + reading.What;
-                said.IsVisible = reading is not null;
+                said.Text = mark is not null ? mark.Title + "   ·   click it to see what it is, and to move it"
+                    : reading is null ? string.Empty
+                    : reading.Place + "   ·   " + reading.What;
+                said.IsVisible = mark is not null || reading is not null;
             },
             DispatcherPriority.Background);
     }

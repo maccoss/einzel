@@ -54,7 +54,7 @@ public sealed partial class MainWindow
 
     private string? By(string axis) => this.FindControl<TextBox>("By" + axis)!.Text;
 
-    private bool Dragged => _grabbed is not null || _handle is not null;
+    private bool Dragged => _grabbed is not null || _handle is not null || _placing;
 
     // The face chosen to be resized at by typing.
     private string? Resizing =>
@@ -349,7 +349,9 @@ public sealed partial class MainWindow
 
         // The scene the window was last given: the view takes it up only when it next draws, and
         // until then its own is the instrument before the move.
-        view.Ghost = Moving && _editor?.Target is { } target && _electrodes.Selected is { } selected && _drawn is { } scene
+        view.Ghost = _places?.Selected is { } mark && _drawn is { } marked
+            ? (matrix, width, height) => (ViewportMarks.Outline(marked, mark, _step, view.OnFlights(matrix), width, height), [])
+            : Moving && _editor?.Target is { } target && _electrodes.Selected is { } selected && _drawn is { } scene
             ? (matrix, width, height) => (
                 ElectrodeDrag.Outline(scene, _electrodes.Hidden, selected, target, _step, matrix, width, height),
                 ElectrodeHandles.Of(scene, _electrodes.Hidden, selected, target, _step, matrix, width, height))
@@ -360,15 +362,16 @@ public sealed partial class MainWindow
     {
         var (width, height) = (_host.Bounds.Width, _host.Bounds.Height);
 
-        if (!Dragged || _editor?.Target is not { } target || _view is not { } view
-            || view.CurrentMatrix(width / Math.Max(1.0, height)) is not { } matrix)
+        if (!Dragged || _view is not { } view || view.CurrentMatrix(width / Math.Max(1.0, height)) is not { } matrix)
         {
             return;
         }
 
         var (across, down) = (at.X - _dragStart.X, at.Y - _dragStart.Y);
 
-        _step = _handle is { } handle ? ElectrodeHandles.Drag(handle, across, down)
+        _step = _placing ? _places?.Selected is { } mark ? ViewportMarks.Drag(mark, matrix, width, height, across, down) : null
+            : _editor?.Target is not { } target ? null
+            : _handle is { } handle ? ElectrodeHandles.Drag(handle, across, down)
             : _grabbed is { } grabbed ? ElectrodeDrag.Along(target, grabbed, matrix, width, height, across, down)
             : null;
         ShowGhost();
@@ -380,6 +383,15 @@ public sealed partial class MainWindow
     /// <summary>Says how far the electrode has been taken, and what it does there once that is known.</summary>
     private void SayHowFar()
     {
+        var follows = _step is { } now && now.Same(_followed) ? _followedSays : null;
+
+        if (_placing)
+        {
+            _saidBefore ??= (_status.Text, ToolTip.GetTip(_status));
+            _status.Text = _places?.Said(_step) + follows;
+            return;
+        }
+
         if (_editor?.Target is not { } target)
         {
             return;
@@ -387,7 +399,7 @@ public sealed partial class MainWindow
 
         _saidBefore ??= (_status.Text, ToolTip.GetTip(_status));
         _status.Text = _step is { } said
-            ? $"{target.Name}: {_editor.Said(said)}" + (said.Same(_followed) ? _followedSays : null)
+            ? $"{target.Name}: {_editor.Said(said)}" + follows
             : $"{target.Name} cannot go any way this view shows. Turn the picture, or type how far.";
     }
 
@@ -398,8 +410,12 @@ public sealed partial class MainWindow
     /// </remarks>
     private async Task FollowOnceAsync()
     {
-        if (!Dragged || _session is not { } session || _editor?.Target is not { } target || _drawn is not { } standing
-            || _step is not { } step || !_trial.Solved.Follows || _redraw.Busy || !_current || _play.On)
+        var (target, mark) = (_editor?.Target, _placing ? _places?.Selected : null);
+        var solve = _trial.Solved.Follows;
+
+        // Where ions start and end seldom has to do with the field, so those held serve where solving one would be too slow.
+        if (!Dragged || _session is not { } session || (target is null && mark is null) || _drawn is not { } standing
+            || _step is not { } step || !(solve || (mark is not null && _trial.FromHeld.Follows)) || _redraw.Busy || !_current || _play.On)
         {
             return;
         }
@@ -416,13 +432,15 @@ public sealed partial class MainWindow
         }
 
         var (path, drag, asked) = (session.Journal.ModelPath, _dragCount, _cut.Asked);
-        var moved = await Task.Run(() => MovePreview.Draw(path, target, step)).ConfigureAwait(true);
+        var moved = await Task.Run(() => mark is not null
+            ? PlaceEditor.Draw(path, session.Solves, mark, step, solve)
+            : MovePreview.Draw(path, target!, step)).ConfigureAwait(true);
 
         var cut = moved.Scene is { } open ? await CutLikeThisAsync(open).ConfigureAwait(true) : null;
 
         if (moved.Scene is not null)
         {
-            _trial.Solved.Drew(moved.Took, solved: false);
+            (solve ? _trial.Solved : _trial.FromHeld).Drew(moved.Took, solved: false);
         }
 
         // Dropped, or another model opened, or the instrument redrawn meanwhile: this is a picture of nothing now.
@@ -440,7 +458,7 @@ public sealed partial class MainWindow
         }
         else
         {
-            _followedSays = $"   ·   not there: {moved.Refused}";
+            _followedSays = moved.Refused is { } why ? $"   ·   not there: {why}" : "   ·   the picture waits until you let go";
         }
 
         SayHowFar();
@@ -524,8 +542,9 @@ public sealed partial class MainWindow
 
     private void DropElectrode(bool moved)
     {
-        var step = _step;
+        var (step, placing) = (_step, _placing);
 
+        _placing = false;
         _grabbed = null;
         _handle = null;
         _step = null;
@@ -539,13 +558,26 @@ public sealed partial class MainWindow
         ShowGhost();
 
         // Where it was dropped is on the screen already, or nearly; the redraw takes its place.
-        var made = moved && step is { Mm: not 0.0 } && !_gate.Busy ? _editor?.Make(step) : null;
+        var made = moved && step is { Mm: not 0.0 } && !_gate.Busy ? placing ? _places?.MoveBy(step.ByMm) : _editor?.Make(step) : null;
 
         if (made != true)
         {
             ShowUnmoved();
         }
 
-        Edited(made);
+        if (!placing)
+        {
+            Edited(made);
+            return;
+        }
+
+        // The electrode last added is not what this was about, and must not be selected by it.
+        if (made == true)
+        {
+            Edited();
+        }
+
+        // Why it went back, where it could not be put there.
+        ShowPlaceCard();
     }
 }

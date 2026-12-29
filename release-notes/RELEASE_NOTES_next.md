@@ -37,6 +37,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - **Set what an electrode holds on its card.** Click an electrode and type its potential or its RF amplitude. Only that electrode changes, and an electrode you have just added can be given RF, whether or not the
   instrument had any.
   `einzel electrode set` does the same, and `einzel electrode list` says what each one holds.
+- **Click and drag where ions start, where they are detected and where they are recorded.** Click the lines that mark one in the picture and a card says what it is; drag it by those lines, or type how
+  far. The flights follow as you drag. Marks inside an electrode are drawn over it, paler, so they can be reached. `einzel source move`, `einzel detector move` and `einzel plane move` do the same.
 - **Operate an instrument in steps from the Sequence tab.** Add a phase, say how long it lasts and which voltages it holds or ramps, and the picture follows.
   `einzel phase list`, `add`, `set` and `remove` do the same.
 - **Use a flow calculation's result from the window.** In the Gas settings, choose the file the gas's velocity or pressure is read from. Einzel says what it holds, asks

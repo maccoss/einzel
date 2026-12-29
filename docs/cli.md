@@ -154,10 +154,13 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel ion remove <model.json> --ion <ion>` | Take one out |
 | `einzel plane add <model.json> [--at-mm x,y,z] [--facing x,y,z] [--name <name>]` | Record each ion that crosses a plane, and let it fly on (see "Recording ions on their way") |
 | `einzel plane rename <model.json> --plane <plane> --name <name>` | What its crossings are reported by |
+| `einzel plane move <model.json> --plane <plane> --by-mm x,y[,z]` | Move one (see "Moving the source, the detector and the recording planes") |
 | `einzel plane remove <model.json> --plane <plane>` | Take one out |
 | `einzel source list <model.json>` | What the model starts from, and what recorded ions its project holds that it could start from |
 | `einzel source from <model.json> --file <recording.csv>` | Start its ions as another model's run recorded them: `--plane`, `--way through\|back`, `--in-place` (see "Starting one model where another ended") |
 | `einzel source reset <model.json>` | Describe its ions again, as a cloud like the one recorded |
+| `einzel source move <model.json> --by-mm x,y[,z] [--ion <ion>]` | Move where its ions start |
+| `einzel detector move <model.json> --by-mm x,y[,z] [--plane <plane>]` | Move where flights end |
 | `einzel parameter add <model.json> --name <name> --unit <unit> --value <v>` | A parameter of the model's own, or with `--formula` one worked out from others (see "Working a parameter out from others") |
 | `einzel parameter tie <model.json> --name <name> --formula <formula>` | Have one worked out from others |
 | `einzel parameter free <model.json> --name <name> [--value <v>]` | Have one hold a number again: what its formula comes to, or the one given |
@@ -281,6 +284,20 @@ einzel plane remove lens.json --plane exit
 - **`--facing` is which way counts as through it.** Ions crossing the other way are recorded too, and counted apart.
 - **A plane is named by its name, or by its number from 1.** Where a name is itself a number, or two have the same one, `"#2"` is the second. Where it is and the way through it are settings, so `einzel scan` takes them.
 - A model that follows a density, or whose ions push on each other, has no single ion to record. It is refused with that reason, and the file is as it was.
+
+### Moving the source, the detector and the recording planes
+
+```
+einzel detector move lens.json --by-mm -10,0
+  new setting detectorShiftX, added to the formulas that place the detector
+  the detector -10 mm along x: detectorShiftX 0 to -10 mm
+```
+
+- **A formula is kept**, by the rule `einzel electrode move` has ("Moving and adding electrodes"): the one free setting that places it and nothing else is changed, or it is given a shift of its own.
+  `einzel outline --set` gives one a new place outright, and refuses where a formula says it.
+- **`--ion` is for an ion with a source of its own**, and `--plane` on a detector for one of its further planes. Left out, they mean the source and the plane every model has. Each is a name, or a number from 1.
+- Ions that start as another model recorded them are moved by where they are put. The recording is as it was.
+- One moved where it cannot be, a source into an electrode for one, is refused with the reason, and the file is as it was.
 
 ### Starting one model where another ended
 

@@ -6,6 +6,8 @@ using Einzel.Core.Model;
 using Einzel.Core.Units;
 using Einzel.Io;
 
+using static Einzel.Commands.ModelFormulas;
+
 namespace Einzel.Commands;
 
 /// <summary>An electrode as the document declares it, for finding one to change.</summary>
@@ -101,7 +103,7 @@ public sealed record NewElectrode(string Shape, IReadOnlyList<double> AtMm)
 /// <param name="Errors">Why it was not applied, or what was wrong with the model before it.</param>
 public sealed record ElectrodeEditOutcome(
     string ModelPath, string Action, string Name, int Element, int Copies, bool Applied,
-    IReadOnlyList<string> Changed, IReadOnlyList<string> Notes, IReadOnlyList<EinzelError> Errors)
+    IReadOnlyList<string> Changed, IReadOnlyList<string> Notes, IReadOnlyList<EinzelError> Errors) : IEditOutcome
 {
     /// <summary>Whether the declaration is a repeated set, whose copies are named <c>name-0</c>, <c>name-1</c>.</summary>
     public bool Repeated { get; init; }
@@ -494,13 +496,6 @@ public static partial class ElectrodeCommand
         _ => null,
     };
 
-    // Twelve digits: 0.1 and 0.2 make 0.3 in the document rather than 0.30000000000000004, and
-    // nothing a person or a mesh can tell apart is lost.
-    private static double Tidy(double value) =>
-        double.Parse(value.ToString("G12", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
-
-    private static string Said(double mm) => string.Create(CultureInfo.InvariantCulture, $"{mm:G6}");
-
     private static void Require(bool holds, string path, string constraint, string suggestion)
     {
         if (!holds)
@@ -631,7 +626,7 @@ public static partial class ElectrodeCommand
 
         private void Shift(Target target, int axis, double by, List<(JsonObject Holder, string Key, string? Index)> slots)
         {
-            var written = new List<(JsonObject Quantity, string? Index, int Count)>();
+            var written = new List<WrittenPlace>();
 
             foreach (var (holder, key, index) in slots)
             {
@@ -647,9 +642,9 @@ public static partial class ElectrodeCommand
                     holder[key] = quantity;
                 }
 
-                if (quantity["expression"] is not null)
+                if ((string?)quantity["expression"] is { } expression)
                 {
-                    written.Add((quantity, index, index is null ? 1 : Whole(holder["count"])));
+                    written.Add(new WrittenPlace(expression, formula => quantity["expression"] = formula, index, index is null ? 1 : Whole(holder["count"])));
                 }
                 else
                 {
@@ -659,34 +654,11 @@ public static partial class ElectrodeCommand
                 }
             }
 
-            var said = $"{target.Name} {Said(1e3 * by)} mm along {AxisNames[axis]}";
+            var repeat = target.Electrode["repeat"] is JsonObject r ? (string?)r["index"] ?? "index" : null;
 
-            if (written.Count == 0)
-            {
-                _changed.Add($"{said}: its position is written as numbers, which were changed");
-                return;
-            }
-
-            if (Placing(target, written, by) is not { } setting)
-            {
-                setting = Unused(Stem(target.Name) + "Shift" + AxisNames[axis].ToUpperInvariant());
-                Parameters[setting] = Setting(
-                    0.0, "mm", $"How far '{target.Name}' has been moved along {AxisNames[axis]} from where the model's other settings put it.");
-
-                foreach (var (quantity, _, _) in written)
-                {
-                    quantity["expression"] = With((string)quantity["expression"]!, 1, setting);
-                }
-
-                _changed.Add($"new setting {setting}, added to the formulas that place {target.Name}");
-            }
-
-            var parameter = Parameters[setting]!.AsObject();
-            var old = (double)parameter["value"]!;
-            var now = Tidy(old + (by / UnitRegistry.Resolve((string)parameter["unit"]!).SiFactor));
-
-            parameter["value"] = now;
-            _changed.Add($"{said}: {setting} {Said(old)} to {Said(now)} {(string)parameter["unit"]!}");
+            _changed.AddRange(Placement.Move(
+                _root, _values, target.Name, Stem(target.Name), axis, by, written,
+                repeat, repeat is null ? 1 : Whole(target.Electrode["repeat"]!["count"])));
         }
 
         // How many copies or vertices a count comes to; two where it cannot be worked out, which is
@@ -706,93 +678,6 @@ public static partial class ElectrodeCommand
             catch (EinzelException)
             {
                 return Unknown;
-            }
-        }
-
-        /// <summary>
-        /// The free setting that places these quantities and nothing else: changing it by a distance moves
-        /// every one of them by exactly that distance. Null where there is none.
-        /// </summary>
-        /// <remarks>
-        /// Asked of the distance it is to go and of every copy and vertex, not of a small step of the
-        /// first: <c>max(place, stop)</c> follows <c>place</c> until it reaches the stop, and an electrode
-        /// sent past it would have been reported as moved and stood short.
-        /// </remarks>
-        private string? Placing(Target target, List<(JsonObject Quantity, string? Index, int Count)> written, double by)
-        {
-            if (_values is not { } values)
-            {
-                return null;
-            }
-
-            var candidates = written
-                .Select(w => ExpressionEvaluator.References((string)w.Quantity["expression"]!).ToHashSet(StringComparer.Ordinal))
-                .Aggregate((a, b) => [.. a.Intersect(b, StringComparer.Ordinal)]);
-
-            var repeat = target.Electrode["repeat"] is JsonObject r ? (string?)r["index"] ?? "index" : null;
-            var copies = repeat is null ? 1 : Whole(target.Electrode["repeat"]!["count"]);
-
-            foreach (var name in candidates.Order(StringComparer.Ordinal))
-            {
-                if (Parameters[name] is not JsonObject { } declared || declared["value"] is null
-                    || !values.TryGetValue(name, out var stands)
-                    || stands.Dimension != Dimension.LengthDimension
-                    || SetByAPhase(name)
-                    || Uses(name) != written.Sum(w => Count((string)w.Quantity["expression"]!, name)))
-                {
-                    continue;
-                }
-
-                if (written.All(w => Follows(w, name)))
-                {
-                    return name;
-                }
-            }
-
-            return null;
-
-            bool Follows((JsonObject Quantity, string? Index, int Count) w, string name)
-            {
-                var at = new Dictionary<string, Quantity>(values, StringComparer.Ordinal);
-                var stands = values[name];
-                var expression = (string)w.Quantity["expression"]!;
-
-                for (var place = 0; place < copies * w.Count; place++)
-                {
-                    if (repeat is not null)
-                    {
-                        at[repeat] = Quantity.From(place / w.Count, "1");
-                    }
-
-                    if (w.Index is not null)
-                    {
-                        at[w.Index] = Quantity.From(place % w.Count, "1");
-                    }
-
-                    try
-                    {
-                        // Both ways as well as the way asked: a setting that only happens to answer
-                        // here is not the one that places it.
-                        foreach (var step in new[] { by, 1e-3, -2e-3 })
-                        {
-                            at[name] = stands;
-                            var from = ExpressionEvaluator.Evaluate(expression, at, "/electrode").SiValue;
-                            at[name] = Quantity.From(stands.SiValue + step, "m");
-                            var to = ExpressionEvaluator.Evaluate(expression, at, "/electrode").SiValue;
-
-                            if (!(Math.Abs(to - from - step) <= 1e-9 * Math.Abs(step)))
-                            {
-                                return false;
-                            }
-                        }
-                    }
-                    catch (EinzelException)
-                    {
-                        return false;
-                    }
-                }
-
-                return true;
             }
         }
 
@@ -1078,18 +963,7 @@ public static partial class ElectrodeCommand
             });
         }
 
-        /// <summary>A formula with a setting added to it, or taken from it where the way is less than zero.</summary>
-        /// <remarks>
-        /// A zero written by itself stands for a length, and inside a sum it is a plain number that no length can be added to.
-        /// </remarks>
-        private static string With(string formula, int way, string setting) => ExpressionEvaluator.IsZero(formula)
-            ? (way > 0 ? string.Empty : "-") + setting
-            : $"({formula}) {(way > 0 ? "+" : "-")} {setting}";
-
         private static JsonObject Formula(string expression) => new() { ["expression"] = expression };
-
-        private static JsonObject Setting(double value, string unit, string about) =>
-            new() { ["value"] = Tidy(value), ["unit"] = unit, ["description"] = about };
 
         private static void Append(JsonObject solve, JsonObject electrode)
         {
@@ -1126,83 +1000,13 @@ public static partial class ElectrodeCommand
                     .First(n => !taken.Contains(n, StringComparer.Ordinal));
         }
 
-        // A name as the start of a setting's: letters and digits, the words run together.
-        private static string Stem(string name)
-        {
-            var words = new string([.. name.Select(c => char.IsLetterOrDigit(c) ? c : ' ')])
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var stem = string.Concat(words.Select((w, i) => i == 0 ? w : char.ToUpperInvariant(w[0]) + w[1..]));
+        private static string Stem(string name) => StemOf(name, "electrode");
 
-            return stem.Length == 0 || !char.IsLetter(stem[0]) ? "electrode" + stem : stem;
-        }
+        private string Unused(string wanted) => ModelFormulas.Unused(_root, wanted);
 
-        private string Unused(string wanted)
-        {
-            var name = wanted;
-
-            // An index bound by a repeat would shadow a setting of the same name.
-            for (var n = 2; Parameters.ContainsKey(name) || Uses(name) > 0 || Bound().Contains(name, StringComparer.Ordinal); n++)
-            {
-                name = wanted + n.ToString(CultureInfo.InvariantCulture);
-            }
-
-            return name;
-        }
-
-        private IEnumerable<string> Bound() =>
-            Walk(_root).Where(n => n.Key == "index").Select(n => (string?)n.Value).OfType<string>().Append("index");
-
-        private bool SetByAPhase(string setting) =>
-            Walk(_root).Any(n => n.Key is "set" or "ramp" && n.Value is JsonObject values && values.ContainsKey(setting));
+        private bool SetByAPhase(string setting) => ModelFormulas.SetByAPhase(_root, setting);
 
         private int Uses(string setting) => Within(_root, setting);
-
-        private static int Within(JsonNode node, string setting) => Expressions(node).Sum(e => Count(e, setting));
-
-        private static bool Refers(JsonNode node, string setting) => Within(node, setting) > 0;
-
-        private static int Count(string expression, string setting)
-        {
-            var count = 0;
-            Words(expression, w => { count += w == setting ? 1 : 0; return w; });
-            return count;
-        }
-
-        // A scalar's expression is a string and a vector's is a list of them.
-        private static IEnumerable<string> Expressions(JsonNode node) =>
-            Walk(node).Where(n => n.Key == "expression").SelectMany(n => n.Value switch
-            {
-                JsonArray several => several.Select(v => v?.ToString() ?? string.Empty),
-                { } one => [one.ToString()],
-                _ => [],
-            });
-
-        private static IEnumerable<(string Key, JsonNode? Value)> Walk(JsonNode? node)
-        {
-            switch (node)
-            {
-                case JsonObject members:
-                    foreach (var (key, value) in members)
-                    {
-                        yield return (key, value);
-
-                        foreach (var below in Walk(value))
-                        {
-                            yield return below;
-                        }
-                    }
-
-                    break;
-
-                case JsonArray items:
-                    foreach (var below in items.SelectMany(Walk))
-                    {
-                        yield return below;
-                    }
-
-                    break;
-            }
-        }
 
         private static void Rename(JsonNode node, string from, string to)
         {
@@ -1224,40 +1028,6 @@ public static partial class ElectrodeCommand
                 JsonArray a => a.SelectMany(Holders),
                 _ => [],
             };
-        }
-
-        // An expression with each word replaced, a word being what the evaluator reads as one.
-        private static string Words(string expression, Func<string, string> replace)
-        {
-            var text = new System.Text.StringBuilder(expression.Length);
-
-            for (var i = 0; i < expression.Length;)
-            {
-                if (!char.IsLetter(expression[i]) && expression[i] != '_')
-                {
-                    // A number's exponent is not a word: 1e3.
-                    var digits = char.IsAsciiDigit(expression[i]);
-                    text.Append(expression[i++]);
-
-                    while (digits && i < expression.Length && (char.IsLetterOrDigit(expression[i]) || expression[i] == '.'))
-                    {
-                        text.Append(expression[i++]);
-                    }
-
-                    continue;
-                }
-
-                var start = i;
-
-                while (i < expression.Length && (char.IsLetterOrDigit(expression[i]) || expression[i] == '_'))
-                {
-                    i++;
-                }
-
-                text.Append(replace(expression[start..i]));
-            }
-
-            return text.ToString();
         }
     }
 }

@@ -200,6 +200,7 @@ public static partial class Program
             "ion" => Ion(args, options),
             "plane" => Plane(args, options),
             "source" => Source(args, options),
+            "detector" => Detector(args, options),
             "parameter" => Parameter(args, options),
             "gas" => GasField(args, options),
             "project" => Project(options),
@@ -915,11 +916,14 @@ public static partial class Program
           plane add <model.json> [--at-mm x,y,z] [--facing x,y,z] [--name <name>]
                 record each ion that crosses a plane, and let it fly on
           plane rename <model.json> --plane <plane> --name <name>
+          plane move <model.json> --plane <plane> --by-mm x,y[,z]
           plane remove <model.json> --plane <plane>
           source list <model.json>      what recorded ions the model could start from
           source from <model.json> --file <recording.csv> [--plane <plane>] [--way through|back] [--in-place]
                 start its ions as another model's run recorded them
           source reset <model.json>     describe them again, as a cloud like the one recorded
+          source move <model.json> --by-mm x,y[,z] [--ion <ion>]
+          detector move <model.json> --by-mm x,y[,z] [--plane <plane>]
           parameter add <model.json> --name <name> --unit <unit> --value <v> | --formula <formula>
           parameter tie <model.json> --name <name> --formula <formula>
           parameter free <model.json> --name <name> [--value <v>]

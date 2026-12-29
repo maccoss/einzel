@@ -490,7 +490,7 @@ beam get this far". A spread is absent where there is one crossing, not zero.
   it, and is not refused.
 - `einzel render still` and the window draw each as an open square with an arrow the way of its normal. The square's size is a
   convention, since a plane has no edge; a detector's has a cross in it.
-- `einzel plane` adds, names and removes them.
+- `einzel plane` adds, names, moves and removes them.
 
 Checked against closed forms: an ion in a uniform field crosses three planes at
 `(-v + sqrt(v^2 + 2 a x)) / a` to a part in 10^9, on the plane to 10^-13 m; an ion in an

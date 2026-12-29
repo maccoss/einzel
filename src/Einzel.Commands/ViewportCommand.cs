@@ -174,6 +174,9 @@ public sealed record FlightEnds(
     IReadOnlyList<double> DetectorNormal,
     double SpanMm)
 {
+    /// <summary>The ion that <see cref="SourceMm"/> is the source of, where it has one of its own; null for the model's.</summary>
+    public string? SourceIon { get; init; }
+
     /// <summary>The detector plane's declared radius, in millimeters, or null where it has none.</summary>
     public double? DetectorRadiusMm { get; init; }
 
@@ -190,7 +193,11 @@ public sealed record FlightEnds(
 /// <summary>One further place ions start from.</summary>
 /// <param name="PointMm">Where, in millimeters.</param>
 /// <param name="Direction">The way the nominal ion sets off.</param>
-public sealed record SourceMark(IReadOnlyList<double> PointMm, IReadOnlyList<double> Direction);
+public sealed record SourceMark(IReadOnlyList<double> PointMm, IReadOnlyList<double> Direction)
+{
+    /// <summary>The ion whose own source it is, or null for the model's.</summary>
+    public string? Ion { get; init; }
+}
 
 /// <summary>One further plane of a detector, as a picture needs it.</summary>
 /// <param name="Name">The plane's declared name.</param>
@@ -1005,7 +1012,13 @@ public static class ViewportCommand
     private static FlightEnds Ends(CompiledModel model, IReadOnlyList<TrajectoryPath> paths, IReadOnlyList<CompiledModel>? parts = null)
     {
         // Of several species the model's own source may start nothing, or not be declared at all.
-        var sources = (parts ?? [model]).Select(part => (part.SourcePosition, part.SourceDirection)).Distinct().ToList();
+        // One mark for each source the model declares, since each is moved by itself wherever it stands.
+        var sources = (parts ?? [model])
+            .Select((part, i) => (
+                Ion: model.IsMixture && parts is not null && model.Species[i].Source is not null ? model.Species[i].Name : null,
+                part.SourcePosition,
+                part.SourceDirection))
+            .Distinct().ToList();
         var low = new[] { double.MaxValue, double.MaxValue, double.MaxValue };
         var high = new[] { double.MinValue, double.MinValue, double.MinValue };
 
@@ -1025,7 +1038,7 @@ public static class ViewportCommand
             Cover(point[0], point[1], point[2]);
         }
 
-        foreach (var (at, _) in sources)
+        foreach (var (_, at, _) in sources)
         {
             Cover(at.X * 1e3, at.Y * 1e3, at.Z * 1e3);
         }
@@ -1056,7 +1069,7 @@ public static class ViewportCommand
         var marks = sources
             .Select(source => new SourceMark(
                 [source.SourcePosition.X * 1e3, source.SourcePosition.Y * 1e3, source.SourcePosition.Z * 1e3],
-                [source.SourceDirection.X, source.SourceDirection.Y, source.SourceDirection.Z]))
+                [source.SourceDirection.X, source.SourceDirection.Y, source.SourceDirection.Z]) { Ion = source.Ion })
             .ToList();
 
         return new FlightEnds(
@@ -1066,6 +1079,7 @@ public static class ViewportCommand
             [model.DetectorNormal.X, model.DetectorNormal.Y, model.DetectorNormal.Z],
             span)
         {
+            SourceIon = marks[0].Ion,
             DetectorRadiusMm = model.DetectorRadiusSi * 1e3,
             FurtherPlanes =
             [

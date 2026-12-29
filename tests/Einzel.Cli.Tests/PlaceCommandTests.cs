@@ -1,0 +1,279 @@
+using System.Text.Json.Nodes;
+
+using Einzel.Commands;
+using Einzel.Core.Errors;
+using Einzel.Core.Geometry;
+using Einzel.Core.Model;
+using Einzel.Library;
+
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Einzel.Cli.Tests;
+
+/// <summary>Moving where ions start, end and are recorded: what a drag of one of the picture's marks does to the document.</summary>
+public sealed class PlaceCommandTests(ITestOutputHelper output) : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("einzel-places").FullName;
+
+    /// <inheritdoc/>
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    /// <summary>Every shipped device.</summary>
+    public static TheoryData<string> Templates() => [.. DeviceTemplates.Names()];
+
+    /// <summary>
+    /// A flight through nothing with everything the picture marks: two ions with a source each, a second plane
+    /// flights can end at, and two planes they are recorded at.
+    /// </summary>
+    internal static string WithMarks(string further = "back") => $$"""
+        {
+          "schemaVersion": "{{ModelSchema.CurrentVersion}}",
+          "name": "marks",
+          "parameters": {
+            "start": { "value": 5, "unit": "mm", "minimum": -50, "maximum": 50, "description": "Where the heavy ion starts." },
+            "far": { "value": 40, "unit": "mm", "minimum": 1, "maximum": 400, "description": "Where flights end." }
+          },
+          "fields": [{ "type": "fieldFree" }],
+          "source": {
+            "position": { "value": [0, 0, 0], "unit": "mm" },
+            "direction": { "value": [1, 0, 0] },
+            "accelerationPotential": { "value": 4000, "unit": "V" }
+          },
+          "species": [
+            { "name": "light", "massToCharge": { "value": 200, "unit": "Da" }, "chargeNumber": 1 },
+            { "name": "heavy", "massToCharge": { "value": 800, "unit": "Da" }, "chargeNumber": 1,
+              "source": {
+                "position": { "expression": ["start", "0", "0"], "unit": "mm" },
+                "direction": { "value": [1, 0, 0] },
+                "accelerationPotential": { "value": 4000, "unit": "V" } } }
+          ],
+          "detector": {
+            "planePoint": { "expression": ["far", "0", "0"], "unit": "mm" },
+            "normal": { "value": [-1, 0, 0] },
+            "planes": [
+              { "name": "{{further}}", "planePoint": { "value": [-20, 0, 0], "unit": "mm" }, "normal": { "value": [1, 0, 0] }, "radius": { "value": 5, "unit": "mm" } } ]
+          },
+          "transport": { "mode": "trajectory", "maximumFlightTime": { "value": 100, "unit": "us" } },
+          "record": { "planes": [
+            { "name": "gate", "planePoint": { "value": [0.02, 0, 0], "unit": "m" }, "normal": { "value": [1, 0, 0] } },
+            { "planePoint": { "expression": ["far * 5 / 8", "0", "0"], "unit": "mm" }, "normal": { "value": [1, 0, 0] }, "name": "1" } ] }
+        }
+        """;
+
+    private string Write(string text)
+    {
+        var path = Path.Combine(_root, Guid.NewGuid().ToString("N") + ".json");
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    private string Model(string name)
+    {
+        var path = Path.Combine(_root, name + ".json");
+        ProjectCommands.New(path, DeviceTemplates.Names().Contains(name) ? "template" : "example", name);
+        return path;
+    }
+
+    // As from the folder of the models here, where the files they name are.
+    private CompiledModel Compiled(string text) => ModelFile.Compiled(Path.Combine(_root, "model.json"), text);
+
+    // Everything that can be moved here, and where it is.
+    private static List<(PlaceKind Kind, string? Name, Vec3 At)> Places(CompiledModel model) =>
+    [
+        (PlaceKind.Source, null, model.SourcePosition),
+        .. model.Species.Where(s => s.Source is not null).Select(s => (PlaceKind.Source, (string?)s.Name, s.Source!.Position)),
+        (PlaceKind.Detector, null, model.DetectorPoint),
+        .. model.FurtherDetectorPlanes.Select(p => (PlaceKind.Detector, (string?)p.Name, p.Point)),
+        .. model.RecordingPlanes.Select(p => (PlaceKind.Plane, (string?)p.Name, p.Point)),
+    ];
+
+    // Where all the metal is, as distances to it from a spread of places.
+    private static List<double> Metal(CompiledModel model) =>
+    [
+        .. from f in model.Fields
+           from e in f.Solve?.Electrodes ?? []
+           where e.Shape != ElectrodeShape.EdgeProfile
+           from i in Enumerable.Range(0, 12)
+           select e.SignedDistance(3e-3 * i, 1e-3 * (i % 5)),
+        .. from f in model.Fields
+           from e in f.Solve3D?.Electrodes ?? []
+           from i in Enumerable.Range(0, 12)
+           select e.SignedDistance(3e-3 * i, 1e-3 * (i % 5), 1e-3 * (i % 3)),
+    ];
+
+    private void EachGoesWhereItIsSentAndNothingElseMoves(string path)
+    {
+        var before = File.ReadAllText(path);
+        var model = Compiled(before);
+        var places = Places(model);
+        var metal = Metal(model);
+        var moved = 0;
+
+        for (var which = 0; which < places.Count; which++)
+        {
+            for (var axis = 0; axis < 3; axis++)
+            {
+                var by = new double[3];
+                by[axis] = 0.125;
+
+                var (text, outcome) = PlaceCommand.Move(path, places[which].Kind, places[which].Name, by);
+
+                if (!outcome.Applied)
+                {
+                    // Where it would not be allowed to stand, the model's own reason is given and nothing is changed.
+                    Assert.NotEmpty(outcome.Errors);
+                    output.WriteLine($"{Path.GetFileName(path)} {outcome.Name} {"xyz"[axis]}: {outcome.Errors[0].Constraint}");
+                    continue;
+                }
+
+                moved++;
+
+                var now = Compiled(text);
+                var stands = Places(now);
+
+                for (var i = 0; i < places.Count; i++)
+                {
+                    var to = places[i].At + (i == which ? new Vec3(1e-3 * by[0], 1e-3 * by[1], 1e-3 * by[2]) : default);
+
+                    Assert.True((stands[i].At - to).Length < 1e-12, $"{Path.GetFileName(path)}: moving {outcome.Name} along {"xyz"[axis]} put {places[i].Kind} {places[i].Name} {1e3 * (stands[i].At - to).Length} mm out");
+                }
+
+                Assert.Equal(metal, Metal(now));
+
+                // The next move finds the setting the first one made or changed, and going back leaves it where it was.
+                var again = Write(text);
+                var (back, returned) = PlaceCommand.Move(again, places[which].Kind, places[which].Name, [.. by.Select(d => -d)]);
+
+                Assert.True(returned.Applied);
+                Assert.DoesNotContain(returned.Changed, line => line.StartsWith("new setting", StringComparison.Ordinal));
+                Assert.True((Places(Compiled(back))[which].At - places[which].At).Length < 1e-12);
+            }
+        }
+
+        Assert.True(moved > 0, $"nothing in {Path.GetFileName(path)} could be moved");
+        Assert.Equal(before, File.ReadAllText(path));
+    }
+
+    /// <summary>Everything a shipped device marks, along each axis: it is where it was plus the move, and nothing else is anywhere else.</summary>
+    [Theory]
+    [MemberData(nameof(Templates))]
+    public void InEveryTemplate(string name) => EachGoesWhereItIsSentAndNothingElseMoves(Model(name));
+
+    /// <summary>The same in every example, most of which write their places as numbers.</summary>
+    [Fact]
+    public void InEveryExample()
+    {
+        Assert.NotEmpty(ExampleModels.Names);
+
+        foreach (var name in ExampleModels.Names)
+        {
+            EachGoesWhereItIsSentAndNothingElseMoves(Model(name));
+        }
+    }
+
+    /// <summary>The same where there is more than one of each.</summary>
+    [Fact]
+    public void WhereThereAreSeveral() => EachGoesWhereItIsSentAndNothingElseMoves(Write(WithMarks()));
+
+    /// <summary>
+    /// A setting only one place uses is changed; one that something else uses is left, and the place gets a shift of its own;
+    /// a number is changed as a number, in the unit it was written in.
+    /// </summary>
+    [Fact]
+    public void AFormulaIsKeptAndANumberIsChanged()
+    {
+        var path = Write(WithMarks());
+
+        var heavy = JsonNode.Parse(PlaceCommand.Move(path, PlaceKind.Source, "heavy", [2, 0, 0]).Text)!;
+        Assert.Equal(7.0, (double)heavy["parameters"]!["start"]!["value"]!);
+        Assert.Equal("start", (string)heavy["species"]![1]!["source"]!["position"]!["expression"]![0]!);
+
+        // The detector's setting is in a recording plane's formula too.
+        var detector = JsonNode.Parse(PlaceCommand.Move(path, PlaceKind.Detector, null, [2, 0, 0]).Text)!;
+        Assert.Equal(40.0, (double)detector["parameters"]!["far"]!["value"]!);
+        Assert.Equal(2.0, (double)detector["parameters"]!["detectorShiftX"]!["value"]!);
+        Assert.Contains("detectorShiftX", (string)detector["detector"]!["planePoint"]!["expression"]![0]!, StringComparison.Ordinal);
+
+        var gate = JsonNode.Parse(PlaceCommand.Move(path, PlaceKind.Plane, "gate", [2, 0, 0]).Text)!;
+        Assert.Equal(0.022, (double)gate["record"]!["planes"]![0]!["planePoint"]!["value"]![0]!);
+    }
+
+    /// <summary>A plane is found by its name first, then by its number; and by #2 only by its number.</summary>
+    [Fact]
+    public void WhichIsSaidByNameOrByNumber()
+    {
+        var path = Write(WithMarks());
+        string Moved(PlaceKind kind, string name) => PlaceCommand.Move(path, kind, name, [1, 0, 0]).Outcome.Name;
+
+        // The second plane is called 1.
+        Assert.Equal("1", Moved(PlaceKind.Plane, "1"));
+        Assert.Equal("1", Moved(PlaceKind.Plane, "2"));
+        Assert.Equal("gate", Moved(PlaceKind.Plane, "#1"));
+        Assert.Equal("back", Moved(PlaceKind.Detector, "1"));
+        Assert.Equal("the source of heavy", Moved(PlaceKind.Source, "2"));
+    }
+
+    /// <summary>What there is none of is refused, naming what there is.</summary>
+    [Theory]
+    [InlineData(PlaceKind.Source, "middling", "light, heavy")]
+    [InlineData(PlaceKind.Source, "light", "leave --ion out")]
+    [InlineData(PlaceKind.Detector, "front", "back")]
+    [InlineData(PlaceKind.Plane, "exit", "gate, 1")]
+    public void WhatIsNotThereIsRefused(PlaceKind kind, string name, string says)
+    {
+        var path = Write(WithMarks());
+        var refused = Assert.Throws<EinzelException>(() => PlaceCommand.Move(path, kind, name, [1, 0, 0]));
+
+        Assert.Contains(says, refused.Error.Suggestion, StringComparison.Ordinal);
+    }
+
+    /// <summary>No distance, or one that is no number, is refused before the model is read.</summary>
+    [Fact]
+    public void ADistanceIsAsked()
+    {
+        var path = Write(WithMarks());
+
+        foreach (var by in new double[][] { [0, 0, 0], [double.NaN, 0, 0], [1], [1, 2, 3, 4] })
+        {
+            Assert.Throws<EinzelException>(() => PlaceCommand.Move(path, PlaceKind.Source, null, by));
+        }
+    }
+
+    /// <summary>A source taken behind the detector is not a model: nothing is changed, and it says why.</summary>
+    [Fact]
+    public void WhereItCannotStandItIsNotPut()
+    {
+        var path = Write(WithMarks());
+        var (_, outcome) = PlaceCommand.Move(path, PlaceKind.Source, null, [100, 0, 0]);
+
+        Assert.False(outcome.Applied);
+        Assert.NotEmpty(outcome.Errors);
+    }
+
+    /// <summary>Ions recorded elsewhere are moved by where they are put, and one that said nowhere stood where they were recorded.</summary>
+    [Fact]
+    public void RecordedIonsAreMovedByWhereTheyArePut()
+    {
+        var path = Model("einzel-lens");
+        var file = Path.Combine(_root, "other.crossings.csv");
+        File.WriteAllText(file, "plane,ion,crossing,direction,time_us,x_mm,y_mm,z_mm,vx_m_per_s,vy_m_per_s,vz_m_per_s\nxy,0,1,1,2,10,0,0,20000,0,0\n");
+        File.WriteAllText(path, SourceCommand.From(path, file, null, null, false).Text);
+
+        var before = Compiled(File.ReadAllText(path)).SourcePosition;
+        var (text, outcome) = PlaceCommand.Move(path, PlaceKind.Source, null, [0.5, 0, 0]);
+
+        Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+        Assert.True((Compiled(text).SourcePosition - before - new Vec3(5e-4, 0, 0)).Length < 1e-12);
+
+        // With no place given they are where they were recorded.
+        var root = JsonNode.Parse(File.ReadAllText(path))!;
+        root["source"]!["recorded"]!.AsObject().Remove("position");
+        File.WriteAllText(path, root.ToJsonString());
+        before = Compiled(File.ReadAllText(path)).SourcePosition;
+        (text, outcome) = PlaceCommand.Move(path, PlaceKind.Source, null, [0.5, 0, 0]);
+
+        Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+        Assert.True((Compiled(text).SourcePosition - before - new Vec3(5e-4, 0, 0)).Length < 1e-12);
+    }
+}

@@ -283,6 +283,7 @@ public sealed partial class MainWindow : Window, IDisposable
         WirePlay();
 
         _electrodes.Changed += (_, _) => ShowElectrode();
+        WirePlaces();
         WireElectrodes();
         this.FindControl<Button>("HideElectrode")!.Click += (_, _) => _electrodes.Hide();
         this.FindControl<Button>("HideElectrodeGroup")!.Click += (_, _) => _electrodes.HideGroup();
@@ -709,6 +710,7 @@ public sealed partial class MainWindow : Window, IDisposable
             _drawn = null;
             PlayedAgain(null);
             _electrodes.Show(null);
+            ShowPlace(null);
             _cut.Forget();
             this.FindControl<ToggleButton>("CutOpen")!.IsChecked = false;
         }
@@ -729,6 +731,7 @@ public sealed partial class MainWindow : Window, IDisposable
         this.FindControl<ItemsControl>("CommandList")!.ItemsSource = _tree.Commands;
 
         _editor = new ElectrodeEditor(_session);
+        _places = new PlaceEditor(_session);
         this.FindControl<ToggleButton>("AddElectrode")!.IsChecked = false;
         _results = new ResultsViewModel(_session);
         _regime = new RegimeViewModel(_session);
@@ -936,6 +939,7 @@ public sealed partial class MainWindow : Window, IDisposable
             _view.Replace(outcome, cut);
         }
 
+        _places?.Show(outcome);
         _electrodes.Show(outcome);
         ShowCut();
         PlayedAgain(outcome);
@@ -1559,7 +1563,9 @@ public sealed partial class MainWindow : Window, IDisposable
         // Its handles before the metal, which one may stand in front of.
         var handle = HandleAt(point.Position);
 
-        _drag = ViewportGestures.On(_drag, Moving, Moving && (handle is not null || OnSelected(clipX, clipY, point.Position)));
+        var placed = OnPlace(point.Position);
+
+        _drag = ViewportGestures.On(_drag, Moving || placed, placed || (Moving && (handle is not null || OnSelected(clipX, clipY, point.Position))));
 
         if (_drag == ViewportDrag.Electrode && _trial.Row is { } trying)
         {
@@ -1573,8 +1579,9 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         _pivot = _drag == ViewportDrag.Turn ? view.Pick(clipX, clipY)?.PointMm : null;
-        _handle = _drag == ViewportDrag.Electrode ? handle : null;
-        _grabbed = _drag == ViewportDrag.Electrode && _handle is null ? view.Pick(clipX, clipY)?.PointMm : null;
+        _placing = _drag == ViewportDrag.Electrode && placed;
+        _handle = _drag == ViewportDrag.Electrode && !placed ? handle : null;
+        _grabbed = _drag == ViewportDrag.Electrode && !placed && _handle is null ? view.Pick(clipX, clipY)?.PointMm : null;
 
         e.Pointer.Capture(_host);
         e.Handled = true;
@@ -1586,7 +1593,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         if (_dragFrom is not { } from || _view is not { } view)
         {
-            _host.Cursor = HandleAt(at) is null ? null : OverHandle;
+            _host.Cursor = HandleAt(at) is null && !OnPlace(at) ? null : OverHandle;
             ReadAt(at);
             return;
         }
@@ -1648,6 +1655,12 @@ public sealed partial class MainWindow : Window, IDisposable
         }
         else if (_dragFrom is not null && _drag == ViewportDrag.Electrode)
         {
+            // A click on the mark selected goes on to another that is there too, which could not be got at otherwise.
+            if (_placing && !_dragging && _view?.MarkAt(_dragStart.X, _dragStart.Y, _places?.Selected) is { } next)
+            {
+                _places?.Click(next);
+            }
+
             DropElectrode(moved: _dragging);
         }
         else if (_dragFrom is not null && _drag == ViewportDrag.Turn && !_dragging && _view is { } clicked)
@@ -1655,7 +1668,9 @@ public sealed partial class MainWindow : Window, IDisposable
             var (x, y) = ViewportGestures.Clip(
                 _dragStart.X, _dragStart.Y, _host.Bounds.Width, _host.Bounds.Height);
 
-            _electrodes.Click(clicked.ElectrodeAt(x, y));
+            // One thing at a time. A mark is a few lines, so where the pointer is on one it is what was meant.
+            _places?.Click(clicked.MarkAt(_dragStart.X, _dragStart.Y));
+            _electrodes.Click(_places?.Selected is null ? clicked.ElectrodeAt(x, y) : null);
         }
 
         EndDrag();
@@ -1916,6 +1931,12 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         var selected = _electrodes.Selected;
 
+        if (selected is not null)
+        {
+            // One made by adding it is selected when it is drawn, whatever was before.
+            _places?.Click(null);
+        }
+
         if (_view is { } view && !ReferenceEquals(view.HiddenElectrodes, _electrodes.Hidden))
         {
             view.HiddenElectrodes = _electrodes.Hidden;
@@ -1939,6 +1960,7 @@ public sealed partial class MainWindow : Window, IDisposable
         this.FindControl<DockPanel>("ElectrodesHidden")!.IsVisible = _electrodes.HiddenText is not null;
         Text("HiddenElectrodes", _electrodes.HiddenText ?? string.Empty);
         SelectForEditing();
+        ShowPlaceCard();
     }
 
     /// <summary>Hides the panels either side of the picture, or puts them back.</summary>

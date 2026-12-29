@@ -1,0 +1,195 @@
+using System.Text.Json.Nodes;
+
+using Einzel.Core.Errors;
+using Einzel.Core.Model;
+using Einzel.Core.Units;
+
+using static Einzel.Commands.ModelFormulas;
+using static Einzel.Commands.Refusal;
+
+namespace Einzel.Commands;
+
+/// <summary>What stands at a place in an instrument beside its electrodes.</summary>
+public enum PlaceKind
+{
+    /// <summary>Where the ions start.</summary>
+    Source,
+
+    /// <summary>A plane of the detector, where flights end.</summary>
+    Detector,
+
+    /// <summary>A plane ions are recorded at as they cross it.</summary>
+    Plane,
+}
+
+/// <summary>
+/// Moves where the ions start, where they are detected and where they are recorded: <c>einzel source move</c>,
+/// <c>einzel detector move</c> and <c>einzel plane move</c>, and what the window does when one is dragged.
+/// </summary>
+/// <remarks>
+/// By the rule an electrode is moved by (<see cref="Placement"/>), since nearly every shipped instrument places these by formulas too:
+/// a formula is never replaced by a number. <c>einzel outline --set</c> gives one a new place, and refuses where a formula does.
+/// </remarks>
+public static class PlaceCommand
+{
+    /// <summary>Moves one.</summary>
+    /// <param name="modelPath">The model document.</param>
+    /// <param name="kind">What it is.</param>
+    /// <param name="name">
+    /// Which: the ion a source of its own belongs to, or a plane's name. Null for the model's own source, and for the plane the detector always has.
+    /// </param>
+    /// <param name="byMm">How far along x, y and z, in millimeters.</param>
+    /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
+    /// <exception cref="EinzelException">There is no such thing, or the distance is not one.</exception>
+    public static (string Text, NamedEditOutcome Outcome) Move(string modelPath, PlaceKind kind, string? name, IReadOnlyList<double> byMm)
+    {
+        ArgumentNullException.ThrowIfNull(byMm);
+
+        if (byMm.Count is not (2 or 3) || !byMm.All(double.IsFinite))
+        {
+            throw Refused("by-mm", "a move is a finite distance along each axis", "give x,y or x,y,z in millimeters");
+        }
+
+        if (byMm.All(d => d == 0.0))
+        {
+            throw Refused("by-mm", "the move is nothing along every axis", "give a distance other than zero");
+        }
+
+        var edit = new Editing(modelPath);
+        var (vector, stem, called) = edit.Find(kind, name);
+
+        edit.Move(vector, stem, called, byMm);
+
+        return edit.Finish(called);
+    }
+
+    private sealed class Editing : ModelEditing
+    {
+        private readonly Dictionary<string, Quantity>? _values;
+
+        public Editing(string modelPath)
+            : base(modelPath) =>
+            _values = (Before.Model?.Parameters ?? ParameterSurface.Resolve(Document.Parameters, null, []))
+                ?.Values().ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+
+        /// <summary>What places one, what a setting of its own is called by, and what it is called.</summary>
+        public (JsonObject Vector, string Stem, string Called) Find(PlaceKind kind, string? name) => kind switch
+        {
+            PlaceKind.Source => Source(name),
+            PlaceKind.Detector when name is null => (
+                Root["detector"]?["planePoint"] as JsonObject ?? throw Nowhere("/detector/planePoint", "the model does not say where its detector is"),
+                "detector",
+                "the detector"),
+            PlaceKind.Detector => Named("detector", name, "the detector has no further plane", "leave --plane out for the plane it always has"),
+            _ => Named("record", name ?? string.Empty, "the model has no recording plane", "add one with 'einzel plane add'"),
+        };
+
+        public void Move(JsonObject vector, string stem, string called, IReadOnlyList<double> byMm)
+        {
+            var given = vector["expression"] as JsonArray ?? vector["value"] as JsonArray
+                ?? throw Nowhere("/", $"where {called} is does not read as three numbers or three formulas");
+            var formulas = vector["expression"] is JsonArray;
+
+            for (var axis = 0; axis < byMm.Count; axis++)
+            {
+                if (byMm[axis] == 0.0)
+                {
+                    continue;
+                }
+
+                while (given.Count <= axis)
+                {
+                    given.Add(formulas ? "0" : (JsonNode)0.0);
+                }
+
+                var by = 1e-3 * byMm[axis];
+                var written = new List<WrittenPlace>();
+
+                if (formulas)
+                {
+                    var at = axis;
+
+                    written.Add(new WrittenPlace(given[at]?.ToString() ?? "0", formula => given[at] = formula));
+                }
+                else
+                {
+                    given[axis] = Tidy((double)given[axis]! + (by / UnitRegistry.Resolve((string?)vector["unit"] ?? string.Empty).SiFactor));
+                }
+
+                foreach (var line in Placement.Move(Root, _values, called, stem, axis, by, written))
+                {
+                    Say(line);
+                }
+            }
+        }
+
+        public (string Text, NamedEditOutcome Outcome) Finish(string called)
+        {
+            var (text, applied, changed, errors) = Finished();
+
+            return (text, new NamedEditOutcome(ModelPath, "move", called, applied, changed, errors));
+        }
+
+        private (JsonObject Vector, string Stem, string Called) Source(string? ion)
+        {
+            var holder = Root["source"] as JsonObject;
+            var (stem, called) = ("source", "the ion source");
+
+            if (ion is not null)
+            {
+                var (kind, _, known) = Which(Root["species"], "ion", ion, "the model flies one kind of ion", "leave --ion out");
+
+                ion = known;
+                holder = kind["source"] as JsonObject
+                    ?? throw Refused("ion", $"'{ion}' has no source of its own", "it starts where the model's ions do: leave --ion out to move that");
+                (stem, called) = (StemOf(ion) + "Source", $"the source of {ion}");
+            }
+
+            if (holder is null)
+            {
+                throw Nowhere("/source", "the model has no source of its own", "say whose with --ion");
+            }
+
+            if (holder["recorded"] is JsonObject recorded)
+            {
+                // Left out, the point the ions are turned about stays where it was recorded.
+                if (recorded["position"] is not JsonObject)
+                {
+                    recorded["position"] = recorded["pivot"]?.DeepClone() ?? new JsonObject { ["value"] = new JsonArray(0.0, 0.0, 0.0), ["unit"] = "mm" };
+                }
+
+                return (recorded["position"]!.AsObject(), stem, called);
+            }
+
+            return (holder["position"] as JsonObject ?? throw Nowhere("/source/position", "the model does not say where its ions start"), stem, called);
+        }
+
+        private (JsonObject Vector, string Stem, string Called) Named(string block, string name, string none, string otherwise)
+        {
+            var (plane, at, called) = Which(Root[block]?["planes"], "plane", name, none, otherwise);
+
+            return (
+                plane["planePoint"] as JsonObject ?? throw Nowhere($"/{block}/planes/{at}/planePoint", $"the model does not say where {called} is"),
+                StemOf(called),
+                called);
+        }
+
+        // By #2, then by name, then by 2, as the other commands that take one of a list have it.
+        private static (JsonObject Item, int At, string Called) Which(JsonNode? list, string noun, string asked, string none, string otherwise)
+        {
+            var items = (list as JsonArray ?? []).OfType<JsonObject>().ToList();
+            var names = items.Select((item, i) => NamedListEditing.NameOf((string?)item["name"], noun, i)).ToList();
+            var at = ByNumber.Find(asked, items.Count, marked: true)
+                ?? (names.IndexOf(asked) is >= 0 and var named ? named : ByNumber.Find(asked, items.Count, marked: false));
+
+            return at is { } found
+                ? (items[found], found, names[found])
+                : throw (items.Count == 0
+                    ? Refused(noun, none, otherwise)
+                    : Refused(noun, $"there is no {noun} called '{asked}' there", "there are " + string.Join(", ", names)));
+        }
+
+        private static EinzelException Nowhere(string path, string constraint, string suggestion = "give it a place in the model first") =>
+            Refused(path, constraint, suggestion);
+    }
+}
