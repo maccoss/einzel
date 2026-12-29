@@ -15,6 +15,9 @@ public enum HeavyRun
     /// <summary>The model worked out as single ions and as a density.</summary>
     Compare,
 
+    /// <summary>The figures worked out on a finer mesh.</summary>
+    Mesh,
+
     /// <summary>The scan panel varying a parameter.</summary>
     Scan,
 
@@ -101,6 +104,8 @@ public sealed class RunGate : IDisposable
             HeavyRun.Compare =>
                 "stopping - the comparison ends after the ion in flight, at the density's next step, or when the field "
                 + "solve in progress finishes",
+            HeavyRun.Mesh =>
+                "stopping - the check ends when the field solve or the figure in progress finishes",
             HeavyRun.Scan =>
                 "stopping - the scan ends when the points under way have finished; no more are "
                 + "started, and nothing is stored",

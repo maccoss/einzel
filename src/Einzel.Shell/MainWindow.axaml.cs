@@ -315,6 +315,10 @@ public sealed partial class MainWindow : Window, IDisposable
                         Text("CompareStatus", stopping);
                         break;
 
+                    case HeavyRun.Mesh:
+                        Text("ResultsCostSays", stopping);
+                        break;
+
                     case HeavyRun.Scan:
                         Text("ScanStatus", stopping);
                         break;
@@ -1167,7 +1171,8 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _resultsRun.IsEnabled = _resultsPreview.IsEnabled = _regimeInspect.IsEnabled =
             this.FindControl<Button>("ScanRun")!.IsEnabled =
-            this.FindControl<Button>("ResultsCost")!.IsEnabled = this.FindControl<Button>("ResultsSolve")!.IsEnabled = this.FindControl<Button>("CompareRun")!.IsEnabled =
+            this.FindControl<Button>("ResultsCost")!.IsEnabled = this.FindControl<Button>("ResultsSolve")!.IsEnabled =
+            this.FindControl<Button>("ResultsMesh")!.IsEnabled = this.FindControl<Button>("CompareRun")!.IsEnabled =
             this.FindControl<Button>("ScanUse")!.IsEnabled =
             _session is not null && idle;
 

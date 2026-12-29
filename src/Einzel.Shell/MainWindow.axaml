@@ -1077,6 +1077,8 @@
                       ToolTip.Tip="einzel estimate - what a run would take on this computer, from a short trial" />
               <Button x:Name="ResultsSolve" Content="Check field" FontSize="12"
                       ToolTip.Tip="einzel solve - whether the field settled, and how fine its mesh is" />
+              <Button x:Name="ResultsMesh" Content="Check mesh" FontSize="12"
+                      ToolTip.Tip="einzel mesh - works every figure out again at half the cell size, and says how far each one moves" />
             </StackPanel>
 
             <SelectableTextBlock DockPanel.Dock="Top" x:Name="ResultsCostSays" FontSize="12" Foreground="#E6E6E6"
@@ -1173,6 +1175,10 @@
                                    IsVisible="{Binding Warnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         <!-- What the project's tests hold it to, and the way to say so. -->
                         <StackPanel Grid.Row="4" Grid.Column="1">
+                          <TextBlock Text="{Binding FinerMesh}" FontSize="10" Foreground="#8FB98F" TextWrapping="Wrap"
+                                     IsVisible="{Binding StaysWithin}" />
+                          <TextBlock Text="{Binding FinerMesh}" FontSize="10" Foreground="#E08A70" TextWrapping="Wrap"
+                                     IsVisible="{Binding MovesBeyond}" />
                           <TextBlock Text="{Binding Tested}" FontSize="10" Foreground="#8FB98F" TextWrapping="Wrap"
                                      IsVisible="{Binding Holds}" />
                           <TextBlock Text="{Binding Tested}" FontSize="10" Foreground="#E08A70" TextWrapping="Wrap"

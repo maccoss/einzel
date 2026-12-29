@@ -792,9 +792,37 @@ public static partial class FiguresOfMerit
         return found;
     }
 
+    /// <summary>The nominal ion's flight time with the interval a run gives it.</summary>
+    /// <param name="model">The model of one kind of ion.</param>
+    /// <param name="mesh">Whether to solve a coarser mesh for the mesh's share of the interval, as a run does.</param>
+    /// <param name="report">Where the warnings the flight earns are sent.</param>
+    /// <returns>The flight time, or null where the ion did not arrive.</returns>
+    internal static Core.Results.Measured? FlightTime(
+        CompiledModel model, bool mesh, Action<Core.Results.ValidityWarning> report)
+    {
+        if (Studied(model, report) is not { } study)
+        {
+            return null;
+        }
+
+        if (!mesh)
+        {
+            return study.FlightTime;
+        }
+
+        var (launch, species, _, settings, detector, _) = Setup(model);
+
+        return MeshUncertainty.Combine(study.FlightTime, MeshUncertainty.Estimate(
+            model, launch, species, FlightTimeStudy.Refined(settings, FlightTimeStudy.DefaultRefinements - 1), detector, study.Runs[^1]));
+    }
+
     /// <summary>One trajectory, with its convergence study.</summary>
     private static TrajectoryResult? Single(
-        CompiledModel model, Action<Core.Results.ValidityWarning>? report = null)
+        CompiledModel model, Action<Core.Results.ValidityWarning>? report = null) => Studied(model, report)?.Runs[^1];
+
+    /// <summary>The convergence study of an ion that arrived, or null.</summary>
+    private static FlightTimeStudyResult? Studied(
+        CompiledModel model, Action<Core.Results.ValidityWarning>? report)
     {
         var (launch, species, field, settings, detector, collisions) = Setup(model, report: report);
 
@@ -834,7 +862,7 @@ public static partial class FiguresOfMerit
         var arrived = tally.Counts(result.Outcome, result.FinalState.Position, result.StruckSurface);
         tally.Report(report);
 
-        return arrived ? result : null;
+        return arrived ? study : null;
     }
 
     /// <summary>

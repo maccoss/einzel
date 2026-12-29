@@ -50,7 +50,8 @@ public sealed class FigureRow : INotifyPropertyChanged
         Evidence = measured.Basis;
 
         // What qualifies the number, beside it; what is only for the record is in the tip and in the list.
-        Warnings = Beside(Qualified(figure), above ?? []);
+        Said = Qualified(figure);
+        Warnings = Beside(Said, above ?? []);
         WarnedInFull = WarningNote.InFull(measured.Warnings);
     }
 
@@ -101,6 +102,32 @@ public sealed class FigureRow : INotifyPropertyChanged
 
     /// <summary>What qualifies it, in words, or nothing.</summary>
     public string Warnings { get; }
+
+    /// <summary>Each thing that qualifies it, whether it is written out here or above.</summary>
+    internal IReadOnlyList<string> Said { get; }
+
+    /// <summary>What it is at half the cell size, or nothing where that has not been worked out.</summary>
+    public string FinerMesh { get; private set; } = string.Empty;
+
+    /// <summary>Whether that is further off than the interval beside the value.</summary>
+    public bool MovesBeyond { get; private set; }
+
+    /// <summary>Whether it was worked out and stays within the interval.</summary>
+    public bool StaysWithin => FinerMesh.Length > 0 && !MovesBeyond;
+
+    /// <summary>Takes in what it is on a finer mesh.</summary>
+    /// <param name="checkedOn">The figure on both.</param>
+    public void Take(MeshFigure checkedOn)
+    {
+        ArgumentNullException.ThrowIfNull(checkedOn);
+
+        MovesBeyond = checkedOn.Beyond;
+        FinerMesh = checkedOn.Finer is { } now && checkedOn.Moved is not null && !checkedOn.Stays
+            ? $"{Words.WithUnit(Number(now.Value), now.Unit)} at half the cell size: {MeshCommand.Move(checkedOn)}"
+            : $"At half the cell size: {MeshCommand.Move(checkedOn)}";
+
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+    }
 
     /// <summary>Every warning on it in the engine's own words, or null.</summary>
     public string? WarnedInFull { get; }
@@ -398,6 +425,56 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         foreach (var row in Rows.OfType<FigureRow>().Where(row => row.CanBeTested))
         {
             row.Take(held.GetValueOrDefault(row.Name));
+        }
+    }
+
+    /// <summary>Whether the last check of the mesh was stopped.</summary>
+    public bool MeshCheckStopped { get; private set; }
+
+    /// <summary>Works every figure out again at half the cell size, and says beside each one shown how far it moves.</summary>
+    /// <param name="doing">Told what is being done as it is done, on a background thread, or null.</param>
+    /// <param name="stopping">Canceled to stop it.</param>
+    /// <returns>What came of it in a sentence or two, with what qualifies it.</returns>
+    /// <remarks>
+    /// The rows are written on only where they are a run's and of the model as it was checked: beside a preview's flight time, or a figure of
+    /// the model before an edit, it would be a comparison with something else.
+    /// </remarks>
+    public async Task<string> CheckMeshAsync(Action<string>? doing = null, CancellationToken stopping = default)
+    {
+        try
+        {
+            MeshCheckStopped = false;
+
+            var checking = _session.CheckMeshAsync(doing, stopping);
+            var of = _session.Journal.Content;
+            var outcome = await checking.ConfigureAwait(true);
+
+            if (!Tainted && of == _of)
+            {
+                foreach (var row in Rows.OfType<FigureRow>())
+                {
+                    if (outcome.Figures.FirstOrDefault(f => f.Name == row.Name && f.Ion == row.OfIon) is { } found)
+                    {
+                        row.Take(found);
+                    }
+                }
+            }
+
+            // What the run of it said already is in the list below, or beside the figure it is of.
+            var onShow = Warnings.Select(n => n.Says).Concat(Rows.OfType<FigureRow>().SelectMany(row => row.Said));
+
+            return MeshCommand.Say(outcome)
+                + string.Concat(WarningNote.Of(outcome.Warnings).Where(n => !n.ForTheRecord).Select(n => n.Says).Except(onShow, StringComparer.Ordinal).Select(says => " " + says));
+        }
+        catch (EinzelException refusal)
+        {
+            return Words.Refusal(refusal);
+        }
+        catch (OperationCanceledException)
+        {
+            MeshCheckStopped = true;
+
+            return "Stopped before both meshes were done.";
         }
     }
 

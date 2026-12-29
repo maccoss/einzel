@@ -221,6 +221,7 @@ public static partial class Program
             "render" => Render(args, options),
             "ext" => Ext(args, options),
             "compare" => Compare(options),
+            "mesh" => Mesh(options),
             "regime" => Regime(options),
             "schema" => Schema(options),
             "templates" => Catalog(options, "template"),
@@ -944,6 +945,7 @@ public static partial class Program
           export <model.json>           write the solved field as VTK ImageData
                 --composite             the summed field and E at one instant, on a grid
           compare <model.json>          run both transport modes and report the disagreement
+          mesh <model.json>             how far each figure moves at half the cell size
           regime <model.json>           where along the flight its gas makes the calculation doubtful
                 [--samples N]
           render section <model.json>   draw a plane through the instrument as SVG or PDF

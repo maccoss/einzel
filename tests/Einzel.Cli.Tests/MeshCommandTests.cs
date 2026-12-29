@@ -1,0 +1,236 @@
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+using Einzel.Commands;
+using Einzel.Core.Errors;
+using Einzel.Core.Results;
+
+using Xunit.Abstractions;
+
+namespace Einzel.Cli.Tests;
+
+/// <summary>
+/// How far each figure moves at half the cell size: both columns are what a run of that model gives, and the model is left as it was.
+/// </summary>
+public sealed class MeshCommandTests(ITestOutputHelper output) : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "einzel-mesh", Guid.NewGuid().ToString("N"));
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+    }
+
+    private string New(string kind, string name, Action<JsonNode>? edit = null)
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "models"));
+        var path = Path.Combine(_root, "models", $"{name}.json");
+        ProjectCommands.New(path, kind, name, dryRun: false);
+
+        if (edit is not null)
+        {
+            var document = JsonNode.Parse(File.ReadAllText(path), documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true })!;
+            edit(document);
+            File.WriteAllText(path, document.ToJsonString());
+        }
+
+        return path;
+    }
+
+    // A thermal packet, so the lens has figures of a cloud as well as of its one ion.
+    private static void Warm(JsonNode model) =>
+        model["source"]!["cloud"] = JsonNode.Parse("""{ "ions": 40, "seed": 7, "transverseSpread": { "value": 0.2, "unit": "mm" }, "temperature": { "value": 300, "unit": "K" } }""");
+
+    private string Halved(string path)
+    {
+        var text = File.ReadAllText(path);
+        var cell = Regex.Matches(text, @"""cellSize"":\s*\{\s*""value"":\s*0\.5,");
+        Assert.Single(cell);
+
+        var finer = Path.Combine(_root, "models", "finer.json");
+        File.WriteAllText(finer, text.Replace(cell[0].Value, "\"cellSize\": { \"value\": 0.25,", StringComparison.Ordinal));
+
+        return finer;
+    }
+
+    private static long NodesOf(string path) => SolveCommand.Execute(path).Elements[0].Nodes.Aggregate(1L, (all, along) => all * along);
+
+    private static Dictionary<(string?, string), FigureEnvelope> Run(string path)
+    {
+        var outcome = ResultsCommand.Execute(path);
+
+        return outcome.Classes.Select(c => (Ion: (string?)null, Class: c)).Concat(outcome.Ions.SelectMany(i => i.Classes.Select(c => (Ion: (string?)i.Name, Class: c))))
+            .SelectMany(c => c.Class.Figures.Where(f => f.Measured is not null).Select(f => ((c.Ion, f.Name), f.Measured!)))
+            .ToDictionary(f => f.Item1, f => f.Item2);
+    }
+
+    /// <summary>Every figure is what a run gives, on the model's mesh with the interval the run gives it, and on the finer one.</summary>
+    [Fact]
+    public void BothColumnsAreWhatARunGives()
+    {
+        var path = New("example", "einzel-lens", Warm);
+        var before = File.ReadAllText(path);
+        var files = Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories).Count();
+        var doing = new List<string>();
+
+        var found = MeshCommand.Execute(path, doing.Add);
+
+        Assert.Equal(before, File.ReadAllText(path));
+        Assert.Equal(files, Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories).Count());
+
+        var (own, finer) = (Run(path), Run(Halved(path)));
+
+        foreach (var figure in found.Figures)
+        {
+            output.WriteLine($"{figure.Name} {figure.AsGiven?.Value:G8} {figure.Finer?.Value:G8} {MeshCommand.Move(figure)} {figure.Beyond}");
+        }
+
+        Assert.Equal(own.Keys.Union(finer.Keys).Order(), found.Figures.Select(f => (f.Ion, f.Name)).Order());
+        Assert.Contains(found.Figures, f => f.Name == "flightTime");
+        Assert.Contains(found.Figures, f => f.Name == "arrivalSpread");
+
+        foreach (var figure in found.Figures)
+        {
+            var was = own[(null, figure.Name)];
+
+            Assert.Equal((was.Value, was.Lower, was.Upper), (figure.AsGiven!.Value, figure.AsGiven.Lower, figure.AsGiven.Upper));
+            Assert.Equal(finer[(null, figure.Name)].Value, figure.Finer!.Value);
+            Assert.Equal(figure.Finer.Value - was.Value, figure.Moved);
+            Assert.DoesNotContain(figure.AsGiven.Warnings, w => w.Code == MeshUncertainty.NotInIntervalCode);
+        }
+
+        var mesh = Assert.Single(found.Meshes);
+        Assert.Equal(0.5, mesh.CellMm, 12);
+        Assert.Equal((mesh.Nodes, mesh.FinerNodes), (NodesOf(path), NodesOf(Path.Combine(_root, "models", "finer.json"))));
+        Assert.Contains(doing, line => line.Contains(mesh.FinerNodes.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
+        Assert.DoesNotContain(found.Warnings, w => w.Code == MeshCommand.CollisionsDifferCode);
+    }
+
+    /// <summary>Two kinds of ion each have their own, pushing on each other or not, and it is what a run gives them.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EachKindOfIonHasItsOwn(bool pushing)
+    {
+        var path = New("example", "einzel-lens", Warm);
+        File.WriteAllText(path, IonCommand.Add(path, 600, name: "heavy").Text);
+
+        if (pushing)
+        {
+            File.WriteAllText(path, OutlineCommand.With(path, "transport/spaceCharge", "direct"));
+        }
+
+        var found = MeshCommand.Execute(path);
+        var own = Run(path);
+
+        Assert.Equal(2, found.Figures.Select(f => f.Ion).Distinct().Count());
+        Assert.All(found.Figures.Where(f => f.AsGiven is not null), f => Assert.Equal(own[(f.Ion, f.Name)].Value, f.AsGiven!.Value));
+        Assert.Contains("of heavy", MeshCommand.Say(found), StringComparison.Ordinal);
+    }
+
+    /// <summary>A field that is a formula has no mesh, and a density has a grid of its own: each is refused with what to do.</summary>
+    [Theory]
+    [InlineData("uniform-field-turnaround", "no mesh to check")]
+    [InlineData("drift-tube-diffusion", "")]
+    public void WhatHasNoMeshToCheckIsRefused(string example, string says)
+    {
+        var refused = Assert.Throws<EinzelException>(() => MeshCommand.Execute(New("example", example)));
+
+        Assert.Contains(says, refused.Errors[0].Constraint, StringComparison.Ordinal);
+        Assert.NotEmpty(refused.Errors[0].Suggestion!);
+    }
+
+    /// <summary>A stop is heard before the second mesh is solved.</summary>
+    [Fact]
+    public void AStopIsHeardBeforeTheFinerMeshIsSolved()
+    {
+        using var stop = new CancellationTokenSource();
+        var doing = new List<string>();
+
+        Assert.Throws<OperationCanceledException>(() => MeshCommand.Execute(
+            New("example", "einzel-lens"),
+            line =>
+            {
+                doing.Add(line);
+
+                if (line.Contains("working", StringComparison.Ordinal))
+                {
+                    stop.Cancel();
+                }
+            },
+            stop.Token));
+
+        Assert.Equal(2, doing.Count);
+    }
+
+    private static FigureEnvelope At(double value, double give) => new(value, "us", value - give, value + give, 0.68, "ensemble", []);
+
+    /// <summary>A figure is said to move where it leaves its interval, and by a share or by how many times.</summary>
+    [Theory]
+    [InlineData(100.0, 1.0, 100.5, false, "0.5 % more")]
+    [InlineData(100.0, 1.0, 98.0, true, "2 % less")]
+    [InlineData(100.0, 1.0, 102.0, true, "2 % more")]
+    [InlineData(-100.0, 1.0, -102.0, true, "2 % less")]
+    [InlineData(1.0, 0.1, 64.0, true, "64 times what it was")]
+    [InlineData(1.0, 0.1, 1.0, false, "does not move")]
+    [InlineData(1.0, 1e-14, 1.0 + 1e-10, false, "does not move")]
+    [InlineData(1.0, 1e-14, 1.0 + 1e-6, true, "0.0001 % more")]
+    [InlineData(0.0, 0.0, 0.0, false, "does not move")]
+    [InlineData(0.0, 0.1, 1.0, true, "was nothing on the model's own mesh")]
+    public void AMoveIsSaidInWords(double was, double give, double now, bool beyond, string says)
+    {
+        var figure = new MeshFigure("flightTime", null, At(was, give), At(now, give));
+
+        Assert.Equal(beyond, figure.Beyond);
+        Assert.Equal(says, MeshCommand.Move(figure));
+
+        var said = MeshCommand.Say(new MeshOutcome("m", [new CheckedMesh(0, 1.0, 1000, 4000)], [figure], []));
+
+        Assert.StartsWith("At half the cell size (4,000 nodes, not 1,000), ", said, StringComparison.Ordinal);
+        Assert.Contains(beyond ? $"1 of 1 figures moves by more than the uncertainty given with it: flight time ({says})" : "no figure moves by more", said, StringComparison.Ordinal);
+    }
+
+    /// <summary>Those that moved are named, and those that did not are not.</summary>
+    [Fact]
+    public void ThoseThatMovedAreNamed()
+    {
+        var said = MeshCommand.Say(new MeshOutcome("m", [], [
+            new MeshFigure("flightTime", null, At(1.0, 0.1), At(2.0, 0.1)),
+            new MeshFigure("spotSize", null, At(1.0, 0.1), At(1.0, 0.1)),
+            new MeshFigure("arrivalSpread", "heavy", At(1.0, 0.1), At(0.5, 0.1)),
+        ], []));
+
+        Assert.Contains("2 of 3 figures move by more than the uncertainty given with them: flight time (2 times what it was), arrival spread of heavy (50 % less). Make", said, StringComparison.Ordinal);
+        Assert.Contains("gives no figure", MeshCommand.Say(new MeshOutcome("m", [], [], [])), StringComparison.Ordinal);
+    }
+
+    /// <summary>A figure one of the two meshes has no value of is said to be so, and counts as having moved.</summary>
+    [Fact]
+    public void AFigureOnOneMeshAloneIsSaidToBe()
+    {
+        var gone = new MeshFigure("flightTime", null, At(1.0, 0.1), null);
+        var come = new MeshFigure("flightTime", null, null, At(1.0, 0.1));
+
+        Assert.True(gone.Beyond && come.Beyond);
+        Assert.Null(gone.Moved);
+        Assert.Equal("no value on the finer mesh", MeshCommand.Move(gone));
+        Assert.Equal("a value only on the finer mesh", MeshCommand.Move(come));
+    }
+
+    /// <summary>In a gas the two flights meet other molecules, and that is said.</summary>
+    [Fact]
+    public void InAGasTheCollisionsAreSaidToDiffer()
+    {
+        var path = New("example", "einzel-lens", model =>
+        {
+            Warm(model);
+            model["transport"]!["gas"] = JsonNode.Parse("""{ "model": "hardSphere", "pressure": { "value": 1e-4, "unit": "mbar" }, "mass": { "value": 28, "unit": "Da" }, "crossSection": { "value": 200, "unit": "Å^2" } }""");
+        });
+
+        Assert.Single(MeshCommand.Execute(path).Warnings, w => w.Code == MeshCommand.CollisionsDifferCode && w.Severity == WarningSeverity.Qualified);
+    }
+}
