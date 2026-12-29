@@ -3034,7 +3034,8 @@ public static class RunCommand
             launch, species, field, settings, detector,
             collisions: gas.IsPresent
                 ? () => DeclaredFlight.Collisions(model, gas, species)!
-                : null);
+                : null,
+            left: new DetectorTally(model).HasLeft);
 
         var finest = study.Runs[^1];
 

@@ -80,6 +80,7 @@ public static class FlightTimeStudy
     /// Makes a fresh collision sampler for each refinement level, or null for a
     /// flight in vacuum.
     /// </param>
+    /// <param name="left">Whether an ion whose time ran out had left the instrument, where somebody can say.</param>
     /// <remarks>
     /// <para>
     /// In a gas the interval this study produces is <em>not</em> the uncertainty on
@@ -102,7 +103,8 @@ public static class FlightTimeStudy
         TrajectoryStopFunction stopWhenNegative,
         int refinements = DefaultRefinements,
         double refinementRatio = 10.0,
-        Func<Collisions.CollisionSampler>? collisions = null)
+        Func<Collisions.CollisionSampler>? collisions = null,
+        Func<TrajectoryResult, bool>? left = null)
     {
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(settings);
@@ -166,7 +168,7 @@ public static class FlightTimeStudy
 
         foreach (var run in runs)
         {
-            if (EndedElsewhere(run.Outcome, run.StruckSurface) is { } elsewhere)
+            if (EndedElsewhere(run.Outcome, run.StruckSurface, left?.Invoke(run) == true) is { } elsewhere)
             {
                 warnings.Add(elsewhere);
 
@@ -241,6 +243,7 @@ public static class FlightTimeStudy
     /// <summary>What a flight time says where the ion did not reach the stopping surface.</summary>
     /// <param name="outcome">How the integration ended.</param>
     /// <param name="struck">The electrode it ended on, where that is known.</param>
+    /// <param name="left">Whether it had left the instrument when its time ran out.</param>
     /// <returns>The warning, or null where the ion arrived.</returns>
     /// <remarks>
     /// The severity says which of two different things happened, because they
@@ -251,7 +254,7 @@ public static class FlightTimeStudy
     /// that underflowed its step floor or exhausted its step budget did not
     /// finish, and its numbers stop part way for a numerical reason.
     /// </remarks>
-    public static ValidityWarning? EndedElsewhere(TrajectoryOutcome outcome, string? struck = null)
+    public static ValidityWarning? EndedElsewhere(TrajectoryOutcome outcome, string? struck = null, bool left = false)
     {
         if (outcome == TrajectoryOutcome.StopConditionMet)
         {
@@ -262,7 +265,10 @@ public static class FlightTimeStudy
 
         return new ValidityWarning(
             "TRAJECTORY_INCOMPLETE",
-            completed
+            left
+                ? "the ion left the instrument: it was outside everything the model describes when its time ran out, on a line that comes "
+                  + "neither back into it nor to a detector, so this is the time the flight was given and not one the ion took"
+                : completed
                 ? $"an integration ended as {outcome}{(struck is null ? string.Empty : $" on '{struck}'")} rather than reaching the "
                   + "stopping surface. The run is complete and this is its result: "
                   + "see the transmission, the itemized losses and, for a trap, the "

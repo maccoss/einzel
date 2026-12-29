@@ -328,4 +328,22 @@ public sealed class SequenceEditorTests(ITestOutputHelper output) : IDisposable
         Assert.All(outcome.Phases[0].Fields, f => Assert.Empty(f.News));
         Assert.Contains(outcome.Phases.Skip(1).SelectMany(p => p.Fields), f => f.News.EndsWith(" V/mm", StringComparison.Ordinal));
     }
+
+    /// <summary>And so is its size, where that is what a phase sets.</summary>
+    [Fact]
+    public void AFieldThatChangesItsSizeIsSaidTo()
+    {
+        var path = Example("rf-quadrupole-confined");
+        var model = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+
+        (model["parameters"] ??= new System.Text.Json.Nodes.JsonObject())["bore"] = Json("""{ "value": 4, "unit": "mm" }""");
+        model["fields"]![0]!["inscribedRadius"] = Json("""{ "expression": "bore" }""");
+        model["sequence"] = Json("""
+            [{ "name": "wide", "duration": { "value": 10, "unit": "us" }, "set": { "bore": { "value": 5, "unit": "mm" } } },
+             { "name": "narrow", "duration": { "value": 10, "unit": "us" }, "set": { "bore": { "value": 3, "unit": "mm" } } }]
+            """);
+        File.WriteAllText(path, model.ToJsonString());
+
+        Assert.Equal("3 mm inscribed radius", SequenceCommand.Execute(path).Phases[1].Fields.Single().News);
+    }
 }

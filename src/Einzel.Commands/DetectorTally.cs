@@ -118,6 +118,10 @@ internal sealed class DetectorTally
         && !ComesTo(end, _model.DetectorPoint, _model.DetectorNormal)
         && _model.FurtherDetectorPlanes.All(ComesNot(end));
 
+    /// <summary>Whether one flight ended out of the instrument, as <see cref="HasLeft(TrajectoryOutcome, string?, in PhaseState)"/>.</summary>
+    /// <param name="flight">The flight.</param>
+    public bool HasLeft(TrajectoryResult flight) => HasLeft(flight.Outcome, flight.StruckSurface, flight.FinalState);
+
     /// <summary>What one flight's ending is called in a result: the integrator's word for it, or what the detector or the instrument makes of it.</summary>
     /// <param name="model">The model it was of.</param>
     /// <param name="outcome">How the integration ended.</param>

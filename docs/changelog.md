@@ -608,9 +608,12 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   and 0 at 150 kHz where it read 0.5, so the width of a resonance read off such a scan was wrong as well. `meanKineticEnergy` was partly of those ions.
 
   An ion has left when it is outside the box every solved domain, the source and the detector lie in, on a line that neither goes back into the box nor comes to a detector. It is itemized as **left the instrument**, `LeftInstrument` in the ledger. One drifting to a detector plane is still in flight, and where the model
-  solves nothing, or along an axis its fields have no end on, nothing leaves. A straight line is asked about, so in a gas an ion a collision might have sent back is out too. Phases that alternate with a density keep their own count and do not ask. The solver-behavior version goes to 18, as it did for the last change to who is held.
+  solves nothing, or along an axis its fields have no end on, nothing leaves. A straight line is asked about, so in a gas an ion a collision might have sent back is out too. The solver-behavior version goes to 18, as it did for the last change to who is held.
 
   **The picture had followed them.** Its frame takes in every flight, and one of meters made the trap a dot. Such a path is drawn to a tenth of the instrument's size beyond it and ends in the mark of a lost ion.
 
   **The Sequence tab said "nothing changes as it starts" of the phase that ejected the ions.** It compared each electrode's DC and its amplitude off the first supply, and a resonance ejection changes the second. The card of an electrode reads every supply, and the timeline does by the same function now. The same comparison was with how
   the phase before *began*, so one that carries on from the end of a ramp was said to change; and a field with no electrodes, a uniform one or a magnet, was left out. Electrodes that come to hold the same are said together, and a long list is cut short: `tims-tandem` read out some forty rings.
+
+  **Its review found the phases of a sequence that alternates with a density left out.** Ions 36 m away were handed on as held, and twelve that had gone were given to a density whose grid they were outside, and were then in no count at all: a warning said "100.00 % of the packet was outside" and the ledger had none launched, held or lost. Both are lost by name now, in their phase.
+  One ion alone that left was "an integration ended as MaximumFlightTimeReached"; it is said to have left, and that the time is the run's and not the ion's.

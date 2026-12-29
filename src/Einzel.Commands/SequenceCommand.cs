@@ -262,6 +262,10 @@ public static class SequenceCommand
         Note(before.DriveAmplitudeSi == now.DriveAmplitudeSi, Amount(now.DriveAmplitudeSi, "V drive"));
         Note(before.DriveFrequencySi == now.DriveFrequencySi, Amount(now.DriveFrequencySi * 1e-6, "MHz"));
         Note(before.CurvatureSi == now.CurvatureSi, "another curvature");
+        Note(before.InscribedRadiusSi == now.InscribedRadiusSi, Amount(now.InscribedRadiusSi * 1e3, "mm inscribed radius"));
+        Note(before.CharacteristicRadiusSi == now.CharacteristicRadiusSi, Amount(now.CharacteristicRadiusSi * 1e3, "mm characteristic radius"));
+        Note(before.Center == now.Center, "center at " + Along(now.Center * 1e3, "mm"));
+        Note(before.TurningDepthSi == now.TurningDepthSi, "turns ions at " + Amount(now.TurningDepthSi * 1e3, "mm"));
 
         return string.Join(", ", news);
     }

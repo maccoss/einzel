@@ -859,7 +859,8 @@ public static partial class FiguresOfMerit
         // three integrations per evaluation instead of one, which a sweep pays.
         var study = FlightTimeStudy.Run(
             launch, species, field, settings, detector,
-            collisions: collisions is null ? null : () => collisions(0));
+            collisions: collisions is null ? null : () => collisions(0),
+            left: new DetectorTally(model).HasLeft);
 
         var (_, _, _, studyWarnings) = study.FlightTime;
         Forward(studyWarnings, report);

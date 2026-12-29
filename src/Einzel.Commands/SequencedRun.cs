@@ -924,6 +924,10 @@ public static class SequencedRun
             // the packet shrink between phases with nothing saying where it went.
             switch (flight.Outcome)
             {
+                case TrajectoryOutcome.MaximumFlightTimeReached when tally.HasLeft(flight.Outcome, flight.StruckSurface, flight.FinalState):
+                    lost[DetectorTally.LeftChannel] = lost.GetValueOrDefault(DetectorTally.LeftChannel) + 1;
+                    break;
+
                 case TrajectoryOutcome.MaximumFlightTimeReached:
                     flying.Add(flight.FinalState);
                     break;
@@ -1012,6 +1016,9 @@ public static class SequencedRun
         };
     }
 
+    /// <summary>What ions are lost to that were beyond the density's grid as they became a density.</summary>
+    internal const string OutsideTheGrid = "outside the density's grid";
+
     /// <summary>The density a diffusive leg starts from, where the packet is not one yet.</summary>
     /// <remarks>
     /// In a frame of its own, so that nothing of the states or the seed outlives the entry in
@@ -1028,17 +1035,21 @@ public static class SequencedRun
         ref PhaseState[]? states,
         double perTrajectory,
         List<ValidityWarning> warnings,
-        out bool converted)
+        out bool converted,
+        out double outside)
     {
+        outside = 0.0;
+
         if (states is null)
         {
             converted = false;
             return DiffusionRun.Seed(model, grid, Cylindrical(model));
         }
 
-        var forward = PacketConversion.ToDensity(
-            states, states.Length * perTrajectory, grid, Cylindrical(model));
+        var handed = states.Length * perTrajectory;
+        var forward = PacketConversion.ToDensity(states, handed, grid, Cylindrical(model));
 
+        outside = handed * (1.0 - forward.DepositedFraction);
         states = null;
         warnings.AddRange(forward.Warnings);
         converted = true;
@@ -1072,12 +1083,13 @@ public static class SequencedRun
     {
         var grid = DiffusionRun.GridFor(model);
         converted = false;
+        var outside = 0.0;
 
         // Entering the density description, the density is made here, in this leg's frame,
         // so that it is held for as long as this leg runs and no longer.
         // The conversion's warnings are added here, before anything this leg adds of its own,
         // which is the order they had when the conversion was done by the caller just before.
-        density ??= Enter(model, grid, ref states, perTrajectory, warnings, out converted);
+        density ??= Enter(model, grid, ref states, perTrajectory, warnings, out converted, out outside);
 
         // The electrodes absorb during a diffusive phase exactly as they do in a wholly
         // diffusive run. Leaving them out would let a density pass through metal, which
@@ -1234,6 +1246,12 @@ public static class SequencedRun
             }
 
             result = result with { Lost = merged };
+        }
+
+        // What the grid did not reach when the ions became a density is in none of the solver's channels.
+        if (outside > 0.0)
+        {
+            result = result with { Lost = new Dictionary<string, double>(result.Lost, StringComparer.Ordinal) { [OutsideTheGrid] = outside } };
         }
 
         if (selfField is not null)
