@@ -179,7 +179,7 @@ the manifest's `solverBehaviorVersion`, result keys (`normalizedEmittanceMmMrad`
 codes (`optimizer.*`, `spacecharge.modeled`), figures of merit (`normalizedEmittance`),
 template and example names (`traveling-wave-guide`, `thermalization`), every template's own
 parameter and electrode names, and the public API (`Optimizer`, `SolverBehaviorVersion`).
-The model schema is 0.36.
+The model schema is 0.37.
 
 **What still reads**, held by `LegacySpellingTests`: a model that declares a schema version
 before 0.33 may use the old keys, and reads to the same document; a stored manifest, a
