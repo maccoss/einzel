@@ -316,36 +316,7 @@ public static partial class Program
 
         if (options.Has("json"))
         {
-            // Warnings go out in the wire form every other verb uses: the severity as a
-            // name and GRD-3's suppressibility spelled out. Serializing the engine's own
-            // record here would emit the severity as a bare integer and drop
-            // `suppressible` entirely - a reader could not tell a note from a violation,
-            // which is the one thing GRD-3 is about.
-            //
-            // The outcome keeps the engine record rather than the wire one because the
-            // shell reads it too, and a property typed from Einzel.Io would pull the file
-            // format into the window (UI-1). Same reason ResultsCommand has FigureEnvelope.
-            return Emit(
-                new
-                {
-                    outcome.Root,
-                    outcome.Models,
-                    outcome.Studies,
-                    outcome.Figures,
-                    outcome.Tests,
-                    outcome.ExtensionNames,
-                    outcome.Orphans,
-                    outcome.NeverRun,
-                    outcome.Drifted,
-                    Warnings = outcome.Warnings.Select(w => new Io.WarningJson
-                    {
-                        Code = w.Code,
-                        Message = w.Message,
-                        Severity = w.Severity.ToString(),
-                        Suppressible = w.IsSuppressible,
-                    }).ToList(),
-                },
-                code);
+            return Emit(outcome, code);
         }
 
         Console.Out.WriteLine(outcome.Root);

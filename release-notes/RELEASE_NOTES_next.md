@@ -270,3 +270,4 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - `render section`, `render plot` and `probe` take the format from the name given to `--out`, and refuse one that ends in neither `.svg` nor `.pdf`.
 - `einzel ext register` no longer writes over an extension of which only one file is there.
 - A model whose phase gives a value to a parameter worked out by a formula does not validate. The value was never used.
+- In `--json`, the severity of a warning or an error is its name (`"Qualified"`, `"Error"`) from every command, where some wrote a number, and whether a warning may be silenced is `suppressible`, where some wrote `isSuppressible`.
