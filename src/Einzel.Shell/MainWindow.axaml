@@ -26,6 +26,17 @@
                                Classes.wrong="{Binding Wrong}" Classes.record="{Binding ForTheRecord}" Classes="warning" />
           <SelectableTextBlock Text="{Binding Do}" FontSize="12" Foreground="#B8B8B8" TextWrapping="Wrap"
                                IsVisible="{Binding Do, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <!-- One for each setting the advice names: which of five groups it is in is not for the reader to find out. -->
+          <ItemsControl ItemsSource="{Binding Settings}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <Button Classes="goes" Content="{Binding StringFormat='Go to {0}'}" FontSize="10" Padding="6,1" MinHeight="0" MinWidth="0" Margin="0,2,6,0" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
           <SelectableTextBlock Text="{Binding Detail}" FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap"
                                Margin="0,2,0,0" IsVisible="{Binding Open}" />
         </StackPanel>

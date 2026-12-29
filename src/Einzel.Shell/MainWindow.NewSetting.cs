@@ -49,6 +49,9 @@ public sealed partial class MainWindow
             };
         }
 
+        // A warning is listed on several tabs.
+        AddHandler(Button.ClickEvent, OnGoes, RoutingStrategies.Bubble);
+
         _parameters.AddHandler(Button.ClickEvent, (_, e) =>
         {
             switch ((e.Source as Button)?.DataContext)

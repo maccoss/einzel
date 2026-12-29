@@ -538,6 +538,18 @@ public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
         return Name().Matches(row.Shown).Select(m => Parameters.FirstOrDefault(p => p.Declared && p.Name == m.Value)).FirstOrDefault(p => p is not null);
     }
 
+    /// <summary>The setting a piece of advice names, in this model.</summary>
+    /// <param name="label">What the advice calls it, which is what the list does.</param>
+    /// <returns>Its row; the first ion's where each kind of ion has its own; or null where this model has none.</returns>
+    public ParameterRow? Called(string label)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(label);
+
+        var given = Parameters.Where(p => !p.Declared).ToList();
+
+        return given.Find(p => p.Label == label) ?? given.Find(p => p.Label.StartsWith(label + " of ", StringComparison.Ordinal));
+    }
+
     [GeneratedRegex("[A-Za-z_][A-Za-z0-9_]*")]
     private static partial Regex Name();
 
