@@ -686,4 +686,35 @@ public sealed class ElectrodeEditorTests : IDisposable
         editor.Select(Clicked("plate"));
         Assert.Equal(["about y"], editor.TurnWays);
     }
+
+    /// <summary>What a card's box holds may be a formula, with the settings called what the list calls them, and the card says it is one.</summary>
+    [Theory]
+    [InlineData("= rod RF / 2")]
+    [InlineData("rodRF / 2")]
+    public void WhatAnElectrodeHoldsCanFollowASetting(string typed)
+    {
+        var tree = new ModelTreeViewModel(_session);
+        Assert.True(tree.Add("rod RF", "300", "V"), tree.Status);
+        Assert.Contains(tree.Parameters, p => p.Label == "rod RF");
+
+        var before = File.ReadAllText(_path);
+        _editor.Select(Clicked("center"));
+        Assert.Null(_editor.FormulaOf(null));
+        Assert.True(_editor.SetVolts(null, typed), _editor.Status);
+        Assert.True(_editor.SetVolts(string.Empty, "= -rod RF"), _editor.Status);
+        _editor.Select(Clicked("center"));
+
+        Assert.Equal([((string?)null, "Potential, V", "150"), ("", "RF amplitude, V", "-300")], _editor.Holds);
+        Assert.Equal(("= rodRF / 2", "= -rodRF"), (_editor.FormulaOf(null), _editor.FormulaOf(string.Empty)));
+
+        var made = File.ReadAllText(_path);
+        File.WriteAllText(_path, before);
+
+        foreach (var line in _session.Actions.Select(a => a.Command).Where(c => c.StartsWith("einzel electrode set", StringComparison.Ordinal)))
+        {
+            Assert.Equal(0, Einzel.Cli.Program.Main([.. System.Text.RegularExpressions.Regex.Matches(line, "\"([^\"]*)\"|\\S+").Skip(1).Select(m => m.Value.Trim('"'))]));
+        }
+
+        Assert.Equal(made, File.ReadAllText(_path));
+    }
 }

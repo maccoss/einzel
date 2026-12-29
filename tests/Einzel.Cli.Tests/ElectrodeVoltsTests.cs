@@ -366,4 +366,95 @@ public sealed class ElectrodeVoltsTests(ITestOutputHelper output) : IDisposable
         output.WriteLine($"{found} electrodes set by a phase");
         Assert.True(found > 0);
     }
+
+    /// <summary>
+    /// An electrode given a formula follows the settings in it: through the setting it had to itself, or written in the electrode where
+    /// it shared one, and no other electrode changes.
+    /// </summary>
+    [Fact]
+    public void AFormulaIsFollowed()
+    {
+        var path = Model("empty-flat-box");
+        File.WriteAllText(path, ParameterCommand.Add(path, "rodRF", "V", 400.0).Text);
+
+        var (text, outcome) = ElectrodeCommand.SetVolts(path, "plate", ElectrodeVolts.From("= rodRF / 8"), ElectrodeVolts.From("-rodRF"), rfMegahertz: 2.0);
+        Assert.True(outcome.Applied, string.Join(" ", outcome.Errors.Select(e => e.Constraint)));
+        Assert.Equal((50.0, "0 -400 at 0"), Held(text, _root)["0 plate"]);
+
+        // Its potential had a setting of its own, which is kept and holds the formula; its amplitude had none and needs none.
+        var made = ModelJson.Parse(text).Parameters!;
+        Assert.Equal("rodRF / 8", made["platePotential"].Expression);
+        Assert.Null(made["platePotential"].Value);
+        Assert.DoesNotContain(made.Keys, k => k.Contains("mplitude", StringComparison.Ordinal));
+
+        File.WriteAllText(path, text);
+        File.WriteAllText(path, OutlineCommand.WithParameter(path, "rodRF", 800.0));
+        Assert.Equal((100.0, "0 -800 at 0"), Held(File.ReadAllText(path), _root)["0 plate"]);
+
+        var listed = ElectrodeCommand.List(path).Electrodes.Single();
+        Assert.Equal(("rodRF / 8", "-rodRF"), (listed.Formula, listed.Supplies.Single().Formula));
+
+        // A number over it is a trim, and what it still follows is named; a formula again leaves nothing of the trim.
+        (text, outcome) = ElectrodeCommand.SetVolts(path, "plate", 90.0, -700.0);
+        Assert.Equal((90.0, "0 -700 at 0"), Held(text, _root)["0 plate"]);
+        Assert.Contains(outcome.Notes, n => n.EndsWith("change rodRF", StringComparison.Ordinal));
+        Assert.Contains("plateAmplitudeOffset", ModelJson.Parse(text).Parameters!.Keys);
+
+        File.WriteAllText(path, text);
+        (text, outcome) = ElectrodeCommand.SetVolts(path, "plate", null, ElectrodeVolts.From("rodRF"));
+        Assert.Equal("0 800 at 0", Held(text, _root)["0 plate"].Taps);
+        Assert.DoesNotContain("plateAmplitudeOffset", ModelJson.Parse(text).Parameters!.Keys);
+
+        // One rod of a set that shares a setting is given its own formula, and the others keep theirs.
+        var trap = Model("quadrupole");
+        var before = Held(File.ReadAllText(trap), _root);
+        var rod = ElectrodeCommand.List(trap).Electrodes[0];
+        Assert.NotNull(rod.Formula);
+        (text, outcome) = ElectrodeCommand.SetVolts(trap, rod.Name, ElectrodeVolts.From($"2 * ({rod.Formula})"), element: rod.Element);
+        Assert.True(outcome.Applied);
+        var after = Held(text, _root);
+        Assert.Equal([$"0 {rod.Name}"], before.Keys.Where(k => after[k] != before[k]));
+        Assert.Equal(2.0 * before[$"0 {rod.Name}"].Volts, after[$"0 {rod.Name}"].Volts, 9);
+    }
+
+    /// <summary>A setting a phase gives values to is not made a formula, which would switch the phase off.</summary>
+    [Fact]
+    public void ASettingAPhaseSetsIsNotTied()
+    {
+        var path = Model("empty-flat-box");
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        root["sequence"] = System.Text.Json.Nodes.JsonNode.Parse(
+            """[ { "name": "hold", "duration": { "value": 5, "unit": "us" }, "set": { "platePotential": { "value": 5, "unit": "V" } } } ]""");
+        File.WriteAllText(path, root.ToJsonString());
+        Assert.Empty(ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(path)), null, _root).Errors);
+
+        var refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.SetVolts(path, "plate", ElectrodeVolts.From("20 * platePotential")));
+        Assert.Contains("a phase of the sequence sets platePotential", refused.Error.Constraint, StringComparison.Ordinal);
+    }
+
+    /// <summary>A formula that cannot be worked out, or that is over a length, changes nothing and says why.</summary>
+    [Theory]
+    [InlineData("= noSuch * 2", "noSuch")]
+    [InlineData("= boxLength", "potential")]
+    [InlineData("= platePotential", "platePotential")]
+    [InlineData("= ", "formula")]
+    public void AFormulaThatGivesNoVoltsIsRefused(string formula, string said)
+    {
+        var path = Model("empty-flat-box");
+        string why;
+
+        try
+        {
+            var (_, outcome) = ElectrodeCommand.SetVolts(path, "plate", ElectrodeVolts.From(formula));
+            Assert.False(outcome.Applied);
+            why = string.Join(" ", outcome.Errors.Select(e => $"{e.Path} {e.Constraint} {e.Suggestion}"));
+        }
+        catch (EinzelException refused)
+        {
+            why = $"{refused.Error.Constraint} {refused.Error.Suggestion}";
+        }
+
+        output.WriteLine(why);
+        Assert.Contains(said, why, StringComparison.OrdinalIgnoreCase);
+    }
 }

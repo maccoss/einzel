@@ -1728,7 +1728,8 @@ has the direction as numbers. Either is journaled as `einzel source|detector|pla
 Under what a selected electrode holds there is a box for each part of it: its potential, and an amplitude for each generator of its field.
 Enter or **Set** changes that electrode and no other. It is `einzel electrode set` (`docs/cli.md`), journaled as that line, and where the
 value comes from a setting other electrodes use too the card says which one to change for all of them. A generator the
-electrode is not connected to has a box with 0 in it, so an electrode that was just added can be given RF. In a field with no
+electrode is not connected to has a box with 0 in it, so an electrode that was just added can be given RF. A box takes a formula as a setting's does,
+`= rod RF`, so four rods can follow one setting; the formula is shown under the box's name. In a field with no
 generator at all the box is there too, and filling it in makes one at 1 MHz: the card says so, and the frequency is under Instrument from then on. A ring of a stack whose rings
 differ has no box, and the card says where they are changed.
 

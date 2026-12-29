@@ -58,6 +58,9 @@ public sealed record DeclaredElectrode(
     /// </summary>
     public double? Volts { get; init; }
 
+    /// <summary>What works its potential out, where that is more than a setting of its own; null where it is not.</summary>
+    public string? Formula { get; init; }
+
     /// <summary>What it has from each generator of its field, in the order they are declared; empty where there is none.</summary>
     public IReadOnlyList<DeclaredSupply> Supplies { get; init; } = [];
 
@@ -406,7 +409,7 @@ public static partial class ElectrodeCommand
 
                 var name = NameOf(electrode, i);
                 var parts = model is null ? [] : PartsOf(model, element, name, electrode["repeat"] is not null);
-                var (volts, supplies) = HeldBy(model, solve, element, name, electrode["repeat"] is not null);
+                var (volts, supplies) = HeldBy(model, root, solve, electrode, element, name, electrode["repeat"] is not null);
 
                 found.Add(new DeclaredElectrode(
                     name, element, (string?)electrode["shape"] ?? string.Empty,
@@ -423,6 +426,7 @@ public static partial class ElectrodeCommand
                     Repeats = Repeats(solve, electrode, volume),
                     Holes = (electrode["subtract"] as JsonArray)?.Count ?? 0,
                     Volts = volts,
+                    Formula = WorkedOutAs(root, electrode["potential"]),
                     Supplies = supplies,
                     Parts = parts,
                     Solved = model is null ? null : BoxOf(model, element),

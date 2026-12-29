@@ -111,6 +111,16 @@ public sealed class OutlineTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(radius.Value!.Value / 1000.0, radius.ResolvedSi!.Value, 1e-12);
     }
 
+    /// <summary>A seed is printed with every digit, so that it can be typed again.</summary>
+    [Fact]
+    public void AWholeNumberIsPrintedInFull()
+    {
+        var model = Quadrupole();
+
+        Assert.Equal(0, Cli("outline", model, "--set", "source/cloud/ions=20", "--set", "source/cloud/seed=20240111").ExitCode);
+        Assert.Contains("20240111", Cli("outline", model).Stdout, StringComparison.Ordinal);
+    }
+
     /// <summary>A derived parameter shows its expression and what it came to.</summary>
     /// <remarks>
     /// <para>

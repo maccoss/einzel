@@ -238,6 +238,12 @@ public sealed partial class ElectrodeEditor
     /// <summary>The frequency a field's first generator is made with, in megahertz: a middling one, and a setting from then on.</summary>
     public const double FirstMegahertz = 1.0;
 
+    /// <summary>What works out one of the things the selected electrode holds, as the settings list writes it; null where it is a number of its own.</summary>
+    /// <param name="drive">Which, of <see cref="Holds"/>.</param>
+    /// <returns>An equals sign and the formula, or null.</returns>
+    public string? FormulaOf(string? drive) =>
+        (drive is null ? Target?.Formula : Target?.Supplies.FirstOrDefault(s => s.Drive == drive)?.Formula) is { } formula ? "= " + formula : null;
+
     // Whether the selected electrode could have RF and its field has no generator. One of its own with no one potential is a printed board, which could not.
     private bool NoRf => Target is { Supplies.Count: 0 } t && (t.Volts is not null || t.Copies > 1);
 
@@ -248,7 +254,7 @@ public sealed partial class ElectrodeEditor
 
     /// <summary>Sets one of the things the selected electrode holds, by what was typed.</summary>
     /// <param name="drive">Which, of <see cref="Holds"/>: a generator's name, or null for the constant potential.</param>
-    /// <param name="typed">The volts.</param>
+    /// <param name="typed">The volts, or a formula over the model's settings.</param>
     /// <returns>Whether the model changed.</returns>
     public bool SetVolts(string? drive, string? typed)
     {
@@ -257,15 +263,15 @@ public sealed partial class ElectrodeEditor
             return false;
         }
 
-        if (Number(typed) is not { } volts)
+        if (Volts(typed) is not { } volts)
         {
             _noted = false;
-            Status = $"What it holds is a number of volts, and '{typed?.Trim()}' is not one.";
+            Status = $"What it holds is a number of volts, and '{typed?.Trim()}' is not one. Or start with = for a formula.";
             return false;
         }
 
         // Compared as it is shown: the box holds six figures of a value that may have more.
-        if (Shown(volts) == held.Value)
+        if (volts.Formula is null && Shown(volts.Number) == held.Value)
         {
             Status = string.Empty;
             return false;
@@ -287,6 +293,28 @@ public sealed partial class ElectrodeEditor
                 : $"einzel electrode set {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --rf-volts {Written(volts)}"
                     + (drive.Length == 0 ? string.Empty : $" --drive {ShellSession.Quoted(drive)}"));
     }
+
+    // A number, or a formula with the settings called what the list calls them.
+    private ElectrodeVolts? Volts(string? typed)
+    {
+        if (Number(typed) is { } number)
+        {
+            return number;
+        }
+
+        try
+        {
+            return ParameterCommand.FormulaFrom(typed ?? string.Empty, ParameterCommand.Names(_session.Journal.ModelPath)) is { } formula
+                ? ElectrodeVolts.From(formula)
+                : null;
+        }
+        catch (Exception unreadable) when (Unreadable(unreadable))
+        {
+            return null;
+        }
+    }
+
+    private static string Written(ElectrodeVolts volts) => volts.Formula is { } formula ? $"\"{formula}\"" : Written(volts.Number);
 
     /// <summary>Puts a copy of the selected electrode where a move by what was typed would put it.</summary>
     /// <param name="x">Along x, in millimeters.</param>

@@ -482,3 +482,10 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   A model with a gas and no molecule's mass was refused with `add {"value": 28.0134, "unit": "Da"}`, in a window whose box takes 28.0134. How a refusal is worded there was written in a dozen places; it is `Words.Refusal`, which writes a value as the boxes take one, and
   a problem names its setting where there is one. `einzel outline` shows a seed whole too.
+
+- **An electrode's card takes a formula**, and so does `einzel electrode set`: `--rf-volts "= -rodRF"`. Found by building a quadrupole mass filter from the empty cross-section with nothing but the window. It could be done, and left four amplitudes and four potentials to
+  change together for every point of a scan, since the card took a number only and a setting added for them had nothing to go into.
+
+  A potential with a setting of its own has the formula put in that setting. One without has it written in the electrode. A number typed over a formula is still a trim of that one electrode, and the note names the setting behind it.
+
+  **A setting named "rod RF" came back as "rod R F".** Capitals at the end of a name were taken one at a time. They are one word now, in the window, in figures and in reports.

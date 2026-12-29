@@ -498,8 +498,6 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
 
         if (text.StartsWith('='))
         {
-            text = InNames(text);
-
             if (!Do(
                 path => ParameterCommand.Add(path, name, of, value: null, formula: text),
                 path => $"einzel parameter add {path} --name {name} --unit \"{of}\" --formula {Formula(text)}",
@@ -538,8 +536,6 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
     {
         if (typed.StartsWith('='))
         {
-            typed = InNames(typed);
-
             if (!Do(
                 path => ParameterCommand.Tie(path, row.Name, typed),
                 path => $"einzel parameter tie {path} --name {row.Name} --formula {Formula(typed)}",
@@ -560,18 +556,8 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
             $"{row.Label} is set by hand, and no longer worked out.");
     }
 
-    // The list says "bore radius" and a formula says boreRadius; somebody reading the one types it in the other.
-    private string InNames(string formula) => Parameters
-        .Where(p => p.Declared && p.Label.Contains(' ', StringComparison.Ordinal))
-        .OrderByDescending(p => p.Label.Length)
-        .Aggregate(formula, (text, p) => Regex.Replace(text, $@"\b{Regex.Escape(p.Label)}\b", p.Name, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
-
-    // What is no number and has one of the settings in it can only have been meant as a formula, with or without its equals sign.
-    private string AsFormula(string typed) =>
-        !typed.StartsWith('=') && !double.TryParse(typed, NumberStyles.Float, CultureInfo.InvariantCulture, out _)
-        && InNames(typed) is var named && Parameters.Any(p => p.Declared && Regex.IsMatch(named, $@"\b{Regex.Escape(p.Name)}\b", RegexOptions.CultureInvariant))
-            ? "= " + typed
-            : typed;
+    // What was typed, as a formula where it is one.
+    private string AsFormula(string typed) => ParameterCommand.FormulaFrom(typed, [.. Parameters.Where(p => p.Declared).Select(p => p.Name)]) ?? typed;
 
     private static string Formula(string typed) => $"\"{typed.TrimStart('=').Trim()}\"";
 

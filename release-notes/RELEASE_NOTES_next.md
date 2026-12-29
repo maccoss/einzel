@@ -189,6 +189,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - **How long a phase lasts, and what it sets, can be scanned**, so the delay before a pulse is a setting like any other: they are in a group of their own, Phases, beside the picture, and `einzel scan model.json --parameter sequence/0/duration` takes them.
   A setting that every phase gives its own value is marked, and a scan of it is refused, since it would change nothing.
 - `einzel regime model.json` says between where and where along a flight the gas makes the way it is calculated doubtful. It is what the window's Gas check does.
+- What an electrode holds can be a formula: type `= rod RF` in its box in the window, or `einzel electrode set --rf-volts "= rodRF"`. One setting then drives as many electrodes as follow it.
 
 ## Bug Fixes
 - `einzel boundary` reads its threshold in the figure's own unit, as it prints it: 20 for a flight time is 20 us. It had

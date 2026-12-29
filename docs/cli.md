@@ -149,7 +149,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel electrode move <model.json> --name <name> --by-mm x,y[,z]` | Move one (see "Moving and adding electrodes") |
 | `einzel electrode resize <model.json> --name <name> --face <face> --grow-mm <d>` | Larger or smaller at one face: `low-x`, `high-x`, `low-y`, `high-y`, `low-z`, `high-z` or `radius` |
 | `einzel electrode turn <model.json> --name <name> --about x\|y\|z --degrees <d>` | Turn one about its own middle: a box or an imported part in a volume |
-| `einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator> \| --rf-mhz <f>]]` | What one holds: a constant potential, and an amplitude from a generator |
+| `einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator> \| --rf-mhz <f>]]` | What one holds: a constant potential, and an amplitude from a generator. Either is a number of volts or a formula, `--rf-volts "= -rodRF"` |
 | `einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]` | Another like it, that far away |
 | `einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v>` | A new one, with `--size-mm` or `--radius-mm`; a ring round the axis takes `--at-mm x --size-mm x --inner-mm <r> --outer-mm <r>` |
 | `einzel electrode add <model.json> --shape mesh --file <part.stl\|part.step> --volts <v> [--file-unit mm\|cm\|m\|um\|in] [--at-mm x,y,z] [--copy]` | A part drawn in a CAD program |

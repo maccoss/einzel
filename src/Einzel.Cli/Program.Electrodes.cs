@@ -187,8 +187,8 @@ public static partial class Program
     private static int ElectrodeSet(CommandLine options)
     {
         if (!Named(options, "set", out var model, out var name, out var element)
-            || !TryNumberFlag(options, "volts", "a potential in volts", out var volts)
-            || !TryNumberFlag(options, "rf-volts", "an amplitude in volts, less than zero for the opposite phase", out var amplitude)
+            || !TryVoltsFlag(options, "volts", "a potential in volts", out var volts)
+            || !TryVoltsFlag(options, "rf-volts", "an amplitude in volts, less than zero for the opposite phase", out var amplitude)
             || !TryNumberFlag(options, "rf-mhz", "a frequency in megahertz", out var frequency))
         {
             return (int)ExitCode.ValidationFailure;
@@ -200,6 +200,20 @@ public static partial class Program
         }
 
         return Finish(options, ElectrodeCommand.SetVolts(model, name, volts, amplitude, options.Value("drive"), element, frequency));
+    }
+
+    // A number of volts, or an equals sign and a formula over the model's settings.
+    private static bool TryVoltsFlag(CommandLine options, string flag, string what, out ElectrodeVolts? volts)
+    {
+        if (options.Value(flag) is { } text && text.TrimStart().StartsWith('='))
+        {
+            volts = ElectrodeVolts.From(text);
+            return true;
+        }
+
+        var read = TryNumberFlag(options, flag, what, out var number, "or = and a formula, such as \"= rodVoltage\"");
+        volts = number;
+        return read;
     }
 
     private static int ElectrodeCopy(CommandLine options) =>

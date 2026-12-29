@@ -11,7 +11,7 @@ public static partial class NameWords
     /// <returns>The same words apart, <c>bore radius</c>; or a setting's label.</returns>
     /// <remarks>
     /// A word that is a symbol keeps its capitals: <c>mirrorU1</c> is "mirror U1", because the letter is the name of something. So does a
-    /// capital from outside the Latin alphabet, as in <c>Δt</c>.
+    /// capital from outside the Latin alphabet, as in <c>Δt</c>. Capitals that end a name are one word: <c>rodRF</c> is "rod RF".
     /// </remarks>
     public static string Of(string name)
     {
@@ -31,8 +31,8 @@ public static partial class NameWords
         return words.Length > 0 ? words : name;
     }
 
-    // A run of capitals before a capitalized word (DCVolts is DC, Volts), a capital with the
-    // digits or lower-case letters after it, or a run of anything that is not a capital or a gap.
-    [GeneratedRegex(@"\p{Lu}+(?=\p{Lu}\p{Ll})|\p{Lu}[\p{Ll}\p{Nd}]*|[^\p{Lu}_\s]+")]
+    // A run of capitals before a capitalized word (DCVolts is DC, Volts) or before none (rodRF is rod, RF), a capital with
+    // the digits or lower-case letters after it, or a run of anything that is not a capital or a gap.
+    [GeneratedRegex(@"\p{Lu}+(?=\p{Lu}\p{Ll})|\p{Lu}{2,}\p{Nd}*(?!\p{Ll})|\p{Lu}[\p{Ll}\p{Nd}]*|[^\p{Lu}_\s]+")]
     private static partial Regex Word();
 }

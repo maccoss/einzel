@@ -128,7 +128,8 @@ public sealed partial class MainWindow
     /// <summary>Makes a box for each thing the selected electrode holds, leaving them alone while they are for the same thing.</summary>
     private void ShowHolds()
     {
-        var holds = _editor?.Holds ?? [];
+        IReadOnlyList<(string? Drive, string Label, string Value)> holds =
+            [.. (_editor?.Holds ?? []).Select(h => (h.Drive, h.Label + (_editor!.FormulaOf(h.Drive) is { } formula ? "\n" + formula : string.Empty), h.Value))];
         var name = _editor?.Target?.Name;
         var element = _editor?.Target?.Element;
         var rows = this.FindControl<StackPanel>("ElectrodeSetting")!;
@@ -154,7 +155,8 @@ public sealed partial class MainWindow
             var box = new TextBox { Text = value, Width = 76, MinHeight = 26, Padding = new(5, 3), FontSize = 12 };
             var set = new Button { Content = "Set" };
 
-            AutomationProperties.SetName(box, label);
+            AutomationProperties.SetName(box, label.Split('\n')[0]);
+            ToolTip.SetTip(box, "A number of volts, or = and a formula, such as = rod voltage");
             ToolTip.SetTip(set, drive is null
                 ? "Change what this electrode alone holds"
                 : "Change the amplitude this electrode alone has. Less than zero is the opposite phase.");
