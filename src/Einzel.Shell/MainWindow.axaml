@@ -945,7 +945,7 @@
                     </StackPanel>
                     <ItemsControl x:Name="HoleFields" Width="230" HorizontalAlignment="Left" />
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                      <Button x:Name="CutNow" Content="Cut" MinWidth="56" />
+                      <Button x:Name="CutNow" Content="Cut the hole" MinWidth="56" />
                       <Button x:Name="CutCancel" Content="Cancel" MinWidth="56" />
                     </StackPanel>
                   </StackPanel>

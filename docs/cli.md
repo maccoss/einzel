@@ -69,6 +69,9 @@ einzel outline models/lens.json --set transport/gas/model=none      # vacuum
 einzel outline models/lens.json --set source/cloud=none             # one ion again, with no spread
 ```
 
+A model operated in phases lists how long each lasts and what it sets under `phases`: `sequence/0/duration`, `sequence/1/set/gatePotential`. A parameter marked
+`(every phase sets its own)` is changed there; its own value is never used.
+
 `source/direction/x`, `y` and `z` are which way the ions set off and `detector/normal/x`, `y` and `z` which way the detector faces, which is
 toward the ions. Only the three together count, so `1, 1, 0` is halfway between x and y. `transport/mobility/zeroField` is listed for a
 model that follows a density; `transport/mobility=none` has it worked out from the gas's cross section.

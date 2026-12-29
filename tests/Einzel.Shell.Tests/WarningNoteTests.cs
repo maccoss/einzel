@@ -35,6 +35,19 @@ public sealed class WarningNoteTests
         Assert.Equal([nameof(WarningNote.Open)], told);
     }
 
+    /// <summary>Two warnings that come to the same words are one note, which keeps what the engine said of each. One that is worse is another.</summary>
+    [Fact]
+    public void WhatIsSaidTwiceIsListedOnce()
+    {
+        ValidityWarning flight = new("mesh.not-in-interval", "on this flight time", WarningSeverity.Qualified);
+        var notes = WarningNote.Of([flight, .. Four, flight, flight with { Severity = WarningSeverity.ValidityViolation }]).ToList();
+
+        Assert.Equal(5, notes.Count);
+        Assert.Equal(
+            "on this flight time (mesh.not-in-interval)" + Environment.NewLine + Environment.NewLine + "at a 0.25 mm cell (mesh.not-in-interval)",
+            notes.Single(n => n.Severity == WarningSeverity.Qualified).Detail);
+    }
+
     /// <summary>Advice to choose something calls it what the list in the window does, and every such piece of advice is one the window can put so.</summary>
     [Fact]
     public void AdviceCallsAChoiceWhatTheListDoes()

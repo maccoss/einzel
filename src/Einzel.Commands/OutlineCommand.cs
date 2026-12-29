@@ -25,6 +25,7 @@ namespace Einzel.Commands;
 /// <param name="Provenance">Where the number came from.</param>
 /// <param name="Source">The citation or the fitted condition, or null.</param>
 /// <param name="Used">Whether anything in the model is worked out from it or sets it. One that nothing uses may be removed.</param>
+/// <param name="HeldByPhases">Whether every phase gives it a value of its own, so that the one here changes nothing.</param>
 public sealed record ParameterOutline(
     string Name,
     double? Value,
@@ -37,7 +38,8 @@ public sealed record ParameterOutline(
     bool Editable,
     ParameterProvenance Provenance = ParameterProvenance.Chosen,
     string? Source = null,
-    bool Used = true);
+    bool Used = true,
+    bool HeldByPhases = false);
 
 /// <summary>A model's declared surface, as something can show it.</summary>
 /// <param name="ModelPath">The model, as an absolute path.</param>
@@ -134,6 +136,7 @@ public static class OutlineCommand
             ?? new Dictionary<string, ParameterDocument>(StringComparer.Ordinal);
 
         var used = ParameterCommand.InUse(document);
+        var held = ModelSettings.HeldByEveryPhase(document);
 
         foreach (var (name, declared) in surface)
         {
@@ -155,7 +158,8 @@ public static class OutlineCommand
                 Editable: declared.Expression is null,
                 declared.Provenance ?? ParameterProvenance.Chosen,
                 declared.Source,
-                used.Contains(name)));
+                used.Contains(name),
+                held.Contains(name)));
         }
 
         return new OutlineOutcome(

@@ -13,7 +13,7 @@ namespace Einzel.Commands;
 /// What <c>einzel outline --set</c> knows it by: where it is in the document, with the axis for a component of a
 /// place (<c>source/position/x</c>).
 /// </param>
-/// <param name="Group">What it belongs with: ions, gas or flight.</param>
+/// <param name="Group">What it belongs with: ions, gas, flight, field or phases.</param>
 /// <param name="Label">What it is, in words.</param>
 /// <param name="Value">Its magnitude in <paramref name="Unit"/>, or null for a word or for nothing.</param>
 /// <param name="Choice">The word it holds, where it is one of <paramref name="Choices"/>.</param>
@@ -521,7 +521,7 @@ public static partial class ModelSettings
         return [.. sets.Select(s => (Named(s.Name), s.Value))];
     }
 
-    private static IEnumerable<Definition> Definitions(ModelDocument document) => InstrumentSettings(document).Concat(FieldSettings(document));
+    private static IEnumerable<Definition> Definitions(ModelDocument document) => InstrumentSettings(document).Concat(FieldSettings(document)).Concat(PhaseSettings(document));
 
     private static IEnumerable<Definition> InstrumentSettings(ModelDocument document)
     {
@@ -943,7 +943,7 @@ public static partial class ModelSettings
         return steps is ["species", var which, ..] && int.TryParse(which, NumberStyles.None, CultureInfo.InvariantCulture, out var i)
             ? Species("/species/" + which, string.Create(CultureInfo.InvariantCulture, $"ion {i + 1}"), mobility: true)
                 .FirstOrDefault(d => d.Path == Pointer(name))?.Label ?? name
-            : FieldLabel(name) ?? Labels.Value.GetValueOrDefault(Pointer(name), name);
+            : FieldLabel(name) ?? PhaseLabel(name) ?? Labels.Value.GetValueOrDefault(Pointer(name), name);
     }
 
     // Of a model with every block there is.

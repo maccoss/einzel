@@ -1683,7 +1683,7 @@ The handles were checked there too, on the lens and on a rod of the segmented qu
 
 **An electrode is turned on its card**, about x, y or z by a number of degrees (`einzel electrode turn`). The row is there for the shapes the format can turn, a box and an imported part. It is renamed there too.
 
-**A hole is cut from the card, and one electrode is made into a row** (`einzel electrode cut`, `fill` and `repeat`). **Cut a hole...** and **Repeat...** each open a short form in place of the card's other rows, filled in with what is likeliest: a hole
+**A hole is cut from the card, and one electrode is made into a row** (`einzel electrode cut`, `fill` and `repeat`). A cross-section is offered a slit that goes right through its thin side, and a solid a round hole. **Cut a hole...** and **Repeat...** each open a short form in place of the card's other rows, filled in with what is likeliest: a hole
 where the ions meet the metal, and as many electrodes as there is room for, up to five, with gaps as wide as they are. A row's count and spacing are then settings in the list. Checked in a live window: a plate that stopped the ions was cut and let them
 through, and a ring was made five and undone.
 
@@ -1741,7 +1741,7 @@ compares the two files. Checked in a live window on `tims-front-end` and the ein
 
 ### The ions, the gas, the flight and the field are settings too
 
-**Above the list of settings are five groups: Instrument, Ions, Gas, Flight and Field.** Instrument is what the author of the model declared to be
+**Above the list of settings are five groups: Instrument, Ions, Gas, Flight and Field**, and a sixth, Phases, where the instrument is operated in steps. Instrument is what the author of the model declared to be
 changed, and was all there was. In twenty of the twenty-five shipped instruments that does not include the ion's m/z, so what another
 ion does could not be asked without a text editor. The others are what every model gives (`ModelSettings`): m/z, charge, energy, where the
 ions start and which way they head, how many and how spread; the gas, its pressure and molecule, and the mobility where a density is
@@ -1751,6 +1751,9 @@ followed; how long a flight is followed, whether the ions push on each other, an
   pressure that kind of collision is for, in the same edit, and the line under the list says so. Alone it would be a model that
   does not validate. The same goes for ions that push on each other, which have to be several and take up some room. The
   command line sets only what it is told.
+- **Phases** is how long each phase lasts and what each sets, which the Sequence tab edits as well. They are listed here so that they can be tried on the picture and
+  scanned: the delay before a pulse is `sequence/0/duration`. A setting that every phase gives a value of its own changes nothing where the model gives it, so its row says
+  "each phase sets this: see Phases", and Scan offers the phases' values in its place.
 - **Following a density in place of each ion is a choice in Gas**, "what is followed". It comes with what it needs: a gas at 1 mbar where there was none, a
   region over the solved cross-section that ends at the detector, a packet a few cells wide where it had no width, and long steps. With the short
   ones, which are the format's default, the einzel lens was estimated at 9 hours. Each is a setting to change, and choosing "each ion" again

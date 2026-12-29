@@ -465,3 +465,12 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   The Surface tab opened blank, with nothing to say that Draw fills it; the journal had an empty box; and the help beside a model's text gave the numbers of requirements. "The sandbox does NOT enforce: filesystem confinement" is
   "It can read, change and delete any file that you can".
+
+  **A pulsed source, built in the window from the empty box, was the third.** A voltage that comes on after a wait is what a time-of-flight instrument starts with, and the wait could not be scanned: neither how long a phase lasts nor what it sets was among
+  the settings. Both are, as `sequence/0/duration` and `sequence/1/set/platePotential`. An ion at rest arrives later by the wait added, to 1e-6 us, which is arithmetic.
+
+  **Worse was what could be scanned.** Once each phase sets the plate, the plate's own voltage is never used, and a scan of it was a flat line with no word of why. It is refused, with the phases' values in its place, and its row in the window says so.
+  A formula in a phase is still refused. What it would be worked out from is not settled, and a study needs only its own name for the one number.
+
+  The hole offered in a cross-section's plate was half of the plate each way: a pocket inside the metal that no ion reaches. It is a slit right through now. A source inside an electrode was reported as `/source/position: ...` with advice about "a bare length
+  while the geometry around it is parametric"; what is wrong comes first, and then where. Two warnings that come to the same words are one note.

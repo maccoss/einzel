@@ -162,7 +162,7 @@ public static partial class ModelValidator
         // is the instrument's rather than one element's, so a parameter it sets has to
         // reach every expression written over it - which is exactly what compiling
         // stages per element failed to do.
-        var timeline = Timeline(document, Restage, fieldErrors, out var timelinePath);
+        var timeline = Timeline(document, p, Restage, fieldErrors, out var timelinePath);
 
         var fields = ValidateFields(document.Fields, p, timeline, fieldErrors);
 

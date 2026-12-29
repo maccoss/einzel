@@ -978,13 +978,15 @@ public static partial class StudyCommand
 
         // Read with the slash an error's path starts with or without it, and written without, as it is listed.
         var parameter = varied.FirstOrDefault(p => p.Name == (ModelSettings.Is(name) ? ModelSettings.Named(name) : name))
-            ?? outline.Parameters.FirstOrDefault(p => p.Name == name)
+            ?? outline.Parameters.FirstOrDefault(p => p.Name == name && !p.HeldByPhases)
             ?? throw new EinzelException(new EinzelError
             {
                 Code = ErrorCodes.SchemaInvalid,
                 Path = at,
                 Constraint = outline.Settings.FirstOrDefault(s => s.Path == ModelSettings.Named(name)) is not { } setting
-                    ? $"the model has no parameter or setting '{name}'"
+                    ? outline.Parameters.Any(p => p.Name == name)
+                        ? $"every phase gives '{name}' a value of its own, so varying the one outside them would change nothing"
+                        : $"the model has no parameter or setting '{name}'"
                     : setting.Expression is { } formula
                         ? $"'{name}' is worked out as '{formula}', so its value is the formula's"
                         : $"'{name}' is not a value along a range, or the model does not give it",
@@ -1009,7 +1011,7 @@ public static partial class StudyCommand
 
     /// <summary>What a study of a model can vary: its free parameters, and then the settings outside them.</summary>
     private static IEnumerable<ParameterOutline> Varied(OutlineOutcome outline) =>
-        outline.Parameters.Where(p => p is { Editable: true, Value: not null }).Concat(outline.Settings.Where(s => s.Variable).Select(
+        outline.Parameters.Where(p => p is { Editable: true, Value: not null, HeldByPhases: false }).Concat(outline.Settings.Where(s => s.Variable).Select(
             s => new ParameterOutline(s.Path, s.Value, null, s.Unit, s.ResolvedSi, s.Minimum, null, s.Description, true)));
 
     /// <summary>Describes a search for the best value of one parameter, and runs it.</summary>

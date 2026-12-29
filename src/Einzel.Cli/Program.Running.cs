@@ -191,7 +191,8 @@ public static partial class Program
                 invariant,
                 $"  {parameter.Name,-20} {shown,-32} {parameter.Unit,-8}"
                 + $"{(bounds is null ? string.Empty : "  " + bounds)}"
-                + $"{(parameter.Editable ? string.Empty : "  (derived)")}"));
+                + $"{(parameter.Editable ? string.Empty : "  (derived)")}"
+                + $"{(parameter.HeldByPhases ? "  (every phase sets its own)" : string.Empty)}"));
         }
 
         // What the model gives outside its parameters, and is set by the path in front of it.

@@ -680,6 +680,23 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.Contains("m/z", tree.Journal[^1], StringComparison.Ordinal);
     }
 
+    /// <summary>What each phase sets says so where it is listed, since what is typed there changes nothing; the phases' own values are a group.</summary>
+    [Fact]
+    public void ASettingEveryPhaseSetsSaysSo()
+    {
+        var path = Path.Combine(_root, "front.json");
+        Einzel.Commands.ProjectCommands.New(path, "template", "tims-front-end");
+        var tree = new ModelTreeViewModel(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+
+        var gate = tree.Parameters.Single(p => p.Name == "gatePotential");
+        Assert.Equal((true, false, "each phase sets this: see Phases"), (gate.Held, gate.Scannable, gate.Detail));
+        Assert.DoesNotContain(tree.Parameters, p => p.Held && p.Name is not ("gatePotential" or "exitPotential"));
+
+        tree.Group = "Phases";
+        Assert.Contains(tree.Listed, r => r is { Scannable: true, Label: var l } && l.StartsWith("length of ", StringComparison.Ordinal));
+        Assert.Contains(tree.Listed, r => r.Label.StartsWith("exit potential at the end of ", StringComparison.Ordinal));
+    }
+
     /// <summary>One group is listed at a time, a search looks through them all, and the count is of what is listed.</summary>
     [Fact]
     public void SettingsAreListedAGroupAtATime()

@@ -54,7 +54,7 @@ public sealed partial class ParameterRow(ParameterOutline outline)
     public bool Declared => Group == Instrument;
 
     /// <summary>Whether a scan can vary it: not a count, a formula or what the model does not give.</summary>
-    public bool Scannable { get; private init; } = outline is { Editable: true, Value: not null };
+    public bool Scannable { get; private init; } = outline is { Editable: true, Value: not null, HeldByPhases: false };
 
     /// <summary>Whether it counts something.</summary>
     public bool Whole { get; private init; }
@@ -102,6 +102,9 @@ public sealed partial class ParameterRow(ParameterOutline outline)
 
     /// <summary>The bounds it declares, as a phrase, or empty when it declares none.</summary>
     public string Bounds { get; } = OutlineCommand.BoundsText(outline) ?? string.Empty;
+
+    /// <summary>Whether every phase gives it a value of its own, so that nothing typed here changes anything.</summary>
+    public bool Held { get; } = outline.HeldByPhases;
 
     /// <summary>A value the model gives, as it is written: every digit of a whole number, which may be a seed, and ten of any other.</summary>
     internal static string Written(double value) => Math.Abs(value) < 1e15 && value == Math.Truncate(value)
@@ -155,7 +158,7 @@ public sealed partial class ParameterRow(ParameterOutline outline)
     public string Works => $"formula of {Label}";
 
     /// <summary>The line under the row: its bounds, or what a setting that is not the model's own is calculated from.</summary>
-    public string Detail => Editable || Tied ? (Declared ? Bounds : string.Empty)
+    public string Detail => Editable || Tied ? (Held ? "each phase sets this: see " + ModelSettings.Phases : Declared ? Bounds : string.Empty)
         : "= " + Shown + (Declared ? string.Empty : ", under " + Instrument);
 
     /// <summary>What somebody pointing at the row, or typing in it, is told: the name as the document has it, and what it means.</summary>

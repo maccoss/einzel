@@ -179,6 +179,8 @@ einzel sweep models/lens.json --tolerance source/position/y=0.1 --tolerance cent
   choice of words cannot, and neither can a value worked out by a formula, which is refused with the parameters to vary in its place.
 - **One the model leaves out** is varied from what a run takes for it, where the block it belongs in is there: a beam's width where there is a
   cloud. Where there is no cloud there is nothing for it to be the width of.
+- **The length of a phase and what it sets** are among them: `sequence/0/duration`, `sequence/1/set/platePotential`, and `sequence/1/ramp/...` for where a ramp ends. A
+  parameter that every phase gives a value of its own is refused, with those in its place: nothing ever uses the value outside them, and the scan would be a flat line.
 - **The model's file is not touched.** Each such setting is made a parameter of the model as the study reads it, so bounds, units and results are
   a parameter's. `SettingStudiesTests` varies every one of every shipped device and compares the instrument with the same edit made to the file.
 - A plot calls it by its label, `m/z`, and a result by its name, `ion/massToCharge`.

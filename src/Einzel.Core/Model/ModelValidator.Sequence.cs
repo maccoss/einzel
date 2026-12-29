@@ -8,33 +8,17 @@ namespace Einzel.Core.Model;
 public static partial class ModelValidator
 {
     /// <summary>
-    /// Compiles the stages a solve is operated through, checking that they only
-    /// change what a sequence is allowed to change.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// A stage sets parameters, and parameters reach everything - which is what
-    /// makes them the right vocabulary and also what makes a check necessary. Move
-    /// a plate between stages and the mask changes, so every stage would need its
-    /// own basis solves and its own grid; the field would still be computed, and it
-    /// would be wrong in a way nothing else would catch.
-    /// </para>
-    /// <para>
-    /// So the rule is exact and stated: a stage may change what an electrode
-    /// <em>holds</em> - its potential, its drive amplitude, its phase - and nothing
-    /// about where it is. Anything else is refused, naming the electrode and the
-    /// stage.
-    /// </para>
-    /// </remarks>
-    /// <summary>
-    /// An empty surface, for values that are literals rather than expressions.
+    /// What a phase's own numbers may be written as: a study's name for that number, and nothing else.
     /// </summary>
     /// <remarks>
     /// A stage duration is a wall-clock time, not a design dimension, so it does
     /// not name parameters - and giving it the surface would let it name one that
-    /// the stage itself is about to change.
+    /// the stage itself is about to change. A study varies a value by making a
+    /// parameter of it, called by its place in the document. That one has a slash in
+    /// its name, stands for this number alone, and no phase can change it.
     /// </remarks>
-    private static readonly Dictionary<string, Quantity> NoParameters = new(StringComparer.Ordinal);
+    private static Dictionary<string, Quantity> Varied(IReadOnlyDictionary<string, Quantity> parameters) =>
+        parameters.Where(p => p.Key.Contains('/', StringComparison.Ordinal)).ToDictionary(StringComparer.Ordinal);
 
     private static readonly Dictionary<string, QuantityValue> NoOverrides = new(StringComparer.Ordinal);
 
@@ -86,6 +70,7 @@ public static partial class ModelValidator
     /// </remarks>
     internal static List<PhaseSurface> Timeline(
         ModelDocument document,
+        IReadOnlyDictionary<string, Quantity> parameters,
         StageResolver restage,
         List<EinzelError> errors,
         out string path)
@@ -93,6 +78,7 @@ public static partial class ModelValidator
         var phases = new List<PhaseSurface>();
         var elapsed = 0.0;
         var declared = Declared(document, errors, out path);
+        var varied = Varied(parameters);
 
         // EACH PHASE'S SURFACE RESOLVED AGAINST ITS OWN ERRORS. The parameter surface refuses to
         // resolve into a list that already holds an error - any error, from anywhere - so a phase
@@ -157,7 +143,7 @@ public static partial class ModelValidator
                 stage.Duration,
                 $"{stagePath}/duration",
                 Dimension.TimeDimension,
-                NoParameters,
+                varied,
                 errors);
 
             // The phase's length, where its duration is usable; null where it is refused.
@@ -271,6 +257,12 @@ public static partial class ModelValidator
                 // Refused rather than supported, because what a stage set should mean
                 // when it is an expression is a design question - the surface it would
                 // evaluate against is the one the stage is in the middle of changing.
+                if (value.Expression is { } studied && varied.TryGetValue(studied, out var tried))
+                {
+                    set[parameter] = tried;
+                    continue;
+                }
+
                 if (value.Expression is not null)
                 {
                     errors.Add(new EinzelError
@@ -318,7 +310,9 @@ public static partial class ModelValidator
                 var rampOk = true;
                 foreach (var (parameter, value) in ramp)
                 {
-                    if (value.Expression is not null)
+                    Quantity? tried = value.Expression is { } studied && varied.TryGetValue(studied, out var one) ? one : null;
+
+                    if (value.Expression is not null && tried is null)
                     {
                         errors.Add(new EinzelError
                         {
@@ -345,7 +339,7 @@ public static partial class ModelValidator
                     }
                     try
                     {
-                        var end = Quantity.From(value.Value, value.Unit);
+                        var end = tried ?? Quantity.From(value.Value, value.Unit);
                         if (end.Dimension != start.Dimension)
                         {
                             errors.Add(new EinzelError
@@ -548,9 +542,24 @@ public static partial class ModelValidator
 
     /// <summary>This element's electrodes, as they stand during each phase.</summary>
     /// <remarks>
+    /// <para>
     /// Every element gets the same timeline, so a stage's parameter reaches every
     /// expression written over it rather than only those in the element that happened to
     /// declare the stage.
+    /// </para>
+    /// <para>
+    /// A stage sets parameters, and parameters reach everything - which is what
+    /// makes them the right vocabulary and also what makes a check necessary. Move
+    /// a plate between stages and the mask changes, so every stage would need its
+    /// own basis solves and its own grid; the field would still be computed, and it
+    /// would be wrong in a way nothing else would catch.
+    /// </para>
+    /// <para>
+    /// So the rule is exact and stated: a stage may change what an electrode
+    /// <em>holds</em> - its potential, its drive amplitude, its phase - and nothing
+    /// about where it is. Anything else is refused, naming the electrode and the
+    /// stage.
+    /// </para>
     /// </remarks>
     private static List<CompiledStage> CompileStages(
         SolvedFieldDocument solve,
