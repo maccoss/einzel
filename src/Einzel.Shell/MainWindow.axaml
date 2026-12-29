@@ -1717,7 +1717,7 @@
                                        HorizontalContentAlignment="Right" FontFamily="Consolas,Menlo,monospace" />
                               <TextBlock Grid.Column="4" Text="{Binding Unit}" FontSize="12" Foreground="#8A8A8A" Margin="6,0,0,0" VerticalAlignment="Center" />
                               <Button Grid.Column="5" Tag="drop" Content="&#x2715;" FontSize="10" Padding="5,2" MinHeight="0"
-                                      AutomationProperties.Name="leave this setting to the model"
+                                      AutomationProperties.Name="{Binding Drops}"
                                       ToolTip.Tip="Leave this setting to the model in this phase" />
                             </Grid>
                           </DataTemplate>
@@ -1725,14 +1725,14 @@
                       </ItemsControl>
                       <WrapPanel>
                         <ComboBox Tag="take" ItemsSource="{Binding AddableShown}" IsVisible="{Binding CanAdd}" PlaceholderText="Change a setting..."
-                                  AutomationProperties.Name="change a setting in this phase"
+                                  AutomationProperties.Name="{Binding Takes}"
                                   FontSize="11" MinHeight="24" Padding="6,2" Margin="0,0,6,4" />
                         <ComboBox Tag="follow" ItemsSource="{x:Static presentation:PhaseRow.Follows}" SelectedIndex="{Binding ModeIndex, Mode=OneWay}"
-                                  AutomationProperties.Name="how the ions are followed in this phase"
+                                  AutomationProperties.Name="{Binding Followed}"
                                   FontSize="11" MinHeight="24" Padding="6,2" Margin="0,0,6,4" />
-                        <Button Tag="add" Content="Add after" FontSize="11" Padding="6,2" Margin="0,0,6,4"
+                        <Button Tag="add" Content="Add after" AutomationProperties.Name="{Binding AddsAfter}" FontSize="11" Padding="6,2" Margin="0,0,6,4"
                                 ToolTip.Tip="Add a phase after this one, starting as this one ends" />
-                        <Button Tag="remove" Content="Remove" FontSize="11" Padding="6,2" Margin="0,0,0,4" />
+                        <Button Tag="remove" Content="Remove" AutomationProperties.Name="{Binding Removes}" FontSize="11" Padding="6,2" Margin="0,0,0,4" />
                       </WrapPanel>
                       <TextBlock Text="{Binding Changes}" FontSize="10" Foreground="#B8B8B8" TextWrapping="Wrap"
                                  IsVisible="{Binding Changes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

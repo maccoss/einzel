@@ -66,6 +66,7 @@ gas
 ```bash
 einzel outline models/lens.json --set ion/massToCharge=800 --set source/cloud/ions=100
 einzel outline models/lens.json --set transport/gas/model=none      # vacuum
+einzel outline models/trap.json --set transport/gas/mass=helium     # a gas by its name, in a model that has one; what came with it, and what is another gas's still, is said
 einzel outline models/lens.json --set source/cloud=none             # one ion again, with no spread
 ```
 

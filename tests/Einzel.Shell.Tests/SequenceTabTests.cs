@@ -200,4 +200,26 @@ public sealed class SequenceTabTests : IDisposable
         Assert.Empty(spaced.Refused);
         Assert.Equal(2, session.Journal.Entries.Count);
     }
+
+    /// <summary>A screen reader is told which phase each box, list and button is of, where two phases have one name as well.</summary>
+    [Fact]
+    public void NoTwoControlsOfTheTimelineHaveOneName()
+    {
+        // Only a file can have two of one name: the window does not give a phase another's.
+        var (_, sequence, path) = Open("tims-front-end");
+        var model = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        model["sequence"]![1]!["name"] = model["sequence"]![0]!["name"]!.GetValue<string>();
+        File.WriteAllText(path, model.ToJsonString());
+        sequence.Refresh();
+        Assert.Equal(sequence.Phases[0].Name, sequence.Phases[1].Name);
+
+        List<string> names =
+        [
+            .. sequence.Phases.SelectMany(p => new[] { p.NameBox.Label, p.Duration.Label, p.Takes, p.Followed, p.AddsAfter, p.Removes }),
+            .. sequence.Phases.SelectMany(p => p.Settings).SelectMany(s => new[] { s.Holds.Label, s.RampsTo.Label, s.Drops }),
+        ];
+
+        Assert.True(names.Count > sequence.Phases.Count * 6);
+        Assert.Equal(names, names.Distinct());
+    }
 }

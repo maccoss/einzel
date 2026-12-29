@@ -123,6 +123,28 @@ public static partial class ModelSettings
         Component,
     }
 
+    private const string GasMass = "/transport/gas/mass";
+    private const string GasPolarizability = "/transport/gas/polarizability";
+
+    // Which gas a mass is, or that a name will do.
+    private static string? GasReads(QuantityValue? mass)
+    {
+        if (mass?.Expression is not null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return NamedGas.Of(mass is null ? null : InUnit(mass.Value, mass.Unit, "Da")) is { } gas ? gas.Name + "; another is taken by its name" : "or type a gas, such as helium";
+        }
+        catch (EinzelException)
+        {
+            // A unit that is none, which the model is told of where it is read.
+            return null;
+        }
+    }
+
     private sealed record Definition(
         string Path, string Group, string Label, Kind Kind, string Unit, double? Default, string Description)
     {
@@ -161,6 +183,13 @@ public static partial class ModelSettings
     /// <summary>Whether a name is one of these and not a parameter's, which has no slash in it.</summary>
     /// <param name="name">What <c>--set</c> was given.</param>
     public static bool Is(string name) => name?.Contains('/', StringComparison.Ordinal) == true;
+
+    /// <summary>The name of the collision cross section's setting.</summary>
+    public const string GasCrossSection = "transport/gas/crossSection";
+
+    /// <summary>Whether a setting is the mass of the gas's molecule, which a gas's name is taken for.</summary>
+    /// <param name="name">The setting's name.</param>
+    public static bool IsGasMass(string name) => Pointer(name) == GasMass;
 
     /// <summary>A setting's name as it is listed: without the slash its place in the document starts with.</summary>
     /// <param name="path">The name, with the slash or without.</param>
@@ -244,12 +273,27 @@ public static partial class ModelSettings
             return Text(root);
         }
 
+        if (path == GasMass && NamedGas.Called(given) is { } gas)
+        {
+            Put(root, path, new JsonObject { ["value"] = InUnit(gas.MassDa, "Da", now.Unit), ["unit"] = now.Unit });
+
+            // How easily it is drawn to an ion is the gas's as much as its mass is.
+            if (Find(root, GasPolarizability) is JsonObject && Definitions(document).FirstOrDefault(d => d.Path == GasPolarizability) is { } drawn
+                && Read(root, drawn, resolved: null) is { Editable: true } held)
+            {
+                Put(root, GasPolarizability, new JsonObject { ["value"] = InUnit(gas.PolarizabilityA3, drawn.Unit, held.Unit), ["unit"] = held.Unit });
+            }
+
+            return Text(root);
+        }
+
         if (!double.TryParse(given, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number))
         {
             throw Refused(
                 path,
-                $"'{given}' is not a number",
-                $"write the magnitude alone{In(now.Unit)}" + (definition.Optional ? ", or 'none' to leave it out" : string.Empty));
+                $"'{given}' is not a number" + (path == GasMass ? ", nor a gas known by name" : string.Empty),
+                (path == GasMass ? $"name one of {string.Join(", ", NamedGas.All.Select(g => g.Name))}, or " : string.Empty)
+                + $"write the magnitude alone{In(now.Unit)}" + (definition.Optional ? ", or 'none' to leave it out" : string.Empty));
         }
 
         switch (definition.Kind)
@@ -280,6 +324,42 @@ public static partial class ModelSettings
         return Text(root);
     }
 
+    /// <summary>What setting a gas by its name did to the rest of what the model says of it, and what it left that is of another gas.</summary>
+    /// <param name="text">The document as it is with the gas set.</param>
+    /// <param name="gas">The gas.</param>
+    /// <param name="given">The settings given in the same command, which are what somebody meant and are not spoken of.</param>
+    /// <returns>A sentence for each.</returns>
+    public static IReadOnlyList<string> WithTheGas(string text, NamedGas gas, IReadOnlyCollection<string> given)
+    {
+        ArgumentNullException.ThrowIfNull(gas);
+        ArgumentNullException.ThrowIfNull(given);
+
+        var settings = Of(ModelJson.Parse(text), null);
+        var notes = new List<string>();
+
+        if (Held(GasPolarizability) is { } drawn)
+        {
+            notes.Add(drawn.Editable
+                ? $"{drawn.Path} is {drawn.Value?.ToString("G6", CultureInfo.InvariantCulture)} {drawn.Unit} with it, as {gas.Name}'s is"
+                : $"{drawn.Path} is worked out as '{drawn.Expression}' and is left so; {gas.Name}'s is {gas.PolarizabilityA3.ToString(CultureInfo.InvariantCulture)} Å^3");
+        }
+
+        foreach (var path in new[] { "/" + GasCrossSection, "/transport/mobility" })
+        {
+            if (Held(path) is { } kept)
+            {
+                notes.Add($"{kept.Path} is left at {kept.Expression ?? kept.Value?.ToString("G6", CultureInfo.InvariantCulture) + " " + kept.Unit}, and is an ion's in one gas: give this ion's in {gas.Name}");
+            }
+        }
+
+        return notes;
+
+        SettingOutline? Held(string path) => given.Any(g => Pointer(g) == path)
+            ? null : settings.FirstOrDefault(s => Pointer(s.Path) == path && (s.Value is not null || s.Expression is not null) && s.Declared);
+    }
+
+    private static double InUnit(double value, string from, string to) => from == to ? value : Quantity.From(value, from).In(to);
+
     /// <summary>What else has to be set for a choice to mean something, where the model does not say.</summary>
     /// <param name="text">The document the choice is made in.</param>
     /// <param name="path">The setting chosen.</param>
@@ -308,7 +388,7 @@ public static partial class ModelSettings
 
             Need(none, GasModel, "hardSphere");
             Need(gas?.Pressure is null, "/transport/gas/pressure", "1");
-            Need(gas?.Mass is null, "/transport/gas/mass", "28.0134");
+            Need(gas?.Mass is null, GasMass, "28.0134");
             Need(gas?.CrossSection is null && document.Transport?.Mobility is null, "/transport/gas/crossSection", "250");
             // A phase that says its own way goes on in it, and a model that has both may keep either method.
             Need(document.Transport?.SpaceCharge is "direct" or "pic" && !PhaseModes(document).Contains("trajectory"), SpaceCharge, "meanField");
@@ -378,7 +458,7 @@ public static partial class ModelSettings
             var gas = document.Transport?.Gas;
 
             Need(gas?.Pressure is null, "/transport/gas/pressure", density ? "1" : value == "langevin" ? "0.001" : "1E-06");
-            Need(gas?.Mass is null, "/transport/gas/mass", "28.0134");
+            Need(gas?.Mass is null, GasMass, "28.0134");
 
             if (value == "hardSphere")
             {
@@ -386,7 +466,10 @@ public static partial class ModelSettings
             }
             else
             {
-                Need(gas?.Polarizability is null, "/transport/gas/polarizability", "1.74");
+                Need(
+                    gas?.Polarizability is null, GasPolarizability,
+                    (NamedGas.Of(gas?.Mass is { Expression: null } mass ? InUnit(mass.Value, mass.Unit ?? "Da", "Da") : null) ?? NamedGas.Called("nitrogen")!)
+                        .PolarizabilityA3.ToString(CultureInfo.InvariantCulture));
                 Need(density && gas?.CrossSection is null && document.Transport?.Mobility is null, "/transport/gas/crossSection", "250");
             }
         }
@@ -666,8 +749,9 @@ public static partial class ModelSettings
                 "The pressure of the gas.") { Minimum = 0, Optional = false };
             yield return new("/transport/gas/temperature", Gas, "gas temperature", Kind.Quantity, "K", 300,
                 "The temperature of the gas.") { Minimum = 0 };
-            yield return new("/transport/gas/mass", Gas, "gas molecule mass", Kind.Quantity, "Da", null,
-                "The mass of one molecule of the gas: nitrogen 28.0134, helium 4.0026, argon 39.948.") { Minimum = 0, Optional = false };
+            yield return new(GasMass, Gas, "gas molecule mass", Kind.Quantity, "Da", null,
+                "The mass of one molecule of the gas: nitrogen 28.0134, helium 4.0026, argon 39.948. The name of a gas is taken for it.")
+                { Minimum = 0, Optional = false, Reads = GasReads(gas.Mass) };
 
             if (gas.Model == "hardSphere" || gas.CrossSection is not null || modes.Contains(Density))
             {
@@ -677,7 +761,7 @@ public static partial class ModelSettings
 
             if (gas.Model == "langevin" || gas.Polarizability is not null)
             {
-                yield return new("/transport/gas/polarizability", Gas, "gas polarizability", Kind.Quantity, "Å^3", null,
+                yield return new(GasPolarizability, Gas, "gas polarizability", Kind.Quantity, "Å^3", null,
                     "How easily an ion draws a molecule of the gas to it: nitrogen 1.74, helium 0.205, argon 1.64.") { Minimum = 0 };
             }
 

@@ -39,7 +39,8 @@ public sealed record PhaseBox(int Phase, PhasePart Part, string? Setting, string
 /// <param name="Unit">The unit of both boxes.</param>
 /// <param name="Holds">What it is set to.</param>
 /// <param name="RampsTo">What it is ramped to.</param>
-public sealed record PhaseSettingRow(int Phase, string Name, string Label, string Unit, PhaseBox Holds, PhaseBox RampsTo);
+/// <param name="Drops">What the button that takes it out of the phase does, for a screen reader.</param>
+public sealed record PhaseSettingRow(int Phase, string Name, string Label, string Unit, PhaseBox Holds, PhaseBox RampsTo, string Drops);
 
 /// <summary>One phase, as a row on the timeline.</summary>
 public sealed class PhaseRow
@@ -61,8 +62,9 @@ public sealed class PhaseRow
 
         Place = declared.Place;
         Name = phase.Name;
-        NameBox = new PhaseBox(Place, PhasePart.Name, null, phase.Name, "name", "name of the phase");
-        Duration = new PhaseBox(Place, PhasePart.Duration, null, Number(phase.DurationUs), "how long", $"how long {phase.Name} lasts, in microseconds");
+        Which = phase.Name == $"phase {Place}" ? phase.Name : $"{phase.Name}, phase {Place}";
+        NameBox = new PhaseBox(Place, PhasePart.Name, null, phase.Name, "name", $"name of phase {Place}");
+        Duration = new PhaseBox(Place, PhasePart.Duration, null, Number(phase.DurationUs), "how long", $"how long {Which} lasts, in microseconds");
         ModeIndex = declared.Mode is { } own ? Math.Max(0, PhaseCommand.Modes.ToList().IndexOf(own)) : 0;
         Settings =
         [
@@ -72,8 +74,9 @@ public sealed class PhaseRow
 
                 return new PhaseSettingRow(
                     Place, s.Name, label, s.Unit is "1" ? string.Empty : s.Unit,
-                    new PhaseBox(Place, PhasePart.Holds, s.Name, s.Holds is { } holds ? Number(holds) : string.Empty, s.Starts is { } starts ? Number(starts) : string.Empty, $"{label} in {phase.Name}"),
-                    new PhaseBox(Place, PhasePart.RampsTo, s.Name, s.RampsTo is { } to ? Number(to) : string.Empty, "holds", $"{label} at the end of {phase.Name}"));
+                    new PhaseBox(Place, PhasePart.Holds, s.Name, s.Holds is { } holds ? Number(holds) : string.Empty, s.Starts is { } starts ? Number(starts) : string.Empty, $"{label} in {Which}"),
+                    new PhaseBox(Place, PhasePart.RampsTo, s.Name, s.RampsTo is { } to ? Number(to) : string.Empty, "holds", $"{label} at the end of {Which}"),
+                    $"leave {label} to the model in {Which}");
             }),
         ];
         Addable = [.. settable.Where(s => declared.Settings.All(d => d.Name != s.Name))];
@@ -124,6 +127,21 @@ public sealed class PhaseRow
 
     /// <summary>What the phase is for.</summary>
     public string Name { get; }
+
+    /// <summary>What tells it from every other phase, since two may have one name.</summary>
+    private string Which { get; }
+
+    /// <summary>What its list of settings is called, for a screen reader, which hears one of these for every phase.</summary>
+    public string Takes => $"change a setting in {Which}";
+
+    /// <summary>What its list of ways to follow the ions is called.</summary>
+    public string Followed => $"how the ions are followed in {Which}";
+
+    /// <summary>What its button for another phase does.</summary>
+    public string AddsAfter => $"add a phase after {Which}";
+
+    /// <summary>What its button to remove it does.</summary>
+    public string Removes => $"remove {Which}";
 
     /// <summary>The box for its name.</summary>
     public PhaseBox NameBox { get; }

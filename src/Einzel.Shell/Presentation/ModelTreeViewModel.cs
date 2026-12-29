@@ -460,9 +460,27 @@ public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
             return ParameterEdit.Refused;
         }
 
+        if (!row.Declared && ModelSettings.IsGasMass(row.Name) && NamedGas.Called(typed) is { } gas)
+        {
+            if (!Set($"set the gas to {gas.Name}", [(row.Name, gas.Name)]))
+            {
+                return ParameterEdit.Refused;
+            }
+
+            // A cross section is of one ion in one gas, and the one there was measured in the other.
+            if (Valid && Parameters.FirstOrDefault(p => p.Name == ModelSettings.GasCrossSection && p.InBox.Length > 0) is { } section)
+            {
+                Status = $"The gas is {gas.Name}. The {section.Label}, {section.Shown} {section.UnitShown}, is an ion's in one gas: enter this ion's in {gas.Name}.";
+            }
+
+            return ParameterEdit.Applied;
+        }
+
         if (!double.TryParse(typed, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
         {
-            Status = $"'{typed}' is not a number. {row.Name} is in "
+            Status = $"'{typed}' is not a number"
+                + (ModelSettings.IsGasMass(row.Name) ? ", nor one of the gases known by name: " + string.Join(", ", NamedGas.All.Select(g => g.Name)) : string.Empty)
+                + $". {row.Name} is in "
                 + (row.Unit.Length > 0 ? row.Unit : "no unit")
                 + ", so write the magnitude alone, with a point for the decimal"
                 + (row.Declared ? ", or start with = for a formula" : string.Empty);
