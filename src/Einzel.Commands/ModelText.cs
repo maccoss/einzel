@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 using Einzel.Core.Errors;
 using Einzel.Core.Model;
@@ -51,7 +52,7 @@ public sealed record FieldHelp(string Path, string Type, string? Description, IR
 /// pointer means and what a field may hold - are knowledge of the format (UI-1).
 /// </para>
 /// </remarks>
-public static class ModelText
+public static partial class ModelText
 {
     private static readonly JsonReaderOptions Reading = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
 
@@ -171,9 +172,16 @@ public static class ModelText
         return new FieldHelp(
             "/" + string.Join('/', steps),
             TypeOf(at!),
-            description,
-            holds is null ? [] : [.. holds.Select(f => new FieldOutline(f.Key, TypeOf(f.Value!.AsObject()), (string?)f.Value["description"]))]);
+            Untagged(description),
+            holds is null ? [] : [.. holds.Select(f => new FieldOutline(f.Key, TypeOf(f.Value!.AsObject()), Untagged((string?)f.Value["description"])))]);
     }
+
+    /// <summary>A description without the numbers of the requirements it names, which are for whoever writes the format.</summary>
+    private static string? Untagged(string? description) =>
+        description is null ? null : Tag().Replace(description, string.Empty);
+
+    [GeneratedRegex(@"\s*\([^()]*\b[A-Z]{3,4}-[0-9]+[^()]*\)")]
+    private static partial Regex Tag();
 
     /// <summary>What the format says of the place under a cursor, or of the nearest place above it that it knows.</summary>
     /// <param name="text">The document as it is being typed.</param>

@@ -459,3 +459,9 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   **A histogram of thirty ions was captioned as the time of one**, and advised launching a cloud. That one ion's collisions are one draw is said of the flight time, and the cloud inherited it.
 
   The Regime tab is called Gas check, and says first whether the way the model is calculated holds along the flight. Its heading "Where the gas makes the calculation doubtful" had stood over the table of every point, whether or not any was.
+
+  **The Extensions tab said that a model was in no project, about a folder whose results the Project tab was listing.** Which folder is a model's project was written in seven places, and in two of them a folder with no `models/` in it was
+  none. `ProjectLayout.Of` says it once: the project a file sits in, or its own folder. An extension can be made for a model saved anywhere, and Scan lists it.
+
+  The Surface tab opened blank, with nothing to say that Draw fills it; the journal had an empty box; and the help beside a model's text gave the numbers of requirements. "The sandbox does NOT enforce: filesystem confinement" is
+  "It can read, change and delete any file that you can".

@@ -1224,24 +1224,15 @@ public sealed class ShellSession
     }
 
     /// <summary>The extensions this project carries, and what the sandbox does not enforce.</summary>
-    /// <returns>
-    /// The listing, or null when the model does not sit inside a project - there is nowhere
-    /// for an extension to live then, which is a different thing from having none.
-    /// </returns>
+    /// <returns>The listing.</returns>
     /// <remarks>
     /// LIC-2 asks that extensions carry their own licenses and that the manager surface
     /// them. The engine half was built with the manifest's <c>license</c> field; this is
     /// the half that shows it to somebody deciding whether to install one.
     /// </remarks>
-    public ExtensionListOutcome? Extensions()
+    public ExtensionListOutcome Extensions()
     {
-        var layout = Einzel.Project.ProjectLayout.Find(Journal.ModelPath);
-
-        if (layout is null)
-        {
-            return null;
-        }
-
+        var layout = ProjectForExtensions();
         var outcome = ExtensionCommand.List(layout);
 
         Record($"einzel ext list --project {Quoted(layout.Root)}", entry: null);
@@ -1252,7 +1243,7 @@ public sealed class ShellSession
     /// <summary>Makes an extension that gives a study a number, as <c>einzel ext register</c> does.</summary>
     /// <param name="name">What to call it.</param>
     /// <returns>The files made.</returns>
-    /// <exception cref="Einzel.Core.Errors.EinzelException">The model is in no project, the name cannot be one, or it is taken.</exception>
+    /// <exception cref="Einzel.Core.Errors.EinzelException">The name cannot be one, or it is taken.</exception>
     public IReadOnlyList<string> NewExtension(string name)
     {
         var layout = ProjectForExtensions();
@@ -1296,14 +1287,7 @@ public sealed class ShellSession
     public string ExtensionFolder(string directory) => System.IO.Path.Combine(ProjectForExtensions().Root, directory);
 
     private Einzel.Project.ProjectLayout ProjectForExtensions() =>
-        Einzel.Project.ProjectLayout.Find(Journal.ModelPath)
-        ?? throw new Einzel.Core.Errors.EinzelException(new Einzel.Core.Errors.EinzelError
-        {
-            Code = Einzel.Core.Errors.ErrorCodes.SchemaInvalid,
-            Path = "/",
-            Constraint = "this model is not in a project, and an extension belongs to one",
-            Suggestion = "make a project with New..., and save a copy of the model in its models folder",
-        });
+        Einzel.Project.ProjectLayout.Of(Journal.ModelPath);
 
     private ShellAction Record(string command, JournalEntry? entry)
     {

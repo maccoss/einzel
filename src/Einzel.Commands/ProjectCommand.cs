@@ -226,12 +226,7 @@ public static class ProjectCommand
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
 
-        var absolute = Path.GetFullPath(modelPath);
-
-        return Execute(
-            ProjectLayout.Find(absolute)?.Root
-            ?? Path.GetDirectoryName(absolute)
-            ?? ".");
+        return Execute(ProjectLayout.Of(modelPath).Root);
     }
 
     /// <summary>One model's state.</summary>

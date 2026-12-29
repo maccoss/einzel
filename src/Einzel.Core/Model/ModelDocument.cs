@@ -1001,7 +1001,7 @@ public sealed record TransportDocument
     /// <summary>
     /// <c>trajectory</c>, which flies each ion and is right below about 1e-2 mbar, or
     /// <c>diffusion</c>, which follows a density of ions through a gas and is right above
-    /// that. REG-1 makes these peer implementations. A phase of a sequence may say its own.
+    /// that (REG-1). A phase of a sequence may say its own.
     /// </summary>
     public string Mode { get; init; } = "trajectory";
 
@@ -1013,7 +1013,7 @@ public sealed record TransportDocument
 
     /// <summary>
     /// Interval at which the trajectory is sampled for rendering and export.
-    /// TRJ-1: this stream has its own cadence, independent of integration steps.
+    /// This stream has its own cadence, independent of integration steps (TRJ-1).
     /// </summary>
     public QuantityValue? SampleInterval { get; init; }
 
@@ -1234,8 +1234,8 @@ public sealed record GasDocument
     public VectorValue? DriftVelocity { get; init; }
 
     /// <summary>
-    /// An imported neutral velocity <em>field</em>, which is what GAS-1 asks for and
-    /// what spec figure 4 requires above about 1e-2 mbar.
+    /// An imported neutral velocity <em>field</em> (GAS-1), which is
+    /// needed above about 1e-2 mbar.
     /// </summary>
     /// <remarks>
     /// Referenced, never embedded (PRJ-2): a CFD field is thousands of numbers, and

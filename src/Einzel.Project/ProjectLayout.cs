@@ -72,6 +72,25 @@ public sealed class ProjectLayout
         return null;
     }
 
+    /// <summary>The project a file belongs to: the one it sits in, or its own folder where it sits in none.</summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The project.</returns>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is null or blank.</exception>
+    /// <remarks>
+    /// Never the working directory: a study kept outside any project once wrote its results into whatever tree
+    /// the caller happened to be standing in. Everything kept beside a model asks here, so its results, its studies, its
+    /// tests and its extensions are in one place. The window had asked otherwise for the extensions alone, and told somebody whose
+    /// results it had just listed that there was no project.
+    /// </remarks>
+    public static ProjectLayout Of(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        var full = Path.GetFullPath(path);
+
+        return Find(full) ?? new ProjectLayout(Path.GetDirectoryName(full) ?? full);
+    }
+
     /// <summary>The project root, as an absolute path.</summary>
     public string Root { get; }
 

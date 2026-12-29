@@ -469,11 +469,7 @@ public static class ResultsCommand
             RunProgress? progress,
             CancellationToken stopping)
     {
-        // The project the model sits in, or the directory it sits in. Never the working
-        // directory: a study kept outside any project once wrote its results into
-        // whatever tree the caller happened to be standing in.
-        var project = ProjectLayout.Find(modelPath)
-            ?? new ProjectLayout(Path.GetDirectoryName(modelPath)!);
+        var project = ProjectLayout.Of(modelPath);
 
         // Whether the run has returned, and so stored its pair. Asked by the listener at
         // each report, so a stop says truthfully which side of that write it fell on.

@@ -11,6 +11,9 @@ namespace Einzel.Shell;
 /// <content>The plots of a stored run, and the scan panel.</content>
 public sealed partial class MainWindow
 {
+    /// <summary>Whether a list has nothing in it, for the sentence that stands in its place.</summary>
+    public static readonly FuncValueConverter<int, bool> IsNone = new(count => count == 0);
+
     /// <summary>A setting's or a figure's name as the settings list and the results write it.</summary>
     public static readonly FuncValueConverter<string, string> InWords = new(name => name is null ? string.Empty : Words.Of(name));
 

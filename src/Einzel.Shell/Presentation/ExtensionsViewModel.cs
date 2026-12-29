@@ -143,7 +143,7 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
     /// <returns>Whether anything is installed.</returns>
     public bool Refresh()
     {
-        ExtensionListOutcome? outcome;
+        ExtensionListOutcome outcome;
 
         try
         {
@@ -160,14 +160,6 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
 
         Clear();
 
-        if (outcome is null)
-        {
-            // Not the same as having none, and worth saying differently: there is nowhere
-            // for an extension to live, so nothing is missing.
-            Status = "this model is not inside a project, so there is no extensions folder to read";
-            return false;
-        }
-
         foreach (var entry in outcome.Extensions)
         {
             Extensions.Add(new ExtensionRow(entry));
@@ -175,7 +167,7 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
 
         foreach (var gap in outcome.UnenforcedContainment)
         {
-            Unenforced.Add(gap);
+            Unenforced.Add(Open(gap));
         }
 
         Interpreter = outcome.Interpreter is { } found
@@ -204,6 +196,17 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
 
         return true;
     }
+
+    /// <summary>A measure that is not taken, as what an extension can therefore do.</summary>
+    /// <param name="gap">The measure and why it is not taken, as <c>einzel ext list</c> prints them.</param>
+    /// <returns>One sentence; the line itself where the measure is one this does not know, so none is ever left out.</returns>
+    internal static string Open(string gap) => gap[..Math.Max(0, gap.IndexOf(':', StringComparison.Ordinal))] switch
+    {
+        "no network" => "It can use the network.",
+        "filesystem confinement" => "It can read, change and delete any file that you can.",
+        "memory and CPU ceilings" => "It is stopped when it takes too long, and not for using too much memory.",
+        _ => gap,
+    };
 
     /// <summary>What the last extension tried came to, or empty.</summary>
     public string Tried { get; private set; } = string.Empty;

@@ -245,17 +245,10 @@ public static class PlotCommand
                 $"run it first: einzel run {path}");
     }
 
-    /// <summary>The project a model's results are kept in: the one it is in, or its own folder.</summary>
+    /// <summary>The project a model's results are kept in; see <see cref="ProjectLayout.Of"/>.</summary>
     /// <param name="modelPath">The model.</param>
     /// <returns>The project.</returns>
-    public static ProjectLayout ProjectOf(string modelPath)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
-
-        var full = Path.GetFullPath(modelPath);
-
-        return ProjectLayout.Find(full) ?? new ProjectLayout(Path.GetDirectoryName(full)!);
-    }
+    public static ProjectLayout ProjectOf(string modelPath) => ProjectLayout.Of(modelPath);
 
     /// <summary>Where a model's stored result is, whether or not there is one.</summary>
     /// <param name="modelPath">The model.</param>

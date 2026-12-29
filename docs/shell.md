@@ -1156,7 +1156,9 @@ version and the directory, and they cannot infer a license that was never stated
 prints those gaps on stderr on every single listing, because a containment measure claimed
 and not applied is worse than one absent and known to be. A window that put them behind a
 button would be the shell quietly weakening a statement the command layer refuses to weaken,
-which is exactly the direction UI-1 exists to prevent. The test asserts the three by
+which is exactly the direction UI-1 exists to prevent. The pane says each as what an extension
+can therefore do - "It can read, change and delete any file that you can." - where the command says which measure is
+missing; one it has no sentence for is shown as the command prints it. The test asserts the three by
 substance - network, filesystem, memory - so adding a fourth gap does not fail it and
 dropping one of these does.
 
@@ -1172,12 +1174,10 @@ model** hands it what a study would - this model's settings and the figures it a
 the folder and not `extension.py`, because Windows runs a Python file that is opened. Python is not part of Einzel: the pane says which interpreter was found, or that none was.
 Made here, an extension is an objective, the kind a study reads; the other kinds have nothing in this build that calls them.
 
-**No extensions and nowhere to put them read differently.** A project with an empty
-`extensions/` folder says so and points at Make; a model sitting outside any project
-says there is no extensions folder to read. Both show no rows, and only one of them means
-something is missing. An earlier version of that test put the loose model at the project
-root and reported the two states as identical - which they were, because the layout is found
-by walking up.
+**A model saved anywhere can have an extension.** Without a `models/` folder above it, a model's own
+folder is its project: its results, studies and tests are there, and its `extensions/` too
+(`ProjectLayout.Of`, which every one of them asks). This pane alone used to say that such a model was in no
+project, about a folder whose results the Project tab was listing.
 
 ## How the shell came to be on Avalonia
 

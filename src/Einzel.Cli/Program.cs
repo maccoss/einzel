@@ -847,38 +847,8 @@ public static partial class Program
         Console.Error.WriteLine();
     }
 
-    /// <summary>
-    /// Walks up from a model file looking for a project root, so that
-    /// <c>einzel run models/x.json</c> works from anywhere inside a project.
-    /// </summary>
-    /// <summary>
-    /// The project a file belongs to: the nearest ancestor holding a
-    /// <c>models</c> directory, or failing that the file's own directory.
-    /// </summary>
-    /// <remarks>
-    /// The fallback used to be the working directory, which put results wherever
-    /// the caller happened to be standing rather than anywhere near the thing they
-    /// ran. A study kept in a scratch folder and run from a source tree wrote
-    /// <c>results/</c> into the source tree and said only "wrote results\x.json",
-    /// which is both surprising and hard to trace back. A file's own directory is
-    /// the closest thing to a project when it is not in one - PRJ-1's unit of work
-    /// is a directory, and this picks the directory that at least contains the
-    /// input.
-    /// </remarks>
-    private static string InferProjectRoot(string modelPath)
-    {
-        var directory = new FileInfo(modelPath).Directory;
-
-        for (var at = directory; at is not null; at = at.Parent)
-        {
-            if (Directory.Exists(Path.Combine(at.FullName, "models")))
-            {
-                return at.FullName;
-            }
-        }
-
-        return directory?.FullName ?? Directory.GetCurrentDirectory();
-    }
+    /// <summary>The project a file belongs to; see <see cref="ProjectLayout.Of"/>.</summary>
+    private static string InferProjectRoot(string modelPath) => ProjectLayout.Of(modelPath).Root;
 
     internal const string Usage =
         """

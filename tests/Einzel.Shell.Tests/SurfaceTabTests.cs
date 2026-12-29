@@ -87,6 +87,12 @@ public sealed class SurfaceTabTests(ITestOutputHelper output) : IDisposable
 
         Assert.Equal("einzel render surface m.json --plane yz --offset-mm 0.30000000000000004 --height energy --cycle-mean --view side --width-px 320 --height-px 200", line);
         Assert.Equal(SurfaceCommand.Views.Keys, SurfaceViewModel.Views);
+
+        // Called what the buttons over the instrument are, in the same order as the views they stand for.
+        Assert.Equal(["3D", "Side", "End", "Top"], SurfaceViewModel.ViewNames.Order(StringComparer.Ordinal).OrderBy(n => n == "Top" ? 3 : n == "End" ? 2 : n == "Side" ? 1 : 0));
+        Assert.Equal(SurfaceViewModel.Views.Select(SurfaceViewModel.NameOf), SurfaceViewModel.ViewNames);
+        tab.Look("front");
+        Assert.StartsWith("the End view", tab.TurnedSaid, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -336,6 +342,6 @@ public sealed class SurfaceTabTests(ITestOutputHelper output) : IDisposable
 
         Assert.False(tab.IsSaved);
         Assert.Equal(SurfaceCamera.Of("top"), tab.Camera);
-        Assert.StartsWith("the top view", tab.TurnedSaid, StringComparison.Ordinal);
+        Assert.StartsWith("the Top view", tab.TurnedSaid, StringComparison.Ordinal);
     }
 }

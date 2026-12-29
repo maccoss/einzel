@@ -190,7 +190,7 @@ public sealed partial class MainWindow
         if (_text?.Help is { } help)
         {
             Text("TextWhere", help.Path == "/" ? "The whole model" : help.Path.TrimStart('/').Replace("/", " / ", StringComparison.Ordinal) + ": " + help.Type);
-            Text("TextMeans", help.Description ?? string.Empty);
+            Text("TextMeans", help.Path == "/" ? "What may be written in it:" : help.Description ?? string.Empty);
         }
     }
 

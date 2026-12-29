@@ -58,8 +58,9 @@ public sealed partial class MainWindow
         plane.SelectedItem = _surface.Plane;
         height.ItemsSource = SurfaceViewModel.Heights;
         height.SelectedItem = _surface.Height;
-        view.ItemsSource = SurfaceViewModel.Views;
-        view.SelectedItem = _surface.View;
+        view.ItemsSource = SurfaceViewModel.ViewNames;
+        view.SelectedItem = SurfaceViewModel.NameOf(_surface.View);
+        Text("SurfaceStatus", SurfaceViewModel.Start);
 
         _surfaceFrames = new Coalescing(DrawSurfaceFrameAsync);
 
@@ -139,7 +140,7 @@ public sealed partial class MainWindow
     /// <summary>Looks at the surface from the view chosen, whatever the mouse did.</summary>
     private void LookAtSurface()
     {
-        _surface.Look(this.FindControl<ComboBox>("SurfaceView")!.SelectedItem as string ?? "iso");
+        _surface.Look(SurfaceViewModel.Views[Math.Max(0, this.FindControl<ComboBox>("SurfaceView")!.SelectedIndex)]);
         RedrawSurface();
     }
 
@@ -367,6 +368,6 @@ public sealed partial class MainWindow
         (_surfaceHeld, _surfaceOf, _surfaceKeyOf, _surfaceDrag, _surfaceDated) = (null, null, null, null, false);
         this.FindControl<Button>("SurfaceSave")!.IsEnabled = false;
         this.FindControl<ItemsControl>("SurfaceIonKey")!.IsVisible = false;
-        Text("SurfaceStatus", string.Empty);
+        Text("SurfaceStatus", SurfaceViewModel.Start);
     }
 }

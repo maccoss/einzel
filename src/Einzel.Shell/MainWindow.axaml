@@ -1410,8 +1410,8 @@
                 <ComboBox x:Name="SurfaceHeightBox" MinWidth="110" MinHeight="28" FontSize="12" Padding="8,2"
                           AutomationProperties.Name="What the height stands for"
                           ToolTip.Tip="potential: volts; energy: the potential energy of the model's ion, in eV" />
-                <CheckBox x:Name="SurfaceCycleMean" Content="cycle mean" FontSize="12"
-                          ToolTip.Tip="The potential averaged over one drive cycle - for a sinusoidal drive, the DC part. Refused for a field with no drive." />
+                <CheckBox x:Name="SurfaceCycleMean" Content="averaged over the RF" FontSize="12"
+                          ToolTip.Tip="The potential averaged over one cycle of the RF: for a sine wave, the DC part. A model with no RF has nothing to average." />
               </StackPanel>
 
               <TextBlock Grid.Row="2" Text="Ions" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
@@ -1884,7 +1884,7 @@
               not making it, which is how the WPF pane first showed them.
             -->
             <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
-              <TextBlock Text="The sandbox does NOT enforce" FontSize="11" FontWeight="SemiBold"
+              <TextBlock Text="An extension is a program. Run only one that you have read." TextWrapping="Wrap" FontSize="11" FontWeight="SemiBold"
                          Foreground="#E07060" />
               <ItemsControl x:Name="ExtensionUnenforced" ItemTemplate="{StaticResource Note}" />
             </StackPanel>
@@ -1936,9 +1936,12 @@
         -->
         <TabItem Header="Journal">
           <DockPanel Margin="8,6">
-            <TextBlock DockPanel.Dock="Top" Text="What has happened" FontSize="11"
+            <TextBlock DockPanel.Dock="Top" Text="What has been changed" FontSize="11"
                        Foreground="#9A9A9A" Margin="0,0,0,4" />
-            <Border DockPanel.Dock="Top" Background="#202020" Height="210" Margin="0,0,0,10">
+            <TextBlock DockPanel.Dock="Top" FontSize="11" Foreground="#D8D8D8" TextWrapping="Wrap" Margin="6,2,6,8"
+                       Text="Nothing has been changed yet. Each change to the model is listed here."
+                       IsVisible="{Binding #JournalList.ItemCount, Converter={x:Static shell:MainWindow.IsNone}}" />
+            <Border DockPanel.Dock="Top" Background="#202020" MaxHeight="210" Margin="0,0,0,10">
               <ScrollViewer>
                 <ItemsControl x:Name="JournalList">
                   <ItemsControl.ItemTemplate>
@@ -1951,7 +1954,7 @@
               </ScrollViewer>
             </Border>
 
-            <TextBlock DockPanel.Dock="Top" Text="The same, as commands to type or hand to an agent" FontSize="11"
+            <TextBlock DockPanel.Dock="Top" Text="Everything done here, as commands to type or hand to an agent" FontSize="11"
                        Foreground="#9A9A9A" Margin="0,0,0,4" />
             <Border Background="#202020">
               <ScrollViewer>
