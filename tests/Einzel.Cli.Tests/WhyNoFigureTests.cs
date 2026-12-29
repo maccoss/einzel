@@ -107,6 +107,41 @@ public sealed class WhyNoFigureTests : IDisposable
             absent.GetValueOrDefault("meanKineticEnergy"));
     }
 
+    /// <summary>A density's list says of the figures of flown ions that it flies none, and one of a run that does both says that no figure is of the two together.</summary>
+    [Fact]
+    public void ADensitysListSaysWhichFiguresAreNotOfOne()
+    {
+        var density = Compiled(Model("example", "drift-tube-diffusion"));
+        var reasons = FiguresOfMerit.WhyNone(density, name => name is "transmission" or "transitTime" or "radialSpread");
+
+        Assert.Equal("it is of ions that are flown, and this run follows a density", reasons["resolvingPower"]);
+        Assert.Equal("it is of ions that are flown, and this run follows a density", reasons["secularFrequencyX"]);
+        Assert.Equal("no peak of ions came out during the ramp", reasons["mobilityResolvingPower"]);
+        Assert.DoesNotContain("transitTime", reasons.Keys);
+
+        var both = Compiled(Model("template", "tims-front-end")) with { TransportMode = "trajectory" };
+
+        Assert.True(FiguresOfMerit.StepsADensity(both) && !FiguresOfMerit.StepsOnlyADensity(both), string.Join(", ", both.Modes));
+        Assert.All(
+            FiguresOfMerit.WhyNone(both, name => name == "energyDrift"),
+            r => Assert.Equal("the run follows a density in one phase and flies ions in another, and the figure would be of one of them", r.Value));
+    }
+
+    /// <summary>What was found out of one model is not said of another, and why some ions of a range were lost is not said of the one that was not.</summary>
+    [Fact]
+    public void AReasonIsKeptForWhatItIsOf()
+    {
+        var funnel = Compiled(Model("template", "ion-funnel"));
+        var trap = Compiled(Model("template", "linear-ion-trap"));
+
+        using var once = FiguresOfMerit.ShareFlightsWithin();
+
+        Assert.Matches(@"^only \d+ of the \d+ ions sent", FiguresOfMerit.WhyNone("energyPlateau", funnel));
+        Assert.Null(FiguresOfMerit.WhyNone("flightTime", funnel));
+        Assert.StartsWith("the ion did not reach the detector", FiguresOfMerit.WhyNone("flightTime", trap), StringComparison.Ordinal);
+        Assert.Null(FiguresOfMerit.WhyNone("flightTime", funnel));
+    }
+
     /// <summary>One ion is said to have hit the electrode a run says it hit.</summary>
     [Fact]
     public void OneIonIsSaidToHaveHitWhatItHit()
