@@ -566,5 +566,11 @@ public sealed partial class MainWindow
         }
 
         Edited(made);
+
+        if (placing)
+        {
+            // Why it went back, where it could not be put there.
+            ShowPlaceCard();
+        }
     }
 }

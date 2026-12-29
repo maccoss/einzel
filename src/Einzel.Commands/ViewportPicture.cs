@@ -410,6 +410,8 @@ public static class ViewportPicture
 
                     return new PictureLine(l.PointsMm, r, g, b);
                 }),
+                // Where ions start is inside something in most instruments, and what cannot be seen cannot be taken hold of.
+                .. ends.Select(l => new PictureLine(l.PointsMm, MarkBehindMetal.R, MarkBehindMetal.G, MarkBehindMetal.B)),
             ],
             1.0,
             WritesDepth: false) { Behind = true };
@@ -980,6 +982,9 @@ public static class ViewportPicture
 
         return ((clipX + 1.0) * widthPx / 2.0, (1.0 - clipY) * heightPx / 2.0);
     }
+
+    /// <summary>The color of a source's or a plane's mark where metal is in front of it: lighter than any flight, since it is not one.</summary>
+    public static readonly (double R, double G, double B) MarkBehindMetal = (0.93, 0.95, 0.97);
 
     /// <summary>How opaque the lines of the flights are while their ions are played along them.</summary>
     public const double PlayedPathOpacity = 0.35;

@@ -18,7 +18,8 @@ public sealed record PlacedMark(
         (PlaceKind.Source, _) => $"Source of {Name}",
         (PlaceKind.Detector, null) => "Detector",
         (PlaceKind.Detector, _) => $"Detector {Name}",
-        _ => $"Recording plane {Name}",
+        // One the window named is "plane 1" already.
+        _ => Name!.StartsWith("plane ", StringComparison.Ordinal) ? $"Recording {Name}" : $"Recording plane {Name}",
     };
 
     /// <summary>The axes moving it along changes anything: all of them, or for a plane with no edge those it does not lie along.</summary>
@@ -100,9 +101,10 @@ public static class ViewportMarks
             .OrderBy(m => m.Nearest.Px)
             .ToList();
 
-        if (near.Count == 0)
+        // Drawn over the metal, what is behind it can be seen, and is there to be taken hold of.
+        if (near.Count == 0 || picture.Any(layer => layer.Behind))
         {
-            return null;
+            return near.FirstOrDefault().Mark;
         }
 
         var solid = picture.Where(layer => layer.WritesDepth && layer.Meshes.Count > 0).ToList();

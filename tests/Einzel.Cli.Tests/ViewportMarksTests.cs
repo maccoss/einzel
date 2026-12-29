@@ -103,7 +103,7 @@ public sealed class ViewportMarksTests : IDisposable
         Assert.Null(At(top.X, top.Y - ViewportMarks.ReachPx - 0.5));
     }
 
-    /// <summary>One behind solid metal is not found through it, and is once the metal is hidden or can be seen through.</summary>
+    /// <summary>One behind solid metal is not found through it, and is once the metal can be seen through or what it hides is drawn over it.</summary>
     [Fact]
     public void OneBehindMetalIsNotFound()
     {
@@ -121,6 +121,7 @@ public sealed class ViewportMarksTests : IDisposable
 
                 Assert.NotNull(Through([]));
                 Assert.NotNull(Through(ViewportPicture.Compose(scene, conductorOpacity: 0.3)));
+                Assert.NotNull(Through(ViewportPicture.Compose(scene, throughMetal: true)));
 
                 if (Through(ViewportPicture.Compose(scene)) is null)
                 {
@@ -134,6 +135,11 @@ public sealed class ViewportMarksTests : IDisposable
         }
 
         Assert.True(hidden > 0 && seen > 0, $"{hidden} hidden and {seen} seen");
+
+        // And drawn over it, in a color no flight has.
+        var over = ViewportPicture.Compose(scene, throughMetal: true).Single(l => l.Behind).Lines;
+
+        Assert.Equal(ViewportPicture.EndMarks(scene).Count, over.Count(l => (l.R, l.G, l.B) == ViewportPicture.MarkBehindMetal));
     }
 
     /// <summary>The outline is the mark where it is, and moved it is each point moved by the drag.</summary>
