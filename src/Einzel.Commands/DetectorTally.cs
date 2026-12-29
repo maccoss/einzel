@@ -1,6 +1,7 @@
 using Einzel.Core.Geometry;
 using Einzel.Core.Model;
 using Einzel.Core.Results;
+using Einzel.Transport;
 using Einzel.Transport.Integration;
 
 namespace Einzel.Commands;
@@ -55,6 +56,12 @@ internal sealed class DetectorTally
     /// <summary>The outcome name such a crossing carries in a per-ion ledger.</summary>
     public const string MissedOutcome = "MissedDetector";
 
+    /// <summary>The loss channel an ion that flew out of the instrument is itemized under.</summary>
+    public const string LeftChannel = "left the instrument";
+
+    /// <summary>The outcome name such an ion carries in a per-ion ledger.</summary>
+    public const string LeftOutcome = "LeftInstrument";
+
     /// <summary>The code of the warning an unbounded plane earns.</summary>
     public const string BeyondCode = "detector.arrivals-beyond-instrument";
 
@@ -66,6 +73,7 @@ internal sealed class DetectorTally
 
     private readonly CompiledModel _model;
     private readonly (Vec3 Min, Vec3 Max)? _box;
+    private readonly Lazy<(Vec3 Min, Vec3 Max)?> _instrument;
     private readonly Dictionary<string, int> _atCollectors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _atFurtherPlanes = new(StringComparer.Ordinal);
 
@@ -76,10 +84,132 @@ internal sealed class DetectorTally
         ArgumentNullException.ThrowIfNull(model);
         _model = model;
 
+        _instrument = new Lazy<(Vec3 Min, Vec3 Max)?>(() => InstrumentBox(model));
+
         // Only an unbounded plane needs the shadow: a declared radius is the extent.
         _box = model.DetectorRadiusSi is null || model.FurtherDetectorPlanes.Any(plane => plane.RadiusSi is null)
-            ? InstrumentBox(model)
+            ? _instrument.Value
             : null;
+    }
+
+    /// <summary>Whether a flight whose time ran out had flown out of the instrument, with nothing ahead of it to bring it back or to land on.</summary>
+    /// <param name="outcome">How the integration ended.</param>
+    /// <param name="struck">The surface it struck, where it struck one.</param>
+    /// <param name="end">Where the ion was at the end, and how fast it was going.</param>
+    /// <returns>
+    /// True where it was outside the box every solved domain, the source and the detector lie in, on a straight line that does not go back
+    /// into it and does not come to a detector. Never where the model solves nothing, or along an axis its fields have no end on.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// <b>Out of flight time and still held are two things.</b> An ion that leaves a trap by the slot with no detector behind it flies on for
+    /// as long as the run is asked to last, and was counted with those the trap was holding: <c>confined</c> read 0.23 for a trap that held
+    /// nothing, all of it ions some meters off.
+    /// </para>
+    /// <para>
+    /// In a gas it is out all the same. A chance collision could send it back, from beyond everything the model describes, and the run says
+    /// nothing of what is there.
+    /// </para>
+    /// </remarks>
+    public bool HasLeft(TrajectoryOutcome outcome, string? struck, in PhaseState end) =>
+        outcome == TrajectoryOutcome.MaximumFlightTimeReached && struck is null
+        && _instrument.Value is { } box
+        && !Reaches(end.Position, end.Velocity, box.Min, box.Max)
+        && !ComesTo(end, _model.DetectorPoint, _model.DetectorNormal)
+        && _model.FurtherDetectorPlanes.All(ComesNot(end));
+
+    /// <summary>Whether one flight ended out of the instrument, as <see cref="HasLeft(TrajectoryOutcome, string?, in PhaseState)"/>.</summary>
+    /// <param name="flight">The flight.</param>
+    public bool HasLeft(TrajectoryResult flight) => HasLeft(flight.Outcome, flight.StruckSurface, flight.FinalState);
+
+    /// <summary>What one flight's ending is called in a result: the integrator's word for it, or what the detector or the instrument makes of it.</summary>
+    /// <param name="model">The model it was of.</param>
+    /// <param name="outcome">How the integration ended.</param>
+    /// <param name="struck">The surface it struck, where it struck one.</param>
+    /// <param name="end">Where the ion was at the end, and how fast it was going.</param>
+    public static string NameOf(CompiledModel model, TrajectoryOutcome outcome, string? struck, in PhaseState end)
+    {
+        var tally = new DetectorTally(model);
+
+        return tally.IsMiss(outcome, end.Position) ? MissedOutcome : tally.HasLeft(outcome, struck, end) ? LeftOutcome : outcome.ToString();
+    }
+
+    private Func<CompiledDetectorPlane, bool> ComesNot(PhaseState end) => plane => !ComesTo(end, plane.Point, plane.Normal);
+
+    // Whether a straight flight crosses a detector's plane where the detector is.
+    private bool ComesTo(in PhaseState end, Vec3 point, Vec3 normal)
+    {
+        var closing = Vec3.Dot(end.Velocity, normal);
+        var time = closing == 0.0 ? double.NaN : Vec3.Dot(point - end.Position, normal) / closing;
+
+        return time >= 0.0 && _model.IsOnDetector(end.Position + (end.Velocity * time));
+    }
+
+    // Whether a point is in a box, or a straight line on from it comes to it.
+    private static bool Reaches(Vec3 point, Vec3 velocity, Vec3 min, Vec3 max)
+    {
+        var near = double.NegativeInfinity;
+        var far = double.PositiveInfinity;
+        var speed = velocity.Length;
+        var direction = speed > 0.0 ? velocity * (1.0 / speed) : Vec3.Zero;
+
+        return !Misses(point.X, direction.X, min.X, max.X, ref near, ref far)
+            && !Misses(point.Y, direction.Y, min.Y, max.Y, ref near, ref far)
+            && !Misses(point.Z, direction.Z, min.Z, max.Z, ref near, ref far)
+            && far >= 0.0;
+    }
+
+    /// <summary>A record of a flight that left, up to a little way outside the instrument.</summary>
+    /// <param name="recorded">Where the ion was, and when.</param>
+    /// <returns>The same, ending a tenth of the instrument's largest side beyond it.</returns>
+    /// <remarks>What it did after is a straight line meters long, and a picture that held all of it showed the instrument as a dot.</remarks>
+    public IReadOnlyList<TrajectorySample> UntilGone(IReadOnlyList<TrajectorySample> recorded)
+    {
+        if (_instrument.Value is not { } box)
+        {
+            return recorded;
+        }
+
+        var sides = new[] { box.Max.X - box.Min.X, box.Max.Y - box.Min.Y, box.Max.Z - box.Min.Z };
+        var beyond = 0.1 * sides.Where(double.IsFinite).DefaultIfEmpty(0.0).Max();
+        var grown = new Vec3(beyond, beyond, beyond);
+        var (min, max) = (box.Min - grown, box.Max + grown);
+        var last = recorded.Count - 1;
+
+        while (last >= 0 && !Reaches(recorded[last].Position, Vec3.Zero, min, max))
+        {
+            last--;
+        }
+
+        if (last < 0 || last == recorded.Count - 1)
+        {
+            return recorded;
+        }
+
+        var (a, b) = (recorded[last], recorded[last + 1]);
+        var step = b.Position - a.Position;
+        var share = 1.0;
+
+        foreach (var (at, by, low, high) in new[] { (a.Position.X, step.X, min.X, max.X), (a.Position.Y, step.Y, min.Y, max.Y), (a.Position.Z, step.Z, min.Z, max.Z) })
+        {
+            var wall = by > 0.0 ? high : low;
+
+            if (by != 0.0 && double.IsFinite(wall))
+            {
+                share = Math.Min(share, (wall - at) / by);
+            }
+        }
+
+        return
+        [
+            .. recorded.Take(last + 1),
+            b with
+            {
+                Position = a.Position + (step * share),
+                Velocity = a.Velocity + ((b.Velocity - a.Velocity) * share),
+                TimeSeconds = a.TimeSeconds + ((b.TimeSeconds - a.TimeSeconds) * share),
+            },
+        ];
     }
 
     /// <summary>Crossings of the plane that counted as arrivals.</summary>

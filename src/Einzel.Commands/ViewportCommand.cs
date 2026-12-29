@@ -2586,7 +2586,8 @@ public static class ViewportCommand
             return null;
         }
 
-        var recorded = flown.Fine ?? flown.Scout;
+        var left = tally.HasLeft(flown.Result.Outcome, flown.Result.StruckSurface, flown.Result.FinalState);
+        var recorded = left ? tally.UntilGone(flown.Fine ?? flown.Scout) : flown.Fine ?? flown.Scout;
 
         double Energy(in TrajectorySample sample) =>
             0.5 * species.MassSi * sample.Velocity.LengthSquared / ElementaryCharge;
@@ -2631,10 +2632,10 @@ public static class ViewportCommand
             times.Add((bornSeconds + sample.TimeSeconds) * 1e6);
         }
 
-        var (end, gaveUp) = EndOf(flown.Result.Outcome, arrived);
+        var (end, gaveUp) = left ? (PathEnd.Lost, false) : EndOf(flown.Result.Outcome, arrived);
 
         return new TrajectoryPath(
-            points, energies, Fate(flown.Result, arrived, tally.MissedChannelAt(flown.Result.FinalState.Position)))
+            points, energies, left ? DetectorTally.LeftChannel : Fate(flown.Result, arrived, tally.MissedChannelAt(flown.Result.FinalState.Position)))
         {
             End = end,
             GaveUp = gaveUp,

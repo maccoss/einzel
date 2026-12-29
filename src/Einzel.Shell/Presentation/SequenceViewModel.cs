@@ -88,13 +88,21 @@ public sealed class PhaseRow
         // What the phase moves, which is the information a timeline carries that a table of
         // settings does not - a sequenced instrument repeats most of its state from one
         // phase to the next, so the two rows that change are the ones worth reading.
-        Changes = phase.ChangedCount == 0
-            ? declared.Settings.Any(s => s.RampsTo is not null) ? string.Empty : "nothing changes as it starts"
-            : "as it starts: " + string.Join(
-                ", ",
-                phase.Electrodes
-                    .Where(e => e.Changed)
-                    .Select(Setting));
+        // Electrodes that come to hold the same are said together: a trap's rods are driven in pairs.
+        var news = phase.Electrodes.Where(e => e.Changed)
+            .GroupBy(e => e.News)
+            .Select(g => $"{Few([.. g.Select(e => e.Name).Distinct()])} -> {g.Key}")
+            .Concat(phase.Fields.Where(f => f.News.Length > 0).Select(f => $"the field of {f.Element} -> {f.News}"))
+            .ToList();
+
+        // A stack of rings each at a voltage of its own is not read ring by ring.
+        Changes = news.Count > 0
+            ? "as it starts: " + string.Join("; ", news.Take(Said)) + (news.Count > Said ? $"; and {news.Count - Said} more" : string.Empty)
+            : declared.Settings.Any(s => s.RampsTo is not null) ? string.Empty
+
+            // Nothing comes before the first, and what it sets is listed above.
+            : declared.Place == 1 && declared.Settings.Count > 0 ? string.Empty
+            : "nothing changes as it starts";
 
         // Proportional to duration, so the eye reads the schedule rather than the row
         // count. A hold of a microsecond beside a flight of a hundred is the shape of a
@@ -102,24 +110,11 @@ public sealed class PhaseRow
         Width = totalUs > 0.0 ? Math.Max(2.0, 320.0 * phase.DurationUs / totalUs) : 2.0;
     }
 
-    /// <summary>One electrode's new setting, as a phrase.</summary>
-    /// <remarks>
-    /// The drive is shown only where there is one, because a zero beside every DC value on
-    /// a static instrument is a column of noughts a reader learns to skip - and then misses
-    /// the one row where it is not nought.
-    /// </remarks>
-    private static string Setting(PhaseElectrode electrode)
-    {
-        var drive = electrode.DriveAmplitudeVolts != 0.0
-            ? string.Create(
-                CultureInfo.InvariantCulture,
-                $" / {electrode.DriveAmplitudeVolts:G4} V drive")
-            : string.Empty;
+    /// <summary>How many changes are said before the rest are counted.</summary>
+    private const int Said = 6;
 
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{electrode.Name} -> {electrode.PotentialVolts:G4} V{drive}");
-    }
+    private static string Few(IReadOnlyList<string> names) =>
+        names.Count <= Said ? string.Join(", ", names) : $"{names[0]} to {names[^1]} ({names.Count} electrodes)";
 
     // As short as it can be written and still be the same number.
     private static string Number(double value) => value.ToString("G15", CultureInfo.InvariantCulture);

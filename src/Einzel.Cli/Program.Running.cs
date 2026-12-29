@@ -727,7 +727,7 @@ public static partial class Program
                         + $"({(double)loss.Ions / ensemble.Launched:P1})")
                     : string.Create(
                         invariant,
-                        $"  lost        {loss.Ions:N0} on {loss.Surface} "
+                        $"  lost        {loss.Ions:N0} {(loss.Surface == FiguresOfMerit.LeftTheInstrument ? "that" : "on")} {loss.Surface} "
                         + $"({(double)loss.Ions / ensemble.Launched:P1})"));
             }
 

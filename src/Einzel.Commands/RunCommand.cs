@@ -3034,7 +3034,8 @@ public static class RunCommand
             launch, species, field, settings, detector,
             collisions: gas.IsPresent
                 ? () => DeclaredFlight.Collisions(model, gas, species)!
-                : null);
+                : null,
+            left: new DetectorTally(model).HasLeft);
 
         var finest = study.Runs[^1];
 
@@ -3109,7 +3110,7 @@ public static class RunCommand
         //
         // The detector's own word on the one ion flown goes on the flight time and not into
         // the list the ensemble inherits: a cloud counts its own arrivals and says its own.
-        var (nominalMissed, detectorWarnings) =
+        var (_, detectorWarnings) =
             DetectorTally.OfOneIon(model, finest.Outcome, finest.FinalState.Position);
 
         var flightTime = Carry(
@@ -3165,7 +3166,7 @@ public static class RunCommand
         {
             Manifest = manifest,
             FlightTime = MeasuredJson.From(flightTime, "us"),
-            Outcome = nominalMissed ? DetectorTally.MissedOutcome : finest.Outcome.ToString(),
+            Outcome = DetectorTally.NameOf(model, finest.Outcome, finest.StruckSurface, finest.FinalState),
             Completed = finest.Outcome.Completed(),
             FinalPositionMm =
             [

@@ -217,7 +217,7 @@ public static class PreviewCommand
         // The same word 'einzel run' has on this ion and its detector, from the same
         // function: a preview that called a miss an arrival would disagree with the run
         // it is a preview of.
-        var (missed, detectorWarnings) =
+        var (_, detectorWarnings) =
             DetectorTally.OfOneIon(model, result.Outcome, result.FinalState.Position);
 
         // No convergence study, so there is no honest interval to quote - and
@@ -242,7 +242,7 @@ public static class PreviewCommand
                     ? new[] { excluded }
                     : [],
                 // The time is then when the flight was stopped and not when anything arrived.
-                .. FlightTimeStudy.EndedElsewhere(result.Outcome, result.StruckSurface) is { } elsewhere ? new[] { elsewhere } : [],
+                .. FlightTimeStudy.EndedElsewhere(result.Outcome, result.StruckSurface, new DetectorTally(model).HasLeft(result)) is { } elsewhere ? new[] { elsewhere } : [],
                 .. fieldWarnings,
                 .. detectorWarnings,
                 .. flightWarnings,
@@ -252,7 +252,7 @@ public static class PreviewCommand
         {
             ModelPath = absolute,
             FlightTime = MeasuredJson.From(flightTime, "us"),
-            Outcome = missed ? DetectorTally.MissedOutcome : result.Outcome.ToString(),
+            Outcome = DetectorTally.NameOf(model, result.Outcome, result.StruckSurface, result.FinalState),
             Completed = result.Outcome.Completed(),
             RelativeTolerance = tolerance,
             RequestedTolerance = model.RelativeTolerance,
