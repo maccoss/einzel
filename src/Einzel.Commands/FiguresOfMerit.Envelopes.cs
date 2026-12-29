@@ -586,19 +586,6 @@ public static partial class FiguresOfMerit
     private static (double? Value, IReadOnlyList<ValidityWarning> Earned) ReadOff(
         string name, CompiledModel model, DiffusiveArrivals run)
     {
-        // A held packet leaks a stream of values hundreds of orders below one ion, and a mean
-        // of when they came is no arrival (RunCommand.Eluted).
-        if (name is "transitTime" or "mobilityResolvingPower" && !RunCommand.Eluted(run.Collected, run.Launched))
-        {
-            return (null, []);
-        }
-
-        // Nor is what an emptied tube still holds a packet with a width: the same floor, on what is left.
-        if (name == "radialSpread" && run.Final is { } left && !RunCommand.Eluted(left.Population(), run.Launched))
-        {
-            return (null, []);
-        }
-
         var earned = new List<ValidityWarning>();
         Given.Value = (model, run);
 

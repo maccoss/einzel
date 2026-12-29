@@ -1918,9 +1918,11 @@ public static partial class FiguresOfMerit
 
         var run = DiffusiveRun(model, report);
 
-        if (run.Arrivals.Count == 0 || run.Collected <= 0.0)
+        if (run.Arrivals.Count == 0 || !RunCommand.Eluted(run.Collected, run.Launched))
         {
-            // Nothing arrived, so there is no transit to average. Null rather than
+            // Nothing arrived, so there is no transit to average. A held packet leaks a stream
+            // of values hundreds of orders below one ion, and a mean of when they came is no
+            // arrival either (RunCommand.Eluted). Null rather than
             // zero: zero is a real answer and a caller cannot tell the two apart.
             return null;
         }
@@ -2263,7 +2265,7 @@ public static partial class FiguresOfMerit
 
         var run = DiffusiveRun(model, report);
 
-        if (run.Arrivals.Count == 0 || run.Collected <= 0.0)
+        if (run.Arrivals.Count == 0 || !RunCommand.Eluted(run.Collected, run.Launched))
         {
             // Nothing arrived, so there is no peak. Null rather than zero: zero is a real
             // answer here (a ramp that reached nought exactly at the peak) and a caller
@@ -2402,7 +2404,7 @@ public static partial class FiguresOfMerit
         var density = run.Final
             ?? throw new InvalidOperationException("a plain diffusive run ends with a density");
 
-        if (!(density.Population() > 0.0))
+        if (!RunCommand.Eluted(density.Population(), run.Launched))
         {
             // Nothing left to have a width. Null rather than zero, which is a real answer
             // and would read as a perfectly confined packet rather than an absent one -

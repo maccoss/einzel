@@ -41,10 +41,16 @@ public static partial class FiguresOfMerit
     /// </remarks>
     internal static string? WhyNone(string name, CompiledModel model, double energySpread = DefaultEnergySpread, int ions = DefaultIons)
     {
-        // A density's figures are read off its run, and nothing here flew one.
+        // Nothing here is flown again for a density: its figures are read off its run, and each is absent for one reason.
         if (StepsADensity(model))
         {
-            return null;
+            return name switch
+            {
+                "transitTime" => "none of the ions had reached the detector when the run ended",
+                "mobilityResolvingPower" => "no peak of ions came out during the ramp",
+                "radialSpread" => "no ions were left in the instrument when the run ended",
+                _ => null,
+            };
         }
 
         return name switch
@@ -57,7 +63,7 @@ public static partial class FiguresOfMerit
             "meanKineticEnergy" => "no ion is still flying at the end" + Where(SharedCloud(model, Untold).Losses),
             "focusingC1" or "focusingC2" or "focusingC3" or "energyPlateau" => Acceptance(model, energySpread, ions),
             "axisCrossing" when model.SourcePosition is { Y: 0.0, Z: 0.0 } => "the ion starts on the axis, and so has nowhere to cross it",
-            "axisCrossing" => "the ion does not cross the axis" + (OneIonsEnd(model) is { } end ? ": " + end : string.Empty),
+            "axisCrossing" => "the ion does not cross the axis" + (OneIonsEnd(model) is { } end ? ", and" + end["the ion".Length..] : string.Empty),
             "secularFrequencyX" or "secularFrequencyY" or "secularFrequencyZ" when !IsDriven(model, Untold) =>
                 "nothing in the model is driven with RF, so its ions have no slow motion under a fast one; ask for an oscillation frequency",
             "secularFrequencyX" or "secularFrequencyY" or "secularFrequencyZ" or "oscillationFrequencyX" or "oscillationFrequencyY" or "oscillationFrequencyZ" =>
