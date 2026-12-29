@@ -2216,7 +2216,7 @@ by the name of the electrode it ended on. Its whole path is drawn over the other
 
 `ViewportFlights` and `PickedFlight` in the command layer decide it all, and `FlightSelection` what is followed. Nothing is journaled, as nothing changes.
 
-**Checked in a live window** on the einzel lens with one ion and with a packet of 40: with its exit tube dragged 2.5 mm along, ion 27 of 40 arrives at 7.0647 us and not 7.0405, on its card before the button is let go. **Not done**: finding an ion by its number, and the ion selected is not marked in a picture that is saved.
+**Checked in a live window** on the einzel lens with one ion and with a packet of 40: with its exit tube dragged 5 mm along, ion 27 of 40 arrives at 7.0647 us and not 7.0405, on its card before the button is let go. **Not done**: finding an ion by its number, and the ion selected is not marked in a picture that is saved.
 
 ### The Line tab: the field along a line
 
