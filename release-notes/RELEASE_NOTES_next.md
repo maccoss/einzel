@@ -247,6 +247,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   and `linear-ion-trap-3d` from 948 MB to 293 MB. A run solves its field once where it solved it up to three times, and several tests of one model share one solve.
 - `einzel estimate`, and the window's cost check, say how much memory the program may use while it runs as well as how much it needs, and time a density run on your computer instead of quoting a rate that had become up to twenty times too slow.
 - `einzel estimate` on a scan or a tolerance sweep allows for several instruments being worked out at once. It added up their times, and could say 14 minutes for a sweep that takes half a minute.
+- `einzel estimate`, and the window's cost check, are much nearer the time a run or a study takes. Models with traps and volumes were quoted several times too long: `linear-ion-trap-3d` 32 s for a run of 5. The check itself
+  takes one to three seconds longer. `--json` has two new fields, `warmUpSeconds` and `flightsBilled`.
 - **Volume models with thick electrodes solve up to three times as fast**, and no longer slow down at some mesh sizes, which had also made their time estimates too short. They hold about half as much memory again, and
   the last digits of their fields differ, so `einzel verify` reports that the solver has changed since an earlier run. Thin slabs between mirror faces gain the most, and some that did not converge now do. Volume models with thin electrodes hold about a third less memory: `linear-ion-trap-3d` 112 MB where it was 170.
 - **Solving a volume model is 1.2 to 2.4 times as fast on a 24-core machine**, most on models with thin

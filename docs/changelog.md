@@ -366,3 +366,16 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   (`CoarsestLevel3D`), and a 512 by 512 by 4 slab that took 49 s takes 4. The levels are not formed where the starting field already meets the tolerance. And the solver-behavior version goes to 17, so `einzel verify` marks earlier runs of the models that moved.
 
   One thing was exact and is not: with both z faces mirrors, a structure that does not vary along z had no axial field at all, and has a part in a billion of the field across it. It falls with the tolerance.
+
+- **`einzel estimate` times a solve and not the compiling of it.** What was called a small mesh's rate stretched to a large one was neither: the pilot was repeated five times within a second, and the runtime puts optimized
+  code in place only after a tenth of a second with nothing new to compile. `linear-ion-trap-3d` was timed at 12.7 s per million nodes and runs at 1.4, so a run of 5 s was billed 32. It waits between passes now, stops when three in a row are no
+  faster, and times each solved element by itself. What the compiling cost is billed once, to a run and to a study.
+
+  **Two wrong terms had agreed with the clock.** Putting the solves right left the Astral's evaluation billed 2.5 s for one of 3.9: the convergence ladder flies three times, each at a tenth of the tolerance of the one before, and was billed as three of the first. They cost 6.0
+  there and 3 to 5 elsewhere, counted from the pilot's own steps. `einzel run` flies the ladder too and was billed one flight.
+
+  Its review found the same error left in three places. One flag said all volume code was warm, whichever solver the first had used and whether or not it had settled. A first pass of just over a second was the only one, so one estimate of
+  `ion-processor-3d` in a dozen was 2.7 times over on its solve. And the spread was the dearest pass's, so one hiccup read as 1,414 percent: GitHub's Windows machine found that, in a test that slept. The tests of the timing take their passes from a list now and use no clock.
+
+  An estimate takes one to three seconds longer than it did. Stopping at two passes no faster was tried first and stopped on a plateau one time in three on the volume models. A figure whose ions are flown side by side is still billed as one processor would fly them,
+  which is 2.6 times over on `linear-ion-trap`.

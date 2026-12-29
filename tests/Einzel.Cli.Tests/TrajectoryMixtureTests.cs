@@ -329,6 +329,12 @@ public sealed class TrajectoryMixtureTests(ITestOutputHelper output) : IDisposab
         Assert.True(estimate.GetProperty("trajectoryMeasured").GetBoolean());
         Assert.Contains("declares 3", estimate.GetProperty("basis").GetString(), StringComparison.Ordinal);
 
+        // Each is a run of its own, so each flies its own ladder.
+        using (Commands.EstimateCommand.PilotsForTestBy(_ => new Commands.EstimateCommand.Pilot(1.0, "a second, for a test", true, 1e-6) { Ladder = 7.0 }))
+        {
+            Assert.Equal(21.0, Commands.EstimateCommand.Execute(path, threshold: 1e12).Seconds, 6);
+        }
+
         Run(path);
 
         var (reported, page, _) = Cli("report", "--project", _root, "--json");

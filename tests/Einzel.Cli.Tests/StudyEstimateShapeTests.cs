@@ -104,7 +104,7 @@ public sealed class StudyEstimateShapeTests(ITestOutputHelper output) : IDisposa
     /// <para>
     /// The MR-TOF example is analytic, so there is no solve and an evaluation is the compile
     /// plus the flights alone. That makes the reconciliation tight: whatever is left of the
-    /// per-evaluation figure after taking out <c>members</c> flights must be the compile,
+    /// per-evaluation figure after taking out the flights billed must be the compile,
     /// which is milliseconds. Under the old behavior the residual was
     /// <c>members x (sampled - nominal)</c> instead.
     /// </para>
@@ -118,11 +118,11 @@ public sealed class StudyEstimateShapeTests(ITestOutputHelper output) : IDisposa
         var study = costed.Study!;
 
         var solve = costed.Elements.Sum(e => e.Seconds);
-        var residual = study.SecondsPerEvaluation - solve - (study.Members * costed.TrajectorySeconds);
+        var residual = study.SecondsPerEvaluation - solve - (study.FlightsBilled * costed.TrajectorySeconds);
 
         output.WriteLine($"per evaluation      {study.SecondsPerEvaluation * 1000,10:F2} ms");
         output.WriteLine($"elements (solve)    {solve * 1000,10:F2} ms");
-        output.WriteLine($"members             {study.Members,10}");
+        output.WriteLine($"members             {study.Members,10}, billed as {study.FlightsBilled:F2}");
         output.WriteLine($"trajectorySeconds   {costed.TrajectorySeconds * 1000,10:F2} ms");
         output.WriteLine($"residual (compile)  {residual * 1000,10:F2} ms");
 
@@ -138,7 +138,7 @@ public sealed class StudyEstimateShapeTests(ITestOutputHelper output) : IDisposa
             + "trajectorySeconds is not the flight the per-evaluation figure was built from");
 
         // And the total is still exactly the unit cost times how many evaluations' time the study takes.
-        Assert.Equal(study.ElapsedEvaluations * study.SecondsPerEvaluation, costed.Seconds, 9);
+        Assert.Equal((study.ElapsedEvaluations * study.SecondsPerEvaluation) + costed.WarmUpSeconds, costed.Seconds, 9);
     }
 
     /// <summary>A diffusive study is not charged for trajectories it never flies.</summary>

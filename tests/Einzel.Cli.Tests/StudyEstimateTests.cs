@@ -118,7 +118,7 @@ public sealed class StudyEstimateTests(ITestOutputHelper output) : IDisposable
 
             // Exact to rounding: the total is how many evaluations' time it takes times the unit
             // cost, and is not arrived at any other way.
-            Assert.Equal(study.ElapsedEvaluations * study.SecondsPerEvaluation, costed.Seconds, 9);
+            Assert.Equal((study.ElapsedEvaluations * study.SecondsPerEvaluation) + costed.WarmUpSeconds, costed.Seconds, 9);
         }
     }
 

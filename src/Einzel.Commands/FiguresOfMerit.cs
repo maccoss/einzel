@@ -232,6 +232,11 @@ public static partial class FiguresOfMerit
     public static IReadOnlyList<FigureOfMeritInfo> All =>
         [.. Catalog.OrderBy(f => f.Name, StringComparer.Ordinal)];
 
+    /// <summary>Whether a figure is read off the convergence ladder, whose flights are at tighter and tighter tolerances.</summary>
+    /// <param name="figureOfMerit">The figure the study names, or null for the default.</param>
+    internal static bool IsReadOffTheLadder(string? figureOfMerit) =>
+        Catalog.Any(f => f.Basis == FlightBasis.ConvergenceLadder && string.Equals(f.Name, figureOfMerit, StringComparison.Ordinal));
+
     /// <summary>How many flights one evaluation of a named figure costs.</summary>
     /// <param name="figureOfMerit">The figure the study names, or null for the default.</param>
     /// <param name="ions">The study's declared ion count.</param>

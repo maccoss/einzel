@@ -85,12 +85,19 @@ public sealed record StudyEstimate
     /// <summary>How many trajectories one evaluation flies.</summary>
     public required int Members { get; init; }
 
+    /// <summary>
+    /// How many flights at the declared tolerance those cost: <see cref="Members"/>, but for a figure read off the
+    /// convergence ladder, whose three flights are each at a tenth of the tolerance of the one before.
+    /// </summary>
+    public required double FlightsBilled { get; init; }
+
     /// <summary>What one evaluation costs on its own, in seconds.</summary>
     public required double SecondsPerEvaluation { get; init; }
 
     /// <summary>
     /// How long the study takes, counted in evaluations made one after another. The study's
-    /// <see cref="EstimateOutcome.Seconds"/> is this times <see cref="SecondsPerEvaluation"/>.
+    /// <see cref="EstimateOutcome.Seconds"/> is this times <see cref="SecondsPerEvaluation"/>, and
+    /// <see cref="EstimateOutcome.WarmUpSeconds"/> once.
     /// </summary>
     /// <remarks>
     /// Less than <see cref="Evaluations"/> where enough run at once, and not <see cref="InFlight"/> times
@@ -209,6 +216,24 @@ public sealed record EstimateOutcome
     public double TrajectorySeconds { get; init; }
 
     /// <summary>
+    /// How many flights of <see cref="TrajectorySeconds"/> a run's trajectories cost: the convergence ladder its flight
+    /// time comes from, whose tighter flights cost more than one each, and one for each ion of a cloud.
+    /// </summary>
+    public double FlightsBilled { get; init; }
+
+    /// <summary>
+    /// What this process spent on the solver before its code was compiled and up to speed, of <see cref="Seconds"/>.
+    /// </summary>
+    /// <remarks>
+    /// Paid once by whatever solves first, so a run and a study are each billed it once and a study's evaluations are
+    /// not. Zero where nothing was timed, and in a process that has already timed a solve.
+    /// </remarks>
+    public double WarmUpSeconds { get; init; }
+
+    /// <summary>What <see cref="FlightsBilled"/> has in it for the ladder alone, which is what a study's flight time is billed.</summary>
+    internal double LadderFlights { get; init; } = EstimateCommand.LadderFlights;
+
+    /// <summary>
     /// What advancing the packet against its own field costs, of <see cref="Seconds"/>; zero
     /// where the model has no space charge.
     /// </summary>
@@ -263,7 +288,7 @@ public sealed record EstimateOutcome
     internal double? DeclaredMemoryMiB { get; init; }
 
     /// <summary>
-    /// How far the repeated pilots spread, as a fraction of the cheapest.
+    /// How far a typical one of the repeated pilots is above the cheapest, as a fraction of it.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -311,11 +336,9 @@ public static class EstimateCommand
     /// Seconds per million nodes for a converged multigrid solve.
     /// </summary>
     /// <remarks>
-    /// Measured on the shipped templates: a 129 by 129 quadrupole with four
-    /// interior rods solves in roughly 210 ms, which is about 12 s per million
-    /// nodes; the mirror pair's 513 by 33 boundary-value geometry is faster per
-    /// node. The larger figure is used, because an estimate that runs under is
-    /// worse than one that runs over.
+    /// What the dearest shipped templates, the funnel and the TIMS front end, take on one processor. On 24 cores
+    /// they take 3 and most templates 1; this is quoted only where nothing was timed, for a computer nobody has
+    /// measured, and an estimate that runs under is worse than one that runs over.
     /// </remarks>
     private const double SecondsPerMegaNode = 13.0;
 
@@ -323,13 +346,10 @@ public static class EstimateCommand
     /// The same figure for a volume solve, when nothing better has been measured.
     /// </summary>
     /// <remarks>
-    /// A volume cycle carries a 27-point stencil where a plane carries five, and its
-    /// coarse levels are built by Galerkin rather than rediscretized. Measured at 65 s per
-    /// million nodes on the shipped segmented quadrupole - five times the plane rate, which
-    /// is why quoting the plane's figure for a volume was reported as a floor and read as
-    /// an estimate.
+    /// Three times what the dearest shipped template, <c>linear-ion-trap-3d</c>, takes on one processor, which is 5.2.
+    /// On 24 cores it takes 1.6 and the others 0.3 to 1. It was 65, from a solver several rounds slower.
     /// </remarks>
-    private const double VolumeSecondsPerMegaNode = 65.0;
+    private const double VolumeSecondsPerMegaNode = 15.0;
 
     /// <summary>How much coarser the calibration pilot is than the solve it stands for.</summary>
     /// <remarks>
@@ -340,8 +360,44 @@ public static class EstimateCommand
     /// </remarks>
     private const double PilotCoarsening = 2.0;
 
-    /// <summary>Below this the pilot measured scheduling noise rather than the solve.</summary>
-    private const double PilotFloorMs = 15.0;
+    /// <summary>Below this the pilot measured the clock rather than the solve.</summary>
+    /// <remarks>
+    /// It was 15 ms, against the noise of a solve whose code was still being compiled. Once that is
+    /// over (<see cref="Settled"/>) a solve of 2 ms repeats to a few percent, and falling back
+    /// there billed a small cross-section five times what it takes.
+    /// </remarks>
+    private const double PilotFloorMs = 0.5;
+
+    /// <summary>How much coarser than the pilot the solves that only warm the code up are.</summary>
+    private const double WarmingCoarsening = 2.0;
+
+    /// <summary>The most solves made only to warm the code up.</summary>
+    private const int WarmingPasses = 3;
+
+    /// <summary>
+    /// How long to stand aside between solves while the code is warming, in milliseconds: the runtime puts optimized code
+    /// in place once a tenth of a second has gone by with nothing new to compile.
+    /// </summary>
+    private const int WarmingPauseMs = 120;
+
+    /// <summary>The most times a pilot is solved.</summary>
+    private const int SettlingPasses = 12;
+
+    /// <summary>How many passes in a row are no faster before the pilot is called settled.</summary>
+    /// <remarks>
+    /// Two were not enough: a sweep shared among threads stays at two to three times what it comes to for a pass or two
+    /// before its optimized code arrives, and one estimate in three of the volume models stopped there.
+    /// </remarks>
+    private const int PassesNoFaster = 3;
+
+    /// <summary>A pass has to be this much of the best before it to count as faster.</summary>
+    private const double StillFaster = 0.9;
+
+    /// <summary>What piloting the elements after the first may cost in all, in milliseconds.</summary>
+    private const double ElementPilotBudgetMs = 3000.0;
+
+    /// <summary>A pilot flight this cheap is flown again at the ladder's tighter tolerances, to count their steps, in seconds.</summary>
+    private const double LadderPilotSeconds = 0.25;
 
     /// <summary>How much of the declared flight a trajectory pilot actually flies.</summary>
     /// <remarks>
@@ -646,6 +702,16 @@ public static class EstimateCommand
     /// <summary>How many times to repeat a pilot before taking the cheapest.</summary>
     private const int PilotAttempts = 5;
 
+    /// <summary>The most repeats of a pilot so short that this many cost nothing worth counting.</summary>
+    private const int ShortPilotAttempts = 40;
+
+    /// <summary>What <see cref="ShortPilotAttempts"/> may cost in all, in milliseconds.</summary>
+    /// <remarks>
+    /// Five passes of a flight of 1 ms are over before any of its code has been optimized, and gave
+    /// two to five times what the flight takes in a study.
+    /// </remarks>
+    private const double ShortPilotBudgetMs = 600.0;
+
     /// <summary>Repeats a pilot while repeating is cheap, and reports the cheapest run.</summary>
     /// <remarks>
     /// <para>
@@ -677,28 +743,167 @@ public static class EstimateCommand
     /// </remarks>
     private static (double Cheapest, double Spread) Repeat(Action work)
     {
-        var best = double.PositiveInfinity;
-        var worst = 0.0;
+        var passes = new List<double>();
         var spent = 0.0;
-        var attempts = 0;
 
-        for (var attempt = 0; attempt < PilotAttempts && spent < PilotRepeatBudgetMs; attempt++)
+        while (passes.Count < PilotAttempts ? spent < PilotRepeatBudgetMs : passes.Count < ShortPilotAttempts && spent < ShortPilotBudgetMs)
         {
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            work();
-            clock.Stop();
-
-            spent += clock.Elapsed.TotalMilliseconds;
-            best = Math.Min(best, clock.Elapsed.TotalMilliseconds);
-            worst = Math.Max(worst, clock.Elapsed.TotalMilliseconds);
-            attempts++;
+            passes.Add(Timed(work));
+            spent += passes[^1];
         }
 
-        return (best, attempts > 1 && best > 0.0 ? (worst - best) / best : 0.0);
+        return (passes.Min(), Spread(passes));
+    }
+
+    /// <summary>What one pass of some work takes, in milliseconds.</summary>
+    private static double Timed(Action work)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        work();
+
+        return clock.Elapsed.TotalMilliseconds;
+    }
+
+    /// <summary>How far the later half of some passes are above the cheapest of them, by their median.</summary>
+    /// <remarks>
+    /// The later half, since the first passes run code that is still being compiled and how much slower that is
+    /// says nothing of how firm the figure is.
+    /// </remarks>
+    private static double Spread(List<double> passes) => Above(passes.Skip(passes.Count / 2), passes.Min());
+
+    /// <summary>How far the median of some passes is above the cheapest of all, as a fraction of it.</summary>
+    /// <remarks>
+    /// Not the dearest: one pass in which the computer did something else is not the work differing, and had an
+    /// estimate say its timings differed by 1,414 percent where all the others agreed.
+    /// </remarks>
+    private static double Above(IEnumerable<double> passes, double cheapest)
+    {
+        var sorted = passes.Order().ToList();
+        var median = 0.5 * (sorted[(sorted.Count - 1) / 2] + sorted[sorted.Count / 2]);
+
+        return cheapest > 0.0 ? (median - cheapest) / cheapest : 0.0;
+    }
+
+    /// <summary>What a test has the solver's warming up cost, in place of what it did.</summary>
+    private static readonly AsyncLocal<Budget?> ForcedWarmUp = new();
+
+    /// <summary>Has the solver's code take <paramref name="seconds"/> to warm up, in the calling flow, until disposed.</summary>
+    /// <param name="seconds">How long; what it really takes depends on what the process ran before.</param>
+    /// <returns>What restores what was in force before, when disposed.</returns>
+    internal static IDisposable WarmUpForTest(double seconds) => Override(ForcedWarmUp, new Budget(seconds));
+
+    /// <summary>The ways through the solver this process has timed until they were no faster.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> Warm = new(StringComparer.Ordinal);
+
+    /// <summary>Which way through the solver an element's solve takes, which is which code has to be compiled for it.</summary>
+    /// <param name="element">A solved element.</param>
+    /// <param name="plan">What its solve holds, which says which coarse levels it is solved on.</param>
+    /// <returns>A name for the way.</returns>
+    internal static string SolverPath(CompiledField element, SolveMemory? plan) =>
+        element.Solve3D is not null
+            ? plan is { Galerkin: true } ? "volume, levels from the operator" : "volume, levels from the geometry"
+            : $"plane, {element.Solve?.Symmetry}";
+
+    /// <summary>Times a pilot as <see cref="Settled"/> does, warming its code up unless this process has.</summary>
+    /// <param name="path">The way through the solver it takes, as <see cref="SolverPath"/> names it.</param>
+    /// <param name="warming">A smaller solve that takes the same way, returning its milliseconds.</param>
+    /// <param name="pilot">The pilot, returning its milliseconds.</param>
+    /// <param name="standAside">What is done between passes; a pause where omitted.</param>
+    /// <returns>As <see cref="Settled"/>.</returns>
+    /// <remarks>
+    /// A pilot cut off by its budget has not shown its code to be warm, so the next one is not taken to be.
+    /// </remarks>
+    internal static (double Milliseconds, double WarmUp, double Spread, bool NoFaster) TimedOn(
+        string path, Func<double> warming, Func<double> pilot, Action? standAside = null)
+    {
+        var timed = Settled(warming, pilot, !Warm.ContainsKey(path), standAside);
+
+        if (timed.NoFaster)
+        {
+            Warm[path] = true;
+        }
+
+        return timed;
+    }
+
+    /// <summary>Times a pilot solve once the code it runs has settled, and says what getting there cost.</summary>
+    /// <param name="warming">A smaller solve of the same kind, returning its milliseconds.</param>
+    /// <param name="pilot">The pilot, returning its milliseconds.</param>
+    /// <param name="cold">Whether this process has yet to time a solve of this kind.</param>
+    /// <param name="standAside">What is done between passes of cold code; a pause where omitted.</param>
+    /// <returns>
+    /// The cheapest pass in milliseconds; what the slower ones before the settled ones took over what they would have, warm;
+    /// how far a typical settled pass is above the cheapest; and whether it stopped for being no faster and not for its budget.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// <b>The first solves of a process run code the runtime has not optimized</b>, and optimized code is put in place only
+    /// once nothing new has been compiled for a tenth of a second. Five repeats back to back within a
+    /// second never got there: they gave 12.7 s per million nodes on <c>linear-ion-trap-3d</c> and 9.5 on
+    /// <c>lcq-ion-trap</c>, where a study runs at 1.4, so every evaluation was billed the compiling.
+    /// </para>
+    /// <para>
+    /// <b>So it stands aside between passes, and stops when <see cref="PassesNoFaster"/> in a row are no faster.</b> The first few are on a mesh
+    /// coarser again, which runs the same code for an eighth of the work.
+    /// </para>
+    /// <para>
+    /// <b>What it cost is not thrown away.</b> A run in a new process pays it too, once, and that is most of what a small
+    /// model's run takes.
+    /// </para>
+    /// </remarks>
+    internal static (double Milliseconds, double WarmUp, double Spread, bool NoFaster) Settled(
+        Func<double> warming, Func<double> pilot, bool cold, Action? standAside = null)
+    {
+        standAside ??= () => Thread.Sleep(WarmingPauseMs);
+
+        var small = new List<double>();
+        var passes = new List<double>();
+
+        try
+        {
+            while (cold && small.Count < WarmingPasses && small.Sum() < PilotRepeatBudgetMs)
+            {
+                small.Add(warming());
+                standAside();
+            }
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // An electrode this mesh cannot hold; the pilot's may.
+        }
+
+        var best = double.PositiveInfinity;
+        var stale = 0;
+
+        var budget = cold ? ColdPilotBudgetMs : PilotRepeatBudgetMs;
+
+        while (stale < PassesNoFaster && passes.Count < SettlingPasses && passes.Sum() < budget)
+        {
+            if (cold && passes.Count > 0)
+            {
+                standAside();
+            }
+
+            passes.Add(pilot());
+            stale = passes[^1] < StillFaster * best ? 0 : stale + 1;
+            best = Math.Min(best, passes[^1]);
+        }
+
+        // Of the passes before the ones that were no faster: a slow one among those is the computer's doing.
+        var over = small.Sum(took => took - small.Min()) + passes.SkipLast(stale).Sum(took => took - best);
+
+        return (best, cold ? over : 0.0, Above(passes.TakeLast(PassesNoFaster), best), stale >= PassesNoFaster);
     }
 
     /// <summary>How long the repeats may cost in total before settling for what is measured.</summary>
     private const double PilotRepeatBudgetMs = 1000.0;
+
+    /// <summary>The same for a pilot whose code is still being compiled, in milliseconds.</summary>
+    /// <remarks>
+    /// A first pass of <c>ion-processor-3d</c> takes three times what the later ones do. Where it came to just over a
+    /// second it was the only one, and one estimate in a dozen billed 7.9 s for a solve of 2.9.
+    /// </remarks>
+    private const double ColdPilotBudgetMs = 3000.0;
 
     /// <summary>
     /// The most a declared-resolution pilot's solve may be estimated to cost before an estimate
@@ -942,6 +1147,30 @@ public static class EstimateCommand
                 / 1000.0;
             var covered = flown.FlightTimeSeconds;
 
+            // WHAT THE LADDER'S TIGHTER FLIGHTS COST, counted in steps a second of flight. By the step
+            // controller's exponent three flights cost 5.1 of the first; the Astral's cost 6.0, and an ion whose
+            // step the drive or the mesh holds takes the same at each and costs 3.
+            var (ladder, finest) = (LadderFlights, CompanionFlightFactor);
+
+            if (pilotSeconds < LadderPilotSeconds && flown.AcceptedSteps > 0 && covered > 0.0)
+            {
+                var pace = flown.AcceptedSteps / covered;
+
+                (ladder, finest) = (1.0, 1.0);
+
+                for (var rung = 1; rung < Transport.Integration.FlightTimeStudy.DefaultRefinements; rung++)
+                {
+                    var tighter = Transport.Integration.TrajectoryIntegrator.Integrate(
+                        launch, species, field, Transport.Integration.FlightTimeStudy.Refined(settings, rung), detector,
+                        collisions: DeclaredFlight.Collisions(coarse, gas, species));
+
+                    finest = tighter.FlightTimeSeconds > 0.0
+                        ? Math.Max(1.0, tighter.AcceptedSteps / tighter.FlightTimeSeconds / pace)
+                        : finest;
+                    ladder += finest;
+                }
+            }
+
             // Arrived or absorbed inside the window: the flight is over, so this is not an
             // extrapolation at all - it is the measurement.
             // Its cost is for the time it flew, which is less than the phase where the ion
@@ -954,7 +1183,7 @@ public static class EstimateCommand
                     $"the whole flight, measured: it ended as {flown.Outcome} after "
                     + $"{covered * 1e6:G4} us and {flown.AcceptedSteps:N0} steps",
                     true,
-                    covered);
+                    covered) { Ladder = ladder, Finest = finest };
             }
 
             if (covered <= 0.0)
@@ -979,7 +1208,7 @@ public static class EstimateCommand
                         + $"{coarsening:G2}x the cell size, so this is a FLOOR wherever the step is "
                         + "capped by resolution rather than by tolerance"),
                 true,
-                span);
+                span) { Ladder = ladder, Finest = finest };
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -996,7 +1225,21 @@ public static class EstimateCommand
     /// flight itself where the ion arrived or struck before the span was over. Read of one phase's
     /// pilot, to charge the rest per simulated second flown; zero for a sum over phases.
     /// </param>
-    internal readonly record struct Pilot(double Seconds, string How, bool Measured, double CoveredSeconds);
+    internal readonly record struct Pilot(double Seconds, string How, bool Measured, double CoveredSeconds)
+    {
+        /// <summary>How many of this flight the convergence ladder's flights cost together.</summary>
+        public double Ladder { get; init; } = LadderFlights;
+
+        /// <summary>How many of this flight the ladder's finest costs.</summary>
+        public double Finest { get; init; } = CompanionFlightFactor;
+    }
+
+    /// <summary>
+    /// What the convergence ladder's flights cost beside one at the declared tolerance, by the step controller's exponent of a
+    /// fifth: 1, 1.58 and 2.51.
+    /// </summary>
+    internal static readonly double LadderFlights =
+        Enumerable.Range(0, Transport.Integration.FlightTimeStudy.DefaultRefinements).Sum(rung => Math.Pow(10.0, 0.2 * rung));
 
     /// <summary>
     /// Set within a test, through <see cref="PilotsForTestBy"/>, to what a pilot flight at a
@@ -1092,9 +1335,13 @@ public static class EstimateCommand
 
 
     /// <summary>What a solve costs per node ON THIS MACHINE, measured rather than quoted.</summary>
-    /// <param name="pilot">A function that solves a coarsened copy and returns its node count.</param>
+    /// <param name="pilot">A function that solves a copy so many times coarser and returns its node count.</param>
     /// <param name="fallback">The documented rate, used when the pilot is too quick to time.</param>
-    /// <returns>The rate in seconds per million nodes, and how it was arrived at.</returns>
+    /// <param name="path">The way through the solver it takes, as <see cref="SolverPath"/> names it.</param>
+    /// <returns>
+    /// The rate in seconds per million nodes, how it was arrived at, how far the passes spread, what was spent warming up,
+    /// and whether the rate was measured.
+    /// </returns>
     /// <remarks>
     /// <para>
     /// <b>A hardcoded rate is a statement about the machine it was measured on.</b> This one
@@ -1116,32 +1363,27 @@ public static class EstimateCommand
     /// constant is used and the basis line says which it was.
     /// </para>
     /// </remarks>
-    private static (double Rate, string How, double Spread) CalibrateRate(
-        Func<long> pilot, double fallback)
+    private static (double Rate, string How, double Spread, double WarmUpMs, bool Measured) CalibrateRate(
+        Func<double, long> pilot, double fallback, string path)
     {
         try
         {
-            // CHEAPEST OF SEVERAL, and only while several are cheap. A single timing of a
-            // short pilot is mostly jitting and scheduling: the plane rate on the shipped
-            // mirror pair swung between 14.9 and 29.0 s per million nodes run to run, a
-            // factor of two straight into the estimate. The work is a floor, so the
-            // minimum is the right statistic - the same argument, and the same statistic,
-            // as `AllocationDoesNotGrowWithStepCount`.
-            //
-            // The repeat stops once the pilot has cost about a second, which is
-            // self-limiting in the right direction: a short pilot is the noisy one and is
-            // cheap to repeat, and a long one is already well measured and would be
-            // expensive to.
             var nodes = 0L;
-            var (milliseconds, spread) = Repeat(() => nodes = pilot());
+
+            var (milliseconds, warmUp, spread, _) = TimedOn(
+                path,
+                () => Timed(() => pilot(PilotCoarsening * WarmingCoarsening)),
+                () => Timed(() => nodes = pilot(PilotCoarsening)));
 
             if (nodes <= 0 || milliseconds < PilotFloorMs)
             {
                 return (
                     fallback,
                     $"{fallback:G3} s per million nodes, the documented rate: a pilot solve of "
-                    + $"{nodes:N0} nodes took {milliseconds:F0} ms, too little to time",
-                    0.0);
+                    + $"{nodes:N0} nodes took {milliseconds:F1} ms, too little to time",
+                    0.0,
+                    warmUp,
+                    false);
             }
 
             var rate = milliseconds / 1000.0 / (nodes / 1e6);
@@ -1150,9 +1392,11 @@ public static class EstimateCommand
                 rate,
                 $"{rate:G3} s per million nodes, measured on this machine by solving this "
                 + $"geometry at {PilotCoarsening:G2}x the cell size - {nodes:N0} nodes in "
-                + $"{milliseconds:F0} ms, repeats spreading {spread:P0} - and extrapolated on "
+                + $"{milliseconds:G3} ms, repeats spreading {spread:P0} - and extrapolated on "
                 + "node count, which holds because multigrid cycle counts are grid-independent",
-                spread);
+                spread,
+                warmUp,
+                true);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -1164,8 +1408,119 @@ public static class EstimateCommand
                 fallback,
                 $"{fallback:G3} s per million nodes, the documented rate: this geometry does "
                 + "not survive being coarsened for a pilot, so nothing was measured here",
-                0.0);
+                0.0,
+                0.0,
+                false);
         }
+    }
+
+    /// <summary>What the solved elements of a model cost a node, each of them and the dearest.</summary>
+    /// <param name="PerElement">Seconds per million nodes of each field element, zero for one that is not solved.</param>
+    /// <param name="Dearest">The dearest of them, or the documented rate where there is none.</param>
+    /// <param name="How">How that was arrived at; empty where the model has no element of the kind.</param>
+    /// <param name="Spread">How far the pilots' passes spread, at most.</param>
+    /// <param name="WarmUpSeconds">What was spent before the solver's code was up to speed.</param>
+    /// <param name="Timed">Which elements' rates are their own, timed here; the others' are documented or a neighbor's.</param>
+    private sealed record SolveRates(
+        IReadOnlyList<double> PerElement,
+        double Dearest,
+        string How,
+        double Spread,
+        double WarmUpSeconds,
+        IReadOnlySet<int> Timed);
+
+    /// <summary>What a test has each solved element timed at, null for one that could not be.</summary>
+    private static readonly AsyncLocal<Func<int, double?>?> ForcedRates = new();
+
+    /// <summary>
+    /// Has each solved element of the calling flow's estimates timed at what <paramref name="rate"/> says, until disposed,
+    /// so that what is done with the rates can be checked without a clock.
+    /// </summary>
+    /// <param name="rate">Seconds per million nodes of the element at an index, or null for one that cannot be coarsened.</param>
+    /// <returns>What restores what was in force before, when disposed.</returns>
+    internal static IDisposable RatesForTest(Func<int, double?> rate) => Override(ForcedRates, rate);
+
+    /// <summary>Times every plane, or every volume, of a model.</summary>
+    /// <param name="model">The model.</param>
+    /// <param name="plans">What each element's solve holds.</param>
+    /// <param name="volume">Whether the volumes are asked about, or the planes.</param>
+    /// <param name="calibrate">Whether to time anything, or quote the documented rate.</param>
+    /// <returns>The rates.</returns>
+    /// <remarks>
+    /// Each by itself: a rate has in it how many channels a geometry is driven through and how much metal it holds, and
+    /// the first element's stood for all. On <c>linear-ion-trap-3d</c> the first costs twice what the
+    /// others do. Past <see cref="ElementPilotBudgetMs"/> the rest are billed at the dearest timed.
+    /// </remarks>
+    private static SolveRates RatesOf(CompiledModel model, List<SolveMemory?> plans, bool volume, bool calibrate)
+    {
+        var documented = volume ? VolumeSecondsPerMegaNode : SecondsPerMegaNode;
+        var rates = new double[model.Fields.Count];
+        var solved = Enumerable.Range(0, rates.Length)
+            .Where(i => volume ? model.Fields[i].Solve3D is not null : model.Fields[i].Solve is not null)
+            .ToList();
+
+        if (solved.Count == 0 || !calibrate)
+        {
+            solved.ForEach(i => rates[i] = documented);
+
+            return new(rates, documented, solved.Count == 0 ? string.Empty : Documented(documented), 0.0, 0.0, new HashSet<int>());
+        }
+
+        var pilots = new List<(double Rate, string How, double Spread, double WarmUpMs, bool Measured)>();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var since = 0.0;
+
+        foreach (var index in solved)
+        {
+            // The first is timed whatever it takes, and what it takes is not the others' budget.
+            if (pilots.Count > 1 && clock.Elapsed.TotalMilliseconds - since > ElementPilotBudgetMs)
+            {
+                break;
+            }
+
+            pilots.Add(ForcedRates.Value is { } forced
+                ? (forced(index) ?? documented, "a rate, for a test", 0.0, 0.0, forced(index) is not null)
+                : CalibrateRate(
+                    coarser => Coarser(model.Fields[index], coarser), documented, SolverPath(model.Fields[index], plans[index])));
+            since = pilots.Count == 1 ? clock.Elapsed.TotalMilliseconds : since;
+        }
+
+        // Of the ones measured, where any was: an element that would not coarsen is nearer to its neighbors than to
+        // a rate from another machine.
+        var from = pilots.Any(p => p.Measured) ? pilots.Where(p => p.Measured) : pilots;
+        var dearest = from.MaxBy(p => p.Rate);
+
+        for (var i = 0; i < solved.Count; i++)
+        {
+            rates[solved[i]] = i < pilots.Count && pilots[i].Measured ? pilots[i].Rate : dearest.Rate;
+        }
+
+        return new(
+            rates,
+            dearest.Rate,
+            dearest.How + (solved.Count > 1 ? $"; the dearest of the {solved.Count}, {(pilots.Count < solved.Count ? $"{pilots.Count} of which were" : "each")} timed by itself" : string.Empty),
+            pilots.Max(p => p.Spread),
+            ForcedWarmUp.Value?.Seconds ?? (pilots.Sum(p => p.WarmUpMs) / 1000.0),
+            solved.Where((_, i) => i < pilots.Count && pilots[i].Measured).ToHashSet());
+    }
+
+    /// <summary>Solves one element on a coarser mesh, and returns the nodes of it.</summary>
+    private static long Coarser(CompiledField element, double coarser)
+    {
+        if (element.Solve3D is { } volume)
+        {
+            var geometry = Fields.Solved.Geometry3D.Of(volume) with { CellSize = volume.CellSize * coarser };
+
+            _ = Fields.Solved.GeometryBuilder3D.BuildField(geometry);
+
+            return Fields.Solved.GeometryBuilder3D.BuildGrid(geometry).NodeCount;
+        }
+
+        var plane = element.Solve! with { CellSize = element.Solve!.CellSize * coarser };
+
+        _ = Fields.Solved.GeometryBuilder.Build(plane);
+
+        return Fields.Solved.GeometryBuilder.BuildGrid(plane).NodeCount;
     }
 
 
@@ -1237,7 +1592,7 @@ public static class EstimateCommand
                 })
                 : (0.0, string.Empty);
 
-            var further = each.Skip(1).Sum(one => one.TrajectorySeconds + one.MeshCompanionSeconds);
+            var further = each.Skip(1).Sum(one => (one.FlightsBilled * one.TrajectorySeconds) + one.MeshCompanionSeconds);
             var total = each[0].Seconds + further + charge - (mixture.ModelsSpaceCharge ? each[0].SelfFieldSeconds : 0.0);
             var measured = each.All(one => one.TrajectoryMeasured);
 
@@ -1301,35 +1656,13 @@ public static class EstimateCommand
         var plans = Plans(model);
         (int Index, SolveMemory Memory)? largest = null;
 
-        // Measured once, and only for the kinds this model contains: a plane-only model
+        // Measured, and only for the kinds this model contains: a plane-only model
         // must not pay for a volume pilot it will never use.
-        var firstPlane = model.Fields.FirstOrDefault(f => f.Solve is not null)?.Solve;
-        var firstVolume = model.Fields.FirstOrDefault(f => f.Solve3D is not null)?.Solve3D;
+        var planeRate = RatesOf(model, plans, volume: false, calibrate);
+        var volumeRate = RatesOf(model, plans, volume: true, calibrate);
 
-        var planeRate = firstPlane is null || !calibrate
-            ? (SecondsPerMegaNode, Documented(SecondsPerMegaNode), 0.0)
-            : CalibrateRate(
-                () =>
-                {
-                    var coarse = firstPlane with { CellSize = firstPlane.CellSize * PilotCoarsening };
-                    var pilot = Fields.Solved.GeometryBuilder.BuildGrid(coarse);
-                    _ = Fields.Solved.GeometryBuilder.Build(coarse);
-                    return pilot.NodeCount;
-                },
-                SecondsPerMegaNode);
+        double Rate(int index) => planeRate.PerElement[index] + volumeRate.PerElement[index];
 
-        var volumeRate = firstVolume is null || !calibrate
-            ? (VolumeSecondsPerMegaNode, Documented(VolumeSecondsPerMegaNode), 0.0)
-            : CalibrateRate(
-                () =>
-                {
-                    var geometry = Fields.Solved.Geometry3D.Of(firstVolume) with { CellSize = firstVolume.CellSize * PilotCoarsening };
-
-                    var pilot = Fields.Solved.GeometryBuilder3D.BuildGrid(geometry);
-                    _ = Fields.Solved.GeometryBuilder3D.BuildField(geometry);
-                    return pilot.NodeCount;
-                },
-                VolumeSecondsPerMegaNode);
         // The flight, measured rather than omitted. Only a trajectory run has one: a
         // diffusive run's cost is the density stepping, which is estimated below from the
         // stability limits and needs no pilot.
@@ -1351,7 +1684,12 @@ public static class EstimateCommand
         // is, for the gate to refuse.
         if (!trajectory.Measured && calibrate && spans.TrajectorySeconds > 0.0)
         {
-            var declaredSolve = DeclaredSolveSeconds(model, plans, planeRate.Item1, volumeRate.Item1);
+            // Every channel is in a rate timed on the element, as its pilot solves them all. One that is documented or a
+            // neighbor's knows nothing of how many this one has.
+            var declaredSolve = Enumerable.Range(0, plans.Count).Sum(i => plans[i] is { } plan
+                ? Rate(i) * plan.Nodes / 1e6
+                    * (planeRate.Timed.Contains(i) || volumeRate.Timed.Contains(i) ? 1 : Math.Max(1, plan.Channels))
+                : 0.0);
             var budget = ForcedDeclaredBudget.Value?.Seconds ?? DeclaredPilotSolveBudgetSeconds;
 
             if (declaredSolve <= budget)
@@ -1391,16 +1729,23 @@ public static class EstimateCommand
         // in lockstep so its members are not independent flights. In both the model's own
         // cost already IS the whole run.
         var members = Flown(model, spans);
+        var billedFlights = RunFlights(model, spans, trajectory.Ladder);
 
-        seconds += members * trajectory.Seconds;
+        seconds += billedFlights * trajectory.Seconds;
 
         var basis = string.Join(
             " ",
             new[]
             {
-                firstPlane is null ? string.Empty : "Plane solves: " + planeRate.Item2 + ".",
-                firstVolume is null ? string.Empty : "Volume solves: " + volumeRate.Item2 + ".",
+                planeRate.How.Length > 0 ? "Plane solves: " + planeRate.How + "." : string.Empty,
+                volumeRate.How.Length > 0 ? "Volume solves: " + volumeRate.How + "." : string.Empty,
                 trajectory.How.Length > 0 ? "Trajectory: " + trajectory.How + "." : string.Empty,
+
+                billedFlights > members && trajectory.Seconds > 0.0
+                    ? string.Create(
+                        Inv,
+                        $"A run flies the nominal ion {Transport.Integration.FlightTimeStudy.DefaultRefinements} times, each at a tenth of the tolerance of the one before, for the flight time's interval: {trajectory.Ladder:G3} times that.")
+                    : string.Empty,
 
                 // The figure is of one processor, which is the direction that cannot
                 // under-bill: how far several divide it depends on the machine's real cores
@@ -1431,12 +1776,7 @@ public static class EstimateCommand
 
                 var volumeNodes = space.NodeCount;
 
-                // The same rate as a plane solve, which is a floor rather than an
-                // estimate: a volume cycle carries a 27-point stencil where a plane
-                // carries five, and its coarse levels are built by Galerkin rather than
-                // rediscretized. Said in the basis line rather than fudged by a factor
-                // nobody measured.
-                var volumeSeconds = volumeRate.Item1 * volumeNodes / 1e6;
+                var volumeSeconds = Rate(index) * volumeNodes / 1e6;
 
                 // THE SOLVER'S OWN STATEMENT OF WHAT IT HOLDS, not a constant here. This was
                 // 48 bytes a node - three fields and some restriction buffers - and a volume
@@ -1491,7 +1831,7 @@ public static class EstimateCommand
             // how big it will be costs nothing and beats estimating the estimate.
             var grid = GeometryBuilder.BuildGrid(element.Solve);
             var nodes = grid.NodeCount;
-            var elementSeconds = planeRate.Item1 * nodes / 1e6;
+            var elementSeconds = Rate(index) * nodes / 1e6;
 
             // Three times the 48 bytes a node this used to assume, for the same reason as a
             // volume: the mask and four cut-link arms were not in it, nor the coarse levels,
@@ -1575,7 +1915,7 @@ public static class EstimateCommand
             memory = Math.Max(memory, CompanionPeakMiB(model, plans));
         }
 
-        var firmness = Math.Max(stepSpread, Math.Max(planeRate.Item3, volumeRate.Item3));
+        var firmness = Math.Max(stepSpread, Math.Max(planeRate.Spread, volumeRate.Spread));
 
         if (firmness > 0.0)
         {
@@ -1626,18 +1966,17 @@ public static class EstimateCommand
 
         if (companion)
         {
-            foreach (var (_, isVolume, companionNodes) in MeshUncertainty.CompanionNodes(model))
+            foreach (var (index, _, companionNodes) in MeshUncertainty.CompanionNodes(model))
             {
-                companionSeconds += (isVolume ? volumeRate.Item1 : planeRate.Item1) * companionNodes / 1e6;
+                companionSeconds += Rate(index) * companionNodes / 1e6;
             }
 
             var companionSolves = companionSeconds;
 
             // FLOWN AT THE LADDER'S FINEST RUNG, not at the declared tolerance the pilot used:
-            // two decades tighter. The step controller's exponent is a fifth, so the step
-            // count - and with it the flight's cost - grows as the tolerance ratio to the
-            // one-fifth power. A scaling of the measured pilot, not a second pilot.
-            var companionFlight = trajectory.Seconds * CompanionFlightFactor;
+            // two decades tighter. Counted from the pilot flown there, or where that was too long to
+            // fly again the step controller's exponent of a fifth.
+            var companionFlight = trajectory.Seconds * trajectory.Finest;
 
             companionSeconds += companionFlight;
             seconds += companionSeconds;
@@ -1647,7 +1986,7 @@ public static class EstimateCommand
                 $" A run also solves every meshed element again at {MeshUncertainty.CellRatio:G2}x the "
                 + $"cell size ({companionSolves:G3} s) and flies the nominal ion through that once at "
                 + $"the convergence ladder's finest tolerance ({companionFlight:G3} s, the pilot scaled "
-                + $"by {CompanionFlightFactor:G3} for the tighter tolerance), to estimate the mesh's "
+                + $"by {trajectory.Finest:G3} for the tighter tolerance), to estimate the mesh's "
                 + $"share of the flight time's interval; a study's figures of merit do not.");
         }
 
@@ -1663,12 +2002,24 @@ public static class EstimateCommand
 
             if (model.ImageCharges)
             {
-                var (imageSeconds, imageBasis) = ImageCharges(model, volumeRate.Item1);
+                var (imageSeconds, imageBasis) = ImageCharges(model, volumeRate.Dearest);
 
                 selfFieldSeconds += imageSeconds;
                 seconds += imageSeconds;
                 basis = basis + " " + imageBasis;
             }
+        }
+
+        // PAID ONCE, BY WHATEVER SOLVES FIRST: the runtime runs a method unoptimized until it has been called enough, and a
+        // small model's whole run is over before it is.
+        var warmUp = planeRate.WarmUpSeconds + volumeRate.WarmUpSeconds;
+
+        if (warmUp > 0.0)
+        {
+            seconds += warmUp;
+            basis += string.Create(
+                Inv,
+                $" The first solves here took {warmUp:G3} s longer than the same solves later, while the program's code was compiled; that is paid once and it is in the total.");
         }
 
         return new EstimateOutcome
@@ -1685,10 +2036,13 @@ public static class EstimateCommand
             ThresholdSeconds = threshold,
             Basis = basis,
             TrajectorySeconds = trajectory.Seconds,
+            FlightsBilled = billedFlights,
+            LadderFlights = trajectory.Ladder,
+            WarmUpSeconds = warmUp,
             SelfFieldSeconds = selfFieldSeconds,
             MeshCompanionSeconds = companionSeconds,
             TrajectoryMeasured = trajectory.Measured,
-            PilotSpread = Math.Max(planeRate.Item3, volumeRate.Item3),
+            PilotSpread = Math.Max(planeRate.Spread, volumeRate.Spread),
             CycleAveraged = cycleAveraged,
             DensitySeconds = densitySeconds,
         };
@@ -2106,18 +2460,27 @@ public static class EstimateCommand
         // share of its interval: an evaluation is a figure of merit through the declared
         // mesh, and multiplying the companion by the evaluation count would bill solves no
         // study makes.
-        var runSeconds = model.Seconds - model.MeshCompanionSeconds;
+        //
+        // Nor the ladder the run's flight time is read off, or what the process pays once to have its code compiled,
+        // which the study is billed once.
+        var runSeconds = model.Seconds - model.MeshCompanionSeconds - model.WarmUpSeconds
+            - ((model.FlightsBilled - flown) * model.TrajectorySeconds);
+
+        // Three flights of the ladder are not three of the first: each is at a tenth of the tolerance of the one before.
+        var flights = !(wholeRun && (!sequencedFlights || runsTheSequence)) && FiguresOfMerit.IsReadOffTheLadder(study.FigureOfMerit)
+            ? model.LadderFlights
+            : billed;
 
         var perEvaluation = sequencedFlights && !runsTheSequence
-            ? compile + solves + (packet ? flight + model.SelfFieldSeconds : billed * flight)
+            ? compile + solves + (packet ? flight + model.SelfFieldSeconds : flights * flight)
             : sequencedFlights || !wholeRun
-            ? compile + runSeconds - (flown * model.TrajectorySeconds) + (billed * flight)
+            ? compile + runSeconds - (flown * model.TrajectorySeconds) + (flights * flight)
             : compile + runSeconds;
 
         // NOT THE COUNT. A scan and a sweep run their evaluations side by side, and one billed as
         // though they queued was quoted 14 minutes for half a minute's work.
         var elapsed = Elapsed(study, kind, evaluations);
-        var seconds = elapsed * perEvaluation;
+        var seconds = (elapsed * perEvaluation) + model.WarmUpSeconds;
 
         // Where the flights were sampled across the range, those are what the study bills, so a
         // model whose own pilot failed is measured by them; where nothing could be flown at all,
@@ -2165,7 +2528,9 @@ public static class EstimateCommand
                 : " What the trajectories cost is NOT MEASURED - no pilot could be flown, at the "
                 + "declared values or across the study's range - so this leaves them out, and the "
                 + "gate refuses it rather than pass a study billed without its flights.")
-            + " Process start and just-in-time compilation are not included - a fixed cost, "
+            + (model.WarmUpSeconds > 0.0
+                ? " Process start is not included, and compiling the solver's code is, once: fixed costs, "
+                : " Process start and just-in-time compilation are not included - a fixed cost, ")
             + "which is negligible for a long study and is not for a short one.";
 
         // THE LARGEST OVER THE RANGE, NOT THE NOMINAL. A study that varies the mesh varies what
@@ -2230,6 +2595,7 @@ public static class EstimateCommand
             // No evaluation solves the companion, and the total above leaves it out; a
             // breakdown that still named its cost would not add up to the operation costed.
             MeshCompanionSeconds = 0.0,
+            FlightsBilled = flights,
             AboveThreshold = seconds > threshold || !trajectoryMeasured,
             TrajectoryMeasured = trajectoryMeasured,
             Basis = basis,
@@ -2247,6 +2613,7 @@ public static class EstimateCommand
                 Evaluations = evaluations,
                 EvaluationsAreACeiling = ceiling,
                 Members = sequencedFlights ? billed : members,
+                FlightsBilled = wholeRun && !sequencedFlights ? members : flights,
                 SecondsPerEvaluation = perEvaluation,
                 ElapsedEvaluations = elapsed,
                 InFlight = inFlight,
@@ -2544,7 +2911,8 @@ public static class EstimateCommand
             return $"A run takes less than a second here, and {memory}.";
         }
 
-        var field = outcome.Elements.Sum(e => e.Seconds);
+        // The warming up is the solver's.
+        var field = outcome.Elements.Sum(e => e.Seconds) + outcome.WarmUpSeconds;
         var ions = outcome.Seconds - field - outcome.DensitySeconds;
 
         var (most, what) = field >= Math.Max(ions, outcome.DensitySeconds) ? (field, "solving the field")
@@ -3041,6 +3409,18 @@ public static class EstimateCommand
         model.Cloud.IsCloud && !model.ModelsSpaceCharge && spans.TrajectorySeconds > 0.0
             ? Math.Max(1, model.Cloud.Ions)
             : 1;
+
+    /// <summary>How many flights at the declared tolerance a run's trajectories cost.</summary>
+    /// <param name="model">The model.</param>
+    /// <param name="spans">Its time by transport mode.</param>
+    /// <param name="ladder">What the convergence ladder costs, in those flights.</param>
+    /// <returns>The ladder its flight time comes from, and one for each ion of a cloud; a sequenced run flies no ladder.</returns>
+    private static double RunFlights(CompiledModel model, TransportSpans spans, double ladder)
+    {
+        var flown = Flown(model, spans);
+
+        return model.NeedsSequencedTransport || spans.TrajectorySeconds <= 0.0 ? flown : flown > 1 ? flown + ladder : ladder;
+    }
 
     /// <summary>The most trajectory phases of a sequence piloted one by one.</summary>
     /// <remarks>

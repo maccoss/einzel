@@ -530,6 +530,10 @@ public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
             Assert.True(flown.TrajectoryMeasured);
             Assert.Equal(3.0, flown.TrajectorySeconds, 9);
             Assert.NotEmpty(model.Phases);
+
+            // A run walked phase by phase flies each ion of its cloud once and no convergence ladder besides.
+            Assert.Equal(64, model.Cloud.Ions);
+            Assert.Equal(64.0, flown.FlightsBilled);
         }
     }
 
@@ -793,8 +797,9 @@ public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
 
         output.WriteLine($"ceiling 6 us: {shorter:F3} s an evaluation; 60 us: {longer:F3} s");
 
-        // Three flights an evaluation (flightTime's ladder) of 54 more microseconds each.
-        Assert.Equal(3 * 54.0, longer - shorter, 1.0);
+        // Three flights an evaluation (flightTime's ladder), each at a tenth of the tolerance of the one before, of 54 more
+        // microseconds: 1, 1.58 and 2.51 of them.
+        Assert.Equal((1.0 + Math.Pow(10.0, 0.2) + Math.Pow(100.0, 0.2)) * 54.0, longer - shorter, 1.0);
     }
 
     /// <summary>
