@@ -571,3 +571,5 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
 - **A gas is set by its name.** `einzel outline --set transport/gas/mass=helium`, and `helium` typed in the window's box for the mass of a molecule. The window started every gas as nitrogen and said 28.0134, and nothing said that that is nitrogen or what helium's is. The line under the box says which gas a mass is. Seven have names, with
   their polarizabilities, which go with the mass where the model has one and are within 4 percent of NIST's list. Carbon dioxide has none: two values for it are 15 percent apart, and which one a slow ion sees was not settled. The collision cross section does not: it is of one ion in one gas, so it stays and the window says to enter the other.
+
+- **A screen reader is told which phase a control is of.** Every phase in the Sequence tab had a list called "change a setting in this phase", a button called "Remove" and so on, and three phases had three of each. They say the phase, with its number, since two phases may have one name. Found because the script that works the window for these checks could not tell them apart either.
