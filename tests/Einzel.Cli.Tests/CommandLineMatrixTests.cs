@@ -54,6 +54,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["electrode remove"] = ["{root}/models/lens.json", "--dry-run", "--name", "center"],
         ["electrode resize"] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--face", "high-x", "--grow-mm", "0.1"],
         ["electrode turn"] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--about", "x", "--degrees", "10"],
+        ["electrode cut"] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--radius-mm", "1"],
+        ["electrode fill"] = ["{root}/models/holed.json", "--dry-run", "--name", "plate"],
         ["ion add"] = ["{root}/models/lens.json", "--dry-run", "--mz", "600"],
         ["ion rename"] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2", "--name", "heavy"],
         ["ion remove"] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2"],
@@ -208,6 +210,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["outer-mm"] = ("9", "abc"),
         ["length-mm"] = ("1", "abc"),
         ["axis"] = ("z", "w"),
+        ["through"] = ("z", "w"),
+        ["hole"] = ("1", "first"),
         ["shape"] = ("rectangle", "blob"),
         ["volts"] = ("0", "5V"),
         ["rf-volts"] = ("250", "5V"),
@@ -283,6 +287,10 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("electrode turn", "name")] = ["{root}/models/box.json", "--dry-run", "--about", "x", "--degrees", "10"],
         [("electrode turn", "about")] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--degrees", "10"],
         [("electrode turn", "degrees")] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--about", "x"],
+        [("electrode cut", "name")] = ["{root}/models/box.json", "--dry-run", "--radius-mm", "1"],
+        [("electrode cut", "radius-mm")] = ["{root}/models/box.json", "--dry-run", "--name", "plate"],
+        [("electrode cut", "size-mm")] = ["{root}/models/box.json", "--dry-run", "--name", "plate"],
+        [("electrode fill", "name")] = ["{root}/models/holed.json", "--dry-run"],
         [("electrode resize", "grow-mm")] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--face", "high-x"],
         [("gas flow", "file")] = ["{root}/models/gassy.json", "--dry-run"],
         [("gas flow", "remove")] = ["{root}/models/gassy.json", "--dry-run"],
@@ -361,6 +369,10 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("probe", "of")] = ("field", "strength"),
         [("electrode turn", "about")] = ("x", "sideways"),
         [("electrode turn", "name")] = ("plate", null),
+        [("electrode cut", "name")] = ("plate", null),
+        [("electrode cut", "size-mm")] = ("1,2", "1"),
+        [("electrode cut", "at-mm")] = ("50,11,0", "1"),
+        [("electrode fill", "name")] = ("plate", null),
         [("source move", "ion")] = ("heavy", null),
         [("source turn", "ion")] = ("heavy", null),
         [("render still", "ion")] = ("heavy", null),
@@ -600,6 +612,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "mixture.json"), "--from-template", "einzel-lens"]));
         Assert.Equal(0, Program.Main(["ion", "add", Path.Combine(_root, "models", "mixture.json"), "--mz", "600"]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "box.json"), "--from-template", "empty-3d-box"]));
+        Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "holed.json"), "--from-template", "empty-3d-box"]));
+        Assert.Equal(0, Program.Main(["electrode", "cut", Path.Combine(_root, "models", "holed.json"), "--name", "plate", "--radius-mm", "2"]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "planes.json"), "--from-template", "einzel-lens"]));
         Assert.Equal(0, Program.Main(["plane", "add", Path.Combine(_root, "models", "planes.json"), "--name", "xy"]));
 

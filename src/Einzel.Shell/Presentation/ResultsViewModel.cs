@@ -52,13 +52,23 @@ public sealed class FigureRow : INotifyPropertyChanged
         Evidence = measured.Basis;
 
         // What qualifies the number, beside it; what is only for the record is in the tip and in the list.
-        var said = Qualified(figure);
-        var own = said.Where(s => above?.Contains(s) != true).ToList();
+        Warnings = Beside(Qualified(figure), above ?? []);
+        WarnedInFull = WarningNote.InFull(measured.Warnings);
+    }
 
-        Warnings = own.Count == said.Count ? string.Join(" ", own)
+    /// <summary>What is said beside a figure's number: what qualifies it and has not been said above it, and that there is more where there is.</summary>
+    /// <param name="said">All that qualifies it, in words.</param>
+    /// <param name="above">What has been said once of most of the figures.</param>
+    /// <returns>The words; empty where nothing qualifies it.</returns>
+    public static string Beside(IReadOnlyList<string> said, IReadOnlyCollection<string> above)
+    {
+        ArgumentNullException.ThrowIfNull(said);
+
+        var own = said.Except(above, StringComparer.Ordinal).ToList();
+
+        return own.Count == said.Count ? string.Join(" ", own)
             : own.Count == 0 ? "As said above."
             : string.Join(" ", own) + " And as said above.";
-        WarnedInFull = WarningNote.InFull(measured.Warnings);
     }
 
     /// <summary>What qualifies a figure's number, in words: all but what is only for the record.</summary>
@@ -555,18 +565,12 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         // under each buried the numbers, and stopped being read.
         var all = classes.SelectMany(c => c.Figures).Where(f => f.Measured is not null)
             .Select(f => (f.Name, Says: FigureRow.Qualified(f))).ToList();
-        var above = new List<string>();
+        var shared = OfMostFigures.Among([.. all.Select(f => (Words.Of(f.Name), f.Says))], ofIon);
+        var above = shared.Select(s => s.Says).ToList();
 
-        foreach (var says in all.SelectMany(f => f.Says).Distinct(StringComparer.Ordinal))
+        foreach (var said in shared)
         {
-            var others = all.Where(f => !f.Says.Contains(says, StringComparer.Ordinal)).Select(f => Words.Of(f.Name)).ToList();
-
-            if (all.Count - others.Count > Math.Max(1, others.Count))
-            {
-                above.Add(says);
-                Rows.Add(new OfMostFigures(
-                    $"Of all the figures {(ofIon is null ? "below" : "of " + ofIon)}{(others.Count == 0 ? string.Empty : " but " + string.Join(", ", others))}", says));
-            }
+            Rows.Add(said);
         }
 
         foreach (var group in classes)
@@ -616,7 +620,26 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
 /// <summary>What qualifies most of the figures listed under it.</summary>
 /// <param name="Of">Which of them, by naming those it does not.</param>
 /// <param name="Says">The warning, in words.</param>
-public sealed record OfMostFigures(string Of, string Says);
+public sealed record OfMostFigures(string Of, string Says)
+{
+    /// <summary>What more than half of some figures carry, and at least two of them.</summary>
+    /// <param name="figures">Each figure's name, in words, and what qualifies it.</param>
+    /// <param name="ofIon">The ion they are of where there are several, or null.</param>
+    /// <returns>One for each such warning, naming the figures that do not carry it.</returns>
+    public static IReadOnlyList<OfMostFigures> Among(IReadOnlyList<(string Name, IReadOnlyList<string> Says)> figures, string? ofIon)
+    {
+        ArgumentNullException.ThrowIfNull(figures);
+
+        return
+        [
+            .. from says in figures.SelectMany(f => f.Says).Distinct(StringComparer.Ordinal)
+               let others = figures.Where(f => !f.Says.Contains(says, StringComparer.Ordinal)).Select(f => f.Name).ToList()
+               where figures.Count - others.Count > Math.Max(1, others.Count)
+               select new OfMostFigures(
+                   $"Of all the figures {(ofIon is null ? "below" : "of " + ofIon)}{(others.Count == 0 ? string.Empty : " but " + string.Join(", ", others))}", says),
+        ];
+    }
+}
 
 /// <summary>The figures there is no number for, for one reason.</summary>
 /// <param name="Why">The reason.</param>

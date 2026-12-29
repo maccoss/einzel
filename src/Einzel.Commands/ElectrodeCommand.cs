@@ -43,6 +43,12 @@ public sealed record DeclaredElectrode(
     /// <summary>The axes it can be turned about by itself: some of <c>x</c>, <c>y</c> and <c>z</c>, or none.</summary>
     public string Turns { get; init; } = string.Empty;
 
+    /// <summary>The axes a hole can be cut through it along, as letters; empty where none can.</summary>
+    public string Cuts { get; init; } = string.Empty;
+
+    /// <summary>How many holes are cut in it.</summary>
+    public int Holes { get; init; }
+
     /// <summary>
     /// The constant potential it holds, in volts; null where its copies hold different ones, where it is a printed
     /// board, or where the model does not validate.
@@ -410,6 +416,8 @@ public static partial class ElectrodeCommand
                     Radial = Rings(solve),
                     Faces = [.. FacesOf(solve, electrode, volume, parts.Count > 0 && !parts.Any(p => p.Low[1] > AxisMm))],
                     Turns = TurnsOf(solve, electrode, volume),
+                    Cuts = CutsOf(solve, electrode, volume),
+                    Holes = (electrode["subtract"] as JsonArray)?.Count ?? 0,
                     Volts = volts,
                     Supplies = supplies,
                     Parts = parts,
@@ -996,7 +1004,7 @@ public static partial class ElectrodeCommand
 
         public void Remove(Target target)
         {
-            var orphans = new Queue<string>(Parameters.Select(p => p.Key).Where(k => Refers(target.Electrode, k)));
+            var own = Parameters.Select(p => p.Key).Where(k => Refers(target.Electrode, k)).ToList();
             var electrodes = (target.Solve["electrodes"] as JsonArray)!;
 
             // An unnamed electrode is called after its place in the list, so those after this one would
@@ -1013,6 +1021,13 @@ public static partial class ElectrodeCommand
 
             electrodes.Remove(target.Electrode);
             _changed.Add($"{target.Name} removed");
+            Sweep(own);
+        }
+
+        // Takes out the settings that something taken out used and nothing else does.
+        private void Sweep(IEnumerable<string> used)
+        {
+            var orphans = new Queue<string>(used);
 
             while (orphans.TryDequeue(out var setting))
             {
@@ -1097,7 +1112,7 @@ public static partial class ElectrodeCommand
             }
 
             // The first is known of any model, and the second only of one that validates.
-            if (_emptied || (action == "resize" && errors.Count == 0 && parts.Count > 0 && Hollow(after.Model!, target.Element, target.Name, repeated)))
+            if (_emptied || (action is "resize" or "cut" && errors.Count == 0 && parts.Count > 0 && Hollow(after.Model!, target.Element, target.Name, repeated)))
             {
                 refused = true;
                 errors =
@@ -1107,7 +1122,7 @@ public static partial class ElectrodeCommand
                         Code = ErrorCodes.ValueOutOfBounds,
                         Path = $"/fields/{target.Element}",
                         Constraint = $"nothing would be left of '{target.Name}'",
-                        Suggestion = "remove it if it is not wanted",
+                        Suggestion = action == "cut" ? "make the hole smaller than the electrode" : "remove it if it is not wanted",
                     },
                 ];
             }

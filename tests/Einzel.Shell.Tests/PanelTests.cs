@@ -117,6 +117,27 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    /// <summary>What half of the figures carry or fewer, or one alone, stays with them.</summary>
+    [Fact]
+    public void WhatFewerCarryIsNotSaidOfMost()
+    {
+        IReadOnlyList<(string, IReadOnlyList<string>)> Of(params string[] says) =>
+            [.. says.Select((s, i) => ($"figure {i}", (IReadOnlyList<string>)s.Select(c => c.ToString()).ToList()))];
+
+        Assert.Equal(
+            [new("Of all the figures below but figure 3, figure 4", "a"), new OfMostFigures("Of all the figures below", "c")],
+            OfMostFigures.Among(Of("abc", "abc", "ac", "c", "c"), null));
+        Assert.Empty(OfMostFigures.Among(Of("a", "a", "b", "b"), null));
+        Assert.Empty(OfMostFigures.Among(Of("a"), null));
+        string Beside(params string[] said) => FigureRow.Beside(said, ["a"]);
+
+        Assert.Equal(string.Empty, Beside());
+        Assert.Equal("It is so. It is thus.", Beside("It is so.", "It is thus."));
+        Assert.Equal("It is thus. And as said above.", Beside("It is thus.", "a"));
+        Assert.Equal("As said above.", Beside("a"));
+        Assert.Equal("Of all the figures of heavy", Assert.Single(OfMostFigures.Among(Of("a", "a"), "heavy")).Of);
+    }
+
     /// <summary>With several kinds of ion, what is said once is said of one kind's figures and names it.</summary>
     [Fact]
     public async Task WhatQualifiesMostFiguresOfOneIonNamesIt()

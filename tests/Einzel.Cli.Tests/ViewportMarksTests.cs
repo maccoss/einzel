@@ -371,6 +371,21 @@ public sealed class ViewportMarksTests : IDisposable
             Assert.Equal(Math.Sign(degrees) * Math.Sin(got * Math.PI / 180.0), step.Facing[1], 6);
         }
 
+        // About y as well, seen from above, where the way it had has a part along the second of the two axes that turn.
+        matrix = Matrix(scene, "top");
+        handle = ViewportMarks.TurnHandle(scene, source, null, matrix, Wide, High)!;
+        (x, y) = Pixel(matrix, source.PointMm[0], source.PointMm[1], source.PointMm[2]);
+        arm = handle.XPx - x;
+
+        foreach (var degrees in new[] { 30.0, -50.0 })
+        {
+            var (across, down) = (arm * Math.Cos(degrees * Math.PI / 180.0), arm * Math.Sin(degrees * Math.PI / 180.0));
+            var step = ViewportMarks.Turn(scene, source, matrix, Wide, High, across - arm, down)!;
+
+            Assert.Equal(('y', Math.Abs(degrees)), (step.Axis, Math.Round(step.Mm, 6)));
+            Assert.Equal([Math.Cos(degrees * Math.PI / 180.0), 0.0, Math.Sin(degrees * Math.PI / 180.0)], step.Facing!.Select(d => d + 0.0), (a, b) => Math.Abs(a - b) < 1e-6);
+        }
+
         // End on, a pixel would be many degrees.
         Assert.Null(ViewportMarks.TurnHandle(scene, source, null, Matrix(scene, "front"), Wide, High));
     }

@@ -22,6 +22,9 @@ public static partial class Program
         + "                            for a ring: --at-mm x --size-mm x --inner-mm <r> --outer-mm <r>\n"
         + "       einzel electrode add <model.json> --shape mesh --file <part.stl|part.step> --volts <v> [--name <name>]\n"
         + "                            [--file-unit mm|cm|m|um|in] [--at-mm x,y,z] [--copy]\n"
+        + "       einzel electrode cut <model.json> --name <name> --radius-mm <r> | --size-mm <a>,<b>\n"
+        + "                            [--through x|y|z] [--at-mm x,y,z]\n"
+        + "       einzel electrode fill <model.json> --name <name> [--hole <n>]\n"
         + "       einzel electrode rename <model.json> --name <name> --as <name>\n"
         + "       einzel electrode remove <model.json> --name <name>\n"
         + "each but list also takes [--element <n>] [--dry-run], and all take [--json]\n";
@@ -44,6 +47,10 @@ public static partial class Program
                 return ElectrodeCopy(options);
             case "add":
                 return ElectrodeAdd(options);
+            case "cut":
+                return ElectrodeCut(options);
+            case "fill":
+                return ElectrodeFill(options);
             case "rename":
                 return ElectrodeRename(options);
             case "remove":
@@ -84,7 +91,7 @@ public static partial class Program
 
             var turns = e.Turns.Length == 0 ? string.Empty : $"  turns about {string.Join(", ", e.Turns.AsEnumerable())}";
 
-            Console.Out.WriteLine($"  {e.Name + copies,-28} {e.Shape,-11} element {e.Element}  {place}{holds}  {moves}{faces}{turns}");
+            Console.Out.WriteLine($"  {e.Name + copies,-28} {e.Shape,-11} element {e.Element}  {place}{holds}  {moves}{faces}{turns}{(e.Holes == 0 ? string.Empty : e.Holes == 1 ? "  1 hole" : $"  {e.Holes} holes")}");
         }
 
         if (outcome.Electrodes.Count == 0)
@@ -139,6 +146,21 @@ public static partial class Program
 
         return Finish(options, ElectrodeCommand.Turn(model, name, about!, degrees!.Value, element));
     }
+
+    private static int ElectrodeCut(CommandLine options) =>
+        Named(options, "cut", out var model, out var name, out var element)
+        && TryNumberFlag(options, "radius-mm", "a length in millimeters", out var radius)
+        && TryPlaceFlag(options, "size-mm", out var size)
+        && TryPlaceFlag(options, "at-mm", out var at)
+        && TryChoiceFlag(options, "through", ["x", "y", "z"], out var through)
+            ? Finish(options, ElectrodeCommand.Cut(model, name, new NewHole { RadiusMm = radius, SizeMm = size, Through = through, AtMm = at }, element))
+            : (int)ExitCode.ValidationFailure;
+
+    private static int ElectrodeFill(CommandLine options) =>
+        Named(options, "fill", out var model, out var name, out var element)
+        && TryWholeFlag(options, "hole", 0, 1, int.MaxValue, out var hole, "a hole's number,")
+            ? Finish(options, ElectrodeCommand.Fill(model, name, hole == 0 ? null : hole, element))
+            : (int)ExitCode.ValidationFailure;
 
     private static int ElectrodeSet(CommandLine options)
     {

@@ -27,6 +27,72 @@ public sealed class ElectrodeEditorTests : IDisposable
     private static ElectrodeHolding Clicked(string name) => new(name, 0, false, []);
 
     /// <summary>
+    /// A hole is offered where the ions meet the electrode, the thin way through it; one is cut and filled in from the card, and the
+    /// lines that did it do it again.
+    /// </summary>
+    [Fact]
+    public void AHoleIsCutAndFilledFromTheCard()
+    {
+        var path = Path.Combine(_root, "plate.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+        var before = File.ReadAllText(path);
+
+        editor.Select(Clicked("plate"));
+        Assert.Equal(["through x", "through y", "through z"], editor.HoleWays);
+        Assert.Equal(1, editor.HoleWay);
+        Assert.Empty(editor.Holes);
+
+        // 30 by 4 by 18 mm about (50, 11, 0).
+        Assert.Equal([("radius", "Radius, mm", "4.5"), ("at0", "Middle x, mm", "50"), ("at2", "Middle z, mm", "0")],
+            editor.HoleForm(0, 1).Select(f => (f.Key, f.Label, f.Value)));
+        Assert.Equal([("Size y, mm", "2"), ("Size z, mm", "9"), ("Middle y, mm", "11"), ("Middle z, mm", "0")],
+            editor.HoleForm(1, 0).Select(f => (f.Label, f.Value)));
+
+        var round = editor.HoleForm(0, 1);
+        round[1].Value = "wide";
+        Assert.False(editor.Cut(1, round));
+        Assert.Equal("Middle x is a number, and 'wide' is not one.", editor.Status);
+        round[1].Value = "45";
+        Assert.True(editor.Cut(1, round), editor.Status);
+
+        var slot = editor.HoleForm(1, 1);
+        slot.Single(f => f.Key == "at0").Value = "58";
+        slot.Single(f => f.Key == "size0").Value = "3";
+        editor.Select(Clicked("plate"));
+        Assert.Equal(["the hole"], editor.Holes);
+        Assert.True(editor.Cut(1, slot), editor.Status);
+        editor.Select(Clicked("plate"));
+        Assert.Equal(["hole 1", "hole 2"], editor.Holes);
+        Assert.True(editor.Fill(0), editor.Status);
+        editor.Select(Clicked("plate"));
+        Assert.Equal(["the hole"], editor.Holes);
+        Assert.False(editor.Fill(1));
+
+        var made = File.ReadAllText(path);
+        var commands = session.Actions.Select(a => a.Command).Where(c => c.StartsWith("einzel electrode", StringComparison.Ordinal)).ToList();
+        Assert.Equal(3, commands.Count);
+        File.WriteAllText(path, before);
+
+        foreach (var command in commands)
+        {
+            Assert.Equal(0, Einzel.Cli.Program.Main(command.Split(' ')[1..].Select(w => w.Trim('"')).ToArray()));
+        }
+
+        Assert.Equal(made, File.ReadAllText(path));
+
+        // A ring has a bore, and nowhere to cut.
+        ProjectCommands.New(Path.Combine(_root, "round.json"), "template", "empty-round-box");
+        var rings = new ElectrodeEditor(new ShellSession(Path.Combine(_root, "round.json"), new JournalAuthor("tester", AuthorKind.Human)));
+        rings.Select(Clicked(ElectrodeCommand.List(Path.Combine(_root, "round.json")).Electrodes[0].Name));
+        Assert.Empty(rings.HoleWays);
+        Assert.Equal(-1, rings.HoleWay);
+        Assert.Empty(rings.HoleForm(0, 0));
+    }
+
+    /// <summary>
     /// Every change made here is journaled as a command line, and those lines run on the model as it
     /// was opened make the model as it is.
     /// </summary>

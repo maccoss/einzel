@@ -183,6 +183,12 @@ public sealed class ElectrodeTurnTests : IDisposable
         Assert.Equal(27.0 / 180.0, Metal(path).TiltHalfTurns, 12);
         Assert.Contains("(0.05 + 0.05) + blockTurnedAboutY", (string?)JsonNode.Parse(File.ReadAllText(path))!["fields"]![0]!["solve3d"]!["electrodes"]![0]!["tiltHalfTurns"]!["expression"], StringComparison.Ordinal);
 
+        // A part has no such likeness to itself: two thirds of the way round is a third the other way, and not a sixth.
+        path = With(part: true);
+        Turn(path, "x", 120.0);
+        Turn(path, "x", 120.0);
+        Assert.Equal(-120.0, ModelJson.Parse(File.ReadAllText(path)).Parameters!["blockTurnedAboutX"].Value!.Value, 9);
+
         // A box half way round is the box it was, and the format takes no more than a quarter turn either way.
         path = With(part: false);
         Turn(path, "z", 80.0);

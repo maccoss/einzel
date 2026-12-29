@@ -266,6 +266,9 @@ public sealed class PlaceCommandTests(ITestOutputHelper output) : IDisposable
         Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
         Assert.True((Compiled(text).SourcePosition - before - new Vec3(5e-4, 0, 0)).Length < 1e-12);
 
+        // They have the headings they were recorded with, and no one way to be pointed.
+        Assert.Contains("recorded", Assert.Throws<EinzelException>(() => PlaceCommand.Turn(path, PlaceKind.Source, null, [0, 1, 0])).Error.Constraint, StringComparison.Ordinal);
+
         // With no place given they are where they were recorded.
         var root = JsonNode.Parse(File.ReadAllText(path))!;
         root["source"]!["recorded"]!.AsObject().Remove("position");

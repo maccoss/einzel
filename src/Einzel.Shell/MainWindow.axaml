@@ -865,6 +865,8 @@
                 -->
                 <StackPanel x:Name="ElectrodeMoving" Spacing="5" IsVisible="False" Margin="0,3,0,0">
                   <TextBlock x:Name="MoveAbout" FontSize="12" Foreground="#6B4E00" TextWrapping="Wrap" />
+                  <!-- Out of the way while a hole is being cut, whose boxes need the room. -->
+                  <StackPanel x:Name="ElectrodeShaping" Spacing="5">
                   <TextBlock x:Name="MoveHint" FontSize="12" Foreground="#505860" TextWrapping="Wrap" />
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <StackPanel x:Name="GoX" Orientation="Horizontal" Spacing="4">
@@ -912,6 +914,27 @@
                              AutomationProperties.Name="How far to turn it, in degrees" />
                     <Button x:Name="TurnBy" Content="Turn, degrees"
                             ToolTip.Tip="Turn the electrode about its own middle by the degrees typed: counterclockwise with that axis pointing at you, less than zero for clockwise. The angle is a setting from then on." />
+                  </StackPanel>
+                  <!-- `einzel electrode fill`, and `cut` below. -->
+                  <StackPanel x:Name="ElectrodeFilling" Orientation="Horizontal" Spacing="6">
+                    <ComboBox x:Name="FillWhich" MinHeight="26" Padding="6,2" FontSize="12"
+                              AutomationProperties.Name="Which hole to fill" />
+                    <Button x:Name="FillHole" Content="Fill"
+                            ToolTip.Tip="Fill that hole with metal, as though it had never been cut" />
+                  </StackPanel>
+                  </StackPanel>
+                  <ToggleButton x:Name="CutHole" Content="Cut a hole..."
+                                ToolTip.Tip="Cut a round or rectangular hole right through the electrode. It goes with the electrode when that is moved, and its place and size are settings." />
+                  <StackPanel x:Name="HoleCard" Spacing="6" IsVisible="False" Margin="8,0,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <ComboBox x:Name="HoleKind" MinHeight="26" Padding="6,2" FontSize="12" AutomationProperties.Name="Round or rectangular" />
+                      <ComboBox x:Name="HoleThrough" MinHeight="26" Padding="6,2" FontSize="12" AutomationProperties.Name="Which way it goes through" />
+                    </StackPanel>
+                    <ItemsControl x:Name="HoleFields" Width="230" HorizontalAlignment="Left" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Button x:Name="CutNow" Content="Cut" MinWidth="56" />
+                      <Button x:Name="CutCancel" Content="Cancel" MinWidth="56" />
+                    </StackPanel>
                   </StackPanel>
                 </StackPanel>
                 <TextBlock x:Name="MoveStatus" FontSize="12" Foreground="#8A2A2A" TextWrapping="Wrap" IsVisible="False" />

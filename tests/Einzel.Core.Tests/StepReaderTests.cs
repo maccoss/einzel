@@ -490,6 +490,17 @@ public sealed class StepReaderTests(ITestOutputHelper output)
         Assert.Contains("0.0254 m", clash.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>A part's file of either kind is read in the unit given where it says none, and is not guessed at where neither does.</summary>
+    [Fact]
+    public void APartsFileThatSaysNoUnitIsReadInTheOneGiven()
+    {
+        var silent = StepSolids.Box(new Vec3(0, 0, 0), new Vec3(1, 2, 3), "none");
+
+        Assert.Null(PartFile.Read(silent, null));
+        Assert.Equal(0.03, PartFile.Read(silent, 0.01)!.MaxZ, 12);
+        Assert.Equal(0.003, PartFile.Read(StepSolids.Box(new Vec3(0, 0, 0), new Vec3(1, 2, 3), "mm"), null)!.MaxZ, 12);
+    }
+
     [Fact]
     public void ATightToleranceIsInTheModelsUnitsNotTheFiles()
     {

@@ -112,6 +112,29 @@ public sealed class PartPickerTests : IDisposable
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(_path)!, "*.stl"));
     }
 
+    /// <summary>Where the model cannot be written the copy of the part made beside it is taken away again.</summary>
+    [Fact]
+    public async Task WhereTheModelIsNotWrittenNorIsThePart()
+    {
+        // Only Windows keeps a file from being replaced while another program has it open.
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        await _picker.OfferAsync(_part);
+        await _picker.InAsync(0);
+
+        using (new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.False(_editor.Add(0, _picker.Look!, _picker.Unit, ElectrodeEditor.Form(_picker.Look)));
+        }
+
+        Assert.StartsWith("Not done", _editor.Status, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(_path)!, "*.stl"));
+        Assert.True(File.Exists(_part));
+    }
+
     /// <summary>What is no part says so, and a file chosen after it is asked about afresh.</summary>
     [Fact]
     public async Task WhatIsNoPartSaysSo()

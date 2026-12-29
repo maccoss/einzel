@@ -390,6 +390,11 @@ public sealed class ViewportTests(ITestOutputHelper output) : IDisposable
         var ejected = Drawn("linear-ion-trap-ejected", out var trap);
         var height = trap.Conductors.Max(c => Axis(c, 1).Max) - trap.Conductors.Min(c => Axis(c, 1).Min);
         Assert.True(ejected.Max - ejected.Min >= 0.25 * height, $"drawn {ejected.Max - ejected.Min} mm deep and {height} high");
+
+        // A detector that faces across has a place along it that says nothing of how long the metal is.
+        var moved = Path.Combine(_root, "moved.json");
+        File.WriteAllText(moved, PlaceCommand.Move(trap.ModelPath, PlaceKind.Detector, null, [0.0, 0.0, 300.0]).Text);
+        Assert.Equal(ejected, Axis(ViewportCommand.Execute(moved).Conductors[0], 2));
         Assert.Contains("a quarter of the height", Assert.Single(trap.Warnings, w => w.Code == "render.extruded-depth").Message, StringComparison.Ordinal);
     }
 

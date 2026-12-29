@@ -44,6 +44,8 @@ public sealed partial class MainWindow
         this.FindControl<Button>("RenameElectrode")!.Click += (_, _) => Edited(_editor?.Rename(this.FindControl<TextBox>("ElectrodeCalled")!.Text));
         this.FindControl<Button>("RemoveElectrode")!.Click += (_, _) => Edited(_editor?.Remove());
 
+        WireHoles();
+
         var adding = this.FindControl<ToggleButton>("AddElectrode")!;
         var where = this.FindControl<ComboBox>("AddTo")!;
         var shape = this.FindControl<ComboBox>("AddShape")!;
@@ -186,6 +188,76 @@ public sealed partial class MainWindow
     {
         List("ElectrodeResizing", "ResizeFace", [.. (_editor?.Target?.Faces ?? []).Select(f => _editor!.FaceName(f))]);
         List("ElectrodeTurning", "TurnAbout", _editor?.TurnWays ?? []);
+        List("ElectrodeFilling", "FillWhich", _editor?.Holes ?? []);
+        ShowHoleForm();
+    }
+
+    // The electrode the boxes for a hole were made for.
+    private (string Name, int Element)? _holed;
+
+    private void WireHoles()
+    {
+        var cutting = this.FindControl<ToggleButton>("CutHole")!;
+        var kind = this.FindControl<ComboBox>("HoleKind")!;
+        var way = this.FindControl<ComboBox>("HoleThrough")!;
+
+        kind.ItemsSource = ElectrodeEditor.HoleKinds;
+        kind.SelectedIndex = 0;
+        this.FindControl<ItemsControl>("HoleFields")!.ItemTemplate = this.FindControl<ItemsControl>("AddFields")!.ItemTemplate;
+
+        cutting.IsCheckedChanged += (_, _) => ShowHoleForm();
+        kind.SelectionChanged += (_, _) => FillHoleForm();
+        way.SelectionChanged += (_, _) => FillHoleForm();
+        this.FindControl<Button>("CutCancel")!.Click += (_, _) => cutting.IsChecked = false;
+        this.FindControl<Button>("FillHole")!.Click += (_, _) => Edited(_editor?.Fill(this.FindControl<ComboBox>("FillWhich")!.SelectedIndex));
+        this.FindControl<Button>("CutNow")!.Click += (_, _) =>
+        {
+            var cut = _editor?.Cut(way.SelectedIndex, this.FindControl<ItemsControl>("HoleFields")!.ItemsSource as IReadOnlyList<ElectrodeField> ?? []);
+
+            if (cut == true)
+            {
+                cutting.IsChecked = false;
+            }
+
+            Edited(cut);
+        };
+    }
+
+    /// <summary>Shows the boxes for a hole while one is being cut, made afresh for another electrode and kept for the same one.</summary>
+    private void ShowHoleForm()
+    {
+        var cutting = this.FindControl<ToggleButton>("CutHole")!;
+        var ways = _editor?.HoleWays ?? [];
+        var target = _editor?.Target is { } t && ways.Count > 0 ? (t.Name, t.Element) : ((string, int)?)null;
+        var show = cutting.IsChecked == true && target is not null;
+
+        cutting.IsVisible = target is not null;
+        this.FindControl<StackPanel>("HoleCard")!.IsVisible = show;
+        this.FindControl<StackPanel>("ElectrodeShaping")!.IsVisible = !show;
+
+        if (!show)
+        {
+            _holed = null;
+        }
+        else if (_holed != target)
+        {
+            _holed = target;
+
+            var way = this.FindControl<ComboBox>("HoleThrough")!;
+
+            way.ItemsSource = ways;
+            way.IsVisible = ways.Count > 1;
+            way.SelectedIndex = _editor!.HoleWay;
+            FillHoleForm();
+        }
+    }
+
+    private void FillHoleForm()
+    {
+        if (_holed is not null && _editor is { } editor)
+        {
+            Items("HoleFields", editor.HoleForm(this.FindControl<ComboBox>("HoleKind")!.SelectedIndex, this.FindControl<ComboBox>("HoleThrough")!.SelectedIndex));
+        }
     }
 
     private void List(string row, string list, IReadOnlyList<string> names)
