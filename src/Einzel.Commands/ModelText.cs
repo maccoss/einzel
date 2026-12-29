@@ -219,6 +219,11 @@ public static partial class ModelText
             };
         }
 
+        if (schema["anyOf"] is not null)
+        {
+            return "a number or a formula";
+        }
+
         return (string?)schema["type"] switch
         {
             "string" => "text",

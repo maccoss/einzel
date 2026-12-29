@@ -110,6 +110,9 @@ public static partial class ModelSettings
         Number,
         Whole,
 
+        // A bare number, or a formula.
+        Ratio,
+
         // One of a few words.
         Word,
 
@@ -256,6 +259,7 @@ public static partial class ModelSettings
                 break;
 
             case Kind.Number:
+            case Kind.Ratio:
                 Put(root, path, number);
                 break;
 
@@ -592,10 +596,10 @@ public static partial class ModelSettings
                 "How widely the starting places are scattered along the beam (one standard deviation).") { Minimum = 0 };
             yield return new("/source/cloud/divergence", Ions, "beam angle", Kind.Quantity, "deg", 0,
                 "The half-angle of the cone the ions' directions fill.") { Minimum = 0 };
-            yield return new("/source/cloud/energyFractionSpread", Ions, "energy spread", Kind.Number, "1", 0,
+            yield return new("/source/cloud/energyFractionSpread", Ions, "energy spread", Kind.Ratio, "1", 0,
                 "How widely the ions' energies are scattered, as a fraction of the energy: 0.01 is one percent (one standard deviation).")
                 { Minimum = 0, Optional = false, Reads = "part of the energy: 0.01 is 1 %" };
-            yield return new("/source/energyFraction", Ions, "energy offset", Kind.Number, "1", 0,
+            yield return new("/source/energyFraction", Ions, "energy offset", Kind.Ratio, "1", 0,
                 "How far the ions' energy is from what the accelerating voltage gives, as a fraction of it: 0.03 is three percent more, and -0.03 three "
                 + "percent less.") { Optional = false, Reads = "part of the energy: 0.03 is 3 % more" };
 
@@ -907,7 +911,7 @@ public static partial class ModelSettings
         {
             // One left out can be varied from what a run takes for it, where the block it belongs in is there. A block
             // made to hold it would change the model: a cloud, where there was one ion.
-            Variable = d.Kind is Kind.Quantity or Kind.Component && formula is null && (value ?? d.Default) is not null
+            Variable = d.Kind is Kind.Quantity or Kind.Ratio or Kind.Component && formula is null && (value ?? d.Default) is not null
                 && (node is not null || Find(root, Block(d)) is not null),
             Reads = d.Reads,
         };

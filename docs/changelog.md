@@ -532,3 +532,10 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   `einzel run` gives on each mesh, to the bit. In a gas the collisions fall otherwise as soon as the paths differ, and it says so. A density is refused, having a grid of its own beside the field's.
 
   A move under a part in 10^9 is not called one: a quadrupole's flight time had moved by 7 parts in 10^15 and been reported as beyond its uncertainty.
+
+- **The spread of the energies can be scanned**, and the offset, and either can be a formula: schema 0.37. What a reflectron is judged by is what its resolving power does as the energies spread, and the list of what a study can vary had neither. Every other magnitude has a
+  unit and so is a block that can hold a formula; these two have none and were bare numbers. A number still reads and is written as one.
+
+  On the reflectron built in the window: 6,712 at a spread of 0.2 %, 5,499 at 1.3 %, 3,369 at 3 %. The check of it is a free flight, which takes one over the root of the energy, to 1e-9.
+
+  The test that varying a setting is editing it compared a model's settings and left the energy offset out of what it compared, so it could not have seen this one do nothing.

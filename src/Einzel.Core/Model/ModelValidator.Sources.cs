@@ -565,14 +565,19 @@ public static partial class ModelValidator
         var potential = TryQuantity(
             source.AccelerationPotential, "/source/accelerationPotential", Dimension.ElectricPotential, p, errors);
 
-        if (source.EnergyFraction <= -1.0 || !double.IsFinite(source.EnergyFraction))
+        if (TryRatio(source.EnergyFraction, "/source/energyFraction", p, errors) is not { } offset)
+        {
+            return null;
+        }
+
+        if (offset <= -1.0 || !double.IsFinite(offset))
         {
             errors.Add(new EinzelError
             {
                 Code = ErrorCodes.ValueOutOfBounds,
                 Path = "/source/energyFraction",
                 Constraint = "the energy offset must be finite and greater than -1, so the ion has positive energy",
-                Observed = new ObservedValue(source.EnergyFraction, "1"),
+                Observed = new ObservedValue(offset, "1"),
                 Suggestion = "use 0 for nominal energy, or 0.05 for 5 percent high",
             });
             return null;
@@ -610,7 +615,7 @@ public static partial class ModelValidator
         return cloud is null
             ? null
             : new SourceValues(
-                position.Value, direction.Value, potential.Value.SiValue, source.EnergyFraction, cloud);
+                position.Value, direction.Value, potential.Value.SiValue, offset, cloud);
     }
 
     /// <summary>Reads the ions a source starts from out of the recording it names.</summary>
@@ -930,14 +935,19 @@ public static partial class ModelValidator
 
         // One of the whole energy or more has one ion in six drawn with less than none, and launched at rest. It is a percentage or a number
         // of electronvolts that was meant.
-        if (cloud.EnergyFractionSpread < 0.0 || cloud.EnergyFractionSpread >= 1.0 || !double.IsFinite(cloud.EnergyFractionSpread))
+        if (TryRatio(cloud.EnergyFractionSpread, "/source/cloud/energyFractionSpread", p, errors) is not { } spread)
+        {
+            return null;
+        }
+
+        if (spread < 0.0 || spread >= 1.0 || !double.IsFinite(spread))
         {
             errors.Add(new EinzelError
             {
                 Code = ErrorCodes.ValueOutOfBounds,
                 Path = "/source/cloud/energyFractionSpread",
                 Constraint = "an energy spread is a fraction of the nominal energy, from 0 and less than 1",
-                Observed = new ObservedValue(cloud.EnergyFractionSpread, "1"),
+                Observed = new ObservedValue(spread, "1"),
                 Suggestion = "use 0.01 for one percent, or omit it for a monoenergetic cloud; for a spread in eV, divide it by the energy in eV",
             });
 
@@ -1043,7 +1053,7 @@ public static partial class ModelValidator
             LongitudinalSpreadM = longitudinal.Value,
             RateIonsPerSecond = rate.Value,
             BirthWindowSeconds = birth.Value,
-            EnergyFractionSpread = cloud.EnergyFractionSpread,
+            EnergyFractionSpread = spread,
             DivergenceRadians = divergence.Value,
         };
     }

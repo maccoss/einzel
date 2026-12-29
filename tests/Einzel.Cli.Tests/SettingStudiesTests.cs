@@ -91,7 +91,7 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
         // A model the edit makes impossible is refused both ways, in the same words.
         return read.Model is not { } m
             ? string.Join("; ", read.Errors.Select(e => e.Path + " " + e.Constraint))
-            : string.Create(CultureInfo.InvariantCulture, $"{m.MassSi:R} {m.ChargeSi:R} {m.SourcePosition} {m.SourceDirection} {m.AccelerationPotentialSi:R} {m.DetectorPoint} {m.DetectorNormal} {m.DetectorRadiusSi:R} {m.MaximumFlightTimeSi:R} {m.Gas} {m.Mobility} {m.DensityGrid} {m.Cloud} {string.Join(", ", m.Species)} {string.Join(", ", m.Fields.Select(f => JsonSerializer.Serialize<object>(f, Whole)))}");
+            : string.Create(CultureInfo.InvariantCulture, $"{m.MassSi:R} {m.ChargeSi:R} {m.SourcePosition} {m.SourceDirection} {m.AccelerationPotentialSi:R} {m.EnergyFraction:R} {m.DetectorPoint} {m.DetectorNormal} {m.DetectorRadiusSi:R} {m.MaximumFlightTimeSi:R} {m.Gas} {m.Mobility} {m.DensityGrid} {m.Cloud} {string.Join(", ", m.Species)} {string.Join(", ", m.Fields.Select(f => JsonSerializer.Serialize<object>(f, Whole)))}");
     }
 
     /// <summary>
@@ -269,6 +269,57 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
             || said.Constraint.Contains("has no setting of this name", StringComparison.Ordinal)
             || !setting.Contains('/', StringComparison.Ordinal),
             said.Constraint);
+    }
+
+    /// <summary>An energy offset is varied too, and a free flight takes one over the root of the energy, which is arithmetic.</summary>
+    [Fact]
+    public void AScanOverTheEnergyGoesAsOneOverItsRoot()
+    {
+        var path = Path.Combine(_root, "models", "free.json");
+        ProjectCommands.New(path, "example", "free-flight", dryRun: false);
+
+        var scan = StudyCommand.Scan(path, new ScanRequest("source/energyFraction", -0.19, 0.44, "flightTime", 4), new ProjectLayout(_root)).Points;
+
+        Assert.All(scan, p => Assert.Equal(scan[0].FigureOfMerit!.Value * Math.Sqrt(0.81 / (1.0 + p.Value)), p.FigureOfMerit!.Value, scan[0].FigureOfMerit!.Value * 1e-9));
+    }
+
+    /// <summary>A share is a number or a formula, reads back as it was written, and anything else is refused with what it may be.</summary>
+    [Fact]
+    public void AShareIsANumberOrAFormula()
+    {
+        var text = ExampleModels.Read("free-flight");
+        CompiledModel? With(string written, out IReadOnlyList<Core.Errors.EinzelError> errors)
+        {
+            var root = System.Text.Json.Nodes.JsonNode.Parse(text)!.AsObject();
+            root["parameters"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "off": { "value": 0.02, "unit": "1" }, "long": { "value": 2, "unit": "mm" }, "none": { "value": 0, "unit": "1" } }""");
+            root["source"]!["energyFraction"] = System.Text.Json.Nodes.JsonNode.Parse(written);
+
+            var document = ModelJson.Parse(root.ToJsonString());
+            Assert.Equal(document.Source!.EnergyFraction, ModelJson.Parse(ModelJson.Write(document)).Source!.EnergyFraction);
+
+            var read = ModelValidator.Validate(document);
+            errors = read.Errors;
+
+            return read.Model;
+        }
+
+        Assert.Equal(0.03, With("0.03", out _)!.EnergyFraction);
+        Assert.Equal(0.05, With("""{ "expression": "off * 2 + 0.01" }""", out _)!.EnergyFraction, 1e-15);
+
+        foreach (var wrong in new[] { "long", "nothing", "off / none", "-1 - off" })
+        {
+            Assert.Null(With($$"""{ "expression": "{{wrong}}" }""", out var errors));
+            Assert.Equal("/source/energyFraction", Assert.Single(errors).Path);
+        }
+
+        foreach (var wrong in new[] { "\"3 %\"", "{}", """{ "value": 0.03, "unit": "1" }""", """{ "expression": 3 }""" })
+        {
+            var refused = Assert.Throws<EinzelException>(() => With(wrong, out _)).Error;
+
+            Assert.Equal("/source/energyFraction", refused.Path);
+            Assert.Contains(RatioValueConverter.Forms, refused.Constraint, StringComparison.Ordinal);
+            Assert.Contains("0.01", refused.Suggestion, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>A setting has the least value the window's own box holds it to, so a scan past it is warned of before it is run.</summary>
