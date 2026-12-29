@@ -103,9 +103,14 @@ public sealed class LeftTheInstrumentTests : IDisposable
     [Fact]
     public void AFurtherPlaneIsOnTheWayToo()
     {
-        // Out to the left, where the second detector is a meter off.
-        var path = Box(-1.0, 0.0, m => m["detector"]!["planes"] = JsonNode.Parse(
-            """[{ "name": "far", "planePoint": { "value": [-1000, 0, 0], "unit": "mm" }, "normal": { "value": [1, 0, 0] } }]"""));
+        // Nearly straight up and a little to the left, where the second detector's plane is: over the box, and away from the first.
+        var path = Box(-0.02, 1.0, m =>
+        {
+            m["transport"]!["maximumFlightTime"] = JsonNode.Parse("""{ "value": 20, "unit": "us" }""");
+            m["source"]!["cloud"]!["temperature"] = JsonNode.Parse("""{ "value": 0, "unit": "K" }""");
+            m["detector"]!["planes"] = JsonNode.Parse(
+                """[{ "name": "far", "planePoint": { "value": [-1000, 0, 0], "unit": "mm" }, "normal": { "value": [1, 0, 0] } }]""");
+        });
 
         Assert.Equal([new LossChannel("still in flight at the time limit", 12)], Run(path).Ensemble!.Losses);
     }
