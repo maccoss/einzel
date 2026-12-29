@@ -414,6 +414,11 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   **The pages said an ion was followed while an electrode was dragged, and it could not be.** Its review tried it: an electrode has to be selected to be dragged, and selecting one let the ion go. Trying a setting worked, which is what had been looked at.
   It also found that a trial in which the ion was lost sooner left the card at the wrong instant when it ended, that a click on a picture about to be replaced could stop the window, and that an ion caught by one of two dynodes only "reached the detector".
 
+- **A warning is written one way in `--json`, whichever verb gives it.** `run` wrote `"severity": "Qualified"` and `"suppressible": false`; `scan`, `sweep` and others wrote the engine's own record, which came out as `"severity": 1` and
+  `"isSuppressible": false`. A number says nothing to whoever reads it, and would have changed meaning if a severity were ever added above another. `project` had met this and been given a wire form of its own.
+
+  Every choice is written as its name now, an error's severity among them, and a number in an older result is still read. The page on warning codes had said it was so all along.
+
 - **An instrument was built from the empty boxes to a saved figure using only the window, and what forced a way out of it was built.** Each has a command, journaled when it is used.
 
   **A part from a CAD program.** The format has read STL and STEP since schema 0.22, and which file, in what unit and how far moved could be said only in the text. `einzel electrode add --shape mesh`. An STL file has no unit, so it is asked for
