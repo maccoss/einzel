@@ -745,7 +745,7 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
     [Theory]
     [InlineData("helium", 4.0026, 0.205)]
     [InlineData(" HE ", 4.0026, 0.205)]
-    [InlineData("Carbon Dioxide", 44.0095, 2.91)]
+    [InlineData("XENON", 131.293, 4.04)]
     public void AGasIsSetByItsName(string typed, double massDa, double polarizabilityA3)
     {
         var text = InGas("\"polarizability\": { \"value\": 1.74e-30, \"unit\": \"m^3\" }", "4.65174e-26, \"unit\": \"kg\"");

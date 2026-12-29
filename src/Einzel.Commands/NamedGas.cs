@@ -8,6 +8,11 @@ namespace Einzel.Commands;
 /// <remarks>
 /// A model has the molecule's mass, and a person has a bottle of helium. The window started every gas as
 /// nitrogen and showed 28.0134, which says so to somebody who knows it already.
+/// <para>
+/// The polarizabilities are within 4 percent of the experimental ones NIST lists (CCCBDB), and a Langevin rate goes as
+/// the square root. Carbon dioxide is not here: that list has 2.507 and 2.91 is in use too, and nothing settled which a
+/// slow ion sees.
+/// </para>
 /// </remarks>
 public sealed record NamedGas(string Name, string Formula, double MassDa, double PolarizabilityA3)
 {
@@ -21,7 +26,6 @@ public sealed record NamedGas(string Name, string Formula, double MassDa, double
         new("neon", "Ne", 20.1797, 0.396),
         new("krypton", "Kr", 83.798, 2.48),
         new("xenon", "Xe", 131.293, 4.04),
-        new("carbon dioxide", "CO2", 44.0095, 2.91),
     ];
 
     /// <summary>The gas of a name or a formula, or null for one not here.</summary>
