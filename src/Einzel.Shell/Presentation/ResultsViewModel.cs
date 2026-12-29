@@ -41,9 +41,12 @@ public sealed class FigureRow : INotifyPropertyChanged
         ExpectedValue = Number(measured.Value);
         ExpectedWithin = Usual;
 
-        Uncertainty = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{Number(measured.Lower)} to {Number(measured.Upper)}, at {measured.ConfidenceLevel:P0}");
+        // From a value to itself is no range, whether nothing was compared or there is nothing to be unsure of: the basis says which.
+        Uncertainty = measured.Lower.Equals(measured.Upper)
+            ? string.Empty
+            : string.Create(
+                CultureInfo.InvariantCulture,
+                $"{Number(measured.Lower)} to {Number(measured.Upper)}, at {measured.ConfidenceLevel:P0}");
 
         Evidence = measured.Basis;
         var notes = WarningNote.Of(measured.Warnings).ToList();
@@ -71,7 +74,7 @@ public sealed class FigureRow : INotifyPropertyChanged
     /// <summary>Its magnitude with its unit.</summary>
     public string Value { get; }
 
-    /// <summary>The interval.</summary>
+    /// <summary>The interval, or nothing where it goes from the value to itself.</summary>
     public string Uncertainty { get; }
 
     /// <summary>What stands behind the value.</summary>
@@ -469,11 +472,11 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         foreach (var ion in outcome.Ions)
         {
             Rows.Add(new IonHeader(ion.Name, "m/z " + ion.MassToChargeDa.ToString("0.####", CultureInfo.InvariantCulture)));
-            List(ion.Classes, ion.Name);
+            List(ion.Classes, ion.Name, outcome.Preview);
             Record(ion.Recorded);
         }
 
-        List(outcome.Classes, ofIon: null);
+        List(outcome.Classes, ofIon: null, outcome.Preview);
         Record(outcome.Recorded);
 
         Warnings.Clear();
@@ -535,7 +538,7 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
     }
 
     /// <summary>Lists one ion's figures: those with a number, by class, and then those without.</summary>
-    private void List(IReadOnlyList<FigureClass> classes, string? ofIon)
+    private void List(IReadOnlyList<FigureClass> classes, string? ofIon, bool preview)
     {
         foreach (var group in classes)
         {
@@ -546,7 +549,10 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
                 continue;
             }
 
-            Rows.Add(new FigureClassHeader("About " + group.What, "accuracy class " + group.Class));
+            Rows.Add(new FigureClassHeader(group.Class == "-" ? "Other figures" : "About " + group.What, string.Empty)
+            {
+                Tip = group.Class == "-" ? null : "Accuracy class " + group.Class,
+            });
 
             foreach (var figure in measured)
             {
@@ -560,7 +566,9 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
 
         if (absent.Count > 0)
         {
-            Rows.Add(new FigureClassHeader(ofIon is null ? "Not reported for this model" : "Not reported for this ion", "with the reason"));
+            Rows.Add(new FigureClassHeader(
+                preview ? "Not worked out by a quick look" : ofIon is null ? "Not reported for this model" : "Not reported for this ion",
+                preview ? string.Empty : "with the reason"));
 
             // One line a reason: most models have a dozen figures that are about another kind of
             // instrument, and a row for each buried the few that were measured.
@@ -630,5 +638,12 @@ public sealed record IonHeader(string Name, string What);
 
 /// <summary>A class heading in the results list.</summary>
 /// <param name="Heading">What the figures under it are about.</param>
-/// <param name="What">The accuracy class §12 puts them in, or why they are apart.</param>
-public sealed record FigureClassHeader(string Heading, string What);
+/// <param name="What">More about them, or nothing.</param>
+public sealed record FigureClassHeader(string Heading, string What)
+{
+    /// <summary>What follows the heading.</summary>
+    public string Beside => What.Length == 0 ? string.Empty : " - " + What;
+
+    /// <summary>The accuracy class §12 puts them in, or null.</summary>
+    public string? Tip { get; init; }
+}

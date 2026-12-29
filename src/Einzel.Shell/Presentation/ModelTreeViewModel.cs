@@ -174,7 +174,7 @@ public sealed class ParameterRow(ParameterOutline outline)
     /// aloud, so it is said as what it means.
     /// </para>
     /// </remarks>
-    public string Help => (Unit.Length > 0 && Unit != "1" ? "in " + Unit : "dimensionless")
+    public string Help => Name + ", " + (Unit.Length > 0 && Unit != "1" ? "in " + Unit : "dimensionless")
         + (Bounds.Length > 0 ? ", " + Bounds : string.Empty);
 
     /// <summary>The SI unit a declared unit reduces to, as a suffix.</summary>

@@ -210,7 +210,7 @@ public static class WarningWords
         ["spacecharge.grid-resolution"] = new("How the mesh for the packet's own charge compares with the distance between ions."),
         ["spacecharge.grid-thin"] = new("The packet is thinner than one cell of the mesh its own charge is worked out on, so its push is too weak.", "Use more nodes, or set \"ions push on each other\" to direct."),
         ["spacecharge.ignored"] = new(
-            "There are enough ions in this packet for their own charge to matter, and it is left out.",
+            "The ions' own charge could change when they arrive by more than a part in a million, and it is left out.",
             "Set \"ions push on each other\" to direct, or use fewer ions."),
         ["spacecharge.image-charges"] = new("The charge the packet draws onto the electrodes is included, and this is how large it was."),
         ["spacecharge.macroparticle-collisions"] = new("Each ion flown stands for many, and they all hit the gas together."),

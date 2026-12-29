@@ -346,8 +346,8 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
     {
         var (_, tree) = Open();
 
-        Assert.Equal("in mm, 5 to 200 mm", Row(tree, "turningDepth").Help);
-        Assert.Equal("in kV, 0.1 to 20 kV", Row(tree, "capPotential").Help);
+        Assert.Equal("turningDepth, in mm, 5 to 200 mm", Row(tree, "turningDepth").Help);
+        Assert.Equal("capPotential, in kV, 0.1 to 20 kV", Row(tree, "capPotential").Help);
     }
 
     /// <summary>A redraw is listed as a command without rebuilding the rows.</summary>

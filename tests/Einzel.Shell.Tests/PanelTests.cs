@@ -74,6 +74,25 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
             FiguresOfMerit.All.Select(f => Words.Of(f.Name)).Order(StringComparer.Ordinal),
             results.Rows.OfType<FigureRow>().Select(f => f.Label).Concat(absent.Which.Split(", ")).Order(StringComparer.Ordinal));
         Assert.Contains(session.Actions, a => a.Command == $"einzel run {session.Journal.ModelPath}");
+        Assert.Contains(" to ", flight.Uncertainty, StringComparison.Ordinal);
+        Assert.Contains(results.Rows, r => r is FigureClassHeader { Heading: "About one packet's arrival", Beside: "", Tip: "Accuracy class T" });
+    }
+
+    /// <summary>A quick look says that a run gives the rest, and gives no range where it compared nothing.</summary>
+    [Fact]
+    public async Task AQuickLookSaysWhatItLeftOut()
+    {
+        var results = new ResultsViewModel(Open("single-stage-reflectron"));
+
+        Assert.True(await results.RefreshAsync(preview: true), results.Status);
+
+        var flight = Assert.Single(results.Rows.OfType<FigureRow>());
+        Assert.Equal(("flightTime", string.Empty), (flight.Name, flight.Uncertainty));
+        Assert.Equal("nothing has been compared to find how far off it is", flight.Evidence);
+
+        var absent = Assert.Single(results.Rows.OfType<AbsentFigures>());
+        Assert.Equal("A quick look gives the flight time alone, and a run gives those of these that the model has", absent.Why);
+        Assert.Contains(results.Rows, r => r is FigureClassHeader { Heading: "Not worked out by a quick look", Beside: "" });
     }
 
     /// <summary>
@@ -106,7 +125,7 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(headings.Select(h => h.Name), flights.Select(f => f.OfIon));
         Assert.True(results.Rows.IndexOf(flights[0]) < results.Rows.IndexOf(headings[1]));
         Assert.All(flights, f => Assert.False(f.CanBeTested || f.HasTest || f.Misses));
-        Assert.Contains(results.Rows, r => r is FigureClassHeader { Heading: "Not reported for this ion" });
+        Assert.Contains(results.Rows, r => r is FigureClassHeader { Heading: var heading } && heading == (preview ? "Not worked out by a quick look" : "Not reported for this ion"));
     }
 
     /// <summary>A figure is made a test where it is read, changed there, and taken away there.</summary>

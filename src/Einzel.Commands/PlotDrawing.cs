@@ -1,5 +1,7 @@
 using System.Globalization;
 
+using Einzel.Core.Results;
+
 namespace Einzel.Commands;
 
 /// <summary>Which end of a label its anchor is.</summary>
@@ -104,11 +106,12 @@ public sealed class PlotDrawing
         // without the page it was on (GRD-2).
         Paragraph(string.Join("  -  ", plot.Notes), 0.88 * size, Soft);
 
-        var caveats = plot.Warnings.Where(w => w.Severity is not ("Provenance" or "Advisory")).Select(w => w.Code).Distinct().ToList();
+        var caveats = plot.Warnings.Where(w => w.Severity is not ("Provenance" or "Advisory"))
+            .Select(w => WarningWords.Of(w.Code, w.Severity == nameof(WarningSeverity.ValidityViolation))?.Says ?? w.Code).Distinct(StringComparer.Ordinal).ToList();
 
         if (caveats.Count > 0)
         {
-            Paragraph("read with: " + string.Join(", ", caveats), 0.88 * size, Caution);
+            Paragraph(string.Join(" ", caveats), 0.88 * size, Caution);
         }
 
         top = Legend(top, size) + (0.25 * size);

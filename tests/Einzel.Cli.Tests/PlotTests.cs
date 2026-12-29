@@ -311,10 +311,10 @@ public sealed class PlotTests(ITestOutputHelper output) : IDisposable
         File.WriteAllText(model, document.ToJsonString());
         Assert.True(Changed());
 
-        // And it is in sight on the drawing, with the run's own caveats.
-        Assert.Contains(
-            PlotDrawing.For(PlotCommand.Read(stored), 400, 250, 10).Labels,
-            l => l.Text.Contains(PlotCommand.ModelChangedCode, StringComparison.Ordinal));
+        // And it is in sight on the drawing, in words and not as a code, which nobody looking at a figure can read.
+        var said = string.Join(" ", PlotDrawing.For(PlotCommand.Read(stored), 400, 250, 10).Labels.Select(l => l.Text));
+        Assert.Contains(WarningWords.Of(PlotCommand.ModelChangedCode)!.Says, said, StringComparison.Ordinal);
+        Assert.DoesNotContain(PlotCommand.ModelChangedCode, said, StringComparison.Ordinal);
     }
 
     /// <summary>What a scan found, drawn where its values say, with a gap where it found nothing.</summary>

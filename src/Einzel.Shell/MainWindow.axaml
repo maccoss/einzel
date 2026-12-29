@@ -489,7 +489,7 @@
                     <TextBox Grid.Column="1" Text="{Binding Shown, Mode=OneWay}"
                              IsVisible="{Binding Typed}"
                              Watermark="{Binding Blank}"
-                             AutomationProperties.Name="{Binding Name}"
+                             AutomationProperties.Name="{Binding Label}"
                              AutomationProperties.HelpText="{Binding Help}"
                              FontSize="12" MinHeight="24" Padding="6,2"
                              HorizontalContentAlignment="Right" VerticalContentAlignment="Center"
@@ -1030,10 +1030,9 @@
                       </TextBlock>
                     </DataTemplate>
                     <DataTemplate x:DataType="presentation:FigureClassHeader">
-                      <Border Background="#2A2F36" Padding="6,3" Margin="0,8,0,2">
+                      <Border Background="#2A2F36" Padding="6,3" Margin="0,8,0,2" ToolTip.Tip="{Binding Tip}">
                         <TextBlock FontSize="11" FontWeight="Bold" TextWrapping="Wrap" Foreground="#E0E0E0">
-                          <Run Text="{Binding Heading}" />
-                          <Run Text=" - " /><Run Text="{Binding What}" Foreground="#9A9A9A" FontWeight="Normal" />
+                          <Run Text="{Binding Heading}" /><Run Text="{Binding Beside}" Foreground="#9A9A9A" FontWeight="Normal" />
                         </TextBlock>
                       </Border>
                     </DataTemplate>
@@ -1063,7 +1062,8 @@
                                              FontFamily="Consolas,Menlo,monospace" />
                         <!-- The interval. Never hidden. -->
                         <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Uncertainty}"
-                                   FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap" />
+                                   FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap"
+                                   IsVisible="{Binding Uncertainty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Evidence}"
                                    FontSize="10" Foreground="#7E8A96" TextWrapping="Wrap"
                                    IsVisible="{Binding Evidence, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -1119,6 +1119,10 @@
                 <ComboBox x:Name="ScanParameterBox" Grid.Column="1" HorizontalAlignment="Stretch"
                           MinHeight="28" FontSize="12" Padding="8,2" Margin="0,2"
                           AutomationProperties.Name="Parameter to vary">
+                  <ComboBox.Styles>
+                    <!-- Read out as what it shows, and not as the record behind it. -->
+                    <Style Selector="ComboBoxItem" x:DataType="commands:ScanParameter"><Setter Property="AutomationProperties.Name" Value="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" /></Style>
+                  </ComboBox.Styles>
                   <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="commands:ScanParameter">
                       <TextBlock Text="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Description}" />
@@ -1148,6 +1152,10 @@
                         <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" MinHeight="28" FontSize="12" Padding="8,2" Margin="0,2"
                                   ItemsSource="{Binding Offered}" SelectedItem="{Binding Parameter}"
                                   AutomationProperties.Name="Another parameter to vary">
+                          <ComboBox.Styles>
+                            <!-- Read out as what it shows, and not as the record behind it. -->
+                            <Style Selector="ComboBoxItem" x:DataType="commands:ScanParameter"><Setter Property="AutomationProperties.Name" Value="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" /></Style>
+                          </ComboBox.Styles>
                           <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="commands:ScanParameter">
                               <TextBlock Text="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Description}" />
@@ -1225,6 +1233,10 @@
                 <ComboBox x:Name="ScanFigure" Grid.Column="1" HorizontalAlignment="Stretch"
                           MinHeight="28" FontSize="12" Padding="8,2" Margin="0,2"
                           AutomationProperties.Name="Figure of merit to read">
+                  <ComboBox.Styles>
+                    <!-- Read out as what it shows, and not as the record behind it. -->
+                    <Style Selector="ComboBoxItem" x:DataType="commands:FigureOfMeritInfo"><Setter Property="AutomationProperties.Name" Value="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" /></Style>
+                  </ComboBox.Styles>
                   <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="commands:FigureOfMeritInfo">
                       <TextBlock Text="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Description}" />
@@ -1264,6 +1276,10 @@
                       ToolTip.Tip="einzel render plot - as SVG or PDF" />
               <ComboBox x:Name="ScanStored" Margin="0,0,0,6" MinWidth="150" MaxWidth="230" MinHeight="28" FontSize="12" Padding="8,2"
                         PlaceholderText="Stored ones" IsVisible="False" AutomationProperties.Name="What this model has stored of these">
+                <ComboBox.Styles>
+                  <!-- Read out as what it shows, and not as the record behind it. -->
+                  <Style Selector="ComboBoxItem" x:DataType="presentation:StoredScan"><Setter Property="AutomationProperties.Name" Value="{Binding Name}" /></Style>
+                </ComboBox.Styles>
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="presentation:StoredScan">
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
