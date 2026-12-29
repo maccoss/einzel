@@ -378,7 +378,7 @@ public sealed class StudyTests : IDisposable
         var study = WriteStudy("bad.json", """
             {
               "model": "../models/reflectron.json",
-              "figureOfMerit": "spotSize",
+              "figureOfMerit": "beautyOfTheSpot",
               "channels": [{ "parameter": "turningDepth", "halfWidth": 0.2, "unit": "mm" }]
             }
             """);
@@ -386,7 +386,7 @@ public sealed class StudyTests : IDisposable
         var (exitCode, _, stderr) = Run("sweep", study);
 
         Assert.Equal(1, exitCode);
-        Assert.Contains("spotSize", stderr, StringComparison.Ordinal);
+        Assert.Contains("beautyOfTheSpot", stderr, StringComparison.Ordinal);
         Assert.Contains("resolvingPower", stderr, StringComparison.Ordinal);
     }
 

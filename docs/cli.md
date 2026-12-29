@@ -895,6 +895,7 @@ Python objectives will register into the same place when extensions land.
 | `turnAroundTime` | ns | The part of that width imposed before the ion left, by the source temperature |
 | `emittance` | µm | Phase-space area of the arriving packet, wider transverse plane |
 | `normalizedEmittance` | µm | The same area against transverse momentum, so acceleration does not change it |
+| `spotSize` | mm | How small a spot the arriving ions make on the detector: their root-mean-square distance from their own middle |
 | `confined` | 1 | Fraction still inside when the run ends: struck nothing, reached no detector. What a trap is measured by |
 | `transitTime` | µs | Mean time for a diffusive run's density to reach the collecting boundary. What a density has instead of a flight time |
 | `mobilityResolvingPower` | 1 | K/dK of a trapped ion mobility analyzer's elution scan, read as V/dV: the ramped parameter at the arrival peak over how far it moves during the peak's Gaussian-equivalent FWHM. Needs a diffusive model whose sequence ramps exactly one parameter |

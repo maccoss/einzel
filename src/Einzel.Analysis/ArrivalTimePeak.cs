@@ -219,7 +219,9 @@ public sealed class ArrivalTimePeak
 
         return new Measured(
             quantity,
-            UncertaintyInterval.Symmetric(quantity, Quantity.Number(error), confidenceLevel: 0.68),
+            // No wider than a fraction can be.
+            UncertaintyInterval.Between(
+                Quantity.Number(Math.Max(0.0, value - error)), Quantity.Number(Math.Min(1.0, value + error)), 0.68),
             new Evidence.Ensemble(Launched, Converged: Launched >= 100));
     }
 
