@@ -532,3 +532,9 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   `einzel run` gives on each mesh, to the bit. In a gas the collisions fall otherwise as soon as the paths differ, and it says so. A density is refused, having a grid of its own beside the field's.
 
   A move under a part in 10^9 is not called one: a quadrupole's flight time had moved by 7 parts in 10^15 and been reported as beyond its uncertainty.
+
+  **Its review found it judging what it could not.** In a gas, a figure of one ion was called beyond its uncertainty because the ion met other molecules the second time: the interval of a flight time is the integrator's and counts no collision. Such a figure is given with how far it moved and no verdict, in gray.
+  What a run says of the gas, the packet's charge and an ion's one history was on no figure and so was not said (GRD-2); the warnings are the run's own functions now. A resolving power read for `Results` had dropped what the peak says of it, since a draw of the bootstrap is a bare number.
+
+  A mesh as fine as fits has no finer one. That was refused after the first solve, for a cell size nobody had asked for, and is refused first now with the smallest that can be checked. A second electrode's finding on the finer mesh was dropped where the first had the same code. A crossing at 1e-14 mm had "trebled".
+  A field read from a file was called a formula.
