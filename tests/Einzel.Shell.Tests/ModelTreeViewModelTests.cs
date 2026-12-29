@@ -835,4 +835,41 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         output.WriteLine($"{broken} left the model invalid");
         Assert.True(broken > 0);
     }
+
+    /// <summary>A model whose file has gone, or is another program's for now, says so at the next edit. Thrown out of a click it would end the window.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AModelThatHasGoneIsSaidAndNotThrown(bool deleted)
+    {
+        var (session, tree) = Open();
+        var path = session.Journal.ModelPath;
+        var row = tree.Parameters.First(p => p.Declared && p.Editable);
+        var worked = tree.Parameters.First(p => p.Declared && !p.Editable);
+        var word = tree.Parameters.First(p => p.Choices.Count > 1);
+        var rows = tree.Parameters.Count;
+
+        if (deleted)
+        {
+            File.Delete(path);
+        }
+
+        using var held = deleted ? null : new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        foreach (var act in new Action[]
+        {
+            () => tree.Refresh(),
+            () => Assert.False(tree.Set(row.Name, 1.5)),
+            () => tree.Choose(word, word.ChoiceIndex == 0 ? 1 : 0),
+            () => tree.Commit(worked, "3"),
+            () => tree.Commit(row, "= 2 * " + row.Name),
+        })
+        {
+            act();
+            output.WriteLine(tree.Status);
+            Assert.NotEmpty(tree.Status);
+            Assert.Equal(rows, tree.Parameters.Count);
+        }
+    }
+
 }

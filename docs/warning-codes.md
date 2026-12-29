@@ -40,7 +40,7 @@ Suppressibility is computed from severity, not set by a caller. A non-suppressib
 Where warnings appear:
 
 - **Terminal:** `[Severity] code: message`. Advisories go to stdout and everything else to stderr, so redirecting stdout still shows what qualified a number.
-- **`--json`:** each warning with `code`, `message`, `severity` and `suppressible`, inside the envelope of the number it qualifies; results on stdout, diagnostics on stderr.
+- **`--json`:** each warning with `code`, `message`, `severity` (the name on the ladder above) and `suppressible`, from every verb, inside the envelope of the number it qualifies or in a `warnings` list; results on stdout, diagnostics on stderr.
 - **Results and manifests:** stored under `results/` with the run; `einzel verify` reads manifests and `einzel report` reads results back.
 - **Files and figures:** `.vti` exports carry warnings with severity in the file header; vector figures stamp them on the page and a `ValidityViolation` hatches a band across it; PNG stills carry them in text chunks.
 - **`einzel report`:** lists warnings by severity per run; only `ValidityViolation` gets the hatched mark.

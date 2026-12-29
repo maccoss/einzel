@@ -65,6 +65,13 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
             // the same heading however long it is written.
             var turns = setting.Path.Contains("/direction/", StringComparison.Ordinal) || setting.Path.Contains("ormal/", StringComparison.Ordinal);
             var value = setting.Value!.Value is 0.0 ? 0.25 : (turns ? -1.0 : 1.5) * setting.Value.Value;
+
+            // Past the most it may be, both are refused, and what is wanted is that both do something.
+            if (value > setting.Maximum)
+            {
+                value = 0.5 * setting.Value.Value;
+            }
+
             var edited = ModelJson.Parse(ModelSettings.With(text, setting.Path, value.ToString("R", CultureInfo.InvariantCulture)));
 
             // As one parameter among all of them, and as the only one.
@@ -203,12 +210,87 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
         Assert.DoesNotContain(OutlineCommand.Execute(model).Parameters, p => p.HeldByPhases);
     }
 
+    /// <summary>
+    /// A study file of a parameter the phases give every value of is refused like a described one, whichever of the four it is, in a dry run too, and wherever
+    /// the timeline is written. It ran, and answered with the same figure at every point.
+    /// </summary>
+    [Theory]
+    [InlineData("scan", "\"scan\": { \"parameter\": \"appliedVolts\", \"from\": 100, \"to\": 200, \"unit\": \"V\", \"points\": 2 }")]
+    [InlineData("boundary", "\"boundary\": { \"parameter\": \"appliedVolts\", \"from\": 100, \"to\": 200, \"unit\": \"V\", \"threshold\": 1 }")]
+    [InlineData("sweep", "\"channels\": [{ \"parameter\": \"appliedVolts\", \"halfWidth\": 1, \"unit\": \"V\" }], \"draws\": 2")]
+    [InlineData("optimize", "\"variables\": [{ \"parameter\": \"appliedVolts\", \"minimum\": 100, \"maximum\": 200, \"unit\": \"V\" }]")]
+    public void AStudyFileOfWhatThePhasesHoldIsRefused(string verb, string what)
+    {
+        Assert.Equal(0, Program.Main(["init", _root]));
+
+        var model = Path.Combine(_root, "models", "staged.json");
+        Assert.Equal(0, Program.Main(["new", model, "--from-example", "sequenced-extraction"]));
+        Assert.Equal(["appliedVolts"], OutlineCommand.Execute(model).Parameters.Where(p => p.HeldByPhases).Select(p => p.Name));
+
+        var study = Path.Combine(_root, "studies", "staged.json");
+        File.WriteAllText(study, $$"""{ "model": "../models/staged.json", "figureOfMerit": "flightTime", {{what}} }""");
+
+        foreach (var dry in new[] { true, false })
+        {
+            var error = new StringWriter();
+            var was = Console.Error;
+
+            try
+            {
+                Console.SetError(error);
+                Assert.NotEqual(0, Program.Main(dry ? [verb, study, "--dry-run"] : [verb, study]));
+            }
+            finally
+            {
+                Console.SetError(was);
+            }
+
+            Assert.Contains("every phase gives 'appliedVolts' a value of its own", error.ToString(), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>What a phase sets has the limits of the setting it sets, in the unit the phase says it in.</summary>
+    [Fact]
+    public void AValueInAPhaseHasTheSettingsLimits()
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(DeviceTemplates.Read("empty-flat-box"))!;
+        (root["parameters"]!["platePotential"]!["minimum"], root["parameters"]!["platePotential"]!["maximum"]) = (-2000, 3000);
+        root["sequence"] = System.Text.Json.Nodes.JsonNode.Parse(
+            """[{"duration": {"value": 1, "unit": "us"}, "set": {"platePotential": {"value": 1, "unit": "kV"} }, "ramp": {"platePotential": {"value": 5, "unit": "V"} } }]""");
+
+        var document = ModelJson.Parse(root.ToJsonString());
+        var settings = ModelSettings.Of(document, null).Where(s => s.Path.EndsWith("platePotential", StringComparison.Ordinal)).ToList();
+
+        Assert.Equal([(-2.0, 3.0), (-2000.0, 3000.0)], settings.Select(s => (s.Minimum!.Value, s.Maximum!.Value)));
+
+        var varied = ModelSettings.Varying(document, ["sequence/0/set/platePotential"]).Parameters!["sequence/0/set/platePotential"];
+        Assert.Equal((-2.0, 3.0), (varied.Minimum!.Value, varied.Maximum!.Value));
+    }
+
     /// <summary>A ramp goes from where a setting stood, so the model's own value is used however many phases ramp it.</summary>
     [Fact]
     public void WhatEveryPhaseRampsIsStillTheModelsToSet()
     {
         var root = System.Text.Json.Nodes.JsonNode.Parse(DeviceTemplates.Read("empty-flat-box"))!;
         root["sequence"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"duration": {"value": 1, "unit": "us"}, "ramp": {"platePotential": {"value": 5, "unit": "V"} } }]""");
+
+        Assert.Empty(ModelSettings.HeldByEveryPhase(ModelJson.Parse(root.ToJsonString())));
+    }
+
+    /// <summary>
+    /// A setting every phase gives a value of its own and the ions come from as well is one to vary: the ions set off with the model's own
+    /// value. A scan of it was refused as one that would change nothing.
+    /// </summary>
+    [Fact]
+    public void WhatTheIonsComeFromIsTheModelsToSetWhateverThePhasesDo()
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(DeviceTemplates.Read("empty-flat-box"))!;
+        root["sequence"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"duration": {"value": 1, "unit": "us"}, "set": {"platePotential": {"value": 5, "unit": "V"} } }]""");
+
+        Assert.Equal(["platePotential"], ModelSettings.HeldByEveryPhase(ModelJson.Parse(root.ToJsonString())));
+
+        root["parameters"]!["twice"] = System.Text.Json.Nodes.JsonNode.Parse("""{"expression": "platePotential * 2", "unit": "V"}""");
+        root["source"]!["accelerationPotential"] = System.Text.Json.Nodes.JsonNode.Parse("""{"expression": "twice"}""");
 
         Assert.Empty(ModelSettings.HeldByEveryPhase(ModelJson.Parse(root.ToJsonString())));
     }

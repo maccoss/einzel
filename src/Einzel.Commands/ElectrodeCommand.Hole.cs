@@ -93,7 +93,9 @@ public static partial class ElectrodeCommand
 
     // Why an electrode can have no hole cut in it.
     private static (string Constraint, string Suggestion)? WhyWhole(JsonObject solve, JsonObject shape, bool volume) =>
-        !volume && Rings(solve) ? ("it is a ring round the axis, and the hole in it is its bore", "make it smaller at low-y with 'electrode resize', which widens the bore")
+        !volume && Rings(solve) ? ("it is turned round the axis, and the hole in it is its bore",
+            (string?)shape["shape"] != "rectangle" ? "its outline says how wide the bore is, in the model's text"
+            : "make it smaller at low-y with 'electrode resize', which widens the bore; one that is solid to the axis has none, so add one in its place with --inner-mm, the bore's radius")
         : Turned(solve) ? ("its whole cross-section is turned", "write the hole in the model's text")
         : shape["tiltHalfTurns"] is not null ? ("it is turned, and a hole goes along x, y or z", "import it as a part with the hole in it, which can be turned")
         : !volume && (string?)shape["shape"] is not ("rectangle" or "disk" or "polygon") ? ("it is a printed board, which has no thickness to cut", "give it a strip at another potential")
@@ -145,6 +147,14 @@ public static partial class ElectrodeCommand
                     $"the hole would miss '{target.Name}'",
                     $"it runs from {Said(parts[0].Low[a])} to {Said(parts[0].High[a])} mm along {AxisNames[a]}");
             }
+
+            var metal = parts.Count == 0 ? null : MetalOf(target, holes: true);
+            var reach = 1e-3 * (hole.RadiusMm ?? double.Hypot(Half(0), Half(1)));
+
+            Require(
+                metal is null || Meets(metal, [.. at.Select(v => 1e-3 * v)], parts[0], through, reach), FlagPath.Of("at-mm"),
+                $"the hole would touch no metal: '{target.Name}' does not fill the box it is in, and there is none of it there",
+                "give a place where there is, with --at-mm; the outline in the window's picture shows where");
 
             var number = Holes(target).Count + 1;
             var called = number == 1 ? "Hole" : "Hole" + number.ToString(CultureInfo.InvariantCulture);
@@ -300,7 +310,90 @@ public static partial class ElectrodeCommand
                 }
             }
 
+            // Something bent, or a triangle, need not have its middle in it.
+            if (MetalOf(target, holes: false) is { } metal && !Meets(metal, [.. at.Select(v => 1e-3 * v)], Parts(target)[0], along, 0.0))
+            {
+                at = Deepest(metal, low, high, along, at);
+            }
+
             return new HolePlace(AxisNames[along], [.. at.Select(Tidy)], [.. across.Select(a => high[a] - low[a])]);
+        }
+
+        // How far a point is from the metal of the first of the target's copies, in meters and less than nothing inside; with or without its holes.
+        private Func<double, double, double, double>? MetalOf(Target target, bool holes)
+        {
+            var several = target.Electrode["repeat"] is not null;
+
+            if (_before.Model!.Fields[target.Element].Solve3D is { } volume)
+            {
+                var part = volume.Electrodes.First(e => Names(target.Name, several, e.Name));
+                part = holes ? part : part with { Holes = [] };
+                return part.SignedDistance;
+            }
+
+            if (_before.Model.Fields[target.Element].Solve?.Electrodes.FirstOrDefault(e => Names(target.Name, several, e.Name)) is not { } flat)
+            {
+                return null;
+            }
+
+            flat = holes ? flat : flat with { Holes = [] };
+            return (x, y, _) => flat.SignedDistance(x, y);
+        }
+
+        // Whether metal comes within a distance of a line right through an electrode's box. Each step is as far as there is known to be none.
+        private static bool Meets(Func<double, double, double, double> metal, double[] at, (string Name, double[] Low, double[] High) part, int along, double within)
+        {
+            if (along >= part.Low.Length)
+            {
+                return metal(at[0], at[1], 0.0) < within;
+            }
+
+            var (from, to) = (1e-3 * part.Low[along], 1e-3 * part.High[along]);
+            var least = 1e-4 * (to - from);
+
+            for (var s = from; s <= to;)
+            {
+                double[] p = [.. at];
+                p[along] = s;
+
+                var clear = metal(p[0], p[1], p[2]) - within;
+
+                if (clear < 0.0)
+                {
+                    return true;
+                }
+
+                s += Math.Max(clear, least);
+            }
+
+            return false;
+        }
+
+        // The place furthest inside the metal of an electrode, of a grid through its box, in millimeters.
+        private static double[] Deepest(Func<double, double, double, double> metal, double[] low, double[] high, int along, double[] otherwise)
+        {
+            const int Places = 24;
+            var (best, depth) = (otherwise, 0.0);
+
+            for (var n = 0; n < (low.Length == 3 ? Places * Places * Places : Places * Places); n++)
+            {
+                int[] cell = [n % Places, n / Places % Places, n / (Places * Places)];
+                double[] p = [.. Enumerable.Range(0, 3).Select(a => a < low.Length ? low[a] + ((high[a] - low[a]) * (cell[a] + 0.5) / Places) : 0.0)];
+
+                if (metal(1e-3 * p[0], 1e-3 * p[1], 1e-3 * p[2]) is var d && d < depth)
+                {
+                    (best, depth) = (p, d);
+                }
+            }
+
+            best = [.. best];
+
+            if (along < low.Length)
+            {
+                best[along] = otherwise[along];
+            }
+
+            return best;
         }
 
         private List<(string Name, double[] Low, double[] High)> Parts(Target target)
@@ -326,8 +419,26 @@ public static partial class ElectrodeCommand
             const string LessHalf = " - ", MoreHalf = " + ";
 
             return low.IndexOf(LessHalf, StringComparison.Ordinal) is > 0 and var i && low[..i] is var middle && middle.All(char.IsLetterOrDigit)
-                && high == middle + MoreHalf + low[(i + LessHalf.Length)..]
+                && low[(i + LessHalf.Length)..] is var half && !AddsUp(half) && high == middle + MoreHalf + half
                 ? middle : $"({Sum(low, '+', high)}) / 2";
+        }
+
+        // Whether a formula has a term added or taken away outside brackets, which would be of the middle and not of the size.
+        private static bool AddsUp(string formula)
+        {
+            var deep = 0;
+
+            foreach (var c in formula)
+            {
+                deep += c switch { '(' => 1, ')' => -1, _ => 0 };
+
+                if (deep == 0 && c is '+' or '-')
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // A bare 0 stands for a length where it is the whole of a formula and nowhere in one.

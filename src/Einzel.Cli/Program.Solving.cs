@@ -719,6 +719,7 @@ public static partial class Program
         var profile = RegimeCommand.Execute(options.Positional[0], samples);
 
         var exit = profile.Excursions.Any(e => e.Severity == nameof(WarningSeverity.ValidityViolation))
+            || profile.Warnings.Any(w => w.Severity == WarningSeverity.ValidityViolation && w.Code.StartsWith("regime.", StringComparison.Ordinal))
             ? ExitCode.RegimeViolation
             : ExitCode.Success;
 

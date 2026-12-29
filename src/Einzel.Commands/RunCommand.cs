@@ -805,14 +805,7 @@ public static class RunCommand
         var launched = model.Cloud.Ions;
         var arrived = flight.Arrived.Count;
 
-        var transmission = new Measured(
-            Quantity.Si(launched > 0 ? (double)arrived / launched : 0.0, default),
-            UncertaintyInterval.Symmetric(
-                Quantity.Si(launched > 0 ? (double)arrived / launched : 0.0, default),
-                Quantity.Si(0.0, default),
-                1.0),
-            new Evidence.Ensemble(launched, true),
-            []);
+        var transmission = ArrivalTimePeak.Fraction(arrived, launched);
 
         // Three ions to place two second moments and their covariance. Below that
         // the area is not underdetermined so much as meaningless, and reporting a
@@ -876,20 +869,7 @@ public static class RunCommand
 
         var held = flight.Remaining.Count;
 
-        var confinedFraction = launched > 0 ? (double)held / launched : 0.0;
-        var confinedQuantity = Quantity.Number(confinedFraction);
-
-        var confined = new Measured(
-            confinedQuantity,
-            UncertaintyInterval.Symmetric(
-                confinedQuantity,
-                Quantity.Number(
-                    Math.Max(
-                        Math.Sqrt(confinedFraction * (1.0 - confinedFraction) / Math.Max(1, launched)),
-                        1.0 / Math.Max(1, launched))),
-                0.68),
-            new Evidence.Ensemble(launched, launched >= 100),
-            []);
+        var confined = ArrivalTimePeak.Fraction(held, launched);
 
         return (new EnsembleOutcome
         {
@@ -906,7 +886,7 @@ public static class RunCommand
             // Counted, not read off the peak, so a transmission of zero is a
             // measurement rather than a missing peak.
             Transmission = MeasuredJson.From(
-                Carry(peak is null ? transmission : peak.Transmission(), warnings), "1"),
+                Carry(transmission, warnings), "1"),
 
             Losses = flight.Losses,
             ArrivedAt = flight.ArrivedAt.Count > 0 ? flight.ArrivedAt : null,

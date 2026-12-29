@@ -701,4 +701,48 @@ public sealed class ElectrodeCommandTests(ITestOutputHelper output) : IDisposabl
         Assert.Contains("catcher", Compiled(kept).Collectors);
         Assert.Contains("detector collects", Assert.Throws<EinzelException>(() => ElectrodeCommand.Rename(trap, other, collectors[0] + "-9")).Error.Constraint, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// A name the detector collects may be several electrodes' at once, and renaming one of them leaves the others collected: the
+    /// new name went over the old one, and the ions that landed on the rest were counted as lost.
+    /// </summary>
+    [Fact]
+    public void RenamingOneOfSeveralCollectedLeavesTheOthersCollected()
+    {
+        var path = Model("empty-flat-box");
+        File.WriteAllText(path, ElectrodeCommand.Add(path, new NewElectrode("disk", [20.0, 0.0]) { Name = "plate-left", RadiusMm = 2.0 }).Text);
+
+        var root = JsonNode.Parse(File.ReadAllText(path))!;
+        root["detector"]!["collectors"] = new JsonArray("plate");
+        File.WriteAllText(path, root.ToJsonString());
+
+        bool Taken(string text, string name) => Compiled(text).Collectors.Any(c => ViewportElectrodes.Covers(c, name));
+
+        Assert.True(Taken(File.ReadAllText(path), "plate-left"));
+
+        var (text, outcome) = ElectrodeCommand.Rename(path, "plate", "catcher");
+
+        Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+        Assert.True(Taken(text, "catcher"));
+        Assert.True(Taken(text, "plate-left"));
+    }
+
+    /// <summary>A name that would have the detector collect other electrodes with this one is refused, since nothing said they were to be.</summary>
+    [Fact]
+    public void ANameThatWouldHaveOthersCollectedIsRefused()
+    {
+        var path = Model("empty-flat-box");
+        File.WriteAllText(path, ElectrodeCommand.Add(path, new NewElectrode("disk", [20.0, 0.0]) { Name = "rod-left", RadiusMm = 2.0 }).Text);
+
+        // Not collected, so any name will do.
+        Assert.True(ElectrodeCommand.Rename(path, "plate", "rod").Outcome.Applied);
+
+        var root = JsonNode.Parse(File.ReadAllText(path))!;
+        root["detector"]!["collectors"] = new JsonArray("plate");
+        File.WriteAllText(path, root.ToJsonString());
+
+        var refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.Rename(path, "plate", "rod")).Error;
+        Assert.Contains("starts with 'rod-'", refused.Constraint, StringComparison.Ordinal);
+        Assert.True(ElectrodeCommand.Rename(path, "plate", "catcher").Outcome.Applied);
+    }
 }
