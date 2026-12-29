@@ -23,14 +23,16 @@ public sealed class ViewportMeasureTests(ITestOutputHelper output) : IDisposable
         return ViewportCommand.Execute(path);
     }
 
-    private static MeasuredPoint? At(ViewportOutcome scene, (double, double) view, (double X, double Y, double Z) near, double across = 0.0, double down = 0.0, ViewportCut? cut = null, bool through = false)
+    private static MeasuredPoint? At(
+        ViewportOutcome scene, (double, double) view, (double X, double Y, double Z) near, double across = 0.0, double down = 0.0, ViewportCut? cut = null, bool through = false,
+        double size = 1.0)
     {
         var camera = new ViewportCamera(scene, view);
         var matrix = camera.Matrix(Wide / High);
-        var (x, y) = ViewportMeasure.Pixel(matrix, Wide, High, near);
+        var (x, y) = ViewportMeasure.Pixel(matrix, size * Wide, size * High, near);
 
         return ViewportMeasure.At(
-            scene, null, ViewportPicture.Compose(scene, 1.0, null, cut, throughMetal: through), camera, matrix, Wide, High, x + across, y + down, cut);
+            scene, null, ViewportPicture.Compose(scene, 1.0, null, cut, throughMetal: through), camera, matrix, size * Wide, size * High, x + across, y + down, cut);
     }
 
     /// <summary>Between two facing rods it is twice the field radius, end on, and with the pointer some pixels off either.</summary>
@@ -47,6 +49,10 @@ public sealed class ViewportMeasureTests(ITestOutputHelper output) : IDisposable
         output.WriteLine($"{from} {to} {line.Length} | {string.Join(" | ", line.Lines())}");
 
         Assert.Equal(8.0, line.LengthMm, 9);
+
+        // On the rod, where it is nearest the axis, and not only level with that place.
+        Assert.Equal(0.0, from!.PointMm.Y, 9);
+        Assert.Equal(0.0, to!.PointMm.Y, 9);
         Assert.Equal("8 mm", line.Length);
         Assert.Equal(["From rodXMinus to rodXPlus", "x 8, y 0, z 0 mm"], line.Lines());
     }
@@ -70,11 +76,19 @@ public sealed class ViewportMeasureTests(ITestOutputHelper output) : IDisposable
         var bore = tubes[0].LowMm![1];
         var x = 0.5 * (tubes[0].LowMm![0] + end);
         var facing = cut.Facing(new ViewportCamera(scene, (0.0, 0.0)).Matrix(Wide / High));
-        var across = new MeasuredLine(At(scene, (0.0, 0.0), (x, -bore, 0.0), cut: facing)!, At(scene, (0.0, 0.0), (x, bore, 0.0), cut: facing)!);
 
-        output.WriteLine($"{gap.Length} {across.Length} {across.From} {across.To}");
-        Assert.Equal(2.0 * bore, across.LengthMm, 9);
-        Assert.Equal($"Both ends on {tubes[0].Name}", across.Lines()[0]);
+        // Three pixels into the metal at either end, and three short of it.
+        foreach (var off in new[] { 3.0, -3.0 })
+        {
+            var across = new MeasuredLine(
+                At(scene, (0.0, 0.0), (x, -bore, 0.0), 0.0, off, cut: facing)!, At(scene, (0.0, 0.0), (x, bore, 0.0), 0.0, -off, cut: facing)!);
+
+            output.WriteLine($"{gap.Length} {across.Length} {across.From} {across.To}");
+            Assert.Equal(2.0 * bore, across.LengthMm, 9);
+            Assert.Equal(x, across.From.PointMm.X, 9);
+            Assert.Equal(x, across.To.PointMm.X, 9);
+            Assert.Equal($"Both ends on {tubes[0].Name}", across.Lines()[0]);
+        }
     }
 
     /// <summary>In a volume, the far end of one segment to the near end of the next, and across a mirror image, whose faces are the image's.</summary>
@@ -96,6 +110,10 @@ public sealed class ViewportMeasureTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(second.Low[2] - first.High[2], gap.LengthMm, 9);
         Assert.Equal(x, gap.From.PointMm.X, 9);
         Assert.NotEqual(gap.From.On, gap.To.On);
+
+        // In the gap, within reach of both on a smaller picture, it is the nearer one's edge.
+        Assert.Equal(gap.From.On, At(rods, side, (x, 0.0, first.High[2] + (0.3 * gap.LengthMm)), size: 0.4)!.On);
+        Assert.Equal(gap.To.On, At(rods, side, (x, 0.0, first.High[2] + (0.7 * gap.LengthMm)), size: 0.4)!.On);
 
         var reflected = Path.Combine(_root, "reflected.json");
         File.WriteAllText(reflected, File.ReadAllText(Scene("einzel-lens").ModelPath).Replace(
@@ -135,9 +153,17 @@ public sealed class ViewportMeasureTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("rodXPlus", At(scene, (0.0, 0.0), (8.5, 1.0, 0.0))!.On);
         var rod = scene.Conductors.First(c => c.Name == "rodXPlus").CornersMm!.Value;
         var (middle, radius) = (0.5 * (rod.Low[0] + rod.High[0]), 0.5 * (rod.High[0] - rod.Low[0]));
-        var slant = At(scene, (0.0, 0.0), (middle - (radius * Math.Sqrt(0.5)), radius * Math.Sqrt(0.5), 0.0), -3.0, -3.0)!;
-        Assert.Equal("rodXPlus", slant.On);
-        Assert.Equal(radius, Math.Sqrt(Math.Pow(slant.PointMm.X - middle, 2) + Math.Pow(slant.PointMm.Y, 2)), 2);
+
+        for (var turn = 110.0; turn < 150.0; turn += 3.7)
+        {
+            var (cos, sin) = (Math.Cos(turn * Math.PI / 180.0), Math.Sin(turn * Math.PI / 180.0));
+            var slant = At(scene, (0.0, 0.0), (middle + (radius * cos), radius * sin, 0.0), 4.0 * cos, -4.0 * sin)!;
+            var (dx, dy) = (slant.PointMm.X - middle, slant.PointMm.Y);
+
+            Assert.Equal("rodXPlus", slant.On);
+            Assert.Equal(radius, Math.Sqrt((dx * dx) + (dy * dy)), 2);
+            Assert.Equal(turn, Math.Atan2(dy, dx) * 180.0 / Math.PI, 0.1);
+        }
 
         Assert.Null(At(lens, (0.0, -90.0), (31.0, 30.0, 0.0)));
     }
