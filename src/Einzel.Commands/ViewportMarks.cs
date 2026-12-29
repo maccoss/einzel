@@ -86,10 +86,11 @@ public static class ViewportMarks
     /// <param name="heightPx">Its height.</param>
     /// <param name="xPx">The place, from the left.</param>
     /// <param name="yPx">From the top.</param>
-    /// <returns>The nearest within reach that can be seen there, or null.</returns>
+    /// <param name="after">One already selected, which another within reach comes after: two may stand at one place.</param>
+    /// <returns>The nearest within reach that can be seen there, or the next farther one than that selected and then the nearest again; null for none.</returns>
     public static PlacedMark? At(
         ViewportOutcome scene, IReadOnlyList<PictureLayer> picture, double[] camera, double[] marks,
-        double widthPx, double heightPx, double xPx, double yPx)
+        double widthPx, double heightPx, double xPx, double yPx, PlacedMark? after = null)
     {
         ArgumentNullException.ThrowIfNull(picture);
         ArgumentNullException.ThrowIfNull(camera);
@@ -101,23 +102,44 @@ public static class ViewportMarks
             .OrderBy(m => m.Nearest.Px)
             .ToList();
 
-        // Drawn over the metal, what is behind it can be seen, and is there to be taken hold of.
-        if (near.Count == 0 || picture.Any(layer => layer.Behind))
+        if (near.Count == 0)
         {
-            return near.FirstOrDefault().Mark;
+            return null;
         }
 
-        var solid = picture.Where(layer => layer.WritesDepth && layer.Meshes.Count > 0).ToList();
-
         // Asked at the point of the line and not at the pointer: beside a line that runs along an electrode's edge the pointer may be on the metal.
-        return near.FirstOrDefault(m =>
+        var shows = Seen(picture, camera, widthPx / heightPx);
+        var seen = near.Where(m => shows(m.Nearest.Clip)).Select(m => m.Mark);
+
+        if (after is null)
         {
-            var (x, y, z) = m.Nearest.Clip;
-            var hit = ViewportPick.At(solid, camera, widthPx / heightPx, x, y, (0.0, 0.0, 0.0));
+            return seen.FirstOrDefault();
+        }
+
+        var all = seen.ToList();
+
+        // One that is not among them is at minus one, and the nearest comes after it.
+        return all.Count == 0 ? null : all[(all.FindIndex(after.Same) + 1) % all.Count];
+    }
+
+    /// <summary>Whether a point of a line of the picture can be seen, and so be taken hold of.</summary>
+    /// <param name="picture">The picture's layers, as drawn.</param>
+    /// <param name="camera">The matrix it is drawn with.</param>
+    /// <param name="aspect">Its width over its height.</param>
+    /// <returns>Answers it for a point in clip coordinates.</returns>
+    internal static Func<(double X, double Y, double Z), bool> Seen(IReadOnlyList<PictureLayer> picture, double[] camera, double aspect)
+    {
+        // Drawn over the metal, what is behind it can be seen. Nothing is drawn over a cut.
+        var over = picture.TakeWhile(layer => !layer.Behind).Count();
+        var solid = picture.Skip(over < picture.Count ? over : 0).Where(layer => layer.WritesDepth && layer.Meshes.Count > 0).ToList();
+
+        return at =>
+        {
+            var hit = ViewportPick.At(solid, camera, aspect, at.X, at.Y, (0.0, 0.0, 0.0));
 
             return !hit.OnSurface
-                || z <= (camera[2] * hit.PointMm.X) + (camera[6] * hit.PointMm.Y) + (camera[10] * hit.PointMm.Z) + camera[14] + 1e-6;
-        }).Mark;
+                || at.Z <= (camera[2] * hit.PointMm.X) + (camera[6] * hit.PointMm.Y) + (camera[10] * hit.PointMm.Z) + camera[14] + 1e-6;
+        };
     }
 
     /// <summary>A mark's lines where a drag would put it, on the picture.</summary>
@@ -214,7 +236,7 @@ public static class ViewportMarks
         return (Math.Sqrt(Math.Pow(x - x0 - (part * dx), 2) + Math.Pow(y - y0 - (part * dy), 2)), part);
     }
 
-    private static (double X, double Y, double Z) Clip(IReadOnlyList<double> m, double x, double y, double z) => (
+    internal static (double X, double Y, double Z) Clip(IReadOnlyList<double> m, double x, double y, double z) => (
         (m[0] * x) + (m[4] * y) + (m[8] * z) + m[12],
         (m[1] * x) + (m[5] * y) + (m[9] * z) + m[13],
         (m[2] * x) + (m[6] * y) + (m[10] * z) + m[14]);

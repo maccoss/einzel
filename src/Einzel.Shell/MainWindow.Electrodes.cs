@@ -567,12 +567,19 @@ public sealed partial class MainWindow
             ShowUnmoved();
         }
 
-        Edited(made);
-
-        if (placing)
+        if (!placing)
         {
-            // Why it went back, where it could not be put there.
-            ShowPlaceCard();
+            Edited(made);
+            return;
         }
+
+        // The electrode last added is not what this was about, and must not be selected by it.
+        if (made == true)
+        {
+            Edited();
+        }
+
+        // Why it went back, where it could not be put there.
+        ShowPlaceCard();
     }
 }

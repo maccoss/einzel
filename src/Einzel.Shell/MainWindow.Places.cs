@@ -13,6 +13,9 @@ public sealed partial class MainWindow
     // Whether the drag that is going on is of one of these.
     private bool _placing;
 
+    // Whose card is open, so that what was typed for one is not left for the next.
+    private PlacedMark? _placeShown;
+
     private void WirePlaces()
     {
         this.FindControl<Button>("PlaceBy")!.Click += (_, _) => Placed(places => places.Move(PlaceBox("X").Text, PlaceBox("Y").Text, PlaceBox("Z").Text));
@@ -45,20 +48,31 @@ public sealed partial class MainWindow
 
         if (change(places))
         {
-            foreach (var axis in new[] { "X", "Y", "Z" })
-            {
-                PlaceBox(axis).Text = string.Empty;
-            }
-
+            ClearPlaceBoxes();
             Edited();
         }
 
         ShowPlaceCard();
     }
 
+    private void ClearPlaceBoxes()
+    {
+        foreach (var axis in new[] { "X", "Y", "Z" })
+        {
+            PlaceBox(axis).Text = string.Empty;
+        }
+    }
+
     private void ShowPlaceCard()
     {
         var mark = _places?.Selected;
+
+        if (mark?.Same(_placeShown) != true)
+        {
+            ClearPlaceBoxes();
+        }
+
+        _placeShown = mark;
 
         this.FindControl<Border>("PlaceCard")!.IsVisible = mark is not null;
         Text("PlaceName", mark?.Title ?? string.Empty);
