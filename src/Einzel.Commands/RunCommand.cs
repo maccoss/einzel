@@ -2533,26 +2533,20 @@ public static class RunCommand
     }
 
     /// <summary>
-    /// The tightest constriction an ion must pass, in meters.
+    /// The shortest side of the smallest box a field is solved in, in meters: what the Knudsen number is taken against.
     /// </summary>
     /// <remarks>
-    /// What the Knudsen number is taken against. The honest choice is the narrowest
-    /// thing in the model rather than the size of the whole instrument: a gas is a
-    /// continuum on the scale of an aperture long before it is one on the scale of a
-    /// flight tube, and the aperture is where that matters.
-    ///
-    /// Falls back to the source-to-detector distance where no geometry declares a
-    /// smaller feature, which is the largest defensible length and so the most
-    /// conservative Knudsen number.
-    /// </remarks>
-    /// <summary>
-    /// The tightest constriction the ion has to pass through, in meters.
-    /// </summary>
-    /// <remarks>
-    /// Internal rather than private because the regime inspector needs the same length:
-    /// a Knudsen number is meaningless without one, and two implementations of "the
-    /// tightest constriction" would let a run and an inspection of that run disagree
-    /// about whether the gas is a continuum.
+    /// <para>
+    /// A gas is a continuum on the scale of an aperture long before it is one on the scale of a
+    /// flight tube, so the length wanted is that of the tightest opening the ions pass. This is
+    /// not that: nothing here looks at the metal. Metal lies inside its box, so this length is the
+    /// longer of the two, the number comes out too small and never too large, and
+    /// <c>regime.knudsen-continuum</c> is given too readily.
+    /// </para>
+    /// <para>
+    /// The way from the source to the detector where no field is solved. Internal because the regime inspector
+    /// takes the same length: two of them would let a run and an inspection of it disagree.
+    /// </para>
     /// </remarks>
     internal static double SmallestAperture(CompiledModel model)
     {

@@ -15,7 +15,7 @@ namespace Einzel.Commands;
 /// <param name="SpeedMs">How fast the ion is going there, in meters per second.</param>
 /// <param name="PressureMbar">Local gas pressure, in millibar.</param>
 /// <param name="MeanFreePathMm">Local mean free path, in millimeters.</param>
-/// <param name="Knudsen">Mean free path over the tightest constriction.</param>
+/// <param name="Knudsen">Mean free path over the shortest side of the box the field is solved in.</param>
 /// <param name="CollisionsPerRfCycle">
 /// Expected collisions per drive cycle, or absent where the field is not driven.
 /// </param>
@@ -66,7 +66,7 @@ public sealed record RegimeExcursion(
 /// <summary>The dimensionless numbers along a path, and where they go wrong.</summary>
 /// <param name="ModelPath">The model, as an absolute path.</param>
 /// <param name="Mode">The transport mode the model selected.</param>
-/// <param name="ApertureMm">The constriction the Knudsen number is taken against.</param>
+/// <param name="ApertureMm">The length the Knudsen number is taken against: the shortest side of the box the field is solved in.</param>
 /// <param name="Samples">The path, in flight order.</param>
 /// <param name="Excursions">Where the selected description does not hold.</param>
 /// <param name="Warnings">What applies to the run as a whole (GRD-2).</param>
@@ -361,12 +361,7 @@ public static class RegimeCommand
             ? driven.ElectricFieldAt(in point, atSeconds).Length
             : field.ElectricFieldAt(in point).Length;
 
-    /// <summary>The tightest constriction the ion passes through, in meters.</summary>
-    /// <remarks>
-    /// The Knudsen number is meaningless without a length, and the honest choice is the
-    /// tightest constriction rather than the size of the whole instrument - the same
-    /// choice a run makes, so the two agree.
-    /// </remarks>
+    /// <summary>The length the Knudsen number is taken against, in meters: the one a run takes, so the two agree.</summary>
     private static double Aperture(CompiledModel model) => RunCommand.SmallestAperture(model);
 
     /// <summary>Flies the nominal ion through its own gas and samples the path.</summary>
