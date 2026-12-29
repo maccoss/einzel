@@ -4,6 +4,8 @@ using Einzel.Core.Errors;
 using Einzel.Core.Model;
 using Einzel.Core.Units;
 
+using static Einzel.Commands.ModelFormulas;
+
 namespace Einzel.Commands;
 
 /// <summary>What one generator gives an electrode.</summary>

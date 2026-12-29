@@ -63,20 +63,37 @@ public static class ElectrodeDrag
         ArgumentNullException.ThrowIfNull(matrix);
 
         double[] grabbed = [grabbedMm.X, grabbedMm.Y, grabbedMm.Z];
+
+        return Along(
+            electrode.Axes.Select(axis => (axis, axis == 'y' && electrode.Radial
+                ? Outward(matrix, grabbed)
+                : Direction(electrode, "xyz".IndexOf(axis, StringComparison.Ordinal), grabbed))),
+            matrix, widthPx, heightPx, acrossPx, downPx);
+    }
+
+    /// <summary>The move a drag asks for of something that may go some ways and not others.</summary>
+    /// <param name="ways">The axes it may go along, each with which way in space that is.</param>
+    /// <param name="matrix">The matrix the picture is drawn with.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <param name="acrossPx">How far right the mouse has gone.</param>
+    /// <param name="downPx">How far down.</param>
+    /// <returns>The move, or null where it cannot go any way this view shows.</returns>
+    internal static ElectrodeStep? Along(
+        IEnumerable<(char Axis, double[] Way)> ways, IReadOnlyList<double> matrix,
+        double widthPx, double heightPx, double acrossPx, double downPx)
+    {
         var seen = new List<(char Axis, double X, double Y, double Length)>();
 
-        foreach (var axis in electrode.Axes)
+        foreach (var (axis, d) in ways)
         {
-            var d = axis == 'y' && electrode.Radial
-                ? Outward(matrix, grabbed)
-                : Direction(electrode, "xyz".IndexOf(axis, StringComparison.Ordinal), grabbed);
             var x = 0.5 * widthPx * ((matrix[0] * d[0]) + (matrix[4] * d[1]) + (matrix[8] * d[2]));
             var y = -0.5 * heightPx * ((matrix[1] * d[0]) + (matrix[5] * d[1]) + (matrix[9] * d[2]));
 
             seen.Add((axis, x, y, Math.Sqrt((x * x) + (y * y))));
         }
 
-        // The scale of the picture: every axis the instrument has, not only those this electrode may go along.
+        // The scale of the picture: every axis the instrument has, not only those this may go along.
         var scale = Scale(matrix, widthPx, heightPx);
 
         seen.RemoveAll(s => !(s.Length >= SeenAtLeast * scale) || s.Length == 0.0);

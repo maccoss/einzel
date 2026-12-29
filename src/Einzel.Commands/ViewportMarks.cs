@@ -1,0 +1,219 @@
+using System.Globalization;
+
+namespace Einzel.Commands;
+
+/// <summary>Where ions start, are detected or are recorded, as the picture marks it.</summary>
+/// <param name="Kind">What it is.</param>
+/// <param name="Name">The ion whose own source it is, or the plane's name; null for the model's source and the plane the detector always has.</param>
+/// <param name="PointMm">Where, in millimeters.</param>
+/// <param name="Direction">The way the ions set off, the way the detector faces, or the way through a recording plane.</param>
+/// <param name="RadiusMm">How far a detector reaches from that point, or null where it has no edge.</param>
+public sealed record PlacedMark(
+    PlaceKind Kind, string? Name, IReadOnlyList<double> PointMm, IReadOnlyList<double> Direction, double? RadiusMm)
+{
+    /// <summary>What it is called at the head of its card.</summary>
+    public string Title => (Kind, Name) switch
+    {
+        (PlaceKind.Source, null) => "Ion source",
+        (PlaceKind.Source, _) => $"Source of {Name}",
+        (PlaceKind.Detector, null) => "Detector",
+        (PlaceKind.Detector, _) => $"Detector {Name}",
+        _ => $"Recording plane {Name}",
+    };
+
+    /// <summary>The axes moving it along changes anything: all of them, or for a plane with no edge those it does not lie along.</summary>
+    public string Axes => Kind == PlaceKind.Source || RadiusMm is not null
+        ? "xyz"
+        : string.Concat("xyz".Where((_, a) => Math.Abs(Direction[a]) > 1e-9));
+
+    /// <summary>What it is and where, a line each, for a window and a terminal alike.</summary>
+    /// <returns>The lines.</returns>
+    public IReadOnlyList<string> Lines()
+    {
+        var at = string.Create(CultureInfo.InvariantCulture, $"x {PointMm[0] + 0.0:0.###}, y {PointMm[1] + 0.0:0.###}, z {PointMm[2] + 0.0:0.###} mm");
+
+        return Kind switch
+        {
+            PlaceKind.Source => [$"Ions start at {at}, heading {Way()}."],
+            PlaceKind.Detector =>
+            [
+                $"At {at}, facing {Way()}. A flight ends here.",
+                RadiusMm is { } radius
+                    ? string.Create(CultureInfo.InvariantCulture, $"It reaches {radius:0.###} mm from there. An ion that passes farther out has missed it.")
+                    : "It has no edge, so an ion that reaches it anywhere has arrived.",
+            ],
+            _ => [$"At {at}. Each ion is recorded as it crosses, and flies on. The way through is {Way()}."],
+        };
+    }
+
+    /// <summary>Whether another is the same thing, wherever it stands.</summary>
+    /// <param name="other">The other, or null.</param>
+    /// <returns>True where they are.</returns>
+    public bool Same(PlacedMark? other) => other is not null && other.Kind == Kind && other.Name == Name;
+
+    private string Way()
+    {
+        var along = Enumerable.Range(0, 3).Where(a => Math.Abs(Direction[a]) > 1e-9).ToList();
+
+        return along.Count == 1
+            ? $"along {(Direction[along[0]] < 0.0 ? "-" : string.Empty)}{"xyz"[along[0]]}"
+            : string.Create(CultureInfo.InvariantCulture, $"({Direction[0] + 0.0:0.###}, {Direction[1] + 0.0:0.###}, {Direction[2] + 0.0:0.###})");
+    }
+}
+
+/// <summary>Finds, outlines and drags the marks of a picture that stand for a source, a detector or a recording plane.</summary>
+/// <remarks>
+/// Taken hold of by its lines and not by the area inside them: a detector's circle may be the widest thing in the picture, and the
+/// electrodes seen through it are clicked far more often. One axis at a time and in round steps, as an electrode goes (<see cref="ElectrodeDrag"/>).
+/// </remarks>
+public static class ViewportMarks
+{
+    /// <summary>How near a line of a mark the pointer has to be, in pixels.</summary>
+    public const double ReachPx = 6.0;
+
+    /// <summary>Everything a picture marks.</summary>
+    /// <param name="scene">The scene drawn.</param>
+    /// <returns>The marks, in the order drawn.</returns>
+    public static IReadOnlyList<PlacedMark> Of(ViewportOutcome scene) => [.. ViewportPicture.Marks(scene).Select(m => m.Mark)];
+
+    /// <summary>The mark at a place on the picture.</summary>
+    /// <param name="scene">The scene drawn.</param>
+    /// <param name="picture">Its layers, as drawn, for what metal is in front.</param>
+    /// <param name="camera">The matrix the picture is drawn with.</param>
+    /// <param name="marks">The matrix its marks are drawn with, which a cut moves in front of its plane.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <param name="xPx">The place, from the left.</param>
+    /// <param name="yPx">From the top.</param>
+    /// <returns>The nearest within reach that can be seen there, or null.</returns>
+    public static PlacedMark? At(
+        ViewportOutcome scene, IReadOnlyList<PictureLayer> picture, double[] camera, double[] marks,
+        double widthPx, double heightPx, double xPx, double yPx)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        ArgumentNullException.ThrowIfNull(camera);
+        ArgumentNullException.ThrowIfNull(marks);
+
+        var near = ViewportPicture.Marks(scene)
+            .Select(m => (m.Mark, Nearest: Nearest(m.Lines, marks, widthPx, heightPx, xPx, yPx)))
+            .Where(m => m.Nearest.Px <= ReachPx)
+            .OrderBy(m => m.Nearest.Px)
+            .ToList();
+
+        if (near.Count == 0)
+        {
+            return null;
+        }
+
+        var solid = picture.Where(layer => layer.WritesDepth && layer.Meshes.Count > 0).ToList();
+
+        // Asked at the point of the line and not at the pointer: beside a line that runs along an electrode's edge the pointer may be on the metal.
+        return near.FirstOrDefault(m =>
+        {
+            var (x, y, z) = m.Nearest.Clip;
+            var hit = ViewportPick.At(solid, camera, widthPx / heightPx, x, y, (0.0, 0.0, 0.0));
+
+            return !hit.OnSurface
+                || z <= (camera[2] * hit.PointMm.X) + (camera[6] * hit.PointMm.Y) + (camera[10] * hit.PointMm.Z) + camera[14] + 1e-6;
+        }).Mark;
+    }
+
+    /// <summary>A mark's lines where a drag would put it, on the picture.</summary>
+    /// <param name="scene">The scene drawn.</param>
+    /// <param name="mark">Which.</param>
+    /// <param name="step">The move, or null for where it is.</param>
+    /// <param name="matrix">The matrix its marks are drawn with.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <returns>Each line as x and y pairs in pixels, from the top left.</returns>
+    public static IReadOnlyList<IReadOnlyList<double>> Outline(
+        ViewportOutcome scene, PlacedMark mark, ElectrodeStep? step, IReadOnlyList<double> matrix, double widthPx, double heightPx)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+        ArgumentNullException.ThrowIfNull(matrix);
+
+        var by = step?.ByMm ?? [0.0, 0.0, 0.0];
+
+        return
+        [
+            .. ViewportPicture.Marks(scene).Where(m => m.Mark.Same(mark)).Take(1).SelectMany(m => m.Lines).Select(line =>
+                (IReadOnlyList<double>)[.. Enumerable.Range(0, line.PointsMm.Count / 3).SelectMany(i =>
+                {
+                    var (x, y, _) = Clip(matrix, line.PointsMm[3 * i] + by[0], line.PointsMm[(3 * i) + 1] + by[1], line.PointsMm[(3 * i) + 2] + by[2]);
+
+                    return new[] { 0.5 * widthPx * (1.0 + x), 0.5 * heightPx * (1.0 - y) };
+                })]),
+        ];
+    }
+
+    /// <summary>Whether a place on the picture is on a mark that is selected, which is drawn over whatever is in front of it.</summary>
+    /// <param name="outline">Its lines, from <see cref="Outline"/>.</param>
+    /// <param name="xPx">The place, from the left.</param>
+    /// <param name="yPx">From the top.</param>
+    /// <returns>True within <see cref="ReachPx"/> of one of them.</returns>
+    public static bool Holds(IReadOnlyList<IReadOnlyList<double>> outline, double xPx, double yPx)
+    {
+        ArgumentNullException.ThrowIfNull(outline);
+
+        return outline.Any(line => Enumerable.Range(1, Math.Max(0, (line.Count / 2) - 1))
+            .Any(i => Along(line[(2 * i) - 2], line[(2 * i) - 1], line[2 * i], line[(2 * i) + 1], xPx, yPx).Px <= ReachPx));
+    }
+
+    /// <summary>The move a drag of a mark asks for.</summary>
+    /// <param name="mark">Which.</param>
+    /// <param name="matrix">The matrix the picture is drawn with.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <param name="acrossPx">How far right the mouse has gone.</param>
+    /// <param name="downPx">How far down.</param>
+    /// <returns>The move, or null where it cannot go any way this view shows.</returns>
+    public static ElectrodeStep? Drag(
+        PlacedMark mark, IReadOnlyList<double> matrix, double widthPx, double heightPx, double acrossPx, double downPx)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+        ArgumentNullException.ThrowIfNull(matrix);
+
+        return ElectrodeDrag.Along(
+            mark.Axes.Select(axis => (axis, Enumerable.Range(0, 3).Select(a => "xyz"[a] == axis ? 1.0 : 0.0).ToArray())),
+            matrix, widthPx, heightPx, acrossPx, downPx);
+    }
+
+    private static (double Px, (double X, double Y, double Z) Clip) Nearest(
+        IReadOnlyList<PictureLine> lines, double[] matrix, double widthPx, double heightPx, double xPx, double yPx)
+    {
+        var best = (Px: double.PositiveInfinity, Clip: (X: 0.0, Y: 0.0, Z: 0.0));
+
+        foreach (var line in lines)
+        {
+            for (var i = 3; i + 2 < line.PointsMm.Count; i += 3)
+            {
+                var a = Clip(matrix, line.PointsMm[i - 3], line.PointsMm[i - 2], line.PointsMm[i - 1]);
+                var b = Clip(matrix, line.PointsMm[i], line.PointsMm[i + 1], line.PointsMm[i + 2]);
+                var (px, part) = Along(
+                    0.5 * widthPx * (1.0 + a.X), 0.5 * heightPx * (1.0 - a.Y), 0.5 * widthPx * (1.0 + b.X), 0.5 * heightPx * (1.0 - b.Y), xPx, yPx);
+
+                if (px < best.Px)
+                {
+                    best = (px, (a.X + (part * (b.X - a.X)), a.Y + (part * (b.Y - a.Y)), a.Z + (part * (b.Z - a.Z))));
+                }
+            }
+        }
+
+        return best;
+    }
+
+    // How far a place is from a stretch of line, and how much of the way along it the nearest point is.
+    private static (double Px, double Part) Along(double x0, double y0, double x1, double y1, double x, double y)
+    {
+        var (dx, dy) = (x1 - x0, y1 - y0);
+        var square = (dx * dx) + (dy * dy);
+        var part = square > 0.0 ? Math.Clamp((((x - x0) * dx) + ((y - y0) * dy)) / square, 0.0, 1.0) : 0.0;
+
+        return (Math.Sqrt(Math.Pow(x - x0 - (part * dx), 2) + Math.Pow(y - y0 - (part * dy), 2)), part);
+    }
+
+    private static (double X, double Y, double Z) Clip(IReadOnlyList<double> m, double x, double y, double z) => (
+        (m[0] * x) + (m[4] * y) + (m[8] * z) + m[12],
+        (m[1] * x) + (m[5] * y) + (m[9] * z) + m[13],
+        (m[2] * x) + (m[6] * y) + (m[10] * z) + m[14]);
+}

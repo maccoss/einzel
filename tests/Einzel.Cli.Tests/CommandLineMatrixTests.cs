@@ -57,10 +57,13 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["ion remove"] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2"],
         ["plane add"] = ["{root}/models/lens.json", "--dry-run"],
         ["plane rename"] = ["{root}/models/planes.json", "--dry-run", "--plane", "1", "--name", "exit"],
+        ["plane move"] = ["{root}/models/planes.json", "--dry-run", "--plane", "1", "--by-mm", "1,0"],
         ["plane remove"] = ["{root}/models/planes.json", "--dry-run", "--plane", "1"],
         ["source list"] = [Model],
         ["source from"] = [Model, "--dry-run", "--file", "{root}/results/other.crossings.csv"],
         ["source reset"] = ["{root}/models/recorded.json", "--dry-run"],
+        ["source move"] = ["{root}/models/lens.json", "--dry-run", "--by-mm", "0.1,0"],
+        ["detector move"] = ["{root}/models/lens.json", "--dry-run", "--by-mm", "0.1,0"],
         ["parameter add"] = ["{root}/models/lens.json", "--dry-run", "--name", "spare", "--unit", "mm", "--value", "2"],
         ["parameter tie"] = ["{root}/models/lens.json", "--dry-run", "--name", "gap", "--formula", "boreRadius"],
         ["parameter free"] = ["{root}/models/tied.json", "--dry-run", "--name", "gap"],
@@ -272,7 +275,13 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("source from", "file")] = [Model, "--dry-run"],
         [("plane rename", "plane")] = ["{root}/models/planes.json", "--dry-run", "--name", "exit"],
         [("plane rename", "name")] = ["{root}/models/planes.json", "--dry-run", "--plane", "1"],
+        [("plane move", "plane")] = ["{root}/models/planes.json", "--dry-run", "--by-mm", "1,0"],
+        [("plane move", "by-mm")] = ["{root}/models/planes.json", "--dry-run", "--plane", "1"],
         [("plane remove", "plane")] = ["{root}/models/planes.json", "--dry-run"],
+        [("source move", "by-mm")] = ["{root}/models/lens.json", "--dry-run"],
+        [("source move", "ion")] = ["{root}/models/marks.json", "--dry-run", "--by-mm", "0.1,0"],
+        [("detector move", "by-mm")] = ["{root}/models/lens.json", "--dry-run"],
+        [("detector move", "plane")] = ["{root}/models/marks.json", "--dry-run", "--by-mm", "0.1,0"],
         [("parameter add", "name")] = ["{root}/models/lens.json", "--dry-run", "--unit", "mm", "--value", "2"],
         [("parameter add", "unit")] = ["{root}/models/lens.json", "--dry-run", "--name", "spare", "--value", "2"],
         [("parameter add", "value")] = ["{root}/models/lens.json", "--dry-run", "--name", "spare", "--unit", "mm"],
@@ -319,6 +328,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
     private static readonly Dictionary<(string Verb, string Flag), (string Good, string? Bad)> Overrides = new()
     {
         [("probe", "of")] = ("field", "strength"),
+        [("source move", "ion")] = ("heavy", null),
         [("export", "out")] = ("{root}/out.obj", "{root}/out.bin"),
         [("probe", "out")] = ("{root}/out.svg", "{root}/out.bin"),
         [("render plot", "out")] = ("{root}/out.svg", "{root}/out.bin"),
@@ -554,6 +564,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(0, Program.Main(["ion", "add", Path.Combine(_root, "models", "mixture.json"), "--mz", "600"]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "planes.json"), "--from-template", "einzel-lens"]));
         Assert.Equal(0, Program.Main(["plane", "add", Path.Combine(_root, "models", "planes.json"), "--name", "xy"]));
+
+        // One with an ion that starts from a place of its own, and a second plane its flights can end at.
+        File.WriteAllText(Path.Combine(_root, "models", "marks.json"), PlaceCommandTests.WithMarks("xy"));
 
         // One another model's run wrote, and a model that starts from it.
         Directory.CreateDirectory(Path.Combine(_root, "results"));

@@ -207,7 +207,7 @@ public static partial class Program
         return true;
     }
 
-    private static bool TryBy(CommandLine options, out double[] by)
+    private static bool TryBy(CommandLine options, out double[] by, string usage = ElectrodeUsage)
     {
         by = [];
 
@@ -218,7 +218,7 @@ public static partial class Program
 
         if (given is null)
         {
-            UsageRefusal(options, ElectrodeUsage, "say how far with --by-mm", FlagPath.Of("by-mm"));
+            UsageRefusal(options, usage, "say how far with --by-mm", FlagPath.Of("by-mm"));
             return false;
         }
 

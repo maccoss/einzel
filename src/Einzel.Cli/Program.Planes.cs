@@ -8,6 +8,7 @@ public static partial class Program
     private const string PlaneUsage =
         "usage: einzel plane add <model.json> [--at-mm <x,y,z>] [--facing <x,y,z>] [--name <name>]\n"
         + "       einzel plane rename <model.json> --plane <plane> --name <name>\n"
+        + "       einzel plane move <model.json> --plane <plane> --by-mm <x,y,z>\n"
         + "       einzel plane remove <model.json> --plane <plane>\n"
         + "a plane records each ion that crosses it, and the ion flies on. without --at-mm and --facing it is\n"
         + "half way from the source to the detector and parallel to it, or past the planes already on that way.\n"
@@ -22,6 +23,8 @@ public static partial class Program
                 return PlaneAdd(options);
             case "rename":
                 return PlaneRename(options);
+            case "move":
+                return PlaneMove(options);
             case "remove":
                 return PlaneRemove(options);
             default:
@@ -65,6 +68,11 @@ public static partial class Program
             ? Finish(options, PlaneCommand.Rename(model, plane, name))
             : UsageRefusal(options, PlaneUsage, "plane rename needs --name", FlagPath.Of("name"));
     }
+
+    private static int PlaneMove(CommandLine options) =>
+        WhichPlane(options, "move", out var model, out var plane) && TryBy(options, out var by, PlaneUsage)
+            ? Finish(options, PlaceCommand.Move(model, PlaceKind.Plane, plane, by))
+            : (int)ExitCode.ValidationFailure;
 
     private static int PlaneRemove(CommandLine options) =>
         WhichPlane(options, "remove", out var model, out var plane)

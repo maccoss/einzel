@@ -31,8 +31,9 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         ["electrode remove"] = ("ElectrodeRemove", []), ["electrode resize"] = ("ElectrodeResize", []),
         ["electrode set"] = ("ElectrodeSet", []),
         ["ion add"] = ("IonAdd", []), ["ion rename"] = ("IonRename", []), ["ion remove"] = ("IonRemove", []),
-        ["plane add"] = ("PlaneAdd", []), ["plane rename"] = ("PlaneRename", []), ["plane remove"] = ("PlaneRemove", []),
-        ["source list"] = ("SourceList", []), ["source from"] = ("SourceFrom", []), ["source reset"] = ("SourceReset", []),
+        ["plane add"] = ("PlaneAdd", []), ["plane rename"] = ("PlaneRename", []), ["plane move"] = ("PlaneMove", []), ["plane remove"] = ("PlaneRemove", []),
+        ["source list"] = ("SourceList", []), ["source from"] = ("SourceFrom", []), ["source reset"] = ("SourceReset", []), ["source move"] = ("SourceMove", []),
+        ["detector move"] = ("Detector", []),
         ["parameter add"] = ("ParameterAdd", []), ["parameter tie"] = ("ParameterTie", []), ["parameter free"] = ("ParameterFree", []), ["parameter remove"] = ("ParameterRemove", []),
         ["expect"] = ("Expect", []),
         ["gas flow"] = ("GasFlow", []), ["gas pressure"] = ("GasPressure", []),
@@ -580,7 +581,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         foreach (var verb in VerbFlags.Families)
         {
             var members = VerbFlags.ByVerb.Where(e => e.Key == verb || e.Key.StartsWith(verb + " ", StringComparison.Ordinal)).ToList();
-            Assert.True(members.Count > 1, $"{verb} has sub-verbs");
+            Assert.True(members.Any(m => m.Key != verb), $"{verb} has sub-verbs");
 
             foreach (var (key, flags) in members)
             {

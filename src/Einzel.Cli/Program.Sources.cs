@@ -9,10 +9,12 @@ public static partial class Program
         "usage: einzel source list <model.json>\n"
         + "       einzel source from <model.json> --file <recording.csv> [--plane <plane>] [--way through|back] [--in-place]\n"
         + "       einzel source reset <model.json>\n"
+        + "       einzel source move <model.json> --by-mm <x,y,z> [--ion <ion>]\n"
         + "from starts the model's ions as another model's run recorded them at a plane, in results/<model>.crossings.csv\n"
         + "(einzel plane add). they are put where the model's ions started before and turned to set off the way those did;\n"
         + "--in-place leaves them where they were recorded. list says what the project has recorded.\n"
-        + "each takes [--json], and from and reset take [--dry-run]\n";
+        + "move keeps the formula that places it, as einzel electrode move does. --ion is for an ion with a source of its own.\n"
+        + "each takes [--json], and all but list take [--dry-run]\n";
 
     private static int Source(string[] args, CommandLine options)
     {
@@ -24,6 +26,8 @@ public static partial class Program
                 return SourceFrom(options);
             case "reset":
                 return SourceReset(options);
+            case "move":
+                return SourceMove(options);
             default:
                 return UsageRefusal(options, SourceUsage, "source needs an action and a model");
         }
@@ -76,6 +80,18 @@ public static partial class Program
             ? Finish(options, SourceCommand.From(
                 options.Positional[1], file, options.Value("plane"), options.Value("way"), options.Has("in-place")))
             : UsageRefusal(options, SourceUsage, "source from needs --file", FlagPath.Of("file"));
+    }
+
+    private static int SourceMove(CommandLine options)
+    {
+        if (options.Positional.Count < 2)
+        {
+            return UsageRefusal(options, SourceUsage, "source move needs a model");
+        }
+
+        return TryBy(options, out var by, SourceUsage)
+            ? Finish(options, PlaceCommand.Move(options.Positional[1], PlaceKind.Source, options.Value("ion"), by))
+            : (int)ExitCode.ValidationFailure;
     }
 
     private static int SourceReset(CommandLine options) => options.Positional.Count < 2
