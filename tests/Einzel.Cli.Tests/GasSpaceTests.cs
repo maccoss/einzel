@@ -35,11 +35,27 @@ public sealed class GasSpaceTests(ITestOutputHelper output) : IDisposable
     {
         var model = New("--from-example", "gas-flow-carry");
         var profile = RegimeCommand.Execute(model, 8);
-        var compiled = ModelValidator.Validate(JsonSerializer.Deserialize<ModelDocument>(File.ReadAllText(model), Io.ModelJson.Options)!).Model!;
+        var compiled = Compiled(model);
 
         output.WriteLine($"{profile.ApertureMm:F3} mm");
         Assert.Equal((compiled.DetectorPoint - compiled.SourcePosition).Length * 1e3, profile.ApertureMm, 1e-9);
     }
+
+    /// <summary>Of several boxes it is the widest one's shortest side, and never more than that where the metal is further.</summary>
+    [Fact]
+    public void OfSeveralBoxesItIsTheWidest()
+    {
+        var model = Compiled(New("--from-template", "linear-ion-trap-3d"));
+        var sides = model.Fields.Select(f => f.Solve3D!)
+            .Select(b => new[] { b.MaxX - b.MinX, b.MaxY - b.MinY, b.MaxZ - b.MinZ }.Min()).ToList();
+
+        output.WriteLine(string.Join(", ", sides.Select(s => $"{s * 1e3:F2} mm")));
+        Assert.True(sides.Max() > 1.1 * sides.Min());
+        Assert.Equal(sides.Max(), RunCommand.GasSpace(model, Fields.FieldFreeSpace.Instance), 1e-12);
+    }
+
+    private static CompiledModel Compiled(string path) =>
+        ModelValidator.Validate(JsonSerializer.Deserialize<ModelDocument>(File.ReadAllText(path), Io.ModelJson.Options)!).Model!;
 
     private string New(string from, string name)
     {

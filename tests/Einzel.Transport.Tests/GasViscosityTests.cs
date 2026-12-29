@@ -40,6 +40,23 @@ public sealed class GasViscosityTests(ITestOutputHelper output)
         Assert.Equal(1.0, path / expected, 0.05);
     }
 
+    /// <summary>A hot gas's molecules go further, as its viscosity at 20 and at 100 C says.</summary>
+    /// <remarks>
+    /// The viscosities, in units of 1e-5 Pa s, are of a table the powers of temperature are not from: engineeringtoolbox.com, "Gases - Dynamic Viscosity".
+    /// </remarks>
+    [Theory]
+    [InlineData(4.0026, 1.96, 2.32)]
+    [InlineData(28.0134, 1.76, 2.12)]
+    [InlineData(131.293, 2.28, 2.88)]
+    public void AHotGasGoesFurther(double massDa, double at20, double at100)
+    {
+        var expected = at100 / at20 * Math.Sqrt(373.15 / 293.15);
+        var ratio = GasViscosity.MeanFreePathSi(massDa * Dalton, 373.15, 1.0) / GasViscosity.MeanFreePathSi(massDa * Dalton, 293.15, 1.0);
+
+        output.WriteLine($"{massDa} Da: {ratio:F4} against {expected:F4}");
+        Assert.Equal(1.0, ratio / expected, 0.01);
+    }
+
     [Fact]
     public void AGasThatIsNotKnownIsGivenTheShortestPathOfThoseThatAre()
     {
