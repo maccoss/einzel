@@ -175,6 +175,12 @@ public static class PhaseCommand
     private static double Tidy(double value) =>
         double.Parse(value.ToString("G12", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
 
+    /// <summary>The parameters that say where an electrode is, how the field is driven, the ions or the gas, directly or through others.</summary>
+    /// <param name="document">The model.</param>
+    /// <returns>Their names. A phase does not change what they say of these, whatever it sets them to.</returns>
+    internal static IReadOnlySet<string> OutsideThePhases(ModelDocument document) =>
+        Editing.Reached(JsonNode.Parse(ModelJson.Write(document))!.AsObject()).Places;
+
     private sealed class Editing : ModelEditing
     {
         private readonly Dictionary<string, Quantity> _values;
@@ -398,7 +404,7 @@ public static class PhaseCommand
                 "a phase can change " + string.Join(", ", settable));
             Require(
                 settable.Contains(setting), flag,
-                Reached().Places.Contains(setting)
+                Reached(Root).Places.Contains(setting)
                     ? $"'{setting}' says something that stays as it is for the whole run - where an electrode is, how the field is driven, the ions or the gas - and a phase would change only the rest"
                     : $"nothing an electrode holds follows from '{setting}', so the phase would change nothing",
                 "a phase can change " + string.Join(", ", settable));
@@ -418,7 +424,7 @@ public static class PhaseCommand
         /// <summary>The free parameters that say what an electrode holds, and nothing about where one is, the ions or the gas.</summary>
         public IReadOnlyList<string> Settable()
         {
-            var (holds, places) = Reached();
+            var (holds, places) = Reached(Root);
 
             return
             [
@@ -432,11 +438,12 @@ public static class PhaseCommand
         }
 
         // What an electrode holds comes from, and what says where one is, how the field is driven, the ions or the gas.
-        private (HashSet<string> Holds, HashSet<string> Places) Reached()
+        public static (HashSet<string> Holds, HashSet<string> Places) Reached(JsonObject root)
         {
+            var parameters = root["parameters"] as JsonObject ?? [];
             var (holds, places) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
 
-            foreach (var element in (Root["fields"] as JsonArray ?? []).OfType<JsonObject>())
+            foreach (var element in (root["fields"] as JsonArray ?? []).OfType<JsonObject>())
             {
                 if ((element["solve"] ?? element["solve3d"]) is not JsonObject solve)
                 {
@@ -457,49 +464,49 @@ public static class PhaseCommand
             }
 
             // The ion's mass may set a voltage, and it is the ion's: a phase that changed it would change the voltage alone.
-            foreach (var (key, value) in Root.Where(p => p.Key is not ("fields" or "parameters" or "sequence")))
+            foreach (var (key, value) in root.Where(p => p.Key is not ("fields" or "parameters" or "sequence")))
             {
                 Reach(value, places);
             }
 
             return (holds, places);
-        }
 
-        // Every parameter a part of the document comes from, directly or through others.
-        private void Reach(JsonNode? node, HashSet<string> found)
-        {
-            switch (node)
+            // Every parameter a part of the document comes from, directly or through others.
+            void Reach(JsonNode? node, HashSet<string> found)
             {
-                case JsonArray items:
-                    foreach (var item in items)
-                    {
-                        Reach(item, found);
-                    }
-
-                    break;
-
-                case JsonObject members:
-                    foreach (var (key, value) in members)
-                    {
-                        if (key != "expression")
+                switch (node)
+                {
+                    case JsonArray items:
+                        foreach (var item in items)
                         {
-                            Reach(value, found);
-                            continue;
+                            Reach(item, found);
                         }
 
-                        foreach (var formula in value is JsonArray several ? several.Select(v => (string?)v) : [(string?)value])
+                        break;
+
+                    case JsonObject members:
+                        foreach (var (key, value) in members)
                         {
-                            foreach (var name in formula is null ? [] : ExpressionEvaluator.References(formula))
+                            if (key != "expression")
                             {
-                                if (found.Add(name))
+                                Reach(value, found);
+                                continue;
+                            }
+
+                            foreach (var formula in value is JsonArray several ? several.Select(v => (string?)v) : [(string?)value])
+                            {
+                                foreach (var name in formula is null ? [] : ExpressionEvaluator.References(formula))
                                 {
-                                    Reach(Parameters[name], found);
+                                    if (found.Add(name))
+                                    {
+                                        Reach(parameters[name], found);
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    break;
+                        break;
+                }
             }
         }
 

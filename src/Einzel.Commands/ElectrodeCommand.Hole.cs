@@ -326,8 +326,26 @@ public static partial class ElectrodeCommand
             const string LessHalf = " - ", MoreHalf = " + ";
 
             return low.IndexOf(LessHalf, StringComparison.Ordinal) is > 0 and var i && low[..i] is var middle && middle.All(char.IsLetterOrDigit)
-                && high == middle + MoreHalf + low[(i + LessHalf.Length)..]
+                && low[(i + LessHalf.Length)..] is var half && !AddsUp(half) && high == middle + MoreHalf + half
                 ? middle : $"({Sum(low, '+', high)}) / 2";
+        }
+
+        // Whether a formula has a term added or taken away outside brackets, which would be of the middle and not of the size.
+        private static bool AddsUp(string formula)
+        {
+            var deep = 0;
+
+            foreach (var c in formula)
+            {
+                deep += c switch { '(' => 1, ')' => -1, _ => 0 };
+
+                if (deep == 0 && c is '+' or '-')
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // A bare 0 stands for a length where it is the whole of a formula and nowhere in one.

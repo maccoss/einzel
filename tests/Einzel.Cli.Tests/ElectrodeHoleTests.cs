@@ -244,6 +244,31 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    /// <summary>
+    /// An electrode moved along by a term after its half size is cut in its own middle. The term was read as part of the size, and the hole
+    /// went where the electrode would have been without it.
+    /// </summary>
+    [Theory]
+    [InlineData("plateCenterX - plateSizeX / 2 + plateSizeY", "plateCenterX + plateSizeX / 2 + plateSizeY")]
+    [InlineData("plateCenterX - plateSizeX / 2 - plateSizeY", "plateCenterX + plateSizeX / 2 - plateSizeY")]
+    [InlineData("plateCenterX - (plateSizeX + plateSizeX) / 4", "plateCenterX + (plateSizeX + plateSizeX) / 4")]
+    public void OneMovedAlongIsCutInItsOwnMiddle(string low, string high)
+    {
+        var path = New("empty-3d-box");
+        var model = JsonNode.Parse(File.ReadAllText(path), null, new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true })!.AsObject();
+        var plate = model["fields"]![0]!["solve3d"]!["electrodes"]![0]!;
+
+        (plate["minX"], plate["maxX"]) = (new JsonObject { ["expression"] = low }, new JsonObject { ["expression"] = high });
+        File.WriteAllText(path, model.ToJsonString());
+
+        Do(path, ElectrodeCommand.Cut(path, "plate", new NewHole { RadiusMm = 0.4, Through = "z" }));
+
+        var metal = Read(path).Fields[0].Solve3D!.Electrodes.Single();
+        var (middle, y) = (0.5 * (metal.Bounds.MinX + metal.Bounds.MaxX), 0.5 * (metal.Bounds.MinY + metal.Bounds.MaxY));
+        Assert.True(metal.SignedDistance(middle, y, 0.0) > 0.0);
+        Assert.True(metal.SignedDistance(middle + 0.0005, y, 0.0) < 0.0);
+    }
+
     /// <summary>A rod about the axis is cut across, where the bare 0 is its center.</summary>
     [Fact]
     public void ARodAboutTheAxisIsCutAcross()

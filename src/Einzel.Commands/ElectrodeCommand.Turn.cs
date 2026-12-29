@@ -111,8 +111,27 @@ public static partial class ElectrodeCommand
         {
             var was = target.Electrode["tiltHalfTurns"] as JsonObject;
 
+            var said = _changed.Count;
+            var angle = Angle(target, was, about, degrees);
+
+            // Turned back to where it was first, it is a box that was never turned: it can be cut, resized, and turned about another axis.
+            if (NamesIn(Formula(angle)!) is [var own] && (string?)angle["expression"] == $"{own} / {PerHalfTurn}" && (double)Parameters[own]!["value"]! == 0.0)
+            {
+                _changed.RemoveRange(said, _changed.Count - said);
+
+                if (was is not null && Formula(was) is not null)
+                {
+                    _changed.Add($"{own} is gone, as it stands square again");
+                }
+
+                Parameters.Remove(own);
+                target.Electrode.Remove("tiltAxis");
+                target.Electrode.Remove("tiltHalfTurns");
+                return;
+            }
+
             target.Electrode["tiltAxis"] = about;
-            target.Electrode["tiltHalfTurns"] = Angle(target, was, about, degrees);
+            target.Electrode["tiltHalfTurns"] = angle;
         }
 
         private void TurnPart(Target target, string about, double degrees)

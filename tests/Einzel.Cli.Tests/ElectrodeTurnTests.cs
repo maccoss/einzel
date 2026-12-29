@@ -196,6 +196,28 @@ public sealed class ElectrodeTurnTests : IDisposable
         Assert.Equal(-20.0 / 180.0, Metal(path).TiltHalfTurns, 12);
     }
 
+    /// <summary>
+    /// Turned back to where it was first, a box is one that was never turned: the document is the one it was, and it can be cut and turned
+    /// about another axis. It went on counting as turned, by 0 degrees.
+    /// </summary>
+    [Theory]
+    [InlineData(30.0, -30.0)]
+    [InlineData(90.0, 90.0)]
+    public void OneTurnedBackWasNeverTurned(double there, double back)
+    {
+        var path = With(part: false);
+        var before = ModelJson.Write(ModelJson.Parse(File.ReadAllText(path)));
+
+        Turn(path, "x", there);
+        Turn(path, "x", back);
+
+        Assert.Equal(before, ModelJson.Write(ModelJson.Parse(File.ReadAllText(path))));
+
+        Turn(path, "y", 10.0);
+        Turn(path, "y", -10.0);
+        Assert.True(ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.3 }).Outcome.Applied);
+    }
+
     /// <summary>What the format cannot turn is refused with what to do about it, and so is a turn that is none.</summary>
     [Fact]
     public void WhatCannotBeTurnedSaysSo()

@@ -70,11 +70,24 @@ public static partial class ModelSettings
     /// <param name="document">The model.</param>
     /// <returns>Their names; none where there are no phases.</returns>
     /// <remarks>
-    /// The last phase's values stay when it is over, so there is no time outside the phases. A phase may only change what an electrode
-    /// holds, so what one of them sets places no metal either. A ramp starts from where the setting stood and is not such a value.
+    /// The last phase's values stay when it is over, so there is no time outside the phases. One that the ions or the gas come from
+    /// as well is not held: those are what the model's own value makes them, all through the run. A ramp starts from where the
+    /// setting stood and is not such a value.
     /// </remarks>
-    internal static IReadOnlySet<string> HeldByEveryPhase(ModelDocument document) =>
-        document.Sequence is { Count: > 0 } phases
-            ? phases.Select(p => (p?.Set?.Keys ?? []).ToHashSet(StringComparer.Ordinal)).Aggregate((a, b) => [.. a.Intersect(b)])
-            : new HashSet<string>(StringComparer.Ordinal);
+    internal static IReadOnlySet<string> HeldByEveryPhase(ModelDocument document)
+    {
+        if (document.Sequence is not { Count: > 0 } phases)
+        {
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        var held = phases.Select(p => (p?.Set?.Keys ?? []).ToHashSet(StringComparer.Ordinal)).Aggregate((a, b) => [.. a.Intersect(b)]);
+
+        if (held.Count > 0)
+        {
+            held.ExceptWith(PhaseCommand.OutsideThePhases(document));
+        }
+
+        return held;
+    }
 }

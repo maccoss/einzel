@@ -213,6 +213,24 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
         Assert.Empty(ModelSettings.HeldByEveryPhase(ModelJson.Parse(root.ToJsonString())));
     }
 
+    /// <summary>
+    /// A setting every phase gives a value of its own and the ions come from as well is one to vary: the ions set off with the model's own
+    /// value. A scan of it was refused as one that would change nothing.
+    /// </summary>
+    [Fact]
+    public void WhatTheIonsComeFromIsTheModelsToSetWhateverThePhasesDo()
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(DeviceTemplates.Read("empty-flat-box"))!;
+        root["sequence"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"duration": {"value": 1, "unit": "us"}, "set": {"platePotential": {"value": 5, "unit": "V"} } }]""");
+
+        Assert.Equal(["platePotential"], ModelSettings.HeldByEveryPhase(ModelJson.Parse(root.ToJsonString())));
+
+        root["parameters"]!["twice"] = System.Text.Json.Nodes.JsonNode.Parse("""{"expression": "platePotential * 2", "unit": "V"}""");
+        root["source"]!["accelerationPotential"] = System.Text.Json.Nodes.JsonNode.Parse("""{"expression": "twice"}""");
+
+        Assert.Empty(ModelSettings.HeldByEveryPhase(ModelJson.Parse(root.ToJsonString())));
+    }
+
     /// <summary>A formula in a phase is refused as it was: only a study's own name for the number is read there.</summary>
     [Theory]
     [InlineData("duration", "holdTime")]
