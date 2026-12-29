@@ -767,6 +767,68 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("drawn", Io.ModelJson.Parse(worked).Transport!.Gas!.Polarizability!.Expression);
     }
 
+    /// <summary>What is given beside a gas's name is kept whichever is written first, and what the name changed or left is said.</summary>
+    /// <param name="first">What comes first.</param>
+    /// <param name="second">And after it.</param>
+    [Theory]
+    [InlineData("transport/gas/polarizability=0.21", "transport/gas/mass=helium")]
+    [InlineData("transport/gas/mass=helium", "transport/gas/polarizability=0.21")]
+    public void WhatIsGivenBesideAGasIsKept(string first, string second)
+    {
+        var path = Path.Combine(_root, "gas.json");
+        var text = InGas("\"polarizability\": { \"value\": 1.74, \"unit\": \"Å^3\" }, \"crossSection\": { \"value\": 250, \"unit\": \"Å^2\" }");
+
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(path, text);
+
+        var error = new StringWriter();
+        var (was, wasOut) = (Console.Error, Console.Out);
+
+        try
+        {
+            Console.SetError(error);
+            Console.SetOut(TextWriter.Null);
+            Program.Main(["outline", path, "--set", first, "--set", second]);
+        }
+        finally
+        {
+            Console.SetError(was);
+            Console.SetOut(wasOut);
+        }
+
+        var gas = Io.ModelJson.Parse(File.ReadAllText(path)).Transport!.Gas!;
+        Assert.Equal((4.0026, 0.21, 250.0), (gas.Mass!.Value, gas.Polarizability!.Value, gas.CrossSection!.Value));
+
+        var said = Assert.Single(error.ToString().Split('\n'), l => l.StartsWith("note: ", StringComparison.Ordinal));
+        Assert.Contains("transport/gas/crossSection is left at 250", said, StringComparison.Ordinal);
+        Assert.Contains("give this ion's in helium", said, StringComparison.Ordinal);
+
+        Assert.Contains("polarizability is 0.205", ModelSettings.WithTheGas(ModelSettings.With(text, "transport/gas/mass", "helium"), NamedGas.Called("helium")!, [])[0], StringComparison.Ordinal);
+        var worked = ModelSettings.With(InGas("\"polarizability\": { \"expression\": \"drawn\" }"), "transport/gas/mass", "argon");
+        Assert.Contains("worked out as 'drawn' and is left so", ModelSettings.WithTheGas(worked, NamedGas.Called("argon")!, []).Single(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A gas chosen to be drawn to its ions is given its own polarizability, and nitrogen's only where it is nitrogen or nothing says.</summary>
+    /// <param name="mass">The molecule's mass, or null where the model has none.</param>
+    /// <param name="polarizability">What goes with it.</param>
+    [Theory]
+    [InlineData("4.0026, \"unit\": \"Da\"", "0.205")]
+    [InlineData("6.64647e-27, \"unit\": \"kg\"", "0.205")]
+    [InlineData("28.0134, \"unit\": \"Da\"", "1.74")]
+    [InlineData(null, "1.74")]
+    public void AGasIsGivenItsOwnPolarizability(string? mass, string polarizability)
+    {
+        var model = System.Text.Json.Nodes.JsonNode.Parse(InGas("\"crossSection\": { \"value\": 250, \"unit\": \"Å^2\" }", mass ?? "1, \"unit\": \"Da\""))!;
+        model["transport"]!["gas"]!["model"] = "hardSphere";
+
+        if (mass is null)
+        {
+            model["transport"]!["gas"]!.AsObject().Remove("mass");
+        }
+
+        Assert.Contains(("transport/gas/polarizability", polarizability), ModelSettings.ToGoWith(model.ToJsonString(), "transport/gas/model", "langevin"));
+    }
+
     /// <summary>The list says which gas a mass is, and does not take carbon monoxide's for nitrogen's.</summary>
     /// <param name="mass">The mass, with its unit.</param>
     /// <param name="said">How what is said begins.</param>

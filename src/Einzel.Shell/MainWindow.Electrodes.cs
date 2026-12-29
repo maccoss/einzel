@@ -149,12 +149,19 @@ public sealed partial class MainWindow
             this.FindControl<TextBox>("ElectrodeCalled")!.Text = name;
         }
 
+        // Setting one of two does not take away what is typed for the other.
+        var typedFor = _boxed.Name == name && _boxed.Element == element && _boxed.Holds.Count == rows.Children.Count
+            ? _boxed.Holds.Zip(rows.Children.Select(r => ((r as DockPanel)?.Children[0] as StackPanel)?.Children[0] as TextBox))
+                .Where(b => holds.Contains(b.First) && b.Second?.Text is { } text && text != b.First.Value).ToDictionary(b => b.First, b => b.Second!.Text!)
+            : [];
+
         _boxed = (name, element, holds);
         rows.Children.Clear();
 
-        foreach (var (drive, label, value) in holds)
+        foreach (var hold in holds)
         {
-            var box = new TextBox { Text = value, Width = 76, MinHeight = 26, Padding = new(5, 3), FontSize = 12 };
+            var (drive, label, value) = hold;
+            var box = new TextBox { Text = typedFor.GetValueOrDefault(hold, value), Width = 76, MinHeight = 26, Padding = new(5, 3), FontSize = 12 };
             var set = new Button { Content = "Set" };
 
             AutomationProperties.SetName(box, label.Split('\n')[0]);
@@ -256,7 +263,20 @@ public sealed partial class MainWindow
             this.FindControl<ComboBox>("HoleKind")!.SelectedIndex = _editor.HoleKind;
             FillHoleForm();
         }
+        else if (HoleFieldsNow() is { } fresh && this.FindControl<ItemsControl>("HoleFields")!.ItemsSource is IReadOnlyList<ElectrodeField> shown
+            && !fresh.Select(f => f.Value).SequenceEqual(_holeOffered))
+        {
+            // It was moved or resized with the boxes open: what nobody typed follows it.
+            Items("HoleFields", ElectrodeEditor.Kept(shown, _holeOffered, fresh));
+            _holeOffered = [.. fresh.Select(f => f.Value)];
+        }
     }
+
+    // What the boxes for a hole were filled in with.
+    private IReadOnlyList<string> _holeOffered = [];
+
+    private IReadOnlyList<ElectrodeField>? HoleFieldsNow() =>
+        _editor?.HoleForm(this.FindControl<ComboBox>("HoleKind")!.SelectedIndex, this.FindControl<ComboBox>("HoleThrough")!.SelectedIndex);
 
     // The electrode the boxes for a row were made for.
     private (string Name, int Element)? _rowed;
@@ -368,9 +388,10 @@ public sealed partial class MainWindow
 
     private void FillHoleForm()
     {
-        if (_holed is not null && _editor is { } editor)
+        if (_holed is not null && HoleFieldsNow() is { } fields)
         {
-            Items("HoleFields", editor.HoleForm(this.FindControl<ComboBox>("HoleKind")!.SelectedIndex, this.FindControl<ComboBox>("HoleThrough")!.SelectedIndex));
+            _holeOffered = [.. fields.Select(f => f.Value)];
+            Items("HoleFields", fields);
         }
     }
 
@@ -476,6 +497,9 @@ public sealed partial class MainWindow
         FillForm();
     }
 
+    // Whether the boxes on show are a part's.
+    private bool _formOfPart;
+
     private void FillForm()
     {
         if (_fillingForm || AddingTo is not { } to || AddingShape is not { } shape)
@@ -494,7 +518,18 @@ public sealed partial class MainWindow
             this.FindControl<ComboBox>("PartUnit")!.IsVisible = _part.AsksUnit;
             Show("PartSays", _part.Refused ? null : _part.Says);
             Show("AddStatus", part && _part.Refused ? _part.Says : null);
-            Items("AddFields", part ? ElectrodeEditor.Form(_part.Look) : _editor!.Form(to.Element, shape));
+
+            // Another file or unit is another size, and the same name and potential.
+            var form = part ? ElectrodeEditor.Form(_part.Look) : _editor!.Form(to.Element, shape);
+            var was = part && _formOfPart ? this.FindControl<ItemsControl>("AddFields")!.ItemsSource as IReadOnlyList<ElectrodeField> : null;
+
+            foreach (var field in form.Where(f => f.Key is "name" or "volts"))
+            {
+                field.Value = was?.FirstOrDefault(f => f.Key == field.Key)?.Value ?? field.Value;
+            }
+
+            _formOfPart = part;
+            Items("AddFields", form);
         }
         finally
         {

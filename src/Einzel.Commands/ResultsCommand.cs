@@ -556,12 +556,13 @@ public static class ResultsCommand
         // A run that stepped a density is what its figures are read off, so they are read off
         // this one, and nothing is flown through a gas the run did not fly an ion in.
         IReadOnlyList<ValidityWarning> unplaced = [];
+        IReadOnlyList<IReadOnlyDictionary<string, string>>? absent = null;
 
         if (FiguresOfMerit.StepsADensity(model))
         {
             if (FiguresOfMerit.StepsOnlyADensity(model) && run.Densities is { } densities)
             {
-                (var ofEach, unplaced) = FiguresOfMerit.MeasureDensity(model, densities, telling);
+                (var ofEach, unplaced, absent) = FiguresOfMerit.MeasureDensity(model, densities, telling);
 
                 // The second run reports only as often as it is asked to, so a stop can arrive after its last report.
                 HeardStop(stored, stopping);
@@ -608,7 +609,7 @@ public static class ResultsCommand
             }
 
             HeardStop(stored, stopping);
-            reasons.Add(FiguresOfMerit.WhyNone(ions[ion], figures[ion].ContainsKey));
+            reasons.Add(FiguresOfMerit.WhyNone(ions[ion], figures[ion].ContainsKey, absent?[ion]));
         }
 
         // The cloud says of itself what the one ion a flight time is of does not: how a push between ions was worked out, what the

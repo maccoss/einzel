@@ -91,7 +91,8 @@ diffusive mode does not move. Left out, it is zero and every run is what it was 
 | mean free path a run reports, m/z 524.3 at rest to 12 km/s, against the average over the gas | within 2 percent |
 
 The ion's mean free path and its collisions per flight and per cycle are taken at the speed an ion typically meets an atom at, the root of its own speed
-squared plus the gas's. At rest that is the gas's motion alone. The collisions of an ion with a declared cross section were counted at the ion's own speed until 2026-12-29, which has an ion at rest never hit:
+squared plus the gas's. At rest that is the gas's motion alone. In a gas that flows the ion's own speed is its speed through the gas, so one carried by a jet is at rest. The path is that speed, never less than the gas's warmth gives the
+ion, over the rate: 1/(n sigma) for a fast ion, and a tenth of it for one of 500 Da cooled in helium. The collisions of an ion with a declared cross section were counted at the ion's own speed until 2026-12-29, which has an ion at rest never hit:
 `linear-ion-trap-held` said 0.03 for a flight in which there are 36. Counted against the average over the gas, they are within 2 percent.
 
 `CrossSectionSpeedTests`, `CrossSectionSpeedDocumentTests`. **Not modeled**: the energy that goes into the ion, so a run says
@@ -181,7 +182,7 @@ Two different things collide, and they answer two different questions.
 | **The ion's free path** | how far the ion goes before it hits a gas molecule | whether the gas cools the ion, scatters it, or stops it following the RF |
 | **The gas's own free path** | how far a gas molecule goes before it hits another | whether the gas flows as a fluid, so that its flow has to be known |
 
-The Knudsen number is the second. The ion is by far the larger target: in the 0.004 mbar of helium in `linear-ion-trap` an ion of 150 square angstroms goes 7 mm and a helium atom goes 49, across a space of
+The Knudsen number is the second. The ion is by far the larger target: in the 0.004 mbar of helium in `linear-ion-trap` an ion of 150 square angstroms goes 7 mm at most, and 0.6 once it has cooled, and a helium atom goes 49, across a space of
 7.5. The ion is cooled there and the helium crosses from wall to wall. Until 2026-12-29 the number was made of the ion's path, over the shortest side of the box the field is solved in, and every shipped trap at 0.002 to
 0.004 mbar said its gas was a continuum.
 
@@ -196,7 +197,7 @@ The gas's path is from its measured viscosity, (viscosity / pressure) sqrt(pi k 
 | xenon | 3.96 mm Pa | 9.9 mm |
 
 The length is **the width of the space between the metal**: twice the distance to the nearest metal, at the widest place on the straight way from the source to the detector, and never more than the shortest side of the
-box the field is solved in. It is the widest place and not the tightest because a gas is a fluid in a wide space at a pressure where it is not one in a slot: by the quarter millimeter of a trap's slot, a gas that flows
+box the field is solved in, a round box being twice its radius across and a mirrored one twice as long as what is solved. It is the widest place and not the tightest because a gas is a fluid in a wide space at a pressure where it is not one in a slot: by the quarter millimeter of a trap's slot, a gas that flows
 between its rods would be passed. What an ion meets on its way through the slot is a matter of its own free path. The straight way is a simplification, and can miss a wider space off to the side of it.
 
 **A regime violation gets its own exit code.** `run` returns 2 (`RegimeViolation`)
@@ -307,8 +308,8 @@ flow, and a stationary gas has no such push.
 
 Neither is a bug. Both are the reason this device wants the diffusive mode rather
 than a longer ceiling. At the 2 mbar a funnel actually runs at, the regime check
-reports that an ion goes **21.4 µm** between collisions, a Knudsen number of **0.022** over 1.5 mm, and **29
-collisions per RF cycle** — an ion that never completes an oscillation, so the
+reports that an ion goes **4 to 22 µm** between collisions, a Knudsen number of **0.0028** over 11.8 mm, twice the way from
+where the ions start to the nearest ring, and **29 collisions per RF cycle** — an ion that never completes an oscillation, so the
 pseudopotential the whole device is designed around does not exist for it.
 
 ## Statistical diffusion, the second mode

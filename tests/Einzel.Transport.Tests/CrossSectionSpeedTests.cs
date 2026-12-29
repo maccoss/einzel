@@ -106,7 +106,7 @@ public sealed class CrossSectionSpeedTests(ITestOutputHelper output)
 
     /// <summary>
     /// The mean free path a run reports is of the cross section the ion meets, which at rest is
-    /// set by the gas's motion and not by its own.
+    /// set by the gas's motion and not by its own, and of how often it is met.
     /// </summary>
     [Theory]
     [InlineData(0.24, 1.0)]
@@ -119,7 +119,7 @@ public sealed class CrossSectionSpeedTests(ITestOutputHelper output)
         var species = IonSpecies.FromMassToCharge(524.3, 1);
 
         // The average over collisions, sigma(g) g over the directions and speeds of the neutrals.
-        double met = 0.0, weight = 0.0;
+        var met = 0.0;
         const int Speeds = 400, Angles = 200;
 
         for (var i = 0; i < Speeds; i++)
@@ -133,18 +133,18 @@ public sealed class CrossSectionSpeedTests(ITestOutputHelper output)
                 var g = Math.Sqrt((speed * speed) + (u * u) - (2.0 * speed * u * cosine));
                 var w = x * x * Math.Exp(-x * x) * g;
                 met += w * gas.CrossSectionAtSi(species.MassSi, g);
-                weight += w;
             }
         }
 
-        var expected = 1.0 / (gas.NumberDensitySi * met / weight);
+        // How often, over the gas, and how far the ion goes meanwhile: at its own speed, or at what the gas has it go where it is slower.
+        var often = gas.NumberDensitySi * met * (4.0 / Math.Sqrt(Math.PI)) * (5.0 / Speeds) / Angles * 1e-3;
+        var expected = Math.Sqrt((speed * speed) + (8.0 * BackgroundGas.BoltzmannSi * gas.TemperatureK / Math.PI / species.MassSi)) * 1e-3 / often;
         var numbers = RegimeDiagnostics.Measure(gas, species, speed, 1e-3, 7.07e-3, 760e3);
         output.WriteLine($"{speed:G3} m/s: {numbers.MeanFreePathM * 1e3:F4} mm against {expected * 1e3:F4}");
 
         Assert.Equal(1.0, numbers.MeanFreePathM / expected, 0.02);
 
         // How often is of the speed between the two, so an ion at rest is hit by a gas that is not.
-        var often = gas.NumberDensitySi * met * (4.0 / Math.Sqrt(Math.PI)) * (5.0 / Speeds) / Angles * 1e-3;
         output.WriteLine($"  {numbers.CollisionsPerFlight:G5} collisions against {often:G5}");
         Assert.Equal(1.0, numbers.CollisionsPerFlight / often, 0.02);
     }
@@ -200,5 +200,92 @@ public sealed class CrossSectionSpeedTests(ITestOutputHelper output)
         // Taking the cross section as the one met at the thermal speed instead would be 24 percent out.
         Assert.True(error < 0.05 * expected);
         Assert.InRange(mean, expected - (3.0 * error), expected + (3.0 * error));
+    }
+
+    /// <summary>
+    /// How far an ion goes between collisions is how fast it goes over how often it is hit: 1/(n sigma) where it outruns the gas, and
+    /// sqrt(m / M) of that where it goes no faster than the gas has it go.
+    /// </summary>
+    [Fact]
+    public void HowFarIsHowFastOverHowOften()
+    {
+        var gas = Helium(0.4, 0.0);
+        var species = IonSpecies.FromMassToCharge(524.3, 1);
+        var straight = 1.0 / (gas.NumberDensitySi * gas.CrossSectionSi);
+
+        Assert.Equal(1.0, gas.MeanFreePathSi(species.MassSi, species.ChargeSi, 100_000.0) / straight, 1e-3);
+        Assert.Equal(Math.Sqrt(gas.MassSi / species.MassSi), gas.MeanFreePathSi(species.MassSi, species.ChargeSi, 0.0) / straight, 1e-9);
+
+        // Counted: ions let go at rest and left to the gas, whose path is their speed summed up over their collisions.
+        const double Flight = 2e-3;
+        double gone = 0.0;
+        var hits = 0;
+
+        for (var i = 0; i < 60; i++)
+        {
+            var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 5, member: i);
+            var velocity = Vec3.Zero;
+            sampler.Start(0.0, 0.0);
+            var settled = 0;
+            var now = 0.0;
+
+            while (sampler.NextEventSeconds < Flight)
+            {
+                var (from, at) = (Math.Max(now, 0.5 * Flight), sampler.NextEventSeconds);
+                gone += at > from ? velocity.Length * (at - from) : 0.0;
+                settled = at < 0.5 * Flight ? sampler.Collisions : settled;
+                now = at;
+                sampler.Collide(at, Vec3.Zero, ref velocity);
+            }
+
+            gone += velocity.Length * (Flight - Math.Max(now, 0.5 * Flight));
+            hits += sampler.Collisions - settled;
+        }
+
+        var said = gas.MeanFreePathSi(species.MassSi, species.ChargeSi, 0.0);
+        output.WriteLine($"{gone / hits * 1e3:F4} mm counted over {hits}, {said * 1e3:F4} said, {straight * 1e3:F3} straight");
+        Assert.InRange(gone / hits / said, 0.85, 1.15);
+    }
+
+    /// <summary>What the gas does to an ion is of their speeds apart: one carried by a jet is at rest in it.</summary>
+    [Fact]
+    public void AnIonCarriedByAJetIsAtRestInIt()
+    {
+        var jet = Helium(0.4, 0.0) with { DriftVelocitySi = new Vec3(1000.0, 0.0, 0.0) };
+
+        Assert.Equal(0.0, jet.SpeedThroughSi(Vec3.Zero, new Vec3(1000.0, 0.0, 0.0)));
+        Assert.Equal(1000.0, jet.SpeedThroughSi(Vec3.Zero, Vec3.Zero));
+        Assert.Equal(2000.0, jet.SpeedThroughSi(Vec3.Zero, new Vec3(-1000.0, 0.0, 0.0)));
+    }
+
+    /// <summary>
+    /// An ion standing in a jet faster than anything the gas's warmth makes is hit as often as the jet's speed says, and none of it is
+    /// lost to a bound set for a gas at rest.
+    /// </summary>
+    [Fact]
+    public void AnIonInAJetIsHitAsOftenAsTheJetIsFast()
+    {
+        const double Jet = 20_000.0, Flight = 2e-7;
+        const int Ions = 20_000;
+
+        var gas = Helium(4.0, 0.0) with { DriftVelocitySi = new Vec3(Jet, 0.0, 0.0) };
+        var species = IonSpecies.FromMassToCharge(5000.0, 1);
+        var total = 0;
+
+        for (var i = 0; i < Ions; i++)
+        {
+            var sampler = new CollisionSampler(gas, species.MassSi, species.ChargeSi, 1000, member: i);
+
+            TrajectoryIntegrator.Integrate(
+                new PhaseState(Vec3.Zero, Vec3.Zero), species, FieldFreeSpace.Instance,
+                new IntegrationSettings { MaximumFlightTime = Flight, RelativeTolerance = 1e-9 }, collisions: sampler);
+
+            Assert.False(sampler.BoundExceeded);
+            total += sampler.Collisions;
+        }
+
+        var expected = gas.CollisionRateSi(species.MassSi, species.ChargeSi, Jet) * Flight * Ions;
+        output.WriteLine($"{total} collisions, {expected:F0} expected");
+        Assert.InRange(total, expected - (4.0 * Math.Sqrt(expected)), expected + (4.0 * Math.Sqrt(expected)));
     }
 }

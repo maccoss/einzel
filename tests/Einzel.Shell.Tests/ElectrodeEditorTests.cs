@@ -92,6 +92,21 @@ public sealed class ElectrodeEditorTests : IDisposable
         File.WriteAllText(path, before);
         Assert.Equal(0, ProjectWorkTests.Replay(line));
         Assert.Equal(made, File.ReadAllText(path));
+
+        // And with names that look like flags.
+        File.WriteAllText(path, before);
+        session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        editor = new ElectrodeEditor(session);
+        editor.Select(Clicked("rodXPlus"));
+        Assert.True(editor.Rename("--rod"), editor.Status);
+        before = File.ReadAllText(path);
+        editor.Select(Clicked("--rod"));
+        form[0].Value = "--tickle";
+        Assert.True(editor.AddGenerator(form), editor.Status);
+        made = File.ReadAllText(path);
+        File.WriteAllText(path, before);
+        Assert.Equal(0, Einzel.Cli.Program.Main([.. session.Actions[^1].Command.Split(' ').Skip(1).Select(w => w.Trim('"'))]));
+        Assert.Equal(made, File.ReadAllText(path));
     }
 
     /// <summary>A row is made from the card, by the command line it journals, and what is no number of electrodes is said.</summary>
@@ -783,4 +798,65 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.Equal("9 * ringStep", ElectrodeCommand.List(_path).Electrodes.Single(e => e.Name == "back").Formula);
         Assert.Contains("--volts \"= 9 * ringStep\"", _session.Actions[^1].Command, StringComparison.Ordinal);
     }
+
+    /// <summary>What a formula gives already is said to come from it, where the box had been left as it was with no word.</summary>
+    [Fact]
+    public void TheValueAFormulaGivesIsSaidToBeTheFormulas()
+    {
+        _editor.Select(Clicked("entrance"));
+        Assert.True(_editor.SetVolts(null, "= centerPotential / 2"), _editor.Status);
+        _editor.Select(Clicked("entrance"));
+
+        var before = File.ReadAllText(_path);
+        var held = _editor.Holds.Single(h => h.Drive is null).Value;
+
+        Assert.False(_editor.SetVolts(null, held));
+        Assert.Contains("goes on following it", _editor.Status, StringComparison.Ordinal);
+        Assert.Contains("/ 2", _editor.Status, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(_path));
+    }
+
+    /// <summary>A name that looks like a flag is journaled so that the line runs, and one with a quote in it is not journaled as a line at all.</summary>
+    [Fact]
+    public void AnAwkwardNameIsJournaledSoThatItRuns()
+    {
+        var start = File.ReadAllText(_path);
+
+        _editor.Select(Clicked("entrance"));
+        Assert.True(_editor.Rename("--first"), _editor.Status);
+
+        var line = _session.Actions[^1].Command;
+        var renamed = File.ReadAllText(_path);
+
+        Assert.EndsWith(" --as=--first", line, StringComparison.Ordinal);
+
+        // The line, run on the model as it was, makes the model there is.
+        File.WriteAllText(_path, start);
+        Assert.Equal(0, Einzel.Cli.Program.Main([.. line.Split(' ').Skip(1).Select(w => w.Trim('"'))]));
+        Assert.Equal(renamed, File.ReadAllText(_path));
+
+        // The old name is in the line as well as the new one.
+        var path = Path.Combine(_root, "quoted.json");
+        File.WriteAllText(path, start.Replace("\"entrance\"", "\"en\\\"t\"", StringComparison.Ordinal));
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+        editor.Select(Clicked("en\"t"));
+        Assert.True(editor.Rename("plain"), editor.Status);
+        Assert.DoesNotContain("electrode rename", session.Actions[^1].Command, StringComparison.Ordinal);
+    }
+
+    /// <summary>A form filled in again takes the new values, except where somebody had typed.</summary>
+    [Fact]
+    public void AFormFilledInAgainKeepsWhatWasTyped()
+    {
+        ElectrodeField Box(string key, string value) => new(key, key, value);
+
+        var kept = ElectrodeEditor.Kept([Box("x", "50"), Box("y", "7"), Box("d", "2")], ["50", "10", "2"], [Box("x", "53"), Box("y", "10"), Box("d", "3")]);
+
+        Assert.Equal([("x", "53"), ("y", "7"), ("d", "3")], kept.Select(f => (f.Key, f.Value)));
+
+        // Boxes for another shape of hole are other boxes.
+        Assert.Equal(["4"], ElectrodeEditor.Kept([Box("x", "9")], ["50"], [Box("width", "4")]).Select(f => f.Value));
+    }
+
 }

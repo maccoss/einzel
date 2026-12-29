@@ -31,11 +31,23 @@ public sealed record MeshFigure(string Name, string? Ion, FigureEnvelope? AsGive
     /// <summary>The share of itself that a figure may differ by between two solves and not have moved: each is solved to a tolerance, and flown to one.</summary>
     public const double Settled = 1e-9;
 
-    /// <summary>Whether it is the same on both, as near as either is worked out.</summary>
-    public bool Stays => Moved is { } by && Math.Abs(by) <= Settled * Math.Abs(AsGiven!.Value);
+    /// <summary>
+    /// What it is measured on, in its own unit, or nothing: the flight's length for a place along it, and one for a figure that is a share of something. A crossing
+    /// at 1e-14 mm that is at 3e-14 on the other mesh has not trebled.
+    /// </summary>
+    public double Scale { get; init; }
 
-    /// <summary>Whether it moved out of the interval given with it, or has a value on only one of the two.</summary>
-    public bool Beyond => !Stays && (Finer is not { } now || AsGiven is not { } was || now.Value < was.Lower || now.Value > was.Upper);
+    /// <summary>
+    /// Whether it is of one ion flown through a gas. That ion meets other molecules on the finer mesh, and its interval does not count the collisions, so how far it
+    /// moves is the mesh and the collisions together and tells nothing of either.
+    /// </summary>
+    public bool OneHistory { get; init; }
+
+    /// <summary>Whether it is the same on both, as near as either is worked out.</summary>
+    public bool Stays => Moved is { } by && Math.Abs(by) <= Settled * Math.Max(Math.Abs(AsGiven!.Value), Scale);
+
+    /// <summary>Whether it moved out of the interval given with it, or has a value on only one of the two; never where <see cref="OneHistory"/>.</summary>
+    public bool Beyond => !OneHistory && !Stays && (Finer is not { } now || AsGiven is not { } was || now.Value < was.Lower || now.Value > was.Upper);
 }
 
 /// <summary>How far every figure of a model moves when its mesh is made twice as fine.</summary>
@@ -87,6 +99,13 @@ public static class MeshCommand
         var path = Path.GetFullPath(modelPath);
         var model = ModelFile.Compiled(path);
 
+        if (!MeshUncertainty.HasSolvedElement(model) && model.Fields.ToList().FindIndex(f => f.Kind == CompiledFieldKind.ImportedMagnetic) is >= 0 and var imported)
+        {
+            throw Refused(
+                $"/fields/{imported}", "this model's field is read from a file, whose grid is as fine as whoever wrote it made it, and cannot be solved again on a finer one",
+                "export the map again at half the spacing from the program it came from, and run the model with each");
+        }
+
         if (!MeshUncertainty.HasSolvedElement(model))
         {
             throw Refused(
@@ -112,22 +131,24 @@ public static class MeshCommand
             .. from at in given.Keys.Union(finer.Keys)
                orderby at.Ion, FiguresOfMerit.All.Index().First(f => f.Item.Name == at.Name).Index
                select new MeshFigure(
-                   at.Name, model.IsMixture ? model.Species[at.Ion].Name : null, given.GetValueOrDefault(at), finer.GetValueOrDefault(at)),
+                   at.Name, model.IsMixture ? model.Species[at.Ion].Name : null, given.GetValueOrDefault(at), finer.GetValueOrDefault(at))
+               {
+                   Scale = ScaleOf(FiguresOfMerit.Describe(at.Name).Unit, model), OneHistory = model.Gas.IsPresent && !FiguresOfMerit.FliesTheCloud(at.Name),
+               },
         ];
 
         if (model.Gas.IsPresent)
         {
             warnings.Add(new ValidityWarning(
                 CollisionsDifferCode,
-                "the ions meet other molecules of the gas on the finer mesh, because a path that differs at all is hit at other moments: a figure that moves by "
-                + "no more than its own uncertainty has not been shown to depend on the mesh",
+                "the ions meet other molecules of the gas on the finer mesh, because a path that differs at all is hit at other moments: a figure of a cloud that moves by "
+                + "no more than its own uncertainty has not been shown to depend on the mesh, and one of a single ion moves for the mesh and the collisions together",
                 WarningSeverity.Qualified));
         }
 
         return new MeshOutcome(path, meshes, figures, [.. warnings.DistinctBy(w => (w.Code, w.Message, w.Severity))])
         {
-            // By code: the numbers in what they say differ from one mesh to the other.
-            FinerWarnings = [.. ofTheFiner.DistinctBy(w => (w.Code, w.Severity)).ExceptBy(warnings.Select(w => (w.Code, w.Severity)), w => (w.Code, w.Severity))],
+            FinerWarnings = [.. ofTheFiner.DistinctBy(Finding).ExceptBy(warnings.Select(Finding), Finding)],
         };
 
         Dictionary<(int Ion, string Name), FigureEnvelope> Figures(CompiledModel on, bool own, List<ValidityWarning> earned)
@@ -138,7 +159,7 @@ public static class MeshCommand
 
             stopping.ThrowIfCancellationRequested();
             announce?.Invoke(string.Create(
-                CultureInfo.InvariantCulture, $"  solving the field {where}, {meshes.Sum(m => own ? m.Nodes : m.FinerNodes):N0} nodes"));
+                CultureInfo.InvariantCulture, $"  solving the field {where}, {meshes.Sum(m => own ? m.Nodes : m.FinerNodes):N0} nodes, in {EstimateCommand.MemorySize(EstimateCommand.FieldMemoryMiB(on))} of memory"));
 
             // One field and one flight of the cloud for all of them, let go of before the next mesh is solved.
             using var once = FieldAssembly.ShareWithin();
@@ -182,6 +203,24 @@ public static class MeshCommand
                         earned.AddRange(shown.Warnings);
                     }
                 }
+
+                if (own)
+                {
+                    // What a run says of the ion and of its packet as a whole, and on no one figure (GRD-2): the same on either mesh.
+                    var arrives = found.GetValueOrDefault((ion, "flightTime")) is { } time ? Core.Units.Quantity.From(time.Value, time.Unit).SiValue : (double?)null;
+
+                    earned.AddRange(DeclaredFlight.RegimeWarnings(one, DeclaredFlight.GasFor(one), () => field, arrives));
+
+                    if (arrives is not null && one.Gas.IsPresent)
+                    {
+                        earned.Add(RunCommand.OneHistory);
+                    }
+
+                    if (one.Cloud.IsCloud)
+                    {
+                        earned.AddRange(RunCommand.PacketWarnings(one, together?[ion] ?? FiguresOfMerit.FlyCloud(one), together is not null));
+                    }
+                }
             }
 
             return found;
@@ -197,14 +236,30 @@ public static class MeshCommand
 
         var inv = CultureInfo.InvariantCulture;
         var beyond = outcome.Figures.Where(f => f.Beyond).ToList();
+        var either = outcome.Figures.Where(f => f.OneHistory && !f.Stays).ToList();
 
         return string.Create(inv, $"At half the cell size ({outcome.Meshes.Sum(m => m.FinerNodes):N0} nodes, not {outcome.Meshes.Sum(m => m.Nodes):N0}), ")
             + (outcome.Figures.Count == 0 ? "the model gives no figure, as it does not on its own mesh."
                 : beyond.Count == 0 ? "no figure moves by more than the uncertainty given with it."
                 : string.Create(inv, $"{beyond.Count} of {outcome.Figures.Count} figures {(beyond.Count == 1 ? "moves by more than the uncertainty given with it" : "move by more than the uncertainty given with them")}: ")
                     + string.Join(", ", beyond.Select(f => $"{NameWords.Of(f.Name)}{(f.Ion is { } ion ? $" of {ion}" : string.Empty)} ({Move(f)})"))
-                    + ". Make the cell size smaller until what matters stops moving.");
+                    + ". Make the cell size smaller until what matters stops moving.")
+            + (either.Count == 0 ? string.Empty
+                : $" {char.ToUpperInvariant(Called(either)[0])}{Called(either)[1..]} {(either.Count == 1 ? "is" : "are")} of one ion, which meets other molecules on the finer mesh, "
+                    + "so how far that moves it is the mesh and the collisions together. Launch a cloud to tell them apart.");
+
+        static string Called(List<MeshFigure> figures) =>
+            string.Join(", ", figures.Select(f => $"{NameWords.Of(f.Name)}{(f.Ion is { } ion ? $" of {ion}" : string.Empty)}"));
     }
+
+    // What a warning found, whatever numbers it has: those differ from one mesh to the other. A digit in a name is not one, or a second electrode's finding would be the first's.
+    private static (string Code, WarningSeverity Severity, string Says) Finding(ValidityWarning warning) =>
+        (warning.Code, warning.Severity, System.Text.RegularExpressions.Regex.Replace(
+            warning.Message, @"(?<![\w'-])[-+]?\d[\d.,]*(?:[eE][-+]?\d+)?(?![\w'])", "#", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)));
+
+    private static double ScaleOf(string unit, CompiledModel model) => unit == "1" ? 1.0
+        : Core.Units.UnitRegistry.Resolve(unit) is { } known && known.Dimension == Core.Units.Dimension.LengthDimension ? (model.DetectorPoint - model.SourcePosition).Length / known.SiFactor
+        : 0.0;
 
     /// <summary>How far a figure moved, in words: a share of what it was, or how many times it where it went further than that.</summary>
     /// <param name="figure">The figure.</param>
@@ -215,10 +270,13 @@ public static class MeshCommand
 
         var inv = CultureInfo.InvariantCulture;
 
-        return (figure.Moved, figure.RelativeMove) switch
+        return How() + (figure.OneHistory && figure.Moved is not null && !figure.Stays ? ", the mesh and the collisions together" : string.Empty);
+
+        string How() => (figure.Moved, figure.RelativeMove) switch
         {
             (null, _) => figure.Finer is null ? "no value on the finer mesh" : "a value only on the finer mesh",
-            _ when figure.Stays => "does not move",
+            // Read off a record of a length, to a step that length sets.
+            _ when figure.Stays => figure.Name.Contains("Frequency", StringComparison.Ordinal) ? "moves by less than it can be read to" : "does not move",
             (_, null) => "was nothing on the model's own mesh",
             (_, { } share) when Math.Abs(share) < 1.0 => string.Create(inv, $"{Math.Abs(share) * 100.0:G2} % {(share > 0.0 ? "more" : "less")}"),
             (_, _) => string.Create(inv, $"{figure.Finer!.Value / figure.AsGiven!.Value:G2} times what it was"),
@@ -227,21 +285,64 @@ public static class MeshCommand
 
     private static List<CheckedMesh> Meshes(CompiledModel model)
     {
-        var finer = MeshUncertainty.AtCells(model, 0.5);
         var meshes = new List<CheckedMesh>();
+
+        // Asked before the first of the two solves: a mesh as fine as fits has no finer one, and the refusal had come after minutes, of a cell size nobody asked for.
+        static long Twice(int field, string solve, double cell, Func<double, long> nodes)
+        {
+            try
+            {
+                return nodes(cell / 2.0);
+            }
+            catch (EinzelException tooMany) when (tooMany.Error.Code == ErrorCodes.GridTooLarge)
+            {
+                var coarser = cell;
+
+                while (!Fits(coarser / 2.0))
+                {
+                    coarser *= 1.02;
+                }
+
+                // Rounded up, and still one that fits.
+                var step = Math.Pow(10.0, Math.Floor(Math.Log10(coarser * 1e3)) - 2.0);
+
+                throw new EinzelException(tooMany.Error with
+                {
+                    Path = $"/fields/{field}/{solve}/cellSize",
+                    Constraint = "this checks a mesh against one of half its cell size, and that one is more than can be solved: " + tooMany.Error.Constraint,
+                    Suggestion = string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"a cell size of {Math.Ceiling(coarser * 1e3 / step) * step:G3} mm or more can be checked: make it that and see how far the figures move, which is further than they would at the cell size there is"),
+                });
+            }
+
+            bool Fits(double at)
+            {
+                try
+                {
+                    _ = nodes(at);
+                    return true;
+                }
+                catch (EinzelException tooMany) when (tooMany.Error.Code == ErrorCodes.GridTooLarge)
+                {
+                    return false;
+                }
+            }
+        }
 
         for (var i = 0; i < model.Fields.Count; i++)
         {
             if (model.Fields[i].Solve is { } plane)
             {
                 meshes.Add(new CheckedMesh(
-                    i, plane.CellSize * 1e3, GeometryBuilder.BuildGrid(plane).NodeCount, GeometryBuilder.BuildGrid(finer.Fields[i].Solve!).NodeCount));
+                    i, plane.CellSize * 1e3, GeometryBuilder.BuildGrid(plane).NodeCount,
+                    Twice(i, "solve", plane.CellSize, at => GeometryBuilder.BuildGrid(plane with { CellSize = at }).NodeCount)));
             }
             else if (model.Fields[i].Solve3D is { } volume)
             {
                 meshes.Add(new CheckedMesh(
                     i, volume.CellSize * 1e3, GeometryBuilder3D.BuildGrid(Geometry3D.Of(volume)).NodeCount,
-                    GeometryBuilder3D.BuildGrid(Geometry3D.Of(finer.Fields[i].Solve3D!)).NodeCount));
+                    Twice(i, "solve3d", volume.CellSize, at => GeometryBuilder3D.BuildGrid(Geometry3D.Of(volume with { CellSize = at })).NodeCount)));
             }
         }
 

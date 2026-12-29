@@ -414,6 +414,11 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   **The pages said an ion was followed while an electrode was dragged, and it could not be.** Its review tried it: an electrode has to be selected to be dragged, and selecting one let the ion go. Trying a setting worked, which is what had been looked at.
   It also found that a trial in which the ion was lost sooner left the card at the wrong instant when it ended, that a click on a picture about to be replaced could stop the window, and that an ion caught by one of two dynodes only "reached the detector".
 
+- **A warning is written one way in `--json`, whichever verb gives it.** `run` wrote `"severity": "Qualified"` and `"suppressible": false`; `scan`, `sweep` and others wrote the engine's own record, which came out as `"severity": 1` and
+  `"isSuppressible": false`. A number says nothing to whoever reads it, and would have changed meaning if a severity were ever added above another. `project` had met this and been given a wire form of its own.
+
+  Every choice is written as its name now, an error's severity among them, and a number in an older result is still read. The page on warning codes had said it was so all along.
+
 - **An instrument was built from the empty boxes to a saved figure using only the window, and what forced a way out of it was built.** Each has a command, journaled when it is used.
 
   **A part from a CAD program.** The format has read STL and STEP since schema 0.22, and which file, in what unit and how far moved could be said only in the text. `einzel electrode add --shape mesh`. An STL file has no unit, so it is asked for
@@ -494,6 +499,32 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   **m/z was nineteen presses of an arrow down the scan's list**, and typing it did nothing. The toolkit's lists do look for what is typed, in the text of their entries, and these entries are records. `TypeAhead` looks in what is shown.
 
+- **A review of the window from start to finish found seventeen faults outside the window itself**, each reproduced before it was fixed.
+
+  **An edit that lost something.** Turning a part from a file wrote a move worked out for one angle, so typing over the angle or scanning it swung the part about its file's origin, and turning there and back left it elsewhere. Schema 0.37 adds `rotateAbout`: `middle`
+  holds the middle of the file's own box still at any angle, and `einzel electrode turn` writes it. A part with a hole was turned without the hole. A detector turned a quarter and back ended on the ion source, and the run was over as it began: the quarter leaves the
+  source in the detector's plane, and rounding had it on the right side. Renaming an electrode the detector collects took away the others the same name covered. An electrode driven by a phase through any formula longer than one name could be given another formula, and the
+  phase went on setting what no longer reached it.
+
+  **A hole beside the metal.** Only the box round an electrode was asked, and a swept rod or a wedge does not fill its box. The electrode's own distance is asked now, along the hole.
+
+  **A study that varied nothing.** A parameter every phase sets was refused where a study is described and not where it is a file, and not at all where the timeline is a solve's own `stages`. `StudyBinding.Of` is where all four studies, their dry runs and the estimate come through, and it is asked there.
+
+  **Results in the wrong folder.** A study in a plain folder run by its own path wrote to `studies/results`, so what `einzel project` called out of date stayed so however often it was run. `ProjectLayout.Of` steps out of `studies`, `tests` and `figures`, unless the file is itself a model. `einzel ext` in a plain folder used the folder above it.
+  A model outside `models/` that has been run is listed with its results.
+
+  **A count of none was exact.** `transmission` with nobody through was 0 with an interval of 0 to 0, and `confined` ran past 0 and 1. Both are `ArrivalTimePeak.Fraction`: of 200 ions, none is 0 to 0.005.
+
+  `einzel regime` exited 0 for a density in too thin a gas, and 2, the code of a gas that fails, for a model of several ions it does not answer about.
+
+  **In the window itself.** A model whose file is deleted or held by another program threw out of the settings list at the next edit, which ends the window; it is said now, and what was read last stays on show. **Scan it...** kept a range round the value a setting had
+  before it was changed. The form for a hole kept the middle the electrode had before it was moved. Setting one of a rod's two voltages cleared what was typed for the other, and choosing another unit for a part cleared its name.
+
+  A name that starts with two dashes was journaled as `--name --first`, which the command line reads as two flags; it is `--name=--first`. The first way of writing that moved the flags out of the lines and into a helper, and `EveryCommandTheShellJournalsIsOneTheCliReads` failed at once: it reads
+  the lines out of the source. The flags are in the lines and the helper gives what stands between a flag and its value.
+
+  **A STEP file with a digit too many was read without end**: a point at 1e98 made a part whose faces were cut finer until they were small. A point farther than 1e7 of the file's units is refused.
+
 - **A new electrode takes a formula for its potential too**, in the window's form and as `einzel electrode add --volts "= 9 * ringStepVolts"`. Found by building a reflectron from the empty round box: the plate behind a stack of rings stepped in voltage is
   one step above the last of them, and the form took a number only. Why the form refused something was also written on the card of whichever electrode was selected.
 
@@ -514,6 +545,10 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 - **Advice has a button that goes to the setting it names.** Twenty of the warnings said to launch more ions, give the source a size or use a smaller gain, and the list calls those "ions flown", "beam width" and "density step length", in two of its five groups. They are named as the list
   names them, and pressing **Go to beam width** puts the cursor in the box. `spacecharge.point-packet` read as though the push between ions had been worked out and was infinite; it says that it is left out and that there is no telling how much it would change.
 
+- **A number typed over a formula could end the window.** `ParameterCommand.Free` takes a number the model does not work with yet, and says what is then wrong. It had dropped the sentence for what changed, since an edit that is refused has none, and the window
+  read the last of an empty list outside anything that catches. Typing 3 over each formula of four shipped instruments does it for at least one in every one of them; a test types it over every formula there is. **Change...** beside a calculated setting did nothing while
+  a search was typed and Instrument was the group chosen: choosing the group that is chosen changes nothing, and it was the change that cleared the search.
+
 - **Whether an answer is the mesh's is one press, Check mesh, and `einzel mesh`.** Every figure of a cloud said that the mesh was not in its uncertainty, and to run again at half the cell size and compare, which left finding the setting, changing it, writing thirteen
   figures down and putting it back to whoever read it. Every figure is worked out on both meshes now, with the same ions, and beside each is how far it moved, in green within its uncertainty and orange beyond it.
 
@@ -533,6 +568,12 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   A move under a part in 10^9 is not called one: a quadrupole's flight time had moved by 7 parts in 10^15 and been reported as beyond its uncertainty.
 
+  **Its review found it judging what it could not.** In a gas, a figure of one ion was called beyond its uncertainty because the ion met other molecules the second time: the interval of a flight time is the integrator's and counts no collision. Such a figure is given with how far it moved and no verdict, in gray.
+  What a run says of the gas, the packet's charge and an ion's one history was on no figure and so was not said (GRD-2); the warnings are the run's own functions now. A resolving power read for `Results` had dropped what the peak says of it, since a draw of the bootstrap is a bare number.
+
+  A mesh as fine as fits has no finer one. That was refused after the first solve, for a cell size nobody had asked for, and is refused first now with the smallest that can be checked. A second electrode's finding on the finer mesh was dropped where the first had the same code. A crossing at 1e-14 mm had "trebled".
+  A field read from a file was called a formula.
+
 - **The spread of the energies can be scanned**, and the offset, and either can be a formula: schema 0.37. What a reflectron is judged by is what its resolving power does as the energies spread, and the list of what a study can vary had neither. Every other magnitude has a
   unit and so is a block that can hold a formula; these two have none and were bare numbers. A number still reads and is written as one.
 
@@ -546,7 +587,9 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   **A test of it found a number that should not have been there.** A scan of a drift tube's time limit gave a transit time for a run stopped long before anything arrived: the mean over some 1e-200 of an ion. Results left such a figure out and a study
   or a project's test did not, since the check was in Results. It is in the figures now, for the width of what an emptied tube holds as well.
 
-  It is read off the flight the figure was asked of, which the evaluation now keeps to its end, so it costs one more ion at most. A tolerance check refused for want of a nominal figure, and a search whose start has none, give it too. `einzel run` of one ion said it "ended as StruckElectrode" and not on what; it names the electrode.
+  It is read off the flight the figure was asked of, which the evaluation now keeps to its end, so for most it costs one more ion at most; where part of an energy scan was lost, the scan is flown again. A tolerance check refused for want of a nominal figure, and a search whose start has none, give it too. `einzel run` of one ion said it "ended as StruckElectrode" and not on what; it names the electrode.
+
+  **Three of the reasons were not so.** A density's figure had one sentence each: "no peak of ions came out during the ramp" was said of a run with no ramp, and of one whose peak was narrower than a step. It is what reading the figure found now, or what the model lacks. And an ion that takes a hundred cycles of the RF to turn round "does not swing": a secular frequency is looked for from 0.02 to 0.9 of the drive's, and it says that.
 
 - **A linear ion trap was built from an empty box in the window, up to the resonance that ejects an ion, and there it stopped: a field could be given one generator and no second.** Ejection, isolation and excitation all put a small
   voltage of another frequency beside the RF. The format has had `drives` for that all along, and the four shipped traps use it, so it could be had only by starting from one of them or writing the file. `electrode set --drive excite --rf-mhz 0.1 --rf-volts 2` makes
@@ -558,21 +601,30 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   The amber marks of a trap's ions were called "unfinished", which is what the calculation giving up was called too. They are "still flying" and "given up on". The box round a selected plate stood as far off it as the picture is deep, a thirtieth of how far the ions drift, and so three plates' width from a
   plate 1 mm thick. It is held to a tenth of the plate's own second side.
 
+  Its review found the reasons in that list untrue for a density in more ways than in a study's: figures that had been read and left out for want of a coarser grid to compare them with were given the sentence for ions that never arrived. The list is told what reading each one found. And an electrode connected to the one generator without naming it
+  was cut off from it by the second: naming the first writes its name into every connection that had none.
+
 - **An ion that flew out of a trap was counted as held in it.** `confined` was every ion still flying when the time ran out. A linear trap excited at 155 kHz, with a slot each side and a detector behind one, read 0.23: seven of thirty, all of them meters away on the side with no detector. It is 0,
   and 0 at 150 kHz where it read 0.5, so the width of a resonance read off such a scan was wrong as well. `meanKineticEnergy` was partly of those ions.
 
   An ion has left when it is outside the box every solved domain, the source and the detector lie in, on a line that neither goes back into the box nor comes to a detector. It is itemized as **left the instrument**, `LeftInstrument` in the ledger. One drifting to a detector plane is still in flight, and where the model
-  solves nothing, or along an axis its fields have no end on, nothing leaves. A straight line is asked about, so in a gas an ion a collision might have sent back is out too. Phases that alternate with a density keep their own count and do not ask. The solver-behavior version goes to 18, as it did for the last change to who is held.
+  solves nothing, or along an axis its fields have no end on, nothing leaves. A straight line is asked about, so in a gas an ion a collision might have sent back is out too. The solver-behavior version goes to 18, as it did for the last change to who is held.
 
   **The picture had followed them.** Its frame takes in every flight, and one of meters made the trap a dot. Such a path is drawn to a tenth of the instrument's size beyond it and ends in the mark of a lost ion.
 
   **The Sequence tab said "nothing changes as it starts" of the phase that ejected the ions.** It compared each electrode's DC and its amplitude off the first supply, and a resonance ejection changes the second. The card of an electrode reads every supply, and the timeline does by the same function now. The same comparison was with how
   the phase before *began*, so one that carries on from the end of a ramp was said to change; and a field with no electrodes, a uniform one or a magnet, was left out. Electrodes that come to hold the same are said together, and a long list is cut short: `tims-tandem` read out some forty rings.
 
+  **Its review found the phases of a sequence that alternates with a density left out.** Ions 36 m away were handed on as held, and twelve that had gone were given to a density whose grid they were outside, and were then in no count at all: a warning said "100.00 % of the packet was outside" and the ledger had none launched, held or lost. Both are lost by name now, in their phase.
+  One ion alone that left was "an integration ended as MaximumFlightTimeReached"; it is said to have left, and that the time is the run's and not the ion's.
+
 - **A gas is set by its name.** `einzel outline --set transport/gas/mass=helium`, and `helium` typed in the window's box for the mass of a molecule. The window started every gas as nitrogen and said 28.0134, and nothing said that that is nitrogen or what helium's is. The line under the box says which gas a mass is. Seven have names, with
   their polarizabilities, which go with the mass where the model has one and are within 4 percent of NIST's list. Carbon dioxide has none: two values for it are 15 percent apart, and which one a slow ion sees was not settled. The collision cross section does not: it is of one ion in one gas, so it stays and the window says to enter the other.
 
 - **A screen reader is told which phase a control is of.** Every phase in the Sequence tab had a list called "change a setting in this phase", a button called "Remove" and so on, and three phases had three of each. They say the phase, with its number, since two phases may have one name. Found because the script that works the window for these checks could not tell them apart either.
+
+  Its review: a polarizability given in the same command as the gas's name was written over by the name, when the name came second. A name goes first now, whatever the order, and the command says what came with it and what was left that is another gas's: a cross section and a mobility. A gas chosen to be drawn to its ions was given nitrogen's
+  polarizability whatever it was, eight times helium's.
 
 - **Whether a gas flows is asked of the gas and not of the ion.** The Knudsen number was the ion's mean free path over the shortest side of the box the field is solved in, and every shipped trap at 0.004 mbar of helium carried a warning that its gas was a
   continuum. An ion is a far larger target than a helium atom: it goes 7 mm there where helium goes 49, between rods 7.5 apart. The gas's own path is taken from its measured viscosity (Berg and Moldover 2012, eleven gases), over the widest space between
@@ -582,9 +634,17 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   | --- | --- | --- |
   | `linear-ion-trap`, 0.004 mbar of helium | 0.24 | 6.6 |
   | `lcq-ion-trap`, 0.002 mbar | 0.62 | 6.0 |
-  | A funnel at 2 mbar, over 1.5 mm | 0.014 | 0.022 |
+  | A funnel at 2 mbar | 0.014 over 1.5 mm | 0.0028 over 11.8 |
 
   **The question put to the user had been about the length**, slot or bore or box, and a branch that measured every opening along the path is dropped. With the right free path none of the three lengths warns for a trap, and all of them do for a funnel.
 
   **An ion at rest was never hit.** Printing the two paths side by side showed the ion's as infinite where it stood still. The rate was the cross section times the ion's own speed, and a cooled ion is slower than the helium: `linear-ion-trap-held` reported 0.03 collisions in a flight that
   has 36. It is taken at the speed between the two now, within 2 percent of the average over the gas. The flights were always right, since the sampler draws its own neutrals; it was what a run says of them, and whether `regime.collisions-outrun-rf` is raised.
+
+- **The review of the gas check found it missing from every study, and half wrong about round boxes.** A scan, a search and a project's test of ions flown at 1 mbar gave their figure and said nothing of the gas, which a run of the same model calls outside its validity. They say it now, once, and where the flight's own length
+  is not known the collisions are counted over "the longest flight allowed". A round box was taken for as wide as its radius, and a mirrored one for as long as the half that is solved, which made the Knudsen number up to twice too large.
+
+  **"How far the ion goes between collisions" was not that.** It was 1/(n sigma), which only an ion faster than the gas goes. One that has cooled in helium goes a tenth of it, 0.6 mm and not 7 in `linear-ion-trap`. It is the ion's speed over the rate of its collisions now, so the two numbers agree, and counted over 60 ions left to
+  the gas they do. In a gas that flows, both are of the speed between the ion and the gas: one carried by a jet had been given the collisions of an ion shot through it.
+
+  **An ion standing in a very fast jet lost collisions.** The rate they are drawn under allowed for the gas's warmth and not its flow. It was flagged when it happened (`collisions.rate-underestimated`), and does not now.

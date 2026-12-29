@@ -1663,6 +1663,19 @@ public static class DiffusionRun
         return warnings;
     }
 
+    /// <summary>What a gas too thin for a density to describe earns, or null where it is not.</summary>
+    internal static ValidityWarning? TooThin(BackgroundGas gas)
+    {
+        var pressureMbar = gas.PressureSi / 1e2;
+
+        return pressureMbar >= RegimeDiagnostics.OverlapMbar ? null : new ValidityWarning(
+            "regime.diffusion-below-validity",
+            $"at {pressureMbar:G3} mbar an ion may cross this instrument without colliding at "
+            + "all, and a density that diffuses is the wrong description of that. Trajectory "
+            + "integration is the mode for this pressure",
+            WarningSeverity.ValidityViolation);
+    }
+
     /// <summary>Warnings a diffusive run carries, per REG-2 and TRN-1.</summary>
     private static List<ValidityWarning> RegimeWarnings(
         BackgroundGas gas,
@@ -1687,14 +1700,9 @@ public static class DiffusionRun
 
         var pressureMbar = gas.PressureSi / 1e2;
 
-        if (pressureMbar < RegimeDiagnostics.OverlapMbar)
+        if (TooThin(gas) is { } thin)
         {
-            warnings.Add(new ValidityWarning(
-                "regime.diffusion-below-validity",
-                $"at {pressureMbar:G3} mbar an ion may cross this instrument without colliding at "
-                + "all, and a density that diffuses is the wrong description of that. Trajectory "
-                + "integration is the mode for this pressure",
-                WarningSeverity.ValidityViolation));
+            warnings.Add(thin);
         }
 
         // The worst reduced field anywhere on the grid, which is where a low-field

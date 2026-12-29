@@ -40,7 +40,7 @@ Suppressibility is computed from severity, not set by a caller. A non-suppressib
 Where warnings appear:
 
 - **Terminal:** `[Severity] code: message`. Advisories go to stdout and everything else to stderr, so redirecting stdout still shows what qualified a number.
-- **`--json`:** each warning with `code`, `message`, `severity` and `suppressible`, inside the envelope of the number it qualifies; results on stdout, diagnostics on stderr.
+- **`--json`:** each warning with `code`, `message`, `severity` (the name on the ladder above) and `suppressible`, from every verb, inside the envelope of the number it qualifies or in a `warnings` list; results on stdout, diagnostics on stderr.
 - **Results and manifests:** stored under `results/` with the run; `einzel verify` reads manifests and `einzel report` reads results back.
 - **Files and figures:** `.vti` exports carry warnings with severity in the file header; vector figures stamp them on the page and a `ValidityViolation` hatches a band across it; PNG stills carry them in text chunks.
 - **`einzel report`:** lists warnings by severity per run; only `ValidityViolation` gets the hatched mark.
@@ -256,9 +256,9 @@ A field of a tolerance sweep was solved starting from the fields the sweep had a
 
 - **Severity:** Qualified
 - **Raised by:** `mesh`
-- **When:** The model has a gas its ions collide with. The same ions leave the source and the same random stream is drawn from, but a path that differs at all is hit at other moments, so what differs between the two is the mesh and the draw together.
+- **When:** The model has a gas its ions collide with. The same ions leave the source and the same random stream is drawn from, but a path that differs at all is hit at other moments, so what differs between the two is the mesh and the draw together. A figure of one ion, such as the flight time, is not judged there at all: its interval counts none of the collisions.
 - **What to do:** Read a figure that moved by less than its own uncertainty as one that has not been shown to depend on the mesh. Fly more ions to narrow it.
-- **Source:** `Einzel.Commands/MeshCommand.cs:104`
+- **Source:** `src/Einzel.Commands/MeshCommand.cs`
 
 ### mesh.face-beside-node-plane
 
@@ -701,10 +701,10 @@ The diffusive mode is run below its validity pressure.
 Knudsen number below 1: a gas molecule meets another before it crosses the space between the metal, so the gas flows as a fluid.
 
 - **Severity:** Qualified
-- **Raised by:** `run`
+- **Raised by:** `run`, `preview`, pictures, `regime`, `mesh`, every study and `test` of flown ions
 - **When:** `Knudsen < 1` and finite: the gas's own free path over the width of the space it is in, not the ion's. The message says whether the run treats the gas as still and uniform.
 - **What to do:** Import a gas velocity/pressure field, or use the diffusive mode.
-- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:246`
+- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:250`
 
 ### regime.model-above-validity
 
@@ -781,10 +781,10 @@ The regime profile's path was thinned to the points a profile carries.
 Trajectory integration is run above 1e-2 mbar.
 
 - **Severity:** ValidityViolation (a completed `run` exits 2)
-- **Raised by:** `run`; also `render section`, `render animation`, `preview`, the viewport and `render still`
+- **Raised by:** `run`; also `render section`, `render animation`, `preview`, the viewport, `render still`, and every study and `test` of flown ions
 - **When:** Pressure above `DiffusiveMbar`.
-- **What to do:** Use `"mode": "diffusion"` at this pressure. (The message text still says the diffusive mode is not built; it is.)
-- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:223`
+- **What to do:** Use `"mode": "diffusion"` at this pressure.
+- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:227`
 
 ### REGIME_INVALID
 

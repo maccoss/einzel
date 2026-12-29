@@ -49,6 +49,9 @@ public sealed record SettingOutline(
     /// <summary>What a number with no unit is a number of, in a few words, or null for one whose unit or name says it.</summary>
     /// <remarks>5 typed for an energy spread, by somebody who meant 5 eV or 5 percent, flew ions at nineteen times their energy.</remarks>
     public string? Reads { get; init; }
+
+    /// <summary>The most it may be, in its unit; null where nothing says.</summary>
+    public double? Maximum { get; init; }
 }
 
 /// <summary>The values a model gives outside its parameter surface, listed and set by name.</summary>
@@ -146,6 +149,8 @@ public static partial class ModelSettings
         string Path, string Group, string Label, Kind Kind, string Unit, double? Default, string Description)
     {
         public double? Minimum { get; init; }
+
+        public double? Maximum { get; init; }
 
         public IReadOnlyList<string>? Choices { get; init; }
 
@@ -319,6 +324,40 @@ public static partial class ModelSettings
         return Text(root);
     }
 
+    /// <summary>What setting a gas by its name did to the rest of what the model says of it, and what it left that is of another gas.</summary>
+    /// <param name="text">The document as it is with the gas set.</param>
+    /// <param name="gas">The gas.</param>
+    /// <param name="given">The settings given in the same command, which are what somebody meant and are not spoken of.</param>
+    /// <returns>A sentence for each.</returns>
+    public static IReadOnlyList<string> WithTheGas(string text, NamedGas gas, IReadOnlyCollection<string> given)
+    {
+        ArgumentNullException.ThrowIfNull(gas);
+        ArgumentNullException.ThrowIfNull(given);
+
+        var settings = Of(ModelJson.Parse(text), null);
+        var notes = new List<string>();
+
+        if (Held(GasPolarizability) is { } drawn)
+        {
+            notes.Add(drawn.Editable
+                ? $"{drawn.Path} is {drawn.Value?.ToString("G6", CultureInfo.InvariantCulture)} {drawn.Unit} with it, as {gas.Name}'s is"
+                : $"{drawn.Path} is worked out as '{drawn.Expression}' and is left so; {gas.Name}'s is {gas.PolarizabilityA3.ToString(CultureInfo.InvariantCulture)} Å^3");
+        }
+
+        foreach (var path in new[] { "/" + GasCrossSection, "/transport/mobility" })
+        {
+            if (Held(path) is { } kept)
+            {
+                notes.Add($"{kept.Path} is left at {kept.Expression ?? kept.Value?.ToString("G6", CultureInfo.InvariantCulture) + " " + kept.Unit}, and is an ion's in one gas: give this ion's in {gas.Name}");
+            }
+        }
+
+        return notes;
+
+        SettingOutline? Held(string path) => given.Any(g => Pointer(g) == path)
+            ? null : settings.FirstOrDefault(s => Pointer(s.Path) == path && (s.Value is not null || s.Expression is not null) && s.Declared);
+    }
+
     private static double InUnit(double value, string from, string to) => from == to ? value : Quantity.From(value, from).In(to);
 
     /// <summary>What else has to be set for a choice to mean something, where the model does not say.</summary>
@@ -427,7 +466,10 @@ public static partial class ModelSettings
             }
             else
             {
-                Need(gas?.Polarizability is null, GasPolarizability, "1.74");
+                Need(
+                    gas?.Polarizability is null, GasPolarizability,
+                    (NamedGas.Of(gas?.Mass is { Expression: null } mass ? InUnit(mass.Value, mass.Unit ?? "Da", "Da") : null) ?? NamedGas.Called("nitrogen")!)
+                        .PolarizabilityA3.ToString(CultureInfo.InvariantCulture));
                 Need(density && gas?.CrossSection is null && document.Transport?.Mobility is null, "/transport/gas/crossSection", "250");
             }
         }
@@ -958,6 +1000,7 @@ public static partial class ModelSettings
         {
             // One left out can be varied from what a run takes for it, where the block it belongs in is there. A block
             // made to hold it would change the model: a cloud, where there was one ion.
+            Maximum = d.Maximum,
             Variable = d.Kind is Kind.Quantity or Kind.Ratio or Kind.Component && formula is null && (value ?? d.Default) is not null
                 && (node is not null || Find(root, Block(d)) is not null),
             Reads = d.Reads,
@@ -1122,6 +1165,11 @@ public static partial class ModelSettings
         if (definition?.Minimum is { } least)
         {
             declared["minimum"] = least;
+        }
+
+        if (definition?.Maximum is { } most)
+        {
+            declared["maximum"] = most;
         }
 
         parameters[name] = declared;

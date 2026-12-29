@@ -822,4 +822,78 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.Equal(ParameterEdit.Refused, tree.Commit(Row(tree, "transport/gas/pressure"), "helium"));
         Assert.Contains("is in mbar", tree.Status, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// A number typed over any formula of any shipped instrument is kept or refused with a reason, whatever it does to the model. One that the
+    /// model does not validate with had been thrown out of the box it was typed in, which ends the window.
+    /// </summary>
+    [Theory]
+    [InlineData("einzel-lens")]
+    [InlineData("lcq-ion-trap")]
+    [InlineData("quadrupole-rf")]
+    [InlineData("empty-round-box")]
+    public void ANumberTypedOverAFormulaIsNeverThrown(string template)
+    {
+        Directory.CreateDirectory(_root);
+
+        var path = Path.Combine(_root, "typed.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", path, "--from-template", template]));
+
+        var start = File.ReadAllText(path);
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var tree = new ModelTreeViewModel(session);
+        var broken = 0;
+
+        foreach (var name in tree.Parameters.Where(p => p.Declared && !p.Editable).Select(p => p.Name).ToList())
+        {
+            tree.Commit(tree.Parameters.Single(p => p.Name == name), "3");
+            Assert.True(tree.Parameters.Single(p => p.Name == name).Editable, name);
+            Assert.NotEqual(start, File.ReadAllText(path));
+            Assert.NotEmpty(tree.Status);
+            broken += tree.Valid ? 0 : 1;
+
+            tree.Undo();
+            Assert.Equal(start, File.ReadAllText(path));
+        }
+
+        output.WriteLine($"{broken} left the model invalid");
+        Assert.True(broken > 0);
+    }
+
+    /// <summary>A model whose file has gone, or is another program's for now, says so at the next edit. Thrown out of a click it would end the window.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AModelThatHasGoneIsSaidAndNotThrown(bool deleted)
+    {
+        var (session, tree) = Open();
+        var path = session.Journal.ModelPath;
+        var row = tree.Parameters.First(p => p.Declared && p.Editable);
+        var worked = tree.Parameters.First(p => p.Declared && !p.Editable);
+        var word = tree.Parameters.First(p => p.Choices.Count > 1);
+        var rows = tree.Parameters.Count;
+
+        if (deleted)
+        {
+            File.Delete(path);
+        }
+
+        using var held = deleted ? null : new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        foreach (var act in new Action[]
+        {
+            () => tree.Refresh(),
+            () => Assert.False(tree.Set(row.Name, 1.5)),
+            () => tree.Choose(word, word.ChoiceIndex == 0 ? 1 : 0),
+            () => tree.Commit(worked, "3"),
+            () => tree.Commit(row, "= 2 * " + row.Name),
+        })
+        {
+            act();
+            output.WriteLine(tree.Status);
+            Assert.NotEmpty(tree.Status);
+            Assert.Equal(rows, tree.Parameters.Count);
+        }
+    }
+
 }

@@ -59,7 +59,7 @@ public sealed partial class ElectrodeEditor
 
         return Do(
             () => ElectrodeCommand.Repeat(_session.Journal.ModelPath, t.Name, row, t.Element),
-            path => $"einzel electrode repeat {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --count {row.Count} --by-mm {Written(row.ByMm)}"
+            path => $"einzel electrode repeat {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --count {row.Count} --by-mm {Written(row.ByMm)}"
                 + (row.StepVolts == 0.0 ? string.Empty : $" --step-volts={Written(row.StepVolts)}")
                 + (row.Alternate ? " --alternate" : string.Empty));
     }

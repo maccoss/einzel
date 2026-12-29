@@ -375,6 +375,17 @@ public sealed record Electrode3DDocument : ITappedElectrode
     public IReadOnlyList<TurnDocument>? Rotate { get; init; }
 
     /// <summary>
+    /// For a <c>mesh</c>: what <see cref="Rotate"/> turns the part about, <c>origin</c> for its file's origin or <c>middle</c> for the
+    /// middle of the box its file draws it in (schema 0.37). The origin when absent.
+    /// </summary>
+    /// <remarks>
+    /// A part drawn a meter from its file's origin swings a meter when it is turned about that, so an angle about it is a
+    /// setting nobody can vary by itself. The middle is the untouched part's, so it is one point of the metal however the part is turned.
+    /// </remarks>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? RotateAbout { get; init; }
+
+    /// <summary>
     /// Prism or revolve: the outline's vertices, in order, in the outline's own plane. Runs
     /// with <c>count</c> and <c>index</c> are allowed, as for a polygon.
     /// </summary>

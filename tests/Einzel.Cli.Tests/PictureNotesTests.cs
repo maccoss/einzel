@@ -25,6 +25,8 @@ public sealed class PictureNotesTests : IDisposable
     [InlineData("0,0,0:10,0,0", "10 mm")]
     [InlineData("0.125,0,0:10,0,0", "9.875 mm")]
     [InlineData("0,0,0:1.26,0,0:0", "1 mm")]
+    [InlineData("0,0,0:12e-1,0,0", "1.2 mm")]
+    [InlineData("0,0,0:1.5e1,0,0", "15 mm")]
     public void TheLengthIsWritten(string spelled, string length)
     {
         var span = Read(spelled)!;

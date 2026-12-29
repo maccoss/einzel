@@ -376,7 +376,12 @@ public static partial class FiguresOfMerit
 
         void Earn(Core.Results.ValidityWarning warning)
         {
-            earned.Add(warning);
+            // What gas the ion was in is the run's to say, once, and not each figure's of it.
+            if (!warning.Code.StartsWith("regime.", StringComparison.Ordinal))
+            {
+                earned.Add(warning);
+            }
+
             report?.Invoke(warning);
         }
 
@@ -421,7 +426,9 @@ public static partial class FiguresOfMerit
 
             "resolvingPower" => OverArrivals(
                 model, energySpread, ions, report,
-                peak => peak.Arrived >= 3 ? Resolving(peak) : null, "1"),
+                peak => peak.Arrived >= 3 ? Resolving(peak) : null, "1",
+                // What the peak says of its own resolving power, which a bare number for each draw does not carry.
+                peak => peak.ResolvingPower().Warnings),
 
             // The fit's own residual is the uncertainty, divided by the span it was fitted
             // over: a coefficient multiplies d, so a relative flight-time residual of r across a
@@ -502,7 +509,8 @@ public static partial class FiguresOfMerit
         int ions,
         Action<Core.Results.ValidityWarning>? report,
         Func<ArrivalTimePeak, double?> statistic,
-        string unit)
+        string unit,
+        Func<ArrivalTimePeak, IEnumerable<Core.Results.ValidityWarning>>? said = null)
     {
         if (!model.Cloud.IsCloud
             || Ensemble(model, spread, ions, report) is not { } peak
@@ -512,6 +520,14 @@ public static partial class FiguresOfMerit
         }
 
         var launched = peak.Launched;
+
+        if (report is not null && said is not null && statistic(peak) is not null)
+        {
+            foreach (var one in said(peak))
+            {
+                report(one);
+            }
+        }
 
         return Bootstrap.Measure(
             [.. peak.Arrivals],
@@ -848,7 +864,8 @@ public static partial class FiguresOfMerit
         // three integrations per evaluation instead of one, which a sweep pays.
         var study = FlightTimeStudy.Run(
             launch, species, field, settings, detector,
-            collisions: collisions is null ? null : () => collisions(0));
+            collisions: collisions is null ? null : () => collisions(0),
+            left: new DetectorTally(model).HasLeft);
 
         var (_, _, _, studyWarnings) = study.FlightTime;
         Forward(studyWarnings, report);
@@ -2309,7 +2326,7 @@ public static partial class FiguresOfMerit
         if (!inside)
         {
             report?.Invoke(new Core.Results.ValidityWarning(
-                "mobility.peak-outside-ramp",
+                PeakOutsideRamp,
                 $"the arrival peak at {peak * 1e6:F1} us fell "
                 + (peak < rampStart
                     ? $"before the ramp began at {rampStart * 1e6:F1} us"
@@ -2328,7 +2345,7 @@ public static partial class FiguresOfMerit
             // Every arrival fell in one step, so the peak has no width to read a resolving
             // power off - which is a width below the step, not an infinite resolving power.
             report?.Invoke(new Core.Results.ValidityWarning(
-                "mobility.peak-unresolved",
+                PeakUnresolved,
                 "every arrival fell within one step of the density solver, so the peak has no "
                 + "measurable width and no resolving power is reported. Refine the density "
                 + "step - a smaller implicit gain - so the peak spans several steps",
@@ -2627,6 +2644,16 @@ public static partial class FiguresOfMerit
         }
     }
 
+    /// <summary>The slowest a secular motion is looked for, as a part of the drive's frequency.</summary>
+    private const double SlowestSecular = 0.02;
+
+    /// <summary>And the fastest.</summary>
+    private const double FastestSecular = 0.90;
+
+    // Why there is no mobility resolving power, where ions did come out.
+    private const string PeakOutsideRamp = "mobility.peak-outside-ramp";
+    private const string PeakUnresolved = "mobility.peak-unresolved";
+
     private static double? Secular(
         CompiledModel model, int axis, Action<Core.Results.ValidityWarning>? report = null) =>
         SecularLine(model, axis, report) is { } line ? Magnitude(line.Peak, report) : null;
@@ -2669,7 +2696,7 @@ public static partial class FiguresOfMerit
         try
         {
             var spectrum = Analysis.SecularSpectrum.From(
-                recorder.Samples, axis, 0.02 / period, 0.90 / period, 4000);
+                recorder.Samples, axis, SlowestSecular / period, FastestSecular / period, 4000);
 
             return Of(spectrum.Peak(), recorder);
         }
@@ -3052,6 +3079,9 @@ public static partial class FiguresOfMerit
 
             Forward(fieldWarnings, report);
             field = built;
+
+            // A study ranks by the figure alone, and one flown where ions have no trajectories said nothing of it.
+            Forward(DeclaredFlight.RegimeWarnings(model, DeclaredFlight.GasFor(model), () => built), report);
         }
 
         var species = IonSpecies.FromModel(model);

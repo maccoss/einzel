@@ -51,6 +51,29 @@ public sealed class RegimeInspectorTests(ITestOutputHelper output) : IDisposable
         return path;
     }
 
+    /// <summary>
+    /// A density in a gas too thin for one exits as a run of it does, and several kinds of ion are refused as a question this does not answer, not as a
+    /// gas that fails the check. Each had the other's exit code.
+    /// </summary>
+    [Fact]
+    public void TheExitCodeIsTheVerdictOnTheGas()
+    {
+        var path = Example("drift-tube-diffusion");
+        Assert.Equal(0, Cli("regime", path).ExitCode);
+
+        Assert.Equal(0, Cli("outline", path, "--set", "transport/gas/pressure=0.0001").ExitCode);
+        var (code, _, said) = Cli("regime", path);
+        Assert.Equal(2, code);
+        Assert.Contains("regime.diffusion-below-validity", said, StringComparison.Ordinal);
+
+        var several = Path.Combine(_root, "models", "several.json");
+        Assert.Equal(0, Cli("new", several, "--from-template", "empty-flat-box").ExitCode);
+        Assert.Equal(0, Cli("ion", "add", several, "--name", "second", "--mz", "800").ExitCode);
+        (code, _, said) = Cli("regime", several);
+        Assert.Equal(1, code);
+        Assert.Contains("has 2 kinds", said, StringComparison.Ordinal);
+    }
+
     /// <summary>A gas-filled flight reports its numbers along the whole path.</summary>
     [Fact]
     public void AGasFilledFlightReportsItsNumbersAlongThePath()

@@ -20,7 +20,11 @@ public readonly record struct RegimeNumbers(
     double ApertureM,
     double Knudsen,
     double CollisionsPerFlight,
-    double CollisionsPerRfCycle);
+    double CollisionsPerRfCycle)
+{
+    /// <summary>Whether the flight counted over is the longest the model allows, because how long the ion's was is not known.</summary>
+    public bool FlightIsTheLongest { get; init; }
+}
 
 /// <summary>
 /// Computes regime validity, and refuses to let a run look valid outside it.
@@ -59,7 +63,7 @@ public static class RegimeDiagnostics
     /// <summary>Computes the numbers for one flight.</summary>
     /// <param name="gas">The gas.</param>
     /// <param name="species">The ion.</param>
-    /// <param name="speedSi">A representative ion speed, in meters per second.</param>
+    /// <param name="speedSi">A representative ion speed through the gas, in meters per second; see <see cref="BackgroundGas.SpeedThroughSi"/>.</param>
     /// <param name="flightSeconds">The flight duration, in seconds.</param>
     /// <param name="apertureM">
     /// How wide the space the gas is in is, in meters: what its own free path is compared with. Not the
@@ -93,7 +97,7 @@ public static class RegimeDiagnostics
     /// <summary>The same numbers, at one point on the path rather than at the worst.</summary>
     /// <param name="gas">The gas.</param>
     /// <param name="species">The ion.</param>
-    /// <param name="speedSi">Its speed there, in meters per second.</param>
+    /// <param name="speedSi">Its speed there through the gas, in meters per second; see <see cref="BackgroundGas.SpeedThroughSi"/>.</param>
     /// <param name="flightSeconds">The flight duration, in seconds.</param>
     /// <param name="apertureM">The length the Knudsen number is taken against, in meters.</param>
     /// <param name="driveHz">The drive frequency, or zero when undriven.</param>
@@ -222,7 +226,7 @@ public static class RegimeDiagnostics
             warnings.Add(new ValidityWarning(
                 "regime.trajectory-above-validity",
                 $"at {numbers.PressureMbar:G3} mbar an ion makes about "
-                + $"{numbers.CollisionsPerFlight:G3} collisions over this flight, and above "
+                + $"{numbers.CollisionsPerFlight:G3} collisions over {(numbers.FlightIsTheLongest ? "the longest flight allowed" : "this flight")}, and above "
                 + $"{DiffusiveMbar:G1} mbar trajectory integration is not the description of this "
                 + "physics - a diffusive region has no trajectories, it has a density field. "
                 + "Statistical diffusion (\"mode\": \"diffusion\") is the mode for this pressure, "

@@ -808,14 +808,7 @@ public static class RunCommand
         var launched = model.Cloud.Ions;
         var arrived = flight.Arrived.Count;
 
-        var transmission = new Measured(
-            Quantity.Si(launched > 0 ? (double)arrived / launched : 0.0, default),
-            UncertaintyInterval.Symmetric(
-                Quantity.Si(launched > 0 ? (double)arrived / launched : 0.0, default),
-                Quantity.Si(0.0, default),
-                1.0),
-            new Evidence.Ensemble(launched, true),
-            []);
+        var transmission = ArrivalTimePeak.Fraction(arrived, launched);
 
         // Three ions to place two second moments and their covariance. Below that
         // the area is not underdetermined so much as meaningless, and reporting a
@@ -828,71 +821,13 @@ public static class RunCommand
             ? FiguresOfMerit.Evaluator("turnAroundTime")(model) ?? 0.0
             : null;
 
-        var species = IonSpecies.FromModel(model);
+        var (charge, limit) = PacketCharge(model, flight);
 
-        // The acceleration potential is a declaration of the flight energy, and for
-        // a beam it is the right scale. A pulsed extraction trap declares none -
-        // its packet starts at rest and the instrument does the accelerating - so
-        // the scale has to be measured instead, from the energy the ions actually
-        // arrived with. Measured only when nothing was declared, so no existing
-        // result moves and the estimate stays independent of transmission losses
-        // wherever a source states its own energy.
-        var flightPotential = model.AccelerationPotentialSi != 0.0
-            ? model.AccelerationPotentialSi
-            : MeanArrivalPotential(flight.AtPlane, species);
-
-        // The flight time matters to the estimate, because the dominant mechanism
-        // is the packet expanding under its own charge and that goes on for as long
-        // as the flight does. The peak's own position is the packet's flight time;
-        // a packet that never arrived has none, and the estimate falls back to its
-        // asymptotic bound and says so.
-        var flightTime = peak is { Arrived: > 0 } ? peak.MeanSeconds : 0.0;
-
-        var charge = SpaceCharge.Estimate(model.Cloud, species, flightPotential, flightTime);
-
-        var limit = charge.EffectiveRadiusM > 0.0 && flightPotential != 0.0
-            ? SpaceCharge.PopulationLimit(
-                Quantity.Si(charge.EffectiveRadiusM, Quantity.From(1.0, "m").Dimension),
-                species,
-                flightPotential,
-                AccuracyBudget,
-                flightTime)
-            : 0.0;
-
-        var warnings = (IReadOnlyList<ValidityWarning>)
-            [
-                .. fieldWarnings,
-
-                // Said on the figures the arrivals feed, since those are what the ions that
-                // left the instrument were counted into.
-                .. flight.DetectorWarnings,
-                // The flight's own account of itself: an integrator that gave up on members
-                // of the cloud says so on every number read off what was left.
-                .. flight.Warnings,
-                // A packet of several species says how it was modeled for all of them at once.
-                .. inPacket is not null
-                    ? []
-                    : SpaceChargeWarnings(
-                        charge, limit, model,
-                        (double)charge.Population / Math.Max(1, model.Cloud.Ions)),
-            ];
+        IReadOnlyList<ValidityWarning> warnings = [.. fieldWarnings, .. PacketWarnings(model, flight, amongOthers: inPacket is not null)];
 
         var held = flight.Remaining.Count;
 
-        var confinedFraction = launched > 0 ? (double)held / launched : 0.0;
-        var confinedQuantity = Quantity.Number(confinedFraction);
-
-        var confined = new Measured(
-            confinedQuantity,
-            UncertaintyInterval.Symmetric(
-                confinedQuantity,
-                Quantity.Number(
-                    Math.Max(
-                        Math.Sqrt(confinedFraction * (1.0 - confinedFraction) / Math.Max(1, launched)),
-                        1.0 / Math.Max(1, launched))),
-                0.68),
-            new Evidence.Ensemble(launched, launched >= 100),
-            []);
+        var confined = ArrivalTimePeak.Fraction(held, launched);
 
         return (new EnsembleOutcome
         {
@@ -909,7 +844,7 @@ public static class RunCommand
             // Counted, not read off the peak, so a transmission of zero is a
             // measurement rather than a missing peak.
             Transmission = MeasuredJson.From(
-                Carry(peak is null ? transmission : peak.Transmission(), warnings), "1"),
+                Carry(transmission, warnings), "1"),
 
             Losses = flight.Losses,
             ArrivedAt = flight.ArrivedAt.Count > 0 ? flight.ArrivedAt : null,
@@ -1502,6 +1437,77 @@ public static class RunCommand
 
         return warnings;
     }
+
+    /// <summary>What a flown packet's own charge does to it by the screening estimate, and the population that would be within budget.</summary>
+    private static (SpaceChargeEstimate Charge, double Limit) PacketCharge(CompiledModel model, CloudFlight flight)
+    {
+        var species = IonSpecies.FromModel(model);
+
+        // The acceleration potential is a declaration of the flight energy, and for
+        // a beam it is the right scale. A pulsed extraction trap declares none -
+        // its packet starts at rest and the instrument does the accelerating - so
+        // the scale has to be measured instead, from the energy the ions actually
+        // arrived with. Measured only when nothing was declared, so no existing
+        // result moves and the estimate stays independent of transmission losses
+        // wherever a source states its own energy.
+        var flightPotential = model.AccelerationPotentialSi != 0.0
+            ? model.AccelerationPotentialSi
+            : MeanArrivalPotential(flight.AtPlane, species);
+
+        // The flight time matters to the estimate, because the dominant mechanism
+        // is the packet expanding under its own charge and that goes on for as long
+        // as the flight does. The peak's own position is the packet's flight time;
+        // a packet that never arrived has none, and the estimate falls back to its
+        // asymptotic bound and says so.
+        var flightTime = flight.Peak is { Arrived: > 0 } peak ? peak.MeanSeconds : 0.0;
+
+        var charge = SpaceCharge.Estimate(model.Cloud, species, flightPotential, flightTime);
+
+        var limit = charge.EffectiveRadiusM > 0.0 && flightPotential != 0.0
+            ? SpaceCharge.PopulationLimit(
+                Quantity.Si(charge.EffectiveRadiusM, Quantity.From(1.0, "m").Dimension),
+                species,
+                flightPotential,
+                AccuracyBudget,
+                flightTime)
+            : 0.0;
+
+        return (charge, limit);
+    }
+
+    /// <summary>What qualifies every figure read off a packet: what its detector and its integrator say, and what its own charge would do.</summary>
+    /// <param name="model">The validated model, of one species.</param>
+    /// <param name="flight">Its packet, flown.</param>
+    /// <param name="amongOthers">Whether it was flown among other species, which say how they were modeled once for all of them.</param>
+    /// <returns>The warnings.</returns>
+    internal static IReadOnlyList<ValidityWarning> PacketWarnings(CompiledModel model, CloudFlight flight, bool amongOthers)
+    {
+        var (charge, limit) = PacketCharge(model, flight);
+
+        return
+        [
+            // Said on the figures the arrivals feed, since those are what the ions that
+            // left the instrument were counted into.
+            .. flight.DetectorWarnings,
+            // The flight's own account of itself: an integrator that gave up on members
+            // of the cloud says so on every number read off what was left.
+            .. flight.Warnings,
+            // A packet of several species says how it was modeled for all of them at once.
+            .. amongOthers
+                ? []
+                : SpaceChargeWarnings(charge, limit, model, (double)charge.Population / Math.Max(1, model.Cloud.Ions)),
+        ];
+    }
+
+    /// <summary>What a flight time of one ion through a gas is not.</summary>
+    internal static ValidityWarning OneHistory { get; } = new(
+        "collisions.single-ion-interval",
+        "this flight time is one collisional history. The interval on it is the "
+        + "integrator's own convergence and not the spread of arrival times a packet "
+        + "would have: refining the tolerance does not average over the collisions, it "
+        + "reruns the same draws against a slightly different trajectory. Declare an "
+        + "ion cloud for a number whose interval means what it looks like",
+        WarningSeverity.Qualified);
 
     private static IReadOnlyList<ValidityWarning> SpaceChargeWarnings(
         SpaceChargeEstimate charge, double limit, CompiledModel model, double weight)
@@ -2116,7 +2122,7 @@ public static class RunCommand
         var gas = resolved;
 
         var regime = Transport.Collisions.RegimeDiagnostics.Measure(
-            gas, IonSpecies.FromModel(model), 1.0, result.ElapsedSeconds, GasSpace(model, field));
+            gas, IonSpecies.FromModel(model), 0.0, result.ElapsedSeconds, GasSpace(model, field));
 
         var artifacts = new List<string> { Path.GetRelativePath(project.Root, manifestPath) };
 
@@ -2397,7 +2403,7 @@ public static class RunCommand
         var gas = resolved;
 
         var regime = Transport.Collisions.RegimeDiagnostics.Measure(
-            gas, IonSpecies.FromModel(model), 1.0, result.ElapsedSeconds, GasSpace(model, field));
+            gas, IonSpecies.FromModel(model), 0.0, result.ElapsedSeconds, GasSpace(model, field));
 
         var run = new RunOutcome
         {
@@ -2550,7 +2556,7 @@ public static class RunCommand
     /// width a gas that flows would be called one that does not.
     /// </para>
     /// <para>
-    /// Never more than the shortest side of the box the field is solved in, the widest of them where there are several, which is
+    /// Never more than the shortest side of the box the field is solved in, taken whole where a half of it is solved, the widest of them where there are several, which is
     /// the answer where the way is clear of metal, and the way itself where no field is solved. Internal because the regime inspector
     /// takes the same width: two of them would let a run and an inspection of it disagree.
     /// </para>
@@ -2563,12 +2569,15 @@ public static class RunCommand
         {
             if (element.Solve is { } flat)
             {
-                box = Math.Max(box, Math.Min(flat.MaxX - flat.MinX, flat.MaxY - flat.MinY));
+                // A round box is a radius high and twice that wide.
+                var height = flat.Symmetry == SolveSymmetry.Cylindrical ? 2.0 * Math.Max(Math.Abs(flat.MinY), Math.Abs(flat.MaxY)) : flat.MaxY - flat.MinY;
+
+                box = Math.Max(box, Math.Min(Long(flat.MinX, flat.MaxX, flat.ReflectAboutX), height));
             }
 
             if (element.Solve3D is { } volume)
             {
-                box = Math.Max(box, Math.Min(volume.MaxX - volume.MinX, Math.Min(volume.MaxY - volume.MinY, volume.MaxZ - volume.MinZ)));
+                box = Math.Max(box, Math.Min(Long(volume.MinX, volume.MaxX, volume.ReflectAboutX), Math.Min(volume.MaxY - volume.MinY, volume.MaxZ - volume.MinZ)));
             }
         }
 
@@ -2590,6 +2599,10 @@ public static class RunCommand
         }
 
         return most > 0.0 ? most : 1.0;
+
+        // With its reflection, where half of it is solved.
+        static double Long(double min, double max, double? mirror) =>
+            mirror is { } at ? Math.Max(max, (2.0 * at) - min) - Math.Min(min, (2.0 * at) - max) : max - min;
     }
 
     private const int PlacesLookedAt = 32;
@@ -3045,7 +3058,8 @@ public static class RunCommand
             launch, species, field, settings, detector,
             collisions: gas.IsPresent
                 ? () => DeclaredFlight.Collisions(model, gas, species)!
-                : null);
+                : null,
+            left: new DetectorTally(model).HasLeft);
 
         var finest = study.Runs[^1];
 
@@ -3090,7 +3104,7 @@ public static class RunCommand
         var regime = Transport.Collisions.RegimeDiagnostics.Measure(
             gas,
             species,
-            Math.Max(launch.Velocity.Length, 1.0),
+            gas.SpeedThroughSi(launch.Position, launch.Velocity),
             finest.FlightTimeSeconds,
             GasSpace(model, field),
             DriveFrequency(model));
@@ -3099,17 +3113,7 @@ public static class RunCommand
 
         // On the flight time and not in the list a cloud inherits: what a cloud counts is many
         // histories, and a histogram of thirty ions was captioned as the time of one.
-        ValidityWarning[] oneHistory = !gas.IsPresent ? [] :
-        [
-            new ValidityWarning(
-                "collisions.single-ion-interval",
-                "this flight time is one collisional history. The interval on it is the "
-                + "integrator's own convergence and not the spread of arrival times a packet "
-                + "would have: refining the tolerance does not average over the collisions, it "
-                + "reruns the same draws against a slightly different trajectory. Declare an "
-                + "ion cloud for a number whose interval means what it looks like",
-                WarningSeverity.Qualified),
-        ];
+        ValidityWarning[] oneHistory = gas.IsPresent ? [OneHistory] : [];
 
         // A half-space's ramp does not stop where the document says the plate is, and an
         // ion with more energy than the cap turns round behind it - self-consistently, and

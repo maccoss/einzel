@@ -255,7 +255,7 @@ public sealed class SequenceViewModel : INotifyPropertyChanged
 
         if (box.Part == PhasePart.Name)
         {
-            return Set(box.Phase, new PhaseChange { Name = typed }, (path, phase) => $"einzel phase set {path} --phase {phase} --rename {ShellSession.Quoted(typed)}");
+            return Set(box.Phase, new PhaseChange { Name = typed }, (path, phase) => $"einzel phase set {path} --phase{phase} --rename{ShellSession.Given(typed)}");
         }
 
         double? value = null;
@@ -273,9 +273,9 @@ public sealed class SequenceViewModel : INotifyPropertyChanged
 
         return box.Part switch
         {
-            PhasePart.Duration => Set(box.Phase, new PhaseChange { DurationUs = value }, (path, phase) => $"einzel phase set {path} --phase {phase} --duration-us {Written(value)}"),
-            PhasePart.Holds => Set(box.Phase, new PhaseChange { Holds = [(box.Setting!, value)] }, (path, phase) => $"einzel phase set {path} --phase {phase} --hold {box.Setting}={Written(value)}"),
-            _ => Set(box.Phase, new PhaseChange { Ramps = [(box.Setting!, value)] }, (path, phase) => $"einzel phase set {path} --phase {phase} --ramp {box.Setting}={Written(value)}"),
+            PhasePart.Duration => Set(box.Phase, new PhaseChange { DurationUs = value }, (path, phase) => $"einzel phase set {path} --phase{phase} --duration-us {Written(value)}"),
+            PhasePart.Holds => Set(box.Phase, new PhaseChange { Holds = [(box.Setting!, value)] }, (path, phase) => $"einzel phase set {path} --phase{phase} --hold {box.Setting}={Written(value)}"),
+            _ => Set(box.Phase, new PhaseChange { Ramps = [(box.Setting!, value)] }, (path, phase) => $"einzel phase set {path} --phase{phase} --ramp {box.Setting}={Written(value)}"),
         };
     }
 
@@ -288,7 +288,7 @@ public sealed class SequenceViewModel : INotifyPropertyChanged
         ArgumentNullException.ThrowIfNull(row);
 
         return Phases.Contains(row) && which >= 0 && which < row.Addable.Count && row.Addable[which] is { Starts: { } starts, Name: var name }
-            && Set(row.Place, new PhaseChange { Holds = [(name, starts)] }, (path, phase) => $"einzel phase set {path} --phase {phase} --hold {name}={Written(starts)}");
+            && Set(row.Place, new PhaseChange { Holds = [(name, starts)] }, (path, phase) => $"einzel phase set {path} --phase{phase} --hold {name}={Written(starts)}");
     }
 
     /// <summary>Leaves a setting to the model again.</summary>
@@ -305,8 +305,8 @@ public sealed class SequenceViewModel : INotifyPropertyChanged
             setting.Phase,
             new PhaseChange { Holds = holds ? [(setting.Name, null)] : [], Ramps = ramps ? [(setting.Name, null)] : [] },
             (path, phase) => holds
-                ? $"einzel phase set {path} --phase {phase} --hold {setting.Name}=none" + (ramps ? $" --ramp {setting.Name}=none" : string.Empty)
-                : $"einzel phase set {path} --phase {phase} --ramp {setting.Name}=none");
+                ? $"einzel phase set {path} --phase{phase} --hold {setting.Name}=none" + (ramps ? $" --ramp {setting.Name}=none" : string.Empty)
+                : $"einzel phase set {path} --phase{phase} --ramp {setting.Name}=none");
     }
 
     /// <summary>Chooses how a phase's ions are followed.</summary>
@@ -318,7 +318,7 @@ public sealed class SequenceViewModel : INotifyPropertyChanged
         ArgumentNullException.ThrowIfNull(row);
 
         return Phases.Contains(row) && which >= 0 && which < PhaseCommand.Modes.Count && which != row.ModeIndex
-            && Set(row.Place, new PhaseChange { Mode = PhaseCommand.Modes[which] }, (path, phase) => $"einzel phase set {path} --phase {phase} --mode {PhaseCommand.Modes[which]}");
+            && Set(row.Place, new PhaseChange { Mode = PhaseCommand.Modes[which] }, (path, phase) => $"einzel phase set {path} --phase{phase} --mode {PhaseCommand.Modes[which]}");
     }
 
     /// <summary>Adds a phase, as long as the one before it and starting as that one ends.</summary>
@@ -333,7 +333,7 @@ public sealed class SequenceViewModel : INotifyPropertyChanged
 
         return Do(
             path => PhaseCommand.Add(path, new PhaseChange { DurationUs = us }, after is null ? null : Which(after.Place)),
-            path => $"einzel phase add {path} --duration-us {Written(us)}" + (after is null ? string.Empty : $" --after {ShellSession.Quoted(Which(after.Place))}"));
+            path => $"einzel phase add {path} --duration-us {Written(us)}" + (after is null ? string.Empty : $" --after{ShellSession.Given(Which(after.Place))}"));
     }
 
     /// <summary>Removes a phase.</summary>
@@ -345,7 +345,7 @@ public sealed class SequenceViewModel : INotifyPropertyChanged
 
         return Phases.Contains(row) && Do(
             path => PhaseCommand.Remove(path, Which(row.Place)),
-            path => $"einzel phase remove {path} --phase {ShellSession.Quoted(Which(row.Place))}");
+            path => $"einzel phase remove {path} --phase{ShellSession.Given(Which(row.Place))}");
     }
 
     /// <summary>The phase a row was of, as it is now that an edit has made the rows again.</summary>
@@ -385,7 +385,7 @@ public sealed class SequenceViewModel : INotifyPropertyChanged
 
     private bool Set(int phase, PhaseChange change, Func<string, string, string> command) => Do(
         path => PhaseCommand.Set(path, Which(phase), change),
-        path => command(path, ShellSession.Quoted(Which(phase))));
+        path => command(path, ShellSession.Given(Which(phase))));
 
     private bool Do(Func<string, (string Text, PhaseEditOutcome Outcome)> change, Func<string, string> command)
     {

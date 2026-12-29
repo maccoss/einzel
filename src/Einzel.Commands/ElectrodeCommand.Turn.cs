@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 
 using Einzel.Core.Errors;
+using Einzel.Core.Model;
 using Einzel.Core.Units;
 
 using static Einzel.Commands.ModelFormulas;
@@ -61,7 +62,9 @@ public static partial class ElectrodeCommand
 
         if (kind == "mesh")
         {
-            return null;
+            return shape["subtract"] is JsonArray { Count: > 0 }
+                ? ("it has a hole cut in it, and the hole would not turn with it", "fill the hole, turn the part, and cut it again; or draw the hole in the part's own file")
+                : null;
         }
 
         if (kind != "box")
@@ -111,30 +114,66 @@ public static partial class ElectrodeCommand
         {
             var was = target.Electrode["tiltHalfTurns"] as JsonObject;
 
+            var said = _changed.Count;
+            var angle = Angle(target, was, about, degrees);
+
+            // Turned back to where it was first, it is a box that was never turned: it can be cut, resized, and turned about another axis.
+            if (NamesIn(Formula(angle)!) is [var own] && (string?)angle["expression"] == $"{own} / {PerHalfTurn}" && (double)Parameters[own]!["value"]! == 0.0)
+            {
+                _changed.RemoveRange(said, _changed.Count - said);
+
+                if (was is not null && Formula(was) is not null)
+                {
+                    _changed.Add($"{own} is gone, as it stands square again");
+                }
+
+                Parameters.Remove(own);
+                target.Electrode.Remove("tiltAxis");
+                target.Electrode.Remove("tiltHalfTurns");
+                return;
+            }
+
             target.Electrode["tiltAxis"] = about;
-            target.Electrode["tiltHalfTurns"] = Angle(target, was, about, degrees);
+            target.Electrode["tiltHalfTurns"] = angle;
         }
 
         private void TurnPart(Target target, string about, double degrees)
         {
-            // The format turns a part about its file's origin, which may be nowhere near it, so it is moved back to where its middle was.
-            Require(
-                _before.Model is not null, FlagPath.Of("name"),
-                $"where the middle of '{target.Name}' is is not known while the model does not validate", "put right what 'einzel validate' says first");
+            if ((string?)target.Electrode["rotateAbout"] != "middle")
+            {
+                // One already turned about its file's origin is moved to where that put it, and is turned about its middle from there.
+                if (target.Electrode["rotate"] is JsonArray { Count: > 0 })
+                {
+                    Require(
+                        _before.Model is not null, FlagPath.Of("name"),
+                        $"where the middle of '{target.Name}' is is not known while the model does not validate", "put right what 'einzel validate' says first");
 
-            var parts = PartsOf(_before.Model!, target.Element, target.Name, target.Electrode["repeat"] is not null);
-            var axis = Array.IndexOf(AxisNames, about);
-            var (b, c) = ((axis + 1) % 3, (axis + 2) % 3);
+                    var swings = _before.Model!.Fields[target.Element].Solve3D!.Electrodes
+                        .Where(e => Names(target.Name, target.Electrode["repeat"] is not null, e.Name))
+                        .Select(e => ModelValidator.Swing(e.Mesh!, e.Scale, e.Turn)).ToList();
 
-            // From the origin of its file to its middle, in meters.
-            double Arm(int a) => (0.5e-3 * (parts[0].Low[a] + parts[0].High[a]))
-                - (target.Electrode["offset" + AxisNames[a].ToUpperInvariant()] is JsonObject offset ? At(target, offset, 0) ?? 0.0 : 0.0);
+                    Require(
+                        swings.All(s => Math.Abs(s.X - swings[0].X) + Math.Abs(s.Y - swings[0].Y) + Math.Abs(s.Z - swings[0].Z) < 1e-9), FlagPath.Of("name"),
+                        $"the copies of '{target.Name}' are each turned a different way about their file's origin", "turn them by the angle written in the model's text");
 
-            var (u, v) = (Arm(b), Arm(c));
-            var (cos, sin) = (double.CosPi(degrees / 180.0), double.SinPi(degrees / 180.0));
-            var back = new double[3];
-            back[b] = Tidy(1e3 * (u - ((cos * u) - (sin * v))));
-            back[c] = Tidy(1e3 * (v - ((sin * u) + (cos * v))));
+                    double[] back = [.. new[] { swings[0].X, swings[0].Y, swings[0].Z }.Select(d => Tidy(-1e3 * d))];
+
+                    for (var a = 0; a < 3; a++)
+                    {
+                        if (back[a] != 0.0)
+                        {
+                            target.Electrode["offset" + AxisNames[a].ToUpperInvariant()] ??= new JsonObject { ["value"] = 0.0, ["unit"] = "mm" };
+                        }
+                    }
+
+                    if (back.Any(d => d != 0.0))
+                    {
+                        Move(target, back);
+                    }
+                }
+
+                target.Electrode["rotateAbout"] = "middle";
+            }
 
             if (target.Electrode["rotate"] is not JsonArray turns)
             {
@@ -149,23 +188,6 @@ public static partial class ElectrodeCommand
             {
                 turns.Add(new JsonObject { ["about"] = about, ["halfTurns"] = Angle(target, null, about, degrees) });
             }
-
-            foreach (var a in new[] { b, c })
-            {
-                var key = "offset" + AxisNames[a].ToUpperInvariant();
-
-                // Less than a picometer is the arithmetic's.
-                if (Math.Abs(back[a]) < 1e-9)
-                {
-                    back[a] = 0.0;
-                }
-                else if (target.Electrode[key] is null)
-                {
-                    target.Electrode[key] = new JsonObject { ["value"] = 0.0, ["unit"] = "mm" };
-                }
-            }
-
-            Move(target, back);
         }
 
         /// <summary>An angle with a turn added: by its own setting where it has one, and one made for it where not.</summary>

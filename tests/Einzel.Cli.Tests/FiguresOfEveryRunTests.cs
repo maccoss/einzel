@@ -547,6 +547,11 @@ public sealed class FiguresOfEveryRunTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(compared, shown.ContainsKey("transitTime"));
         Assert.Equal(compared ? 0 : 1, said.Count);
         Assert.All(said, w => Assert.Contains("transitTime, transmission", w.Message, StringComparison.Ordinal));
+
+        // All the ions of it arrived, and the list says so of none of the figures it leaves out.
+        Assert.Equal(
+            compared ? null : "it could not be compared with the same on a coarser grid, which is what says how far off it is",
+            outcome.Classes.SelectMany(c => c.Figures).Single(f => f.Name == "transitTime").Absent);
         Assert.All(shown.Values, figure => Assert.True(figure.Lower < figure.Upper));
     }
 

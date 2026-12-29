@@ -90,14 +90,14 @@ public sealed class SequencedEntryTests(ITestOutputHelper output)
         PhaseState[]? states = Cloud();
         var warnings = new List<Core.Results.ValidityWarning>();
 
-        var density = SequencedRun.Enter(model, grid, ref states, 1000.0, warnings, out var converted);
+        var density = SequencedRun.Enter(model, grid, ref states, 1000.0, warnings, out var converted, out var outside);
 
         output.WriteLine($"{density.Population():G6} ions deposited, {warnings.Count} warning(s): "
             + string.Join(", ", warnings.Select(w => w.Code)));
 
         Assert.True(converted);
         Assert.Null(states);
-        Assert.Equal(32_000.0, density.Population(), 6);
+        Assert.Equal((32_000.0, 0.0), (density.Population(), outside));
         Assert.NotEmpty(warnings);
     }
 
@@ -113,9 +113,10 @@ public sealed class SequencedEntryTests(ITestOutputHelper output)
         PhaseState[]? states = null;
         var warnings = new List<Core.Results.ValidityWarning>();
 
-        var density = SequencedRun.Enter(model, DiffusionRun.GridFor(model), ref states, 1.0, warnings, out var converted);
+        var density = SequencedRun.Enter(model, DiffusionRun.GridFor(model), ref states, 1.0, warnings, out var converted, out var outside);
 
         Assert.False(converted);
+        Assert.Equal(0.0, outside);
         Assert.Empty(warnings);
         Assert.True(density.Population() > 0.0);
     }

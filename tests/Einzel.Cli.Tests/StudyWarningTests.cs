@@ -117,7 +117,7 @@ public sealed class StudyWarningTests : IDisposable
 
         // GRD-3: only an advisory may be silenced, and a solve that missed its
         // tolerance is not advice.
-        Assert.False(missed.GetProperty("isSuppressible").GetBoolean());
+        Assert.False(missed.GetProperty("suppressible").GetBoolean());
 
         // Counted, because "on 1 of 3 draws" and "on 3 of 3 draws" are the
         // difference between a corner of the tolerance box and a study to discard.

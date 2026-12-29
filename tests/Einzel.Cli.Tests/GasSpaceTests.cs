@@ -54,6 +54,95 @@ public sealed class GasSpaceTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(sides.Max(), RunCommand.GasSpace(model, Fields.FieldFreeSpace.Instance), 1e-12);
     }
 
+    /// <summary>A round box is solved for half of what it is across, and one with a mirror in it for half of what it is long.</summary>
+    /// <param name="template">The template.</param>
+    /// <param name="round">Whether it is of revolution.</param>
+    /// <param name="mirrored">Whether it is reflected.</param>
+    [Theory]
+    [InlineData("empty-round-box", true, false)]
+    [InlineData("empty-flat-box", false, false)]
+    [InlineData("empty-flat-box", false, true)]
+    [InlineData("empty-round-box", true, true)]
+    public void AHalfIsTakenWhole(string template, bool round, bool mirrored)
+    {
+        var path = New("--from-template", template);
+
+        if (mirrored)
+        {
+            var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+            document["fields"]![0]!["solve"]!["reflectAboutX"] = document["fields"]![0]!["solve"]!["maxX"]!.DeepClone();
+            File.WriteAllText(path, document.ToJsonString());
+        }
+
+        var model = Compiled(path);
+        var box = model.Fields.Single(f => f.Solve is not null).Solve!;
+        var expected = Math.Min(box.MaxX - box.MinX, box.MaxY - box.MinY);
+
+        // Narrow enough along x for its length to be what counts.
+        model = model with { Fields = [.. model.Fields.Select(f => f.Solve is null ? f : f with { Solve = f.Solve with { MinX = f.Solve.MaxX - (0.5 * f.Solve.MaxY) } })] };
+        expected = Math.Min((mirrored ? 1.0 : 0.5) * box.MaxY, round ? 2.0 * box.MaxY : expected);
+
+        Assert.Equal(round, box.Symmetry == SolveSymmetry.Cylindrical);
+        Assert.Equal(expected, RunCommand.GasSpace(model, Fields.FieldFreeSpace.Instance), 1e-12);
+        Assert.Equal((round ? 2.0 : 1.0) * (box.MaxY - box.MinY), RunCommand.GasSpace(Compiled(path), Fields.FieldFreeSpace.Instance), 1e-12);
+    }
+
+    /// <summary>What a run, a preview and an inspection say of a gas that moves is of how fast the ion goes through it.</summary>
+    [Fact]
+    public void AMovingGasIsMetAtTheSpeedBetweenTheTwo()
+    {
+        var path = New("--from-example", "gas-flow-carry");
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        var gas = document["transport"]!["gas"]!;
+        gas["model"] = "hardSphere";
+        gas["crossSection"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "value": 250, "unit": "angstrom^2" }""");
+        gas["driftVelocity"]!["value"] = new System.Text.Json.Nodes.JsonArray(3000.0, 0.0, 0.0);
+        File.WriteAllText(path, document.ToJsonString());
+
+        var model = Compiled(path);
+        var (declared, ion) = (DeclaredFlight.GasFor(model), Transport.IonSpecies.FromModel(model));
+        var through = (model.SourceDirection * model.LaunchSpeedSi() - new Core.Geometry.Vec3(3000.0, 0.0, 0.0)).Length;
+        var expected = declared.MeanFreePathSi(ion.MassSi, ion.ChargeSi, through) * 1e3;
+
+        Assert.Equal(expected, RegimeCommand.Execute(path, 8).Samples[0].MeanFreePathMm, 1e-9 * expected);
+
+        var (run, _) = RunCommand.Execute(path, new Project.ProjectLayout(_root), exportVtu: false, DateTimeOffset.UnixEpoch);
+        Assert.Equal(expected, run!.Regime!.MeanFreePathMm, 1e-9 * expected);
+        Assert.True(Math.Abs(expected - (declared.MeanFreePathSi(ion.MassSi, ion.ChargeSi, model.LaunchSpeedSi()) * 1e3)) > 0.05 * expected);
+    }
+
+    /// <summary>A study of ions in a gas too thick for them to have trajectories says so, whatever its figure, and a run's own figures do not each say it again.</summary>
+    /// <param name="figure">The figure.</param>
+    [Theory]
+    [InlineData("flightTime")]
+    [InlineData("transmission")]
+    [InlineData("confined")]
+    public void AStudySaysWhatGasItsIonsWereIn(string figure)
+    {
+        var path = New("--from-example", "gas-flow-carry");
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        document["transport"]!["gas"]!["pressure"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "value": 0.05, "unit": "mbar" }""");
+        document["transport"]!["maximumFlightTime"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "value": 20, "unit": "us" }""");
+        File.WriteAllText(path, document.ToJsonString());
+
+        var model = Compiled(path);
+        var said = new List<Core.Results.ValidityWarning>();
+
+        FiguresOfMerit.Evaluator(figure, ions: 4, report: said.Add)(model);
+
+        var thick = said.First(w => w.Code == "regime.trajectory-above-validity");
+        output.WriteLine(thick.Message);
+        Assert.Contains("over the longest flight allowed", thick.Message, StringComparison.Ordinal);
+
+        if (FiguresOfMerit.Measure(figure, model, ions: 4) is { } measured)
+        {
+            var (_, _, _, warnings) = measured;
+            Assert.DoesNotContain(warnings, w => w.Code.StartsWith("regime.", StringComparison.Ordinal));
+        }
+
+        Assert.Contains("over this flight", PreviewCommand.Execute(path).FlightTime.Warnings.First(w => w.Code == "regime.trajectory-above-validity").Message, StringComparison.Ordinal);
+    }
+
     private static CompiledModel Compiled(string path) =>
         ModelValidator.Validate(JsonSerializer.Deserialize<ModelDocument>(File.ReadAllText(path), Io.ModelJson.Options)!).Model!;
 
