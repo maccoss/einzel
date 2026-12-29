@@ -2177,6 +2177,27 @@ with coordinates worked out by hand.
   neighbor more finely than the picture shows.
 - `ViewportReading`, in the command layer, decides all of it; the window has one text to put it in.
 
+### Measuring a distance
+
+How wide is that gap? The picture had a ruler in its corner and the coordinates under the pointer, so the answer was a subtraction by hand, or a search
+through the settings for a number that may be a formula. **Measure** is pressed and two places are clicked. The line between them is drawn with its length, and a card says what it goes between
+and how far along x, y and z. After the first click the line follows the pointer. A third click starts another, and **Done** or Esc puts the tool away.
+
+- **An end within seven pixels of an electrode's edge is on the edge.** A pixel of a whole lens is 0.2 mm, so two clicks by hand would read 5.8 for a gap of 6. The face is where
+  the model declares it: a round rod is drawn with flat facets, a little inside its own side, and a bore read off the drawing would be a little wide.
+- **The middle of a mark is taken the same way**, so where the ions start, or a detector, can be an end. Elsewhere it is the point the foot of the window reads: on the metal, on the cut, or on the plane z = 0.
+- **While it is out, a click only measures.** Nothing is selected or taken hold of, so a click meant for an edge cannot move the electrode. Dragging still turns the picture, and the
+  line stays with the instrument, so the second place may be on its far side.
+- **Field along it** puts the two ends in the Line tab, and shows the potential between them.
+- An edit takes the line away, since what it went to may have moved.
+
+`ViewportMeasure`, in the command layer, says which place a click stands for, and `MeasureTool` what each click does. Nothing is journaled, as nothing is
+changed; `einzel probe --line-mm ... --to-mm ...` gives the same length.
+
+**Checked in a live window** on the einzel lens, from the side and cut open, where its 6 mm gap reads 6 mm, and on the linear ion trap in three dimensions, where finding the place under the
+pointer takes 2 to 6 ms. The line that follows the pointer was looked at in a build changed to ignore the pointer leaving, which a mouse driven by messages always seems to do.
+**Not done**: the edge of a hole cut in a volume electrode is not taken, only faces square to an axis and the outlines of cross-sections; and the line is not in a picture that is saved.
+
 ### The Line tab: the field along a line
 
 What the potential does down the axis is the first graph anybody draws of a lens or a funnel, and it needed `einzel probe` and a

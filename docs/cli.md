@@ -1223,7 +1223,7 @@ tilts and the axisymmetric mapping are all honored and the assembly's warnings (
 - **Units are in the flag's name**, as `--width-mm` and `--at-us` already do it: `--at-mm`, `--line-mm`,
   `--to-mm` are millimeters, `--at-us` is microseconds. A bare `--at` is refused by name rather than read
   in some default unit. A line is `--samples` points (default 21, at least 2) with **both ends exactly the
-  points asked for**.
+  points asked for**. How long it is comes above the table, and as `lengthMm`: the distance **Measure** gives between two places clicked in the window.
 - **Every number carries its unit in its name**: `potentialV`, `fieldVPerM`, `positionMm`. `--csv` writes
   the same table with the unit in each column.
 - **`--out` draws the line**, as SVG, or as PDF where the name ends in `.pdf`: the potential, or with `--of field` the strength of the

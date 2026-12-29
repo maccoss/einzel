@@ -390,3 +390,10 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   Looking also found that a drop that was refused put the source back and did not say why.
 
   A drag of one is followed from the fields already held, so some models too slow to follow an electrode follow this.
+
+- **A distance is measured by clicking two places on the picture**, and `einzel probe --line-mm` says how long its line is. Near an electrode's edge the edge is taken, where the model declares it.
+
+  **The drawing is not where the metal is.** The first version took an edge from the drawn surface. A round rod's facets fall short of its side by 0.5 microns on the quadrupole and 11 on the linear trap's rod tip, and the corners of a volume electrode are drawn cut off
+  by up to a cell. The surfaces carry the declared corners and the electrode's own distance now. A bore then read 10.1 mm for 10, because a click just off the metal borrowed its point from a pixel beside it and not from under the pointer.
+
+  Hovering could not be tested the way the rest of the window is: Windows tells a window that the pointer has left as soon as a message says it is there and the real mouse is not. It was looked at in a build that ignores that.

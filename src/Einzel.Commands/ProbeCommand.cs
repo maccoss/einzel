@@ -122,6 +122,9 @@ public sealed record ProbeOutcome
     /// </summary>
     public double? InstantUs { get; init; }
 
+    /// <summary>How long the line is, in millimeters, or absent for a single point.</summary>
+    public double? LengthMm { get; init; }
+
     /// <summary>The field elements, with their basis.</summary>
     public required IReadOnlyList<ProbeElement> Elements { get; init; }
 
@@ -1531,6 +1534,7 @@ public static class ProbeCommand
             ModelHash = probe.ModelHash,
             TimeVarying = probe.TimeVarying,
             InstantUs = probe.TimeVarying ? request.AtUs ?? 0.0 : null,
+            LengthMm = request.ToMm is { } end ? (end - request.FromMm).Length : null,
             Elements = probe.Elements,
             Samples = samples,
             Warnings = [.. probe.Warnings, .. probe.InstantWarnings(request.AtUs), .. SampleWarnings(samples)],

@@ -476,6 +476,11 @@ public static partial class Program
             Console.Out.WriteLine(string.Create(invariant, $"field at t = {t:G6} us"));
         }
 
+        if (outcome.LengthMm is { } length)
+        {
+            Console.Out.WriteLine(string.Create(invariant, $"line of {length:G8} mm"));
+        }
+
         // B columns only where the model declares a magnet, which adds no phi and no E.
         var magnetic = outcome.Samples.Any(s => s.FluxDensityT is not null);
 
