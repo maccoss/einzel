@@ -1322,8 +1322,7 @@ public static class ViewportPicture
             // space and not on the electrode's own edges, where which of the two is drawn depends
             // on the last bit of each one's depth. A plate of a cross-section is as deep as the picture,
             // which has nothing to do with the plate, so no further than a share of the next longest.
-            double[] sides = [.. Enumerable.Range(0, 3).Select(i => wide[i] - tight[i]).Order()];
-            var standoff = sides[1] > 0.0 ? Math.Min(BoxStandoff * sides[2], BoxStandoffAcross * sides[1]) : BoxStandoff * sides[2];
+            var standoff = Standoff([.. Enumerable.Range(0, 3).Select(i => wide[i] - tight[i])], BoxStandoff, BoxStandoffAcross);
             double[] low = [tight[0] - standoff, tight[1] - standoff, tight[2] - standoff];
             double[] high = [wide[0] + standoff, wide[1] + standoff, wide[2] + standoff];
 
@@ -1356,6 +1355,18 @@ public static class ViewportPicture
 
     /// <summary>The most the box stands off, as a share of the box's second longest side: what keeps the box of a long rod close to the rod.</summary>
     public const double BoxStandoffAcross = 0.1;
+
+    private static double Standoff(double[] sides, double ofLongest, double ofNext)
+    {
+        double[] sorted = [.. sides.Order()];
+
+        return sorted[1] > 0.0 ? Math.Min(ofLongest * sorted[2], ofNext * sorted[1]) : ofLongest * sorted[2];
+    }
+
+    /// <summary>How far a drawn box stands off its metal, worked out from the drawn box's own sides.</summary>
+    /// <param name="outerSides">The box's three sides, each the metal's and the standoff twice over.</param>
+    internal static double StandoffWithin(double[] outerSides) =>
+        Standoff(outerSides, BoxStandoff / (1.0 + (2.0 * BoxStandoff)), BoxStandoffAcross / (1.0 + (2.0 * BoxStandoffAcross)));
 
     /// <summary>Whether two boxes meet, allowing a millionth of the larger one's size for rounding.</summary>
     private static bool Meet((double[] Low, double[] High) a, (double[] Low, double[] High) b)

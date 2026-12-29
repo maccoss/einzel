@@ -177,10 +177,16 @@ public sealed class ElectrodeDragTests
         Assert.Equal(stands.Top, along.Top, 1e-9);
         Assert.Equal(stands.Bottom, along.Bottom, 1e-9);
 
-        // A ring moved out is larger on every side.
+        // A ring moved out is larger on every side, by the 2 mm and by three percent of the 4 mm it is wider.
         var outward = Box([0, 2, 0]);
-        Assert.Equal(stands.Top - 8, outward.Top, 1e-9);
-        Assert.Equal(stands.Bottom + 8, outward.Bottom, 1e-9);
+        Assert.Equal(stands.Top - 8 - 0.48, outward.Top, 0.05);
+        Assert.Equal(stands.Bottom + 8 + 0.48, outward.Bottom, 0.05);
+
+        var moved = ViewportCommand.ExecuteText(room.Path, ElectrodeCommand.Move(room.Path, "center", [0, 2]).Text);
+        var wider = ElectrodeDrag.Outline(
+            moved, null, ViewportElectrodes.Of(moved).Single(e => e.Name == "center"), declared, null, matrix, Wide, High);
+        Assert.Equal(outward.Top, wider.SelectMany(l => l.Where((_, i) => i % 2 == 1)).Min(), 0.1);
+        Assert.Equal(outward.Bottom, wider.SelectMany(l => l.Where((_, i) => i % 2 == 1)).Max(), 0.1);
 
         // As the redrawn model has it.
         File.WriteAllText(room.Path, ElectrodeCommand.Move(room.Path, "center", [2, 0]).Text);
