@@ -19,7 +19,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         ["project"] = ("Project", []), ["estimate"] = ("Estimate", []), ["solve"] = ("Solve", []), ["probe"] = ("Probe", []),
         ["run"] = ("Run", []), ["sweep"] = ("Sweep", []), [LegacySpelling.OptimizeVerb] = ("Optimize", []), ["optimize"] = ("Optimize", []),
         ["scan"] = ("Scan", []), ["boundary"] = ("Boundary", []), ["preview"] = ("Preview", []), ["test"] = ("Test", []),
-        ["verify"] = ("Verify", []), ["report"] = ("Report", []), ["export"] = ("Export", []), ["compare"] = ("Compare", []),
+        ["verify"] = ("Verify", []), ["report"] = ("Report", []), ["export"] = ("Export", []), ["compare"] = ("Compare", []), ["regime"] = ("Regime", []),
         ["schema"] = ("Schema", []), ["templates"] = ("Catalog", []), ["examples"] = ("Catalog", []),
         ["agents-md"] = ("AgentsMd", []), ["doctor"] = ("Doctor", []),
         ["agents"] = ("AgentTasks", []), ["agents tasks"] = ("AgentTasks", []),
@@ -28,12 +28,13 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         ["ext test"] = ("ExtTest", []), ["ext register"] = ("ExtRegister", []),
         ["electrode list"] = ("ElectrodeList", []), ["electrode add"] = ("ElectrodeAdd", []),
         ["electrode copy"] = ("ElectrodeCopy", []), ["electrode move"] = ("ElectrodeMove", []),
-        ["electrode remove"] = ("ElectrodeRemove", []), ["electrode resize"] = ("ElectrodeResize", []),
-        ["electrode set"] = ("ElectrodeSet", []),
+        ["electrode remove"] = ("ElectrodeRemove", []), ["electrode resize"] = ("ElectrodeResize", []), ["electrode turn"] = ("ElectrodeTurn", []),
+        ["electrode cut"] = ("ElectrodeCut", []), ["electrode fill"] = ("ElectrodeFill", []), ["electrode repeat"] = ("ElectrodeRepeat", []),
+        ["electrode set"] = ("ElectrodeSet", []), ["electrode rename"] = ("ElectrodeRename", []),
         ["ion add"] = ("IonAdd", []), ["ion rename"] = ("IonRename", []), ["ion remove"] = ("IonRemove", []),
-        ["plane add"] = ("PlaneAdd", []), ["plane rename"] = ("PlaneRename", []), ["plane move"] = ("PlaneMove", []), ["plane remove"] = ("PlaneRemove", []),
+        ["plane add"] = ("PlaneAdd", []), ["plane rename"] = ("PlaneRename", []), ["plane move"] = ("PlaneMove", []), ["plane turn"] = ("PlaneTurn", []), ["plane remove"] = ("PlaneRemove", []),
         ["source list"] = ("SourceList", []), ["source from"] = ("SourceFrom", []), ["source reset"] = ("SourceReset", []), ["source move"] = ("SourceMove", []),
-        ["detector move"] = ("Detector", []),
+        ["source turn"] = ("SourceTurn", []), ["detector move"] = ("DetectorMove", []), ["detector turn"] = ("DetectorTurn", []),
         ["parameter add"] = ("ParameterAdd", []), ["parameter tie"] = ("ParameterTie", []), ["parameter free"] = ("ParameterFree", []), ["parameter remove"] = ("ParameterRemove", []),
         ["expect"] = ("Expect", []),
         ["gas flow"] = ("GasFlow", []), ["gas pressure"] = ("GasPressure", []),
@@ -129,7 +130,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         Assert.Equal(["x"], CommandLine.Parse(["validate", "--help", "x"]).Positional);
     }
 
-    private const string Readers = "(?:TryNumberFlag|TryWholeFlag|TryChoiceFlag|TryPlaceFlag|TryPartFlag)";
+    private const string Readers = "(?:TryNumberFlag|TryVoltsFlag|TryWholeFlag|TryChoiceFlag|TryPlaceFlag|TryPartFlag)";
     private static readonly Regex ReadPattern = new(@"(?:\.Has|\.Value|\.Values)\(""([a-z0-9-]+)""\)|\.PathValue\(PathOption\.([A-Za-z]+)\)|Try\w*Flag\(options, ""([a-z0-9-]+)""", RegexOptions.Compiled);
     private static readonly Regex ValuePattern = new(@"(?:\.Value|\.Values)\(""([a-z0-9-]+)""\)|\.PathValue\(PathOption\.([A-Za-z]+)\)|" + Readers + @"\(options, ""([a-z0-9-]+)""", RegexOptions.Compiled);
     private static readonly Regex BarePattern = new(@"foreach \(var bare in new\[\] \{([^}]*)\}", RegexOptions.Compiled);

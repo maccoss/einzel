@@ -13,7 +13,7 @@ namespace Einzel.Commands;
 /// What <c>einzel outline --set</c> knows it by: where it is in the document, with the axis for a component of a
 /// place (<c>source/position/x</c>).
 /// </param>
-/// <param name="Group">What it belongs with: ions, gas or flight.</param>
+/// <param name="Group">What it belongs with: ions, gas, flight, field or phases.</param>
 /// <param name="Label">What it is, in words.</param>
 /// <param name="Value">Its magnitude in <paramref name="Unit"/>, or null for a word or for nothing.</param>
 /// <param name="Choice">The word it holds, where it is one of <paramref name="Choices"/>.</param>
@@ -45,6 +45,9 @@ public sealed record SettingOutline(
     /// <summary>Whether a study can vary it: a value with a unit, or a place along one axis, that no formula gives.</summary>
     /// <remarks>How many ions fly, how many charges one carries and a choice of words are not steps along a range.</remarks>
     public bool Variable { get; init; }
+
+    /// <summary>The most it may be, in its unit; null where nothing says.</summary>
+    public double? Maximum { get; init; }
 }
 
 /// <summary>The values a model gives outside its parameter surface, listed and set by name.</summary>
@@ -117,6 +120,8 @@ public static partial class ModelSettings
         string Path, string Group, string Label, Kind Kind, string Unit, double? Default, string Description)
     {
         public double? Minimum { get; init; }
+
+        public double? Maximum { get; init; }
 
         public IReadOnlyList<string>? Choices { get; init; }
 
@@ -521,7 +526,7 @@ public static partial class ModelSettings
         return [.. sets.Select(s => (Named(s.Name), s.Value))];
     }
 
-    private static IEnumerable<Definition> Definitions(ModelDocument document) => InstrumentSettings(document).Concat(FieldSettings(document));
+    private static IEnumerable<Definition> Definitions(ModelDocument document) => InstrumentSettings(document).Concat(FieldSettings(document)).Concat(PhaseSettings(document));
 
     private static IEnumerable<Definition> InstrumentSettings(ModelDocument document)
     {
@@ -629,7 +634,7 @@ public static partial class ModelSettings
         }
 
         yield return new(GasModel, Gas, "gas", Kind.Word, "1", null,
-            "How ions meet the gas: none is vacuum; hardSphere is for thin gas, below about 1e-5 mbar, where a collision is rare; "
+            "How ions meet the gas: none has no gas; hardSphere is for thin gas, below about 1e-5 mbar, where a collision is rare; "
             + "langevin is for about 1e-5 to 1e-2 mbar, where an ion draws the molecule to it.")
             { Choices = [None, "hardSphere", "langevin"] };
 
@@ -900,6 +905,7 @@ public static partial class ModelSettings
         {
             // One left out can be varied from what a run takes for it, where the block it belongs in is there. A block
             // made to hold it would change the model: a cloud, where there was one ion.
+            Maximum = d.Maximum,
             Variable = d.Kind is Kind.Quantity or Kind.Component && formula is null && (value ?? d.Default) is not null
                 && (node is not null || Find(root, Block(d)) is not null),
         };
@@ -943,7 +949,7 @@ public static partial class ModelSettings
         return steps is ["species", var which, ..] && int.TryParse(which, NumberStyles.None, CultureInfo.InvariantCulture, out var i)
             ? Species("/species/" + which, string.Create(CultureInfo.InvariantCulture, $"ion {i + 1}"), mobility: true)
                 .FirstOrDefault(d => d.Path == Pointer(name))?.Label ?? name
-            : FieldLabel(name) ?? Labels.Value.GetValueOrDefault(Pointer(name), name);
+            : FieldLabel(name) ?? PhaseLabel(name) ?? Labels.Value.GetValueOrDefault(Pointer(name), name);
     }
 
     // Of a model with every block there is.
@@ -1063,6 +1069,11 @@ public static partial class ModelSettings
         if (definition?.Minimum is { } least)
         {
             declared["minimum"] = least;
+        }
+
+        if (definition?.Maximum is { } most)
+        {
+            declared["maximum"] = most;
         }
 
         parameters[name] = declared;

@@ -51,6 +51,29 @@ public sealed class RegimeInspectorTests(ITestOutputHelper output) : IDisposable
         return path;
     }
 
+    /// <summary>
+    /// A density in a gas too thin for one exits as a run of it does, and several kinds of ion are refused as a question this does not answer, not as a
+    /// gas that fails the check. Each had the other's exit code.
+    /// </summary>
+    [Fact]
+    public void TheExitCodeIsTheVerdictOnTheGas()
+    {
+        var path = Example("drift-tube-diffusion");
+        Assert.Equal(0, Cli("regime", path).ExitCode);
+
+        Assert.Equal(0, Cli("outline", path, "--set", "transport/gas/pressure=0.0001").ExitCode);
+        var (code, _, said) = Cli("regime", path);
+        Assert.Equal(2, code);
+        Assert.Contains("regime.diffusion-below-validity", said, StringComparison.Ordinal);
+
+        var several = Path.Combine(_root, "models", "several.json");
+        Assert.Equal(0, Cli("new", several, "--from-template", "empty-flat-box").ExitCode);
+        Assert.Equal(0, Cli("ion", "add", several, "--name", "second", "--mz", "800").ExitCode);
+        (code, _, said) = Cli("regime", several);
+        Assert.Equal(1, code);
+        Assert.Contains("has 2 kinds", said, StringComparison.Ordinal);
+    }
+
     /// <summary>A gas-filled flight reports its numbers along the whole path.</summary>
     [Fact]
     public void AGasFilledFlightReportsItsNumbersAlongThePath()
@@ -81,6 +104,55 @@ public sealed class RegimeInspectorTests(ITestOutputHelper output) : IDisposable
 
         Assert.All(profile.Samples, s => Assert.True(s.PressureMbar > 0.0));
         Assert.All(profile.Samples, s => Assert.True(double.IsFinite(s.Knudsen)));
+    }
+
+    /// <summary>
+    /// The command says where the gas makes the calculation doubtful and exits by it, and in vacuum says there is nothing to check.
+    /// </summary>
+    [Fact]
+    public void TheCommandExitsByWhatItFinds()
+    {
+        var model = Example("gas-flow-carry");
+        var profile = RegimeCommand.Execute(model, 32);
+        var (exit, stdout, stderr) = Cli("regime", model, "--samples", "32");
+
+        output.WriteLine(stdout + stderr);
+
+        var violated = profile.Excursions.Any(e => e.Severity == "ValidityViolation");
+        Assert.Equal(violated ? 2 : 0, exit);
+        Assert.Contains($"{profile.Samples.Count} points along the flight, {profile.Samples.Count(s => s.Violations.Count > 0)} where", stdout, StringComparison.Ordinal);
+        Assert.All(profile.Excursions, e => Assert.Contains($"[{e.Severity}] {e.Code} from ", stderr, StringComparison.Ordinal));
+
+        var (jsonExit, json, _) = Cli("regime", model, "--samples", "32", "--json");
+        Assert.Equal(exit, jsonExit);
+        Assert.Equal(profile.Samples.Count, System.Text.Json.Nodes.JsonNode.Parse(json)!["samples"]!.AsArray().Count);
+
+        // The same tube with a gas so thin that nothing is doubtful, and with none.
+        Assert.Equal(0, Cli("outline", model, "--set", "transport/gas/pressure=1e-7").ExitCode);
+        Assert.Equal(0, Cli("regime", model).ExitCode);
+        Assert.Equal(0, Cli("outline", model, "--set", "transport/gas/model=none").ExitCode);
+        Assert.Contains("regime.no-gas", Cli("regime", model) is (0, var none, var said) ? none + said : string.Empty, StringComparison.Ordinal);
+    }
+
+    /// <summary>What makes the result no answer at all is said before what only qualifies it.</summary>
+    [Fact]
+    public void TheGravestIsSaidFirst()
+    {
+        Assert.Equal(0, Cli("init", _root).ExitCode);
+        var model = Path.Combine(_root, "models", "lens.json");
+        Assert.Equal(0, Cli("new", model, "--from-template", "einzel-lens").ExitCode);
+        Assert.Equal(0, Cli("outline", model, "--set", "transport/mode=trajectory").ExitCode);
+
+        foreach (var set in new[] { "model=hardSphere", "pressure=0.03", "mass=28", "crossSection=250" })
+        {
+            _ = Cli("outline", model, "--set", "transport/gas/" + set);
+        }
+
+        var found = RegimeCommand.Execute(model, 16).Excursions;
+
+        Assert.Equal(3, found.Select(e => e.Code).Distinct().Count());
+        Assert.Equal("regime.trajectory-above-validity", found[0].Code);
+        Assert.Equal(2, Cli("regime", model, "--samples", "16").ExitCode);
     }
 
     /// <summary>

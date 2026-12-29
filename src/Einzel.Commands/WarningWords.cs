@@ -99,7 +99,7 @@ public static class WarningWords
             "Two electrodes at different voltages, or an electrode and the grounded wall, meet exactly on a line of the mesh, so one had to be chosen there.",
             "Leave a small gap, carry the electrode past the wall, or shift the mesh by a tenth of a cell."),
         ["mesh.not-in-interval"] = new(
-            "The uncertainty shown leaves out the error from the mesh.",
+            "The error from the mesh is not counted in any uncertainty here.",
             "Run it again with half the cell size and compare."),
 
         // The flight.
@@ -150,7 +150,7 @@ public static class WarningWords
         ["collisions.rate-underestimated"] = new(
             "Some ions moved faster than the collision model allows for, so they had too few collisions and the result is off by an unknown amount.",
             "Lower the voltages if the ions need not be so fast."),
-        ["collisions.single-ion-interval"] = new("This is the time of one ion with one set of random collisions. Another would take a different time.", "Launch a cloud of ions to see the spread."),
+        ["collisions.single-ion-interval"] = new("This is the time of one ion with one set of random collisions. Another would take a different time.", "To see the spread, fly a cloud of ions and look at when they arrive."),
         ["collisions.sequence-leg"] = new("How many collisions the ions had in this phase."),
         ["gas.flow-extrapolated"] = new("Some ions went outside the region the gas flow file covers, where the flow at its edge was used.", "Use a file that covers the whole path."),
         ["gas.pressure-extrapolated"] = new("Some ions went outside the region the gas pressure file covers, where the pressure at its edge was used.", "Use a file that covers the whole path."),
@@ -169,12 +169,12 @@ public static class WarningWords
         ["regime.comparison-unmatched-boundaries"] = new("One calculation has walls and the other does not, so they are of different instruments.", "Add the electrodes or walls to the model."),
         ["regime.diffusion-below-validity"] = new("The gas is too thin to follow the ions as a density.", "Set \"what is followed\" to trajectory."),
         ["regime.knudsen-continuum"] = new("The gas is dense enough that how it flows matters.", "Read its flow and pressure from a file, or check that a still, even gas is what you mean."),
-        ["regime.model-above-validity"] = new("The gas is thinner than this collision model is meant for.", "Use the hard-sphere model."),
-        ["regime.model-below-validity"] = new("The gas is denser than this collision model is meant for.", "Use the Langevin model."),
+        ["regime.model-above-validity"] = new("The gas is thinner than this collision model is meant for.", "Set \"gas\" to hardSphere."),
+        ["regime.model-below-validity"] = new("The gas is denser than this collision model is meant for.", "Set \"gas\" to langevin."),
         ["regime.no-gas"] = new("There is no gas in this model, so there is nothing to check."),
         ["regime.no-path"] = new("No ion flew, so there is no path to report the gas along."),
         ["regime.no-trajectory"] = new("This model follows a density, so there is no single path to report the gas along."),
-        ["regime.overlap-band"] = new("At this pressure the ions can be followed one by one or as a density, and the two should agree.", "Compare them, on the Regime tab."),
+        ["regime.overlap-band"] = new("At this pressure the ions can be followed one by one or as a density, and the two should agree.", "Compare them, on the Gas check tab."),
         ["regime.path-thinned"] = new("Not every collision is listed along this path."),
         ["regime.trajectory-above-validity"] = new(
             "The gas is too dense to follow the ions one by one.",
@@ -210,7 +210,7 @@ public static class WarningWords
         ["spacecharge.grid-resolution"] = new("How the mesh for the packet's own charge compares with the distance between ions."),
         ["spacecharge.grid-thin"] = new("The packet is thinner than one cell of the mesh its own charge is worked out on, so its push is too weak.", "Use more nodes, or set \"ions push on each other\" to direct."),
         ["spacecharge.ignored"] = new(
-            "There are enough ions in this packet for their own charge to matter, and it is left out.",
+            "The ions' own charge could change when they arrive by more than a part in a million, and it is left out.",
             "Set \"ions push on each other\" to direct, or use fewer ions."),
         ["spacecharge.image-charges"] = new("The charge the packet draws onto the electrodes is included, and this is how large it was."),
         ["spacecharge.macroparticle-collisions"] = new("Each ion flown stands for many, and they all hit the gas together."),

@@ -61,6 +61,49 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
     private static ParameterRow Row(ModelTreeViewModel tree, string name) =>
         tree.Parameters.Single(p => p.Name == name);
 
+    /// <summary>A value is shown with the digits it has, so that a seed can be written down and a length read back.</summary>
+    [Theory]
+    [InlineData(20240101, "20240101")]
+    [InlineData(1234.567, "1234.567")]
+    [InlineData(0.1 + 0.2, "0.3")]
+    [InlineData(-0.0, "0")]
+    [InlineData(2e20, "2E+20")]
+    [InlineData(-1e6, "-1000000")]
+    public void AValueIsShownInFull(double value, string shown) =>
+        Assert.Equal(shown, new ParameterRow(new ParameterOutline("a", value, null, "1", value, null, null, null, true)).Shown);
+
+    /// <summary>The help on a setting with a list calls each choice what the list does, in every shipped device, and leaves other words alone.</summary>
+    [Fact]
+    public void TheHelpCallsAChoiceWhatTheListDoes()
+    {
+        Directory.CreateDirectory(_root);
+        var seen = new HashSet<string>();
+
+        foreach (var name in Einzel.Library.DeviceTemplates.Names())
+        {
+            var path = Path.Combine(_root, name + ".json");
+            ProjectCommands.New(path, "template", name);
+
+            foreach (var setting in OutlineCommand.Execute(path).Settings.Where(s => s.Choices is not null))
+            {
+                var row = ParameterRow.For(setting);
+                seen.Add(row.Name);
+
+                foreach (var (word, shown) in row.Choices.Zip(row.ChoicesShown).Where(c => c.First != c.Second))
+                {
+                    var said = System.Text.RegularExpressions.Regex.Replace(row.Description, "\"[^\"]*\"", string.Empty);
+
+                    Assert.DoesNotMatch($"\\b{word}\\b", said);
+                    Assert.True(!setting.Description!.Contains(word, StringComparison.Ordinal) || row.Description.Contains($"\"{shown}\"", StringComparison.Ordinal), row.Description);
+                }
+
+                Assert.True(row.Matches(setting.Description!.Split(' ')[0]));
+            }
+        }
+
+        Assert.Superset(new HashSet<string> { "transport/gas/model", "transport/mode", "transport/spaceCharge" }, seen);
+    }
+
     /// <summary>An edit reaches the file through the journal, under the person's name.</summary>
     /// <remarks>
     /// <b>Three assertions about one edit, because each catches a different shortcut.</b> The
@@ -198,6 +241,21 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         tree.Undo();
         tree.Undo();
         Assert.Equal(before, File.ReadAllText(session.Journal.ModelPath));
+    }
+
+    /// <summary>What is no number and has a setting in it is a formula without its equals sign being asked for.</summary>
+    [Fact]
+    public void AFormulaNeedsNoEqualsSign()
+    {
+        var (_, tree) = Open();
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "gradient"), "-2 * cap potential / turningDepth"));
+        Assert.EndsWith("--name gradient --formula \"-2 * capPotential / turningDepth\"", tree.Commands[^1], StringComparison.Ordinal);
+        Assert.True(tree.Add("half depth", "turning depth / 2", "mm"), tree.Status);
+        Assert.True(Row(tree, "halfDepth").Tied);
+
+        Assert.Equal(ParameterEdit.Refused, tree.Commit(Row(tree, "turningDepth"), "a bit more"));
+        Assert.Contains("start with = for a formula", tree.Status, StringComparison.Ordinal);
     }
 
     /// <summary>What cannot be worked out is refused with the reason, and the model stays as it was.</summary>
@@ -346,8 +404,8 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
     {
         var (_, tree) = Open();
 
-        Assert.Equal("in mm, 5 to 200 mm", Row(tree, "turningDepth").Help);
-        Assert.Equal("in kV, 0.1 to 20 kV", Row(tree, "capPotential").Help);
+        Assert.Equal("turningDepth, in mm, 5 to 200 mm", Row(tree, "turningDepth").Help);
+        Assert.Equal("capPotential, in kV, 0.1 to 20 kV", Row(tree, "capPotential").Help);
     }
 
     /// <summary>A redraw is listed as a command without rebuilding the rows.</summary>
@@ -622,6 +680,23 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.Contains("m/z", tree.Journal[^1], StringComparison.Ordinal);
     }
 
+    /// <summary>What each phase sets says so where it is listed, since what is typed there changes nothing; the phases' own values are a group.</summary>
+    [Fact]
+    public void ASettingEveryPhaseSetsSaysSo()
+    {
+        var path = Path.Combine(_root, "front.json");
+        Einzel.Commands.ProjectCommands.New(path, "template", "tims-front-end");
+        var tree = new ModelTreeViewModel(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+
+        var gate = tree.Parameters.Single(p => p.Name == "gatePotential");
+        Assert.Equal((true, false, "each phase sets this: see Phases"), (gate.Held, gate.Scannable, gate.Detail));
+        Assert.DoesNotContain(tree.Parameters, p => p.Held && p.Name is not ("gatePotential" or "exitPotential"));
+
+        tree.Group = "Phases";
+        Assert.Contains(tree.Listed, r => r is { Scannable: true, Label: var l } && l.StartsWith("length of ", StringComparison.Ordinal));
+        Assert.Contains(tree.Listed, r => r.Label.StartsWith("exit potential at the end of ", StringComparison.Ordinal));
+    }
+
     /// <summary>One group is listed at a time, a search looks through them all, and the count is of what is listed.</summary>
     [Fact]
     public void SettingsAreListedAGroupAtATime()
@@ -715,4 +790,41 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.Equal(1.0, range.Step);
         Assert.Equal((1.0, 11.0), (range.Low, range.High));
     }
+
+    /// <summary>A model whose file has gone, or is another program's for now, says so at the next edit. Thrown out of a click it would end the window.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AModelThatHasGoneIsSaidAndNotThrown(bool deleted)
+    {
+        var (session, tree) = Open();
+        var path = session.Journal.ModelPath;
+        var row = tree.Parameters.First(p => p.Declared && p.Editable);
+        var worked = tree.Parameters.First(p => p.Declared && !p.Editable);
+        var word = tree.Parameters.First(p => p.Choices.Count > 1);
+        var rows = tree.Parameters.Count;
+
+        if (deleted)
+        {
+            File.Delete(path);
+        }
+
+        using var held = deleted ? null : new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        foreach (var act in new Action[]
+        {
+            () => tree.Refresh(),
+            () => Assert.False(tree.Set(row.Name, 1.5)),
+            () => tree.Choose(word, word.ChoiceIndex == 0 ? 1 : 0),
+            () => tree.Commit(worked, "3"),
+            () => tree.Commit(row, "= 2 * " + row.Name),
+        })
+        {
+            act();
+            output.WriteLine(tree.Status);
+            Assert.NotEmpty(tree.Status);
+            Assert.Equal(rows, tree.Parameters.Count);
+        }
+    }
+
 }

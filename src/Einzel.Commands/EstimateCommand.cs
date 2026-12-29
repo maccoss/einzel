@@ -1005,8 +1005,7 @@ public static class EstimateCommand
 
         var project = projectRoot is not null
             ? new Project.ProjectLayout(projectRoot)
-            : Project.ProjectLayout.Find(studyPath)
-                ?? new Project.ProjectLayout(Path.GetDirectoryName(Path.GetFullPath(studyPath))!);
+            : Project.ProjectLayout.Of(studyPath);
 
         return ExtensionObjective.DeclaredFigures(figureOfMerit!, project.Extensions)
             .Any(FiguresOfMerit.ReadsTheSequencedRun);

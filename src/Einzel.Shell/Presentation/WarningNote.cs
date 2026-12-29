@@ -25,7 +25,7 @@ public sealed class WarningNote : INotifyPropertyChanged
 
         Severity = warning.Severity;
         Says = words.Says;
-        Do = words.Do ?? string.Empty;
+        Do = Words.Advice(words.Do ?? string.Empty);
         Detail = $"{warning.Message} ({warning.Code})";
     }
 
@@ -42,7 +42,7 @@ public sealed class WarningNote : INotifyPropertyChanged
     public string Do { get; }
 
     /// <summary>The engine's own words, with the numbers, and the code.</summary>
-    public string Detail { get; }
+    public string Detail { get; private init; }
 
     /// <summary>Whether the result cannot be relied on as it stands.</summary>
     public bool Wrong => Severity == WarningSeverity.ValidityViolation;
@@ -63,9 +63,17 @@ public sealed class WarningNote : INotifyPropertyChanged
 
     /// <summary>Notes of a list of warnings: what is wrong first, and what is only for the record last.</summary>
     /// <param name="warnings">What the command layer reported.</param>
-    /// <returns>One note for each, those of one kind in the order they came.</returns>
+    /// <returns>
+    /// One note for each thing said, those of one kind in the order they came. Two warnings that come to the same words and the same
+    /// advice are one note, with what the engine said of each in its detail: read down the list, the second was a repeat.
+    /// </returns>
     public static IEnumerable<WarningNote> Of(IEnumerable<ValidityWarning> warnings) =>
-        warnings.Select(w => new WarningNote(w)).OrderBy(n => n.Wrong ? 0 : n.ForTheRecord ? 2 : 1);
+        warnings.GroupBy(w => new WarningNote(w) is var n ? (n.Severity, n.Says, n.Do) : default)
+            .Select(same => new WarningNote(same.First())
+            {
+                Detail = string.Join(Environment.NewLine + Environment.NewLine, same.Select(w => new WarningNote(w).Detail).Distinct(StringComparer.Ordinal)),
+            })
+            .OrderBy(n => n.Wrong ? 0 : n.ForTheRecord ? 2 : 1);
 
     /// <summary>What is wrong with a result, for the end of a status line: the first thing, and how many more there are.</summary>
     /// <param name="warnings">What the command layer reported.</param>

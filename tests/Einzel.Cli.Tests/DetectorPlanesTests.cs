@@ -442,8 +442,8 @@ public sealed partial class DetectorPlanesTests(ITestOutputHelper output) : IDis
     /// the normal is read only where it has to be: where it is compiled and validated,
     /// where the surface is made, where arrivals are told apart, where the density's
     /// collecting face is found, where a density is given a region that ends at that face,
-    /// where the plane is handed to a drawing and drawn, and where a new recording plane is
-    /// set parallel to it.
+    /// where the plane is handed to a drawing and drawn, where a new recording plane is
+    /// set parallel to it, and where the detector itself is turned.
     /// </remarks>
     [Fact]
     public void NoFlightBuildsItsOwnDetectorSurface()
@@ -452,7 +452,7 @@ public sealed partial class DetectorPlanesTests(ITestOutputHelper output) : IDis
         {
             "CompiledModel.cs", "ModelValidator.cs", "DetectorSurface.cs", "DetectorTally.cs",
             "DiffusionRun.cs", "ModelSettings.cs", "ViewportCommand.cs", "ViewportPicture.cs",
-            "PlaneCommand.cs",
+            "PlaneCommand.cs", "PlaceCommand.cs",
         };
 
         var root = RepositoryRoot();

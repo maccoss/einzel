@@ -50,20 +50,28 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["electrode copy"] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--by-mm", "0,0.1"],
         ["electrode move"] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--by-mm", "0.1,0"],
         ["electrode set"] = ["{root}/models/rods.json", "--dry-run", "--name", "rodXPlus", "--volts", "1"],
+        ["electrode rename"] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--as", "middle"],
         ["electrode remove"] = ["{root}/models/lens.json", "--dry-run", "--name", "center"],
         ["electrode resize"] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--face", "high-x", "--grow-mm", "0.1"],
+        ["electrode turn"] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--about", "x", "--degrees", "10"],
+        ["electrode cut"] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--radius-mm", "1"],
+        ["electrode repeat"] = ["{root}/models/rods.json", "--dry-run", "--name", "rodXPlus", "--count", "2", "--by-mm", "20,0"],
+        ["electrode fill"] = ["{root}/models/holed.json", "--dry-run", "--name", "plate"],
         ["ion add"] = ["{root}/models/lens.json", "--dry-run", "--mz", "600"],
         ["ion rename"] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2", "--name", "heavy"],
         ["ion remove"] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2"],
         ["plane add"] = ["{root}/models/lens.json", "--dry-run"],
         ["plane rename"] = ["{root}/models/planes.json", "--dry-run", "--plane", "1", "--name", "exit"],
         ["plane move"] = ["{root}/models/planes.json", "--dry-run", "--plane", "1", "--by-mm", "1,0"],
+        ["plane turn"] = ["{root}/models/planes.json", "--dry-run", "--plane", "1", "--facing", "0,1,0"],
         ["plane remove"] = ["{root}/models/planes.json", "--dry-run", "--plane", "1"],
         ["source list"] = [Model],
         ["source from"] = [Model, "--dry-run", "--file", "{root}/results/other.crossings.csv"],
         ["source reset"] = ["{root}/models/recorded.json", "--dry-run"],
         ["source move"] = ["{root}/models/lens.json", "--dry-run", "--by-mm", "0.1,0"],
         ["detector move"] = ["{root}/models/lens.json", "--dry-run", "--by-mm", "0.1,0"],
+        ["source turn"] = ["{root}/models/lens.json", "--dry-run", "--facing", "0,0,1"],
+        ["detector turn"] = ["{root}/models/lens.json", "--dry-run", "--facing", "0,0,-1"],
         ["parameter add"] = ["{root}/models/lens.json", "--dry-run", "--name", "spare", "--unit", "mm", "--value", "2"],
         ["parameter tie"] = ["{root}/models/lens.json", "--dry-run", "--name", "gap", "--formula", "boreRadius"],
         ["parameter free"] = ["{root}/models/tied.json", "--dry-run", "--name", "gap"],
@@ -96,6 +104,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["report"] = ["--project", "{root}", "--dry-run"],
         ["export"] = [Model, "--dry-run"],
         ["compare"] = [Model],
+        ["regime"] = [Model],
         ["schema"] = [],
         ["templates"] = [],
         ["examples"] = [],
@@ -170,6 +179,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["fps"] = ("24", "30fps"),
         ["speed"] = ("2", "2x"),
         ["ions-at-us"] = ("1", "1us"),
+        ["measure-mm"] = ("0,0,0:0,5.7,0:2", "0,0,0:0,0,0"),
+        ["select-ion"] = ("1", "0"),
+        ["select-at-us"] = ("1", "1us"),
         ["parameter"] = ("turningDepth", null),
         ["from"] = ("45", "45mm"),
         ["to"] = ("55", "high"),
@@ -191,12 +203,19 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["as"] = ("made", null),
         ["by-mm"] = ("0.1,0", "1"),
         ["face"] = ("high-x", "left"),
+        ["degrees"] = ("10", "abc"),
         ["grow-mm"] = ("0.1", "abc"),
         ["element"] = ("0", "first"),
         ["size-mm"] = ("1,1", "1"),
         ["radius-mm"] = ("0.5", "abc"),
+        ["inner-mm"] = ("8", "abc"),
+        ["outer-mm"] = ("9", "abc"),
         ["length-mm"] = ("1", "abc"),
         ["axis"] = ("z", "w"),
+        ["through"] = ("z", "w"),
+        ["hole"] = ("1", "first"),
+        ["step-volts"] = ("1", "abc"),
+        ["count"] = ("2", "1.5"),
         ["shape"] = ("rectangle", "blob"),
         ["volts"] = ("0", "5V"),
         ["rf-volts"] = ("250", "5V"),
@@ -204,6 +223,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["drive"] = ("rf", null),
         ["phase"] = ("trap", null),
         ["ion"] = ("1", null),
+        ["file-unit"] = ("mm", "furlong"),
         ["file"] = ("{root}/models/gas.vti", null),
         ["unit"] = ("Pa", null),
         ["value"] = ("2", "2mm"),
@@ -245,14 +265,21 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("export", "box-mm")] = [Model, "--dry-run", "--composite"],
         [("export", "step-mm")] = [Model, "--dry-run", "--composite"],
         [("export", "at-us")] = [Model, "--dry-run", "--composite"],
+        [("electrode add", "file")] = ["{root}/models/box.json", "--dry-run", "--shape", "mesh", "--file-unit", "mm", "--volts", "0"],
+        [("electrode add", "file-unit")] = ["{root}/models/box.json", "--dry-run", "--shape", "mesh", "--file", "{root}/models/plate.stl", "--volts", "0"],
+        [("electrode add", "copy")] = ["{root}/models/box.json", "--dry-run", "--shape", "mesh", "--file", "{root}/models/plate.stl", "--file-unit", "mm", "--volts", "0"],
         [("electrode add", "shape")] = ["{root}/models/lens.json", "--dry-run", "--at-mm", "15,10", "--size-mm", "1,1", "--volts", "0"],
         [("electrode add", "at-mm")] = ["{root}/models/lens.json", "--dry-run", "--shape", "rectangle", "--size-mm", "1,1", "--volts", "0"],
         [("electrode add", "size-mm")] = ["{root}/models/lens.json", "--dry-run", "--shape", "rectangle", "--at-mm", "15,10", "--volts", "0"],
+        [("electrode add", "inner-mm")] = ["{root}/models/lens.json", "--dry-run", "--shape", "rectangle", "--at-mm", "15", "--size-mm", "1", "--outer-mm", "9", "--volts", "0"],
+        [("electrode add", "outer-mm")] = ["{root}/models/lens.json", "--dry-run", "--shape", "rectangle", "--at-mm", "15", "--size-mm", "1", "--inner-mm", "8", "--volts", "0"],
         [("electrode add", "volts")] = ["{root}/models/lens.json", "--dry-run", "--shape", "rectangle", "--at-mm", "15,10", "--size-mm", "1,1"],
         [("electrode copy", "name")] = ["{root}/models/lens.json", "--dry-run", "--by-mm", "0,0.1"],
         [("electrode copy", "by-mm")] = ["{root}/models/lens.json", "--dry-run", "--name", "center"],
         [("electrode move", "name")] = ["{root}/models/lens.json", "--dry-run", "--by-mm", "0.1,0"],
         [("electrode move", "by-mm")] = ["{root}/models/lens.json", "--dry-run", "--name", "center"],
+        [("electrode rename", "name")] = ["{root}/models/lens.json", "--dry-run", "--as", "middle"],
+        [("electrode rename", "as")] = ["{root}/models/lens.json", "--dry-run", "--name", "center"],
         [("electrode remove", "name")] = ["{root}/models/lens.json", "--dry-run"],
         [("electrode set", "name")] = ["{root}/models/rods.json", "--dry-run", "--volts", "1"],
         [("electrode set", "volts")] = ["{root}/models/rods.json", "--dry-run", "--name", "rodXPlus"],
@@ -261,6 +288,16 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("electrode set", "drive")] = ["{root}/models/trap.json", "--dry-run", "--name", "rodYPlusLeft", "--rf-volts", "250"],
         [("electrode resize", "name")] = ["{root}/models/lens.json", "--dry-run", "--face", "high-x", "--grow-mm", "0.1"],
         [("electrode resize", "face")] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--grow-mm", "0.1"],
+        [("electrode turn", "name")] = ["{root}/models/box.json", "--dry-run", "--about", "x", "--degrees", "10"],
+        [("electrode turn", "about")] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--degrees", "10"],
+        [("electrode turn", "degrees")] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--about", "x"],
+        [("electrode cut", "name")] = ["{root}/models/box.json", "--dry-run", "--radius-mm", "1"],
+        [("electrode cut", "radius-mm")] = ["{root}/models/box.json", "--dry-run", "--name", "plate"],
+        [("electrode cut", "size-mm")] = ["{root}/models/box.json", "--dry-run", "--name", "plate"],
+        [("electrode repeat", "name")] = ["{root}/models/rods.json", "--dry-run", "--count", "2", "--by-mm", "20,0"],
+        [("electrode repeat", "count")] = ["{root}/models/rods.json", "--dry-run", "--name", "rodXPlus", "--by-mm", "20,0"],
+        [("electrode repeat", "by-mm")] = ["{root}/models/rods.json", "--dry-run", "--name", "rodXPlus", "--count", "2"],
+        [("electrode fill", "name")] = ["{root}/models/holed.json", "--dry-run"],
         [("electrode resize", "grow-mm")] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--face", "high-x"],
         [("gas flow", "file")] = ["{root}/models/gassy.json", "--dry-run"],
         [("gas flow", "remove")] = ["{root}/models/gassy.json", "--dry-run"],
@@ -277,6 +314,12 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("plane rename", "name")] = ["{root}/models/planes.json", "--dry-run", "--plane", "1"],
         [("plane move", "plane")] = ["{root}/models/planes.json", "--dry-run", "--by-mm", "1,0"],
         [("plane move", "by-mm")] = ["{root}/models/planes.json", "--dry-run", "--plane", "1"],
+        [("plane turn", "plane")] = ["{root}/models/planes.json", "--dry-run", "--facing", "0,1,0"],
+        [("plane turn", "facing")] = ["{root}/models/planes.json", "--dry-run", "--plane", "1"],
+        [("source turn", "facing")] = ["{root}/models/lens.json", "--dry-run"],
+        [("source turn", "ion")] = ["{root}/models/marks.json", "--dry-run", "--facing", "0,0,1"],
+        [("detector turn", "facing")] = ["{root}/models/lens.json", "--dry-run"],
+        [("detector turn", "plane")] = ["{root}/models/marks.json", "--dry-run", "--facing", "0,0,1"],
         [("plane remove", "plane")] = ["{root}/models/planes.json", "--dry-run"],
         [("source move", "by-mm")] = ["{root}/models/lens.json", "--dry-run"],
         [("source move", "ion")] = ["{root}/models/marks.json", "--dry-run", "--by-mm", "0.1,0"],
@@ -309,6 +352,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("project", "project")] = [],
         // The scaffolded reflectron is a formula and has no electrode to hide.
         [("render still", "hide")] = ["{root}/models/lens.json", "--dry-run"],
+        [("render still", "ion")] = ["{root}/models/marks.json", "--dry-run", "--select-ion", "1"],
+        [("render film", "ion")] = ["{root}/models/marks.json", "--dry-run", "--select-ion", "1"],
+        [("render still", "select-at-us")] = [Model, "--dry-run", "--select-ion", "1"],
         [("render still", "offset-mm")] = ["{root}/models/lens.json", "--dry-run", "--cut", "xy"],
         [("render still", "cut-keeps")] = ["{root}/models/lens.json", "--dry-run", "--cut", "xy"],
         [("render still", "cut-tilt")] = ["{root}/models/lens.json", "--dry-run", "--cut", "xy"],
@@ -328,7 +374,18 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
     private static readonly Dictionary<(string Verb, string Flag), (string Good, string? Bad)> Overrides = new()
     {
         [("probe", "of")] = ("field", "strength"),
+        [("electrode turn", "about")] = ("x", "sideways"),
+        [("electrode turn", "name")] = ("plate", null),
+        [("electrode cut", "name")] = ("plate", null),
+        [("electrode repeat", "name")] = ("rodXPlus", null),
+        [("electrode repeat", "by-mm")] = ("20,0", "1"),
+        [("electrode cut", "size-mm")] = ("1,2", "1"),
+        [("electrode cut", "at-mm")] = ("50,11,0", "1"),
+        [("electrode fill", "name")] = ("plate", null),
         [("source move", "ion")] = ("heavy", null),
+        [("source turn", "ion")] = ("heavy", null),
+        [("render still", "ion")] = ("heavy", null),
+        [("render film", "ion")] = ("heavy", null),
         [("export", "out")] = ("{root}/out.obj", "{root}/out.bin"),
         [("probe", "out")] = ("{root}/out.svg", "{root}/out.bin"),
         [("render plot", "out")] = ("{root}/out.svg", "{root}/out.bin"),
@@ -337,6 +394,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("render surface", "samples")] = ("41x9", "5x"),
         [("render surface", "camera")] = ("-35,-32", "-35,-95"),
         [("electrode add", "at-mm")] = ("15,10", "1"),
+        [("electrode add", "file")] = ("{root}/models/plate.stl", "{root}/models/gas.vti"),
         [("electrode add", "name")] = ("made", null),
         [("electrode copy", "by-mm")] = ("0,0.1", "1"),
         [("electrode set", "name")] = ("rodXPlus", null),
@@ -562,6 +620,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "front.json"), "--from-template", "tims-front-end"]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "mixture.json"), "--from-template", "einzel-lens"]));
         Assert.Equal(0, Program.Main(["ion", "add", Path.Combine(_root, "models", "mixture.json"), "--mz", "600"]));
+        Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "box.json"), "--from-template", "empty-3d-box"]));
+        Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "holed.json"), "--from-template", "empty-3d-box"]));
+        Assert.Equal(0, Program.Main(["electrode", "cut", Path.Combine(_root, "models", "holed.json"), "--name", "plate", "--radius-mm", "2"]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "planes.json"), "--from-template", "einzel-lens"]));
         Assert.Equal(0, Program.Main(["plane", "add", Path.Combine(_root, "models", "planes.json"), "--name", "xy"]));
 
@@ -579,6 +640,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(0, Program.Main(["parameter", "add", tied, "--name", "spare", "--unit", "mm", "--value", "2"]));
         Assert.Equal(0, Program.Main(["parameter", "tie", tied, "--name", "gap", "--formula", "boreRadius"]));
         Assert.Equal(0, Program.Main(["expect", Path.Combine(_root, "models", "lens.json"), "--figure", "flightTime"]));
+
+        // A part to put in the empty box.
+        File.WriteAllText(Path.Combine(_root, "models", "plate.stl"), ElectrodePartTests.Block([40.0, -12.0, -5.0], [44.0, -6.0, 5.0]));
 
         // One whose gas has a flow and a pressure from a file already, to take out and to put in again.
         var gassy = Path.Combine(_root, "models", "gassy.json");
@@ -703,6 +767,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
     [InlineData("probe {model} --line-mm 0,0,0 --to-mm 1,0,0 --samples -5", "samples")]
     [InlineData("compare {model} --ions 0", "ions")]
     [InlineData("compare {model} --ions many", "ions")]
+    [InlineData("regime {model} --samples 1", "samples")]
+    [InlineData("regime {model} --samples many", "samples")]
     [InlineData("render animation {film} --dry-run --fps 30fps", "fps")]
     [InlineData("render animation {film} --dry-run --fps 0", "fps")]
     [InlineData("render animation {film} --dry-run --width-mm wide", "width-mm")]

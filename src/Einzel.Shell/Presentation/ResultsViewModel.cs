@@ -24,9 +24,10 @@ public sealed class FigureRow : INotifyPropertyChanged
 
     /// <summary>Creates a row from what the command reported.</summary>
     /// <param name="figure">The figure, which has a value.</param>
+    /// <param name="above">What is said once above the list, of this figure among others, and is pointed at here and not said again.</param>
     /// <exception cref="ArgumentNullException"><paramref name="figure"/> is null.</exception>
     /// <exception cref="ArgumentException">There is no value for it; see <see cref="AbsentFigures"/>.</exception>
-    public FigureRow(ReportedFigure figure)
+    public FigureRow(ReportedFigure figure, IReadOnlyCollection<string>? above = null)
     {
         ArgumentNullException.ThrowIfNull(figure);
 
@@ -41,17 +42,40 @@ public sealed class FigureRow : INotifyPropertyChanged
         ExpectedValue = Number(measured.Value);
         ExpectedWithin = Usual;
 
-        Uncertainty = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{Number(measured.Lower)} to {Number(measured.Upper)}, at {measured.ConfidenceLevel:P0}");
+        // From a value to itself is no range, whether nothing was compared or there is nothing to be unsure of: the basis says which.
+        Uncertainty = measured.Lower.Equals(measured.Upper)
+            ? string.Empty
+            : string.Create(
+                CultureInfo.InvariantCulture,
+                $"{Number(measured.Lower)} to {Number(measured.Upper)}, at {measured.ConfidenceLevel:P0}");
 
         Evidence = measured.Basis;
-        var notes = WarningNote.Of(measured.Warnings).ToList();
 
         // What qualifies the number, beside it; what is only for the record is in the tip and in the list.
-        Warnings = string.Join(" ", notes.Where(n => !n.ForTheRecord).Select(n => n.Says).Distinct(StringComparer.Ordinal));
+        Warnings = Beside(Qualified(figure), above ?? []);
         WarnedInFull = WarningNote.InFull(measured.Warnings);
     }
+
+    /// <summary>What is said beside a figure's number: what qualifies it and has not been said above it, and that there is more where there is.</summary>
+    /// <param name="said">All that qualifies it, in words.</param>
+    /// <param name="above">What has been said once of most of the figures.</param>
+    /// <returns>The words; empty where nothing qualifies it.</returns>
+    public static string Beside(IReadOnlyList<string> said, IReadOnlyCollection<string> above)
+    {
+        ArgumentNullException.ThrowIfNull(said);
+
+        var own = said.Except(above, StringComparer.Ordinal).ToList();
+
+        return own.Count == said.Count ? string.Join(" ", own)
+            : own.Count == 0 ? "As said above."
+            : string.Join(" ", own) + " And as said above.";
+    }
+
+    /// <summary>What qualifies a figure's number, in words: all but what is only for the record.</summary>
+    /// <param name="figure">The figure.</param>
+    /// <returns>A sentence each, or none.</returns>
+    public static IReadOnlyList<string> Qualified(ReportedFigure figure) =>
+        [.. WarningNote.Of(figure?.Measured?.Warnings ?? []).Where(n => !n.ForTheRecord).Select(n => n.Says).Distinct(StringComparer.Ordinal)];
 
     /// <summary>The kind of ion it is of, where the model flies several, or null.</summary>
     public string? OfIon { get; init; }
@@ -71,7 +95,7 @@ public sealed class FigureRow : INotifyPropertyChanged
     /// <summary>Its magnitude with its unit.</summary>
     public string Value { get; }
 
-    /// <summary>The interval.</summary>
+    /// <summary>The interval, or nothing where it goes from the value to itself.</summary>
     public string Uncertainty { get; }
 
     /// <summary>What stands behind the value.</summary>
@@ -363,7 +387,7 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         }
         catch (EinzelException refusal)
         {
-            Status = refusal.Error.Constraint + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
+            Status = Words.Refusal(refusal);
             return false;
         }
     }
@@ -455,8 +479,7 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         Tainted = false;
         _shown = null;
 
-        Status = refusal.Error.Constraint
-            + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
+        Status = Words.Refusal(refusal);
 
         return false;
     }
@@ -469,11 +492,11 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         foreach (var ion in outcome.Ions)
         {
             Rows.Add(new IonHeader(ion.Name, "m/z " + ion.MassToChargeDa.ToString("0.####", CultureInfo.InvariantCulture)));
-            List(ion.Classes, ion.Name);
+            List(ion.Classes, ion.Name, outcome.Preview);
             Record(ion.Recorded);
         }
 
-        List(outcome.Classes, ofIon: null);
+        List(outcome.Classes, ofIon: null, outcome.Preview);
         Record(outcome.Recorded);
 
         Warnings.Clear();
@@ -535,8 +558,20 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
     }
 
     /// <summary>Lists one ion's figures: those with a number, by class, and then those without.</summary>
-    private void List(IReadOnlyList<FigureClass> classes, string? ofIon)
+    private void List(IReadOnlyList<FigureClass> classes, string? ofIon, bool preview)
     {
+        // Said of most of the figures it is said once, where it is read before any of them. A sentence repeated in red
+        // under each buried the numbers, and stopped being read.
+        var all = classes.SelectMany(c => c.Figures).Where(f => f.Measured is not null)
+            .Select(f => (f.Name, Says: FigureRow.Qualified(f))).ToList();
+        var shared = OfMostFigures.Among([.. all.Select(f => (Words.Of(f.Name), f.Says))], ofIon);
+        var above = shared.Select(s => s.Says).ToList();
+
+        foreach (var said in shared)
+        {
+            Rows.Add(said);
+        }
+
         foreach (var group in classes)
         {
             var measured = group.Figures.Where(f => f.Measured is not null).ToList();
@@ -546,11 +581,14 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
                 continue;
             }
 
-            Rows.Add(new FigureClassHeader("About " + group.What, "accuracy class " + group.Class));
+            Rows.Add(new FigureClassHeader(group.Class == "-" ? "Other figures" : "About " + group.What, string.Empty)
+            {
+                Tip = group.Class == "-" ? null : "Accuracy class " + group.Class,
+            });
 
             foreach (var figure in measured)
             {
-                Rows.Add(new FigureRow(figure) { OfIon = ofIon });
+                Rows.Add(new FigureRow(figure, above) { OfIon = ofIon });
             }
         }
 
@@ -560,7 +598,9 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
 
         if (absent.Count > 0)
         {
-            Rows.Add(new FigureClassHeader(ofIon is null ? "Not reported for this model" : "Not reported for this ion", "with the reason"));
+            Rows.Add(new FigureClassHeader(
+                preview ? "Not worked out by a quick look" : ofIon is null ? "Not reported for this model" : "Not reported for this ion",
+                preview ? string.Empty : "with the reason"));
 
             // One line a reason: most models have a dozen figures that are about another kind of
             // instrument, and a row for each buried the few that were measured.
@@ -574,6 +614,30 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
 
     private void Changed(string property) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+}
+
+/// <summary>What qualifies most of the figures listed under it.</summary>
+/// <param name="Of">Which of them, by naming those it does not.</param>
+/// <param name="Says">The warning, in words.</param>
+public sealed record OfMostFigures(string Of, string Says)
+{
+    /// <summary>What more than half of some figures carry, and at least two of them.</summary>
+    /// <param name="figures">Each figure's name, in words, and what qualifies it.</param>
+    /// <param name="ofIon">The ion they are of where there are several, or null.</param>
+    /// <returns>One for each such warning, naming the figures that do not carry it.</returns>
+    public static IReadOnlyList<OfMostFigures> Among(IReadOnlyList<(string Name, IReadOnlyList<string> Says)> figures, string? ofIon)
+    {
+        ArgumentNullException.ThrowIfNull(figures);
+
+        return
+        [
+            .. from says in figures.SelectMany(f => f.Says).Distinct(StringComparer.Ordinal)
+               let others = figures.Where(f => !f.Says.Contains(says, StringComparer.Ordinal)).Select(f => f.Name).ToList()
+               where figures.Count - others.Count > Math.Max(1, others.Count)
+               select new OfMostFigures(
+                   $"Of all the figures {(ofIon is null ? "below" : "of " + ofIon)}{(others.Count == 0 ? string.Empty : " but " + string.Join(", ", others))}", says),
+        ];
+    }
 }
 
 /// <summary>The figures there is no number for, for one reason.</summary>
@@ -630,5 +694,12 @@ public sealed record IonHeader(string Name, string What);
 
 /// <summary>A class heading in the results list.</summary>
 /// <param name="Heading">What the figures under it are about.</param>
-/// <param name="What">The accuracy class §12 puts them in, or why they are apart.</param>
-public sealed record FigureClassHeader(string Heading, string What);
+/// <param name="What">More about them, or nothing.</param>
+public sealed record FigureClassHeader(string Heading, string What)
+{
+    /// <summary>What follows the heading.</summary>
+    public string Beside => What.Length == 0 ? string.Empty : " - " + What;
+
+    /// <summary>The accuracy class §12 puts them in, or null.</summary>
+    public string? Tip { get; init; }
+}

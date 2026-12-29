@@ -31,7 +31,7 @@ public sealed record MeasuredLine(MeasuredPoint From, MeasuredPoint To)
     /// Between two declared places as declared, whatever a pixel is worth. A step the other way that is less than the picture shows is left out, as it is
     /// from <see cref="Lines"/>: nobody clicks twice at one height.
     /// </remarks>
-    public string Length => Enumerable.Range(0, 3).All(a => Exactly(a) || Rounded(a) == 0.0)
+    public string Length => AsDeclared
         ? Text(Math.Sqrt(Enumerable.Range(0, 3).Sum(a => Rounded(a) * Rounded(a))), Declared)
         : Text(LengthMm, Decimals);
 
@@ -45,8 +45,25 @@ public sealed record MeasuredLine(MeasuredPoint From, MeasuredPoint To)
         $"x {Said(0)}, y {Said(1)}, z {Said(2)} mm",
     ];
 
+    /// <summary>It for a saved picture, which writes the same length.</summary>
+    /// <returns>The distance.</returns>
+    public MeasuredSpan Span()
+    {
+        // As far as a millionth of a micron, which is no less than a picture shows and can be read in a command line.
+        static double Short(double mm) => double.Parse(mm.ToString("0.#########", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture) + 0.0;
+
+        // A step left out of the length is left out of the line too.
+        double Along(int axis, double from, double to) => Short(AsDeclared && Rounded(axis) == 0.0 ? from : to);
+        var (from, to) = (From.PointMm, To.PointMm);
+
+        return new MeasuredSpan(
+            (Short(from.X), Short(from.Y), Short(from.Z)), (Along(0, from.X, to.X), Along(1, from.Y, to.Y), Along(2, from.Z, to.Z)), AsDeclared ? Declared : Decimals);
+    }
+
     // What a declared length is shown to, in digits after the point.
-    private const int Declared = 6;
+    private const int Declared = MeasuredSpan.MostDigits;
+
+    private bool AsDeclared => Enumerable.Range(0, 3).All(a => Exactly(a) || Rounded(a) == 0.0);
 
     // The coarser of the two: turned and enlarged between the clicks, the line is no better than its worse end.
     private int Decimals => Math.Min(From.Decimals, To.Decimals);
@@ -58,7 +75,7 @@ public sealed record MeasuredLine(MeasuredPoint From, MeasuredPoint To)
 
     private string Said(int axis) => Rounded(axis).ToString("0.######", CultureInfo.InvariantCulture);
 
-    private static string Text(double mm, int decimals) =>
+    internal static string Text(double mm, int decimals) =>
         Math.Round(mm, decimals, MidpointRounding.AwayFromZero).ToString("0.######", CultureInfo.InvariantCulture) + " mm";
 }
 

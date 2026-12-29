@@ -66,6 +66,10 @@ public sealed class AnalysisTests
 
         var (transmission, _, _, _) = peak.Transmission();
         Assert.Equal(0.4, transmission.SiValue, 1e-12);
+
+        // No more than all of them can arrive, nor fewer than none.
+        var (_, all, _, _) = ArrivalTimePeak.FromArrivals(Uniform(100e-6, 8e-9, 20), 20).Transmission();
+        Assert.Equal((0.95, 1.0), (Math.Round(all.LowerSi, 12), all.UpperSi));
     }
 
     [Fact]

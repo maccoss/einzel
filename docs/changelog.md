@@ -418,3 +418,109 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   `"isSuppressible": false`. A number says nothing to whoever reads it, and would have changed meaning if a severity were ever added above another. `project` had met this and been given a wire form of its own.
 
   Every choice is written as its name now, an error's severity among them, and a number in an older result is still read. The page on warning codes had said it was so all along.
+
+- **An instrument was built from the empty boxes to a saved figure using only the window, and what forced a way out of it was built.** Each has a command, journaled when it is used.
+
+  **A part from a CAD program.** The format has read STL and STEP since schema 0.22, and which file, in what unit and how far moved could be said only in the text. `einzel electrode add --shape mesh`. An STL file has no unit, so it is asked for
+  and never supposed; inches are among the answers, written as millimeters scaled by 25.4 since the format has no inch. Copying the file beside the model is what the gas's files needed too, and is one type now (`FileCopy`).
+
+  **Turning.** `source|detector|plane turn --facing`, by dragging as well, and `electrode turn`. The format turns an imported part about its file's origin. Somebody pressing a button means the part's middle, so that is what the command does, and it moves the part to
+  make it so.
+
+  **Finding an ion by its number**, and the line measured and the ion selected in what is saved: `render still` and `film --measure-mm`, `--select-ion`. The two had been on the screen and not in the file, which nothing said.
+
+  **A picture's depth was decided by the ions.** A cross-section has no length, and its metal was drawn as far as the flights went. So a quadrupole mass filter at a mass it rejects was drawn with shorter rods than at one it passes, and a trap that ejects sideways was a
+  tenth of a millimeter deep. It goes to a detector that faces along it, and is never less than a quarter of the section's height.
+
+  **Results repeated the same red sentences under every figure**, up to four lines for each number, which is how a warning stops being read. The first version said once what *every* figure shares. On the first instrument tried nothing was of every figure:
+  the flight time has the mesh's error in its interval and the turn-around does not end at the detector. What most share is said once above them, naming the ones it is not of, and each it is of still says that it is qualified (GRD-2). The test compares what is said
+  with what each figure carries. That first version was committed before its test's result was read, and the test was failing.
+
+  A new figure, `spotSize`, came from the same walk: the size of the spot on the detector is what a lens is built for, and there was no figure for it.
+
+- **A hole is cut in an electrode, and one electrode made into a row, from the card.** `einzel electrode cut`, `fill` and `repeat`. An aperture and a stack of rings are most of what instruments are made of, and both could be written only in the model's text.
+
+  **A hole is placed from the electrode's middle and reaches past its faces by its own width.** The first version carried it past by the electrode's thickness, and a plate made thicker by an ordinary resize was then given a second setting it did not need. A hole that
+  ends on a face is closed there by a rounding. Left to itself it goes the thin way, where the ions' line meets the metal: a plate that stopped the ion lets it through with nothing typed but **Cut**.
+
+  **A bare `0` is a length only by itself.** `ion-processor-3d` has electrodes about the axis, whose middle is written `0`, and `0 + plateHoleX` is refused as a number added to a length. Found by cutting every electrode of every shipped device, and by none of the three empty boxes.
+
+  A row stays one declaration, so the count and the spacing are settings and moving one moves all. Placed by numbers, it is given settings first, as a formula knows no units.
+
+  **Faults put into this showed what no test looked at**, one side of something whose other side was tested: a hole that misses past the high face, a plate behind the source, a hole ending exactly on a face. A
+  second round found more on the row's side: nothing noticed when the card's command forgot to say that a row alternates, or when a part from a file had no offset to step from.
+
+  The button that opened all of it was called **Move**.
+
+- **A stacked-ring guide built from an empty box without leaving the window**, gas, RF, ions, a scan and a report included. With 30 ions at 5 eV in 1e-3 mbar, 77 percent arrive with the RF at zero and 97 to 100 percent from 25 V to 200 V.
+
+  What stopped it was words. The help beside a list named choices as the file does, so the gas's said `hardSphere` and `langevin` over a list of "thin, hard spheres" and "denser, Langevin"; and the advice under a figure said to set "ions push on each other" to `direct`,
+  which the list calls "yes, every pair". An earlier entry made advice name the *setting* as the window lists it, and its test took any choice the file has. The command line keeps the file's words, since `outline --set` takes those.
+
+  **A seed was shown as `2.02401E+07`.** Values were shown to six figures, so what could be read off the window was not the model's. They are shown whole.
+
+  A scan said that it computes no uncertainty and that "the uncertainty shown" leaves out the mesh. The sentence is one that is true of both now. The report said a run "Ended StopConditionMet", and that 0.0 mV was an error of 367 ppm.
+
+  **A histogram of thirty ions was captioned as the time of one**, and advised launching a cloud. That one ion's collisions are one draw is said of the flight time, and the cloud inherited it.
+
+  The Regime tab is called Gas check, and says first whether the way the model is calculated holds along the flight. Its heading "Where the gas makes the calculation doubtful" had stood over the table of every point, whether or not any was.
+
+  **The Extensions tab said that a model was in no project, about a folder whose results the Project tab was listing.** Which folder is a model's project was written in seven places, and in two of them a folder with no `models/` in it was
+  none. `ProjectLayout.Of` says it once: the project a file sits in, or its own folder. An extension can be made for a model saved anywhere, and Scan lists it.
+
+  The Surface tab opened blank, with nothing to say that Draw fills it; the journal had an empty box; and the help beside a model's text gave the numbers of requirements. "The sandbox does NOT enforce: filesystem confinement" is
+  "It can read, change and delete any file that you can".
+
+  **A pulsed source, built in the window from the empty box, was the third.** A voltage that comes on after a wait is what a time-of-flight instrument starts with, and the wait could not be scanned: neither how long a phase lasts nor what it sets was among
+  the settings. Both are, as `sequence/0/duration` and `sequence/1/set/platePotential`. An ion at rest arrives later by the wait added, to 1e-6 us, which is arithmetic.
+
+  **Worse was what could be scanned.** Once each phase sets the plate, the plate's own voltage is never used, and a scan of it was a flat line with no word of why. It is refused, with the phases' values in its place, and its row in the window says so.
+  A formula in a phase is still refused. What it would be worked out from is not settled, and a study needs only its own name for the one number.
+
+  The hole offered in a cross-section's plate was half of the plate each way: a pocket inside the metal that no ion reaches. It is a slit right through now. A source inside an electrode was reported as `/source/position: ...` with advice about "a bare length
+  while the geometry around it is parametric"; what is wrong comes first, and then where. Two warnings that come to the same words are one note.
+
+  **`einzel regime` was named in the window, and four times in these pages, and there was no such command.** The Gas check journaled itself as `einzel run`, which does not say what it said. There is one now, over the same engine: it says between where and
+  where, and exits 2 where the way of calculating does not hold. The test of written command lines looked at flags of verbs it knew and passed over a verb it did not; it reads the window's markup as well, and fails on a command there is not.
+
+  **What invalidated a result was the third thing the Gas check said, out of sight under two remarks.** The gravest is first. "In 3 stretches" had been one stretch for three reasons.
+
+  A model with a gas and no molecule's mass was refused with `add {"value": 28.0134, "unit": "Da"}`, in a window whose box takes 28.0134. How a refusal is worded there was written in a dozen places; it is `Words.Refusal`, which writes a value as the boxes take one, and
+  a problem names its setting where there is one. `einzel outline` shows a seed whole too.
+
+- **An electrode's card takes a formula**, and so does `einzel electrode set`: `--rf-volts "= -rodRF"`. Found by building a quadrupole mass filter from the empty cross-section with nothing but the window. It could be done, and left four amplitudes and four potentials to
+  change together for every point of a scan, since the card took a number only and a setting added for them had nothing to go into.
+
+  A potential with a setting of its own has the formula put in that setting. One without has it written in the electrode. A number typed over a formula is still a trim of that one electrode, and the note names the setting behind it.
+
+  **A setting named "rod RF" came back as "rod R F".** Capitals at the end of a name were taken one at a time. They are one word now, in the window, in figures and in reports.
+
+  **With it, a scan of m/z gives the filter's passband**: every ion from m/z 276 to 292 and none outside, in steps of 2, where the edges of Mathieu's first region at these voltages are 274 and 292.
+
+  **m/z was nineteen presses of an arrow down the scan's list**, and typing it did nothing. The toolkit's lists do look for what is typed, in the text of their entries, and these entries are records. `TypeAhead` looks in what is shown.
+
+- **A review of the window from start to finish found seventeen faults outside the window itself**, each reproduced before it was fixed.
+
+  **An edit that lost something.** Turning a part from a file wrote a move worked out for one angle, so typing over the angle or scanning it swung the part about its file's origin, and turning there and back left it elsewhere. Schema 0.37 adds `rotateAbout`: `middle`
+  holds the middle of the file's own box still at any angle, and `einzel electrode turn` writes it. A part with a hole was turned without the hole. A detector turned a quarter and back ended on the ion source, and the run was over as it began: the quarter leaves the
+  source in the detector's plane, and rounding had it on the right side. Renaming an electrode the detector collects took away the others the same name covered. An electrode driven by a phase through any formula longer than one name could be given another formula, and the
+  phase went on setting what no longer reached it.
+
+  **A hole beside the metal.** Only the box round an electrode was asked, and a swept rod or a wedge does not fill its box. The electrode's own distance is asked now, along the hole.
+
+  **A study that varied nothing.** A parameter every phase sets was refused where a study is described and not where it is a file, and not at all where the timeline is a solve's own `stages`. `StudyBinding.Of` is where all four studies, their dry runs and the estimate come through, and it is asked there.
+
+  **Results in the wrong folder.** A study in a plain folder run by its own path wrote to `studies/results`, so what `einzel project` called out of date stayed so however often it was run. `ProjectLayout.Of` steps out of `studies`, `tests` and `figures`, unless the file is itself a model. `einzel ext` in a plain folder used the folder above it.
+  A model outside `models/` that has been run is listed with its results.
+
+  **A count of none was exact.** `transmission` with nobody through was 0 with an interval of 0 to 0, and `confined` ran past 0 and 1. Both are `ArrivalTimePeak.Fraction`: of 200 ions, none is 0 to 0.005.
+
+  `einzel regime` exited 0 for a density in too thin a gas, and 2, the code of a gas that fails, for a model of several ions it does not answer about.
+
+  **In the window itself.** A model whose file is deleted or held by another program threw out of the settings list at the next edit, which ends the window; it is said now, and what was read last stays on show. **Scan it...** kept a range round the value a setting had
+  before it was changed. The form for a hole kept the middle the electrode had before it was moved. Setting one of a rod's two voltages cleared what was typed for the other, and choosing another unit for a part cleared its name.
+
+  A name that starts with two dashes was journaled as `--name --first`, which the command line reads as two flags; it is `--name=--first`. The first way of writing that moved the flags out of the lines and into a helper, and `EveryCommandTheShellJournalsIsOneTheCliReads` failed at once: it reads
+  the lines out of the source. The flags are in the lines and the helper gives what stands between a flag and its value.
+
+  **A STEP file with a digit too many was read without end**: a point at 1e98 made a part whose faces were cut finer until they were small. A point farther than 1e7 of the file's units is refused.

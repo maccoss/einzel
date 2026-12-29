@@ -139,46 +139,47 @@ public sealed class ExtensionsViewModelTests(ITestOutputHelper output) : IDispos
         // a fourth gap does not fail this and removing one of these does.
         var all = string.Join(" ", manager.Unenforced).ToUpperInvariant();
         Assert.Contains("NETWORK", all, StringComparison.Ordinal);
-        Assert.Contains("FILESYSTEM", all, StringComparison.Ordinal);
+        Assert.Contains("ANY FILE", all, StringComparison.Ordinal);
         Assert.Contains("MEMORY", all, StringComparison.Ordinal);
+
+        // Each in a sentence, and none left out: a measure this has no words for is shown as the command prints it.
+        Assert.Equal(session.Extensions().UnenforcedContainment.Count, manager.Unenforced.Count);
+        Assert.All(manager.Unenforced, said => Assert.StartsWith("It ", said, StringComparison.Ordinal));
 
         // The enum name as the command reports it; the pane counts sandboxed case-insensitively.
         Assert.Equal("sandboxed", Assert.Single(manager.Extensions).Trust, ignoreCase: true);
     }
 
-    /// <summary>
-    /// A project with nothing installed, and a model outside any project, read differently.
-    /// Both show no rows, and only one of them means something is missing.
-    /// </summary>
+    /// <summary>A model saved anywhere has its extensions beside it, as it has its results and studies.</summary>
+    /// <remarks>
+    /// The window refused these alone, saying that the model was in no project, of a folder whose results its Project tab
+    /// was listing. The way out it offered was to make a project and copy the model into it.
+    /// </remarks>
     [Fact]
-    public void NothingInstalledAndNowhereToInstallAreDifferentStates()
+    public void AModelSavedAnywhereCanHaveAnExtension()
     {
-        var session = Session();
+        _ = Session();
 
-        var empty = new ExtensionsViewModel(session);
-        Assert.False(empty.Refresh());
-        output.WriteLine($"empty project: {empty.Status}");
-
-        Assert.Empty(empty.Extensions);
-        Assert.Contains("no extensions yet", empty.Status, StringComparison.Ordinal);
-        Assert.Contains("press Make", empty.Status, StringComparison.Ordinal);
-
-        // The same model copied out of the project - genuinely out, not merely out of the
-        // models folder: the layout is found by walking up, so a copy at the project root
-        // is still inside a project. An earlier version of this test put it there and
-        // reported the two states as identical, which they were.
+        // Out of the project, and not only out of its models folder: a project is found by walking up.
         Directory.CreateDirectory(_elsewhere);
         var loose = Path.Combine(_elsewhere, "loose.json");
         File.Copy(Path.Combine(_root, "models", "reflectron.json"), loose);
 
-        var outside = new ExtensionsViewModel(
-            new ShellSession(loose, new JournalAuthor("test", AuthorKind.Human)));
+        var session = new ShellSession(loose, new JournalAuthor("test", AuthorKind.Human));
+        var manager = new ExtensionsViewModel(session);
 
-        Assert.False(outside.Refresh());
-        output.WriteLine($"outside a project: {outside.Status}");
+        Assert.False(manager.Refresh());
+        Assert.Contains("press Make", manager.Status, StringComparison.Ordinal);
 
-        Assert.Empty(outside.Extensions);
-        Assert.NotEqual(empty.Status, outside.Status);
+        Assert.True(manager.Make("mine"), manager.Status);
+        output.WriteLine(manager.Status);
+
+        Assert.Equal("mine", Assert.Single(manager.Extensions).Name);
+        Assert.True(File.Exists(Path.Combine(_elsewhere, "extensions", "mine", "extension.py")));
+
+        // The same folder everything else of the model's is in, and where a study looks for it.
+        Assert.Equal(Path.GetFullPath(session.Project().Root), Path.GetFullPath(_elsewhere));
+        Assert.Contains(StudyCommand.Choices(loose).Figures, f => f.Name == "ext:mine");
     }
 
     /// <summary>

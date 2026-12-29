@@ -47,6 +47,6 @@ public static partial class Program
             ? GasFieldCommand.Remove(model, field)
             : GasFieldCommand.Import(model, field, file, options.Value("array"), unit, options.Has("copy"));
 
-        return Written(options, text, outcome, outcome.ModelPath, outcome.Applied, outcome.Changed, outcome.Notes, outcome.Errors, GasFieldCommand.Beside);
+        return Written(options, text, outcome, outcome.ModelPath, outcome.Applied, outcome.Changed, outcome.Notes, outcome.Errors, o => FileCopy.Beside(o.Copy));
     }
 }

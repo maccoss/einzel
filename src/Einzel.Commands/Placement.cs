@@ -20,7 +20,7 @@ internal sealed record WrittenPlace(string Expression, Action<string> Rewrite, s
 /// <remarks>
 /// One rule for everything that can be dragged in the picture: an electrode, the ion source, a detector, a recording plane.
 /// Where one free setting places it along an axis and nothing else in the document uses it, that setting is changed.
-/// Otherwise it is given a shift of its own, a setting added to each formula that places it, which the next move then finds.
+/// Where its two ends each have such a setting, both are. Otherwise it is given a shift of its own, a setting added to each formula that places it, which the next move then finds.
 /// </remarks>
 internal static class Placement
 {
@@ -50,8 +50,27 @@ internal static class Placement
 
         var parameters = Parameters(root);
 
+        void Change(string which)
+        {
+            var parameter = parameters[which]!.AsObject();
+            var old = (double)parameter["value"]!;
+            var now = Tidy(old + (by / UnitRegistry.Resolve((string)parameter["unit"]!).SiFactor));
+
+            parameter["value"] = now;
+            changed.Add($"{said}: {which} {Said(old)} to {Said(now)} {(string)parameter["unit"]!}");
+        }
+
         if (Placing(root, values, written, by, repeat, copies) is not { } setting)
         {
+            // Two ends each with a setting of its own, as a ring has its two radii: both go.
+            if (written.Count == 2 && written.Select(w => Placing(root, values, [w], by, repeat, copies)).ToList() is [{ } one, { } other])
+            {
+                Change(one);
+                Change(other);
+
+                return changed;
+            }
+
             setting = Unused(root, stem + "Shift" + char.ToUpperInvariant(letter));
             parameters[setting] = Setting(
                 0.0, "mm", $"How far '{name}' has been moved along {letter} from where the model's other settings put it.");
@@ -64,12 +83,7 @@ internal static class Placement
             changed.Add($"new setting {setting}, added to the formulas that place {name}");
         }
 
-        var parameter = parameters[setting]!.AsObject();
-        var old = (double)parameter["value"]!;
-        var now = Tidy(old + (by / UnitRegistry.Resolve((string)parameter["unit"]!).SiFactor));
-
-        parameter["value"] = now;
-        changed.Add($"{said}: {setting} {Said(old)} to {Said(now)} {(string)parameter["unit"]!}");
+        Change(setting);
 
         return changed;
     }

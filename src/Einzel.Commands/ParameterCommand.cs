@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 using Einzel.Core.Errors;
 using Einzel.Core.Model;
@@ -175,6 +176,38 @@ public static class ParameterCommand
 
         return string.Concat(parts.Select((w, i) => (i == 0 ? char.ToLowerInvariant(w[0]) : char.ToUpperInvariant(w[0])) + w[1..]));
     }
+
+    /// <summary>What was typed in a box, as a formula over a model's settings, or null where it is not one.</summary>
+    /// <param name="typed">What was typed: <c>= bore radius * 2</c>, or the same without its equals sign.</param>
+    /// <param name="settings">What the model's settings are called in the document.</param>
+    /// <returns>An equals sign and the formula, with each setting called what the document calls it.</returns>
+    /// <remarks>
+    /// The window lists "bore radius" and a formula says <c>boreRadius</c>; somebody reading the one types it in the other. What is no
+    /// number and has a setting in it can only have been meant as a formula.
+    /// </remarks>
+    public static string? FormulaFrom(string typed, IReadOnlyCollection<string> settings)
+    {
+        ArgumentNullException.ThrowIfNull(typed);
+        ArgumentNullException.ThrowIfNull(settings);
+
+        const RegexOptions Loosely = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+
+        var formula = settings
+            .Select(name => (Name: name, Label: NameWords.Of(name)))
+            .Where(s => s.Label.Contains(' ', StringComparison.Ordinal))
+            .OrderByDescending(s => s.Label.Length)
+            .Aggregate(typed.Trim(), (text, s) => Regex.Replace(text, $@"\b{Regex.Escape(s.Label)}\b", s.Name, Loosely));
+
+        return formula.StartsWith('=') ? formula
+            : !double.TryParse(formula, NumberStyles.Float, CultureInfo.InvariantCulture, out _)
+                && settings.Any(name => Regex.IsMatch(formula, $@"\b{Regex.Escape(name)}\b", RegexOptions.CultureInvariant)) ? "= " + formula
+            : null;
+    }
+
+    /// <summary>What a model's own settings are called.</summary>
+    /// <param name="modelPath">The model document.</param>
+    /// <returns>Their names, in the order written.</returns>
+    public static IReadOnlyList<string> Names(string modelPath) => [.. new Editing(modelPath).Parameters.Select(p => p.Key)];
 
     /// <summary>The one edit of this command that takes one document to another.</summary>
     /// <param name="before">The document as it was.</param>

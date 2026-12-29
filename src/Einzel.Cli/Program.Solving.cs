@@ -694,4 +694,78 @@ public static partial class Program
 
         return (int)ExitCode.Success;
     }
+
+    /// <summary>Whether the way a model is calculated holds in its gas, all along the flight.</summary>
+    /// <remarks>
+    /// The window's Gas check. <c>run</c> reports the worst point anywhere in the gas; this says
+    /// between where and where, which is what there is to change. It exits as a run does whose
+    /// regime is violated, so a script asks the question by the code alone.
+    /// </remarks>
+    private static int Regime(CommandLine options)
+    {
+        if (options.Positional.Count == 0)
+        {
+            Console.Error.WriteLine("usage: einzel regime <model.json> [--samples N] [--json]");
+            Console.Error.WriteLine(
+                "flies the ion and says where along its path the way it is calculated does not hold in the gas");
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        if (!TryWholeFlag(options, "samples", 128, 2, 100_000, out var samples, "a whole number of points, 2 or more"))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        var profile = RegimeCommand.Execute(options.Positional[0], samples);
+
+        var exit = profile.Excursions.Any(e => e.Severity == nameof(WarningSeverity.ValidityViolation))
+            || profile.Warnings.Any(w => w.Severity == WarningSeverity.ValidityViolation && w.Code.StartsWith("regime.", StringComparison.Ordinal))
+            ? ExitCode.RegimeViolation
+            : ExitCode.Success;
+
+        if (options.Has("json"))
+        {
+            return Emit(profile, exit);
+        }
+
+        var invariant = CultureInfo.InvariantCulture;
+
+        if (profile.Samples.Count > 0)
+        {
+            var doubtful = profile.Samples.Count(s => s.Violations.Count > 0);
+
+            Console.Out.WriteLine(string.Create(
+                invariant,
+                $"{profile.Samples.Count} points along the flight, {doubtful} where the '{profile.Mode}' mode is doubtful"));
+
+            Range("pressure", profile.Samples.Select(s => s.PressureMbar), "mbar");
+            Range("free path", profile.Samples.Select(s => s.MeanFreePathMm), "mm");
+            Range(string.Create(invariant, $"Knudsen number over {profile.ApertureMm:G4} mm"), profile.Samples.Select(s => s.Knudsen), string.Empty);
+            Range("collisions per RF cycle", profile.Samples.Select(s => s.CollisionsPerRfCycle).OfType<double>(), string.Empty);
+            Range("field over gas", profile.Samples.Select(s => s.ReducedFieldTd), "Td");
+        }
+
+        foreach (var excursion in profile.Excursions)
+        {
+            Console.Error.WriteLine(string.Create(
+                invariant,
+                $"  [{excursion.Severity}] {excursion.Code} from {excursion.FromMm:G4} to {excursion.ToMm:G4} mm along the path "
+                + $"({excursion.FromUs:G4} to {excursion.ToUs:G4} us): {excursion.Message}"));
+        }
+
+        Warn(profile.Warnings);
+
+        return (int)exit;
+
+        // The least and the most, since what decides is at one end of each.
+        void Range(string what, IEnumerable<double> values, string unit)
+        {
+            var all = values.ToList();
+
+            if (all.Count > 0)
+            {
+                Console.Out.WriteLine(string.Create(invariant, $"  {what,-34} {all.Min():G4} to {all.Max():G4} {unit}").TrimEnd());
+            }
+        }
+    }
 }

@@ -126,7 +126,7 @@ public static class ReportPage
         page.Append("<header class=\"masthead\">\n<div class=\"stamp\">");
         page.Append("<span>Einzel run report</span>");
         page.Append(CultureInfo.InvariantCulture,
-            $"<span><b>{report.Runs.Count}</b> run(s)</span>");
+            $"<span><b>{report.Runs.Count}</b> run{(report.Runs.Count == 1 ? string.Empty : "s")}</span>");
         page.Append(CultureInfo.InvariantCulture,
             $"<span><b>{report.Current}</b> still current</span>");
 
@@ -177,7 +177,7 @@ public static class ReportPage
         page.Append("<div class=\"titleblock\">\n");
         Field(page, "when", When(run.CreatedUtc));
         Field(page, "transport", run.TransportMode);
-        Field(page, "engine", run.EngineVersion);
+        Field(page, "engine", VerifyCommand.ShortBuild(run.EngineVersion));
         Field(page, "solver behavior", run.SolverBehaviorVersion.ToString(CultureInfo.InvariantCulture));
         Field(page, "machine", run.Machine);
         Field(page, "model hash", Short(run.ModelHash));
@@ -193,9 +193,8 @@ public static class ReportPage
         if (run.Outcome is { } outcome)
         {
             page.Append(CultureInfo.InvariantCulture,
-                $"<p class=\"outcome\">Ended <code>{Escape(outcome)}</code>"
-                + $"{(run.Completed == true ? ", and the engine finished what it was asked to do"
-                    : ", and the engine did not finish")}.</p>\n");
+                $"<p class=\"outcome\" title=\"{Escape(outcome)}\">{Escape(Ended(outcome))}"
+                + $"{(run.Completed == true ? string.Empty : " The calculation did not finish, so its numbers stop part way.")}</p>\n");
         }
 
         if (run.Study is { } study)
@@ -328,7 +327,7 @@ public static class ReportPage
 
         if (run.Warnings.Count > 0)
         {
-            page.Append("<h4>What rode along</h4>\n");
+            page.Append("<h4>What to know about it</h4>\n");
 
             foreach (var warning in run.Warnings)
             {
@@ -487,6 +486,22 @@ public static class ReportPage
             + "everything above was read from the manifests and results in "
             + "<code>results/</code> at the moment shown.</p>\n</footer>\n");
     }
+
+    /// <summary>How a run ended, as a sentence; one with no sentence is given as the run has it.</summary>
+    /// <param name="outcome">The name the run gave it.</param>
+    internal static string Ended(string outcome) => outcome switch
+    {
+        "StopConditionMet" => "The ion reached the detector.",
+        "MissedDetector" => "The ion passed beside the detector.",
+        "StruckElectrode" => "The ion ended on an electrode.",
+        "MaximumFlightTimeReached" => "The ion was still flying when the longest flight allowed was over.",
+        "MaximumStepsExceeded" => "The flight took more steps than it was allowed.",
+        "StepSizeUnderflow" => "The flight needed steps too small to take.",
+        "DensityEvolved" => "The density of ions was followed to the end.",
+        "SequenceCompleted" => "Every phase of the sequence was carried out.",
+        "SpeciesFlown" => "Each kind of ion was flown.",
+        _ => $"It ended as {outcome}.",
+    };
 
     private static void Field(StringBuilder page, string name, string value)
         => page.Append(CultureInfo.InvariantCulture,

@@ -238,11 +238,16 @@ public sealed record VerbFlags(
         ["outline"] = Of(["dry-run"], ["set"], 1, required: 1) with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "set" } },
         ["electrode list"] = Of([], [], 2, required: 2),
         ["electrode add"] = Of(
-            ["dry-run"], ["at-mm", "axis", "element", "length-mm", "name", "radius-mm", "shape", "size-mm", "volts"], 2, required: 2),
+            ["copy", "dry-run"], ["at-mm", "axis", "element", "file", "file-unit", "inner-mm", "length-mm", "name", "outer-mm", "radius-mm", "shape", "size-mm", "volts"], 2, required: 2),
         ["electrode copy"] = Of(["dry-run"], ["as", "by-mm", "element", "name"], 2, required: 2),
         ["electrode move"] = Of(["dry-run"], ["by-mm", "element", "name"], 2, required: 2),
         ["electrode resize"] = Of(["dry-run"], ["element", "face", "grow-mm", "name"], 2, required: 2),
+        ["electrode turn"] = Of(["dry-run"], ["about", "degrees", "element", "name"], 2, required: 2),
         ["electrode set"] = Of(["dry-run"], ["drive", "element", "name", "rf-mhz", "rf-volts", "volts"], 2, required: 2),
+        ["electrode cut"] = Of(["dry-run"], ["at-mm", "element", "name", "radius-mm", "size-mm", "through"], 2, required: 2),
+        ["electrode fill"] = Of(["dry-run"], ["element", "hole", "name"], 2, required: 2),
+        ["electrode repeat"] = Of(["alternate", "dry-run"], ["by-mm", "count", "element", "name", "step-volts"], 2, required: 2),
+        ["electrode rename"] = Of(["dry-run"], ["as", "element", "name"], 2, required: 2),
         ["electrode remove"] = Of(["dry-run"], ["element", "name"], 2, required: 2),
         ["ion add"] = Of(["dry-run"], ["charge", "mz", "name"], 2, required: 2),
         ["ion rename"] = Of(["dry-run"], ["ion", "name"], 2, required: 2),
@@ -250,12 +255,15 @@ public sealed record VerbFlags(
         ["plane add"] = Of(["dry-run"], ["at-mm", "facing", "name"], 2, required: 2),
         ["plane rename"] = Of(["dry-run"], ["name", "plane"], 2, required: 2),
         ["plane move"] = Of(["dry-run"], ["by-mm", "plane"], 2, required: 2),
+        ["plane turn"] = Of(["dry-run"], ["facing", "plane"], 2, required: 2),
         ["plane remove"] = Of(["dry-run"], ["plane"], 2, required: 2),
         ["source list"] = Of([], [], 2, required: 2),
         ["source from"] = Of(["dry-run", "in-place"], ["file", "plane", "way"], 2, required: 2),
         ["source reset"] = Of(["dry-run"], [], 2, required: 2),
         ["source move"] = Of(["dry-run"], ["by-mm", "ion"], 2, required: 2),
+        ["source turn"] = Of(["dry-run"], ["facing", "ion"], 2, required: 2),
         ["detector move"] = Of(["dry-run"], ["by-mm", "plane"], 2, required: 2),
+        ["detector turn"] = Of(["dry-run"], ["facing", "plane"], 2, required: 2),
         ["parameter add"] = Of(["dry-run"], ["about", "formula", "name", "unit", "value"], 2, required: 2),
         ["parameter tie"] = Of(["dry-run"], ["formula", "name"], 2, required: 2),
         ["parameter free"] = Of(["dry-run"], ["name", "value"], 2, required: 2),
@@ -283,6 +291,7 @@ public sealed record VerbFlags(
         ["report"] = Of(["dry-run"], ["out", "project"], 1),
         ["export"] = Of(["composite", "dry-run", "mesh"], ["at-us", "box-mm", "out", "project", "step-mm"], 1, required: 1),
         ["compare"] = Of([], ["ions"], 1, required: 1),
+        ["regime"] = Of([], ["samples"], 1, required: 1),
         ["schema"] = Of(["study", "units"], ["field"], 0),
         ["templates"] = Of([], [], 1),
         ["examples"] = Of([], [], 1),
@@ -301,9 +310,9 @@ public sealed record VerbFlags(
             ["at-us", "caption", "equipotentials", "format", "offset-mm", "out", "plane", "project", "width-mm"],
             2,
             optional: ["progress"], required: 2),
-        ["render still"] = Of(["dry-run", "no-scale", "see-through", "through-metal"], ["camera", "color-ions", "cut", "cut-color", "cut-keeps", "cut-lines", "cut-tilt", "height-px", "hide", "ions-at-us", "offset-mm", "out", "project", "view", "width-px"], 2, required: 2)
+        ["render still"] = Of(["dry-run", "no-scale", "see-through", "through-metal"], ["camera", "color-ions", "cut", "cut-color", "cut-keeps", "cut-lines", "cut-tilt", "height-px", "hide", "ion", "ions-at-us", "measure-mm", "offset-mm", "out", "project", "select-at-us", "select-ion", "view", "width-px"], 2, required: 2)
             with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "hide" } },
-        ["render film"] = Of(["dry-run", "no-scale", "see-through", "through-metal"], ["camera", "color-ions", "cut", "cut-color", "cut-keeps", "cut-lines", "cut-tilt", "fps", "height-px", "hide", "offset-mm", "out", "project", "speed", "view", "width-px"], 2, required: 2)
+        ["render film"] = Of(["dry-run", "no-scale", "see-through", "through-metal"], ["camera", "color-ions", "cut", "cut-color", "cut-keeps", "cut-lines", "cut-tilt", "fps", "height-px", "hide", "ion", "measure-mm", "offset-mm", "out", "project", "select-ion", "speed", "view", "width-px"], 2, required: 2)
             with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "hide" } },
         ["render surface"] = Of(
             ["cycle-mean", "dry-run", "ions", "no-scale"],

@@ -760,6 +760,8 @@ public sealed partial class MainWindow : Window, IDisposable
         Items("ResultsWarnings", _results.Warnings);
         Items("RegimeGrid", _regime.Samples);
         Items("ExcursionList", _regime.Excursions);
+        this.FindControl<TextBlock>("ExcursionHeading")!.IsVisible = false;
+        this.FindControl<ScrollViewer>("RegimeTable")!.IsVisible = false;
         Items("RegimeWarnings", _regime.Warnings);
         Items("PhaseList", _sequence.Phases);
         OpenNamedList(_kinds, new IonKindsViewModel(_session));
@@ -1387,6 +1389,8 @@ public sealed partial class MainWindow : Window, IDisposable
             }
 
             Text("RegimeStatus", _regime.Status);
+            this.FindControl<TextBlock>("ExcursionHeading")!.IsVisible = _regime.Excursions.Count > 0;
+            this.FindControl<ScrollViewer>("RegimeTable")!.IsVisible = _regime.Samples.Count > 0;
             _regimeShown = true;
         }
         catch (Exception refused)
@@ -1591,6 +1595,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _pivot = _drag == ViewportDrag.Turn ? view.Pick(clipX, clipY)?.PointMm : null;
         _placing = _drag == ViewportDrag.Electrode && placed;
+        _turning = _placing && OnTurn(point.Position);
         _handle = _drag == ViewportDrag.Electrode && !placed ? handle : null;
         _grabbed = _drag == ViewportDrag.Electrode && !placed && _handle is null ? view.Pick(clipX, clipY)?.PointMm : null;
 
@@ -2276,10 +2281,7 @@ public sealed partial class MainWindow : Window, IDisposable
     /// An <see cref="EinzelException"/> is a recovery instruction - what is wrong and what to
     /// do about it - so the window shows that rather than writing its own.
     /// </remarks>
-    private static string Reason(Exception error) => error is EinzelException refusal
-        ? refusal.Error.Constraint
-            + (refusal.Error.Suggestion is { } how ? " - " + how : string.Empty)
-        : error.Message;
+    private static string Reason(Exception error) => Presentation.Words.Refusal(error);
 
     private string? _statusTip;
 

@@ -14,10 +14,19 @@ public static partial class Program
         "usage: einzel electrode list <model.json>\n"
         + "       einzel electrode move <model.json> --name <name> --by-mm x,y[,z]\n"
         + "       einzel electrode resize <model.json> --name <name> --face low-x|high-x|low-y|high-y|low-z|high-z|radius --grow-mm <d>\n"
+        + "       einzel electrode turn <model.json> --name <name> --about x|y|z --degrees <d>\n"
         + "       einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator> | --rf-mhz <f>]]\n"
         + "       einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]\n"
         + "       einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]\n"
         + "                            --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]\n"
+        + "                            for a ring: --at-mm x --size-mm x --inner-mm <r> --outer-mm <r>\n"
+        + "       einzel electrode add <model.json> --shape mesh --file <part.stl|part.step> --volts <v> [--name <name>]\n"
+        + "                            [--file-unit mm|cm|m|um|in] [--at-mm x,y,z] [--copy]\n"
+        + "       einzel electrode cut <model.json> --name <name> --radius-mm <r> | --size-mm <a>,<b>\n"
+        + "                            [--through x|y|z] [--at-mm x,y,z]\n"
+        + "       einzel electrode fill <model.json> --name <name> [--hole <n>]\n"
+        + "       einzel electrode repeat <model.json> --name <name> --count <n> --by-mm x,y[,z] [--step-volts <v>] [--alternate]\n"
+        + "       einzel electrode rename <model.json> --name <name> --as <name>\n"
         + "       einzel electrode remove <model.json> --name <name>\n"
         + "each but list also takes [--element <n>] [--dry-run], and all take [--json]\n";
 
@@ -31,12 +40,22 @@ public static partial class Program
                 return ElectrodeMove(options);
             case "resize":
                 return ElectrodeResize(options);
+            case "turn":
+                return ElectrodeTurn(options);
             case "set":
                 return ElectrodeSet(options);
             case "copy":
                 return ElectrodeCopy(options);
             case "add":
                 return ElectrodeAdd(options);
+            case "cut":
+                return ElectrodeCut(options);
+            case "fill":
+                return ElectrodeFill(options);
+            case "repeat":
+                return ElectrodeRepeat(options);
+            case "rename":
+                return ElectrodeRename(options);
             case "remove":
                 return ElectrodeRemove(options);
             default:
@@ -73,7 +92,9 @@ public static partial class Program
                 + string.Concat(e.Supplies.Where(s => s.Volts is not null and not 0.0).Select(s =>
                     $", {s.Volts!.Value.ToString("G6", CultureInfo.InvariantCulture)} V {(s.Drive.Length == 0 ? "RF" : s.Drive)}"));
 
-            Console.Out.WriteLine($"  {e.Name + copies,-28} {e.Shape,-11} element {e.Element}  {place}{holds}  {moves}{faces}");
+            var turns = e.Turns.Length == 0 ? string.Empty : $"  turns about {string.Join(", ", e.Turns.AsEnumerable())}";
+
+            Console.Out.WriteLine($"  {e.Name + copies,-28} {e.Shape,-11} element {e.Element}  {place}{holds}  {moves}{faces}{turns}{(e.Holes == 0 ? string.Empty : e.Holes == 1 ? "  1 hole" : $"  {e.Holes} holes")}");
         }
 
         if (outcome.Electrodes.Count == 0)
@@ -109,11 +130,65 @@ public static partial class Program
         return Finish(options, ElectrodeCommand.Resize(model, name, face!, grow!.Value, element));
     }
 
+    private static int ElectrodeTurn(CommandLine options)
+    {
+        if (!Named(options, "turn", out var model, out var name, out var element)
+            || !TryChoiceFlag(options, "about", ["x", "y", "z"], out var about)
+            || !TryNumberFlag(options, "degrees", "how far in degrees, less than zero for clockwise", out var degrees))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        foreach (var (flag, given) in new (string, bool)[] { ("about", about is not null), ("degrees", degrees is not null) })
+        {
+            if (!given)
+            {
+                return UsageRefusal(options, ElectrodeUsage, $"electrode turn needs --{flag}", FlagPath.Of(flag));
+            }
+        }
+
+        return Finish(options, ElectrodeCommand.Turn(model, name, about!, degrees!.Value, element));
+    }
+
+    private static int ElectrodeCut(CommandLine options) =>
+        Named(options, "cut", out var model, out var name, out var element)
+        && TryNumberFlag(options, "radius-mm", "a length in millimeters", out var radius)
+        && TryPlaceFlag(options, "size-mm", out var size)
+        && TryPlaceFlag(options, "at-mm", out var at)
+        && TryChoiceFlag(options, "through", ["x", "y", "z"], out var through)
+            ? Finish(options, ElectrodeCommand.Cut(model, name, new NewHole { RadiusMm = radius, SizeMm = size, Through = through, AtMm = at }, element))
+            : (int)ExitCode.ValidationFailure;
+
+    private static int ElectrodeFill(CommandLine options) =>
+        Named(options, "fill", out var model, out var name, out var element)
+        && TryWholeFlag(options, "hole", 0, 1, int.MaxValue, out var hole, "a hole's number,")
+            ? Finish(options, ElectrodeCommand.Fill(model, name, hole == 0 ? null : hole, element))
+            : (int)ExitCode.ValidationFailure;
+
+    private static int ElectrodeRepeat(CommandLine options)
+    {
+        if (!Named(options, "repeat", out var model, out var name, out var element)
+            || !TryWholeFlag(options, "count", 0, 2, ElectrodeCommand.MostCopies, out var count, "how many electrodes there are to be,")
+            || !TryNumberFlag(options, "step-volts", "a potential in volts", out var step))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        if (count == 0)
+        {
+            return UsageRefusal(options, ElectrodeUsage, "electrode repeat needs --count", FlagPath.Of("count"));
+        }
+
+        return TryBy(options, out var by)
+            ? Finish(options, ElectrodeCommand.Repeat(model, name, new ElectrodeRow(count, by) { StepVolts = step ?? 0.0, Alternate = options.Has("alternate") }, element))
+            : (int)ExitCode.ValidationFailure;
+    }
+
     private static int ElectrodeSet(CommandLine options)
     {
         if (!Named(options, "set", out var model, out var name, out var element)
-            || !TryNumberFlag(options, "volts", "a potential in volts", out var volts)
-            || !TryNumberFlag(options, "rf-volts", "an amplitude in volts, less than zero for the opposite phase", out var amplitude)
+            || !TryVoltsFlag(options, "volts", "a potential in volts", out var volts)
+            || !TryVoltsFlag(options, "rf-volts", "an amplitude in volts, less than zero for the opposite phase", out var amplitude)
             || !TryNumberFlag(options, "rf-mhz", "a frequency in megahertz", out var frequency))
         {
             return (int)ExitCode.ValidationFailure;
@@ -125,6 +200,20 @@ public static partial class Program
         }
 
         return Finish(options, ElectrodeCommand.SetVolts(model, name, volts, amplitude, options.Value("drive"), element, frequency));
+    }
+
+    // A number of volts, or an equals sign and a formula over the model's settings.
+    private static bool TryVoltsFlag(CommandLine options, string flag, string what, out ElectrodeVolts? volts)
+    {
+        if (options.Value(flag) is { } text && text.TrimStart().StartsWith('='))
+        {
+            volts = ElectrodeVolts.From(text);
+            return true;
+        }
+
+        var read = TryNumberFlag(options, flag, what, out var number, "or = and a formula, such as \"= rodVoltage\"");
+        volts = number;
+        return read;
     }
 
     private static int ElectrodeCopy(CommandLine options) =>
@@ -145,18 +234,28 @@ public static partial class Program
         }
 
         if (!TryChoiceFlag(options, "shape", ElectrodeCommand.Shapes(true).Concat(ElectrodeCommand.Shapes(false)), out var shape)
-            || !TryPlaceFlag(options, "at-mm", out var at)
-            || !TryPlaceFlag(options, "size-mm", out var size)
+            || !TryPlaceFlag(options, "at-mm", out var at, orOne: true)
+            || !TryPlaceFlag(options, "size-mm", out var size, orOne: true)
+            || !TryNumberFlag(options, "inner-mm", "a radius in millimeters", out var inner)
+            || !TryNumberFlag(options, "outer-mm", "a radius in millimeters", out var outer)
             || !TryNumberFlag(options, "radius-mm", "a length in millimeters", out var radius)
             || !TryNumberFlag(options, "length-mm", "a length in millimeters", out var length)
             || !TryNumberFlag(options, "volts", "a potential in volts", out var volts)
             || !TryChoiceFlag(options, "axis", ["x", "y", "z"], out var axis)
+            || !TryChoiceFlag(options, "file-unit", ElectrodeCommand.PartUnits, out var fileUnit)
             || !TryElement(options, out var element))
         {
             return (int)ExitCode.ValidationFailure;
         }
 
-        foreach (var (flag, given) in new (string, bool)[] { ("shape", shape is not null), ("at-mm", at is not null), ("volts", volts is not null) })
+        // A part has a place already, which is where its file puts it.
+        var part = shape == "mesh";
+        var file = options.Value("file");
+
+        foreach (var (flag, given) in new (string, bool)[]
+        {
+            ("shape", shape is not null), ("file", file is not null || !part), ("at-mm", at is not null || part), ("volts", volts is not null),
+        })
         {
             if (!given)
             {
@@ -164,19 +263,36 @@ public static partial class Program
             }
         }
 
-        return Finish(options, ElectrodeCommand.Add(options.Positional[1], new NewElectrode(shape!, at!)
+        return Finish(options, ElectrodeCommand.Add(options.Positional[1], new NewElectrode(shape!, at ?? [])
         {
             Name = options.Value("name"),
             Element = element,
             SizeMm = size,
+            InnerMm = inner,
+            OuterMm = outer,
             RadiusMm = radius,
             LengthMm = length,
             Axis = axis,
             Volts = volts!.Value,
+            File = file,
+            FileUnit = fileUnit,
+            CopyFile = options.Has("copy"),
         }));
     }
 
     /// <summary>The model, the electrode's name and its field element, for an action on an electrode there is.</summary>
+    private static int ElectrodeRename(CommandLine options)
+    {
+        if (!Named(options, "rename", out var model, out var name, out var element))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        return options.Value("as") is { } called
+            ? Finish(options, ElectrodeCommand.Rename(model, name, called, element))
+            : UsageRefusal(options, ElectrodeUsage, "electrode rename needs --as", FlagPath.Of("as"));
+    }
+
     private static bool Named(CommandLine options, string action, out string model, out string name, out int? element)
     {
         model = options.Positional.Count > 1 ? options.Positional[1] : string.Empty;
@@ -227,12 +343,18 @@ public static partial class Program
     }
 
     /// <summary>Two or three numbers in millimeters: x and y, and z in a volume.</summary>
-    private static bool TryPlaceFlag(CommandLine options, string flag, out double[]? place)
+    private static bool TryPlaceFlag(CommandLine options, string flag, out double[]? place, bool orOne = false)
     {
         place = null;
 
         if (options.Value(flag) is not { } text)
         {
+            return true;
+        }
+
+        if (orOne && TryNumbers(text, 1, out var one))
+        {
+            place = one;
             return true;
         }
 
@@ -255,7 +377,8 @@ public static partial class Program
     {
         var outcome = edit.Outcome;
 
-        return Written(options, edit.Text, outcome, outcome.ModelPath, outcome.Applied, outcome.Changed, outcome.Notes, outcome.Errors);
+        return Written(
+            options, edit.Text, outcome, outcome.ModelPath, outcome.Applied, outcome.Changed, outcome.Notes, outcome.Errors, o => FileCopy.Beside(o.Copy));
     }
 
     /// <summary>Writes the model an edit made, unless it was refused or only asked about, and reports it.</summary>

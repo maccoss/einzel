@@ -74,6 +74,106 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
             FiguresOfMerit.All.Select(f => Words.Of(f.Name)).Order(StringComparer.Ordinal),
             results.Rows.OfType<FigureRow>().Select(f => f.Label).Concat(absent.Which.Split(", ")).Order(StringComparer.Ordinal));
         Assert.Contains(session.Actions, a => a.Command == $"einzel run {session.Journal.ModelPath}");
+        Assert.Contains(" to ", flight.Uncertainty, StringComparison.Ordinal);
+        Assert.Contains(results.Rows, r => r is FigureClassHeader { Heading: "About one packet's arrival", Beside: "", Tip: "Accuracy class T" });
+    }
+
+    /// <summary>
+    /// What qualifies most of the figures is said once above them, naming those it is not of, and each it is of still
+    /// says that it is qualified: nothing that qualifies a number is lost, and none of it is said of another.
+    /// </summary>
+    [Fact]
+    public async Task WhatQualifiesMostFiguresIsSaidOnceAboveThem()
+    {
+        var path = Path.Combine(_root, "deflected.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["outline", path, "--set", "platePotential=60"]));
+
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var results = new ResultsViewModel(session);
+
+        Assert.True(await results.RefreshAsync(preview: false), results.Status);
+
+        // The same run, asked what each of its figures carries.
+        var carried = (await session.ResultsAsync(preview: false)).Classes.SelectMany(c => c.Figures).Where(f => f.Measured is not null)
+            .ToDictionary(f => Words.Of(f.Name), FigureRow.Qualified, StringComparer.Ordinal);
+        var above = results.Rows.OfType<OfMostFigures>().ToList();
+        var figures = results.Rows.OfType<FigureRow>().ToList();
+
+        output.WriteLine(string.Join("\n", above) + "\n" + string.Join("\n", figures.Select(f => f.Name + ": " + f.Warnings)));
+        Assert.Contains(above, a => a.Says.Contains("crossed the detector's plane outside the instrument", StringComparison.Ordinal));
+        Assert.All(above, a => Assert.True(results.Rows.IndexOf(a) < results.Rows.IndexOf(figures[0])));
+        Assert.Contains(above, a => a.Of.Contains(" but ", StringComparison.Ordinal));
+
+        foreach (var figure in figures)
+        {
+            var not = above.Where(a => a.Of.Split(" but ").ElementAtOrDefault(1)?.Split(", ").Contains(figure.Label) == true).ToList();
+            var said = above.Except(not).ToList();
+
+            Assert.Equal(
+                carried[figure.Label].Order(StringComparer.Ordinal),
+                said.Select(a => a.Says).Concat(carried[figure.Label].Where(s => figure.Warnings.Contains(s, StringComparison.Ordinal))).Order(StringComparer.Ordinal));
+            Assert.Equal(said.Count > 0, figure.Warnings.EndsWith("s said above.", StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>What half of the figures carry or fewer, or one alone, stays with them.</summary>
+    [Fact]
+    public void WhatFewerCarryIsNotSaidOfMost()
+    {
+        IReadOnlyList<(string, IReadOnlyList<string>)> Of(params string[] says) =>
+            [.. says.Select((s, i) => ($"figure {i}", (IReadOnlyList<string>)s.Select(c => c.ToString()).ToList()))];
+
+        Assert.Equal(
+            [new("Of all the figures below but figure 3, figure 4", "a"), new OfMostFigures("Of all the figures below", "c")],
+            OfMostFigures.Among(Of("abc", "abc", "ac", "c", "c"), null));
+        Assert.Empty(OfMostFigures.Among(Of("a", "a", "b", "b"), null));
+        Assert.Empty(OfMostFigures.Among(Of("a"), null));
+        string Beside(params string[] said) => FigureRow.Beside(said, ["a"]);
+
+        Assert.Equal(string.Empty, Beside());
+        Assert.Equal("It is so. It is thus.", Beside("It is so.", "It is thus."));
+        Assert.Equal("It is thus. And as said above.", Beside("It is thus.", "a"));
+        Assert.Equal("As said above.", Beside("a"));
+        Assert.Equal("Of all the figures of heavy", Assert.Single(OfMostFigures.Among(Of("a", "a"), "heavy")).Of);
+    }
+
+    /// <summary>With several kinds of ion, what is said once is said of one kind's figures and names it.</summary>
+    [Fact]
+    public async Task WhatQualifiesMostFiguresOfOneIonNamesIt()
+    {
+        var path = Path.Combine(_root, "two.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["outline", path, "--set", "platePotential=60"]));
+        File.WriteAllText(path, IonCommand.Add(path, 2000.0, name: "heavy").Text);
+
+        var results = new ResultsViewModel(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+
+        Assert.True(await results.RefreshAsync(preview: false), results.Status);
+
+        var heavy = results.Rows.IndexOf(results.Rows.OfType<IonHeader>().Single(h => h.Name == "heavy"));
+        var above = results.Rows.OfType<OfMostFigures>().ToList();
+
+        output.WriteLine(string.Join("\n", above));
+        Assert.Contains(above, a => results.Rows.IndexOf(a) > heavy);
+        Assert.All(above, a => Assert.Equal(results.Rows.IndexOf(a) > heavy, a.Of.StartsWith("Of all the figures of heavy", StringComparison.Ordinal)));
+    }
+
+    /// <summary>A quick look says that a run gives the rest, and gives no range where it compared nothing.</summary>
+    [Fact]
+    public async Task AQuickLookSaysWhatItLeftOut()
+    {
+        var results = new ResultsViewModel(Open("single-stage-reflectron"));
+
+        Assert.True(await results.RefreshAsync(preview: true), results.Status);
+
+        var flight = Assert.Single(results.Rows.OfType<FigureRow>());
+        Assert.Equal(("flightTime", string.Empty), (flight.Name, flight.Uncertainty));
+        Assert.Equal("nothing has been compared to find how far off it is", flight.Evidence);
+
+        var absent = Assert.Single(results.Rows.OfType<AbsentFigures>());
+        Assert.Equal("A quick look gives the flight time alone, and a run gives those of these that the model has", absent.Why);
+        Assert.Contains(results.Rows, r => r is FigureClassHeader { Heading: "Not worked out by a quick look", Beside: "" });
     }
 
     /// <summary>
@@ -106,7 +206,7 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(headings.Select(h => h.Name), flights.Select(f => f.OfIon));
         Assert.True(results.Rows.IndexOf(flights[0]) < results.Rows.IndexOf(headings[1]));
         Assert.All(flights, f => Assert.False(f.CanBeTested || f.HasTest || f.Misses));
-        Assert.Contains(results.Rows, r => r is FigureClassHeader { Heading: "Not reported for this ion" });
+        Assert.Contains(results.Rows, r => r is FigureClassHeader { Heading: var heading } && heading == (preview ? "Not worked out by a quick look" : "Not reported for this ion"));
     }
 
     /// <summary>A figure is made a test where it is read, changed there, and taken away there.</summary>
@@ -285,6 +385,21 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.Empty(regime.Samples);
     }
 
+    /// <summary>How much of the flight is doubtful is counted along the path, and why is counted apart.</summary>
+    [Theory]
+    [InlineData("--", "holds in its gas all along the flight, at each of the 2 points looked at.")]
+    [InlineData("a-aa-", "is doubtful at 3 of the 5 points looked at along the flight, in 2 stretches.")]
+    [InlineData("-ab-", "is doubtful at 2 of the 4 points looked at along the flight, in one stretch, for 2 reasons.")]
+    [InlineData("ab", "is doubtful all along the flight, at each of the 2 points looked at, for 2 reasons.")]
+    [InlineData("", "No point was looked at.")]
+    public void WhatTheGasMakesDoubtfulIsCountedAlongTheFlight(string path, string said)
+    {
+        var samples = path.Select((c, i) => new RegimeSample(i, [i, 0.0, 0.0], 1.0, 1.0, 1.0, 1.0, null, 1.0, c == '-' ? [] : [c.ToString()])).ToList();
+        var excursions = path.Where(c => c != '-').Select(c => new RegimeExcursion(c.ToString(), "m", "Qualified", 0.0, 1.0, 0.0, 1.0, 1)).ToList();
+
+        Assert.Contains(said, RegimeViewModel.Describe(new RegimeProfile("m.json", "trajectory", 5.0, samples, excursions, [])), StringComparison.Ordinal);
+    }
+
     /// <summary>The regime walk in the background reads the gas along the path.</summary>
     [Fact]
     public async Task TheRegimeIsWalkedInTheBackground()
@@ -297,7 +412,9 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         output.WriteLine(regime.Status);
 
         Assert.NotEmpty(regime.Samples);
-        Assert.Contains(session.Actions, a => a.Command == $"einzel run {session.Journal.ModelPath}");
+        Assert.Equal(regime.Excursions.Count == 0, regime.Status.StartsWith("The way this model is calculated holds", StringComparison.Ordinal));
+        Assert.Contains(regime.Excursions.Count == 0 ? $"each of the {regime.Samples.Count} points" : $"of the {regime.Samples.Count} points", regime.Status, StringComparison.Ordinal);
+        Assert.Contains(session.Actions, a => a.Command == $"einzel regime {session.Journal.ModelPath}");
     }
 
     /// <summary>The manifests and results stored under the project.</summary>

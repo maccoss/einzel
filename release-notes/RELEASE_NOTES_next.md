@@ -57,6 +57,22 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - More of a model is a setting in the window: which random ions and collisions a run draws, how long the ions go on starting for, an offset in their energy, and how a
   mobility changes with the field.
 - **Fly several kinds of ion from the window.** Add another in the Ions settings, name it, set its m/z and charge, or remove it. `einzel ion add`, `rename` and `remove` do the same.
+- **Add a part drawn in a CAD program from the window.** **Add electrode**, "part from a file", takes an STL or STEP file, asks for the unit an STL file does not say, and shows how large the part is.
+  `einzel electrode add --shape mesh --file part.stl --file-unit in` does the same.
+- **Turn things in the window.** Drag the square at the end of the line from a source, a detector or a recording plane and the ions follow. A box or an imported part turns by degrees typed on its card.
+  `einzel source|detector|plane turn --facing` and `einzel electrode turn` do the same.
+- **Rename an electrode on its card**, or with `einzel electrode rename`.
+- **Cut a hole in an electrode from its card**, round or rectangular. It is offered where the ions meet the metal, goes with the electrode when that is moved, and can be filled in again. `einzel electrode cut` and `fill` do the same.
+- **Make one electrode into a row**: a stack of rings, or plates evenly spaced. Say how many, how far apart, how much each is higher in voltage, and whether the RF alternates. `einzel electrode repeat` does the same.
+- The window's help, its advice under a figure, the Project tab and the report use the words of the lists and buttons, and a value is shown with all its digits, a random seed included.
+- **Find ion** on the toolbar shows the path of one ion by its number, the next one, or the next that was lost.
+- **A picture or film saved from the window has the distance you measured and the ion you selected in it.** `einzel render still` and `render film` take `--measure-mm` and `--select-ion`.
+- **Scan it...** beside a setting opens the Scan tab with that setting chosen.
+- A new figure, `spotSize`: how small a spot the ions make on the detector.
+- A ring round the axis is added by the radius of its bore and of its outside, `--inner-mm` and `--outer-mm`.
+- Results says a warning that most figures share once, above them, and names the ones it is not of. It had been repeated in red under each.
+- The Project tab says which results of a model no longer stand where only some do, and lists models in a folder that is not a project.
+- The card of what you click stands on the side of the picture where it covers less of it.
 - A project's report (Report..., `einzel report`) draws the scans, searches and tolerance checks in it, where it had listed them.
 - **Point at the picture to read it.** The foot of the window has the position in millimeters with the potential and field strength there, or the
   electrode and what it holds. On a cut it reads the cut, and otherwise the plane the equipotentials are drawn on.
@@ -81,7 +97,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   the graphics card can be used.
 - **How long? on the Results tab says what a run would take** before you start it, and **Compare on the Regime tab** works a model out as single ions and as a spreading density and says how far apart they are.
 
-- Electrodes can be moved, resized, copied, removed and added in the window. Click one, press **Move**, and
+- Electrodes can be moved, resized, copied, removed and added in the window. Click one, press **Change**, and
   drag it or type how far; drag one of the handles round it to make it larger or smaller; **Add electrode** is on the toolbar. A moved electrode keeps the formula
   that places it, so the model's other settings still carry it along, and a move into another
   electrode is refused with the reason. On a model that solves in a second or less, the metal, field and
@@ -170,10 +186,19 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   scattered: `crossSectionSpeedExponent` beside the cross section. Schema 0.36. Left out, nothing
   changes, and the shipped traps leave it out: neither the ions they detect nor their peak widths
   depend on it.
+- **How long a phase lasts, and what it sets, can be scanned**, so the delay before a pulse is a setting like any other: they are in a group of their own, Phases, beside the picture, and `einzel scan model.json --parameter sequence/0/duration` takes them.
+  A setting that every phase gives its own value is marked, and a scan of it is refused, since it would change nothing.
+- `einzel regime model.json` says between where and where along a flight the gas makes the way it is calculated doubtful. It is what the window's Gas check does.
+- What an electrode holds can be a formula: type `= rod RF` in its box in the window, or `einzel electrode set --rf-volts "= rodRF"`. One setting then drives as many electrodes as follow it.
+- Typing in the Scan tab's lists goes to the entry that starts with it, such as `m/z`.
 
 ## Bug Fixes
 - `einzel boundary` reads its threshold in the figure's own unit, as it prints it: 20 for a flight time is 20 us. It had
   been taken as 20 seconds. Searches of a transmission, which has no unit, are unchanged.
+- The rods of a cross-section are drawn as long whether or not the ions get through them. A mass filter that lost its ions half way was drawn with shorter rods, and a trap that threw them out sideways a tenth of a millimeter deep.
+- Where ions land is drawn to one scale along both axes, and a transmission that does not change over a scan is drawn from none to all and not as noise.
+- Metal seen exactly end on can be clicked.
+- The uncertainty of a fraction no longer runs above one or below nothing.
 - **See through metal** in the window is as clear as in a saved picture. Grounded electrodes had all
   but vanished.
 - The 3D and Top views look down on the instrument. They looked up at it from underneath, in the
@@ -243,6 +268,24 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - Two electrodes of a cross-section that touch are not refused as overlapping because of rounding, and two polygons of one height that
   overlap end to end are refused. A hole of no thickness in a volume electrode is refused.
 - The regime is judged at the fastest of the RF generators that are switched on, not at the first one written.
+- The hole offered in an electrode of a cross-section is a slit right through it. It was a pocket inside the metal, which no ion reaches.
+- What is wrong with a model is said before where it is, by the name of its setting where it has one, and advice in the window gives a value as it is typed and not as the file writes it.
+- The Gas check lists what makes a result invalid before what only qualifies it.
+- `einzel outline` shows every digit of a whole number. A random seed read `2.02401E+07`.
+- A part from a file that has been turned keeps its angle about its own middle, so the angle can be typed over, scanned or turned back without the part moving away (`rotateAbout` on a mesh, schema 0.37). A part with a hole cut in it is no longer turned without the hole.
+- A detector turned away from the ions and back again is where it was. It could end up on the ion source, and the flight was over at once.
+- Renaming an electrode the detector collects leaves the others that name covered still collected.
+- A hole that would touch no metal is refused, and one left to itself is put where the metal is.
+- An electrode that a phase of the sequence drives is no longer given a formula that quietly takes it away from the phase.
+- A study file of a parameter that every phase sets is refused. It gave the same answer at every point.
+- A study run by its path in a folder that is not a project stores its results where they were first stored, and a model kept outside `models/` is listed once it has been run.
+- A transmission of zero has an uncertainty, and the fraction of ions still held no longer runs above one or below nothing.
+- `einzel regime` exits 2 for a density in a gas too thin for one, and 1 for a model of several kinds of ion, which it does not answer about.
+- A length measured between ends written like `12e-1` is shown to the digits it has.
+- A model file that is deleted, or held by another program, while it is open is said to be so at the next change of a setting. The window closed.
+- **Scan it...** offers a range round the value a setting has now.
+- The boxes for a hole follow an electrode that is moved while they are open, and what is typed for one of an electrode's voltages stays when the other is set.
+- A STEP file with a coordinate no part could have is refused. It was read without end.
 
 ## Performance
 

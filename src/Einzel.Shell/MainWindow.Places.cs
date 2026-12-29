@@ -13,12 +13,27 @@ public sealed partial class MainWindow
     // Whether the drag that is going on is of one of these.
     private bool _placing;
 
+    // By its handle, which turns it.
+    private bool _turning;
+
     // Whose card is open, so that what was typed for one is not left for the next.
     private PlacedMark? _placeShown;
+    private bool _fillingPlace;
 
     private void WirePlaces()
     {
         this.FindControl<Button>("PlaceBy")!.Click += (_, _) => Placed(places => places.Move(PlaceBox("X").Text, PlaceBox("Y").Text, PlaceBox("Z").Text));
+
+        var way = this.FindControl<ComboBox>("PlaceWay")!;
+
+        way.ItemsSource = PlaceEditor.Ways;
+        way.SelectionChanged += (_, _) =>
+        {
+            if (!_fillingPlace && way.SelectedIndex >= 0)
+            {
+                Placed(places => places.Turn(way.SelectedIndex));
+            }
+        };
         this.FindControl<Button>("RemovePlace")!.Click += (_, _) => Placed(places => places.Remove());
     }
 
@@ -77,6 +92,10 @@ public sealed partial class MainWindow
         this.FindControl<Border>("PlaceCard")!.IsVisible = mark is not null;
         Text("PlaceName", mark?.Title ?? string.Empty);
         Text("PlaceSays", mark is null ? string.Empty : string.Join(Environment.NewLine, mark.Lines()));
+        Text("PlaceWayLabel", _places?.WayLabel ?? string.Empty);
+        _fillingPlace = true;
+        this.FindControl<ComboBox>("PlaceWay")!.SelectedIndex = _places?.Way ?? -1;
+        _fillingPlace = false;
         Text("PlaceHint", _places?.Hint ?? string.Empty);
         Show("PlaceStatus", _places?.Refused);
 
@@ -96,6 +115,16 @@ public sealed partial class MainWindow
 
         return !_gate.Busy && _places?.Selected is not null && _view is { Ghost: { } ghost } view
             && view.CurrentMatrix(width / Math.Max(1.0, height)) is { } matrix
-            && ViewportMarks.Holds(ghost(matrix, width, height).Lines, at.X, at.Y);
+            && (ViewportMarks.Holds(ghost(matrix, width, height).Lines, at.X, at.Y) || OnTurn(at));
+    }
+
+    /// <summary>Whether a place on the picture is on the handle the one selected is turned by.</summary>
+    private bool OnTurn(Avalonia.Point at)
+    {
+        var (width, height) = (_host.Bounds.Width, _host.Bounds.Height);
+
+        return _places?.Selected is not null && _view is { Ghost: { } ghost } view
+            && view.CurrentMatrix(width / Math.Max(1.0, height)) is { } matrix
+            && ElectrodeHandles.At(ghost(matrix, width, height).Handles, at.X, at.Y) is not null;
     }
 }

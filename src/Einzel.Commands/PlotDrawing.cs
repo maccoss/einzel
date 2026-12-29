@@ -1,5 +1,7 @@
 using System.Globalization;
 
+using Einzel.Core.Results;
+
 namespace Einzel.Commands;
 
 /// <summary>Which end of a label its anchor is.</summary>
@@ -104,11 +106,12 @@ public sealed class PlotDrawing
         // without the page it was on (GRD-2).
         Paragraph(string.Join("  -  ", plot.Notes), 0.88 * size, Soft);
 
-        var caveats = plot.Warnings.Where(w => w.Severity is not ("Provenance" or "Advisory")).Select(w => w.Code).Distinct().ToList();
+        var caveats = plot.Warnings.Where(w => w.Severity is not ("Provenance" or "Advisory"))
+            .Select(w => WarningWords.Of(w.Code, w.Severity == nameof(WarningSeverity.ValidityViolation))?.Says ?? w.Code).Distinct(StringComparer.Ordinal).ToList();
 
         if (caveats.Count > 0)
         {
-            Paragraph("read with: " + string.Join(", ", caveats), 0.88 * size, Caution);
+            Paragraph(string.Join(" ", caveats), 0.88 * size, Caution);
         }
 
         top = Legend(top, size) + (0.25 * size);
@@ -126,12 +129,27 @@ public sealed class PlotDrawing
         var fromZero = plot.Map is null
             && (plot.Series.Any(s => s.Mark == PlotMark.Bars) || plot.Y.Unit.StartsWith("per ", StringComparison.Ordinal));
 
-        var values = plot.Series.SelectMany(s => s.Y).OfType<double>().Concat(_edges.Y)
+        var values = plot.Series.SelectMany(s => s.Y).OfType<double>().Concat(_edges.Y).Concat(plot.Y.Reaches)
             .Concat(plot.Reference is { } across ? [across.Value] : [])
             .Concat(fromZero ? [0.0] : Array.Empty<double>());
 
         var (yLow, yHigh) = Range(values, plot.Y.Logarithmic, plot.Map is null ? 0.06 : 0.0);
         yLow = fromZero ? 0.0 : yLow;
+
+        // Both ways across a detector are lengths, and a round spot is drawn round. A few times over, as the numbers
+        // beside the axis take some of the width.
+        for (var pass = 0; pass < 4 && plot.Of == PlotCommand.Landing; pass++)
+        {
+            var beside = Ticks(yLow, yHigh, logarithmic: false, 5);
+            var wide = Math.Max(size, width - (1.6 * size) - margin - (0.5 * size) - beside.Select(t => TextWidth(Tick(t, beside, logarithmic: false), size)).DefaultIfEmpty(0.0).Max());
+            var tall = Math.Max(size, height - (2.0 * line) - (0.5 * size) - top - (1.8 * size));
+            var each = Math.Max((xHigh - xLow) / wide, (yHigh - yLow) / tall);
+
+            (xLow, xHigh) = About(xLow, xHigh, each * wide);
+            (yLow, yHigh) = About(yLow, yHigh, each * tall);
+        }
+
+        static (double, double) About(double low, double high, double span) => (0.5 * (low + high - span), 0.5 * (low + high + span));
 
         var yTicks = Ticks(yLow, yHigh, plot.Y.Logarithmic, 5);
         var yText = yTicks.Select(t => Tick(t, yTicks, plot.Y.Logarithmic)).ToList();

@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using Einzel.Core.Geometry;
 using Einzel.Core.Errors;
 using Einzel.Core.Model;
 
@@ -193,8 +194,20 @@ public static class ViewportElectrodes
         ArgumentNullException.ThrowIfNull(picture);
         ArgumentNullException.ThrowIfNull(camera);
 
-        return At(outcome, hidden, camera.Pick([.. picture.Where(l => l.Name != "density")], aspect, clipX, clipY), cut);
+        var picked = camera.Pick([.. picture.Where(l => l.Name != "density")], aspect, clipX, clipY);
+
+        return At(outcome, hidden, picked, cut)
+            ?? (picked.OnSurface || cut is not null ? null : EndOn(outcome, hidden, camera.Matrix(aspect), clipX, clipY));
     }
+
+    /// <summary>The electrode a line of sight goes through the inside of.</summary>
+    /// <remarks>A cross-section seen along the way it repeats has its metal drawn as outlines, with nothing between them to click.</remarks>
+    private static ElectrodeHolding? EndOn(ViewportOutcome outcome, IReadOnlySet<string>? hidden, double[] matrix, double clipX, double clipY) =>
+        ViewportReading.OnDrawnPlane(matrix, clipX, clipY) is { } at
+        && outcome.Probe?.At(0, new Vec3(at.X, at.Y, at.Z), 0.0) is { Status: ProbeStatus.InsideConductor } inside
+        && hidden?.Contains(inside.Conductor ?? string.Empty) != true
+            ? Of(outcome).FirstOrDefault(h => h.Name == inside.Conductor)
+            : null;
 
     /// <summary>The electrode a pick landed on.</summary>
     /// <param name="outcome">The scene the picture was composed from.</param>

@@ -490,6 +490,17 @@ public sealed class StepReaderTests(ITestOutputHelper output)
         Assert.Contains("0.0254 m", clash.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>A part's file of either kind is read in the unit given where it says none, and is not guessed at where neither does.</summary>
+    [Fact]
+    public void APartsFileThatSaysNoUnitIsReadInTheOneGiven()
+    {
+        var silent = StepSolids.Box(new Vec3(0, 0, 0), new Vec3(1, 2, 3), "none");
+
+        Assert.Null(PartFile.Read(silent, null));
+        Assert.Equal(0.03, PartFile.Read(silent, 0.01)!.MaxZ, 12);
+        Assert.Equal(0.003, PartFile.Read(StepSolids.Box(new Vec3(0, 0, 0), new Vec3(1, 2, 3), "mm"), null)!.MaxZ, 12);
+    }
+
     [Fact]
     public void ATightToleranceIsInTheModelsUnitsNotTheFiles()
     {
@@ -536,6 +547,11 @@ public sealed class StepReaderTests(ITestOutputHelper output)
         Assert.Throws<FormatException>(() => StepReader.Read(
             Bytes(System.Text.RegularExpressions.Regex.Replace(box, @"#100 = [^;]*;\n", string.Empty, System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5))), null, null));
         Assert.Throws<FormatException>(() => StepReader.Read(Bytes(box[..(box.Length / 2)]), null, null));
+
+        // A digit gained: the mesh of a part that size was cut finer without end.
+        var far = Assert.Throws<FormatException>(() => StepReader.Read(
+            Bytes(new System.Text.RegularExpressions.Regex(@"CARTESIAN_POINT\('',\([^,]*,", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)).Replace(box, "CARTESIAN_POINT('',(2.83E98,", 1)), null, null));
+        Assert.Contains("farther than", far.Message, StringComparison.Ordinal);
 
         // Not a STEP file at all.
         Assert.False(StepReader.Looks("solid box\nfacet normal 0 0 1\n"u8));

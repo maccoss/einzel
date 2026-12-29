@@ -81,6 +81,12 @@ public sealed class ModelTextTests : IDisposable
 
                 Assert.True(help is not null, $"{model} {path}");
                 Assert.False(string.IsNullOrWhiteSpace(help.Type));
+
+                // The number of a requirement is for whoever writes the format, and not for whoever uses it.
+                foreach (var said in help.Fields.Select(f => f.Description).Append(help.Description).OfType<string>())
+                {
+                    Assert.DoesNotMatch("[A-Z]{3,4}-[0-9]", said);
+                }
             }
         }
 

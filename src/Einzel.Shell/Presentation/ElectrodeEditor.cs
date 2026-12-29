@@ -45,13 +45,18 @@ public sealed partial class ElectrodeEditor
     public DeclaredElectrode? Target { get; private set; }
 
     /// <summary>What the last change did, or why it was not made.</summary>
-    public string Status { get; private set; } = string.Empty;
+    public string Status
+    {
+        get;
+        private set => (field, _said) = (value, _session.Journal.Entries.Count);
+    } = string.Empty;
 
     /// <summary>Whether <see cref="Status"/> is why something was not done, rather than a note on what was.</summary>
-    public bool Refused => Status.Length > 0 && _noted is null;
+    public bool Refused => Status.Length > 0 && !_noted;
 
-    // How long the journal was when the note was made; null where what is shown is not a note.
-    private int? _noted;
+    // Whether what is shown is a note on what was done, and how long the journal was when it was said.
+    private bool _noted;
+    private int _said;
 
     /// <summary>
     /// The electrode the last change made, to be selected once it is drawn; null where it made none, as a
@@ -98,10 +103,10 @@ public sealed partial class ElectrodeEditor
 
         // What the last change had to say stays while it is still about what is selected, and still the last change.
         if (Target is null || was is null || (Target.Name, Target.Element) != (was.Name, was.Element)
-            || (_noted is { } then && then != _session.Journal.Entries.Count))
+            || _said != _session.Journal.Entries.Count)
         {
             Status = string.Empty;
-            _noted = null;
+            _noted = false;
         }
     }
 
@@ -121,7 +126,7 @@ public sealed partial class ElectrodeEditor
 
         return Target is { } t && Do(
             () => ElectrodeCommand.Move(_session.Journal.ModelPath, t.Name, byMm, t.Element),
-            path => $"einzel electrode move {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --by-mm {Written(byMm)}");
+            path => $"einzel electrode move {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --by-mm {Written(byMm)}");
     }
 
     /// <summary>Makes the selected electrode larger or smaller at one face, by what was typed.</summary>
@@ -135,7 +140,7 @@ public sealed partial class ElectrodeEditor
             return Resize(face, mm);
         }
 
-        _noted = null;
+        _noted = false;
         Status = "How much larger is a number of millimeters, less than zero for smaller.";
         return false;
     }
@@ -146,7 +151,35 @@ public sealed partial class ElectrodeEditor
     /// <returns>Whether the model changed.</returns>
     public bool Resize(string face, double growMm) => Target is { } t && Do(
         () => ElectrodeCommand.Resize(_session.Journal.ModelPath, t.Name, face, growMm, t.Element),
-        path => $"einzel electrode resize {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --face {face} --grow-mm {Written(growMm)}");
+        path => $"einzel electrode resize {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --face {face} --grow-mm {Written(growMm)}");
+
+    /// <summary>The axes the selected electrode can be turned about, as the card lists them.</summary>
+    public IReadOnlyList<string> TurnWays => [.. (Target?.Turns ?? string.Empty).Select(a => $"about {a}")];
+
+    /// <summary>Turns the selected electrode about its own middle, by what was typed.</summary>
+    /// <param name="way">Which of <see cref="TurnWays"/>.</param>
+    /// <param name="typed">How far, in degrees.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Turn(int way, string? typed)
+    {
+        if (Target is not { } t || way < 0 || way >= t.Turns.Length)
+        {
+            return false;
+        }
+
+        if (Number(typed) is not { } degrees)
+        {
+            _noted = false;
+            Status = "How far to turn it is a number of degrees, less than zero for clockwise.";
+            return false;
+        }
+
+        var about = t.Turns[way].ToString();
+
+        return Do(
+            () => ElectrodeCommand.Turn(_session.Journal.ModelPath, t.Name, about, degrees, t.Element),
+            path => $"einzel electrode turn {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --about {about} --degrees {Written(degrees)}");
+    }
 
     /// <summary>Does what a drag asked for: a move, or a change of size.</summary>
     /// <param name="step">The drag.</param>
@@ -205,6 +238,12 @@ public sealed partial class ElectrodeEditor
     /// <summary>The frequency a field's first generator is made with, in megahertz: a middling one, and a setting from then on.</summary>
     public const double FirstMegahertz = 1.0;
 
+    /// <summary>What works out one of the things the selected electrode holds, as the settings list writes it; null where it is a number of its own.</summary>
+    /// <param name="drive">Which, of <see cref="Holds"/>.</param>
+    /// <returns>An equals sign and the formula, or null.</returns>
+    public string? FormulaOf(string? drive) =>
+        (drive is null ? Target?.Formula : Target?.Supplies.FirstOrDefault(s => s.Drive == drive)?.Formula) is { } formula ? "= " + formula : null;
+
     // Whether the selected electrode could have RF and its field has no generator. One of its own with no one potential is a printed board, which could not.
     private bool NoRf => Target is { Supplies.Count: 0 } t && (t.Volts is not null || t.Copies > 1);
 
@@ -215,7 +254,7 @@ public sealed partial class ElectrodeEditor
 
     /// <summary>Sets one of the things the selected electrode holds, by what was typed.</summary>
     /// <param name="drive">Which, of <see cref="Holds"/>: a generator's name, or null for the constant potential.</param>
-    /// <param name="typed">The volts.</param>
+    /// <param name="typed">The volts, or a formula over the model's settings.</param>
     /// <returns>Whether the model changed.</returns>
     public bool SetVolts(string? drive, string? typed)
     {
@@ -224,17 +263,17 @@ public sealed partial class ElectrodeEditor
             return false;
         }
 
-        if (Number(typed) is not { } volts)
+        if (Volts(typed) is not { } volts)
         {
-            _noted = null;
-            Status = $"What it holds is a number of volts, and '{typed?.Trim()}' is not one.";
+            _noted = false;
+            Status = $"What it holds is a number of volts, and '{typed?.Trim()}' is not one. Or start with = for a formula.";
             return false;
         }
 
         // Compared as it is shown: the box holds six figures of a value that may have more.
-        if (Shown(volts) == held.Value)
+        if (volts.Formula is null && Shown(volts.Number) == held.Value)
         {
-            Status = string.Empty;
+            Status = FormulaOf(drive) is { } formula ? $"It is that already, by the formula {formula}, and goes on following it." : string.Empty;
             return false;
         }
 
@@ -242,7 +281,7 @@ public sealed partial class ElectrodeEditor
         {
             return Do(
                 () => ElectrodeCommand.SetVolts(_session.Journal.ModelPath, t.Name, null, volts, null, t.Element, FirstMegahertz),
-                path => $"einzel electrode set {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --rf-volts {Written(volts)} --rf-mhz {Written(FirstMegahertz)}");
+                path => $"einzel electrode set {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --rf-volts {Written(volts)} --rf-mhz {Written(FirstMegahertz)}");
         }
 
         return Do(
@@ -250,10 +289,33 @@ public sealed partial class ElectrodeEditor
                 ? ElectrodeCommand.SetVolts(_session.Journal.ModelPath, t.Name, volts, element: t.Element)
                 : ElectrodeCommand.SetVolts(_session.Journal.ModelPath, t.Name, null, volts, drive, t.Element),
             path => drive is null
-                ? $"einzel electrode set {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --volts {Written(volts)}"
-                : $"einzel electrode set {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --rf-volts {Written(volts)}"
-                    + (drive.Length == 0 ? string.Empty : $" --drive {ShellSession.Quoted(drive)}"));
+                ? $"einzel electrode set {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --volts {Written(volts)}"
+                : $"einzel electrode set {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --rf-volts {Written(volts)}"
+                    + (drive.Length == 0 ? string.Empty : $" --drive{ShellSession.Given(drive)}"),
+            drive);
     }
+
+    // A number, or a formula with the settings called what the list calls them.
+    private ElectrodeVolts? Volts(string? typed)
+    {
+        if (Number(typed) is { } number)
+        {
+            return number;
+        }
+
+        try
+        {
+            return ParameterCommand.FormulaFrom(typed ?? string.Empty, ParameterCommand.Names(_session.Journal.ModelPath)) is { } formula
+                ? ElectrodeVolts.From(formula)
+                : null;
+        }
+        catch (Exception unreadable) when (Unreadable(unreadable))
+        {
+            return null;
+        }
+    }
+
+    private static string Written(ElectrodeVolts volts) => volts.Formula is { } formula ? $"\"{formula}\"" : Written(volts.Number);
 
     /// <summary>Puts a copy of the selected electrode where a move by what was typed would put it.</summary>
     /// <param name="x">Along x, in millimeters.</param>
@@ -262,13 +324,25 @@ public sealed partial class ElectrodeEditor
     /// <returns>Whether the model changed.</returns>
     public bool Copy(string? x, string? y, string? z) => Target is { } t && Typed(x, y, z) is { } by && Do(
         () => ElectrodeCommand.Copy(_session.Journal.ModelPath, t.Name, by, name: null, t.Element),
-        path => $"einzel electrode copy {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --by-mm {Written(by)}");
+        path => $"einzel electrode copy {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --by-mm {Written(by)}");
+
+    /// <summary>Gives the selected electrode another name.</summary>
+    /// <param name="name">What to call it.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Rename(string? name)
+    {
+        var called = name?.Trim() ?? string.Empty;
+
+        return Target is { } t && called != t.Name && Do(
+            () => ElectrodeCommand.Rename(_session.Journal.ModelPath, t.Name, called, t.Element),
+            path => $"einzel electrode rename {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --as{ShellSession.Given(called)}");
+    }
 
     /// <summary>Removes the selected electrode.</summary>
     /// <returns>Whether the model changed.</returns>
     public bool Remove() => Target is { } t && Do(
         () => ElectrodeCommand.Remove(_session.Journal.ModelPath, t.Name, t.Element),
-        path => $"einzel electrode remove {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element}");
+        path => $"einzel electrode remove {path} --name{ShellSession.Given(t.Name)} --element {t.Element}");
 
     /// <summary>The field elements an electrode can be added to; empty where the model has none, or does not read.</summary>
     public IReadOnlyList<(int Element, bool Volume, bool Radial)> Elements
@@ -286,6 +360,24 @@ public sealed partial class ElectrodeEditor
         }
     }
 
+    /// <summary>A form filled in again for the same thing changed, with what somebody typed in it kept.</summary>
+    /// <param name="shown">The boxes as they are.</param>
+    /// <param name="offered">What they were filled in with.</param>
+    /// <param name="fresh">The boxes as they would be made now.</param>
+    /// <returns>The new boxes; one whose value is not what it was filled in with has the value typed.</returns>
+    public static IReadOnlyList<ElectrodeField> Kept(IReadOnlyList<ElectrodeField> shown, IReadOnlyList<string> offered, IReadOnlyList<ElectrodeField> fresh)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        ArgumentNullException.ThrowIfNull(offered);
+        ArgumentNullException.ThrowIfNull(fresh);
+
+        return
+        [
+            .. fresh.Select((f, i) => new ElectrodeField(
+                f.Key, f.Label, i < shown.Count && i < offered.Count && shown[i].Key == f.Key && shown[i].Value != offered[i] ? shown[i].Value : f.Value)),
+        ];
+    }
+
     /// <summary>What a shape is called where it is to go.</summary>
     /// <param name="shape">The shape, as the document spells it.</param>
     /// <param name="radial">Whether its cross-section is turned into rings.</param>
@@ -294,6 +386,7 @@ public sealed partial class ElectrodeEditor
     {
         ("rectangle", true) => "ring",
         ("disk", true) => "ring of round wire",
+        ("mesh", _) => "part from a file",
         _ => shape,
     };
 
@@ -313,11 +406,21 @@ public sealed partial class ElectrodeEditor
 
         var axes = place.Volume ? 3 : 2;
         string Way(int a) => place.Radial ? a == 0 ? "along" : "outward" : "xyz"[a].ToString();
+        var ring = place.Radial && shape == "rectangle";
         var form = new List<ElectrodeField> { new("name", "Name", string.Empty), new("volts", "Potential, V", "0") };
 
-        form.AddRange(Enumerable.Range(0, axes).Select(a => new ElectrodeField("at" + a, $"Middle {Way(a)}, mm", Written(start.AtMm[a]))));
+        form.AddRange(Enumerable.Range(0, ring ? 1 : axes)
+            .Select(a => new ElectrodeField("at" + a, place.Radial && a == 1 ? "Middle from the axis, mm" : $"Middle {Way(a)}, mm", Written(start.AtMm[a]))));
 
-        if (shape is "rectangle" or "box")
+        if (ring)
+        {
+            var half = start.SizeMm![1] / 2.0;
+
+            form.Add(new ElectrodeField("size0", "Length along, mm", Written(start.SizeMm[0])));
+            form.Add(new ElectrodeField("inner", "Inner radius, mm", Written(Math.Max(0.0, start.AtMm[1] - half))));
+            form.Add(new ElectrodeField("outer", "Outer radius, mm", Written(start.AtMm[1] + half)));
+        }
+        else if (shape is "rectangle" or "box")
         {
             form.AddRange(Enumerable.Range(0, axes).Select(a => new ElectrodeField("size" + a, $"Size {Way(a)}, mm", Written(start.SizeMm![a]))));
         }
@@ -335,6 +438,81 @@ public sealed partial class ElectrodeEditor
         return form;
     }
 
+    /// <summary>The boxes to fill in for a part read from a file, filled in with where its file puts it.</summary>
+    /// <param name="part">The part.</param>
+    /// <returns>The boxes, in order; none while the part cannot be read.</returns>
+    public static IReadOnlyList<ElectrodeField> Form(PartLook? part) => part is not { AsksUnit: false } ? [] :
+    [
+        new("name", "Name", Path.GetFileNameWithoutExtension(part.File)),
+        new("volts", "Potential, V", "0"),
+        .. Enumerable.Range(0, 3).Select(a => new ElectrodeField("at" + a, $"Middle {"xyz"[a]}, mm", Placed(part, a))),
+    ];
+
+    private static string Placed(PartLook part, int axis) => Written(Math.Round(0.5 * (part.LowMm[axis] + part.HighMm[axis]), 4) + 0.0);
+
+    /// <summary>Adds a part read from a file, copied to beside the model where the model's project does not reach it.</summary>
+    /// <param name="element">The field element it goes in.</param>
+    /// <param name="part">The part.</param>
+    /// <param name="unit">What its lengths were said to be in, or null where its file says.</param>
+    /// <param name="form">The boxes as filled in.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Add(int element, PartLook part, string? unit, IReadOnlyList<ElectrodeField> form)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        ArgumentNullException.ThrowIfNull(form);
+
+        if (Numbers(form) is not { } numbers)
+        {
+            return false;
+        }
+
+        // Left as it was filled in, it is where the file puts it to the last digit, and not where a box rounded it to.
+        var moved = Enumerable.Range(0, 3).Any(a => form.First(f => f.Key == "at" + a).Value.Trim() != Placed(part, a));
+        var name = form.First(f => f.Key == "name").Value.Trim();
+        var copy = FileCopy.Outside(_session.Journal.ModelPath, part.File);
+        FileCopy? placed = null;
+
+        var wanted = new NewElectrode("mesh", moved ? [.. Enumerable.Range(0, 3).Select(a => numbers["at" + a])] : [])
+        {
+            Name = name.Length == 0 ? null : name,
+            Element = element,
+            Volts = numbers["volts"],
+            File = part.File,
+            FileUnit = unit,
+            CopyFile = copy,
+        };
+
+        var did = Do(
+            () =>
+            {
+                var made = ElectrodeCommand.Add(_session.Journal.ModelPath, wanted);
+
+                made.Outcome.Copy?.Place();
+                placed = made.Outcome.Copy;
+
+                return made;
+            },
+            path => $"einzel electrode add {path} --shape mesh --file {ShellSession.Quoted(part.File)} --element {element} --volts {Written(wanted.Volts)}"
+                + (unit is null ? string.Empty : $" --file-unit {unit}")
+                + (moved ? $" --at-mm {Written(wanted.AtMm)}" : string.Empty)
+                + (wanted.Name is { } called ? $" --name{ShellSession.Given(called)}" : string.Empty)
+                + (copy ? " --copy" : string.Empty));
+
+        if (!did && placed is not null)
+        {
+            try
+            {
+                placed.TakeBack();
+            }
+            catch (Exception kept) when (Unreadable(kept))
+            {
+                Status += $" {Path.GetFileName(placed.To)} was copied to beside the model, and could not be taken away again.";
+            }
+        }
+
+        return did;
+    }
+
     /// <summary>Adds the electrode a form describes.</summary>
     /// <param name="element">The field element it goes in.</param>
     /// <param name="shape">The shape.</param>
@@ -344,18 +522,9 @@ public sealed partial class ElectrodeEditor
     {
         ArgumentNullException.ThrowIfNull(form);
 
-        var numbers = new Dictionary<string, double>(StringComparer.Ordinal);
-
-        foreach (var field in form.Where(f => f.Key is not ("name" or "axis")))
+        if (Numbers(form) is not { } numbers)
         {
-            if (Number(field.Value) is not { } value)
-            {
-                _noted = null;
-                Status = $"{field.Label.Split(',')[0]} is a number, and '{field.Value.Trim()}' is not one.";
-                return false;
-            }
-
-            numbers[field.Key] = value;
+            return false;
         }
 
         double[]? Several(string key) => numbers.ContainsKey(key + "0")
@@ -369,6 +538,8 @@ public sealed partial class ElectrodeEditor
             Name = name.Length == 0 ? null : name,
             Element = element,
             SizeMm = Several("size"),
+            InnerMm = One("inner"),
+            OuterMm = One("outer"),
             RadiusMm = One("radius"),
             LengthMm = One("length"),
             Axis = form.FirstOrDefault(f => f.Key == "axis")?.Value.Trim(),
@@ -378,10 +549,31 @@ public sealed partial class ElectrodeEditor
         return Do(
             () => ElectrodeCommand.Add(_session.Journal.ModelPath, wanted),
             path => $"einzel electrode add {path} --shape {shape} --element {element} --at-mm {Written(wanted.AtMm)} --volts {Written(wanted.Volts)}"
-                + (wanted.Name is { } called ? $" --name {ShellSession.Quoted(called)}" : string.Empty)
+                + (wanted.Name is { } called ? $" --name{ShellSession.Given(called)}" : string.Empty)
                 + (wanted.SizeMm is { } size ? $" --size-mm {Written(size)}" : string.Empty)
+                + (wanted.InnerMm is { } inner ? $" --inner-mm {Written(inner)} --outer-mm {Written(wanted.OuterMm!.Value)}" : string.Empty)
                 + (wanted.RadiusMm is { } radius ? $" --radius-mm {Written(radius)}" : string.Empty)
                 + (wanted.LengthMm is { } length ? $" --length-mm {Written(length)} --axis {wanted.Axis}" : string.Empty));
+    }
+
+    // What is typed in a form's boxes, or null with the first that is no number said.
+    private Dictionary<string, double>? Numbers(IReadOnlyList<ElectrodeField> form)
+    {
+        var numbers = new Dictionary<string, double>(StringComparer.Ordinal);
+
+        foreach (var field in form.Where(f => f.Key is not ("name" or "axis")))
+        {
+            if (Number(field.Value) is not { } value)
+            {
+                _noted = false;
+                Status = $"{field.Label.Split(',')[0]} is a number, and '{field.Value.Trim()}' is not one.";
+                return null;
+            }
+
+            numbers[field.Key] = value;
+        }
+
+        return numbers;
     }
 
     private NewElectrode? Suggested(int element, string shape)
@@ -413,9 +605,9 @@ public sealed partial class ElectrodeEditor
             : $"for {name}, {why.Constraint}";
     }
 
-    private bool Do(Func<(string Text, ElectrodeEditOutcome Outcome)> change, Func<string, string> command)
+    private bool Do(Func<(string Text, ElectrodeEditOutcome Outcome)> change, Func<string, string> command, string? drive = null)
     {
-        _noted = null;
+        _noted = false;
 
         try
         {
@@ -424,19 +616,20 @@ public sealed partial class ElectrodeEditor
             if (!outcome.Applied)
             {
                 var why = outcome.Errors[0];
-                Status = $"Not done, because then {Of(why)}.";
+                Status = $"Not done, because then {Of(why)}."
+                    + (why.Path.StartsWith("/fields/", StringComparison.Ordinal) && why.Suggestion is { } how ? $" {char.ToUpperInvariant(how[0])}{Words.AsTyped(how)[1..]}." : string.Empty);
                 return false;
             }
 
             var described = outcome.Changed.LastOrDefault(c => c.StartsWith(outcome.Name, StringComparison.Ordinal))
                 ?? $"{outcome.Action} {outcome.Name}";
 
-            // A name with a quote in it has no spelling on a command line here.
-            _ = outcome.Name.Contains('"', StringComparison.Ordinal)
+            // A name with a quote in it has no spelling on a command line here, whether it is the new one, the one it had or a generator's.
+            _ = new[] { outcome.Name, Target?.Name, drive }.Any(n => n?.Contains('"', StringComparison.Ordinal) == true)
                 ? _session.Edit(described, text)
                 : _session.Edit(described, text, command(ShellSession.Quoted(_session.Journal.ModelPath)));
-            Made = outcome.Action is "add" or "copy" ? (outcome.Repeated ? outcome.Name + "-0" : outcome.Name, outcome.Element) : null;
-            _noted = _session.Journal.Entries.Count;
+            Made = outcome.Action is "add" or "copy" or "rename" or "repeat" ? (outcome.Repeated ? outcome.Name + "-0" : outcome.Name, outcome.Element) : null;
+            _noted = true;
             Status = string.Join(" ", outcome.Notes.Select(n => char.ToUpperInvariant(n[0]) + SettingName().Replace(n[1..], m => Words.Of(m.Value)) + "."));
 
             return true;
@@ -445,8 +638,7 @@ public sealed partial class ElectrodeEditor
         {
             // The file held by another program, or on a drive that has gone, is a reason to show
             // like any other: thrown out of a click it would take the window and its undo with it.
-            Status = $"Not done: {Why(refused)}"
-                + ((refused as EinzelException)?.Error.Suggestion is { } how ? $" - {how}." : ".");
+            Status = $"Not done: {Words.Refusal(refused)}.";
             return false;
         }
     }
@@ -469,7 +661,7 @@ public sealed partial class ElectrodeEditor
             return by;
         }
 
-        _noted = null;
+        _noted = false;
         Status = why;
         return null;
     }

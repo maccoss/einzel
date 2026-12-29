@@ -27,12 +27,63 @@ public sealed class PlaceEditor
     public PlacedMark? Selected { get; private set; }
 
     /// <summary>Why the last change was not made, or empty.</summary>
-    public string Refused { get; private set; } = string.Empty;
+    public string Refused
+    {
+        get;
+        private set => (field, _said) = (value, _session.Journal.Entries.Count);
+    } = string.Empty;
+
+    // How long the journal was when that was said: it is about the model as it was then.
+    private int _said;
+
+    /// <summary>The ways one can be pointed by name: along each axis, and against it.</summary>
+    public static IReadOnlyList<string> Ways { get; } = ["along x", "along -x", "along y", "along -y", "along z", "along -z"];
+
+    /// <summary>What pointing the selected one does, for the label beside the list.</summary>
+    public string WayLabel => Selected?.Kind switch
+    {
+        PlaceKind.Source => "Ions set off",
+        PlaceKind.Detector => "Faces",
+        _ => "The way through is",
+    };
+
+    /// <summary>Which of <see cref="Ways"/> the selected one points, or -1 where it is none of them.</summary>
+    public int Way => Selected is { } mark ? Ways.ToList().IndexOf(mark.Heading) : -1;
+
+    /// <summary>Points it another way.</summary>
+    /// <param name="way">Which of <see cref="Ways"/>.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Turn(int way)
+    {
+        if (Selected is null || way < 0 || way >= Ways.Count || way == Way)
+        {
+            return false;
+        }
+
+        double[] facing = [0.0, 0.0, 0.0];
+        facing[way / 2] = way % 2 == 0 ? 1.0 : -1.0;
+
+        return Turn(facing);
+    }
+
+    private bool Turn(IReadOnlyList<double> facing) => Selected is { } mark && Do(
+        path => PlaceCommand.Turn(path, mark.Kind, mark.Name, facing),
+        path => $"einzel {Verb(mark.Kind)} turn {path}{Which(mark)} --facing {string.Join(',', facing.Select(d => d.ToString("R", CultureInfo.InvariantCulture)))}");
+
+    /// <summary>Does what a drag asked for: moves it, or turns it.</summary>
+    /// <param name="step">The drag.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Make(ElectrodeStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+
+        return step.Facing is { } facing ? Turn(facing) : MoveBy(step.ByMm);
+    }
 
     /// <summary>What to do with it, for the card.</summary>
     public string Hint => Selected is not { } mark ? string.Empty
-        : mark.Axes.Length == 3 ? "Drag it in the picture, or type how far in millimeters:"
-        : $"Drag it in the picture, or type how far in millimeters. It has no edge, so only {string.Join(" and ", mark.Axes.ToCharArray())} makes a difference:";
+        : mark.Axes.Length == 3 ? "Drag it in the picture, or the square at the end of its line to turn it. Or type how far in millimeters:"
+        : $"Drag it in the picture, or the square at the end of its line to turn it. Or type how far in millimeters. It has no edge, so only {string.Join(" and ", mark.Axes.ToCharArray())} makes a difference:";
 
     /// <summary>Whether it can be taken out from its card: a recording plane can, and a model cannot do without the others.</summary>
     public bool Removable => Selected?.Kind == PlaceKind.Plane;
@@ -47,8 +98,15 @@ public sealed class PlaceEditor
 
     /// <summary>Takes in a newly drawn scene of the model: the same thing stays selected, wherever it is now.</summary>
     /// <param name="scene">The scene, or null when the window has none.</param>
-    public void Show(ViewportOutcome? scene) =>
+    public void Show(ViewportOutcome? scene)
+    {
         Selected = Selected is { } was && scene is not null ? ViewportMarks.Of(scene).FirstOrDefault(was.Same) : null;
+
+        if (_said != _session.Journal.Entries.Count)
+        {
+            Refused = string.Empty;
+        }
+    }
 
     /// <summary>Moves it by what was typed.</summary>
     /// <param name="x">Along x, in millimeters; nothing typed is no move that way.</param>
@@ -103,6 +161,7 @@ public sealed class PlaceEditor
     /// <returns>What it is, how far it has gone and along which axis.</returns>
     public string Said(ElectrodeStep? step) => (Selected?.Title ?? string.Empty) + (step is null
         ? " cannot go any way this view shows. Turn the picture, or type how far."
+        : step.Facing is { } facing ? string.Create(CultureInfo.InvariantCulture, $": turned {step.Mm:0.#}\u00b0, {(Selected is { } mark ? (mark with { Direction = facing }).Heading : string.Empty)}")
         : string.Create(CultureInfo.InvariantCulture, $": {step.Mm:+0.######;-0.######;0} mm {step.Axis}"));
 
     /// <summary>Draws a session's model with one of these moved, changing nothing.</summary>
@@ -122,7 +181,9 @@ public sealed class PlaceEditor
 
         try
         {
-            var (text, outcome) = PlaceCommand.Move(modelPath, mark.Kind, mark.Name, step.ByMm);
+            var (text, outcome) = step.Facing is { } facing
+                ? PlaceCommand.Turn(modelPath, mark.Kind, mark.Name, facing)
+                : PlaceCommand.Move(modelPath, mark.Kind, mark.Name, step.ByMm);
 
             return outcome.Applied
                 ? new MovedPicture(held.Try(modelPath, text, solve), null, clock.Elapsed)
@@ -143,7 +204,7 @@ public sealed class PlaceEditor
     };
 
     private static string Which(PlacedMark mark) =>
-        mark.Name is { } name ? $" --{(mark.Kind == PlaceKind.Source ? "ion" : "plane")} {ShellSession.Quoted(name)}" : string.Empty;
+        mark.Name is { } name ? $" --{(mark.Kind == PlaceKind.Source ? "ion" : "plane")}{ShellSession.Given(name)}" : string.Empty;
 
     private bool Do(Func<string, (string Text, NamedEditOutcome Outcome)> change, Func<string, string> command)
     {

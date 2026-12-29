@@ -129,6 +129,10 @@ public sealed record FigureOfMeritInfo(
     /// </remarks>
     [System.Text.Json.Serialization.JsonIgnore]
     public Core.Units.Dimension Dimension => Core.Units.Quantity.From(1.0, Unit).Dimension;
+
+    /// <summary>Its name in words, which is what a list of these reads out.</summary>
+    /// <returns>The words.</returns>
+    public override string ToString() => NameWords.Of(Name);
 }
 
 /// <summary>
@@ -210,6 +214,7 @@ public static partial class FiguresOfMerit
         new("turnAroundTime", "ns", "The part of the arrival spread imposed before the ion leaves, by the thermal velocity of the source. What limits a pulsed extraction.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
         new("emittance", "um", "Geometric emittance of the arriving packet in its wider transverse plane. A micrometer is a millimeter-milliradian, so the number reads in the conventional unit. Smaller passes through a smaller aperture.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
         new("normalizedEmittance", "um", "The same area measured against transverse momentum, so it survives acceleration. The figure to compare a source by, since a geometric emittance can be improved by acceleration alone.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
+        new("spotSize", "mm", "How small a spot the ions make on the detector: the root-mean-square distance of those that arrive from their own middle. What a lens is focused by. Only the ions that arrive count, so read it with the transmission.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
         new("confined", "1", "Fraction of launched ions still inside at the end of the run: neither struck on a surface nor escaped past the detector. What a trap is measured by, since a trapped ion by definition never arrives anywhere.", true, AccuracyClass.Statistical, FlightBasis.Ensemble),
         new("transitTime", "us", "Mean time for a diffusive run's density to reach the collecting boundary, weighted by how much arrived in each bin. What a density has instead of a flight time.", false, AccuracyClass.Statistical, FlightBasis.Cloud, ReadsTheRun: true, ForAValue: true),
         new("radialSpread", "mm", "Population-weighted standard deviation of a diffusive run's density across the direction of travel, about the packet's own centroid - radial in an axisymmetric solve, transverse in a cross-section. What confinement is measured by: a guide that holds its ions keeps this bounded, and one that does not lets it grow as the square root of time. Lower is tighter, but a floor set by the temperature and the well depth means zero is not the target.", false, AccuracyClass.Statistical, FlightBasis.Cloud),
@@ -362,7 +367,7 @@ public static partial class FiguresOfMerit
         // GRD-2 on the envelope itself, not only on the caller's sink. A measured figure is a
         // GRD-1 envelope with room for its warnings, so what its own flight earned - a cloud the
         // integrator gave up on part way, above all - is carried on it rather than handed to a
-        // callback that a caller such as `einzel results` does not pass. Forwarded as well, so a
+        // callback that a caller such as `einzel scan` does not pass. Forwarded as well, so a
         // caller that does pass one still hears it.
         var earned = new List<Core.Results.ValidityWarning>();
 
@@ -439,6 +444,7 @@ public static partial class FiguresOfMerit
             "normalizedEmittance" => OverPacket(
                 model, report, flight => flight.AtPlane,
                 ions => Occupied(ions, plane => plane.NormalizedM), "m"),
+            "spotSize" => OverPacket(model, report, flight => flight.AtPlane, Spot, "m"),
             "meanKineticEnergy" => OverPacket(
                 model, report, flight => flight.Remaining, MeanEnergy(IonSpecies.FromModel(model)), "J"),
 
@@ -633,6 +639,7 @@ public static partial class FiguresOfMerit
             "turnAroundTime" => model => TurnAround(model, report),
             "emittance" => model => PacketEmittance(model, report)?.Wider.GeometricM,
             "normalizedEmittance" => model => PacketEmittance(model, report)?.Wider.NormalizedM,
+            "spotSize" => model => model.Cloud.IsCloud ? Spot(FlyCloud(model, report).AtPlane) : null,
             "confined" => model => Confined(model, energySpread, ions, report),
             "meanKineticEnergy" => model => MeanKineticEnergy(model, report),
             "transitTime" => model => Transit(model, report),
@@ -1830,6 +1837,23 @@ public static partial class FiguresOfMerit
         var flight = FlyCloud(model, report);
 
         return flight.AtPlane.Count >= 3 ? Emittance.FromPacket(flight.AtPlane) : null;
+    }
+
+    /// <summary>How small a spot ions make: the root-mean-square distance from their own middle, or null for fewer than three.</summary>
+    /// <remarks>
+    /// Where they crossed the detector, so it is in the detector's own plane and a tilted one sees a longer spot, as it does. About their middle
+    /// and not the detector's: a beam that is steered off center is no less in focus.
+    /// </remarks>
+    private static double? Spot(IReadOnlyList<PhaseState> ions)
+    {
+        if (ions.Count < 3)
+        {
+            return null;
+        }
+
+        var middle = ions.Aggregate(Core.Geometry.Vec3.Zero, (sum, ion) => sum + ion.Position) * (1.0 / ions.Count);
+
+        return Math.Sqrt(ions.Sum(ion => (ion.Position - middle).LengthSquared) / ions.Count);
     }
 
     /// <summary>

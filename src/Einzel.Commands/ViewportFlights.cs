@@ -127,6 +127,51 @@ public static class ViewportFlights
             FlightPlayback.Of(scene)?.Clock(at) ?? string.Empty);
     }
 
+    /// <summary>The flights of a scene that an ion can be found on, which are those that lasted.</summary>
+    /// <param name="scene">The scene drawn.</param>
+    /// <returns>Which of its flights they are, in the order they are drawn.</returns>
+    public static IReadOnlyList<int> Findable(ViewportOutcome scene)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+
+        return [.. Enumerable.Range(0, scene.Trajectories.Count).Where(p => FlightPlayback.Timed(scene.Trajectories[p]))];
+    }
+
+    /// <summary>The ion of a number.</summary>
+    /// <param name="scene">The scene drawn.</param>
+    /// <param name="member">Its number, from 1, among those of its kind.</param>
+    /// <param name="species">Its kind, or null where the model has one.</param>
+    /// <returns>Which of the scene's flights it is, or null where none drawn has that number.</returns>
+    public static int? Numbered(ViewportOutcome scene, int member, string? species)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+
+        for (var p = 0; p < scene.Trajectories.Count; p++)
+        {
+            if (scene.Trajectories[p] is var path && path.Member == member && path.Species == species && FlightPlayback.Timed(path))
+            {
+                return p;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The numbers the ions of a kind have, in words.</summary>
+    /// <param name="scene">The scene drawn.</param>
+    /// <param name="species">The kind, or null where the model has one.</param>
+    /// <returns>As <c>1 to 200</c>, or null where none is drawn.</returns>
+    public static string? Numbers(ViewportOutcome scene, string? species)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+
+        var there = scene.Trajectories.Where(t => t.Species == species && FlightPlayback.Timed(t)).Select(t => t.Member).ToList();
+
+        return there.Count == 0 ? null
+            : there.Min() == there.Max() ? string.Create(CultureInfo.InvariantCulture, $"{there[0]}")
+            : string.Create(CultureInfo.InvariantCulture, $"{there.Min()} to {there.Max()}");
+    }
+
     /// <summary>The same ion at the same instant in another scene of the instrument.</summary>
     /// <param name="scene">The scene now drawn.</param>
     /// <param name="was">The ion as it was picked.</param>
@@ -136,17 +181,7 @@ public static class ViewportFlights
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(was);
 
-        for (var p = 0; p < scene.Trajectories.Count; p++)
-        {
-            var path = scene.Trajectories[p];
-
-            if (path.Member == was.Flight.Member && path.Species == was.Flight.Species && FlightPlayback.Timed(path))
-            {
-                return On(scene, p, was.AtUs);
-            }
-        }
-
-        return null;
+        return Numbered(scene, was.Flight.Member, was.Flight.Species) is { } path ? On(scene, path, was.AtUs) : null;
     }
 
     private static (double Px, double Us, (double X, double Y, double Z) At)? Nearest(

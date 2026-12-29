@@ -84,6 +84,12 @@ public sealed record StillOutcome
     /// <summary>How many ions are in flight at <see cref="IonsAtUs"/>; absent with it.</summary>
     public int? IonsInFlight { get; init; }
 
+    /// <summary>The distance drawn on it; absent where none was asked for.</summary>
+    public MeasuredSpanJson? Measured { get; init; }
+
+    /// <summary>The ion whose path is drawn over the others; absent where none was asked for.</summary>
+    public SelectedIonJson? SelectedIon { get; init; }
+
     /// <summary>How the ions were played, where the file is a film of them; absent for a still.</summary>
     public FilmOutcome? Film { get; init; }
 
@@ -201,6 +207,8 @@ public static class StillCommand
     /// </param>
     /// <param name="throughMetal">Whether to draw the part of a flight that metal hides, as a pale line over the metal.</param>
     /// <param name="coloredBy">What to color the flights by, and the ions on them.</param>
+    /// <param name="measured">A distance to draw with its length, or null.</param>
+    /// <param name="selected">An ion to draw the path of over the others, or null. In a film the mark on it goes along with the ion.</param>
     /// <returns>What was drawn and where it went.</returns>
     /// <exception cref="ArgumentException">The model path is blank, or the view has no such name.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A size is outside 16 to 8192 pixels.</exception>
@@ -226,7 +234,9 @@ public static class StillCommand
         bool throughMetal = false,
         double? ionsAtUs = null,
         FilmRequest? film = null,
-        FlightColoring coloredBy = FlightColoring.Energy)
+        FlightColoring coloredBy = FlightColoring.Energy,
+        MeasuredSpan? measured = null,
+        SelectedIon? selected = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         ArgumentNullException.ThrowIfNull(project);
@@ -299,6 +309,7 @@ public static class StillCommand
         var layers = ViewportPicture.Compose(
             outcome, seeThrough ? ViewportPicture.SeeThroughOpacity : 1.0, hidden, opened, throughMetal: throughMetal, coloredBy: coloredBy);
         var played = ionsAtUs is { } instant ? Played(outcome, instant) : film is not null ? Played(outcome, null) : null;
+        var ion = selected is null ? null : PictureNotes.Find(outcome, selected, ionsAtUs);
         var instants = film is null ? [] : Film.Instants(played!, film, width, height);
 
         if (played is not null)
@@ -342,7 +353,10 @@ public static class StillCommand
                 overlay: Overlay(
                     ruler,
                     ViewportPicture.StopCrosses(outcome, onFlights, width, scene, at),
-                    at is { } us ? Dots(played!, us, onFlights, width, scene, coloredBy) : null));
+                    at is { } us ? Dots(played!, us, onFlights, width, scene, coloredBy) : null,
+                    ion is null ? null : PictureNotes.Flight(
+                        film is null ? ion : ViewportFlights.On(outcome, ion.Path, at ?? ion.AtUs), onFlights, width, scene),
+                    measured is null ? null : PictureNotes.Measured(measured, matrix, width, scene)));
 
             if (tainted)
             {
@@ -366,6 +380,16 @@ public static class StillCommand
             if (outcome.Trajectories.Count > 0)
             {
                 said.Add(("Ion colors", Coloring(coloredBy, key)));
+            }
+
+            if (ion is not null)
+            {
+                said.Add(("Ion", $"the dark violet path is one ion's, drawn over what is in front of it. {ion.Title}: {string.Join("; ", film is null ? ion.Lines() : ion.Lines().Where(l => !l.StartsWith("Here", StringComparison.Ordinal)))}"));
+            }
+
+            if (measured is not null)
+            {
+                said.Add(("Measured", $"the blue line is {measured.Length}, --measure-mm {measured.Spelling}"));
             }
 
             ArtifactFiles.Write(
@@ -402,6 +426,9 @@ public static class StillCommand
             CutTilt = opened is null || opened.Tilt.None ? null : [opened.Tilt.First, opened.Tilt.Second],
             IonsAtUs = ionsAtUs,
             IonsInFlight = ionsAtUs is { } shown ? played!.Ions(shown).Count : null,
+            Measured = measured is null ? null : new MeasuredSpanJson(
+                [measured.From.X, measured.From.Y, measured.From.Z], [measured.To.X, measured.To.Y, measured.To.Z], measured.LengthMm, measured.Length),
+            SelectedIon = ion is null ? null : new SelectedIonJson(ion.Title, ion.AtUs, ion.Lines()),
             Film = film is null ? null : Film.Said(played!, instants, film),
             FieldLevels = outcome.Equipotentials.Count,
             Trajectories = outcome.Trajectories.Count,
@@ -462,9 +489,10 @@ public static class StillCommand
     /// records' shape, for the reason <see cref="Raster"/> gives. The stop marks go first, so the
     /// ruler is drawn over one that lands under it.
     /// </remarks>
-    internal static RasterOverlay? Overlay(ScaleIndicator? ruler, IReadOnlyList<StopCross> stops, RasterOverlay? ions = null)
+    internal static RasterOverlay? Overlay(
+        ScaleIndicator? ruler, IReadOnlyList<StopCross> stops, RasterOverlay? ions = null, RasterOverlay? flight = null, RasterOverlay? measured = null)
     {
-        if (ruler is null && stops.Count == 0 && ions is null)
+        if (ruler is null && stops.Count == 0 && ions is null && flight is null && measured is null)
         {
             return null;
         }
@@ -479,10 +507,12 @@ public static class StillCommand
             strokes.AddRange(ruler.Strokes().Select(s => new OverlayStroke(s.PointsPx, r, g, b, s.WidthPx)));
         }
 
-        // The ions over the marks and the ruler: they are what the picture is of.
+        // The ions over the marks and the ruler: they are what the picture is of. What was asked about is over the marks too.
+        strokes.AddRange(measured?.Strokes ?? []);
+        strokes.AddRange(flight?.Strokes ?? []);
         strokes.AddRange(ions?.Strokes ?? []);
 
-        return new RasterOverlay(strokes, ions?.Texts ?? [], ScaleIndicator.LineWidthPx);
+        return new RasterOverlay(strokes, [.. ions?.Texts ?? [], .. measured?.Texts ?? []], ScaleIndicator.LineWidthPx);
     }
 
     /// <summary>A bundle's playback, for an instant that is in it.</summary>

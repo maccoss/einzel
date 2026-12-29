@@ -71,14 +71,11 @@ public static class ExtensionObjective
     /// </remarks>
     internal static IReadOnlyList<FigureOfMeritInfo> Offered(string modelPath)
     {
-        if (ProjectLayout.Find(modelPath) is not { } project)
-        {
-            return [];
-        }
+        var project = ProjectLayout.Of(modelPath);
 
         try
         {
-            return [.. ExtensionCatalog.Discover(project.Extensions).Select(e => e.Manifest).Where(m => m.Kind is ExtensionKind.Objective or ExtensionKind.Analysis
+            return !Directory.Exists(project.Extensions) ? [] : [.. ExtensionCatalog.Discover(project.Extensions).Select(e => e.Manifest).Where(m => m.Kind is ExtensionKind.Objective or ExtensionKind.Analysis
                 && ExtensionCatalog.Incompatibility(m, EngineBuild.Version) is null).Select(m => StudyCommand.Figure(Prefix + m.Name))];
         }
         catch (Exception unreadable) when (unreadable is EinzelException or IOException or UnauthorizedAccessException)

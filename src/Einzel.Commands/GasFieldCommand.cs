@@ -20,11 +20,6 @@ public enum GasField
     Pressure,
 }
 
-/// <summary>A file copied to beside the model that reads it.</summary>
-/// <param name="From">Where it is.</param>
-/// <param name="To">Where it goes.</param>
-public sealed record GasFileCopy(string From, string To);
-
 /// <summary>What a change to the files a gas is read from would do, or did.</summary>
 /// <param name="ModelPath">The model document.</param>
 /// <param name="Field">flow or pressure.</param>
@@ -38,7 +33,7 @@ public sealed record GasFieldOutcome(
     IReadOnlyList<string> Changed, IReadOnlyList<string> Notes, IReadOnlyList<EinzelError> Errors)
 {
     /// <summary>The file that has to be copied for the model to find it, and where to, or null where it is read from where it is.</summary>
-    public GasFileCopy? Copy { get; init; }
+    public FileCopy? Copy { get; init; }
 }
 
 /// <summary>
@@ -94,17 +89,6 @@ public static class GasFieldCommand
         return Moves(ModelJson.Parse(File.ReadAllText(modelPath)));
     }
 
-    /// <summary>Whether a file is where a model's project does not reach, so that it has to be copied to go with it.</summary>
-    /// <param name="modelPath">The model document.</param>
-    /// <param name="file">The file.</param>
-    /// <returns>Whether it is outside.</returns>
-    public static bool Outside(string modelPath, string file)
-    {
-        var from = Path.GetRelativePath(PlotCommand.ProjectOf(Path.GetFullPath(modelPath)).Root, Path.GetFullPath(file));
-
-        return Path.IsPathRooted(from) || from.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
-    }
-
     /// <summary>Has a model read a field from a file.</summary>
     /// <param name="modelPath">The model document.</param>
     /// <param name="field">Which field.</param>
@@ -112,7 +96,7 @@ public static class GasFieldCommand
     /// <param name="array">Which of its arrays, or null where only one could be meant.</param>
     /// <param name="unit">What a pressure's numbers are in. A flow's are meters per second.</param>
     /// <param name="copy">Whether a file outside the project is copied to beside the model.</param>
-    /// <returns>The document as it would be, and what changed. Nothing is written or copied: <see cref="Beside"/> is what has to be.</returns>
+    /// <returns>The document as it would be, and what changed. Nothing is written or copied: <see cref="GasFieldOutcome.Copy"/> is what has to be.</returns>
     /// <exception cref="EinzelException">The model has no gas, or the file is not one this can be read from.</exception>
     public static (string Text, GasFieldOutcome Outcome) Import(
         string modelPath, GasField field, string file, string? array = null, string? unit = null, bool copy = false)
@@ -160,23 +144,8 @@ public static class GasFieldCommand
             _ => throw Refused("array", $"the file has {candidates.Count} arrays this could be", "say which: " + string.Join(", ", candidates)),
         };
 
-        var outside = Outside(path, from);
-        var at = outside && copy ? Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileName(from)) : from;
-
-        var there = at != from && File.Exists(at);
-
-        if (there && !File.ReadAllBytes(at).AsSpan().SequenceEqual(File.ReadAllBytes(from)))
-        {
-            throw Refused("copy", $"there is another file called {Path.GetFileName(at)} beside the model, and this would replace it", "give one of them another name");
-        }
-
-        var named = Path.GetRelativePath(Path.GetDirectoryName(path)!, at).Replace(Path.DirectorySeparatorChar, '/');
-
-        if (Path.IsPathRooted(named))
-        {
-            throw Refused("file", $"{from} is on another drive from the model, which can only name a file by the way to it", "add --copy, which puts it beside the model");
-        }
-
+        var (copied, notes) = (new List<string>(), new List<string>());
+        var (named, moved) = FileCopy.Name(path, from, copy, copied, notes);
         var root = JsonNode.Parse(ModelJson.Write(document))!.AsObject();
         var block = new JsonObject { ["path"] = named };
 
@@ -193,7 +162,6 @@ public static class GasFieldCommand
         root["transport"]!["gas"]![pressure ? "pressureField" : "velocityField"] = block;
 
         var changed = new List<string> { Read(field, named, text, array, unit) };
-        var notes = new List<string>();
 
         // The document keeps both, and a run uses the file.
         if (!pressure && Moves(document))
@@ -201,18 +169,11 @@ public static class GasFieldCommand
             changed.Add("the one velocity the model gives the gas everywhere is not used while the flow is read from a file");
         }
 
-        if (at != from && !there)
-        {
-            changed.Add($"copied {Path.GetFileName(from)} to beside the model");
-        }
-        else if (at == from && outside)
-        {
-            notes.Add($"{named} is outside the project, which cannot be moved without it; --copy puts it beside the model");
-        }
+        changed.AddRange(copied);
 
         var (after, outcome) = Finish(path, document, root, field, named, changed, notes, from);
 
-        return (after, outcome with { Copy = outcome.Applied && at != from && !there ? new GasFileCopy(from, at) : null });
+        return (after, outcome with { Copy = outcome.Applied ? moved : null });
     }
 
     /// <summary>Has a model's gas be the same everywhere again.</summary>
@@ -237,40 +198,6 @@ public static class GasFieldCommand
         root["transport"]!["gas"]!.AsObject().Remove(field == GasField.Pressure ? "pressureField" : "velocityField");
 
         return Finish(path, document, root, field, null, [$"the {Word(field)} of the gas is no longer read from {was.File}"], [], null);
-    }
-
-    /// <summary>The file a change copies, to be written with the model so that neither is there without the other.</summary>
-    /// <param name="outcome">The change.</param>
-    /// <returns>Where it goes and what is in it, as <see cref="ArtifactFiles"/> takes them, or nothing where nothing is copied.</returns>
-    public static IReadOnlyList<(string? Flag, string Path, byte[] Content)> Beside(GasFieldOutcome outcome)
-    {
-        ArgumentNullException.ThrowIfNull(outcome);
-
-        return outcome is { Applied: true, Copy: { } copy } ? [(null, copy.To, File.ReadAllBytes(copy.From))] : [];
-    }
-
-    /// <summary>Puts the file a change copies where the model will look for it, for a caller that writes the model another way.</summary>
-    /// <param name="outcome">The change.</param>
-    /// <exception cref="EinzelException">It could not be written.</exception>
-    public static void Place(GasFieldOutcome outcome)
-    {
-        if (Beside(outcome) is { Count: > 0 } files)
-        {
-            ArtifactFiles.WriteAll(files);
-        }
-    }
-
-    /// <summary>Takes away the file <see cref="Place"/> put there, where the change was not made after all.</summary>
-    /// <param name="outcome">The change.</param>
-    public static void TakeBack(GasFieldOutcome outcome)
-    {
-        ArgumentNullException.ThrowIfNull(outcome);
-
-        // Copied only to where there was no file, so what is there is the copy.
-        if (outcome is { Applied: true, Copy: { } copy })
-        {
-            File.Delete(copy.To);
-        }
     }
 
     private static bool Moves(ModelDocument document) =>

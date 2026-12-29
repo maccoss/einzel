@@ -28,7 +28,23 @@ public sealed record ProjectModel(
     bool Ran,
     bool Current,
     IReadOnlyList<string> Drift,
-    IReadOnlyList<string> Notes);
+    IReadOnlyList<string> Notes)
+{
+    /// <summary>How many stored results name it.</summary>
+    public int Results { get; init; }
+
+    /// <summary>Which of them no longer stand, by the name of the run or the study.</summary>
+    /// <remarks>A model run again after an edit has a run that stands beside the studies of it from before, and it is those that are to be done again.</remarks>
+    public IReadOnlyList<string> Outdated { get; init; } = [];
+
+    /// <summary>Which results no longer stand, as a sentence, or null where all do or none do.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? OnlySome => Outdated.Count == 0 || Outdated.Count == Results
+        ? null
+        : string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"{Results - Outdated.Count} of {Results} results still {(Results - Outdated.Count == 1 ? "stands" : "stand")}; to be run again: {string.Join(", ", Outdated)}");
+}
 
 /// <summary>A stored result whose model is gone.</summary>
 /// <param name="Manifest">The manifest, relative to the project root.</param>
@@ -152,24 +168,10 @@ public static class ProjectCommand
             list.Add(result);
         }
 
-        var models = new List<ProjectModel>();
-
-        if (Directory.Exists(layout.Models))
-        {
-            // Ordered, for CLI-5: a listing that reorders between runs makes every diff
-            // of it noisy for no reason.
-            var files = Directory.GetFiles(layout.Models, "*.json", SearchOption.AllDirectories);
-            Array.Sort(files, StringComparer.Ordinal);
-
-            foreach (var file in files)
-            {
-                // A model's own test document sits in tests/, but a project may keep other
-                // json beside its models; anything that does not parse as a model is
-                // reported as such rather than hidden, since a file in models/ that is not
-                // one is a thing to know about.
-                models.Add(Describe(layout, file, byModel));
-            }
-        }
+        // A file under models/ that is not a model is reported as such rather than hidden, since it
+        // is a thing to know about. In order, so that a listing does not change between runs (CLI-5).
+        // One kept somewhere else that has been run is as much the project's, and its result may be out of date.
+        var models = layout.ModelFiles().Union(byModel.Keys.Select(m => Path.GetFullPath(m, layout.Root)), StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal).Select(file => Describe(layout, file, byModel)).ToList();
 
         var everRun = models.Count(m => m.Ran);
 
@@ -225,12 +227,7 @@ public static class ProjectCommand
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
 
-        var absolute = Path.GetFullPath(modelPath);
-
-        return Execute(
-            ProjectLayout.Find(absolute)?.Root
-            ?? Path.GetDirectoryName(absolute)
-            ?? ".");
+        return Execute(ProjectLayout.Of(modelPath).Root);
     }
 
     /// <summary>One model's state.</summary>
@@ -283,7 +280,19 @@ public static class ProjectCommand
             [.. results.SelectMany(r => r.Drift).Distinct(StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal)],
             [.. results.SelectMany(r => r.Notes).Distinct(StringComparer.Ordinal)
-                .Order(StringComparer.Ordinal)]);
+                .Order(StringComparer.Ordinal)])
+        {
+            Results = results.Count,
+            Outdated = [.. results.Where(r => !r.Current).Select(r => Called(r.Manifest)).Order(StringComparer.Ordinal)],
+        };
+
+        static string Called(string manifest)
+        {
+            const string Ending = ".manifest.json";
+            var name = Path.GetFileName(manifest);
+
+            return name.EndsWith(Ending, StringComparison.OrdinalIgnoreCase) ? name[..^Ending.Length] : name;
+        }
     }
 
     /// <summary>One validation error as a single line.</summary>

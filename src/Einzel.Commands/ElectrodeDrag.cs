@@ -2,7 +2,7 @@ namespace Einzel.Commands;
 
 /// <summary>How far a drag across the picture takes an electrode, or one face of it.</summary>
 /// <param name="Axis">The axis it goes along: <c>x</c>, <c>y</c> or <c>z</c>, or <c>r</c> for a radius.</param>
-/// <param name="Mm">How far, in millimeters, in the model's own direction.</param>
+/// <param name="Mm">How far, in millimeters, in the model's own direction; or how many degrees about the axis, where <see cref="Facing"/> is set.</param>
 /// <param name="ByMm">The same as x, y and z, as <see cref="ElectrodeCommand.Move"/> takes it.</param>
 public sealed record ElectrodeStep(char Axis, double Mm, IReadOnlyList<double> ByMm)
 {
@@ -12,10 +12,13 @@ public sealed record ElectrodeStep(char Axis, double Mm, IReadOnlyList<double> B
     /// </summary>
     public string? Face { get; init; }
 
+    /// <summary>The way a source, a detector or a plane is turned to point, where it is turned and not moved.</summary>
+    public IReadOnlyList<double>? Facing { get; init; }
+
     /// <summary>Whether another step takes the electrode to the same place.</summary>
     /// <param name="other">The other, or null.</param>
     /// <returns>True where they are the same change.</returns>
-    public bool Same(ElectrodeStep? other) => other is not null && other.Face == Face && other.ByMm.SequenceEqual(ByMm) && other.Mm == Mm;
+    public bool Same(ElectrodeStep? other) => other is not null && other.Face == Face && (Facing is null ? other.Facing is null : other.Facing?.SequenceEqual(Facing) == true) && other.ByMm.SequenceEqual(ByMm) && other.Mm == Mm;
 }
 
 /// <summary>

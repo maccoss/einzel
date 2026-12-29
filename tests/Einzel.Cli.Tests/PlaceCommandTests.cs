@@ -266,6 +266,9 @@ public sealed class PlaceCommandTests(ITestOutputHelper output) : IDisposable
         Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
         Assert.True((Compiled(text).SourcePosition - before - new Vec3(5e-4, 0, 0)).Length < 1e-12);
 
+        // They have the headings they were recorded with, and no one way to be pointed.
+        Assert.Contains("set off the way they were recorded", Assert.Throws<EinzelException>(() => PlaceCommand.Turn(path, PlaceKind.Source, null, [0, 1, 0])).Error.Constraint, StringComparison.Ordinal);
+
         // With no place given they are where they were recorded.
         var root = JsonNode.Parse(File.ReadAllText(path))!;
         root["source"]!["recorded"]!.AsObject().Remove("position");
@@ -275,5 +278,123 @@ public sealed class PlaceCommandTests(ITestOutputHelper output) : IDisposable
 
         Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
         Assert.True((Compiled(text).SourcePosition - before - new Vec3(5e-4, 0, 0)).Length < 1e-12);
+    }
+
+    // The way everything that can be turned here points.
+    private static List<Vec3> Pointing(CompiledModel model) =>
+    [
+        model.SourceDirection,
+        .. model.Species.Where(s => s.Source is not null).Select(s => s.Source!.Direction),
+        model.DetectorNormal,
+        .. model.FurtherDetectorPlanes.Select(p => p.Normal),
+        .. model.RecordingPlanes.Select(p => p.Normal),
+    ];
+
+    /// <summary>Each is pointed along each axis in one go, stays where it is, and nothing else turns.</summary>
+    [Fact]
+    public void EachIsTurnedAndNothingElse()
+    {
+        var path = Write(WithMarks());
+        var model = Compiled(File.ReadAllText(path));
+        var (places, was) = (Places(model), Pointing(model));
+
+        for (var which = 0; which < places.Count; which++)
+        {
+            // Not across: with no field to turn them, ions that set off beside the detector are refused.
+            var sign = Pointing(model)[which].X;
+
+            foreach (var facing in new double[][] { [sign, 1, 0], [3 * sign, 0, 4], [5 * sign, 0, 0] })
+            {
+                var (text, outcome) = PlaceCommand.Turn(path, places[which].Kind, places[which].Name, facing);
+
+                Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+                Assert.Equal("turn", outcome.Action);
+
+                var now = Compiled(text);
+                var to = new Vec3(facing[0], facing[1], facing[2]);
+                var turned = Pointing(now);
+
+                Assert.Equal(places, Places(now));
+
+                for (var i = 0; i < places.Count; i++)
+                {
+                    Assert.True((turned[i] - (i == which ? to * (1.0 / to.Length) : was[i])).Length < 1e-12, $"turning {outcome.Name} left {places[i].Name} at {turned[i]}");
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// One turned a quarter and back is where it was. The quarter leaves the ion source in the plane the second turn asks about, and rounding had it
+    /// there on the right side of it: the detector was left on the source, and the run was over as it began.
+    /// </summary>
+    [Theory]
+    [InlineData("empty-3d-box")]
+    [InlineData("empty-flat-box")]
+    [InlineData("empty-round-box")]
+    [InlineData("einzel-lens")]
+    public void ADetectorTurnedAwayAndBackIsWhereItWas(string template)
+    {
+        var path = Model(template);
+        var model = Compiled(File.ReadAllText(path));
+        var ahead = (model.SourcePosition - model.DetectorPoint).Length;
+
+        foreach (var facing in new double[][] { [0, 1, 0], [0.6, -0.8, 0], [-1, 0, 0] })
+        {
+            var (text, outcome) = PlaceCommand.Turn(path, PlaceKind.Detector, null, facing);
+            Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+            File.WriteAllText(path, text);
+
+            var now = Compiled(text);
+            Assert.Equal(ahead, (now.SourcePosition - now.DetectorPoint).Length, 1e-9);
+            Assert.True(Vec3.Dot(now.SourcePosition - now.DetectorPoint, now.DetectorNormal) > 0.0, $"{template} facing {string.Join(',', facing)}");
+        }
+
+        var back = Compiled(File.ReadAllText(path));
+        Assert.True(Vec3.Dot(back.SourcePosition - back.DetectorPoint, back.DetectorNormal) > 0.99 * ahead);
+    }
+
+    /// <summary>A detector the ions would start behind, or level with, is swung round them to be as far ahead as it was; one they would not stays put.</summary>
+    [Fact]
+    public void ADetectorIsSwungRoundTheSource()
+    {
+        var path = Model("einzel-lens");
+        var model = Compiled(File.ReadAllText(path));
+        var ahead = (model.SourcePosition - model.DetectorPoint).Length;
+
+        foreach (var (facing, swung) in new (double[], bool)[] { ([0, 0, -1], true), ([1, 0, 0], true), ([0, -2, 0], true), ([-1, 0, 0.1], false) })
+        {
+            var (text, outcome) = PlaceCommand.Turn(path, PlaceKind.Detector, null, facing);
+
+            Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+
+            var now = Compiled(text);
+            var at = swung ? model.SourcePosition - (new Vec3(facing[0], facing[1], facing[2]).Normalized() * ahead) : model.DetectorPoint;
+
+            Assert.True((now.DetectorPoint - at).Length < 1e-12, $"facing {string.Join(',', facing)} it is at {now.DetectorPoint} and not {at}");
+            Assert.Equal(model.SourcePosition, now.SourcePosition);
+            Assert.Equal(swung, outcome.Changed.Any(c => c.Contains("swung round", StringComparison.Ordinal)));
+        }
+    }
+
+    /// <summary>A way that is none is refused, and so is turning ions that set off as they were recorded.</summary>
+    [Theory]
+    [InlineData(new[] { 0.0, 0.0, 0.0 })]
+    [InlineData(new[] { 1.0, 0.0 })]
+    [InlineData(new[] { double.NaN, 0.0, 1.0 })]
+    public void AWayThatIsNoneIsRefused(double[] facing) =>
+        Assert.Equal("/args/--facing", Assert.Throws<EinzelException>(() => PlaceCommand.Turn(Model("einzel-lens"), PlaceKind.Source, null, facing)).Error.Path);
+
+    /// <summary>A formula that pointed it is said to be gone, since what changes it no longer turns it.</summary>
+    [Fact]
+    public void AFormulaTurnedOverIsSaid()
+    {
+        const string Plain = "\"direction\": { \"value\": [1, 0, 0] }";
+        var text = WithMarks();
+        var first = text.IndexOf(Plain, StringComparison.Ordinal);
+        var path = Write(text[..first] + "\"direction\": { \"expression\": [\"start / start\", \"0\", \"0\"] }" + text[(first + Plain.Length)..]);
+
+        Assert.Contains(PlaceCommand.Turn(path, PlaceKind.Source, null, [0, 0, 1]).Outcome.Changed, c => c.Contains("(start / start, 0, 0)", StringComparison.Ordinal));
+        Assert.DoesNotContain(PlaceCommand.Turn(path, PlaceKind.Source, "heavy", [0, 0, 1]).Outcome.Changed, c => c.Contains("formula", StringComparison.Ordinal));
     }
 }

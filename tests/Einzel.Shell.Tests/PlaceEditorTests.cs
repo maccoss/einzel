@@ -154,4 +154,70 @@ public sealed class PlaceEditorTests : IDisposable
         Assert.Equal("Detector: +2.5 mm x", _editor.Said(new ElectrodeStep('x', 2.5, [2.5, 0, 0])));
         Assert.Contains("cannot go", _editor.Said(null), StringComparison.Ordinal);
     }
+
+    /// <summary>One is pointed along an axis from a list, which says which way it is pointed now, and the journal has the line that does it.</summary>
+    [Fact]
+    public void ItIsPointedFromAList()
+    {
+        _editor.Click(Mark(PlaceKind.Source));
+        Assert.Equal(("along x", "Ions set off"), (PlaceEditor.Ways[_editor.Way], _editor.WayLabel));
+
+        // The same way again is no change, and nor is nothing chosen.
+        Assert.False(_editor.Turn(_editor.Way) || _editor.Turn(-1));
+        Assert.Empty(_session.Journal.Entries);
+
+        for (var way = 1; way < PlaceEditor.Ways.Count; way++)
+        {
+            Assert.True(_editor.Turn(way), _editor.Refused);
+            Assert.Contains("einzel source turn ", _session.Actions[^1].Command, StringComparison.Ordinal);
+            _editor.Click(Mark(PlaceKind.Source));
+            Assert.Equal(way, _editor.Way);
+        }
+
+        Assert.EndsWith(" --facing 0,0,-1", _session.Actions[^1].Command, StringComparison.Ordinal);
+
+        _editor.Click(Mark(PlaceKind.Detector));
+        Assert.Equal(("along -x", "Faces"), (PlaceEditor.Ways[_editor.Way], _editor.WayLabel));
+        File.WriteAllText(_path, PlaceCommand.Turn(_path, PlaceKind.Detector, null, [1, 1, 0]).Text);
+        _editor.Click(Mark(PlaceKind.Detector));
+        Assert.Equal(-1, _editor.Way);
+    }
+
+    /// <summary>Why something was not done goes once the model is another, and not before.</summary>
+    [Fact]
+    public void ARefusalGoesWithTheModelItWasAbout()
+    {
+        _editor.Click(Mark(PlaceKind.Source));
+        Assert.False(_editor.Move("far", null, null));
+        Assert.NotEmpty(_editor.Refused);
+        _editor.Show(ViewportCommand.Execute(_path));
+        Assert.NotEmpty(_editor.Refused);
+
+        _session.Edit("something else", PlaceCommand.Move(_path, PlaceKind.Detector, null, [1, 0, 0]).Text);
+        _editor.Show(ViewportCommand.Execute(_path));
+        Assert.Empty(_editor.Refused);
+    }
+
+    /// <summary>A drag of its handle is drawn while it is dragged, said in degrees, and made as the command that turns it.</summary>
+    [Fact]
+    public void ADragOfItsHandleTurnsIt()
+    {
+        var mark = Mark(PlaceKind.Source);
+        var step = new ElectrodeStep('z', 5.7, [0.0, 0.0, 0.0]) { Facing = [0.995, 0.0995, 0.0] };
+
+        _editor.Click(mark);
+        Assert.Equal("Ion source: turned 5.7\u00b0, (0.995, 0.1, 0)", _editor.Said(step));
+        Assert.False(step.Same(step with { Facing = null }));
+        Assert.False(step.Same(step with { Facing = [1.0, 0.0, 0.0] }));
+        Assert.True(step.Same(step with { Facing = [0.995, 0.0995, 0.0] }));
+
+        var during = PlaceEditor.Draw(_path, _session.Solves, mark, step, solve: true);
+        Assert.Null(during.Refused);
+        Assert.Equal(0.0995, ViewportMarks.Of(during.Scene!).First(mark.Same).Direction[1], 4);
+
+        Assert.True(_editor.Make(step), _editor.Refused);
+        Assert.EndsWith(" --facing 0.995,0.0995,0", _session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.True(_editor.Make(new ElectrodeStep('y', 0.1, [0.0, 0.1, 0.0])), _editor.Refused);
+        Assert.Contains(" move ", _session.Actions[^1].Command, StringComparison.Ordinal);
+    }
 }

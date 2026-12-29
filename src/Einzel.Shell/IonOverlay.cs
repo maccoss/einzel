@@ -84,7 +84,7 @@ public sealed class IonOverlay : Control
         context.DrawEllipse(Brushes.White, new Pen(FlightInk, 2.0), On(ion.Here.X, ion.Here.Y, ion.Here.Z), ScaleOverlay.HandlePx, ScaleOverlay.HandlePx);
     }
 
-    private static readonly SolidColorBrush FlightInk = new(Color.FromRgb(0x7A, 0x1F, 0xA2));
+    private static readonly SolidColorBrush FlightInk = ScaleOverlay.Brush(PictureNotes.FlightInk);
 
     /// <inheritdoc />
     public override void Render(DrawingContext context)

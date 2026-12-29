@@ -805,14 +805,7 @@ public static class RunCommand
         var launched = model.Cloud.Ions;
         var arrived = flight.Arrived.Count;
 
-        var transmission = new Measured(
-            Quantity.Si(launched > 0 ? (double)arrived / launched : 0.0, default),
-            UncertaintyInterval.Symmetric(
-                Quantity.Si(launched > 0 ? (double)arrived / launched : 0.0, default),
-                Quantity.Si(0.0, default),
-                1.0),
-            new Evidence.Ensemble(launched, true),
-            []);
+        var transmission = ArrivalTimePeak.Fraction(arrived, launched);
 
         // Three ions to place two second moments and their covariance. Below that
         // the area is not underdetermined so much as meaningless, and reporting a
@@ -876,20 +869,7 @@ public static class RunCommand
 
         var held = flight.Remaining.Count;
 
-        var confinedFraction = launched > 0 ? (double)held / launched : 0.0;
-        var confinedQuantity = Quantity.Number(confinedFraction);
-
-        var confined = new Measured(
-            confinedQuantity,
-            UncertaintyInterval.Symmetric(
-                confinedQuantity,
-                Quantity.Number(
-                    Math.Max(
-                        Math.Sqrt(confinedFraction * (1.0 - confinedFraction) / Math.Max(1, launched)),
-                        1.0 / Math.Max(1, launched))),
-                0.68),
-            new Evidence.Ensemble(launched, launched >= 100),
-            []);
+        var confined = ArrivalTimePeak.Fraction(held, launched);
 
         return (new EnsembleOutcome
         {
@@ -906,7 +886,7 @@ public static class RunCommand
             // Counted, not read off the peak, so a transmission of zero is a
             // measurement rather than a missing peak.
             Transmission = MeasuredJson.From(
-                Carry(peak is null ? transmission : peak.Transmission(), warnings), "1"),
+                Carry(transmission, warnings), "1"),
 
             Losses = flight.Losses,
             ArrivedAt = flight.ArrivedAt.Count > 0 ? flight.ArrivedAt : null,
@@ -1419,6 +1399,10 @@ public static class RunCommand
             WarningSeverity.Qualified);
     }
 
+    /// <summary>A potential in millivolts, with figures left in it however small it is.</summary>
+    internal static string Millivolts(double volts) =>
+        (1e3 * volts).ToString(Math.Abs(1e3 * volts) >= 1.0 ? "F1" : "G2", System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>What a run of several species that push on each other says about how it was done.</summary>
     /// <remarks>
     /// The packet is one, so this is said of it once: the sum, what each species' trajectories
@@ -1570,7 +1554,7 @@ public static class RunCommand
                 new ValidityWarning(
                     "spacecharge.ignored",
                     $"a packet of {charge.Population} ions in {charge.EffectiveRadiusM * 1e3:F3} mm carries "
-                    + $"{charge.PotentialVolts * 1e3:F1} mV across itself, which is a flight-time error of "
+                    + $"{Millivolts(charge.PotentialVolts)} mV across itself, which is a flight-time error of "
                     + $"{charge.TimingFraction / 1e-6:F1} ppm against the 1 ppm budget. The ions here do not "
                     + $"push on each other: this run does not model space charge. This packet holds about "
                     + $"{Population(limit)} within budget, and the estimate is an upper bound - a mirror at a "
@@ -2529,26 +2513,20 @@ public static class RunCommand
     }
 
     /// <summary>
-    /// The tightest constriction an ion must pass, in meters.
+    /// The shortest side of the smallest box a field is solved in, in meters: what the Knudsen number is taken against.
     /// </summary>
     /// <remarks>
-    /// What the Knudsen number is taken against. The honest choice is the narrowest
-    /// thing in the model rather than the size of the whole instrument: a gas is a
-    /// continuum on the scale of an aperture long before it is one on the scale of a
-    /// flight tube, and the aperture is where that matters.
-    ///
-    /// Falls back to the source-to-detector distance where no geometry declares a
-    /// smaller feature, which is the largest defensible length and so the most
-    /// conservative Knudsen number.
-    /// </remarks>
-    /// <summary>
-    /// The tightest constriction the ion has to pass through, in meters.
-    /// </summary>
-    /// <remarks>
-    /// Internal rather than private because the regime inspector needs the same length:
-    /// a Knudsen number is meaningless without one, and two implementations of "the
-    /// tightest constriction" would let a run and an inspection of that run disagree
-    /// about whether the gas is a continuum.
+    /// <para>
+    /// A gas is a continuum on the scale of an aperture long before it is one on the scale of a
+    /// flight tube, so the length wanted is that of the tightest opening the ions pass. This is
+    /// not that: nothing here looks at the metal. Metal lies inside its box, so this length is the
+    /// longer of the two, the number comes out too small and never too large, and
+    /// <c>regime.knudsen-continuum</c> is given too readily.
+    /// </para>
+    /// <para>
+    /// The way from the source to the detector where no field is solved. Internal because the regime inspector
+    /// takes the same length: two of them would let a run and an inspection of it disagree.
+    /// </para>
     /// </remarks>
     internal static double SmallestAperture(CompiledModel model)
     {
@@ -3082,21 +3060,19 @@ public static class RunCommand
 
         var regimeWarnings = Transport.Collisions.RegimeDiagnostics.ForTrajectoryMode(gas, regime);
 
-        if (gas.IsPresent)
-        {
-            regimeWarnings =
-            [
-                .. regimeWarnings,
-                new ValidityWarning(
-                    "collisions.single-ion-interval",
-                    "this flight time is one collisional history. The interval on it is the "
-                    + "integrator's own convergence and not the spread of arrival times a packet "
-                    + "would have: refining the tolerance does not average over the collisions, it "
-                    + "reruns the same draws against a slightly different trajectory. Declare an "
-                    + "ion cloud for a number whose interval means what it looks like",
-                    WarningSeverity.Qualified),
-            ];
-        }
+        // On the flight time and not in the list a cloud inherits: what a cloud counts is many
+        // histories, and a histogram of thirty ions was captioned as the time of one.
+        ValidityWarning[] oneHistory = !gas.IsPresent ? [] :
+        [
+            new ValidityWarning(
+                "collisions.single-ion-interval",
+                "this flight time is one collisional history. The interval on it is the "
+                + "integrator's own convergence and not the spread of arrival times a packet "
+                + "would have: refining the tolerance does not average over the collisions, it "
+                + "reruns the same draws against a slightly different trajectory. Declare an "
+                + "ion cloud for a number whose interval means what it looks like",
+                WarningSeverity.Qualified),
+        ];
 
         // A half-space's ramp does not stop where the document says the plate is, and an
         // ion with more energy than the cap turns round behind it - self-consistently, and
@@ -3121,7 +3097,7 @@ public static class RunCommand
             DetectorTally.OfOneIon(model, finest.Outcome, finest.FinalState.Position);
 
         var flightTime = Carry(
-            MeshUncertainty.Combine(study.FlightTime, mesh), [.. fieldWarnings, .. detectorWarnings]);
+            MeshUncertainty.Combine(study.FlightTime, mesh), [.. fieldWarnings, .. oneHistory, .. detectorWarnings]);
 
         if (exportVtu)
         {

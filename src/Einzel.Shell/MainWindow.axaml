@@ -221,6 +221,8 @@
         <!-- The flights already drawn, played: nothing is solved or flown for it. -->
         <ToggleButton x:Name="PlayIons" Content="Play ions" IsEnabled="False"
                       ToolTip.Tip="Watch the ions move along their paths, slowed down, with pause and step" />
+        <Button x:Name="FindIon" Content="Find ion" IsEnabled="False"
+                ToolTip.Tip="Show the path of one ion by its number, or go through those that were lost" />
         <!--
           The other half of the window's purpose: not only seeing the instrument, but
           watching what it does while it does it. Amendment 25 - the action is journaled
@@ -462,6 +464,9 @@
                       ToolTip.Tip="Drag to try values on the picture; let go to keep one. In the box, the up and down arrows step it" />
               <TextBlock x:Name="SettingHigh" Grid.Column="2" FontSize="11" Foreground="#9FB0C0" VerticalAlignment="Center" />
             </Grid>
+            <!-- Like the slider, it leaves the cursor where it is: leaving the box would take this away before it was pressed. -->
+            <Button x:Name="ScanThis" Content="Scan it..." Focusable="False" FontSize="11" MinHeight="24" Padding="8,2"
+                    ToolTip.Tip="Work the instrument out at a range of values of this setting (opens Scan)" />
           </StackPanel>
         </Border>
 
@@ -489,7 +494,7 @@
                     <TextBox Grid.Column="1" Text="{Binding Shown, Mode=OneWay}"
                              IsVisible="{Binding Typed}"
                              Watermark="{Binding Blank}"
-                             AutomationProperties.Name="{Binding Name}"
+                             AutomationProperties.Name="{Binding Label}"
                              AutomationProperties.HelpText="{Binding Help}"
                              FontSize="12" MinHeight="24" Padding="6,2"
                              HorizontalContentAlignment="Right" VerticalContentAlignment="Center"
@@ -712,6 +717,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="presentation:StartEntry">
                   <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" VerticalContentAlignment="Top"
+                          AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding What}"
                           Margin="0,0,0,6" Background="#F1F4F7" Padding="12,9">
                     <StackPanel Spacing="2">
                       <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="#202830" />
@@ -735,6 +741,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="presentation:StartEntry">
                   <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" VerticalContentAlignment="Top"
+                          AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding What}"
                           Margin="0,0,8,8" VerticalAlignment="Stretch" Background="#F1F4F7" Padding="12,9">
                     <StackPanel Spacing="2">
                       <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="#202830" />
@@ -757,6 +764,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="presentation:StartEntry">
                   <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" VerticalContentAlignment="Top"
+                          AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding What}"
                           Margin="0,0,8,8" VerticalAlignment="Stretch" Background="#F1F4F7" Padding="12,9">
                     <StackPanel Spacing="2">
                       <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="#202830" />
@@ -779,6 +787,13 @@
             <StackPanel x:Name="AddForm" Spacing="7">
               <ComboBox x:Name="AddTo" HorizontalAlignment="Stretch" AutomationProperties.Name="Which field to add it to" />
               <ComboBox x:Name="AddShape" HorizontalAlignment="Stretch" AutomationProperties.Name="Shape" />
+              <StackPanel x:Name="AddPart" Spacing="7" IsVisible="False">
+                <Button x:Name="ChoosePart" Content="Choose file..."
+                        ToolTip.Tip="A solid part from a CAD program, saved as STL or STEP" />
+                <TextBlock x:Name="PartSays" FontSize="12" Foreground="#505860" TextWrapping="Wrap" />
+                <ComboBox x:Name="PartUnit" HorizontalAlignment="Stretch" PlaceholderText="Its lengths are in..."
+                          AutomationProperties.Name="What the file's lengths are in" />
+              </StackPanel>
               <ItemsControl x:Name="AddFields">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="presentation:ElectrodeField">
@@ -799,7 +814,7 @@
           </StackPanel>
         </Border>
 
-        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Spacing="6">
+        <StackPanel x:Name="Cards" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Spacing="6">
           <!-- A distance being measured: above the other cards, since it is what the clicks are for while it is out. -->
           <Border x:Name="MeasureCard" IsVisible="False"
                   HorizontalAlignment="Left" MaxWidth="360"
@@ -834,8 +849,8 @@
                 <StackPanel x:Name="ElectrodeSetting" Spacing="4" />
                 <TextBlock x:Name="SettingAbout" FontSize="12" Foreground="#505860" TextWrapping="Wrap" IsVisible="False" />
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <ToggleButton x:Name="MoveElectrode" Content="Move" MinWidth="56"
-                                ToolTip.Tip="Move, resize, copy or remove this electrode. While this is in, drag the electrode in the picture and it goes along whichever of its axes the mouse follows; drag one of the handles round it and that side goes." />
+                  <ToggleButton x:Name="MoveElectrode" Content="Change" MinWidth="56"
+                                ToolTip.Tip="Move, resize, rename, copy, repeat or remove this electrode, or cut a hole in it. While this is in, drag the electrode in the picture and it goes along whichever of its axes the mouse follows; drag one of the handles round it and that side goes." />
                   <Button x:Name="HideElectrode" Content="Hide" MinWidth="56"
                           Background="#E4E8EC" Foreground="#202830"
                           ToolTip.Tip="Leave this electrode out of the picture. The field and the flights are unchanged." />
@@ -850,6 +865,8 @@
                 -->
                 <StackPanel x:Name="ElectrodeMoving" Spacing="5" IsVisible="False" Margin="0,3,0,0">
                   <TextBlock x:Name="MoveAbout" FontSize="12" Foreground="#6B4E00" TextWrapping="Wrap" />
+                  <!-- Out of the way while a hole or a row is being made, whose boxes need the room. -->
+                  <StackPanel x:Name="ElectrodeShaping" Spacing="5">
                   <TextBlock x:Name="MoveHint" FontSize="12" Foreground="#505860" TextWrapping="Wrap" />
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <StackPanel x:Name="GoX" Orientation="Horizontal" Spacing="4">
@@ -876,6 +893,12 @@
                     <Button x:Name="RemoveElectrode" Content="Remove"
                             ToolTip.Tip="Take this electrode out of the model. Undo puts it back." />
                   </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBox x:Name="ElectrodeCalled" Width="150" MinHeight="26" Padding="5,3" FontSize="12"
+                             AutomationProperties.Name="What to call this electrode" />
+                    <Button x:Name="RenameElectrode" Content="Rename"
+                            ToolTip.Tip="Call this electrode something else. The settings named after it are renamed with it." />
+                  </StackPanel>
                   <StackPanel x:Name="ElectrodeResizing" Orientation="Horizontal" Spacing="6">
                     <ComboBox x:Name="ResizeFace" MinHeight="26" Padding="6,2" FontSize="12"
                               AutomationProperties.Name="Which side to make larger or smaller" />
@@ -883,6 +906,48 @@
                              AutomationProperties.Name="How much larger, in millimeters" />
                     <Button x:Name="ResizeBy" Content="Larger by this"
                             ToolTip.Tip="Move that side outward by the distance typed, less than zero to make the electrode smaller. The other sides stay where they are." />
+                  </StackPanel>
+                  <StackPanel x:Name="ElectrodeTurning" Orientation="Horizontal" Spacing="6">
+                    <ComboBox x:Name="TurnAbout" MinHeight="26" Padding="6,2" FontSize="12"
+                              AutomationProperties.Name="Which axis to turn it about" />
+                    <TextBox x:Name="TurnDegrees" Width="58" MinHeight="26" Padding="5,3" FontSize="12"
+                             AutomationProperties.Name="How far to turn it, in degrees" />
+                    <Button x:Name="TurnBy" Content="Turn, degrees"
+                            ToolTip.Tip="Turn the electrode about its own middle by the degrees typed: counterclockwise with that axis pointing at you, less than zero for clockwise. The angle is a setting from then on." />
+                  </StackPanel>
+                  <!-- `einzel electrode fill`, and `cut` below. -->
+                  <StackPanel x:Name="ElectrodeFilling" Orientation="Horizontal" Spacing="6">
+                    <ComboBox x:Name="FillWhich" MinHeight="26" Padding="6,2" FontSize="12"
+                              AutomationProperties.Name="Which hole to fill" />
+                    <Button x:Name="FillHole" Content="Fill"
+                            ToolTip.Tip="Fill that hole with metal, as though it had never been cut" />
+                  </StackPanel>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                  <ToggleButton x:Name="CutHole" Content="Cut a hole..."
+                                ToolTip.Tip="Cut a round or rectangular hole right through the electrode. It goes with the electrode when that is moved, and its place and size are settings." />
+                  <ToggleButton x:Name="RepeatElectrode" Content="Repeat..."
+                                ToolTip.Tip="Make a row of electrodes like this one, evenly spaced, as in an ion guide or a stack of rings. How many and how far apart are settings." />
+                  </StackPanel>
+                  <!-- `einzel electrode repeat`. -->
+                  <StackPanel x:Name="RowCard" Spacing="6" IsVisible="False" Margin="8,0,0,0">
+                    <ItemsControl x:Name="RowFields" Width="250" HorizontalAlignment="Left" />
+                    <CheckBox x:Name="RowAlternate" Content="RF of every other one in the opposite phase" FontSize="12" Foreground="#303840" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Button x:Name="RepeatNow" Content="Repeat" MinWidth="56" />
+                      <Button x:Name="RepeatCancel" Content="Cancel" MinWidth="56" />
+                    </StackPanel>
+                  </StackPanel>
+                  <StackPanel x:Name="HoleCard" Spacing="6" IsVisible="False" Margin="8,0,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <ComboBox x:Name="HoleKind" MinHeight="26" Padding="6,2" FontSize="12" AutomationProperties.Name="Round or rectangular" />
+                      <ComboBox x:Name="HoleThrough" MinHeight="26" Padding="6,2" FontSize="12" AutomationProperties.Name="Which way it goes through" />
+                    </StackPanel>
+                    <ItemsControl x:Name="HoleFields" Width="230" HorizontalAlignment="Left" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Button x:Name="CutNow" Content="Cut the hole" MinWidth="56" />
+                      <Button x:Name="CutCancel" Content="Cancel" MinWidth="56" />
+                    </StackPanel>
                   </StackPanel>
                 </StackPanel>
                 <TextBlock x:Name="MoveStatus" FontSize="12" Foreground="#8A2A2A" TextWrapping="Wrap" IsVisible="False" />
@@ -925,6 +990,12 @@
                   </StackPanel>
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock x:Name="PlaceWayLabel" FontSize="12" Foreground="#303840" VerticalAlignment="Center" />
+                <ComboBox x:Name="PlaceWay" MinHeight="26" Padding="6,2" FontSize="12" MinWidth="96" PlaceholderText="at an angle"
+                          AutomationProperties.Name="Which way it points"
+                          ToolTip.Tip="Point it along another axis. The settings called heading and faces, under Ions and Flight, take any other way." />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6">
                 <Button x:Name="PlaceBy" Content="Move by this"
                         ToolTip.Tip="Move it by the distances typed. The settings that place it still do: one of them changes, or it is given a shift of its own." />
                 <Button x:Name="RemovePlace" Content="Remove"
@@ -941,7 +1012,18 @@
             <StackPanel Spacing="5">
               <SelectableTextBlock x:Name="FlightName" FontSize="14" FontWeight="SemiBold" Foreground="#7A1FA2" TextWrapping="Wrap" />
               <SelectableTextBlock x:Name="FlightSays" FontSize="12" Foreground="#303840" TextWrapping="Wrap" />
-              <TextBlock x:Name="FlightHint" Text="Click elsewhere on its path to see it there, or on the background to let it go. Move an electrode, the source or the detector to see what becomes of this ion." FontSize="12" Foreground="#505860" TextWrapping="Wrap" />
+              <WrapPanel x:Name="FlightOthers">
+                <TextBlock Text="Ion" FontSize="12" Foreground="#303840" VerticalAlignment="Center" Margin="0,0,6,4" />
+                <TextBox x:Name="FlightNumber" Width="58" MinHeight="26" Padding="5,3" FontSize="12" Margin="0,0,6,4"
+                         AutomationProperties.Name="The number of the ion to show" ToolTip.Tip="Type a number and press Enter to go to that ion" />
+                <ComboBox x:Name="FlightKind" MinHeight="26" Padding="6,2" FontSize="12" MinWidth="80" Margin="0,0,6,4"
+                          AutomationProperties.Name="Which kind of ion to show" />
+                <Button x:Name="FlightBefore" Content="Previous" Margin="0,0,6,4" />
+                <Button x:Name="FlightAfter" Content="Next" Margin="0,0,6,4" />
+                <Button x:Name="FlightLost" Margin="0,0,6,4" ToolTip.Tip="Go to the next ion that was lost, and see where" />
+              </WrapPanel>
+              <TextBlock x:Name="FlightRefused" FontSize="12" Foreground="#8A2A2A" TextWrapping="Wrap" IsVisible="False" />
+              <TextBlock x:Name="FlightHint" Text="Click its path to see it there, or the background to let it go." FontSize="12" Foreground="#505860" TextWrapping="Wrap" />
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Button x:Name="FlightPlay" Content="Play from here"
                         ToolTip.Tip="Play the ions from this instant. This card follows the ion as it goes." />
@@ -1030,10 +1112,9 @@
                       </TextBlock>
                     </DataTemplate>
                     <DataTemplate x:DataType="presentation:FigureClassHeader">
-                      <Border Background="#2A2F36" Padding="6,3" Margin="0,8,0,2">
+                      <Border Background="#2A2F36" Padding="6,3" Margin="0,8,0,2" ToolTip.Tip="{Binding Tip}">
                         <TextBlock FontSize="11" FontWeight="Bold" TextWrapping="Wrap" Foreground="#E0E0E0">
-                          <Run Text="{Binding Heading}" />
-                          <Run Text=" - " /><Run Text="{Binding What}" Foreground="#9A9A9A" FontWeight="Normal" />
+                          <Run Text="{Binding Heading}" /><Run Text="{Binding Beside}" Foreground="#9A9A9A" FontWeight="Normal" />
                         </TextBlock>
                       </Border>
                     </DataTemplate>
@@ -1046,6 +1127,12 @@
                                                IsVisible="{Binding Said, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         </StackPanel>
                       </Grid>
+                    </DataTemplate>
+                    <DataTemplate x:DataType="presentation:OfMostFigures">
+                      <StackPanel Margin="6,4,2,6">
+                        <TextBlock Text="{Binding Of}" FontSize="11" FontWeight="Bold" Foreground="#E08A70" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Says}" FontSize="11" Foreground="#E08A70" TextWrapping="Wrap" />
+                      </StackPanel>
                     </DataTemplate>
                     <DataTemplate x:DataType="presentation:AbsentFigures">
                       <StackPanel Margin="6,2,2,6">
@@ -1063,7 +1150,8 @@
                                              FontFamily="Consolas,Menlo,monospace" />
                         <!-- The interval. Never hidden. -->
                         <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Uncertainty}"
-                                   FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap" />
+                                   FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap"
+                                   IsVisible="{Binding Uncertainty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Evidence}"
                                    FontSize="10" Foreground="#7E8A96" TextWrapping="Wrap"
                                    IsVisible="{Binding Evidence, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -1322,8 +1410,8 @@
                 <ComboBox x:Name="SurfaceHeightBox" MinWidth="110" MinHeight="28" FontSize="12" Padding="8,2"
                           AutomationProperties.Name="What the height stands for"
                           ToolTip.Tip="potential: volts; energy: the potential energy of the model's ion, in eV" />
-                <CheckBox x:Name="SurfaceCycleMean" Content="cycle mean" FontSize="12"
-                          ToolTip.Tip="The potential averaged over one drive cycle - for a sinusoidal drive, the DC part. Refused for a field with no drive." />
+                <CheckBox x:Name="SurfaceCycleMean" Content="averaged over the RF" FontSize="12"
+                          ToolTip.Tip="The potential averaged over one cycle of the RF: for a sine wave, the DC part. A model with no RF has nothing to average." />
               </StackPanel>
 
               <TextBlock Grid.Row="2" Text="Ions" FontSize="12" Foreground="#B8B8B8" VerticalAlignment="Center" />
@@ -1428,7 +1516,7 @@
           already reports these numbers, and does it at the worst place anywhere in the gas,
           which is right for a warning and tells nobody what to change.
         -->
-        <TabItem Header="Regime">
+        <TabItem Header="Gas check">
           <DockPanel Margin="8,6">
             <!--
               REG-3: where the gas is neither thin nor thick both ways of working a model out
@@ -1461,16 +1549,16 @@
             </StackPanel>
 
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-              <Button x:Name="RegimeInspect" Content="Inspect" FontSize="12"
-                      ToolTip.Tip="Walk the path and read the dimensionless numbers at each step" />
+              <Button x:Name="RegimeInspect" Content="Check" FontSize="12"
+                      ToolTip.Tip="Fly one ion and ask at each step whether the way it is calculated holds in that gas (einzel regime)" />
             </StackPanel>
 
             <SelectableTextBlock DockPanel.Dock="Top" x:Name="RegimeStatus" FontSize="11"
                                  Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
 
-            <TextBlock DockPanel.Dock="Top" Text="Where the gas makes the calculation doubtful" FontSize="11"
+            <TextBlock DockPanel.Dock="Top" x:Name="ExcursionHeading" IsVisible="False" Text="Where the gas makes the calculation doubtful" FontSize="11"
                        FontWeight="Bold" Foreground="#E0E0E0" Margin="0,0,0,2" />
-            <ScrollViewer DockPanel.Dock="Top" MaxHeight="150" Margin="0,0,0,8">
+            <ScrollViewer DockPanel.Dock="Top" MaxHeight="230" Margin="0,0,0,8">
               <ItemsControl x:Name="ExcursionList">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="presentation:ExcursionRow">
@@ -1486,7 +1574,8 @@
               </ItemsControl>
             </ScrollViewer>
 
-            <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="110" Margin="0,6,0,0">
+            <!-- Above the table, since where there is no table it is the whole of the answer. -->
+            <ScrollViewer DockPanel.Dock="Top" MaxHeight="110" Margin="0,0,0,6">
               <ItemsControl x:Name="RegimeWarnings" ItemTemplate="{StaticResource Warning}" />
             </ScrollViewer>
 
@@ -1497,22 +1586,22 @@
               row, because a violated point is not a worse point but one where the
               description in use does not apply.
             -->
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="RegimeTable" IsVisible="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
               <StackPanel>
-                <Grid ColumnDefinitions="56,60,66,62,64,58,62,58" Margin="0,0,0,2">
-                  <TextBlock Grid.Column="0" Text="t/us" Classes="head" />
-                  <TextBlock Grid.Column="1" Text="x/mm" Classes="head" />
-                  <TextBlock Grid.Column="2" Text="v m/s" Classes="head" />
-                  <TextBlock Grid.Column="3" Text="mbar" Classes="head" />
-                  <TextBlock Grid.Column="4" Text="mfp/mm" Classes="head" />
-                  <TextBlock Grid.Column="5" Text="Kn" Classes="head" />
-                  <TextBlock Grid.Column="6" Text="per cycle" Classes="head" />
-                  <TextBlock Grid.Column="7" Text="E/N Td" Classes="head" />
+                <Grid ColumnDefinitions="52,50,54,56,56,56,74,58" Margin="0,0,0,2">
+                  <TextBlock Grid.Column="0" Text="time&#10;us" Classes="head" ToolTip.Tip="Since the ion started" />
+                  <TextBlock Grid.Column="1" Text="place x&#10;mm" Classes="head" ToolTip.Tip="How far along x the ion is" />
+                  <TextBlock Grid.Column="2" Text="speed&#10;m/s" Classes="head" />
+                  <TextBlock Grid.Column="3" Text="pressure&#10;mbar" Classes="head" />
+                  <TextBlock Grid.Column="4" Text="free path&#10;mm" Classes="head" ToolTip.Tip="How far the ion goes, on average, between two collisions with the gas" />
+                  <TextBlock Grid.Column="5" Text="Knudsen&#10;number" Classes="head" ToolTip.Tip="The free path over the shortest side of the box the field is solved in, or over the way to the detector where no field is solved. Below 1 the gas moves as a fluid, and how it flows matters" />
+                  <TextBlock Grid.Column="6" Text="collisions&#10;per RF cycle" Classes="head" ToolTip.Tip="Above 1 the ion is hit more than once in a cycle, and the RF does not hold it as it would in thinner gas" />
+                  <TextBlock Grid.Column="7" Text="field / gas&#10;Td" Classes="head" ToolTip.Tip="The strength of the field over the number of gas molecules in a volume, in townsend. The higher it is, the more the field heats the ion" />
                 </Grid>
                 <ItemsControl x:Name="RegimeGrid">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="presentation:RegimeRow">
-                      <Grid ColumnDefinitions="56,60,66,62,64,58,62,58"
+                      <Grid ColumnDefinitions="52,50,54,56,56,56,74,58"
                             Classes.violated="{Binding Violated}"
                             ToolTip.Tip="{Binding Violations}">
                         <TextBlock Grid.Column="0" Text="{Binding Time}" Classes="cell" />
@@ -1543,7 +1632,7 @@
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
               <Button x:Name="SequenceAdd" Content="Add a phase" FontSize="12"
                       ToolTip.Tip="Add a phase after the last one, starting as that one ends" />
-              <Button x:Name="SequenceRead" Content="Read" FontSize="12"
+              <Button x:Name="SequenceRead" Content="Refresh" FontSize="12"
                       ToolTip.Tip="Read the declared timeline from the model" />
             </StackPanel>
 
@@ -1639,7 +1728,7 @@
         <TabItem Header="Project">
           <DockPanel Margin="8,6">
             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-              <Button x:Name="ProjectRead" Content="Read" FontSize="12" Margin="0,0,6,4"
+              <Button x:Name="ProjectRead" Content="Refresh" FontSize="12" Margin="0,0,6,4"
                       ToolTip.Tip="Re-read the project and the state of each model" />
               <Button x:Name="ProjectTest" Content="Run tests" FontSize="12" Margin="0,0,6,4"
                       ToolTip.Tip="Run every test in the project's tests folder: a model and the figures it must give (einzel test)" />
@@ -1666,7 +1755,7 @@
               <ItemsControl x:Name="ProjectChecks">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="presentation:CheckRow">
-                    <Grid ColumnDefinitions="64,*" Margin="0,3,14,3">
+                    <Grid ColumnDefinitions="70,*" Margin="0,3,14,3">
                       <TextBlock Grid.Column="0" Text="{Binding State}" FontSize="10" FontWeight="Bold"
                                  Classes="state" Classes.bad="{Binding Bad}"
                                  Classes.warn="{Binding Warn}" Classes.good="{Binding Good}" />
@@ -1686,11 +1775,11 @@
                   <!--
                     The state word is colored by severity rather than by being one of four
                     fixed colors, because "not run" is not a problem - it is where every
-                    model starts - and painting it like "stale" would make a fresh project
+                    model starts - and painting it like "out of date" would make a fresh project
                     look broken.
                   -->
                   <DataTemplate x:DataType="presentation:ProjectRow">
-                    <Grid ColumnDefinitions="64,*,Auto" Margin="0,3,14,3">
+                    <Grid ColumnDefinitions="70,*,Auto" Margin="0,3,14,3">
                       <TextBlock Grid.Column="0" Text="{Binding State}" FontSize="10" FontWeight="Bold"
                                  Classes="state" Classes.bad="{Binding Bad}"
                                  Classes.warn="{Binding Warn}" Classes.good="{Binding Good}" />
@@ -1727,7 +1816,7 @@
                 <Button x:Name="TextPutBack" Content="Put back" FontSize="12"
                         ToolTip.Tip="Drop what was typed and show the model as it is" />
               </StackPanel>
-              <TextBox x:Name="TextFind" Watermark="find in the text, Enter for the next" FontSize="12"
+              <TextBox x:Name="TextFind" AutomationProperties.Name="Find in the text" Watermark="find in the text, Enter for the next" FontSize="12"
                        Margin="8,0,0,0" VerticalAlignment="Center" />
             </DockPanel>
 
@@ -1761,7 +1850,7 @@
               </ScrollViewer>
             </Border>
 
-            <TextBox x:Name="ModelText" AcceptsReturn="True" AcceptsTab="False" TextWrapping="NoWrap"
+            <TextBox x:Name="ModelText" AutomationProperties.Name="The model's text" AcceptsReturn="True" AcceptsTab="False" TextWrapping="NoWrap"
                      FontFamily="Consolas,Menlo,monospace" FontSize="12" VerticalContentAlignment="Top"
                      ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" />
           </DockPanel>
@@ -1775,7 +1864,7 @@
         <TabItem Header="Extensions">
           <DockPanel Margin="8,6">
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-              <Button x:Name="ExtensionsRead" Content="Read" FontSize="12"
+              <Button x:Name="ExtensionsRead" Content="Refresh" FontSize="12"
                       ToolTip.Tip="List the project's extensions" />
               <TextBox x:Name="ExtensionName" Width="130" FontSize="12" Watermark="name" AutomationProperties.Name="A name for a new extension" />
               <Button x:Name="ExtensionMake" Content="Make" FontSize="12"
@@ -1796,7 +1885,7 @@
               not making it, which is how the WPF pane first showed them.
             -->
             <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
-              <TextBlock Text="The sandbox does NOT enforce" FontSize="11" FontWeight="SemiBold"
+              <TextBlock Text="An extension is a program. Run only one that you have read." TextWrapping="Wrap" FontSize="11" FontWeight="SemiBold"
                          Foreground="#E07060" />
               <ItemsControl x:Name="ExtensionUnenforced" ItemTemplate="{StaticResource Note}" />
             </StackPanel>
@@ -1848,9 +1937,12 @@
         -->
         <TabItem Header="Journal">
           <DockPanel Margin="8,6">
-            <TextBlock DockPanel.Dock="Top" Text="What has happened" FontSize="11"
+            <TextBlock DockPanel.Dock="Top" Text="What has been changed" FontSize="11"
                        Foreground="#9A9A9A" Margin="0,0,0,4" />
-            <Border DockPanel.Dock="Top" Background="#202020" Height="210" Margin="0,0,0,10">
+            <TextBlock DockPanel.Dock="Top" FontSize="11" Foreground="#D8D8D8" TextWrapping="Wrap" Margin="6,2,6,8"
+                       Text="Nothing has been changed yet. Each change to the model is listed here."
+                       IsVisible="{Binding #JournalList.ItemCount, Converter={x:Static shell:MainWindow.IsNone}}" />
+            <Border DockPanel.Dock="Top" Background="#202020" MaxHeight="210" Margin="0,0,0,10">
               <ScrollViewer>
                 <ItemsControl x:Name="JournalList">
                   <ItemsControl.ItemTemplate>
@@ -1863,7 +1955,7 @@
               </ScrollViewer>
             </Border>
 
-            <TextBlock DockPanel.Dock="Top" Text="The same, as commands to type or hand to an agent" FontSize="11"
+            <TextBlock DockPanel.Dock="Top" Text="Everything done here, as commands to type or hand to an agent" FontSize="11"
                        Foreground="#9A9A9A" Margin="0,0,0,4" />
             <Border Background="#202020">
               <ScrollViewer>

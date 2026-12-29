@@ -69,6 +69,9 @@ einzel outline models/lens.json --set transport/gas/model=none      # vacuum
 einzel outline models/lens.json --set source/cloud=none             # one ion again, with no spread
 ```
 
+A model operated in phases lists how long each lasts and what it sets under `phases`: `sequence/0/duration`, `sequence/1/set/gatePotential`. A parameter marked
+`(every phase sets its own)` is changed there; its own value is never used.
+
 `source/direction/x`, `y` and `z` are which way the ions set off and `detector/normal/x`, `y` and `z` which way the detector faces, which is
 toward the ions. Only the three together count, so `1, 1, 0` is halfway between x and y. `transport/mobility/zeroField` is listed for a
 model that follows a density; `transport/mobility=none` has it worked out from the gas's cross section.
@@ -145,9 +148,15 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel electrode list <model.json>` | The electrodes: shape, where each is, which way it can move and which faces it can be resized at |
 | `einzel electrode move <model.json> --name <name> --by-mm x,y[,z]` | Move one (see "Moving and adding electrodes") |
 | `einzel electrode resize <model.json> --name <name> --face <face> --grow-mm <d>` | Larger or smaller at one face: `low-x`, `high-x`, `low-y`, `high-y`, `low-z`, `high-z` or `radius` |
-| `einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator> \| --rf-mhz <f>]]` | What one holds: a constant potential, and an amplitude from a generator |
+| `einzel electrode turn <model.json> --name <name> --about x\|y\|z --degrees <d>` | Turn one about its own middle: a box or an imported part in a volume |
+| `einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator> \| --rf-mhz <f>]]` | What one holds: a constant potential, and an amplitude from a generator. Either is a number of volts or a formula, `--rf-volts "= -rodRF"` |
 | `einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]` | Another like it, that far away |
-| `einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v>` | A new one, with `--size-mm` or `--radius-mm` |
+| `einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v>` | A new one, with `--size-mm` or `--radius-mm`; a ring round the axis takes `--at-mm x --size-mm x --inner-mm <r> --outer-mm <r>` |
+| `einzel electrode add <model.json> --shape mesh --file <part.stl\|part.step> --volts <v> [--file-unit mm\|cm\|m\|um\|in] [--at-mm x,y,z] [--copy]` | A part drawn in a CAD program |
+| `einzel electrode cut <model.json> --name <name> --radius-mm <r> [--through x\|y\|z] [--at-mm x,y,z]` | A hole right through one, round; `--size-mm a,b` for a rectangular one |
+| `einzel electrode fill <model.json> --name <name> [--hole <n>]` | Take a hole out again |
+| `einzel electrode repeat <model.json> --name <name> --count <n> --by-mm x,y[,z] [--step-volts <v>] [--alternate]` | Make it the first of a row of electrodes like it, evenly spaced |
+| `einzel electrode rename <model.json> --name <name> --as <name>` | What it is called |
 | `einzel electrode remove <model.json> --name <name>` | Take one out, with the settings nothing else uses |
 | `einzel ion add <model.json> --mz <Da> [--charge <n>] [--name <name>]` | Another kind of ion, otherwise like the last there is (see "Several kinds of ion") |
 | `einzel ion rename <model.json> --ion <ion> --name <name>` | What its results are reported by |
@@ -155,12 +164,15 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel plane add <model.json> [--at-mm x,y,z] [--facing x,y,z] [--name <name>]` | Record each ion that crosses a plane, and let it fly on (see "Recording ions on their way") |
 | `einzel plane rename <model.json> --plane <plane> --name <name>` | What its crossings are reported by |
 | `einzel plane move <model.json> --plane <plane> --by-mm x,y[,z]` | Move one (see "Moving the source, the detector and the recording planes") |
+| `einzel plane turn <model.json> --plane <plane> --facing x,y,z` | Point one another way |
 | `einzel plane remove <model.json> --plane <plane>` | Take one out |
 | `einzel source list <model.json>` | What the model starts from, and what recorded ions its project holds that it could start from |
 | `einzel source from <model.json> --file <recording.csv>` | Start its ions as another model's run recorded them: `--plane`, `--way through\|back`, `--in-place` (see "Starting one model where another ended") |
 | `einzel source reset <model.json>` | Describe its ions again, as a cloud like the one recorded |
 | `einzel source move <model.json> --by-mm x,y[,z] [--ion <ion>]` | Move where its ions start |
+| `einzel source turn <model.json> --facing x,y,z [--ion <ion>]` | Point its ions another way |
 | `einzel detector move <model.json> --by-mm x,y[,z] [--plane <plane>]` | Move where flights end |
+| `einzel detector turn <model.json> --facing x,y,z [--plane <plane>]` | Face it another way |
 | `einzel parameter add <model.json> --name <name> --unit <unit> --value <v>` | A parameter of the model's own, or with `--formula` one worked out from others (see "Working a parameter out from others") |
 | `einzel parameter tie <model.json> --name <name> --formula <formula>` | Have one worked out from others |
 | `einzel parameter free <model.json> --name <name> [--value <v>]` | Have one hold a number again: what its formula comes to, or the one given |
@@ -191,6 +203,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel verify [dir]` | Are the stored results still the answer? (GRD-10) |
 | `einzel report [dir]` | An account of what has been run, as one self-contained page (Amendment 43) |
 | `einzel compare <model.json> [--ions N]` | Run both transport modes on the same model and report where they disagree (REG-3) |
+| `einzel regime <model.json> [--samples N]` | Fly the ion and say between where and where along its path the way it is calculated does not hold in the gas (REG-2). Exits 2 where it does not, and for a density where the gas is too thin for one. A model of several kinds of ion is refused, and exits 1. The window's Gas check |
 | `einzel export <model.json>` | Write the solved field as VTK ImageData for ParaView; `--composite` writes the summed field and E at one instant on a grid |
 | `einzel render section <model.json \| spec.json>` | Draw a plane through the instrument as line work |
 | `einzel render film <model.json>` | The same picture with its ions moving along their paths, as a GIF that slides and web pages play. The instant and the rate are written on every frame |
@@ -230,6 +243,9 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `--cut-keeps positive\|negative` | With `--cut`: which side of the plane keeps its metal - the side the plane's normal points to, or the other. Without it, the side away from the viewer, so the plane faces them; the window's **Other side** is the other |
 | `--cut-lines positive\|negative` | With `--cut`: which face of the plane the equipotentials are drawn on - the face the normal points out of, or the other. Without it, the face toward the viewer. The window keeps the face it first opened toward however the camera turns afterwards, so its **Save picture...** names it |
 | `--hide <electrode>` | `render still` only, repeatable: leave an electrode out of the picture, by name or by the stem a repeated one's copies share (`--hide ring`). An electrode's own name hides that electrode alone: in a model with `lens` and `lens-ground`, `--hide lens` leaves `lens-ground` drawn, as the window's **Hide** does. The field, the flights and the other electrodes' colors are unchanged |
+| `--measure-mm x,y,z:x,y,z[:digits]` | `render still` and `render film`: draw a line between two places with its length, as the window's **Measure** does. The length has as many digits as the places are written with, or as many as given |
+| `--select-ion <n>` | `render still` and `render film`: draw the path of one ion over the others. Its number is its place in the run, from 1, where the files of a run (`crossings.csv`) count from 0; `--ion <name>` says which kind, where there are several |
+| `--select-at-us <t>` | `render still` with `--select-ion`: where on its path the ring round it is, in microseconds |
 | `--no-scale` | `render still` only: leave out the ruler, which is drawn by default in the corner the instrument covers least (and left out anyway when the picture is too small to hold it) |
 | `--progress [<seconds>]` | `run` and both render verbs: how often to say where the transport has got to, on stderr. Thirty seconds by default and when given bare, `0` for silence |
 | `--of arrivals\|landing\|scan\|spread` | `render plot` only: which plot of the stored result; the first it has when not said |
@@ -298,6 +314,13 @@ einzel detector move lens.json --by-mm -10,0
 - **`--ion` is for an ion with a source of its own**, and `--plane` on a detector for one of its further planes. Left out, they mean the source and the plane every model has. Each is a name, or a number from 1.
 - Ions that start as another model recorded them are moved by where they are put. The recording is as it was.
 - One moved where it cannot be, a source into an electrode for one, is refused with the reason, and the file is as it was.
+
+**`turn --facing x,y,z` points one another way**: the ions from a source, a detector's face, or the way through a plane that counts as forward. Only the direction of the
+three numbers matters, not their length. A detector turned to face away from the ions is swung round to the side they come to, as far from the source as it was. Turned away and back, it is where it was.
+
+```
+einzel detector turn lens.json --facing -1,0.2,0
+```
 
 ### Starting one model where another ended
 
@@ -427,6 +450,21 @@ A setting a sequence phase sets is counted as used elsewhere. Holes cut out of a
 it. A repeated electrode is one declaration, so its copies go together, and one copy's name
 (`ring-3`) names the set.
 
+**`turn` is about the electrode's own middle**, counterclockwise as seen looking back along the axis. The angle is a setting of the electrode's own, so it can be typed over or scanned, and
+the next turn about that axis changes it. A box and an imported part in a volume can be turned (a part by its `rotateAbout`, schema 0.37), and each copy of a repeated electrode turns about its own middle. The other shapes have no angle in the format,
+and the refusal says what to do instead.
+
+**`cut` makes a hole that goes right through**, along the axis `--through` names: `--radius-mm` for a round one, `--size-mm a,b` for a rectangular one, in the order of the two axes it does not go along.
+Without `--through` it goes the way the electrode is thinnest, and without `--at-mm` it is where the line the ions set off along meets the metal, or in the middle where it does not.
+Its place is kept as a distance from the electrode's middle, in settings of its own (`plateHoleX`, `plateHoleRadius`), and it is written longer than the electrode is thick by its own width at each end. So it goes where the electrode goes, and
+stays open when that is made thicker. In a cross-section it goes along z. `fill` takes one out with its settings, and `list` says how many there are.
+A hole that would touch no metal is refused: a bent electrode, or a part from a file, does not fill the box it is in. Left to itself, a hole goes where the metal is deepest there.
+A ring round the axis has a bore and cannot be cut, and nor can a printed board or an electrode that is turned. An electrode with a hole in it cannot be turned either, a part from a file among them.
+
+**`repeat` makes an electrode the first of a row**: `--count` in all, each `--by-mm` from the one before, named `ring-0`, `ring-1` and so on. It stays one declaration, as in the shipped ion funnel, so the row is moved, resized and cut together, and its count
+and spacing are settings (`ringCount`, `ringPitchX`). `--step-volts` makes the potential of each that much higher than of the one before, and `--alternate` puts the RF of every other one in the opposite phase, as a
+stacked-ring guide has it. A row that would overlap is refused, saying how long the electrode is.
+
 **`set` changes what one electrode holds and no other's.** `--volts` is its constant potential and `--rf-volts` its amplitude from the
 field's generator, less than zero for the opposite phase; a field with several generators needs `--drive <name>`. A setting that only this
 electrode's potential uses is changed. Otherwise the electrode is given an offset (`rodYPlusAmplitudeOffset`) added to its
@@ -438,11 +476,20 @@ printed board, have no one value and are refused with the settings to change.
 **What is added is made of settings**: its middle, its size and its potential each become a
 parameter named after it (`guardCenterX`, `guardPotential`), so they are in `einzel outline`, can be
 set and can be scanned. `add` takes a `rectangle` or a `disk` in a cross-section (a ring, where the
-section is turned about its axis) and a `box`, `sphere` or `cylinder` in a volume. It gives a
+section is turned about its axis: `--inner-mm` and `--outer-mm` are then the radius of its bore and of its outside, each a parameter
+such as `guardInnerRadius`, and `--at-mm` and `--size-mm` are one number each, along the axis) and a `box`, `sphere` or `cylinder` in a volume. It gives a
 constant potential; `set --rf-volts` then drives it. `copy` gives the new
 one its own copy of each setting only the original used, and shares the rest. `remove` takes out
 the settings nothing uses any more, and leaves every other electrode called what it was: one with no
 name of its own goes by its place in the list, and is given that name when an earlier one is removed.
+
+**`--shape mesh` adds a part from a file**, STL or STEP. It starts where its file puts it, and `--at-mm` moves it from there. An STL file does not say its unit, so `--file-unit` has to; a STEP file says its own.
+The part gets four settings, `<name>OffsetX`, `Y` and `Z` and `<name>Potential`. A model names its files relative to itself, so one from outside the project needs `--copy`, which puts it beside the
+model with the edit or not at all.
+
+```
+einzel electrode add box.json --shape mesh --file bracket.stl --file-unit in --volts -30 --at-mm 50,-10,0
+```
 
 **A change that would leave a valid model invalid is not written**, and exits 1 with the reason -
 most often two conductors in one place at two potentials. So is one that would put an electrode
@@ -895,6 +942,7 @@ Python objectives will register into the same place when extensions land.
 | `turnAroundTime` | ns | The part of that width imposed before the ion left, by the source temperature |
 | `emittance` | µm | Phase-space area of the arriving packet, wider transverse plane |
 | `normalizedEmittance` | µm | The same area against transverse momentum, so acceleration does not change it |
+| `spotSize` | mm | How small a spot the arriving ions make on the detector: their root-mean-square distance from their own middle |
 | `confined` | 1 | Fraction still inside when the run ends: struck nothing, reached no detector. What a trap is measured by |
 | `transitTime` | µs | Mean time for a diffusive run's density to reach the collecting boundary. What a density has instead of a flight time |
 | `mobilityResolvingPower` | 1 | K/dK of a trapped ion mobility analyzer's elution scan, read as V/dV: the ramped parameter at the arrival peak over how far it moves during the peak's Gaussian-equivalent FWHM. Needs a diffusive model whose sequence ramps exactly one parameter |

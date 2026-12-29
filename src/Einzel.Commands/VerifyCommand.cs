@@ -99,6 +99,12 @@ public sealed record VerifyOutcome
 /// </remarks>
 public static class VerifyCommand
 {
+    /// <summary>A build's version with the commit cut to the seven characters that tell it from another.</summary>
+    /// <param name="version">The version, as a manifest has it.</param>
+    /// <returns>The version, a plus sign and those characters; anything else as it is.</returns>
+    internal static string ShortBuild(string version) =>
+        version.IndexOf('+', StringComparison.Ordinal) is var at and >= 0 && version.Length > at + 8 ? version[..(at + 8)] : version;
+
     private static bool IsScratch(ProjectLayout layout, string path)
     {
         var scratch = Path.GetFullPath(layout.Scratch) + Path.DirectorySeparatorChar;
@@ -374,14 +380,13 @@ public static class VerifyCommand
             // The one that would otherwise be silent. An engine update that changed
             // numerical behavior makes a stored result wrong in a way nothing
             // about the file would show.
-            drift.Add($"the solver has changed behavior since this run: version {manifest.SolverBehaviorVersion} "
-                + $"produced it, this build is {EngineBuild.SolverBehaviorVersion}");
+            drift.Add($"the solver has changed behavior since this run, so its numbers may have moved: version "
+                + $"{manifest.SolverBehaviorVersion} produced it, this build is {EngineBuild.SolverBehaviorVersion}");
         }
         else if (!engineMatches)
         {
-            notes.Add($"a different engine build produced this: {manifest.EngineVersion}, against "
-                + $"{EngineBuild.Version} installed. The solver-behavior version is the same, so the "
-                + "numbers stand");
+            notes.Add($"another build of Einzel calculated this, {ShortBuild(manifest.EngineVersion)}, and this one is "
+                + $"{ShortBuild(EngineBuild.Version)}. Both calculate the same way, so the numbers stand");
         }
 
         if (!sameMachine)
@@ -419,7 +424,7 @@ public static class VerifyCommand
     /// </remarks>
     private static string? FindByHash(ProjectLayout layout, string hash, string stem)
     {
-        var byName = Path.Combine(layout.Models, stem + ".json");
+        var byName = Path.Combine(Directory.Exists(layout.Models) ? layout.Models : layout.Root, stem + ".json");
 
         if (File.Exists(byName)
             && ModelHash.Matches(hash, File.ReadAllText(byName)))
@@ -427,12 +432,7 @@ public static class VerifyCommand
             return byName;
         }
 
-        if (!Directory.Exists(layout.Models))
-        {
-            return File.Exists(byName) ? byName : null;
-        }
-
-        foreach (var candidate in Directory.EnumerateFiles(layout.Models, "*.json").Order(StringComparer.Ordinal))
+        foreach (var candidate in layout.ModelFiles())
         {
             if (ModelHash.Matches(hash, File.ReadAllText(candidate)))
             {

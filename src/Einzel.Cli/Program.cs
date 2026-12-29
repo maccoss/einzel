@@ -221,6 +221,7 @@ public static partial class Program
             "render" => Render(args, options),
             "ext" => Ext(args, options),
             "compare" => Compare(options),
+            "regime" => Regime(options),
             "schema" => Schema(options),
             "templates" => Catalog(options, "template"),
             "examples" => Catalog(options, "example"),
@@ -847,38 +848,8 @@ public static partial class Program
         Console.Error.WriteLine();
     }
 
-    /// <summary>
-    /// Walks up from a model file looking for a project root, so that
-    /// <c>einzel run models/x.json</c> works from anywhere inside a project.
-    /// </summary>
-    /// <summary>
-    /// The project a file belongs to: the nearest ancestor holding a
-    /// <c>models</c> directory, or failing that the file's own directory.
-    /// </summary>
-    /// <remarks>
-    /// The fallback used to be the working directory, which put results wherever
-    /// the caller happened to be standing rather than anywhere near the thing they
-    /// ran. A study kept in a scratch folder and run from a source tree wrote
-    /// <c>results/</c> into the source tree and said only "wrote results\x.json",
-    /// which is both surprising and hard to trace back. A file's own directory is
-    /// the closest thing to a project when it is not in one - PRJ-1's unit of work
-    /// is a directory, and this picks the directory that at least contains the
-    /// input.
-    /// </remarks>
-    private static string InferProjectRoot(string modelPath)
-    {
-        var directory = new FileInfo(modelPath).Directory;
-
-        for (var at = directory; at is not null; at = at.Parent)
-        {
-            if (Directory.Exists(Path.Combine(at.FullName, "models")))
-            {
-                return at.FullName;
-            }
-        }
-
-        return directory?.FullName ?? Directory.GetCurrentDirectory();
-    }
+    /// <summary>The project a file belongs to; see <see cref="ProjectLayout.Of"/>.</summary>
+    private static string InferProjectRoot(string modelPath) => ProjectLayout.Of(modelPath).Root;
 
     internal const string Usage =
         """
@@ -905,10 +876,16 @@ public static partial class Program
           electrode list <model.json>   the electrodes, where each is and which way it can move
           electrode move <model.json> --name <name> --by-mm x,y[,z]
           electrode resize <model.json> --name <name> --face <face> --grow-mm <d>
+          electrode turn <model.json> --name <name> --about x|y|z --degrees <d>
           electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator> | --rf-mhz <f>]]
           electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]
           electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]
                 --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]
+                for a ring: --at-mm x --size-mm x --inner-mm <r> --outer-mm <r>
+          electrode cut <model.json> --name <name> --radius-mm <r> | --size-mm <a>,<b> [--through x|y|z] [--at-mm x,y,z]
+          electrode fill <model.json> --name <name> [--hole <n>]
+          electrode repeat <model.json> --name <name> --count <n> --by-mm x,y[,z] [--step-volts <v>] [--alternate]
+          electrode rename <model.json> --name <name> --as <name>
           electrode remove <model.json> --name <name>
           ion add <model.json> --mz <Da> [--charge <n>] [--name <name>]
           ion rename <model.json> --ion <ion> --name <name>
@@ -917,13 +894,16 @@ public static partial class Program
                 record each ion that crosses a plane, and let it fly on
           plane rename <model.json> --plane <plane> --name <name>
           plane move <model.json> --plane <plane> --by-mm x,y[,z]
+          plane turn <model.json> --plane <plane> --facing x,y,z
           plane remove <model.json> --plane <plane>
           source list <model.json>      what recorded ions the model could start from
           source from <model.json> --file <recording.csv> [--plane <plane>] [--way through|back] [--in-place]
                 start its ions as another model's run recorded them
           source reset <model.json>     describe them again, as a cloud like the one recorded
           source move <model.json> --by-mm x,y[,z] [--ion <ion>]
+          source turn <model.json> --facing x,y,z [--ion <ion>]
           detector move <model.json> --by-mm x,y[,z] [--plane <plane>]
+          detector turn <model.json> --facing x,y,z [--plane <plane>]
           parameter add <model.json> --name <name> --unit <unit> --value <v> | --formula <formula>
           parameter tie <model.json> --name <name> --formula <formula>
           parameter free <model.json> --name <name> [--value <v>]
@@ -964,6 +944,8 @@ public static partial class Program
           export <model.json>           write the solved field as VTK ImageData
                 --composite             the summed field and E at one instant, on a grid
           compare <model.json>          run both transport modes and report the disagreement
+          regime <model.json>           where along the flight its gas makes the calculation doubtful
+                [--samples N]
           render section <model.json>   draw a plane through the instrument as SVG or PDF
           render animation <spec.json>  frames on a declared playback mapping (RND-7)
           render still <model.json>     the 3D viewport's picture of the instrument, as a PNG

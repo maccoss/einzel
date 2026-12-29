@@ -1,5 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
@@ -11,6 +14,9 @@ namespace Einzel.Shell;
 /// <content>The plots of a stored run, and the scan panel.</content>
 public sealed partial class MainWindow
 {
+    /// <summary>Whether a list has nothing in it, for the sentence that stands in its place.</summary>
+    public static readonly FuncValueConverter<int, bool> IsNone = new(count => count == 0);
+
     /// <summary>A setting's or a figure's name as the settings list and the results write it.</summary>
     public static readonly FuncValueConverter<string, string> InWords = new(name => name is null ? string.Empty : Words.Of(name));
 
@@ -72,6 +78,8 @@ public sealed partial class MainWindow
             }
         };
 
+        this.FindControl<ScrollViewer>("ScanScroll")!.AddHandler(TextInputEvent, OnTypedInList, RoutingStrategies.Tunnel);
+
         Combo("ScanParameterBox").SelectionChanged += (_, _) =>
         {
             if (!_filling && Combo("ScanParameterBox").SelectedItem is ScanParameter chosen)
@@ -90,6 +98,36 @@ public sealed partial class MainWindow
                 _scan?.Show(Combo("ScanStored").SelectedItem as StoredScan);
             }
         };
+    }
+
+    private readonly TypeAhead _ahead = new();
+
+    /// <summary>Goes to the entry of a list that starts with what is typed while it has the focus, open or closed.</summary>
+    /// <remarks>
+    /// A list looks for what is typed by itself, in what its entries are as text. That is what a list of words shows, and is nothing
+    /// like what these show, so this comes first.
+    /// </remarks>
+    private void OnTypedInList(object? sender, TextInputEventArgs e)
+    {
+        if (e.Text is not { Length: > 0 } typed || e.Source is TextBox
+            || (e.Source as ILogical)?.GetSelfAndLogicalAncestors().OfType<ComboBox>().FirstOrDefault() is not { } list)
+        {
+            return;
+        }
+
+        var entries = list.Items.Select(item => item switch
+        {
+            ScanParameter p => Words.Of(p.Name),
+            FigureOfMeritInfo f => Words.Of(f.Name),
+            StoredScan s => s.Name,
+            _ => item?.ToString() ?? string.Empty,
+        }).ToList();
+
+        if (_ahead.Next(list, entries, list.SelectedIndex, typed, DateTime.UtcNow) is { } found)
+        {
+            list.SelectedIndex = found;
+            e.Handled = true;
+        }
     }
 
     private ComboBox Combo(string name) => this.FindControl<ComboBox>(name)!;
@@ -409,7 +447,8 @@ public sealed partial class MainWindow
         var height = (int)Math.Clamp(Math.Round(view.Bounds.Height * scaling), 16, 8192);
 
         // Taken now, before the dialog: what is saved is what was on the screen when it was asked for.
-        var picture = new PictureOnScreen(camera, width, height, _electrodes.Hidden, _cut.Cut, _opacity < 1.0, _throughMetal, _play.AtUs, _coloredBy);
+        var picture = new PictureOnScreen(camera, width, height, _electrodes.Hidden, _cut.Cut, _opacity < 1.0, _throughMetal, _play.AtUs, _coloredBy,
+            _measure.Done ? _measure.Line?.Span() : null, _flight.Asked);
         var watched = _watched is not null;
         var speed = _play.Speed;
 

@@ -373,6 +373,32 @@ public sealed class ViewportTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
+    /// The metal is drawn as long whether its ions get through or are lost on the way, and as something solid where they hardly go along it.
+    /// </summary>
+    [Fact]
+    public void HowDeepTheMetalIsDrawnIsNotTheIonsLuck()
+    {
+        (double Min, double Max) Drawn(string example, out ViewportOutcome scene) => Axis((scene = ViewportCommand.Execute(Example(example))).Conductors[0], 2);
+
+        var passed = Drawn("quadrupole-rf-stable", out _);
+        var lost = Drawn("quadrupole-rf-unstable", out var unstable);
+
+        Assert.True(unstable.Trajectories.SelectMany(t => t.PointsMm).Max(p => p[2]) < 50.0);
+        Assert.Equal(passed.Min, lost.Min, 6);
+        Assert.Equal(passed.Max, lost.Max, 6);
+
+        var ejected = Drawn("linear-ion-trap-ejected", out var trap);
+        var height = trap.Conductors.Max(c => Axis(c, 1).Max) - trap.Conductors.Min(c => Axis(c, 1).Min);
+        Assert.True(ejected.Max - ejected.Min >= 0.25 * height, $"drawn {ejected.Max - ejected.Min} mm deep and {height} high");
+
+        // A detector that faces across has a place along it that says nothing of how long the metal is.
+        var moved = Path.Combine(_root, "moved.json");
+        File.WriteAllText(moved, PlaceCommand.Move(trap.ModelPath, PlaceKind.Detector, null, [0.0, 0.0, 300.0]).Text);
+        Assert.Equal(ejected, Axis(ViewportCommand.Execute(moved).Conductors[0], 2));
+        Assert.Contains("a quarter of the height", Assert.Single(trap.Warnings, w => w.Code == "render.extruded-depth").Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// A cross-section's electrode is a prism, drawn to a stated depth (SYM-1, GRD-12).
     /// </summary>
     /// <remarks>

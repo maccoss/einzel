@@ -163,15 +163,17 @@ been checked at all.
 | --- | --- | --- |
 | `regime.trajectory-above-validity` | ValidityViolation | above 10⁻² mbar: no trajectories exist here |
 | `regime.overlap-band` | Qualified | 10⁻³ to 10⁻² mbar: both descriptions run, neither is obviously right |
-| `regime.knudsen-continuum` | Qualified | mean free path below the tightest aperture |
+| `regime.knudsen-continuum` | Qualified | mean free path below the shortest side of the box the field is solved in |
 | `regime.collisions-outrun-rf` | ValidityViolation | more than one collision per drive cycle |
 | `regime.model-below-validity` | Qualified | hard spheres above 10⁻⁵ mbar |
 | `regime.model-above-validity` | Qualified | Langevin capture below 10⁻⁵ mbar |
 
 None is suppressible; GRD-3 allows only advisories to be silenced and none of these
-is advice. The Knudsen number is taken against the **tightest constriction** in the
-model rather than the size of the instrument: a gas is a continuum on the scale of
-an aperture long before it is one on the scale of a flight tube.
+is advice. The Knudsen number is taken against the **shortest side of the box the field
+is solved in**. That is not the tightest opening the ions pass, which is what matters: a gas
+is a continuum on the scale of an aperture long before it is one on the scale of a flight
+tube. The opening is inside the box and so never wider, which means that the number is
+too small, never too large, and that the warning is given too readily.
 
 **A regime violation gets its own exit code.** `run` returns 2 (`RegimeViolation`)
 rather than 4 (`ConvergenceFailure`) when one is present, because it explains the

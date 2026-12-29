@@ -10,6 +10,9 @@ public sealed class WordsTests
     [InlineData("boreRadius", "bore radius")]
     [InlineData("gap", "gap")]
     [InlineData("mirrorU1", "mirror U1")]
+    [InlineData("rodRF", "rod RF")]
+    [InlineData("rodRF2", "rod RF2")]
+    [InlineData("detectorX", "detector X")]
     [InlineData("launchX", "launch X")]
     [InlineData("focusingC2", "focusing C2")]
     [InlineData("driftDCVolts", "drift DC volts")]
@@ -42,6 +45,44 @@ public sealed class WordsTests
             .. Enumerable.Repeat(Path(PathEnd.Unfinished, "MaximumFlightTimeReached"), unfinished),
         ])));
     }
+
+    /// <summary>A point with no value says why, and not which code and key of the file it is filed under.</summary>
+    [Fact]
+    public void WhyAPointHasNoValueIsWords()
+    {
+        var error = new Einzel.Core.Errors.EinzelError
+        {
+            Code = "VALUE_OUT_OF_BOUNDS", Path = "/parameters/boxLength", Constraint = "it lies outside 1 to 2000 mm", Suggestion = "bring it inside",
+        };
+
+        Assert.Equal("it lies outside 1 to 2000 mm - bring it inside", Words.Failure(error.ToString()));
+        Assert.Equal("no ion of 30 arrived", Words.Failure("no ion of 30 arrived"));
+    }
+
+    /// <summary>What the engine advises writing in the file is said as the window's boxes take it.</summary>
+    [Theory]
+    [InlineData("add {\"value\": 28.0134, \"unit\": \"Da\"} for nitrogen", "add 28.0134 Da for nitrogen")]
+    [InlineData("add {\"zeroField\": {\"value\": 2.0, \"unit\": \"cm^2/(V s)\"}}, or give the gas", "add 2.0 cm^2/(V s), or give the gas")]
+    [InlineData("supply {\"value\": [x, y, z], \"unit\": \"...\"}", "supply x, y, z and their unit")]
+    [InlineData("supply {\"value\": ..., \"unit\": \"...\"}", "supply a value and its unit")]
+    [InlineData("supply {\"value\": [1, 0, 0]}", "supply 1, 0, 0")]
+    [InlineData("raise it above {n}", "raise it above {n}")]
+    public void AValueIsAdvisedAsItIsTyped(string engine, string window)
+    {
+        Assert.Equal(window, Words.AsTyped(engine));
+
+        var error = new Einzel.Core.Errors.EinzelError { Code = "X", Path = "/a", Constraint = "it is missing.", Suggestion = engine };
+        Assert.Equal("it is missing - " + window, Words.Refusal(new AggregateException(new Einzel.Core.Errors.EinzelException(error))));
+    }
+
+    /// <summary>What is wrong with a model is said first, and then where in its text.</summary>
+    [Theory]
+    [InlineData("/source/position", "the source starts inside 'plate'.", "The source starts inside 'plate' (in the text: source / position).")]
+    [InlineData("/", "a model has a source", "A model has a source.")]
+    [InlineData("/transport/gas/mass", "a gas must declare the mass of one neutral", "A gas must declare the mass of one neutral (the setting \"gas molecule mass\").")]
+    [InlineData("/parameters/boreRadius", "boreRadius is more than 5 mm", "boreRadius is more than 5 mm (in the text: parameters / boreRadius).")]
+    public void WhatIsWrongComesBeforeWhereItIs(string path, string constraint, string expected) =>
+        Assert.Equal(expected, Words.Problem(new Einzel.Core.Errors.EinzelError { Code = "X", Path = path, Constraint = constraint }));
 
     /// <summary>A flight the calculation gave up on is not one still in flight.</summary>
     [Fact]

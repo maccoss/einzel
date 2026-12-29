@@ -211,6 +211,34 @@ public sealed class PlotTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    /// <summary>A round spot is drawn round, whatever the shape of the figure and however far one ion lands from the rest.</summary>
+    [Theory]
+    [InlineData(480, 312)]
+    [InlineData(200, 600)]
+    [InlineData(1200, 260)]
+    public void ALandingPatternIsDrawnToOneScale(double width, double height)
+    {
+        double[] across = [-0.8, .. Enumerable.Range(0, 24).Select(i => 0.15 * Math.Cos(i * Math.PI / 12.0))];
+        double?[] up = [-0.57, .. Enumerable.Range(0, 24).Select(i => (double?)(0.15 * Math.Sin(i * Math.PI / 12.0)))];
+        var plot = new PlotOutcome
+        {
+            Of = PlotCommand.Landing, Available = [PlotCommand.Landing], Title = "where the ions landed", SourcePath = "a",
+            X = new PlotAxis("y", "mm"), Y = new PlotAxis("z", "mm"), Series = [new PlotSeries("ions", PlotMark.Points, across, up)],
+        };
+
+        var drawn = PlotDrawing.For(plot, width, height, 11);
+        var ((x0, y0), (x1, y1)) = (drawn.At(0.0, 0.0), drawn.At(0.1, 0.1));
+        Assert.Equal(1.0, (x1 - x0) / (y0 - y1), 2);
+
+        // And every ion is on it.
+        Assert.All(across.Zip(up), ion =>
+        {
+            var (x, y) = drawn.At(ion.First, ion.Second!.Value);
+            Assert.InRange(x, drawn.Left, drawn.Right);
+            Assert.InRange(y, drawn.Top, drawn.Bottom);
+        });
+    }
+
     /// <summary>A landing pattern is every counted ion's own place, seen along the flight.</summary>
     [Fact]
     public void ALandingPatternIsWhereEachIonEnded()
@@ -311,10 +339,29 @@ public sealed class PlotTests(ITestOutputHelper output) : IDisposable
         File.WriteAllText(model, document.ToJsonString());
         Assert.True(Changed());
 
-        // And it is in sight on the drawing, with the run's own caveats.
-        Assert.Contains(
-            PlotDrawing.For(PlotCommand.Read(stored), 400, 250, 10).Labels,
-            l => l.Text.Contains(PlotCommand.ModelChangedCode, StringComparison.Ordinal));
+        // And it is in sight on the drawing, in words and not as a code, which nobody looking at a figure can read.
+        var said = string.Join(" ", PlotDrawing.For(PlotCommand.Read(stored), 400, 250, 10).Labels.Select(l => l.Text));
+        Assert.Contains(WarningWords.Of(PlotCommand.ModelChangedCode)!.Says, said, StringComparison.Ordinal);
+        Assert.DoesNotContain(PlotCommand.ModelChangedCode, said, StringComparison.Ordinal);
+    }
+
+    /// <summary>A histogram of many ions in a gas is not captioned as the time of one; the flight time, which is that, still is.</summary>
+    [Fact]
+    public void WhatIsSaidOfOneIonsTimeIsNotSaidOfTheCloud()
+    {
+        const string Code = "collisions.single-ion-interval";
+        var model = Model("slit-transmission");
+        Assert.Equal(0, Program.Main(["outline", model, "--set", "transport/gas/model=hardSphere", "--set", "transport/gas/pressure=0.00001",
+            "--set", "transport/gas/mass=28", "--set", "transport/gas/crossSection=100"]));
+
+        var stored = Run(model);
+        var root = JsonDocument.Parse(File.ReadAllText(stored)).RootElement;
+
+        string[] Said(JsonElement figure) => [.. figure.GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("code").GetString()!)];
+
+        Assert.Contains(Code, Said(root.GetProperty("flightTime")));
+        Assert.DoesNotContain(Code, Said(root.GetProperty("ensemble").GetProperty("transmission")));
+        Assert.DoesNotContain(PlotCommand.Read(stored).Warnings, w => w.Code == Code);
     }
 
     /// <summary>What a scan found, drawn where its values say, with a gap where it found nothing.</summary>
@@ -534,5 +581,38 @@ public sealed class PlotTests(ITestOutputHelper output) : IDisposable
 
         Assert.Equal(1, Program.Main(["render", "plot", stored, "--of", "scan"]));
         Assert.Equal(1, Program.Main(["render", "plot", stored, "--out", stored]));
+    }
+
+    /// <summary>A transmission that is the same at every point is drawn from none to all, and one that is not by how it moves.</summary>
+    [Fact]
+    public void AFlatTransmissionIsDrawnFromNoneToAll()
+    {
+        var model = Model("free-flight");
+        StudyCommand.Scan(model, new ScanRequest("ion/massToCharge", 100, 400, "flightTime", 3), Layout);
+        var scan = Assert.Single(PlotCommand.ScansOf(model, Layout));
+
+        PlotOutcome Drawn(string figure, params double[] values)
+        {
+            var path = Path.Combine(_root, Guid.NewGuid().ToString("N") + ".scan.json");
+            var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(scan))!;
+            root["figureOfMerit"]!["name"] = figure;
+
+            foreach (var (point, value) in root["points"]!.AsArray().Zip(values))
+            {
+                point!["figureOfMerit"] = value;
+            }
+
+            File.WriteAllText(path, root.ToJsonString());
+            return PlotCommand.Read(path);
+        }
+
+        Assert.Equal([0.0, 1.0], Drawn("transmission", 0.0, 0.0, 0.0).Y.Reaches);
+        Assert.Equal([0.0, 1.0], Drawn("transmission", 1.0, 1.0, 1.0).Y.Reaches);
+        Assert.Empty(Drawn("transmission", 0.98, 1.0, 0.99).Y.Reaches);
+        Assert.Empty(Drawn("axisCrossing", 5.0, 5.0, 5.0).Y.Reaches);
+
+        // The line at none is near the foot of the frame, where it was half way up.
+        var drawing = PlotDrawing.For(Drawn("transmission", 0.0, 0.0, 0.0), 480, 312, 11);
+        Assert.True(drawing.At(0.0, 0.0).Y > drawing.Bottom - (0.1 * (drawing.Bottom - drawing.Top)));
     }
 }

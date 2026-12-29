@@ -117,7 +117,7 @@ public sealed partial class MainWindow
 
     /// <summary>What the status line says of a file written: where it is, and the first thing to know about it.</summary>
     private static string Saved(string path, IEnumerable<string> codes) =>
-        "saved " + path + (codes.Select(c => WarningWords.Of(c)?.Text).FirstOrDefault(t => t is not null) is { } text ? "   ·   " + text : string.Empty);
+        "saved " + path + (codes.Select(c => WarningWords.Of(c)?.Text).FirstOrDefault(t => t is not null) is { } text ? "   ·   " + Words.Advice(text) : string.Empty);
 
     /// <summary>Asks where a file goes.</summary>
     /// <param name="title">The dialog's title.</param>

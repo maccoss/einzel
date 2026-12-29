@@ -43,19 +43,19 @@
       "maximum": 1000,
       "description": "How long the ring is, along the beam."
     },
-    "ringCenterY": {
-      "value": 10,
+    "ringInnerRadius": {
+      "value": 6,
       "unit": "mm",
-      "minimum": -1000,
-      "maximum": 2000,
-      "description": "Halfway from the ring's inner edge to its outer one, from the axis."
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "The radius of the ring's bore: how far its metal starts from the axis. At zero it is a disk with no hole."
     },
-    "ringSizeY": {
-      "value": 8,
+    "ringOuterRadius": {
+      "value": 14,
       "unit": "mm",
       "minimum": 0.1,
-      "maximum": 1000,
-      "description": "From the inner edge of the ring to its outer one."
+      "maximum": 2000,
+      "description": "How far the ring reaches from the axis."
     },
     "ringPotential": {
       "value": 50,
@@ -98,9 +98,9 @@
             "name": "ring",
             "shape": "rectangle",
             "minX": { "expression": "ringCenterX - ringSizeX / 2" },
-            "minY": { "expression": "ringCenterY - ringSizeY / 2" },
+            "minY": { "expression": "ringInnerRadius" },
             "maxX": { "expression": "ringCenterX + ringSizeX / 2" },
-            "maxY": { "expression": "ringCenterY + ringSizeY / 2" },
+            "maxY": { "expression": "ringOuterRadius" },
             "potential": { "expression": "ringPotential" }
           }
         ]

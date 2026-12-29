@@ -288,6 +288,57 @@ public sealed class FiguresOfEveryRunTests(ITestOutputHelper output) : IDisposab
         Assert.DoesNotContain("meanKineticEnergy", shown.Keys);
     }
 
+    /// <summary>The spot a drifting packet makes is its width and its temperature's, which free flight adds in squares; and a focus makes it smaller.</summary>
+    [Fact]
+    public void ASpotIsAsWideAsThePacketHasBecome()
+    {
+        var spot = Shown(Example("thermal-emittance"), out _)["spotSize"];
+
+        // 1 mm each way, and kT L^2 / 2 E of drift over 200 mm at 4 keV and 300 K.
+        const double Kt = 8.617333262e-5 * 300.0;
+        var exact = Math.Sqrt(2.0 * (1.0 + (Kt * 200.0 * 200.0 / (2.0 * 4000.0))));
+        var half = (spot.Upper - spot.Lower) / 2.0;
+
+        Assert.Equal("mm", spot.Unit);
+        Assert.InRange(exact, spot.Value - (3.0 * half), spot.Value + (3.0 * half));
+        Assert.InRange(half, 0.001, 0.03);
+
+        // A lens with no beam makes no spot.
+        var ideal = FiguresOfMerit.Evaluator("spotSize");
+        Assert.Null(ideal(Compile(Example("einzel-lens"))));
+
+        ProjectCommands.New(Path.Combine(_root, "models", "lens.json"), "template", "einzel-lens");
+
+        double At(double volts)
+        {
+            var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(_root, "models", "lens.json")))!;
+            var source = document["source"]!.AsObject();
+            source["position"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "value": [15, 0, 0], "unit": "mm" }""");
+            source["cloud"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "ions": 60, "seed": 3, "transverseSpread": { "value": 0.4, "unit": "mm" } }""");
+            document["parameters"]!["centerPotential"]!["value"] = volts;
+            var path = Path.Combine(_root, "models", $"spot{volts:0}.json");
+            File.WriteAllText(path, document.ToJsonString());
+
+            var size = ideal(Compile(path))!.Value * 1e3;
+            output.WriteLine($"{volts} V: {size:G5} mm");
+            return size;
+        }
+
+        // Off, it goes straight through and lands as wide as it set out; brought to a focus there, it lands small.
+        var off = At(0.0);
+        Assert.InRange(off, 0.9 * 0.4 * Math.Sqrt(2.0), 1.1 * 0.4 * Math.Sqrt(2.0));
+        Assert.True(Enumerable.Range(6, 5).Select(k => At(50.0 * k)).Min() < 0.5 * off);
+    }
+
+    /// <summary>All of them is not more than all of them.</summary>
+    [Fact]
+    public void AFractionsIntervalIsNoWiderThanAFractionCanBe()
+    {
+        var all = Shown(Example("thermal-emittance"), out _)["transmission"];
+        Assert.Equal((1.0, 1.0), (all.Value, all.Upper));
+        Assert.InRange(all.Lower, 0.9998, 0.99999);
+    }
+
     /// <summary>
     /// A focus is of a flight made at the tolerance declared, against one ten times tighter; and a
     /// residual gas leaves it as it was, where a gas the ion meets leaves none.

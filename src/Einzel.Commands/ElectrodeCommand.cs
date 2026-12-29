@@ -40,11 +40,26 @@ public sealed record DeclaredElectrode(
     /// <summary>The faces it can be made larger or smaller at, of <see cref="ElectrodeCommand.Faces"/>.</summary>
     public IReadOnlyList<string> Faces { get; init; } = [];
 
+    /// <summary>The axes it can be turned about by itself: some of <c>x</c>, <c>y</c> and <c>z</c>, or none.</summary>
+    public string Turns { get; init; } = string.Empty;
+
+    /// <summary>The axes a hole can be cut through it along, as letters; empty where none can.</summary>
+    public string Cuts { get; init; } = string.Empty;
+
+    /// <summary>Whether it can be made into a row of electrodes like it.</summary>
+    public bool Repeats { get; init; }
+
+    /// <summary>How many holes are cut in it.</summary>
+    public int Holes { get; init; }
+
     /// <summary>
     /// The constant potential it holds, in volts; null where its copies hold different ones, where it is a printed
     /// board, or where the model does not validate.
     /// </summary>
     public double? Volts { get; init; }
+
+    /// <summary>What works its potential out, where that is more than a setting of its own; null where it is not.</summary>
+    public string? Formula { get; init; }
 
     /// <summary>What it has from each generator of its field, in the order they are declared; empty where there is none.</summary>
     public IReadOnlyList<DeclaredSupply> Supplies { get; init; } = [];
@@ -63,10 +78,10 @@ public sealed record ElectrodeListOutcome(string ModelPath, IReadOnlyList<Declar
 
 /// <summary>An electrode to add.</summary>
 /// <param name="Shape">
-/// <c>rectangle</c> or <c>disk</c> in a cross-section, <c>box</c>, <c>sphere</c> or <c>cylinder</c> in a
-/// volume.
+/// <c>rectangle</c> or <c>disk</c> in a cross-section, <c>box</c>, <c>sphere</c>, <c>cylinder</c> or <c>mesh</c>, a part
+/// read from a file, in a volume.
 /// </param>
-/// <param name="AtMm">Its middle in millimeters: x and y, and z in a volume.</param>
+/// <param name="AtMm">Its middle in millimeters: x and y, and z in a volume. Empty for a part left where its file puts it.</param>
 public sealed record NewElectrode(string Shape, IReadOnlyList<double> AtMm)
 {
     /// <summary>Its name, or null for one made from its shape.</summary>
@@ -77,6 +92,15 @@ public sealed record NewElectrode(string Shape, IReadOnlyList<double> AtMm)
 
     /// <summary>A rectangle's or a box's size along each axis, in millimeters.</summary>
     public IReadOnlyList<double>? SizeMm { get; init; }
+
+    /// <summary>
+    /// The radius of a ring's bore, in millimeters: a rectangle in a cross-section turned about the x axis. With
+    /// <see cref="OuterMm"/> it takes the place of the second number of <see cref="AtMm"/> and of <see cref="SizeMm"/>.
+    /// </summary>
+    public double? InnerMm { get; init; }
+
+    /// <summary>How far out a ring's metal goes from the x axis, in millimeters.</summary>
+    public double? OuterMm { get; init; }
 
     /// <summary>A disk's, a sphere's or a cylinder's radius, in millimeters.</summary>
     public double? RadiusMm { get; init; }
@@ -89,11 +113,20 @@ public sealed record NewElectrode(string Shape, IReadOnlyList<double> AtMm)
 
     /// <summary>What it holds, in volts.</summary>
     public double Volts { get; init; }
+
+    /// <summary>The STL or STEP file a part is read from.</summary>
+    public string? File { get; init; }
+
+    /// <summary>What the file's lengths are in: one of <see cref="ElectrodeCommand.PartUnits"/>. Null where the file says, as a STEP file does.</summary>
+    public string? FileUnit { get; init; }
+
+    /// <summary>Whether a file outside the model's project is copied to beside the model.</summary>
+    public bool CopyFile { get; init; }
 }
 
 /// <summary>What changing a model's electrodes did, or why it was not done.</summary>
 /// <param name="ModelPath">The model.</param>
-/// <param name="Action"><c>add</c>, <c>copy</c>, <c>move</c>, <c>resize</c>, <c>set</c> or <c>remove</c>.</param>
+/// <param name="Action"><c>add</c>, <c>copy</c>, <c>move</c>, <c>resize</c>, <c>turn</c>, <c>set</c>, <c>rename</c> or <c>remove</c>.</param>
 /// <param name="Name">The electrode's name.</param>
 /// <param name="Element">The field element that declares it.</param>
 /// <param name="Copies">How many electrodes the change was to: more than one where the declaration repeats.</param>
@@ -107,10 +140,13 @@ public sealed record ElectrodeEditOutcome(
 {
     /// <summary>Whether the declaration is a repeated set, whose copies are named <c>name-0</c>, <c>name-1</c>.</summary>
     public bool Repeated { get; init; }
+
+    /// <summary>The file that has to be copied for the model to find it, and where to, or null where none is.</summary>
+    public FileCopy? Copy { get; init; }
 }
 
 /// <summary>
-/// Adds, copies, moves, resizes and removes the electrodes a model declares, and sets what they hold:
+/// Adds, copies, moves, resizes, turns and removes the electrodes a model declares, and sets what they hold:
 /// <c>einzel electrode</c>, and what the window does when one is dragged.
 /// </summary>
 /// <remarks>
@@ -145,7 +181,7 @@ public static partial class ElectrodeCommand
     /// <param name="volume">Whether the element is a volume rather than a cross-section.</param>
     /// <returns>Their names, as the document spells them.</returns>
     public static IReadOnlyList<string> Shapes(bool volume) =>
-        volume ? ["box", "cylinder", "sphere"] : ["rectangle", "disk"];
+        volume ? ["box", "cylinder", "sphere", "mesh"] : ["rectangle", "disk"];
 
     /// <summary>Every electrode a model declares.</summary>
     /// <param name="modelPath">The model document.</param>
@@ -236,6 +272,27 @@ public static partial class ElectrodeCommand
         edit.Move(copy, byMm);
 
         return edit.Finish("copy", copy);
+    }
+
+    /// <summary>Gives an electrode another name, and its own settings names to go with it.</summary>
+    /// <param name="modelPath">The model document.</param>
+    /// <param name="name">Its name; one copy's name renames the whole repeated set.</param>
+    /// <param name="to">What to call it.</param>
+    /// <param name="element">The field element, or null where the name is in one only.</param>
+    /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
+    /// <remarks>
+    /// A setting goes with it where it is called after the electrode and no other electrode is made of it. Formulas that
+    /// use one are rewritten. One that a phase of the sequence sets keeps its name, and a study saved in the project goes
+    /// on asking for the old one.
+    /// </remarks>
+    /// <exception cref="EinzelException">There is no such electrode, or the name is taken.</exception>
+    public static (string Text, ElectrodeEditOutcome Outcome) Rename(string modelPath, string name, string to, int? element = null)
+    {
+        ArgumentNullException.ThrowIfNull(to);
+
+        var edit = new Editing(modelPath);
+
+        return edit.Finish("rename", edit.Rename(edit.Find(name, element), to.Trim()));
     }
 
     /// <summary>Removes an electrode, and the settings nothing uses without it.</summary>
@@ -352,7 +409,7 @@ public static partial class ElectrodeCommand
 
                 var name = NameOf(electrode, i);
                 var parts = model is null ? [] : PartsOf(model, element, name, electrode["repeat"] is not null);
-                var (volts, supplies) = HeldBy(model, solve, element, name, electrode["repeat"] is not null);
+                var (volts, supplies) = HeldBy(model, root, solve, electrode, element, name, electrode["repeat"] is not null);
 
                 found.Add(new DeclaredElectrode(
                     name, element, (string?)electrode["shape"] ?? string.Empty,
@@ -364,7 +421,12 @@ public static partial class ElectrodeCommand
                     Repeated = electrode["repeat"] is not null,
                     Radial = Rings(solve),
                     Faces = [.. FacesOf(solve, electrode, volume, parts.Count > 0 && !parts.Any(p => p.Low[1] > AxisMm))],
+                    Turns = TurnsOf(solve, electrode, volume),
+                    Cuts = CutsOf(solve, electrode, volume),
+                    Repeats = Repeats(solve, electrode, volume),
+                    Holes = (electrode["subtract"] as JsonArray)?.Count ?? 0,
                     Volts = volts,
+                    Formula = WorkedOutAs(root, electrode["potential"]),
                     Supplies = supplies,
                     Parts = parts,
                     Solved = model is null ? null : BoxOf(model, element),
@@ -696,10 +758,41 @@ public static partial class ElectrodeCommand
 
             var (element, volume, solve) = solves.First(s => wanted.Element is null || s.Element == wanted.Element);
             var dimensions = volume ? 3 : 2;
+            var ring = wanted.Shape == "rectangle" && !volume && Rings(solve);
+
+            if (wanted.InnerMm is not null || wanted.OuterMm is not null)
+            {
+                Require(
+                    ring, FlagPath.Of("inner-mm"), "only a ring has an inner and an outer radius",
+                    "a ring is a rectangle in a field that is the same all the way round its axis; give anything else its size");
+                if (wanted is not { InnerMm: >= 0.0 and var near, OuterMm: { } far } || !double.IsFinite(far) || far <= near)
+                {
+                    throw Refusal(
+                        FlagPath.Of("outer-mm"), "a ring goes from an inner radius to a larger outer one",
+                        "give both, --inner-mm and --outer-mm, neither less than 0");
+                }
+
+                if (wanted is not { AtMm: [var middle], SizeMm: [var length] })
+                {
+                    throw Refusal(
+                        FlagPath.Of("at-mm"), "a ring given by its radii has one place and one length, along the axis",
+                        "give one number to --at-mm and one to --size-mm");
+                }
+
+                wanted = wanted with { AtMm = [middle, 0.5 * (near + far)], SizeMm = [length, far - near] };
+            }
 
             Require(
                 Shapes(volume).Contains(wanted.Shape, StringComparer.Ordinal), FlagPath.Of("shape"),
                 $"a {(volume ? "volume" : "cross-section")} takes no '{wanted.Shape}'", $"it takes {string.Join(", ", Shapes(volume))}");
+
+            if (wanted.Shape == "mesh")
+            {
+                return AddPart(wanted, element, solve);
+            }
+
+            Require(
+                wanted.File is null, FlagPath.Of("file"), $"a {wanted.Shape} is not read from a file", "a part that is has --shape mesh");
             Require(
                 wanted.AtMm.Count == dimensions && wanted.AtMm.All(double.IsFinite), FlagPath.Of("at-mm"),
                 $"the middle is {dimensions} numbers here", dimensions == 3 ? "give x,y,z in millimeters" : "give x,y in millimeters");
@@ -716,7 +809,7 @@ public static partial class ElectrodeCommand
 
             string Length(string what, double mm, string about, bool positive = false)
             {
-                Require(double.IsFinite(mm) && (!positive || mm > 0.0), FlagPath.Of(what.StartsWith("center", StringComparison.Ordinal) ? "at-mm" : what.StartsWith("size", StringComparison.Ordinal) ? "size-mm" : what + "-mm"), $"its {what} must be a {(positive ? "positive" : "finite")} length", "give it in millimeters");
+                Require(double.IsFinite(mm) && (!positive || mm > 0.0), FlagPath.Of(what.StartsWith("center", StringComparison.Ordinal) ? "at-mm" : what.StartsWith("size", StringComparison.Ordinal) || what.EndsWith("erRadius", StringComparison.Ordinal) ? "size-mm" : what + "-mm"), $"its {what} must be a {(positive ? "positive" : "finite")} length", "give it in millimeters");
                 var setting = Unused(stem + char.ToUpperInvariant(what[0]) + what[1..]);
                 Parameters[setting] = Setting(mm, "mm", about);
                 return setting;
@@ -734,6 +827,18 @@ public static partial class ElectrodeCommand
                     for (var axis = 0; axis < dimensions; axis++)
                     {
                         var letter = AxisNames[axis].ToUpperInvariant();
+
+                        // A ring is spoken of by its bore, and a setting for each radius is what a drawing has.
+                        if (ring && axis == 1)
+                        {
+                            var (at, half) = (wanted.AtMm[1], wanted.SizeMm![1] / 2.0);
+
+                            Require(half > 0.0 && double.IsFinite(half), FlagPath.Of("size-mm"), "its sizeY must be a positive length", "give it in millimeters");
+                            electrode["minY"] = Formula(Length("innerRadius", Tidy(wanted.InnerMm ?? (at - half)), $"The radius of the bore of '{name}'."));
+                            electrode["maxY"] = Formula(Length("outerRadius", Tidy(wanted.OuterMm ?? (at + half)), $"How far '{name}' reaches from the axis."));
+                            continue;
+                        }
+
                         var middle = Middle(axis);
                         var size = Length("size" + letter, wanted.SizeMm![axis], $"The size of '{name}' along {AxisNames[axis]}.", positive: true);
 
@@ -832,9 +937,102 @@ public static partial class ElectrodeCommand
             return original with { Electrode = copy, Name = called };
         }
 
+        public Target Rename(Target target, string to)
+        {
+            Require(to.Length > 0, FlagPath.Of("as"), "an electrode's name cannot be blank", "give a word");
+
+            if (to == target.Name)
+            {
+                return target;
+            }
+
+            RequireFree(target.Solve, to, "as");
+
+            // The detector's collectors name electrodes, by a stem where there are several.
+            var collectors = _root["detector"]?["collectors"] as JsonArray ?? [];
+            var stem = collectors.Select(c => (string?)c).FirstOrDefault(c => c is not null && ViewportElectrodes.Covers(c, to));
+            var collected = collectors.Any(c => c is not null && ViewportElectrodes.Covers((string)c!, target.Name));
+
+            Require(
+                collected || stem is null, FlagPath.Of("as"),
+                $"the detector collects every electrode called '{stem}', so '{to}' would become a part of it", "give another name");
+
+            // A name there may be other electrodes' as well, and they go on being collected as they were.
+            var alongside = Solves().SelectMany(s => (s.Solve["electrodes"] as JsonArray ?? []).Select((e, i) => (Electrode: e as JsonObject, i)))
+                .Where(e => e.Electrode is not null && e.Electrode != target.Electrode)
+                .Select(e => (Name: NameOf(e.Electrode!, e.i), Several: e.Electrode!["repeat"] is not null)).ToList();
+
+            bool Others(string collector) => alongside.Exists(e => ViewportElectrodes.Covers(collector, e.Name)
+                || (e.Several && collector.StartsWith(e.Name + "-", StringComparison.Ordinal)));
+
+            Require(
+                !collected || !alongside.Exists(e =>
+                    ViewportElectrodes.Covers(to, e.Name) && !collectors.Any(c => ViewportElectrodes.Covers((string)c!, e.Name))), FlagPath.Of("as"),
+                $"the detector collects '{target.Name}', and would collect every electrode whose name starts with '{to}-' with it", "give another name");
+
+            foreach (var one in collectors.Select(c => (string?)c).OfType<string>().Where(c => c == target.Name
+                || (target.Electrode["repeat"] is not null && c.StartsWith(target.Name + "-", StringComparison.Ordinal))).ToList())
+            {
+                var at = collectors.Select(c => (string?)c).ToList().IndexOf(one);
+
+                if (Others(one))
+                {
+                    collectors.Insert(at + 1, to + one[target.Name.Length..]);
+                    _changed.Add($"the detector collects {to + one[target.Name.Length..]}, and {one} as before");
+                }
+                else
+                {
+                    collectors[at] = to + one[target.Name.Length..];
+                }
+            }
+
+            if (collected && !collectors.Any(c => ViewportElectrodes.Covers((string)c!, to) || ((string)c!).StartsWith(to + "-", StringComparison.Ordinal)))
+            {
+                collectors.Add(to);
+                _changed.Add($"{to} is among what the detector collects by its own name now");
+            }
+
+            var (from, into) = (Stem(target.Name), Stem(to));
+            var others = Solves().SelectMany(s => s.Solve["electrodes"] as JsonArray ?? []).OfType<JsonObject>().Where(e => e != target.Electrode).ToList();
+
+            foreach (var setting in Parameters.Select(p => p.Key).ToList())
+            {
+                if (!setting.StartsWith(from, StringComparison.Ordinal) || setting.Length == from.Length || !char.IsUpper(setting[from.Length])
+                    || !Refers(target.Electrode, setting) || others.Exists(e => Refers(e, setting)) || SetByAPhase(setting))
+                {
+                    continue;
+                }
+
+                var own = Unused(into + setting[from.Length..]);
+
+                // In its place among the others, since that is the order they are listed in.
+                var all = Parameters.Select(p => (Name: p.Key == setting ? own : p.Key, Value: p.Value?.DeepClone())).ToList();
+
+                Parameters.Clear();
+
+                foreach (var (called, value) in all)
+                {
+                    Parameters[called] = value;
+                }
+
+                if ((string?)Parameters[own]!["description"] is { } about)
+                {
+                    Parameters[own]!["description"] = about.Replace($"'{target.Name}'", $"'{to}'", StringComparison.Ordinal);
+                }
+
+                Rename(_root, setting, own);
+                _changed.Add($"setting {setting} is called {own}");
+            }
+
+            target.Electrode["name"] = to;
+            _changed.Add($"{to} was called {target.Name}");
+
+            return target with { Name = to };
+        }
+
         public void Remove(Target target)
         {
-            var orphans = new Queue<string>(Parameters.Select(p => p.Key).Where(k => Refers(target.Electrode, k)));
+            var own = Parameters.Select(p => p.Key).Where(k => Refers(target.Electrode, k)).ToList();
             var electrodes = (target.Solve["electrodes"] as JsonArray)!;
 
             // An unnamed electrode is called after its place in the list, so those after this one would
@@ -851,6 +1049,13 @@ public static partial class ElectrodeCommand
 
             electrodes.Remove(target.Electrode);
             _changed.Add($"{target.Name} removed");
+            Sweep(own);
+        }
+
+        // Takes out the settings that something taken out used and nothing else does.
+        private void Sweep(IEnumerable<string> used)
+        {
+            var orphans = new Queue<string>(used);
 
             while (orphans.TryDequeue(out var setting))
             {
@@ -872,8 +1077,15 @@ public static partial class ElectrodeCommand
         public (string Text, ElectrodeEditOutcome Outcome) Finish(string action, Target target)
         {
             var document = ModelJson.Parse(_root.ToJsonString());
-            var text = ModelJson.Write(document);
             var after = ModelValidator.Validate(document, null, Path.GetDirectoryName(_path));
+
+            if (_named is not null)
+            {
+                target.Electrode["file"] = _named;
+                document = ModelJson.Parse(_root.ToJsonString());
+            }
+
+            var text = ModelJson.Write(document);
             var repeated = target.Electrode["repeat"] is not null;
             var notes = _notes;
             var errors = after.Errors;
@@ -886,7 +1098,7 @@ public static partial class ElectrodeCommand
             var stoodAt = _before.Model is { } earlier && action is "move" or "resize" ? PartsOf(earlier, target.Element, target.Name, repeated) : [];
 
             // What it holds says nothing of where it is.
-            if (action != "set" && parts.Count > 0 && BoxOf(after.Model!, target.Element) is { } box)
+            if (action is not ("set" or "rename") && parts.Count > 0 && BoxOf(after.Model!, target.Element) is { } box)
             {
                 bool Outside((string Name, double[] Low, double[] High) p) =>
                     Enumerable.Range(0, box.Low.Length).Any(a => p.High[a] <= box.Low[a] || p.Low[a] >= box.High[a]);
@@ -928,7 +1140,7 @@ public static partial class ElectrodeCommand
             }
 
             // The first is known of any model, and the second only of one that validates.
-            if (_emptied || (action == "resize" && errors.Count == 0 && parts.Count > 0 && Hollow(after.Model!, target.Element, target.Name, repeated)))
+            if (_emptied || (action is "resize" or "cut" && errors.Count == 0 && parts.Count > 0 && Hollow(after.Model!, target.Element, target.Name, repeated)))
             {
                 refused = true;
                 errors =
@@ -938,7 +1150,7 @@ public static partial class ElectrodeCommand
                         Code = ErrorCodes.ValueOutOfBounds,
                         Path = $"/fields/{target.Element}",
                         Constraint = $"nothing would be left of '{target.Name}'",
-                        Suggestion = "remove it if it is not wanted",
+                        Suggestion = action == "cut" ? "make the hole smaller than the electrode" : "remove it if it is not wanted",
                     },
                 ];
             }
@@ -949,9 +1161,9 @@ public static partial class ElectrodeCommand
                 notes.Add($"a hole that came out of '{target.Name}' no longer does: the metal now goes past the hole's end, so make the hole longer if it is to stay open");
             }
 
-            if (copies > 1)
+            if (copies > 1 && action != "repeat")
             {
-                notes.Add($"'{target.Name}' is one declaration repeated {copies} times, so all {copies} changed together");
+                notes.Add($"'{target.Name}' is a set of {copies} written once, so all {copies} changed together");
             }
 
             // What was wrong before the edit does not stop it, or a broken model could not be mended this way. What the
@@ -961,6 +1173,7 @@ public static partial class ElectrodeCommand
             return (text, new ElectrodeEditOutcome(_path, action, target.Name, target.Element, copies, applied, _changed, notes, errors)
             {
                 Repeated = repeated,
+                Copy = applied ? _copy : null,
             });
         }
 

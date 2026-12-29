@@ -152,6 +152,20 @@ public sealed class ProjectViewTests(ITestOutputHelper output) : IDisposable
         Assert.False(stale.Current);
         Assert.NotEmpty(stale.Drift);
         Assert.Equal(1, edited.Drifted);
+        Assert.Equal((1, null), (stale.Results, stale.OnlySome));
+
+        // Scanned and run after the edit, and edited and run again: the run stands, and it is the scan that does not.
+        StudyCommand.Scan(model, new ScanRequest("ion/massToCharge", 400, 600, "flightTime", 2), new Einzel.Project.ProjectLayout(_root));
+        Assert.Equal(0, Cli("run", model).ExitCode);
+        Assert.Null(Assert.Single(ProjectCommand.Execute(_root).Models, m => m.Ran).OnlySome);
+
+        Edit(model);
+        Assert.Equal(0, Cli("run", model).ExitCode);
+
+        var partly = Assert.Single(ProjectCommand.Execute(_root).Models, m => m.Ran);
+        Assert.False(partly.Current);
+        Assert.Equal("1 of 2 results still stands; to be run again: refl-ion-massToCharge-flightTime.scan", partly.OnlySome);
+        Assert.Contains("to be run again: refl-ion-massToCharge", Cli("project", _root).Stderr, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -461,5 +475,93 @@ public sealed class ProjectViewTests(ITestOutputHelper output) : IDisposable
         // CLI-2: diagnostics on stderr, results on stdout.
         Assert.Contains("project.nothing-run", stderr, StringComparison.Ordinal);
         Assert.DoesNotContain("project.nothing-run", stdout, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A model saved to a folder of its own is in what that folder is said to hold, with its results, and other JSON is
+    /// not; once there is a <c>models/</c> folder, the models are what is in it.
+    /// </summary>
+    [Fact]
+    public void AModelInAPlainFolderIsListed()
+    {
+        Directory.CreateDirectory(_root);
+        var path = Path.Combine(_root, "refl.json");
+        Assert.Equal(0, Cli("new", path, "--from-example", "single-stage-reflectron").ExitCode);
+        File.WriteAllText(Path.Combine(_root, "package.json"), """{ "name": "other", "fields": [] }""");
+        File.WriteAllText(Path.Combine(_root, "notes.json"), """{ "schemaVersion": 1 }""");
+        File.WriteAllText(Path.Combine(_root, "list.json"), "[1, 2]");
+        File.WriteAllText(Path.Combine(_root, "broken.json"), "{");
+
+        Assert.False(Assert.Single(ProjectCommand.ForModel(path).Models).Ran);
+        Assert.Equal(0, Cli("run", path).ExitCode);
+
+        var model = Assert.Single(ProjectCommand.ForModel(path).Models);
+        Assert.Equal(("refl.json", true, true, true), (model.Path, model.Valid, model.Ran, model.Current));
+        Assert.Empty(ProjectCommand.Execute(_root).Orphans);
+
+        // A stored run finds its model there though both have been given other names, and a doctor counts it.
+        File.Move(path, Path.Combine(_root, "renamed.json"));
+        var verified = Assert.Single(VerifyCommand.Execute(_root).Results);
+        Assert.Equal(("renamed.json", true), (verified.Model, verified.ModelMatches));
+        Assert.Contains(ProjectCommands.Doctor(_root).Checks, c => c is { Check: "models", Ok: true, Detail: "1 model file(s)" });
+
+        Directory.CreateDirectory(Path.Combine(_root, "models"));
+        Assert.Empty(ProjectCommand.Execute(_root).Models);
+    }
+
+    /// <summary>
+    /// A model in a plain folder has its studies beside it, and running one by its own path writes to the same place describing it does. The
+    /// results went to studies/results, and the ones the project shows stayed out of date however often it was run.
+    /// </summary>
+    [Fact]
+    public void AStudyRunByItsPathWritesWhereItWasFirstWritten()
+    {
+        Directory.CreateDirectory(_root);
+        var model = Path.Combine(_root, "box.json");
+        Assert.Equal(0, Cli("new", model, "--from-template", "empty-flat-box").ExitCode);
+        Assert.Equal(0, Cli("scan", model, "--parameter", "platePotential", "--from", "0", "--to", "10", "--figure", "flightTime", "--points", "2").ExitCode);
+
+        var study = Assert.Single(Directory.GetFiles(Path.Combine(_root, "studies"), "*.json"));
+        Assert.Equal(0, Cli("outline", model, "--set", "ion/massToCharge=600").ExitCode);
+        Assert.False(ProjectCommand.Execute(_root).Models.Single(m => m.Path.EndsWith("box.json", StringComparison.Ordinal)).Current);
+
+        Assert.Equal(0, Cli("scan", study).ExitCode);
+        Assert.False(Directory.Exists(Path.Combine(_root, "studies", "results")));
+        Assert.True(ProjectCommand.Execute(_root).Models.Single(m => m.Path.EndsWith("box.json", StringComparison.Ordinal)).Current);
+    }
+
+    /// <summary>A folder is its own project where it is in none, and a model in a folder that happens to be called tests is that folder's.</summary>
+    [Fact]
+    public void AFolderIsItsOwnProject()
+    {
+        var folder = Path.Combine(_root, "tests");
+        Directory.CreateDirectory(folder);
+        Assert.Equal(folder, Einzel.Project.ProjectLayout.Of(folder).Root);
+
+        var model = Path.Combine(folder, "box.json");
+        Assert.Equal(0, Cli("new", model, "--from-template", "empty-flat-box").ExitCode);
+        Assert.Equal(folder, Einzel.Project.ProjectLayout.Of(model).Root);
+
+        var other = Path.Combine(folder, "flight.json");
+        File.WriteAllText(other, "{ \"model\": \"../box.json\" }");
+        Assert.Equal(_root, Einzel.Project.ProjectLayout.Of(other).Root);
+    }
+
+    /// <summary>A model kept outside models/ that has been run is listed with its results, which may be out of date like any other's.</summary>
+    [Fact]
+    public void AModelKeptElsewhereIsListedOnceItIsRun()
+    {
+        Init();
+        Directory.CreateDirectory(Path.Combine(_root, "old"));
+        var model = Path.Combine(_root, "old", "box.json");
+        Assert.Equal(0, Cli("new", model, "--from-template", "empty-flat-box").ExitCode);
+        Assert.DoesNotContain(ProjectCommand.Execute(_root).Models, m => m.Path.EndsWith("box.json", StringComparison.Ordinal));
+
+        Assert.Equal(0, Cli("run", model).ExitCode);
+        Assert.Equal(0, Cli("outline", model, "--set", "ion/massToCharge=600").ExitCode);
+
+        var listed = Assert.Single(ProjectCommand.Execute(_root).Models, m => m.Path.EndsWith("box.json", StringComparison.Ordinal));
+        Assert.True(listed.Ran);
+        Assert.False(listed.Current);
     }
 }

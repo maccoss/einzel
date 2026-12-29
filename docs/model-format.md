@@ -1,4 +1,4 @@
-# Model format, schema 0.36
+# Model format, schema 0.37
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -452,7 +452,7 @@ A run writes every crossing as a row of `results/<model>.crossings.csv`:
 | column | |
 | --- | --- |
 | `plane` | the plane's name |
-| `ion` | the ion's index in the cloud, from 0; 0 for a model with no cloud |
+| `ion` | the ion's index in the cloud, from 0; 0 for a model with no cloud. A picture numbers the same ions from 1 (`--select-ion`) |
 | `crossing` | which of that ion's crossings of that plane, from 1 |
 | `direction` | `1` along the normal, `-1` against it |
 | `time_us` | when, from launch |
@@ -781,6 +781,8 @@ accurate as `solved2d` with the matching symmetry.
 
 ### A mesh: a part read from an STL or STEP file (schema 0.22; scaled and turned, 0.23; STEP, 0.29)
 
+`einzel electrode add --shape mesh`, and **Add electrode** in the window, write what follows from the file (`docs/cli.md`, "Moving and adding electrodes").
+
 ```json
 { "name": "repeller", "shape": "mesh",
   "file": "parts/repeller.stl", "fileUnit": "mm",
@@ -819,6 +821,10 @@ and an outline in a drawing, with nothing special-cased anywhere.
   axis toward the origin, the sense a box's `tiltHalfTurns` has. A part turned by quarter
   turns keeps its flat faces exactly on the planes they were written on. The order
   matters: a quarter turn about x and then one about z is not the two the other way round.
+- **`rotateAbout`** is `origin`, the default, or `middle` (schema 0.37): the middle of the box
+  the file draws the part in, which then stays where it is whatever the angle. A part drawn far
+  from its file's origin swings a long way when it is turned about that, so an angle meant to be
+  typed over or scanned is about the middle. `einzel electrode turn` writes this one.
 - **The order is scale, then turn, then move**, all about the file's own origin, so the
   offsets say where that origin ends up. To turn a part about some other point, export it
   with that point at the origin.
@@ -1893,7 +1899,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.36 all load, and a test reads a document at every version the
+Schema 0.1 through 0.37 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed. That has one exception, made before
@@ -1914,7 +1920,8 @@ cloud, 0.28 `species` in a run that flies trajectories, 0.29 a `mesh` read from 
 STEP file with its `chordTolerance`, 0.30 the `importedMagnetic` field element, 0.31
 a `source` on a species, 0.32 `imageCharges` in a packet's self-field, 0.33 the
 American spelling of the keys, 0.34 several `species` with `"spaceCharge": "direct"`,
-0.35 a `recorded` source, and 0.36 a gas's `crossSectionSpeedExponent`. All but 0.33 are
+0.35 a `recorded` source, 0.36 a gas's `crossSectionSpeedExponent`, and 0.37 a mesh's
+`rotateAbout`. All but 0.33 are
 purely additive, and 0.33 still reads what came before it, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,

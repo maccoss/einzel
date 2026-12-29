@@ -1618,7 +1618,7 @@ public static class ViewportCommand
 
         // Once, not once per element: a bundle of four thousand ions is a million points
         // to walk, and every translational element would walk all of them again.
-        var flight = Along(paths);
+        var flight = Along(paths, model);
 
         void Cover(double potential)
         {
@@ -1648,6 +1648,15 @@ public static class ViewportCommand
                 var half = 0.5 * (plane.MaxY - plane.MinY);
                 var (nearZ, farZ) = flight ?? (-half, half);
 
+                // Ions thrown out across a trap keep to a tenth of a millimeter of its length, and metal that thin is an outline.
+                var thin = flight is not null && farZ - nearZ < ShallowestDrawn * 2.0 * half;
+
+                if (thin)
+                {
+                    var middle = 0.5 * (nearZ + farZ);
+                    (nearZ, farZ) = (middle - (ShallowestDrawn * half), middle + (ShallowestDrawn * half));
+                }
+
                 if (plane.Symmetry == SolveSymmetry.Translational && plane.Electrodes.Count > 0)
                 {
                     warnings.Add(new ValidityWarning(
@@ -1657,7 +1666,8 @@ public static class ViewportCommand
                         + (flight is null
                             ? "which is the transverse span of the solve domain because "
                                 + "nothing was flown to measure"
-                            : "which is as far as the ions reach")
+                            : thin ? "which is a quarter of the height of the solve domain because the ions keep to less"
+                            : "which is as far as the ions reach, and from where they start to a detector that faces along it")
                         + " - a drawing convention rather than a dimension of the instrument",
                         WarningSeverity.Provenance));
                 }
@@ -1801,6 +1811,9 @@ public static class ViewportCommand
         return (surfaces, low, high);
     }
 
+    /// <summary>The least depth a cross-section is drawn to, as a part of its height.</summary>
+    private const double ShallowestDrawn = 0.25;
+
     /// <summary>Where the ions reach along the invariant axis, in meters.</summary>
     /// <remarks>
     /// <para>
@@ -1813,8 +1826,12 @@ public static class ViewportCommand
     /// Padded past the outermost ion by a twentieth of the span, so a rod ends beyond the
     /// beam rather than flush with it. Absent when nothing was flown.
     /// </para>
+    /// <para>
+    /// As far as the detector too, where it faces along the axis and the ions fly along it. The rods of a mass filter that loses every ion
+    /// halfway were drawn half as long as with the voltages that pass them, so the metal changed with the voltage.
+    /// </para>
     /// </remarks>
-    private static (double Min, double Max)? Along(IReadOnlyList<TrajectoryPath>? paths)
+    private static (double Min, double Max)? Along(IReadOnlyList<TrajectoryPath>? paths, CompiledModel model)
     {
         if (paths is null || paths.Count == 0)
         {
@@ -1828,6 +1845,18 @@ public static class ViewportCommand
         {
             low = Math.Min(low, point[2] * 1e-3);
             high = Math.Max(high, point[2] * 1e-3);
+        }
+
+        if (high > low)
+        {
+            low = Math.Min(low, model.SourcePosition.Z);
+            high = Math.Max(high, model.SourcePosition.Z);
+
+            if (Math.Abs(model.DetectorNormal.Z) > Math.Max(Math.Abs(model.DetectorNormal.X), Math.Abs(model.DetectorNormal.Y)))
+            {
+                low = Math.Min(low, model.DetectorPoint.Z);
+                high = Math.Max(high, model.DetectorPoint.Z);
+            }
         }
 
         var pad = 0.05 * (high - low);

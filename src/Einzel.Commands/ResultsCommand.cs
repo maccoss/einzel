@@ -251,7 +251,7 @@ public static class ResultsCommand
             null,
             Path.GetDirectoryName(absolute)).Model;
 
-        var ofEach = figures.Select(Grouped).ToList();
+        var ofEach = figures.Select(f => Grouped(f, preview)).ToList();
         var stepsADensity = ran is not null && FiguresOfMerit.StepsADensity(ran);
 
         if (ran is { IsMixture: true })
@@ -285,7 +285,7 @@ public static class ResultsCommand
     }
 
     /// <summary>One ion's figures by the class of each, those it does not have among them.</summary>
-    private static IReadOnlyList<FigureClass> Grouped(IReadOnlyDictionary<string, MeasuredJson> figures)
+    private static List<FigureClass> Grouped(IReadOnlyDictionary<string, MeasuredJson> figures, bool preview)
     {
         var classes = new List<FigureClass>();
 
@@ -293,7 +293,7 @@ public static class ResultsCommand
         {
             var members = FiguresOfMerit.All
                 .Where(f => Named(f.Class) == name)
-                .Select(f => Report(f, figures))
+                .Select(f => Report(f, figures, preview))
                 .ToList();
 
             if (members.Count > 0)
@@ -378,12 +378,14 @@ public static class ResultsCommand
 
     /// <summary>One figure, with its envelope or the reason there is none.</summary>
     private static ReportedFigure Report(
-        FigureOfMeritInfo figure, IReadOnlyDictionary<string, MeasuredJson> figures) =>
+        FigureOfMeritInfo figure, IReadOnlyDictionary<string, MeasuredJson> figures, bool preview) =>
         new(figure.Name,
             Named(figure.Class),
             figure.Description,
             figures.TryGetValue(figure.Name, out var measured) ? Envelope(figure.Name, measured) : null,
-            figures.ContainsKey(figure.Name) ? null : "this run did not produce it");
+            figures.ContainsKey(figure.Name) ? null
+                : preview ? "a quick look gives the flight time alone, and a run gives those of these that the model has"
+                : "this run did not produce it");
 
     /// <summary>The wire envelope, in the shape this command's callers see.</summary>
     private static FigureEnvelope Envelope(string figure, MeasuredJson measured) =>
@@ -467,11 +469,7 @@ public static class ResultsCommand
             RunProgress? progress,
             CancellationToken stopping)
     {
-        // The project the model sits in, or the directory it sits in. Never the working
-        // directory: a study kept outside any project once wrote its results into
-        // whatever tree the caller happened to be standing in.
-        var project = ProjectLayout.Find(modelPath)
-            ?? new ProjectLayout(Path.GetDirectoryName(modelPath)!);
+        var project = ProjectLayout.Of(modelPath);
 
         // Whether the run has returned, and so stored its pair. Asked by the listener at
         // each report, so a stop says truthfully which side of that write it fell on.

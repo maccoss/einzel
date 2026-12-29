@@ -203,7 +203,7 @@ public static class ModelSchema
     /// <remarks>
     /// 0.3 adds the source cloud, 0.5 the mutual Coulomb force, 0.6 the model-level
     /// sequence, 0.8 a tilt on a cross-section's extrusion axis, 0.9 the polygon
-    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence, 0.19 electrodes that collect, 0.20 a transparent electrode, 0.21 a shape cut out of a volume electrode, 0.22 an electrode read from an STL file, 0.23 that part's scale and turns, 0.24 further detector planes, 0.29 an electrode read from a STEP file, 0.30 a magnetic field read from a file, 0.31 a source on a species, 0.32 image charges in a packet's self-field, 0.33 American spelling of the keys (<c>centerX</c> and its kin), the earlier spelling still read in a document that declares an earlier version, 0.34 several species pushing on each other as trajectories, 0.35 a source that is the ions another run recorded, 0.36 a cross section that falls with speed. All additive, so every
+    /// electrode, 0.15 the uniform magnetic field, 0.16 a detector's radius, 0.17 a continuous beam's rate, 0.18 a rate per species and a mixture in a sequence, 0.19 electrodes that collect, 0.20 a transparent electrode, 0.21 a shape cut out of a volume electrode, 0.22 an electrode read from an STL file, 0.23 that part's scale and turns, 0.24 further detector planes, 0.29 an electrode read from a STEP file, 0.30 a magnetic field read from a file, 0.31 a source on a species, 0.32 image charges in a packet's self-field, 0.33 American spelling of the keys (<c>centerX</c> and its kin), the earlier spelling still read in a document that declares an earlier version, 0.34 several species pushing on each other as trajectories, 0.35 a source that is the ions another run recorded, 0.36 a cross section that falls with speed, 0.37 a part turned about its own middle. All additive, so every
     /// earlier document still reads - but a document whose ions push on each other
     /// genuinely is not a 0.4 document, and saying so is cheaper than an older build
     /// reading it, ignoring the field it does not know, and reporting a different flight
@@ -211,7 +211,7 @@ public static class ModelSchema
     /// case in a sharper form: an older build would solve the untilted cross-section and
     /// report a converging analyzer as a parallel one.
     /// </remarks>
-    public const string CurrentVersion = "0.36";
+    public const string CurrentVersion = "0.37";
 
     /// <summary>Versions this build can read.</summary>
     /// <remarks>
@@ -221,7 +221,7 @@ public static class ModelSchema
     /// </remarks>
     public static IReadOnlyList<string> SupportedVersions { get; } =
         ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12",
-         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28", "0.29", "0.30", "0.31", "0.32", "0.33", "0.34", "0.35", "0.36"];
+         "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19", "0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28", "0.29", "0.30", "0.31", "0.32", "0.33", "0.34", "0.35", "0.36", "0.37"];
 }
 
 /// <summary>The ion being tracked.</summary>
@@ -1001,7 +1001,7 @@ public sealed record TransportDocument
     /// <summary>
     /// <c>trajectory</c>, which flies each ion and is right below about 1e-2 mbar, or
     /// <c>diffusion</c>, which follows a density of ions through a gas and is right above
-    /// that. REG-1 makes these peer implementations. A phase of a sequence may say its own.
+    /// that (REG-1). A phase of a sequence may say its own.
     /// </summary>
     public string Mode { get; init; } = "trajectory";
 
@@ -1013,7 +1013,7 @@ public sealed record TransportDocument
 
     /// <summary>
     /// Interval at which the trajectory is sampled for rendering and export.
-    /// TRJ-1: this stream has its own cadence, independent of integration steps.
+    /// This stream has its own cadence, independent of integration steps (TRJ-1).
     /// </summary>
     public QuantityValue? SampleInterval { get; init; }
 
@@ -1234,8 +1234,8 @@ public sealed record GasDocument
     public VectorValue? DriftVelocity { get; init; }
 
     /// <summary>
-    /// An imported neutral velocity <em>field</em>, which is what GAS-1 asks for and
-    /// what spec figure 4 requires above about 1e-2 mbar.
+    /// An imported neutral velocity <em>field</em> (GAS-1), which is
+    /// needed above about 1e-2 mbar.
     /// </summary>
     /// <remarks>
     /// Referenced, never embedded (PRJ-2): a CFD field is thousands of numbers, and

@@ -446,16 +446,22 @@ public static class ProjectCommands
         {
             var layout = new ProjectLayout(Path.GetFullPath(root));
             var models = Directory.Exists(layout.Models);
+            var count = layout.ModelFiles().Count;
 
             Add(new DoctorCheck(
                 "project",
-                models,
-                models ? layout.Root : $"no models directory under {layout.Root}; run 'einzel init' there"));
+                models || count > 0,
+                models ? layout.Root
+                : count > 0 ? $"{layout.Root}, a plain folder with its models in it"
+                : $"no models directory under {layout.Root}; run 'einzel init' there"));
+
+            if (models || count > 0)
+            {
+                Add(new DoctorCheck("models", count > 0, $"{count} model file(s)"));
+            }
 
             if (models)
             {
-                var count = Directory.EnumerateFiles(layout.Models, "*.json").Count();
-                Add(new DoctorCheck("models", count > 0, $"{count} model file(s)"));
                 Add(GuidanceDrift(layout));
             }
         }

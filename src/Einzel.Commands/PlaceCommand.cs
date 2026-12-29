@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 using Einzel.Core.Errors;
+using Einzel.Core.Geometry;
 using Einzel.Core.Model;
 using Einzel.Core.Units;
 
@@ -63,6 +65,32 @@ public static class PlaceCommand
         return edit.Finish(called);
     }
 
+    /// <summary>Points one another way: where the ions set off to, which way a detector faces, which way through a plane counts as through.</summary>
+    /// <param name="modelPath">The model document.</param>
+    /// <param name="kind">What to turn.</param>
+    /// <param name="name">Which, as for <see cref="Move"/>.</param>
+    /// <param name="facing">How much of the way is along x, y and z.</param>
+    /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
+    /// <remarks>
+    /// All three parts at once: written one at a time, the way from x to z goes through a direction of no length, which is refused.
+    /// A detector the ions would then start behind is swung round to be as far from them as it was, since no flight reaches the
+    /// back of one, and one without an edge has no other way it can be moved first.
+    /// </remarks>
+    /// <exception cref="EinzelException">There is no such thing, or the way is not one.</exception>
+    public static (string Text, NamedEditOutcome Outcome) Turn(string modelPath, PlaceKind kind, string? name, IReadOnlyList<double> facing)
+    {
+        ArgumentNullException.ThrowIfNull(facing);
+
+        if (facing.Count != 3 || !facing.All(double.IsFinite) || facing.All(d => d == 0.0))
+        {
+            throw Refused("facing", "a way is how much of it is along x, y and z, and not nothing along all three", "give x,y,z such as 0,0,1");
+        }
+
+        var edit = new Editing(modelPath);
+
+        return edit.Finish(edit.Turn(kind, name, facing), "turn");
+    }
+
     private sealed class Editing : ModelEditing
     {
         private readonly Dictionary<string, Quantity>? _values;
@@ -123,11 +151,53 @@ public static class PlaceCommand
             }
         }
 
-        public (string Text, NamedEditOutcome Outcome) Finish(string called)
+        public string Turn(PlaceKind kind, string? name, IReadOnlyList<double> facing)
+        {
+            // What holds the place holds the way too.
+            var (vector, _, called) = Find(kind, name);
+            var holder = vector.Parent as JsonObject;
+
+            if (kind == PlaceKind.Source && holder?.Parent is JsonObject source && source["recorded"] == holder)
+            {
+                throw Refused("facing", "its ions set off the way they were recorded", "turn them by the settings called 'ions turned about', or take the recording out");
+            }
+
+            var way = kind == PlaceKind.Source ? "direction" : "normal";
+
+            if (holder![way]?["expression"] is JsonArray formulas)
+            {
+                Say($"{called} was pointed by a formula, ({string.Join(", ", formulas.Select(f => f?.ToString()))}), and is no longer");
+            }
+
+            // Adding nothing makes a negative zero an ordinary one.
+            holder[way] = new JsonObject { ["value"] = new JsonArray(facing[0] + 0.0, facing[1] + 0.0, facing[2] + 0.0) };
+
+            if (kind == PlaceKind.Detector && name is null && Before.Model is { } model)
+            {
+                var normal = new Vec3(facing[0], facing[1], facing[2]).Normalized();
+                // How far apart they are, and not how far along the way it faces: turned a quarter it faces past the ions, a hair ahead of them.
+                var ahead = (model.SourcePosition - model.DetectorPoint).Length;
+
+                // In the plane is where one turned a quarter leaves the source, and rounding puts it on either side.
+                if (Vec3.Dot(model.SourcePosition - model.DetectorPoint, normal) <= 1e-9 * ahead && Vec3.Dot(model.SourcePosition - model.DetectorPoint, model.DetectorNormal) > 0.0)
+                {
+                    var by = model.SourcePosition - (normal * ahead) - model.DetectorPoint;
+
+                    Move(vector, "detector", called, [.. new[] { by.X, by.Y, by.Z }.Select(d => Tidy(1e3 * d))]);
+                    Say($"{called} is swung round the ion source, {(1e3 * ahead).ToString("G6", CultureInfo.InvariantCulture)} mm from it as before");
+                }
+            }
+
+            Say($"{called} {(kind == PlaceKind.Source ? "sends ions" : "faces")} along ({string.Join(", ", facing.Select(f => (f + 0.0).ToString("0.######", CultureInfo.InvariantCulture)))})");
+
+            return called;
+        }
+
+        public (string Text, NamedEditOutcome Outcome) Finish(string called, string action = "move")
         {
             var (text, applied, changed, errors) = Finished();
 
-            return (text, new NamedEditOutcome(ModelPath, "move", called, applied, changed, errors));
+            return (text, new NamedEditOutcome(ModelPath, action, called, applied, changed, errors));
         }
 
         private (JsonObject Vector, string Stem, string Called) Source(string? ion)

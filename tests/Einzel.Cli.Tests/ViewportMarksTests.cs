@@ -294,4 +294,125 @@ public sealed class ViewportMarksTests : IDisposable
         Assert.Contains("It reaches 5 mm from there", marks[3].Lines()[1], StringComparison.Ordinal);
         Assert.Contains("flies on", marks[4].Lines()[0], StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// A mark is turned by a handle at its arrow: whichever way each is turned, dragging the handle to where the new way would have it gives that way,
+    /// and its outline turns about its place with it.
+    /// </summary>
+    [Fact]
+    public void AMarkIsTurnedByItsHandle()
+    {
+        var scene = Marked();
+        var ways = new List<double[]> { new[] { 0.0, 1, 0 }, new[] { 0.0, -1, 0 }, new[] { 0.0, 0, 1 }, new[] { 0.0, 0, -1 } };
+        var tried = 0;
+
+        foreach (var view in new[] { "iso", "side", "top" })
+        {
+            var matrix = Matrix(scene, view);
+
+            foreach (var mark in ViewportMarks.Of(scene))
+            {
+                var handle = ViewportMarks.TurnHandle(scene, mark, null, matrix, Wide, High);
+
+                Assert.NotNull(handle);
+
+                var (lines, handles) = ViewportMarks.Selected(scene, mark, null, matrix, Wide, High);
+                var at = Pixel(matrix, mark.PointMm[0], mark.PointMm[1], mark.PointMm[2]);
+                Assert.Equal([handle], handles);
+                Assert.Equal(new[] { at.X, at.Y, handle.XPx, handle.YPx }.Select(v => Math.Round(v, 6)), lines[^1].Select(v => Math.Round(v, 6)));
+
+                foreach (var way in ways)
+                {
+                    var there = ViewportMarks.TurnHandle(scene, mark, new ElectrodeStep('z', 90, [0, 0, 0]) { Facing = way }, matrix, Wide, High)!;
+                    var (x, y) = Pixel(matrix, mark.PointMm[0], mark.PointMm[1], mark.PointMm[2]);
+
+                    // Straight at the viewer there is nowhere to drag it to.
+                    if (Math.Sqrt(Math.Pow(there.XPx - x, 2) + Math.Pow(there.YPx - y, 2)) < 15.0)
+                    {
+                        continue;
+                    }
+
+                    var step = ViewportMarks.Turn(scene, mark, matrix, Wide, High, there.XPx - handle.XPx, there.YPx - handle.YPx)!;
+                    Assert.Equal(way, step.Facing!.Select(d => d + 0.0));
+                    Assert.Equal(90.0, step.Mm, 6);
+                    tried++;
+
+                    var outline = ViewportMarks.Outline(scene, mark, step, matrix, Wide, High);
+                    var before = ViewportMarks.Outline(scene, mark, null, matrix, Wide, High);
+                    Assert.Equal(before.Select(l => l.Count), outline.Select(l => l.Count));
+                }
+            }
+        }
+
+        Assert.True(tried >= 40, $"{tried} turns tried");
+    }
+
+    /// <summary>Whole degrees about one axis, onto an axis where it is within three of one, and the way the mouse is in once it is farther off than the handle reaches.</summary>
+    [Fact]
+    public void ATurnIsInWholeDegrees()
+    {
+        var scene = Lens();
+        var source = ViewportMarks.Of(scene)[0];
+        var matrix = Matrix(scene, "side");
+        var handle = ViewportMarks.TurnHandle(scene, source, null, matrix, Wide, High)!;
+        var (x, y) = Pixel(matrix, source.PointMm[0], source.PointMm[1], source.PointMm[2]);
+        var arm = handle.XPx - x;
+
+        Assert.Equal(y, handle.YPx, 6);
+
+        foreach (var (degrees, reach, got) in new[] { (30.0, 1.0, 30.0), (30.4, 1.0, 30.0), (30.0, 5.0, 30.0), (2.0, 1.0, 0.0), (88.0, 1.0, 90.0), (-45.0, 1.0, 45.0) })
+        {
+            var (across, up) = (arm * reach * Math.Cos(degrees * Math.PI / 180.0), arm * reach * Math.Sin(degrees * Math.PI / 180.0));
+            var step = ViewportMarks.Turn(scene, source, matrix, Wide, High, across - arm, -up)!;
+
+            Assert.Equal('z', got == 0.0 ? 'z' : step.Axis);
+            Assert.Equal(got, step.Mm, 6);
+            Assert.Equal(Math.Cos(got * Math.PI / 180.0), step.Facing![0], 6);
+            Assert.Equal(Math.Sign(degrees) * Math.Sin(got * Math.PI / 180.0), step.Facing[1], 6);
+        }
+
+        // About y as well, seen from above, where the way it had has a part along the second of the two axes that turn.
+        matrix = Matrix(scene, "top");
+        handle = ViewportMarks.TurnHandle(scene, source, null, matrix, Wide, High)!;
+        (x, y) = Pixel(matrix, source.PointMm[0], source.PointMm[1], source.PointMm[2]);
+        arm = handle.XPx - x;
+
+        foreach (var degrees in new[] { 30.0, -50.0 })
+        {
+            var (across, down) = (arm * Math.Cos(degrees * Math.PI / 180.0), arm * Math.Sin(degrees * Math.PI / 180.0));
+            var step = ViewportMarks.Turn(scene, source, matrix, Wide, High, across - arm, down)!;
+
+            Assert.Equal(('y', Math.Abs(degrees)), (step.Axis, Math.Round(step.Mm, 6)));
+            Assert.Equal([Math.Cos(degrees * Math.PI / 180.0), 0.0, Math.Sin(degrees * Math.PI / 180.0)], step.Facing!.Select(d => d + 0.0), (a, b) => Math.Abs(a - b) < 1e-6);
+        }
+
+        // End on, a pixel would be many degrees.
+        Assert.Null(ViewportMarks.TurnHandle(scene, source, null, Matrix(scene, "front"), Wide, High));
+    }
+
+    /// <summary>The outline of one turned is the mark a model turned so has.</summary>
+    [Fact]
+    public void TheOutlineOfATurnIsTheMarkItMakes()
+    {
+        var scene = Lens();
+        var path = Path.Combine(_root, "lens.json");
+        var matrix = Matrix(scene);
+        var source = ViewportMarks.Of(scene)[0];
+
+        foreach (var way in new[] { new[] { 0.0, 1.0, 0.0 }, new[] { 0.8, 0.0, 0.6 } })
+        {
+            File.WriteAllText(path, PlaceCommand.Turn(path, PlaceKind.Source, null, way).Text);
+
+            var arrow = ViewportMarks.Outline(ViewportCommand.Execute(path), source, null, matrix, Wide, High)[3];
+            var ghost = ViewportMarks.Outline(scene, source, new ElectrodeStep('z', 1, [0, 0, 0]) { Facing = way }, matrix, Wide, High)[3];
+
+            Assert.All(arrow.Zip(ghost), p => Assert.Equal(p.First, p.Second, 0.5));
+        }
+
+        // Right round.
+        var about = ViewportMarks.Outline(scene, source, new ElectrodeStep('z', 180, [0, 0, 0]) { Facing = [-1, 0, 0] }, matrix, Wide, High)[3];
+        var was = ViewportMarks.Outline(scene, source, null, matrix, Wide, High)[3];
+        Assert.Equal((2.0 * was[0]) - was[2], about[2], 6);
+        Assert.Equal((2.0 * was[1]) - was[3], about[3], 6);
+    }
 }

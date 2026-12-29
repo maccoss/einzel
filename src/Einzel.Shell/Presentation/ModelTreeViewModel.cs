@@ -22,7 +22,7 @@ namespace Einzel.Shell.Presentation;
 /// millimeters would be reintroducing exactly that at the point of entry.
 /// </para>
 /// </remarks>
-public sealed class ParameterRow(ParameterOutline outline)
+public sealed partial class ParameterRow(ParameterOutline outline)
 {
     /// <summary>The group a declared parameter is in, which is what the author of the model made to be changed.</summary>
     public const string Instrument = "Instrument";
@@ -36,13 +36,14 @@ public sealed class ParameterRow(ParameterOutline outline)
 
         return new ParameterRow(new ParameterOutline(
             setting.Path, setting.Value, setting.Expression, setting.Unit, setting.ResolvedSi,
-            setting.Minimum, null, setting.Description, setting.Editable))
+            setting.Minimum, setting.Maximum, setting.Description, setting.Editable))
         {
             Label = setting.Label,
             Group = setting.Group,
             Whole = setting.Whole,
             Choices = setting.Choices ?? [],
             Choice = setting.Choice,
+            Scannable = setting.Variable,
         };
     }
 
@@ -51,6 +52,9 @@ public sealed class ParameterRow(ParameterOutline outline)
 
     /// <summary>Whether it is one the author made to be changed, rather than a value the model just gives.</summary>
     public bool Declared => Group == Instrument;
+
+    /// <summary>Whether a scan can vary it: not a count, a formula or what the model does not give.</summary>
+    public bool Scannable { get; private init; } = outline is { Editable: true, Value: not null, HeldByPhases: false };
 
     /// <summary>Whether it counts something.</summary>
     public bool Whole { get; private init; }
@@ -81,7 +85,7 @@ public sealed class ParameterRow(ParameterOutline outline)
 
     /// <summary>Its value, or the expression that derives it.</summary>
     public string Shown { get; } = outline.Expression
-        ?? outline.Value?.ToString("G6", CultureInfo.InvariantCulture)
+        ?? (outline.Value is { } given ? Written(given) : null)
         ?? string.Empty;
 
     /// <summary>Its value in that unit; null for a calculated one.</summary>
@@ -99,8 +103,22 @@ public sealed class ParameterRow(ParameterOutline outline)
     /// <summary>The bounds it declares, as a phrase, or empty when it declares none.</summary>
     public string Bounds { get; } = OutlineCommand.BoundsText(outline) ?? string.Empty;
 
-    /// <summary>What it means.</summary>
-    public string Description { get; } = outline.Description ?? string.Empty;
+    /// <summary>Whether every phase gives it a value of its own, so that nothing typed here changes anything.</summary>
+    public bool Held { get; } = outline.HeldByPhases;
+
+    /// <summary>A value the model gives, as it is written: every digit of a whole number, which may be a seed, and ten of any other.</summary>
+    internal static string Written(double value) => Math.Abs(value) < 1e15 && value == Math.Truncate(value)
+        ? (value + 0.0).ToString("0", CultureInfo.InvariantCulture)
+        : value.ToString("G10", CultureInfo.InvariantCulture);
+
+    /// <summary>What it means, with each word it may hold called what the list beside it calls it.</summary>
+    public string Description => Choices.Count == 0 ? _description
+        : WordOf().Replace(_description, w => Choices.Contains(w.Value, StringComparer.Ordinal) && Words.Choice(Name, w.Value) is var shown && shown != w.Value ? $"\"{shown}\"" : w.Value);
+
+    private readonly string _description = outline.Description ?? string.Empty;
+
+    [GeneratedRegex("[A-Za-z]+")]
+    private static partial Regex WordOf();
 
     /// <summary>Whether a person may type into it.</summary>
     public bool Editable { get; } = outline.Editable;
@@ -137,14 +155,14 @@ public sealed class ParameterRow(ParameterOutline outline)
     public string Removes => $"Remove {Label}";
 
     /// <summary>What the box a formula is in holds, for the same reason.</summary>
-    public string Works => $"formula of {Name}";
+    public string Works => $"formula of {Label}";
 
     /// <summary>The line under the row: its bounds, or what a setting that is not the model's own is calculated from.</summary>
-    public string Detail => Editable || Tied ? (Declared ? Bounds : string.Empty)
+    public string Detail => Editable || Tied ? (Held ? "each phase sets this: see " + ModelSettings.Phases : Declared ? Bounds : string.Empty)
         : "= " + Shown + (Declared ? string.Empty : ", under " + Instrument);
 
     /// <summary>What somebody pointing at the row, or typing in it, is told: the name as the document has it, and what it means.</summary>
-    public string About => Name + (Description.Length > 0 ? " - " + Description : string.Empty);
+    public string About => (Declared ? Name : Label) + (Description.Length > 0 ? " - " + Description : string.Empty);
 
     /// <summary>Whether a search finds the row, by its name, the name in words, or what it means.</summary>
     /// <param name="text">What was typed; every word of it has to be found.</param>
@@ -160,7 +178,7 @@ public sealed class ParameterRow(ParameterOutline outline)
         (text ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word =>
             Name.Contains(word, StringComparison.OrdinalIgnoreCase)
             || Label.Contains(word, StringComparison.OrdinalIgnoreCase)
-            || (described && Description.Contains(word, StringComparison.OrdinalIgnoreCase)));
+            || (described && (Description.Contains(word, StringComparison.OrdinalIgnoreCase) || _description.Contains(word, StringComparison.OrdinalIgnoreCase))));
 
     /// <summary>What a screen reader says about the row's value box beyond its name.</summary>
     /// <remarks>
@@ -174,7 +192,7 @@ public sealed class ParameterRow(ParameterOutline outline)
     /// aloud, so it is said as what it means.
     /// </para>
     /// </remarks>
-    public string Help => (Unit.Length > 0 && Unit != "1" ? "in " + Unit : "dimensionless")
+    public string Help => Name + ", " + (Unit.Length > 0 && Unit != "1" ? "in " + Unit : "dimensionless")
         + (Bounds.Length > 0 ? ", " + Bounds : string.Empty);
 
     /// <summary>The SI unit a declared unit reduces to, as a suffix.</summary>
@@ -404,6 +422,8 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
             return ParameterEdit.Unchanged;
         }
 
+        typed = row.Declared ? AsFormula(typed) : typed;
+
         if (row.Declared && (typed.StartsWith('=') || row.Tied))
         {
             return Work(row, typed) ? ParameterEdit.Applied : ParameterEdit.Refused;
@@ -434,7 +454,8 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         {
             Status = $"'{typed}' is not a number. {row.Name} is in "
                 + (row.Unit.Length > 0 ? row.Unit : "no unit")
-                + ", so write the magnitude alone, with a point for the decimal";
+                + ", so write the magnitude alone, with a point for the decimal"
+                + (row.Declared ? ", or start with = for a formula" : string.Empty);
 
             return ParameterEdit.Refused;
         }
@@ -467,7 +488,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
     public bool Add(string? words, string? typed, string? unit)
     {
         var name = ParameterCommand.NameFrom(words ?? string.Empty);
-        var (text, of) = (typed?.Trim() ?? string.Empty, unit ?? "1");
+        var (text, of) = (AsFormula(typed?.Trim() ?? string.Empty), unit ?? "1");
 
         if (name.Length == 0)
         {
@@ -477,8 +498,6 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
 
         if (text.StartsWith('='))
         {
-            text = InNames(text);
-
             if (!Do(
                 path => ParameterCommand.Add(path, name, of, value: null, formula: text),
                 path => $"einzel parameter add {path} --name {name} --unit \"{of}\" --formula {Formula(text)}",
@@ -517,8 +536,6 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
     {
         if (typed.StartsWith('='))
         {
-            typed = InNames(typed);
-
             if (!Do(
                 path => ParameterCommand.Tie(path, row.Name, typed),
                 path => $"einzel parameter tie {path} --name {row.Name} --formula {Formula(typed)}",
@@ -539,11 +556,8 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
             $"{row.Label} is set by hand, and no longer worked out.");
     }
 
-    // The list says "bore radius" and a formula says boreRadius; somebody reading the one types it in the other.
-    private string InNames(string formula) => Parameters
-        .Where(p => p.Declared && p.Label.Contains(' ', StringComparison.Ordinal))
-        .OrderByDescending(p => p.Label.Length)
-        .Aggregate(formula, (text, p) => Regex.Replace(text, $@"\b{Regex.Escape(p.Label)}\b", p.Name, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+    // What was typed, as a formula where it is one.
+    private string AsFormula(string typed) => ParameterCommand.FormulaFrom(typed, [.. Parameters.Where(p => p.Declared).Select(p => p.Name)]) ?? typed;
 
     private static string Formula(string typed) => $"\"{typed.TrimStart('=').Trim()}\"";
 
@@ -572,11 +586,11 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
                 return false;
             }
 
-            _session.Edit(outcome.Changed[^1], text, command(ShellSession.Quoted(_session.Journal.ModelPath)));
+            _session.Edit(outcome.Changed is [.., var last] ? last : $"{outcome.Action} {outcome.Name}", text, command(ShellSession.Quoted(_session.Journal.ModelPath)));
         }
-        catch (EinzelException refusal)
+        catch (Exception refusal) when (ElectrodeEditor.Unreadable(refusal))
         {
-            Status = Because(refusal.Error);
+            Status = $"Not done: {Words.Refusal(refusal)}";
             return false;
         }
 
@@ -586,7 +600,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         return true;
     }
 
-    private static string Because(EinzelError error) => $"Not done: {error.Constraint}" + (error.Suggestion is { } how ? $" - {how}" : string.Empty);
+    private static string Because(EinzelError error) => $"Not done: {Words.Refusal(error)}";
 
     /// <summary>Commits a word chosen from a row's list.</summary>
     /// <param name="row">The row.</param>
@@ -611,9 +625,9 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         {
             with = ModelSettings.ToGoWith(File.ReadAllText(_session.Journal.ModelPath), row.Name, row.Choices[index]);
         }
-        catch (EinzelException refusal)
+        catch (Exception refusal) when (ElectrodeEditor.Unreadable(refusal))
         {
-            Status = refusal.Error.Constraint;
+            Status = Words.Refusal(refusal);
 
             return ParameterEdit.Refused;
         }
@@ -658,7 +672,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         var called = ModelSettings.Is(name) ? Parameters.FirstOrDefault(p => p.Name == name)?.Label ?? name : name;
 
         return Set(
-            string.Create(CultureInfo.InvariantCulture, $"set {called} to {value:G6}"),
+            string.Create(CultureInfo.InvariantCulture, $"set {called} to {ParameterRow.Written(value)}"),
             [(name, value.ToString("R", CultureInfo.InvariantCulture))]);
     }
 
@@ -688,12 +702,11 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
 
             _session.Edit(described, edited!);
         }
-        catch (EinzelException refusal)
+        catch (Exception refusal) when (ElectrodeEditor.Unreadable(refusal))
         {
             // AGT-3's error is already a recovery instruction, so the window shows it
             // rather than writing its own.
-            Status = refusal.Error.Constraint
-                + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
+            Status = Words.Refusal(refusal);
 
             return false;
         }
@@ -719,7 +732,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         {
             step();
         }
-        catch (EinzelException nothing)
+        catch (Exception nothing) when (ElectrodeEditor.Unreadable(nothing))
         {
             // Looking for the step may have found the file changed by something else, and what is on show is not that.
             if (_session.Journal.Content != shown)
@@ -727,7 +740,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
                 Refresh();
             }
 
-            Status = nothing.Error.Constraint;
+            Status = ElectrodeEditor.Why(nothing);
 
             return false;
         }
@@ -736,6 +749,9 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
 
         return true;
     }
+
+    // Whether the model has been read once, so that there is something to leave on show.
+    private bool _read;
 
     /// <summary>Re-reads the model, the journal, and the commands.</summary>
     /// <remarks>
@@ -746,8 +762,20 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
     /// </remarks>
     public void Refresh()
     {
-        var outline = OutlineCommand.Execute(_session.Journal.ModelPath);
+        OutlineOutcome outline;
 
+        try
+        {
+            outline = OutlineCommand.Execute(_session.Journal.ModelPath);
+        }
+        catch (Exception gone) when (_read && ElectrodeEditor.Unreadable(gone))
+        {
+            // Deleted, or held by another program, while it was open: said, and what was last read stays on show. One that never opened has nothing to stay.
+            Status = $"The model can no longer be read: {Words.Refusal(gone)}";
+            return;
+        }
+
+        _read = true;
         Parameters.Clear();
 
         foreach (var parameter in outline.Parameters)
@@ -769,7 +797,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         Status = outline.Valid
             ? "Ready. Click a value to try others on the picture; Enter keeps one."
             : string.Join(
-                "; ", outline.Errors.Select(e => $"{e.Path}: {e.Constraint}"));
+                " ", outline.Errors.Select(Words.Problem));
     }
 
     /// <summary>Re-reads the journal and the commands, and leaves the parameters alone.</summary>

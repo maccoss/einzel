@@ -832,4 +832,72 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         row.Parameter = null;
         Assert.Same(now, row.Parameter);
     }
+
+    /// <summary>Scan opens on the setting it was asked of, with a range round its value, for whatever is being done that varies one.</summary>
+    [Fact]
+    public void ASettingIsScannedFromBesideItsBox()
+    {
+        var scan = Focus(Open("--from-template", "einzel-lens"));
+
+        scan.Kind = StudyKind.Edge;
+        Assert.True(scan.Vary("ion/massToCharge"));
+        Assert.Equal(("ion/massToCharge", StudyKind.Edge), (scan.Parameter!.Name, scan.Kind));
+
+        var (from, to) = (double.Parse(scan.From, CultureInfo.CurrentCulture), double.Parse(scan.To, CultureInfo.CurrentCulture));
+        Assert.InRange(scan.Parameter.Value, from, to);
+
+        // The range typed for a setting is not lost by asking for it again.
+        scan.From = "80";
+        Assert.True(scan.Vary("ion/massToCharge"));
+        Assert.Equal("80", scan.From);
+
+        // The tolerances are of every setting at once, so asking for one is asking for something else.
+        scan.Kind = StudyKind.Tolerances;
+        Assert.True(scan.Vary("centerPotential"));
+        Assert.Equal(StudyKind.Scan, scan.Kind);
+
+        Assert.False(scan.Vary("ion/nothing"));
+        Assert.Equal("centerPotential", scan.Parameter!.Name);
+        Assert.Contains("not one of the numbers", scan.Status, StringComparison.Ordinal);
+    }
+
+    /// <summary>What the list offers to scan is what can be scanned, and all of it.</summary>
+    [Theory]
+    [InlineData("einzel-lens")]
+    [InlineData("quadrupole-rf")]
+    [InlineData("ion-funnel")]
+    [InlineData("lcq-ion-trap")]
+    public void EveryNumberInTheListCanBeScanned(string name)
+    {
+        var session = Open("--from-template", name);
+        var tree = new ModelTreeViewModel(session);
+        var scan = new ScanViewModel(session);
+        scan.Refresh();
+
+        Assert.Equal(scan.Parameters.Select(p => p.Name).Order(), tree.Parameters.Where(r => r.Scannable).Select(r => r.Name).Order());
+        Assert.All(tree.Parameters.Where(r => r.Scannable), r => Assert.True(scan.Vary(r.Name), r.Name));
+    }
+
+    /// <summary>The range offered for a setting goes round the value it has now, and one that was typed is left.</summary>
+    [Fact]
+    public void TheRangeOfferedFollowsTheValue()
+    {
+        var session = Open("--from-template", "einzel-lens");
+        var tree = new ModelTreeViewModel(session);
+        var scan = Focus(session);
+
+        Assert.True(scan.Vary("boreRadius"));
+        Assert.True(tree.Set("boreRadius", 10));
+        scan.Refresh();
+        Assert.True(scan.Vary("boreRadius"));
+
+        var (from, to) = (double.Parse(scan.From, CultureInfo.CurrentCulture), double.Parse(scan.To, CultureInfo.CurrentCulture));
+        Assert.Equal((5.0, 15.0), (from, to));
+
+        scan.To = "11";
+        Assert.True(tree.Set("boreRadius", 6));
+        scan.Refresh();
+        Assert.True(scan.Vary("boreRadius"));
+        Assert.Equal((5.0, "11"), (double.Parse(scan.From, CultureInfo.CurrentCulture), scan.To));
+    }
 }

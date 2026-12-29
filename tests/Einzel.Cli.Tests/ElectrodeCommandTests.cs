@@ -317,7 +317,7 @@ public sealed class ElectrodeCommandTests(ITestOutputHelper output) : IDisposabl
         var (before, after) = (Metal(Compiled(File.ReadAllText(path))), Metal(Compiled(text)));
 
         Assert.Equal(("plate", 3), (outcome.Name, outcome.Copies));
-        Assert.Contains(outcome.Notes, n => n.Contains("repeated 3 times", StringComparison.Ordinal));
+        Assert.Contains(outcome.Notes, n => n.Contains("a set of 3", StringComparison.Ordinal));
 
         for (var i = 0; i < 3; i++)
         {
@@ -537,5 +537,212 @@ public sealed class ElectrodeCommandTests(ITestOutputHelper output) : IDisposabl
         var metal = Metal(Compiled(text));
         Assert.All(metal.SkipLast(1), m => Assert.True(
             m.Distance(suggested.AtMm[0], suggested.AtMm[1], suggested.AtMm.Count > 2 ? suggested.AtMm[2] : 0.0) >= 0.9 * suggested.SizeMm![0], m.Name));
+    }
+
+    /// <summary>
+    /// A ring is added by the radius of its bore and of its outside, each a setting; moved outward it takes both, and
+    /// made wider at one face it changes that one.
+    /// </summary>
+    [Fact]
+    public void ARingIsMadeOfItsTwoRadii()
+    {
+        var path = Model("einzel-lens");
+        var ring = new NewElectrode("rectangle", [20.0]) { Name = "guard", SizeMm = [2.0], InnerMm = 7.0, OuterMm = 9.0 };
+
+        (double?, double?) Radii(string text)
+        {
+            var settings = ModelJson.Parse(text).Parameters!;
+            return (settings["guardInnerRadius"].Value, settings["guardOuterRadius"].Value);
+        }
+
+        void Changes(double inner, double outer, (string Text, ElectrodeEditOutcome Outcome) edit)
+        {
+            Assert.True(edit.Outcome.Applied, string.Join("; ", edit.Outcome.Errors.Select(e => e.Constraint)));
+            Assert.Equal((inner, outer), Radii(edit.Text));
+            Assert.DoesNotContain(ModelJson.Parse(edit.Text).Parameters!.Keys, k => k.Contains("Shift", StringComparison.Ordinal) || k.Contains("Grow", StringComparison.Ordinal));
+            File.WriteAllText(path, edit.Text);
+        }
+
+        var plain = File.ReadAllText(path);
+        var added = ElectrodeCommand.Add(path, ring);
+
+        // The same ring given by its middle and its size is the same document.
+        Assert.Equal(added.Text, ElectrodeCommand.Add(path, new NewElectrode("rectangle", [20.0, 8.0]) { Name = "guard", SizeMm = [2.0, 2.0] }).Text);
+
+        Changes(7.0, 9.0, added);
+        Changes(7.5, 9.5, ElectrodeCommand.Move(path, "guard", [0.0, 0.5]));
+        Changes(6.5, 9.5, ElectrodeCommand.Resize(path, "guard", "low-y", 1.0));
+        Changes(6.5, 9.0, ElectrodeCommand.Resize(path, "guard", "high-y", -0.5));
+        Assert.Equal((19.0, 6.5, 21.0, 9.0), ElectrodeCommand.List(path).Electrodes.Where(e => e.Name == "guard")
+            .Select(e => (Math.Round(e.LowMm![0], 9), Math.Round(e.LowMm[1], 9), Math.Round(e.HighMm![0], 9), Math.Round(e.HighMm[1], 9))).Single());
+
+        File.WriteAllText(path, plain);
+
+        void Refused(string at, string why, NewElectrode wanted, string? model = null)
+        {
+            var refusal = Assert.Throws<EinzelException>(() => ElectrodeCommand.Add(model ?? path, wanted));
+            Assert.Equal(at, refusal.Error.Path);
+            Assert.Contains(why, refusal.Error.Constraint, StringComparison.Ordinal);
+        }
+
+        Refused("/args/--outer-mm", "a larger outer one", ring with { OuterMm = 7.0 });
+        Refused("/args/--outer-mm", "a larger outer one", ring with { OuterMm = null });
+        Refused("/args/--outer-mm", "a larger outer one", ring with { InnerMm = -1.0 });
+        Refused("/args/--at-mm", "one place and one length", ring with { AtMm = [20.0, 8.0] });
+        Refused("/args/--at-mm", "one place and one length", ring with { SizeMm = null });
+        Refused("/args/--inner-mm", "only a ring", ring with { Shape = "disk", RadiusMm = 1.0 });
+        Refused("/args/--inner-mm", "only a ring", ring with { Shape = "rectangle" }, Model("empty-flat-box"));
+
+        // What takes the place of the ring in the empty box is set the same way.
+        Assert.Equal((6.0, 14.0), ElectrodeCommand.List(Model("empty-round-box")).Electrodes.Select(e => (e.LowMm![1], e.HighMm![1])).Single());
+    }
+
+    /// <summary>
+    /// Electrodes of each shipped device called something else: the same metal at the same volts, with one name changed, no
+    /// formula left asking for a setting that is not there, and the first name given back the document there was.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Templates))]
+    public void ARenamedElectrodeIsTheSameElectrode(string name)
+    {
+        var path = Model(name);
+        var before = Compiled(File.ReadAllText(path));
+        var plain = ModelJson.Write(ModelJson.Parse(File.ReadAllText(path)));
+        var listed = ElectrodeCommand.List(path).Electrodes;
+
+        static IEnumerable<(double?, double?)> Held(string text, string root)
+        {
+            var at = Path.Combine(root, Guid.NewGuid().ToString("N") + ".json");
+            File.WriteAllText(at, text);
+            return ElectrodeCommand.List(at).Electrodes.Select(e => (e.Volts, e.Supplies.Select(s => s.Volts).FirstOrDefault())).ToList();
+        }
+
+        foreach (var e in new[] { 0, listed.Count / 2, listed.Count - 1 }.Where(i => i >= 0 && i < listed.Count).Distinct().Select(i => listed[i]))
+        {
+            var (text, outcome) = ElectrodeCommand.Rename(path, e.Name, "zz top", e.Element);
+
+            Assert.True(outcome.Applied, $"{e.Name}: {string.Join("; ", outcome.Errors.Select(r => r.Constraint))}");
+
+            var after = Compiled(text);
+            var (was, now) = (Metal(before), Metal(after));
+
+            // In order of size: formulas are listed in the order they are worked out, which goes by their names.
+            Assert.Equal(before.Parameters.Values().Select(p => p.Value.SiValue).Order(), after.Parameters.Values().Select(p => p.Value.SiValue).Order());
+            Assert.Equal(was.Count, now.Count);
+            Assert.All(was.Zip(now), pair =>
+            {
+                var its = pair.First.Element == e.Element && (pair.First.Name == e.Name || (e.Copies > 1 && pair.Second.Name.StartsWith("zz top-", StringComparison.Ordinal)));
+
+                Assert.Equal(its, pair.First.Name != pair.Second.Name);
+                Assert.True(!its || pair.Second.Name.StartsWith("zz top", StringComparison.Ordinal));
+                Assert.Equal(pair.First.Distance(3.1, 4.7, 1.3), pair.Second.Distance(3.1, 4.7, 1.3));
+            });
+            Assert.Equal(Held(plain, _root), Held(text, _root));
+
+            var renamed = Write(text);
+            var again = ElectrodeCommand.Rename(renamed, "zz top", e.Name, e.Element);
+
+            Assert.True(again.Outcome.Applied);
+
+            // One the model gives no name goes by its place, and is written with it from then on.
+            if (plain.Contains($"\"name\": \"{e.Name}\"", StringComparison.Ordinal))
+            {
+                Assert.Equal(plain, again.Text);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Its settings go with it, and a formula of another electrode's that uses one asks for it by its new name; what the detector
+    /// collects by name it still collects, and nothing it did not.
+    /// </summary>
+    [Fact]
+    public void WhatNamesARenamedElectrodeFollowsIt()
+    {
+        var path = Model("empty-flat-box");
+
+        void Keep((string Text, ElectrodeEditOutcome Outcome) made)
+        {
+            Assert.True(made.Outcome.Applied, string.Join("; ", made.Outcome.Errors.Select(e => e.Constraint)));
+            File.WriteAllText(path, made.Text);
+        }
+
+        Keep(ElectrodeCommand.Add(path, new NewElectrode("disk", [20.0, 0.0]) { Name = "rod", RadiusMm = 2.0, Volts = 7.0 }));
+        Keep(ElectrodeCommand.Copy(path, "rod", [10.0, 0.0]));
+        File.WriteAllText(path, ParameterCommand.Tie(path, "rod2Potential", "-rodPotential").Text);
+        Keep(ElectrodeCommand.Rename(path, "rod", "left rod"));
+
+        var root = JsonNode.Parse(File.ReadAllText(path))!;
+        var settings = root["parameters"]!.AsObject().Select(p => p.Key).ToList();
+
+        Assert.Equal("-leftRodPotential", (string?)root["parameters"]!["rod2Potential"]!["expression"]);
+        Assert.Contains("leftRodRadius", settings);
+        Assert.DoesNotContain(settings, s => s.StartsWith("rod", StringComparison.Ordinal) && !s.StartsWith("rod2", StringComparison.Ordinal));
+        Assert.Equal([7.0, -7.0], ElectrodeCommand.List(path).Electrodes.Where(e => e.Name.Contains("rod", StringComparison.Ordinal)).Select(e => e.Volts!.Value));
+
+        // Nor is one lost that shares the start of its name.
+        Assert.Contains(settings, s => s == "platePotential");
+
+        foreach (var to in new[] { "", " ", "rod2" })
+        {
+            Assert.Equal("/args/--as", Assert.Throws<EinzelException>(() => ElectrodeCommand.Rename(path, "left rod", to)).Error.Path);
+        }
+
+        var trap = Model("linear-ion-trap");
+        var collectors = JsonNode.Parse(File.ReadAllText(trap))!["detector"]!["collectors"]!.AsArray().Select(c => (string)c!).ToList();
+        var all = ElectrodeCommand.List(trap).Electrodes.Select(e => e.Name).Distinct().ToList();
+        var one = all.First(n => ViewportElectrodes.Covers(collectors[0], n));
+        var other = all.First(n => !collectors.Exists(c => ViewportElectrodes.Covers(c, n)));
+        int Collected(string text) => Compiled(text).Collectors.Count;
+
+        var (kept, outcome) = ElectrodeCommand.Rename(trap, one, "catcher");
+        Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+        Assert.Equal(Collected(File.ReadAllText(trap)), Collected(kept));
+        Assert.Contains("catcher", Compiled(kept).Collectors);
+        Assert.Contains("detector collects", Assert.Throws<EinzelException>(() => ElectrodeCommand.Rename(trap, other, collectors[0] + "-9")).Error.Constraint, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A name the detector collects may be several electrodes' at once, and renaming one of them leaves the others collected: the
+    /// new name went over the old one, and the ions that landed on the rest were counted as lost.
+    /// </summary>
+    [Fact]
+    public void RenamingOneOfSeveralCollectedLeavesTheOthersCollected()
+    {
+        var path = Model("empty-flat-box");
+        File.WriteAllText(path, ElectrodeCommand.Add(path, new NewElectrode("disk", [20.0, 0.0]) { Name = "plate-left", RadiusMm = 2.0 }).Text);
+
+        var root = JsonNode.Parse(File.ReadAllText(path))!;
+        root["detector"]!["collectors"] = new JsonArray("plate");
+        File.WriteAllText(path, root.ToJsonString());
+
+        bool Taken(string text, string name) => Compiled(text).Collectors.Any(c => ViewportElectrodes.Covers(c, name));
+
+        Assert.True(Taken(File.ReadAllText(path), "plate-left"));
+
+        var (text, outcome) = ElectrodeCommand.Rename(path, "plate", "catcher");
+
+        Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+        Assert.True(Taken(text, "catcher"));
+        Assert.True(Taken(text, "plate-left"));
+    }
+
+    /// <summary>A name that would have the detector collect other electrodes with this one is refused, since nothing said they were to be.</summary>
+    [Fact]
+    public void ANameThatWouldHaveOthersCollectedIsRefused()
+    {
+        var path = Model("empty-flat-box");
+        File.WriteAllText(path, ElectrodeCommand.Add(path, new NewElectrode("disk", [20.0, 0.0]) { Name = "rod-left", RadiusMm = 2.0 }).Text);
+
+        // Not collected, so any name will do.
+        Assert.True(ElectrodeCommand.Rename(path, "plate", "rod").Outcome.Applied);
+
+        var root = JsonNode.Parse(File.ReadAllText(path))!;
+        root["detector"]!["collectors"] = new JsonArray("plate");
+        File.WriteAllText(path, root.ToJsonString());
+
+        var refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.Rename(path, "plate", "rod")).Error;
+        Assert.Contains("starts with 'rod-'", refused.Constraint, StringComparison.Ordinal);
+        Assert.True(ElectrodeCommand.Rename(path, "plate", "catcher").Outcome.Applied);
     }
 }

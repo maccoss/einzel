@@ -65,6 +65,13 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
             // the same heading however long it is written.
             var turns = setting.Path.Contains("/direction/", StringComparison.Ordinal) || setting.Path.Contains("ormal/", StringComparison.Ordinal);
             var value = setting.Value!.Value is 0.0 ? 0.25 : (turns ? -1.0 : 1.5) * setting.Value.Value;
+
+            // Past the most it may be, both are refused, and what is wanted is that both do something.
+            if (value > setting.Maximum)
+            {
+                value = 0.5 * setting.Value.Value;
+            }
+
             var edited = ModelJson.Parse(ModelSettings.With(text, setting.Path, value.ToString("R", CultureInfo.InvariantCulture)));
 
             // As one parameter among all of them, and as the only one.
@@ -162,6 +169,151 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(sweep.Nominal * 0.0025, Assert.Single(sweep.Sensitivity).Swing, 1e-3);
     }
 
+    /// <summary>
+    /// An ion at rest in no field is let go when the pulse comes, so it arrives as much later as the phase before is longer. That is
+    /// arithmetic. The setting every phase gives a value of its own is not one to vary: a scan of it was a flat line, with no word of why.
+    /// </summary>
+    [Fact]
+    public void APulseIsDelayedByAScan()
+    {
+        var model = Path.Combine(_root, "models", "pulse.json");
+        Assert.Equal(0, Program.Main(["new", model, "--from-template", "empty-flat-box"]));
+        Assert.Equal(0, Program.Main(["outline", model, "--set", "plateCenterX=2", "--set", "plateSizeX=2", "--set", "plateCenterY=0", "--set", "plateSizeY=30",
+            "--set", "source/position/x=10", "--set", "source/accelerationPotential=0"]));
+        Assert.Equal(0, Program.Main(["phase", "add", model, "--duration-us", "1", "--name", "wait", "--hold", "platePotential=0"]));
+        Assert.Equal(0, Program.Main(["phase", "add", model, "--duration-us", "1", "--name", "push", "--hold", "platePotential=500"]));
+
+        var layout = new ProjectLayout(_root);
+        var delayed = StudyCommand.Scan(model, new ScanRequest("sequence/0/duration", 1.0, 5.0, "flightTime", 3), layout);
+
+        Assert.Equal("us", delayed.Unit);
+        Assert.All(delayed.Points, p => Assert.Equal(delayed.Points[0].FigureOfMerit!.Value + p.Value - 1.0, p.FigureOfMerit!.Value, 1e-6));
+
+        var pushed = StudyCommand.Scan(model, new ScanRequest("sequence/1/set/platePotential", 500.0, 1000.0, "flightTime", 2), layout);
+        Assert.True(pushed.Points[1].FigureOfMerit < pushed.Points[0].FigureOfMerit - 1.0);
+
+        var refused = Assert.Throws<EinzelException>(
+            () => StudyCommand.Scan(model, new ScanRequest("platePotential", 100.0, 200.0, "flightTime", 2), layout)).Error;
+        Assert.Contains("every phase gives 'platePotential' a value of its own", refused.Constraint, StringComparison.Ordinal);
+        Assert.Contains("sequence/0/duration, sequence/0/set/platePotential, sequence/1/duration", refused.Suggestion, StringComparison.Ordinal);
+        Assert.DoesNotContain(" platePotential", refused.Suggestion, StringComparison.Ordinal);
+
+        // In a phase's own name where it has one; from the place alone there is only its number.
+        Assert.Equal(
+            ["length of wait", "plate potential in wait", "length of push", "plate potential in push"],
+            OutlineCommand.Execute(model).Settings.Where(s => s.Group == ModelSettings.Phases).Select(s => s.Label));
+
+        // Left to the model in one phase, it is used there.
+        Assert.Equal(["platePotential"], OutlineCommand.Execute(model).Parameters.Where(p => p.HeldByPhases).Select(p => p.Name));
+        Assert.Equal(0, Program.Main(["phase", "add", model, "--duration-us", "1", "--name", "after"]));
+        Assert.Equal(0, Program.Main(["phase", "set", model, "--phase", "after", "--hold", "platePotential=none"]));
+        Assert.DoesNotContain(OutlineCommand.Execute(model).Parameters, p => p.HeldByPhases);
+    }
+
+    /// <summary>
+    /// A study file of a parameter the phases give every value of is refused like a described one, whichever of the four it is, in a dry run too, and wherever
+    /// the timeline is written. It ran, and answered with the same figure at every point.
+    /// </summary>
+    [Theory]
+    [InlineData("scan", "\"scan\": { \"parameter\": \"appliedVolts\", \"from\": 100, \"to\": 200, \"unit\": \"V\", \"points\": 2 }")]
+    [InlineData("boundary", "\"boundary\": { \"parameter\": \"appliedVolts\", \"from\": 100, \"to\": 200, \"unit\": \"V\", \"threshold\": 1 }")]
+    [InlineData("sweep", "\"channels\": [{ \"parameter\": \"appliedVolts\", \"halfWidth\": 1, \"unit\": \"V\" }], \"draws\": 2")]
+    [InlineData("optimize", "\"variables\": [{ \"parameter\": \"appliedVolts\", \"minimum\": 100, \"maximum\": 200, \"unit\": \"V\" }]")]
+    public void AStudyFileOfWhatThePhasesHoldIsRefused(string verb, string what)
+    {
+        Assert.Equal(0, Program.Main(["init", _root]));
+
+        var model = Path.Combine(_root, "models", "staged.json");
+        Assert.Equal(0, Program.Main(["new", model, "--from-example", "sequenced-extraction"]));
+        Assert.Equal(["appliedVolts"], OutlineCommand.Execute(model).Parameters.Where(p => p.HeldByPhases).Select(p => p.Name));
+
+        var study = Path.Combine(_root, "studies", "staged.json");
+        File.WriteAllText(study, $$"""{ "model": "../models/staged.json", "figureOfMerit": "flightTime", {{what}} }""");
+
+        foreach (var dry in new[] { true, false })
+        {
+            var error = new StringWriter();
+            var was = Console.Error;
+
+            try
+            {
+                Console.SetError(error);
+                Assert.NotEqual(0, Program.Main(dry ? [verb, study, "--dry-run"] : [verb, study]));
+            }
+            finally
+            {
+                Console.SetError(was);
+            }
+
+            Assert.Contains("every phase gives 'appliedVolts' a value of its own", error.ToString(), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>What a phase sets has the limits of the setting it sets, in the unit the phase says it in.</summary>
+    [Fact]
+    public void AValueInAPhaseHasTheSettingsLimits()
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(DeviceTemplates.Read("empty-flat-box"))!;
+        (root["parameters"]!["platePotential"]!["minimum"], root["parameters"]!["platePotential"]!["maximum"]) = (-2000, 3000);
+        root["sequence"] = System.Text.Json.Nodes.JsonNode.Parse(
+            """[{"duration": {"value": 1, "unit": "us"}, "set": {"platePotential": {"value": 1, "unit": "kV"} }, "ramp": {"platePotential": {"value": 5, "unit": "V"} } }]""");
+
+        var document = ModelJson.Parse(root.ToJsonString());
+        var settings = ModelSettings.Of(document, null).Where(s => s.Path.EndsWith("platePotential", StringComparison.Ordinal)).ToList();
+
+        Assert.Equal([(-2.0, 3.0), (-2000.0, 3000.0)], settings.Select(s => (s.Minimum!.Value, s.Maximum!.Value)));
+
+        var varied = ModelSettings.Varying(document, ["sequence/0/set/platePotential"]).Parameters!["sequence/0/set/platePotential"];
+        Assert.Equal((-2.0, 3.0), (varied.Minimum!.Value, varied.Maximum!.Value));
+    }
+
+    /// <summary>A ramp goes from where a setting stood, so the model's own value is used however many phases ramp it.</summary>
+    [Fact]
+    public void WhatEveryPhaseRampsIsStillTheModelsToSet()
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(DeviceTemplates.Read("empty-flat-box"))!;
+        root["sequence"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"duration": {"value": 1, "unit": "us"}, "ramp": {"platePotential": {"value": 5, "unit": "V"} } }]""");
+
+        Assert.Empty(ModelSettings.HeldByEveryPhase(ModelJson.Parse(root.ToJsonString())));
+    }
+
+    /// <summary>
+    /// A setting every phase gives a value of its own and the ions come from as well is one to vary: the ions set off with the model's own
+    /// value. A scan of it was refused as one that would change nothing.
+    /// </summary>
+    [Fact]
+    public void WhatTheIonsComeFromIsTheModelsToSetWhateverThePhasesDo()
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(DeviceTemplates.Read("empty-flat-box"))!;
+        root["sequence"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"duration": {"value": 1, "unit": "us"}, "set": {"platePotential": {"value": 5, "unit": "V"} } }]""");
+
+        Assert.Equal(["platePotential"], ModelSettings.HeldByEveryPhase(ModelJson.Parse(root.ToJsonString())));
+
+        root["parameters"]!["twice"] = System.Text.Json.Nodes.JsonNode.Parse("""{"expression": "platePotential * 2", "unit": "V"}""");
+        root["source"]!["accelerationPotential"] = System.Text.Json.Nodes.JsonNode.Parse("""{"expression": "twice"}""");
+
+        Assert.Empty(ModelSettings.HeldByEveryPhase(ModelJson.Parse(root.ToJsonString())));
+    }
+
+    /// <summary>A formula in a phase is refused as it was: only a study's own name for the number is read there.</summary>
+    [Theory]
+    [InlineData("duration", "holdTime")]
+    [InlineData("set", "plateSizeX")]
+    [InlineData("ramp", "plateSizeX")]
+    public void AFormulaInAPhaseIsStillRefused(string where, string formula)
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(DeviceTemplates.Read("empty-flat-box"))!;
+        var written = $$"""{"expression": "{{formula}}" }""";
+
+        root["parameters"]!["holdTime"] = System.Text.Json.Nodes.JsonNode.Parse("""{"value": 1, "unit": "us"}""");
+        root["sequence"] = System.Text.Json.Nodes.JsonNode.Parse(where == "duration"
+            ? $$"""[{"duration": {{written}} }]"""
+            : $$"""[{"duration": {"value": 1, "unit": "us"}, "{{where}}": {"platePotential": {{written}} } }]""");
+
+        var errors = ModelValidator.Validate(ModelJson.Parse(root.ToJsonString()), null, null).Errors;
+        Assert.Contains(errors, e => e.Path.StartsWith("/sequence/0/" + where, StringComparison.Ordinal));
+    }
+
     /// <summary>What is not a value along a range is refused before anything is written, with what can be varied.</summary>
     /// <param name="setting">What was asked for.</param>
     /// <param name="why">What the refusal says.</param>
@@ -235,6 +387,9 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("clock starts at", ModelSettings.LabelOf("source/recorded/timeZero"));
         Assert.Equal("start y", ModelSettings.LabelOf("source/recorded/position/y"));
         Assert.Equal("turn of the ions", ModelSettings.LabelOf("source/recorded/rotate/1/halfTurns"));
+        Assert.Equal("length of phase 2", ModelSettings.LabelOf("sequence/1/duration"));
+        Assert.Equal("gate potential in phase 1", ModelSettings.LabelOf("sequence/0/set/gatePotential"));
+        Assert.Equal("gate potential at the end of phase 1", ModelSettings.LabelOf("sequence/0/ramp/gatePotential"));
         Assert.Equal("boreRadius", ModelSettings.LabelOf("boreRadius"));
         Assert.Equal("ext/other", ModelSettings.LabelOf("ext/other"));
 

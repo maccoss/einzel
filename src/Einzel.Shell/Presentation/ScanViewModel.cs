@@ -11,7 +11,12 @@ namespace Einzel.Shell.Presentation;
 /// <summary>A scan the project has stored, as a list offers it.</summary>
 /// <param name="Path">The stored document.</param>
 /// <param name="Name">What it is called in the list.</param>
-public sealed record StoredScan(string Path, string Name);
+public sealed record StoredScan(string Path, string Name)
+{
+    /// <summary>Its name in words, which is what a list of these reads out.</summary>
+    /// <returns>The words.</returns>
+    public override string ToString() => Name;
+}
 
 /// <summary>What the best value of a figure is.</summary>
 public enum SearchGoal
@@ -276,10 +281,45 @@ public sealed class ScanViewModel
         }
 
         Parameter = parameter;
-        From = Text(parameter.From);
-        To = Text(parameter.To);
+        Suggest(parameter);
+    }
+
+    // The range last put in the boxes and not typed there.
+    private (string From, string To)? _suggested;
+
+    private void Suggest(ScanParameter parameter)
+    {
+        (From, To) = (Text(parameter.From), Text(parameter.To));
+        _suggested = (From, To);
 
         Offered?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Takes a setting to vary by its name, from beside the box it is typed in.</summary>
+    /// <param name="name">The setting's name.</param>
+    /// <returns>Whether it can be varied; where it cannot, the status says so.</returns>
+    /// <remarks>A range is scanned, a best value looked for or an edge found, whichever was chosen; a tolerance check varies no one setting.</remarks>
+    public bool Vary(string name)
+    {
+        if (Parameters.FirstOrDefault(p => p.Name == name) is not { } chosen)
+        {
+            Say($"{NameWords.Of(name)} is not one of the numbers a scan can vary");
+            return false;
+        }
+
+        if (Kind == StudyKind.Tolerances)
+        {
+            Kind = StudyKind.Scan;
+        }
+
+        // Chosen already, it has the range round the value it had then. One that somebody typed is theirs.
+        if (chosen == Parameter && _suggested == (From, To))
+        {
+            Suggest(chosen);
+        }
+
+        Choose(chosen);
+        return true;
     }
 
     /// <summary>Adds a setting for a search to vary, one that is not varied already.</summary>
@@ -799,7 +839,7 @@ public sealed class ScanViewModel
             }
             else if (why.TryGetValue((x, y), out var reason))
             {
-                lines.Add(place + reason);
+                lines.Add(place + Words.Failure(reason));
             }
         }
 
@@ -823,7 +863,7 @@ public sealed class ScanViewModel
             at[curve.X[i]] = curve.Y[i] is { } y
                 ? string.Create(CultureInfo.InvariantCulture, $"{curve.X[i],12:G6}  {y,14:G7}")
                 : string.Create(CultureInfo.InvariantCulture, $"{curve.X[i],12:G6}  ")
-                    + why.GetValueOrDefault(curve.X[i], "no value");
+                    + Words.Failure(why.GetValueOrDefault(curve.X[i], "no value"));
         }
 
         return [.. at.Values];
@@ -835,9 +875,7 @@ public sealed class ScanViewModel
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private static string Reason(Exception error) => error is EinzelException refusal
-        ? refusal.Error.Constraint + (refusal.Error.Suggestion is { } how ? " - " + how : string.Empty)
-        : error.Message;
+    private static string Reason(Exception error) => Words.Refusal(error);
 
     // The document's own way of writing a number: a point, and no grouping, so "1,5" is refused
     // rather than read as fifteen.

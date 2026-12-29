@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Einzel.Commands;
 using Einzel.Shell.Presentation;
 
@@ -25,6 +27,178 @@ public sealed class ElectrodeEditorTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     private static ElectrodeHolding Clicked(string name) => new(name, 0, false, []);
+
+    /// <summary>A ring with RF is offered a row that alternates, and the line journaled says so.</summary>
+    [Fact]
+    public void ARowOfRingsWithRfAlternates()
+    {
+        var path = Path.Combine(_root, "guide.json");
+        ProjectCommands.New(path, "template", "empty-round-box");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["outline", path, "--set", "ringSizeX=2"]));
+
+        // A generator in the field, and none of it on this ring.
+        Assert.Equal(0, Einzel.Cli.Program.Main(["electrode", "set", path, "--name", "ring", "--rf-volts", "40", "--rf-mhz", "1"]));
+        Assert.Equal(0, Einzel.Cli.Program.Main(["outline", path, "--set", "ringAmplitude=0"]));
+        var editor = new ElectrodeEditor(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+        editor.Select(Clicked("ring"));
+        Assert.False(editor.Alternates);
+
+        Assert.Equal(0, Einzel.Cli.Program.Main(["outline", path, "--set", "ringAmplitude=40"]));
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        editor = new ElectrodeEditor(session);
+        editor.Select(Clicked("ring"));
+        Assert.True(editor.Alternates);
+        Assert.True(editor.Repeat(editor.RowForm(), true), editor.Status);
+        Assert.EndsWith(" --alternate", session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.Contains("mod(copy, 2)", File.ReadAllText(path), StringComparison.Ordinal);
+    }
+
+    /// <summary>A row is made from the card, by the command line it journals, and what is no number of electrodes is said.</summary>
+    [Fact]
+    public void ARowIsMadeFromTheCard()
+    {
+        var path = Path.Combine(_root, "rings.json");
+        ProjectCommands.New(path, "template", "empty-round-box");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["outline", path, "--set", "ringSizeX=4"]));
+
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+        var before = File.ReadAllText(path);
+
+        Assert.Empty(editor.RowForm());
+        editor.Select(Clicked("ring"));
+        Assert.True(editor.Repeats);
+        Assert.False(editor.Alternates);
+
+        // 48 to 52 mm of a box 100 long.
+        var form = editor.RowForm();
+        Assert.Equal([("count", "5"), ("by0", "8"), ("by1", "0"), ("step", "0")], form.Select(f => (f.Key, f.Value)));
+
+        foreach (var no in new[] { "1", "2.5", "1001" })
+        {
+            form[0].Value = no;
+            Assert.False(editor.Repeat(form, false));
+            Assert.Contains("whole number, 2 to 1000", editor.Status, StringComparison.Ordinal);
+        }
+
+        form[0].Value = "3";
+        form.Single(f => f.Key == "step").Value = "-12.5";
+        Assert.True(editor.Repeat(form, false), editor.Status);
+        Assert.Equal(("ring-0", 0), editor.Made);
+
+        editor.Select(Clicked("ring-1"));
+        Assert.Equal("ring", editor.Target!.Name);
+        Assert.False(editor.Repeats);
+        Assert.Empty(editor.RowForm());
+        Assert.False(editor.Repeat(form, false));
+
+        var made = File.ReadAllText(path);
+        var command = Assert.Single(session.Actions.Select(a => a.Command), c => c.StartsWith("einzel electrode repeat", StringComparison.Ordinal));
+        File.WriteAllText(path, before);
+        Assert.Equal(0, Einzel.Cli.Program.Main(command.Split(' ')[1..].Select(w => w.Trim('"')).ToArray()));
+        Assert.Equal(made, File.ReadAllText(path));
+    }
+
+    /// <summary>
+    /// A hole is offered where the ions meet the electrode, the thin way through it; one is cut and filled in from the card, and the
+    /// lines that did it do it again.
+    /// </summary>
+    [Fact]
+    public void AHoleIsCutAndFilledFromTheCard()
+    {
+        var path = Path.Combine(_root, "plate.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+        var before = File.ReadAllText(path);
+
+        editor.Select(Clicked("plate"));
+        Assert.Equal(["through x", "through y", "through z"], editor.HoleWays);
+        Assert.Equal(1, editor.HoleWay);
+        Assert.Empty(editor.Holes);
+
+        // 30 by 4 by 18 mm about (50, 11, 0).
+        Assert.Equal([("radius", "Radius, mm", "4.5"), ("at0", "Middle x, mm", "50"), ("at2", "Middle z, mm", "0")],
+            editor.HoleForm(0, 1).Select(f => (f.Key, f.Label, f.Value)));
+        Assert.Equal([("Size y, mm", "2"), ("Size z, mm", "9"), ("Middle y, mm", "11"), ("Middle z, mm", "0")],
+            editor.HoleForm(1, 0).Select(f => (f.Label, f.Value)));
+
+        var round = editor.HoleForm(0, 1);
+        round[1].Value = "wide";
+        Assert.False(editor.Cut(1, round));
+        Assert.Equal("Middle x is a number, and 'wide' is not one.", editor.Status);
+        round[1].Value = "45";
+        Assert.True(editor.Cut(1, round), editor.Status);
+
+        var slot = editor.HoleForm(1, 1);
+        slot.Single(f => f.Key == "at0").Value = "58";
+        slot.Single(f => f.Key == "size0").Value = "3";
+        editor.Select(Clicked("plate"));
+        Assert.Equal(["the hole"], editor.Holes);
+        Assert.True(editor.Cut(1, slot), editor.Status);
+        editor.Select(Clicked("plate"));
+        Assert.Equal(["hole 1", "hole 2"], editor.Holes);
+        Assert.True(editor.Fill(0), editor.Status);
+        editor.Select(Clicked("plate"));
+        Assert.Equal(["the hole"], editor.Holes);
+        Assert.False(editor.Fill(1));
+
+        var made = File.ReadAllText(path);
+        var commands = session.Actions.Select(a => a.Command).Where(c => c.StartsWith("einzel electrode", StringComparison.Ordinal)).ToList();
+        Assert.Equal(3, commands.Count);
+        File.WriteAllText(path, before);
+
+        foreach (var command in commands)
+        {
+            Assert.Equal(0, Einzel.Cli.Program.Main(command.Split(' ')[1..].Select(w => w.Trim('"')).ToArray()));
+        }
+
+        Assert.Equal(made, File.ReadAllText(path));
+
+        // A ring has a bore, and nowhere to cut.
+        ProjectCommands.New(Path.Combine(_root, "round.json"), "template", "empty-round-box");
+        var rings = new ElectrodeEditor(new ShellSession(Path.Combine(_root, "round.json"), new JournalAuthor("tester", AuthorKind.Human)));
+        rings.Select(Clicked(ElectrodeCommand.List(Path.Combine(_root, "round.json")).Electrodes[0].Name));
+        Assert.Empty(rings.HoleWays);
+        Assert.Equal(-1, rings.HoleWay);
+        Assert.Empty(rings.HoleForm(0, 0));
+    }
+
+    /// <summary>What is offered first in a cross-section is a slit that the ions fly through.</summary>
+    /// <remarks>It had been half of the plate each way: a pocket inside the metal, with the ions still stopped at its face.</remarks>
+    [Theory]
+    [InlineData("1,32", 17.0, new[] { "3", "8" })]
+    [InlineData("40,2", 50.0, new[] { "10", "6" })]
+    public void InACrossSectionTheHoleOfferedGoesRightThrough(string size, double x, string[] sizes)
+    {
+        var path = Path.Combine(_root, "slit.json");
+        ProjectCommands.New(path, "template", "empty-flat-box");
+        Assert.Equal(0, Einzel.Cli.Program.Main(
+            ["electrode", "add", path, "--name", "exit", "--shape", "rectangle", "--at-mm", string.Create(CultureInfo.InvariantCulture, $"{x},-2"), "--size-mm", size, "--volts", "0"]));
+
+        var editor = new ElectrodeEditor(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+        editor.Select(Clicked("exit"));
+
+        Assert.Equal(1, editor.HoleKind);
+
+        var slit = editor.HoleForm(editor.HoleKind, 0);
+        Assert.Equal(sizes, slit.Where(f => f.Key.StartsWith("size", StringComparison.Ordinal)).Select(f => f.Value));
+        Assert.True(editor.Cut(0, slit), editor.Status);
+
+        // Nothing is left of the plate on the line through the middle of the slit, from one face to the other and beyond.
+        var model = Einzel.Core.Model.ModelValidator.Validate(Einzel.Io.ModelJson.Parse(File.ReadAllText(path))).Model!;
+        var plate = model.Fields[0].Solve!.Electrodes.Single(e => e.Name == "exit");
+        var thin = size.StartsWith('1') ? (X: 1.0, Y: 0.0) : (X: 0.0, Y: 1.0);
+        var middle = slit.Where(f => f.Key.StartsWith("at", StringComparison.Ordinal)).Select(f => double.Parse(f.Value, CultureInfo.InvariantCulture)).ToArray();
+
+        for (var mm = -2.0; mm <= 2.0; mm += 0.05)
+        {
+            Assert.True(plate.SignedDistance((middle[0] + (mm * thin.X)) * 1e-3, (middle[1] + (mm * thin.Y)) * 1e-3) > 0.0, $"{mm}");
+        }
+
+        Assert.True(plate.Contains((middle[0] + (6.0 * thin.Y)) * 1e-3, (middle[1] + (6.0 * thin.X)) * 1e-3));
+    }
 
     /// <summary>
     /// Every change made here is journaled as a command line, and those lines run on the model as it
@@ -288,7 +462,26 @@ public sealed class ElectrodeEditorTests : IDisposable
     {
         Assert.Equal("ring", ElectrodeEditor.ShapeName("rectangle", radial: true));
         Assert.Equal("rectangle", ElectrodeEditor.ShapeName("rectangle", radial: false));
-        Assert.Equal(["Name", "Potential, V", "Middle along, mm", "Middle outward, mm", "Size along, mm", "Size outward, mm"], _editor.Form(0, "rectangle").Select(f => f.Label));
+        Assert.Equal(["Name", "Potential, V", "Middle along, mm", "Length along, mm", "Inner radius, mm", "Outer radius, mm"], _editor.Form(0, "rectangle").Select(f => f.Label));
+        Assert.Equal(["Name", "Potential, V", "Middle along, mm", "Middle from the axis, mm", "Radius, mm"], _editor.Form(0, "disk").Select(f => f.Label));
+
+        // As filled in, and the line journaled for it makes the same ring.
+        var before = File.ReadAllText(_path);
+        var form = _editor.Form(0, "rectangle").ToList();
+        string[] typed = ["guard", "12", "33", "2", "7.5", "11"];
+        foreach (var (field, value) in form.Zip(typed))
+        {
+            field.Value = value;
+        }
+
+        Assert.True(_editor.Add(0, "rectangle", form), _editor.Status);
+        var guard = ElectrodeCommand.List(_path).Electrodes.Single(e => e.Name == "guard");
+        Assert.Equal([32.0, 7.5, 34.0, 11.0], guard.LowMm!.Concat(guard.HighMm!).Select(v => Math.Round(v, 9)));
+        var made = File.ReadAllText(_path);
+        Assert.Contains("--at-mm 33 --volts 12 --name guard --size-mm 2 --inner-mm 7.5 --outer-mm 11", _session.Actions[^1].Command, StringComparison.Ordinal);
+        _session.Undo();
+        Assert.Equal(before, File.ReadAllText(_path));
+        Assert.Equal(made, ElectrodeCommand.Add(_path, new NewElectrode("rectangle", [33.0]) { Name = "guard", Volts = 12.0, SizeMm = [2.0], InnerMm = 7.5, OuterMm = 11.0 }).Text);
 
         var volume = Path.Combine(_root, "gap.json");
         ProjectCommands.New(volume, "example", "parallel-plate-gap-3d");
@@ -436,4 +629,153 @@ public sealed class ElectrodeEditorTests : IDisposable
 
         Assert.Equal(made, (File.ReadAllText(_path), _session.Actions[^1].Command));
     }
+
+    /// <summary>An electrode called something else stays selected, by a line of the journal, and why one was not goes with the next change.</summary>
+    [Fact]
+    public void AnElectrodeIsRenamedFromItsCard()
+    {
+        _editor.Select(Clicked("center"));
+        Assert.False(_editor.Rename("center"));
+        Assert.False(_editor.Rename("entrance"));
+        Assert.True(_editor.Refused);
+        Assert.Contains("already", _editor.Status, StringComparison.Ordinal);
+
+        _editor.Select(Clicked("center"));
+        Assert.True(_editor.Refused);
+
+        Assert.True(_editor.Rename(" middle ring "), _editor.Status);
+        Assert.Equal(("middle ring", 0), _editor.Made);
+        Assert.EndsWith("--name center --element 0 --as \"middle ring\"", _session.Actions[^1].Command, StringComparison.Ordinal);
+
+        _editor.Select(Clicked("middle ring"));
+        Assert.NotNull(_editor.Target);
+
+        Assert.False(_editor.Move("far", null, null));
+        Assert.True(_editor.Refused);
+        _session.Edit("something else", ElectrodeCommand.Move(_session.Journal.ModelPath, "middle ring", [0.1, 0.0]).Text);
+        _editor.Select(Clicked("middle ring"));
+        Assert.Empty(_editor.Status);
+    }
+
+    /// <summary>What can be turned lists the axes it turns about, and a turn is journaled as the command that makes it; the lens's rings list none.</summary>
+    [Fact]
+    public void AnElectrodeIsTurnedByWhatIsTyped()
+    {
+        _editor.Select(Clicked("center"));
+        Assert.Empty(_editor.TurnWays);
+        Assert.False(_editor.Turn(0, "5"));
+
+        var path = Path.Combine(_root, "box.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+
+        editor.Select(Clicked("plate"));
+        Assert.Equal(["about x", "about y", "about z"], editor.TurnWays);
+
+        foreach (var typed in new[] { "", "a bit", null })
+        {
+            Assert.False(editor.Turn(1, typed));
+            Assert.Contains("number of degrees", editor.Status, StringComparison.Ordinal);
+        }
+
+        Assert.False(editor.Turn(3, "5"));
+        Assert.True(editor.Turn(1, " -12.5 "), editor.Status);
+        Assert.EndsWith(" --name plate --element 0 --about y --degrees -12.5", session.Actions[^1].Command, StringComparison.Ordinal);
+
+        editor.Select(Clicked("plate"));
+        Assert.Equal(["about y"], editor.TurnWays);
+    }
+
+    /// <summary>What a card's box holds may be a formula, with the settings called what the list calls them, and the card says it is one.</summary>
+    [Theory]
+    [InlineData("= rod RF / 2")]
+    [InlineData("rodRF / 2")]
+    public void WhatAnElectrodeHoldsCanFollowASetting(string typed)
+    {
+        var tree = new ModelTreeViewModel(_session);
+        Assert.True(tree.Add("rod RF", "300", "V"), tree.Status);
+        Assert.Contains(tree.Parameters, p => p.Label == "rod RF");
+
+        var before = File.ReadAllText(_path);
+        _editor.Select(Clicked("center"));
+        Assert.Null(_editor.FormulaOf(null));
+        Assert.True(_editor.SetVolts(null, typed), _editor.Status);
+        Assert.True(_editor.SetVolts(string.Empty, "= -rod RF"), _editor.Status);
+        _editor.Select(Clicked("center"));
+
+        Assert.Equal([((string?)null, "Potential, V", "150"), ("", "RF amplitude, V", "-300")], _editor.Holds);
+        Assert.Equal(("= rodRF / 2", "= -rodRF"), (_editor.FormulaOf(null), _editor.FormulaOf(string.Empty)));
+
+        var made = File.ReadAllText(_path);
+        File.WriteAllText(_path, before);
+
+        foreach (var line in _session.Actions.Select(a => a.Command).Where(c => c.StartsWith("einzel electrode set", StringComparison.Ordinal)))
+        {
+            Assert.Equal(0, Einzel.Cli.Program.Main([.. System.Text.RegularExpressions.Regex.Matches(line, "\"([^\"]*)\"|\\S+").Skip(1).Select(m => m.Value.Trim('"'))]));
+        }
+
+        Assert.Equal(made, File.ReadAllText(_path));
+    }
+
+    /// <summary>What a formula gives already is said to come from it, where the box had been left as it was with no word.</summary>
+    [Fact]
+    public void TheValueAFormulaGivesIsSaidToBeTheFormulas()
+    {
+        _editor.Select(Clicked("entrance"));
+        Assert.True(_editor.SetVolts(null, "= centerPotential / 2"), _editor.Status);
+        _editor.Select(Clicked("entrance"));
+
+        var before = File.ReadAllText(_path);
+        var held = _editor.Holds.Single(h => h.Drive is null).Value;
+
+        Assert.False(_editor.SetVolts(null, held));
+        Assert.Contains("goes on following it", _editor.Status, StringComparison.Ordinal);
+        Assert.Contains("/ 2", _editor.Status, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(_path));
+    }
+
+    /// <summary>A name that looks like a flag is journaled so that the line runs, and one with a quote in it is not journaled as a line at all.</summary>
+    [Fact]
+    public void AnAwkwardNameIsJournaledSoThatItRuns()
+    {
+        var start = File.ReadAllText(_path);
+
+        _editor.Select(Clicked("entrance"));
+        Assert.True(_editor.Rename("--first"), _editor.Status);
+
+        var line = _session.Actions[^1].Command;
+        var renamed = File.ReadAllText(_path);
+
+        Assert.EndsWith(" --as=--first", line, StringComparison.Ordinal);
+
+        // The line, run on the model as it was, makes the model there is.
+        File.WriteAllText(_path, start);
+        Assert.Equal(0, Einzel.Cli.Program.Main([.. line.Split(' ').Skip(1).Select(w => w.Trim('"'))]));
+        Assert.Equal(renamed, File.ReadAllText(_path));
+
+        // The old name is in the line as well as the new one.
+        var path = Path.Combine(_root, "quoted.json");
+        File.WriteAllText(path, start.Replace("\"entrance\"", "\"en\\\"t\"", StringComparison.Ordinal));
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+        editor.Select(Clicked("en\"t"));
+        Assert.True(editor.Rename("plain"), editor.Status);
+        Assert.DoesNotContain("electrode rename", session.Actions[^1].Command, StringComparison.Ordinal);
+    }
+
+    /// <summary>A form filled in again takes the new values, except where somebody had typed.</summary>
+    [Fact]
+    public void AFormFilledInAgainKeepsWhatWasTyped()
+    {
+        ElectrodeField Box(string key, string value) => new(key, key, value);
+
+        var kept = ElectrodeEditor.Kept([Box("x", "50"), Box("y", "7"), Box("d", "2")], ["50", "10", "2"], [Box("x", "53"), Box("y", "10"), Box("d", "3")]);
+
+        Assert.Equal([("x", "53"), ("y", "7"), ("d", "3")], kept.Select(f => (f.Key, f.Value)));
+
+        // Boxes for another shape of hole are other boxes.
+        Assert.Equal(["4"], ElectrodeEditor.Kept([Box("x", "9")], ["50"], [Box("width", "4")]).Select(f => f.Value));
+    }
+
 }

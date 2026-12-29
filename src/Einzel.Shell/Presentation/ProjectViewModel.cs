@@ -29,10 +29,11 @@ public sealed class ProjectRow
         (State, Severity) =
             !model.Valid ? ("invalid", "bad")
             : !model.Ran ? ("not run", "neutral")
-            : model.Current ? ("current", "good")
-            : ("stale", "warn");
+            : model.Current ? ("up to date", "good")
+            : (model.OnlySome is null ? "out of date" : "partly old", "warn");
 
         Detail = model.Problem
+            ?? model.OnlySome
             ?? (model.Drift.Count > 0 ? string.Join("; ", model.Drift) : null)
             ?? (model.Notes.Count > 0 ? string.Join("; ", model.Notes) : null)
             ?? (model.Ran ? "the stored result still stands" : "no stored result");
@@ -68,7 +69,7 @@ public sealed class ProjectRow
     /// <summary>Whether the window has this one open.</summary>
     public bool Open { get; }
 
-    /// <summary>invalid, not run, stale or current.</summary>
+    /// <summary>invalid, not run, out of date, partly old or up to date.</summary>
     public string State { get; }
 
     /// <summary>How the state should read: bad, warn, neutral or good.</summary>
@@ -82,7 +83,7 @@ public sealed class ProjectRow
 }
 
 /// <summary>What came of one test, or of asking about one stored result.</summary>
-/// <param name="State">passed, failed, current or stale.</param>
+/// <param name="State">passed, failed, up to date or out of date.</param>
 /// <param name="Severity">bad, warn or good.</param>
 /// <param name="Name">The test, or the result.</param>
 /// <param name="Detail">Each figure it compared, or what has moved under it.</param>
@@ -113,7 +114,7 @@ public sealed record CheckRow(string State, string Severity, string Name, string
                         $"{Words.Of(a.FigureOfMerit)} {Words.WithUnit(observed.ToString("G8", CultureInfo.InvariantCulture), a.Unit)}: {a.Expected:G8} expected, within {Part(a.Tolerance)}")
                         + (a.Passed || a.RelativeError is not { } off ? string.Empty : $"; it is off by {Part(off)}")
                     : $"{Words.Of(a.FigureOfMerit)}: nothing arrived, so there is no value to compare")
-                + string.Concat(a.Warnings.Select(w => ". " + WarningWords.Of(w).Text)));
+                + string.Concat(a.Warnings.Select(w => ". " + Words.Advice(WarningWords.Of(w).Text))));
 
         return new CheckRow(test.Passed ? "passed" : "failed", test.Passed ? "good" : "bad", test.Name, string.Join('\n', lines));
     }
@@ -126,7 +127,7 @@ public sealed record CheckRow(string State, string Severity, string Name, string
         ArgumentNullException.ThrowIfNull(result);
 
         return new CheckRow(
-            result.Current ? "current" : "stale",
+            result.Current ? "up to date" : "out of date",
             result.Current ? "good" : "warn",
             result.Manifest,
             string.Join('\n', result.Drift.Concat(result.Notes).DefaultIfEmpty("the stored result still stands")));
@@ -315,8 +316,7 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
 
             // AGT-3's error is already a recovery instruction, so it is shown rather than
             // reworded.
-            Status = refusal.Error.Constraint
-                + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
+            Status = Words.Refusal(refusal);
 
             return false;
         }
@@ -335,23 +335,23 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
 
         Contents.Clear();
 
-        foreach (var (label, items) in new (string, IReadOnlyList<string>)[]
+        foreach (var (one, many, items) in new (string, string, IReadOnlyList<string>)[]
         {
-            ("studies", outcome.Studies),
-            ("figures", outcome.Figures),
-            ("tests", outcome.Tests),
-            ("extensions", outcome.ExtensionNames),
+            ("study", "studies", outcome.Studies),
+            ("figure", "figures", outcome.Figures),
+            ("test", "tests", outcome.Tests),
+            ("extension", "extensions", outcome.ExtensionNames),
         })
         {
             if (items.Count > 0)
             {
-                Contents.Add($"{items.Count} {label}: {string.Join(", ", items)}");
+                Contents.Add($"{items.Count} {(items.Count == 1 ? one : many)}: {string.Join(", ", items)}");
             }
         }
 
         foreach (var orphan in outcome.Orphans)
         {
-            Contents.Add($"orphaned result: {orphan.Manifest}");
+            Contents.Add($"a result whose model is gone: {orphan.Manifest}");
         }
 
         Warnings.Clear();
@@ -365,8 +365,8 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
 
         Status = string.Create(
             CultureInfo.InvariantCulture,
-            $"{outcome.Root} - {outcome.Models.Count} models, {outcome.NeverRun} never run, "
-            + $"{outcome.Drifted} stale");
+            $"{outcome.Root} - {outcome.Models.Count} model{(outcome.Models.Count == 1 ? string.Empty : "s")}, {outcome.NeverRun} never run, "
+            + $"{outcome.Drifted} with results out of date");
 
         return wrong == 0;
     }

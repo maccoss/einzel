@@ -49,6 +49,25 @@ public sealed partial class MainWindow
         slider.AddHandler(PointerPressedEvent, (_, _) => _sliding = _editing is not null, RoutingStrategies.Tunnel, handledEventsToo: true);
         slider.AddHandler(PointerReleasedEvent, (_, _) => LetGoOfSlider(), RoutingStrategies.Bubble | RoutingStrategies.Tunnel, handledEventsToo: true);
         slider.PointerCaptureLost += (_, _) => LetGoOfSlider();
+        this.FindControl<Button>("ScanThis")!.Click += (_, _) => ScanEdited();
+    }
+
+    /// <summary>Opens Scan on the setting being typed into, once what is typed is kept.</summary>
+    private void ScanEdited()
+    {
+        if (_editing is not { DataContext: ParameterRow row } box || _scan is not { } scan)
+        {
+            return;
+        }
+
+        Commit(box);
+
+        var panels = this.FindControl<TabControl>("Panels")!;
+        panels.SelectedItem = panels.Items.OfType<TabItem>().First(t => t.Header is "Scan");
+        ReadIfUnread();
+        TakeScanBoxes();
+        scan.Vary(row.Name);
+        FillScanBoxes();
     }
 
     /// <summary>Puts the slider under the setting being typed into.</summary>
@@ -65,6 +84,7 @@ public sealed partial class MainWindow
         }
 
         this.FindControl<Grid>("SettingSlide")!.IsVisible = box is not null && _range is not null;
+        this.FindControl<Button>("ScanThis")!.IsVisible = box?.DataContext is ParameterRow { Scannable: true };
 
         if (box?.DataContext is ParameterRow { Value: { } value } of)
         {

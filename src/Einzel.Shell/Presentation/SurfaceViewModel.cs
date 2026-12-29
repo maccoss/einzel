@@ -29,6 +29,24 @@ public sealed class SurfaceViewModel
     /// <summary>The views the surface can be drawn from, as the command names them.</summary>
     public static IReadOnlyList<string> Views { get; } = [.. SurfaceCommand.Views.Keys];
 
+    /// <summary>The same views, called what the buttons over the instrument call them.</summary>
+    public static IReadOnlyList<string> ViewNames { get; } = [.. Views.Select(NameOf)];
+
+    /// <summary>What the tab says before anything is drawn.</summary>
+    public const string Start = "Draw shows the potential on a plane as a landscape, high where the voltage is high, with the ions running over it.";
+
+    /// <summary>What a view is called in the window.</summary>
+    /// <param name="view">One of <see cref="Views"/>.</param>
+    /// <returns>Its name.</returns>
+    public static string NameOf(string view) => view switch
+    {
+        "iso" => "3D",
+        "side" => "Side",
+        "front" => "End",
+        "top" => "Top",
+        _ => view,
+    };
+
     /// <summary>The plane chosen, one of <see cref="Planes"/>.</summary>
     public string Plane { get; set; } = "model's own";
 
@@ -98,7 +116,7 @@ public sealed class SurfaceViewModel
         ? string.Create(
             CultureInfo.InvariantCulture,
             $"turned to {turned.Azimuth:F0} degrees round and {turned.Elevation:F0} of tilt; Save view writes it, a double click goes back")
-        : $"the {View} view; Save view writes it";
+        : $"the {NameOf(View)} view; Save view writes it";
 
     /// <summary>How many edits the model has had while the tab has known it.</summary>
     /// <remarks>

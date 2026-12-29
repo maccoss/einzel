@@ -7,7 +7,7 @@ notice, which arrived with `Einzel.Update`. It runs where the engine runs - the 
 builds and runs it on Windows and Linux; macOS is supported by the toolkit and not covered
 by those tests, so treat it as untested. Parameters are edited through the session journal
 and can be undone, the viewport orbits, pans and zooms with a ruler in the corner, and
-Journal, Results, Regime, Sequence, Project and Extensions are tabs beside it.
+Journal, Results, Gas check (the regime inspector), Sequence, Project and Extensions are tabs beside it.
 
 **There was a second shell, on WPF, and it is gone.** The WPF one came first and was
 Windows-only; `Einzel.Shell` was written beside it on Avalonia, carried every view across,
@@ -165,7 +165,7 @@ third dimension**, and getting that wrong would be wrong rather than merely ugly
 
 | The solve says | So the conductor is | Because |
 | --- | --- | --- |
-| a cross-section (translational) | an **extruded prism**, uncapped, as far as the ions go, with the outline of each open end as a line | the geometry repeats along z, so the electrode extends past anything drawn — capping it would draw an end the model does not have. The invariant axis is the one the beam travels along, so a quadrupole's rods run the length of the flight; using the transverse span instead made them 32 mm of a 200 mm instrument and put them in the corner of the picture |
+| a cross-section (translational) | an **extruded prism**, uncapped, as far as the ions reach and to a detector that faces along the axis, and never less than a quarter of the section's height, with the outline of each open end as a line | the geometry repeats along z, so the electrode extends past anything drawn — capping it would draw an end the model does not have. The invariant axis is the one the beam travels along, so a quadrupole's rods run the length of the flight; using the transverse span instead made them 32 mm of a 200 mm instrument and put them in the corner of the picture |
 | an axisymmetric half-plane | a **solid of revolution** | the half-plane is not a picture of the geometry, it is a geometry that repeats all the way round: a rectangle there is a tube in space. A domain reaching below the axis needs no guard here — `ModelValidator` refuses one, and a second weaker copy of that rule would read as though the case existed |
 | a volume | a **surface extraction** | nothing is claimed, so nothing can be assumed |
 
@@ -718,6 +718,9 @@ back as exact. What was found of a figure that is left out, such as a peak that 
 that ion's own model. Where the ions push on each other they are of the packet the run flew, read off that flight and not flown again. Densities are read off the one run they share, with one coarser run for all of them.
 **Preview** gives each its flight time. **Make it a test** is not offered on them, because a project's test names a figure and a model, and here there are several of each figure.
 
+**A warning most of the figures share is said once, above them**, and names the figures it is not of. Each it is of ends with "As said above", in the same color, and has beside it what is said of it alone. The sentences had been
+repeated in red under every figure, which buried the numbers. A sentence that is of half the figures or fewer stays beside them.
+
 A figure that is not of this model is left out, and `results.no-envelope` names it. A crossing is left out where the ion met the gas, which takes it off
 the plane it was launched in, and is quoted as in a vacuum where it met nothing. A frequency is left out where the
 strongest line is at the end of the band, which is what a drift from one end to the other looks like, and where the ion did not go to and fro at least
@@ -753,6 +756,9 @@ second thing to keep in step with spec figure 4.
 silent substitution `RunCommand`'s own comment warns against. A *diffusive* model was flown
 too, until RND-8 was asked of the mode rather than the pressure. And the excursion test used
 a model that declares no gas, so it returned early and asserted nothing.
+
+**It is `einzel regime`** on the command line, which exits 2 where the mode in use does not hold. What is found is listed with
+the gravest first, and how many stretches of the flight are doubtful is counted apart from how many reasons there are.
 
 ## The sequence editor
 
@@ -802,7 +808,7 @@ reported by neither its success nor its failure; it is simply absent. That is th
 most models in a working project are in and the first thing a person opening a folder
 wants to see, so `einzel project` reports four states rather than two: **invalid** (a thing
 to fix), **stale** (a thing to re-run), **not run** (where every model starts), and
-**current**. Keeping "not run" visually distinct from "stale" matters - a fresh project has
+**current**. The window calls the second and the last "out of date" and "up to date". Keeping "not run" visually distinct from "stale" matters - a fresh project has
 run nothing, and painting those the same says a new project is broken.
 
 Validation is run rather than read from a stored result, because a model can be edited into
@@ -1153,7 +1159,9 @@ version and the directory, and they cannot infer a license that was never stated
 prints those gaps on stderr on every single listing, because a containment measure claimed
 and not applied is worse than one absent and known to be. A window that put them behind a
 button would be the shell quietly weakening a statement the command layer refuses to weaken,
-which is exactly the direction UI-1 exists to prevent. The test asserts the three by
+which is exactly the direction UI-1 exists to prevent. The pane says each as what an extension
+can therefore do - "It can read, change and delete any file that you can." - where the command says which measure is
+missing; one it has no sentence for is shown as the command prints it. The test asserts the three by
 substance - network, filesystem, memory - so adding a fourth gap does not fail it and
 dropping one of these does.
 
@@ -1169,12 +1177,10 @@ model** hands it what a study would - this model's settings and the figures it a
 the folder and not `extension.py`, because Windows runs a Python file that is opened. Python is not part of Einzel: the pane says which interpreter was found, or that none was.
 Made here, an extension is an objective, the kind a study reads; the other kinds have nothing in this build that calls them.
 
-**No extensions and nowhere to put them read differently.** A project with an empty
-`extensions/` folder says so and points at Make; a model sitting outside any project
-says there is no extensions folder to read. Both show no rows, and only one of them means
-something is missing. An earlier version of that test put the loose model at the project
-root and reported the two states as identical - which they were, because the layout is found
-by walking up.
+**A model saved anywhere can have an extension.** Without a `models/` folder above it, a model's own
+folder is its project: its results, studies and tests are there, and its `extensions/` too
+(`ProjectLayout.Of`, which every one of them asks). This pane alone used to say that such a model was in no
+project, about a folder whose results the Project tab was listing.
 
 ## How the shell came to be on Avalonia
 
@@ -1619,7 +1625,7 @@ see the next section.
 
 ### Electrodes are moved, resized, copied, removed and added in the picture
 
-**Move** on an electrode's card opens the ways to change it: drag it in the picture, or type how far
+**Change** on an electrode's card opens the ways to change it: drag it in the picture, or type how far
 along each axis; drag one of its handles to make it larger or smaller; put a copy there; or take it out. **Add electrode** on the toolbar opens a form
 with a box for each number the shape needs, filled in with somewhere free. A click on Undo or
 Ctrl+Z takes any of it back.
@@ -1676,7 +1682,21 @@ The picture that follows was checked in a live window on the lens, by mouse even
 camera and the file unchanged during the drag, a refused place, a drag taken back, one with a cut open,
 and the drop. How smooth it looks was not judged: that screen was drawing about four frames a second.
 The handles were checked there too, on the lens and on a rod of the segmented quadrupole: sizes made, one refused, a size typed and an undo.
-**Not done**: a handle for a polygon's corner, a swept shape, a CAD part or a tilted box, turning an electrode, and adding a prism, a swept shape or a CAD part from the window.
+**Not done**: a handle for a polygon's corner, a swept shape, a CAD part or a tilted box, turning an electrode by dragging, and adding a prism or a swept shape from the window.
+
+**An electrode is turned on its card**, about x, y or z by a number of degrees (`einzel electrode turn`). The row is there for the shapes the format can turn, a box and an imported part. It is renamed there too.
+
+**A hole is cut from the card, and one electrode is made into a row** (`einzel electrode cut`, `fill` and `repeat`). A cross-section is offered a slit that goes right through its thin side, and a solid a round hole. **Cut a hole...** and **Repeat...** each open a short form in place of the card's other rows, filled in with what is likeliest: a hole
+where the ions meet the metal, and as many electrodes as there is room for, up to five, with gaps as wide as they are. A row's count and spacing are then settings in the list. Checked in a live window: a plate that stopped the ions was cut and let them
+through, and a ring was made five and undone.
+
+The button that opens these was called **Move**, and nobody would look for a hole behind that. It is **Change**.
+
+**A part from a CAD program is one of the shapes Add electrode offers.** Choose the STL or STEP file and the form says how large the part is and where it sits. The unit of an STL file is asked for, with inches among the
+answers, since the file does not say. A file from outside the project is copied to beside the model with the edit. Undo takes the electrode out and leaves that copy.
+
+**The card stands on the side of the picture where it covers less of what it is about** (`CardSide`). That is decided when something is selected, or when its card grows, and kept until then, so the card does not change sides
+under the hand.
 
 ### Where ions start, end and are recorded can be clicked and dragged
 
@@ -1698,14 +1718,18 @@ instruments too slow to follow an electrode, because where ions start seldom has
 - Dragged where it cannot stand, into an electrode or behind the detector, it goes back and the card says why.
 
 **Checked in a live window** on the einzel lens, by mouse messages sent to it: each of the three clicked and dragged, one refused, a cut open, a wrong distance typed,
-a plane removed, and an undo. **Not done**: turning a detector, a plane or the ions' heading by dragging (they are settings in the Flight and Ions groups), and a handle for a detector's radius.
+a plane removed, and an undo. **Not done**: a handle for a detector's radius.
+
+**Each is turned by the square at the end of the line from it**, which swings the way it points. It goes in whole degrees about one of the model's axes, and onto an axis within three degrees of one. The ions follow as they do for a move. The card
+has the direction as numbers. Either is journaled as `einzel source|detector|plane turn --facing`.
 
 ### What an electrode holds is set on its card
 
 Under what a selected electrode holds there is a box for each part of it: its potential, and an amplitude for each generator of its field.
 Enter or **Set** changes that electrode and no other. It is `einzel electrode set` (`docs/cli.md`), journaled as that line, and where the
 value comes from a setting other electrodes use too the card says which one to change for all of them. A generator the
-electrode is not connected to has a box with 0 in it, so an electrode that was just added can be given RF. In a field with no
+electrode is not connected to has a box with 0 in it, so an electrode that was just added can be given RF. A box takes a formula as a setting's does,
+`= rod RF`, so four rods can follow one setting; the formula is shown under the box's name. In a field with no
 generator at all the box is there too, and filling it in makes one at 1 MHz: the card says so, and the frequency is under Instrument from then on. A ring of a stack whose rings
 differ has no box, and the card says where they are changed.
 
@@ -1721,7 +1745,7 @@ compares the two files. Checked in a live window on `tims-front-end` and the ein
 
 ### The ions, the gas, the flight and the field are settings too
 
-**Above the list of settings are five groups: Instrument, Ions, Gas, Flight and Field.** Instrument is what the author of the model declared to be
+**Above the list of settings are five groups: Instrument, Ions, Gas, Flight and Field**, and a sixth, Phases, where the instrument is operated in steps. Instrument is what the author of the model declared to be
 changed, and was all there was. In twenty of the twenty-five shipped instruments that does not include the ion's m/z, so what another
 ion does could not be asked without a text editor. The others are what every model gives (`ModelSettings`): m/z, charge, energy, where the
 ions start and which way they head, how many and how spread; the gas, its pressure and molecule, and the mobility where a density is
@@ -1731,6 +1755,9 @@ followed; how long a flight is followed, whether the ions push on each other, an
   pressure that kind of collision is for, in the same edit, and the line under the list says so. Alone it would be a model that
   does not validate. The same goes for ions that push on each other, which have to be several and take up some room. The
   command line sets only what it is told.
+- **Phases** is how long each phase lasts and what each sets, which the Sequence tab edits as well. They are listed here so that they can be tried on the picture and
+  scanned: the delay before a pulse is `sequence/0/duration`. A setting that every phase gives a value of its own changes nothing where the model gives it, so its row says
+  "each phase sets this: see Phases", and Scan offers the phases' values in its place.
 - **Following a density in place of each ion is a choice in Gas**, "what is followed". It comes with what it needs: a gas at 1 mbar where there was none, a
   region over the solved cross-section that ends at the detector, a packet a few cells wide where it had no width, and long steps. With the short
   ones, which are the format's default, the einzel lens was estimated at 9 hours. Each is a setting to change, and choosing "each ion" again
@@ -1874,6 +1901,7 @@ A view turned and zoomed by hand had no command spelling until a still could tak
 (`SavePictureTests`). The PNG is solved afresh rather than from the fields the session holds for
 its redraws: a field added up from held ones is within the solve's tolerance of a fresh one and
 says so on the picture, so a save from held fields would not be the picture its own line draws.
+A line measured and an ion selected are in it, by `--measure-mm` and `--select-ion`, and in a film as well.
 It does not carry the box round a selected electrode, which marks a question asked of the window
 and not anything about the instrument. **Nor a watched run's packet**: a still draws the model's own
 instant and has no spelling for a frame of somebody's run part way along, so after a watch the
@@ -2152,7 +2180,7 @@ window's own opening size; its rows now wrap, and the slider has one to itself.
 
 A warning was shown by its code - `mesh.not-in-interval` beside a flight time, `spacecharge.ignored` at the
 end of the status line - which is what a script branches on and not what a person asks. The window now says
-"The uncertainty shown leaves out the error from the mesh. Run it again with half the cell size and compare."
+"The error from the mesh is not counted in any uncertainty here. Run it again with half the cell size and compare."
 
 - **None is left out.** Each tab lists every warning it did, what is wrong first and what is only for the
   record last and dimmer. **Details** opens the engine's own message, which has the numbers, with the code.
@@ -2198,7 +2226,7 @@ changed; `einzel probe --line-mm ... --to-mm ...` gives the same length.
 
 **Checked in a live window** on the einzel lens, from the side and cut open, where its 6 mm gap reads 6 mm, and on the linear ion trap in three dimensions, where finding the place under the
 pointer takes 2 to 6 ms. The line that follows the pointer was looked at in a build changed to ignore the pointer leaving, which a mouse driven by messages always seems to do.
-**Not done**: the edge of a hole cut in a volume electrode is not taken, only faces square to an axis and the outlines of cross-sections; and the line is not in a picture that is saved.
+**Not done**: the edge of a hole cut in a volume electrode is not taken, only faces square to an axis and the outlines of cross-sections.
 
 ### Clicking the path of an ion
 
@@ -2216,7 +2244,9 @@ by the name of the electrode it ended on. Its whole path is drawn over the other
 
 `ViewportFlights` and `PickedFlight` in the command layer decide it all, and `FlightSelection` what is followed. Nothing is journaled, as nothing changes.
 
-**Checked in a live window** on the einzel lens with one ion and with a packet of 40: with its exit tube dragged 5 mm along, ion 27 of 40 arrives at 7.0647 us and not 7.0405, on its card before the button is let go. **Not done**: finding an ion by its number, and the ion selected is not marked in a picture that is saved.
+**Checked in a live window** on the einzel lens with one ion and with a packet of 40: with its exit tube dragged 5 mm along, ion 27 of 40 arrives at 7.0647 us and not 7.0405, on its card before the button is let go.
+
+**Find ion** on the toolbar shows the path of an ion by its number, and its kind where there are several, the next one, or the next that was lost.
 
 ### The Line tab: the field along a line
 
@@ -2242,7 +2272,7 @@ came is said where it was, and a density being followed is named as that. An edi
 **Check field**, beside it, is `einzel solve` in sentences: whether the field settled and stays within what the electrodes hold, and how fine its mesh is. A good answer is about the
 equations on that mesh and not about whether the mesh is fine enough, so it says that too, and how to find out.
 
-**Compare** on the Regime tab is `einzel compare`: the model as single ions and as a spreading density, with the time and the share that arrived for
+**Compare** on the Gas check tab is `einzel compare`: the model as single ions and as a spreading density, with the time and the share that arrived for
 each, how far apart they are, and whether the number of ions flown explains it. It can be stopped between two ions and at any step of the density. The
 sentences are the command layer's (`EstimateCommand.Say`, `ModeComparison.Say`), so the window decides nothing about what agreement is. An edit
 leaves the comparison up and says beside it that it is of the model before. `CompareTabTests`
@@ -2262,7 +2292,7 @@ Whether what is shown is as tested is asked of `ExpectCommand`, which asks as `e
 
 ### Four studies on the Scan tab
 
-The box at the top says what to do, and only that study's boxes are under it. One button, **Start**, runs it.
+The box at the top says what to do, and only that study's boxes are under it. One button, **Start**, runs it. Typing in a list goes to the entry that starts with it: `m/z`, or `res` for resolving power.
 
 | | Asks for | Gives | Is |
 | --- | --- | --- | --- |
@@ -2276,6 +2306,8 @@ Each is a study and a result in the project, is journaled as the command that ma
 
 **Solve each field starting from the others**, under the tolerances, is faster for most volume models and moves the last digits
 ([how](optimization.md#starting-each-solve-from-the-others)).
+
+**Scan it...** beside a setting's box opens **Scan a range** with that setting chosen.
 
 **Tolerances are typed beside every parameter there is**, with what it is now; one left empty is held exactly. What was typed stays through an
 edit of the model. **+ vary another with it** adds a setting to a search, and **Use** puts all the best values in the
