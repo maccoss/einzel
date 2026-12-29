@@ -324,15 +324,43 @@ public sealed class PlaceCommandTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    /// <summary>
+    /// One turned a quarter and back is where it was. The quarter leaves the ion source in the plane the second turn asks about, and rounding had it
+    /// there on the right side of it: the detector was left on the source, and the run was over as it began.
+    /// </summary>
+    [Theory]
+    [InlineData("empty-3d-box")]
+    [InlineData("empty-flat-box")]
+    [InlineData("empty-round-box")]
+    [InlineData("einzel-lens")]
+    public void ADetectorTurnedAwayAndBackIsWhereItWas(string template)
+    {
+        var path = Model(template);
+        var model = Compiled(File.ReadAllText(path));
+        var ahead = (model.SourcePosition - model.DetectorPoint).Length;
+
+        foreach (var facing in new double[][] { [0, 1, 0], [0.6, -0.8, 0], [-1, 0, 0] })
+        {
+            var (text, outcome) = PlaceCommand.Turn(path, PlaceKind.Detector, null, facing);
+            Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+            File.WriteAllText(path, text);
+
+            var now = Compiled(text);
+            Assert.Equal(ahead, (now.SourcePosition - now.DetectorPoint).Length, 1e-9);
+            Assert.True(Vec3.Dot(now.SourcePosition - now.DetectorPoint, now.DetectorNormal) > 0.0, $"{template} facing {string.Join(',', facing)}");
+        }
+
+        var back = Compiled(File.ReadAllText(path));
+        Assert.True(Vec3.Dot(back.SourcePosition - back.DetectorPoint, back.DetectorNormal) > 0.99 * ahead);
+    }
+
     /// <summary>A detector the ions would start behind, or level with, is swung round them to be as far ahead as it was; one they would not stays put.</summary>
     [Fact]
     public void ADetectorIsSwungRoundTheSource()
     {
         var path = Model("einzel-lens");
         var model = Compiled(File.ReadAllText(path));
-        var ahead = Vec3.Dot(model.SourcePosition - model.DetectorPoint, model.DetectorNormal);
-
-        Assert.True(ahead > 0.0);
+        var ahead = (model.SourcePosition - model.DetectorPoint).Length;
 
         foreach (var (facing, swung) in new (double[], bool)[] { ([0, 0, -1], true), ([1, 0, 0], true), ([0, -2, 0], true), ([-1, 0, 0.1], false) })
         {

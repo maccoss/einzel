@@ -418,7 +418,9 @@ public static partial class FiguresOfMerit
 
             "resolvingPower" => OverArrivals(
                 model, energySpread, ions, report,
-                peak => peak.Arrived >= 3 ? Resolving(peak) : null, "1"),
+                peak => peak.Arrived >= 3 ? Resolving(peak) : null, "1",
+                // What the peak says of its own resolving power, which a bare number for each draw does not carry.
+                peak => peak.ResolvingPower().Warnings),
 
             // The fit's own residual is the uncertainty, divided by the span it was fitted
             // over: a coefficient multiplies d, so a relative flight-time residual of r across a
@@ -499,7 +501,8 @@ public static partial class FiguresOfMerit
         int ions,
         Action<Core.Results.ValidityWarning>? report,
         Func<ArrivalTimePeak, double?> statistic,
-        string unit)
+        string unit,
+        Func<ArrivalTimePeak, IEnumerable<Core.Results.ValidityWarning>>? said = null)
     {
         if (!model.Cloud.IsCloud
             || Ensemble(model, spread, ions, report) is not { } peak
@@ -509,6 +512,14 @@ public static partial class FiguresOfMerit
         }
 
         var launched = peak.Launched;
+
+        if (report is not null && said is not null && statistic(peak) is not null)
+        {
+            foreach (var one in said(peak))
+            {
+                report(one);
+            }
+        }
 
         return Bootstrap.Measure(
             [.. peak.Arrivals],

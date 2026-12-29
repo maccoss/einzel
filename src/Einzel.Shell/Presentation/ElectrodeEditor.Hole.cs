@@ -78,7 +78,7 @@ public sealed partial class ElectrodeEditor
 
         return Do(
             () => ElectrodeCommand.Cut(_session.Journal.ModelPath, t.Name, hole, t.Element),
-            path => $"einzel electrode cut {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --through {through} --at-mm {Written(at)}"
+            path => $"einzel electrode cut {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --through {through} --at-mm {Written(at)}"
                 + (hole.RadiusMm is { } r ? $" --radius-mm {Written(r)}" : $" --size-mm {Written(hole.SizeMm!)}"));
     }
 
@@ -87,7 +87,7 @@ public sealed partial class ElectrodeEditor
     /// <returns>Whether the model changed.</returns>
     public bool Fill(int which) => Target is { } t && which >= 0 && which < t.Holes && Do(
         () => ElectrodeCommand.Fill(_session.Journal.ModelPath, t.Name, which + 1, t.Element),
-        path => $"einzel electrode fill {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --hole {which + 1}");
+        path => $"einzel electrode fill {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --hole {which + 1}");
 
     private static int[] Across(char through) => [.. Enumerable.Range(0, 3).Where(a => "xyz"[a] != through)];
 

@@ -90,7 +90,7 @@ public abstract class NamedListViewModel
 
         return Rows.Contains(row) && typed != row.Name && name != row.Name && Do(
             path => Renamed(path, Which(row), name),
-            path => $"einzel {_noun} rename {path} --{_noun} {ShellSession.Quoted(Which(row))} --name {ShellSession.Quoted(name)}");
+            path => $"einzel {_noun} rename {path} --{_noun}{ShellSession.Given(Which(row))} --name{ShellSession.Given(name)}");
     }
 
     /// <summary>Removes one.</summary>
@@ -102,7 +102,7 @@ public abstract class NamedListViewModel
 
         return Rows.Contains(row) && Do(
             path => Removed(path, Which(row)),
-            path => $"einzel {_noun} remove {path} --{_noun} {ShellSession.Quoted(Which(row))}");
+            path => $"einzel {_noun} remove {path} --{_noun}{ShellSession.Given(Which(row))}");
     }
 
     /// <summary>The names to show, in order.</summary>

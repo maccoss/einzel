@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 using Einzel.Commands;
+using Einzel.Project;
 using Einzel.Core.Errors;
 using Einzel.Core.Results;
 
@@ -57,6 +58,8 @@ public sealed class MeshCommandTests(ITestOutputHelper output) : IDisposable
 
         return finer;
     }
+
+    private static RunOutcome Ran(string path) => RunCommand.Execute(path, ProjectLayout.Of(path)!, false, DateTimeOffset.UnixEpoch).Run!;
 
     private static long NodesOf(string path) => SolveCommand.Execute(path).Elements[0].Nodes.Aggregate(1L, (all, along) => all * along);
 
@@ -241,6 +244,25 @@ public sealed class MeshCommandTests(ITestOutputHelper output) : IDisposable
         Assert.DoesNotContain(both.FinerWarnings, w => w.Code == "mesh.node-on-shared-face");
     }
 
+    /// <summary>A finding the finer mesh has of a second electrode is said, though the model's own has one like it of the first.</summary>
+    [Fact]
+    public void AFindingOfAnotherElectrodeIsNotTheSameOne()
+    {
+        // The first tube's face misses a line by little of the cell there is and by more than that of half of it; the second's misses one that only the finer mesh has.
+        var path = New("example", "einzel-lens", model =>
+        {
+            var tubes = model["fields"]![0]!["solve"]!["electrodes"]!;
+            tubes[0]!["maxY"]!["value"] = (26 * 20.0 / 64) - 2e-4;
+            tubes[1]!["maxY"]!["value"] = (51 * 20.0 / 128) - 5e-5;
+        });
+        var found = MeshCommand.Execute(path);
+        string Name(int i) => JsonNode.Parse(File.ReadAllText(path))!["fields"]![0]!["solve"]!["electrodes"]![i]!["name"]!.GetValue<string>();
+
+        output.WriteLine(string.Join("\n", found.Warnings.Concat(found.FinerWarnings).Where(w => w.Code == "mesh.face-beside-node-plane").Select(w => w.Message[..160])));
+        Assert.Contains(found.Warnings, w => w.Code == "mesh.face-beside-node-plane" && w.Message.Contains($"'{Name(0)}'", StringComparison.Ordinal));
+        Assert.Contains(found.FinerWarnings, w => w.Code == "mesh.face-beside-node-plane" && w.Message.Contains($"'{Name(1)}'", StringComparison.Ordinal));
+    }
+
     /// <summary>In a gas the two flights meet other molecules, and that is said.</summary>
     [Fact]
     public void InAGasTheCollisionsAreSaidToDiffer()
@@ -253,6 +275,100 @@ public sealed class MeshCommandTests(ITestOutputHelper output) : IDisposable
 
         Assert.Single(MeshCommand.Execute(path).Warnings, w => w.Code == MeshCommand.CollisionsDifferCode && w.Severity == WarningSeverity.Qualified);
     }
+
+    /// <summary>In a gas a figure of one ion is not judged: its interval counts none of the collisions, and those are others on the finer mesh.</summary>
+    [Fact]
+    public void InAGasAFigureOfOneIonIsNotJudged()
+    {
+        var path = New("example", "einzel-lens", model =>
+        {
+            Warm(model);
+            model["transport"]!["gas"] = JsonNode.Parse("""{ "model": "hardSphere", "pressure": { "value": 1e-3, "unit": "mbar" }, "mass": { "value": 28, "unit": "Da" }, "crossSection": { "value": 200, "unit": "Å^2" } }""");
+        });
+
+        var found = MeshCommand.Execute(path);
+        var time = found.Figures.Single(f => f.Name == "flightTime");
+        var through = found.Figures.Single(f => f.Name == "transmission");
+
+        output.WriteLine(MeshCommand.Say(found));
+        Assert.Equal((true, false), (time.OneHistory, through.OneHistory));
+        Assert.False(time.Beyond);
+
+        // What a run says of the ion, of its packet and of the gas, which no one figure carries (GRD-2).
+        var run = Ran(path);
+        var said = found.Warnings.Select(w => w.Code).ToHashSet();
+        Assert.Contains("collisions.single-ion-interval", said);
+        Assert.Empty(run.FlightTime!.Warnings.Select(w => w.Code).Where(c => c.StartsWith("regime.", StringComparison.Ordinal)).Except(said));
+
+        var moved = new MeshFigure("flightTime", null, At(1.0, 1e-6), At(2.0, 1e-6)) { OneHistory = true };
+        Assert.False(moved.Beyond);
+        Assert.Equal("2 times what it was, the mesh and the collisions together", MeshCommand.Move(moved));
+        Assert.Contains(
+            "Flight time is of one ion, which meets other molecules on the finer mesh",
+            MeshCommand.Say(new MeshOutcome("m", [], [moved], [])), StringComparison.Ordinal);
+    }
+
+    /// <summary>What the packet's own charge would do is said, and what a resolving power of a few ions is worth, as a run says them.</summary>
+    [Fact]
+    public void WhatARunSaysOfThePacketIsSaid()
+    {
+        var path = New("example", "einzel-lens", model =>
+        {
+            Warm(model);
+            model["source"]!["cloud"]!["population"] = 1_000_000;
+        });
+
+        var found = MeshCommand.Execute(path).Warnings.Select(w => w.Code).ToHashSet();
+        var ran = Ran(path).Ensemble!;
+        var run = ran.Transmission.Warnings.Concat(ran.ResolvingPower?.Warnings ?? []).Select(w => w.Code).Where(c => c != MeshUncertainty.NotInIntervalCode).ToHashSet();
+
+        output.WriteLine(string.Join(", ", run));
+        Assert.Contains("spacecharge.ignored", run);
+        Assert.Contains("ENSEMBLE_SMALL", run);
+        Assert.Empty(run.Except(found));
+    }
+
+    /// <summary>A place along the flight that is nothing but rounding has not moved, and a frequency is as near as its record is long.</summary>
+    [Fact]
+    public void RoundingIsNoMove()
+    {
+        var crossing = new MeshFigure("axisCrossing", null, At(1e-14, 1e-16), At(3e-14, 1e-16));
+
+        Assert.True(crossing.Beyond);
+        Assert.False((crossing with { Scale = 100.0 }).Beyond);
+        Assert.Equal("does not move", MeshCommand.Move(crossing with { Scale = 100.0 }));
+        Assert.Equal("moves by less than it can be read to", MeshCommand.Move(new MeshFigure("secularFrequencyX", null, At(5.0, 1.0), At(5.0, 1.0))));
+
+        // From the model: the lens is some way from source to detector, and a plateau is a share.
+        var found = MeshCommand.Execute(New("example", "einzel-lens")).Figures;
+        Assert.InRange(found.Single(f => f.Name == "axisCrossing").Scale, 10.0, 1000.0);
+        Assert.Equal((1.0, 0.0), (found.Single(f => f.Name == "energyPlateau").Scale, found.Single(f => f.Name == "flightTime").Scale));
+    }
+
+    /// <summary>A mesh whose finer one is too large is refused before anything is solved, at the cell size, with one that can be checked.</summary>
+    [Fact]
+    public void AMeshWithNoFinerOneIsRefusedFirst()
+    {
+        var doing = new List<string>();
+        string Cell(double mm) => New("example", "einzel-lens", model => model["fields"]![0]!["solve"]!["cellSize"]!["value"] = mm);
+
+        var refused = Assert.Throws<EinzelException>(() => MeshCommand.Execute(Cell(0.015), doing.Add)).Error;
+
+        output.WriteLine(refused.Constraint);
+        output.WriteLine(refused.Suggestion);
+        Assert.Empty(doing);
+        Assert.StartsWith("this checks a mesh against one of half its cell size", refused.Constraint, StringComparison.Ordinal);
+        Assert.Equal(("/fields/0/solve/cellSize", ErrorCodes.GridTooLarge), (refused.Path, refused.Code));
+
+        // The size it names has a finer mesh that fits, and one rather smaller has not.
+        var least = double.Parse(Regex.Match(refused.Suggestion!, "cell size of ([0-9.E+-]+) mm").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.InRange(least, 0.0151, 0.03);
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        Assert.Throws<OperationCanceledException>(() => MeshCommand.Execute(Cell(least), null, stop.Token));
+        Assert.Throws<EinzelException>(() => MeshCommand.Execute(Cell(least * 0.95), null, stop.Token));
+    }
+
     /// <summary>What only a figure knows of itself comes with it, and so does what only the field knows where no figure carries it.</summary>
     [Fact]
     public void WhatAFigureAndTheFieldKnowOfThemselvesIsSaid()
