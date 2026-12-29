@@ -292,6 +292,7 @@ public sealed class MobilityResolvingPowerTests(ITestOutputHelper output) : IDis
         Assert.Single(shown.Warnings, w => w.Code == "mobility.peak-outside-ramp");
 
         Assert.Null(figure);
+        Assert.Equal("the ions came out before the ramp began or after it ended", FiguresOfMerit.WhyNone("mobilityResolvingPower", model, earned: warnings.Select(w => w.Code)));
         Assert.Contains(warnings, w => w.Code == "mobility.peak-outside-ramp"
             && w.Severity == Core.Results.WarningSeverity.Qualified
             && w.Message.Contains("after the ramp ended", StringComparison.Ordinal));

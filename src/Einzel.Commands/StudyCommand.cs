@@ -493,7 +493,12 @@ public static partial class StudyCommand
             provenance = null;
             build = evaluation =>
             {
-                var figure = FiguresOfMerit.Evaluator(name, energySpread, ions, evaluation.Add);
+                var earned = new List<string>();
+                var figure = FiguresOfMerit.Evaluator(name, energySpread, ions, warning =>
+                {
+                    earned.Add(warning.Code);
+                    evaluation.Add(warning);
+                });
 
                 return model =>
                 {
@@ -502,7 +507,7 @@ public static partial class StudyCommand
                     using var flown = FiguresOfMerit.ShareFlightsWithin();
 
                     return figure(model) ?? throw new NoFigureException(
-                        FiguresOfMerit.WhyNone(name, model, energySpread, ions) ?? NoFigureException.Unexplained);
+                        FiguresOfMerit.WhyNone(name, model, energySpread, ions, earned) ?? NoFigureException.Unexplained);
                 };
             };
         }

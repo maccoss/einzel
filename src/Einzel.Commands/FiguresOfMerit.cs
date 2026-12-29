@@ -2305,7 +2305,7 @@ public static partial class FiguresOfMerit
         if (!inside)
         {
             report?.Invoke(new Core.Results.ValidityWarning(
-                "mobility.peak-outside-ramp",
+                PeakOutsideRamp,
                 $"the arrival peak at {peak * 1e6:F1} us fell "
                 + (peak < rampStart
                     ? $"before the ramp began at {rampStart * 1e6:F1} us"
@@ -2324,7 +2324,7 @@ public static partial class FiguresOfMerit
             // Every arrival fell in one step, so the peak has no width to read a resolving
             // power off - which is a width below the step, not an infinite resolving power.
             report?.Invoke(new Core.Results.ValidityWarning(
-                "mobility.peak-unresolved",
+                PeakUnresolved,
                 "every arrival fell within one step of the density solver, so the peak has no "
                 + "measurable width and no resolving power is reported. Refine the density "
                 + "step - a smaller implicit gain - so the peak spans several steps",
@@ -2623,6 +2623,16 @@ public static partial class FiguresOfMerit
         }
     }
 
+    /// <summary>The slowest a secular motion is looked for, as a part of the drive's frequency.</summary>
+    private const double SlowestSecular = 0.02;
+
+    /// <summary>And the fastest.</summary>
+    private const double FastestSecular = 0.90;
+
+    // Why there is no mobility resolving power, where ions did come out.
+    private const string PeakOutsideRamp = "mobility.peak-outside-ramp";
+    private const string PeakUnresolved = "mobility.peak-unresolved";
+
     private static double? Secular(
         CompiledModel model, int axis, Action<Core.Results.ValidityWarning>? report = null) =>
         SecularLine(model, axis, report) is { } line ? Magnitude(line.Peak, report) : null;
@@ -2665,7 +2675,7 @@ public static partial class FiguresOfMerit
         try
         {
             var spectrum = Analysis.SecularSpectrum.From(
-                recorder.Samples, axis, 0.02 / period, 0.90 / period, 4000);
+                recorder.Samples, axis, SlowestSecular / period, FastestSecular / period, 4000);
 
             return Of(spectrum.Peak(), recorder);
         }
