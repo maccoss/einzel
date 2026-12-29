@@ -284,6 +284,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _electrodes.Changed += (_, _) => ShowElectrode();
         WirePlaces();
+        WireMeasure();
         WireElectrodes();
         this.FindControl<Button>("HideElectrode")!.Click += (_, _) => _electrodes.Hide();
         this.FindControl<Button>("HideElectrodeGroup")!.Click += (_, _) => _electrodes.HideGroup();
@@ -428,6 +429,12 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             if (e.Handled)
             {
+                return;
+            }
+
+            if (e.Key == Key.Escape && LeaveMeasure())
+            {
+                e.Handled = true;
                 return;
             }
 
@@ -940,6 +947,8 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         _places?.Show(outcome);
+        _measure.Show(outcome);
+        ShowMeasure();
         _electrodes.Show(outcome);
         ShowCut();
         PlayedAgain(outcome);
@@ -1563,9 +1572,10 @@ public sealed partial class MainWindow : Window, IDisposable
         // Its handles before the metal, which one may stand in front of.
         var handle = HandleAt(point.Position);
 
-        var placed = OnPlace(point.Position);
+        // While a distance is measured nothing is taken hold of, so a click meant for an edge cannot move the electrode.
+        var placed = !_measure.Active && OnPlace(point.Position);
 
-        _drag = ViewportGestures.On(_drag, Moving || placed, placed || (Moving && (handle is not null || OnSelected(clipX, clipY, point.Position))));
+        _drag = ViewportGestures.On(_drag, Moving || placed, placed || (Moving && !_measure.Active && (handle is not null || OnSelected(clipX, clipY, point.Position))));
 
         if (_drag == ViewportDrag.Electrode && _trial.Row is { } trying)
         {
@@ -1593,7 +1603,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         if (_dragFrom is not { } from || _view is not { } view)
         {
-            _host.Cursor = HandleAt(at) is null && !OnPlace(at) ? null : OverHandle;
+            _host.Cursor = _measure.Active ? Aim : HandleAt(at) is null && !OnPlace(at) ? null : OverHandle;
             ReadAt(at);
             return;
         }
@@ -1659,6 +1669,15 @@ public sealed partial class MainWindow : Window, IDisposable
         }
         else if (_dragFrom is not null && _drag == ViewportDrag.Turn && !_dragging && _view is { } clicked)
         {
+            if (_measure.Active)
+            {
+                _measure.Click(MeasuredAt(_dragStart));
+                ShowMeasure();
+                EndDrag();
+                e.Pointer.Capture(null);
+                return;
+            }
+
             var (x, y) = ViewportGestures.Clip(
                 _dragStart.X, _dragStart.Y, _host.Bounds.Width, _host.Bounds.Height);
 
@@ -1719,7 +1738,7 @@ public sealed partial class MainWindow : Window, IDisposable
     /// </summary>
     private void OnViewportDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (_view is not { } view || !_clicks.Possible)
+        if (_view is not { } view || !_clicks.Possible || _measure.Active)
         {
             return;
         }

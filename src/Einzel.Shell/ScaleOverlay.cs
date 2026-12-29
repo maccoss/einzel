@@ -59,6 +59,53 @@ public sealed class ScaleOverlay : Control
         _view.FramingChanged += (_, _) => Dispatcher.UIThread.Post(InvalidateVisual);
     }
 
+    /// <summary>The line being measured, with its length beside its middle.</summary>
+    private void DrawMeasured(DrawingContext context, double[] matrix, double width, double height)
+    {
+        var ends = _view.Measured.Select(end => ViewportMeasure.Pixel(matrix, width, height, end.PointMm)).Select(p => new Point(p.X, p.Y)).ToList();
+
+        if (ends.Count == 0)
+        {
+            return;
+        }
+
+        var ink = new SolidColorBrush(Color.FromRgb(0x10, 0x50, 0xB0));
+
+        if (ends.Count == 2)
+        {
+            // A pale line under it, so it shows on dark metal as well as on white.
+            context.DrawLine(new Pen(Brushes.White, 5.0, lineCap: PenLineCap.Round), ends[0], ends[1]);
+            context.DrawLine(new Pen(ink, 2.0, lineCap: PenLineCap.Round), ends[0], ends[1]);
+        }
+
+        foreach (var end in ends)
+        {
+            context.DrawEllipse(Brushes.White, new Pen(ink, 2.0), end, HandlePx, HandlePx);
+        }
+
+        if (ends.Count == 2)
+        {
+            var text = new FormattedText(
+                new MeasuredLine(_view.Measured[0], _view.Measured[1]).Length, System.Globalization.CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight, new Typeface(FontFamily.Default, weight: FontWeight.SemiBold), 13.0, ink);
+
+            // Square to the line and above it, by as much as the words reach that way, so that no line of any slope runs through them.
+            var along = ends[1] - ends[0];
+            var length = Math.Max(1e-9, Math.Sqrt((along.X * along.X) + (along.Y * along.Y)));
+            var (acrossX, acrossY) = (along.Y / length, -along.X / length);
+            (acrossX, acrossY) = acrossY > 0.0 ? (-acrossX, -acrossY) : (acrossX, acrossY);
+            var off = (0.5 * Math.Abs(acrossX) * text.Width) + (0.5 * Math.Abs(acrossY) * text.Height) + 10.0;
+            var middle = new Point(
+                (0.5 * (ends[0].X + ends[1].X)) + (acrossX * off) - (0.5 * text.Width), (0.5 * (ends[0].Y + ends[1].Y)) + (acrossY * off) - (0.5 * text.Height));
+
+            // Kept on the picture where the line's middle is near its edge.
+            middle = new Point(
+                Math.Clamp(middle.X, 5.0, Math.Max(5.0, width - text.Width - 5.0)), Math.Clamp(middle.Y, 3.0, Math.Max(3.0, height - text.Height - 3.0)));
+            context.DrawRectangle(new SolidColorBrush(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF)), null, new Rect(middle.X - 4.0, middle.Y - 2.0, text.Width + 8.0, text.Height + 4.0), 3.0, 3.0);
+            context.DrawText(text, middle);
+        }
+    }
+
     /// <inheritdoc />
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
@@ -110,6 +157,8 @@ public sealed class ScaleOverlay : Control
                 context.DrawRectangle(Brushes.White, ghost, new Rect(handle.XPx - HandlePx, handle.YPx - HandlePx, 2.0 * HandlePx, 2.0 * HandlePx));
             }
         }
+
+        DrawMeasured(context, matrix, width, height);
 
         if (ScaleIndicator.For(matrix, width, height, ScaleIndicator.TextHeightFor(width, height), picture: _view.Picture) is not { } ruler)
         {

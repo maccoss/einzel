@@ -136,6 +136,19 @@ public sealed record ConductorSurface(
     /// one, since they are one electrode.
     /// </remarks>
     public ElectrodeHolding? Holding { get; init; }
+
+    /// <summary>
+    /// The corners of the box round it as the model declares them, in millimeters, as far as the field is solved; null for a printed board.
+    /// Two numbers each for a cross-section, the second of them the distance from the axis where <see cref="Ring"/>.
+    /// </summary>
+    /// <remarks>The vertices are a drawing: the inner side of a round rod lies between two of them.</remarks>
+    internal (double[] Low, double[] High)? CornersMm { get; init; }
+
+    /// <summary>Whether it is a cross-section turned about the x axis.</summary>
+    internal bool Ring { get; init; }
+
+    /// <summary>How far a place is from the electrode as the model declares it, in millimeters, less than zero inside; null where <see cref="CornersMm"/> is.</summary>
+    internal Func<double, double, double, double>? OffMm { get; init; }
 }
 
 /// <summary>Where a flight begins and where it is caught.</summary>
@@ -1675,7 +1688,16 @@ public static class ViewportCommand
 
                     if (solid.TriangleCount > 0)
                     {
-                        drawn.Add(new Drawn(holding, electrode.Potential, electrode.DriveAmplitude, solid, rims));
+                        drawn.Add(new Drawn(holding, electrode.Potential, electrode.DriveAmplitude, solid, rims)
+                        {
+                            Corners = ElectrodeCommand.PlaneBounds(electrode) is { } corners
+                                ? (
+                                    [Math.Max(corners.Low[0], 1e3 * plane.MinX), Math.Max(corners.Low[1], 1e3 * plane.MinY)],
+                                    [Math.Min(corners.High[0], 1e3 * plane.MaxX), Math.Min(corners.High[1], 1e3 * plane.MaxY)])
+                                : null,
+                            Ring = plane.Symmetry == SolveSymmetry.Cylindrical,
+                            Off = (x, y, _) => 1e3 * electrode.SignedDistance(1e-3 * x, 1e-3 * y),
+                        });
                     }
                 }
 
@@ -1741,7 +1763,13 @@ public static class ViewportCommand
                     // surface, so there is no open end to edge.
                     if (mesh!.TriangleCount > 0)
                     {
-                        drawn.Add(new Drawn(holding, electrode.Potential, electrode.DriveAmplitude, mesh, NoRims));
+                        drawn.Add(new Drawn(holding, electrode.Potential, electrode.DriveAmplitude, mesh, NoRims)
+                        {
+                            Corners = (
+                                [1e3 * around.MinX, 1e3 * around.MinY, 1e3 * around.MinZ],
+                                [1e3 * around.MaxX, 1e3 * around.MaxY, 1e3 * around.MaxZ]),
+                            Off = (x, y, z) => 1e3 * electrode.SignedDistance(1e-3 * x, 1e-3 * y, 1e-3 * z),
+                        });
                     }
                 }
 
@@ -1807,7 +1835,17 @@ public static class ViewportCommand
     /// The edges of its open ends, each as x, y, z triples in meters; none for a closed surface.
     /// </param>
     private sealed record Drawn(
-        ElectrodeHolding Holding, double Potential, double Amplitude, SurfaceMesh Mesh, IReadOnlyList<double[]> Rims);
+        ElectrodeHolding Holding, double Potential, double Amplitude, SurfaceMesh Mesh, IReadOnlyList<double[]> Rims)
+    {
+        /// <summary>See <see cref="ConductorSurface.CornersMm"/>.</summary>
+        public (double[] Low, double[] High)? Corners { get; init; }
+
+        /// <summary>See <see cref="ConductorSurface.Ring"/>.</summary>
+        public bool Ring { get; init; }
+
+        /// <summary>See <see cref="ConductorSurface.OffMm"/>.</summary>
+        public Func<double, double, double, double>? Off { get; init; }
+    }
 
     /// <summary>What a closed surface has for rims.</summary>
     private static readonly IReadOnlyList<double[]> NoRims = [];
@@ -1833,7 +1871,7 @@ public static class ViewportCommand
     {
         foreach (var d in drawn)
         {
-            surfaces.Add(Surface(d.Holding, d.Potential, d.Amplitude, d.Mesh, d.Rims));
+            surfaces.Add(Surface(d.Holding, d.Potential, d.Amplitude, d.Mesh, d.Rims) with { CornersMm = d.Corners, Ring = d.Ring, OffMm = d.Off });
         }
 
         if (reflectAboutX is not { } plane)
@@ -1845,7 +1883,14 @@ public static class ViewportCommand
         foreach (var d in drawn)
         {
             surfaces.Add(Surface(
-                d.Holding, d.Potential, d.Amplitude, Mirrored(d.Mesh, plane), [.. d.Rims.Select(rim => Mirrored(rim, plane))]));
+                d.Holding, d.Potential, d.Amplitude, Mirrored(d.Mesh, plane), [.. d.Rims.Select(rim => Mirrored(rim, plane))]) with
+            {
+                CornersMm = d.Corners is { } c
+                    ? ([(2e3 * plane) - c.High[0], .. c.Low[1..]], [(2e3 * plane) - c.Low[0], .. c.High[1..]])
+                    : null,
+                Ring = d.Ring,
+                OffMm = d.Off is { } off ? (x, y, z) => off((2e3 * plane) - x, y, z) : null,
+            });
         }
     }
 

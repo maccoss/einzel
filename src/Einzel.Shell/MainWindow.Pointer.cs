@@ -34,7 +34,14 @@ public partial class MainWindow
                 _reading = false;
 
                 var (width, height) = (_host.Bounds.Width, _host.Bounds.Height);
-                var mark = _pointer is { } on ? _view?.MarkAt(on.X, on.Y) : null;
+
+                if (_measure.Active)
+                {
+                    _measure.Over(_pointer is { } to ? MeasuredAt(to) : null);
+                    ShowMeasure();
+                }
+
+                var mark = !_measure.Active && _pointer is { } on ? _view?.MarkAt(on.X, on.Y) : null;
                 var reading = mark is null && _pointer is { } place && _view is { } view && width > 0.0 && height > 0.0
                     ? ViewportGestures.Clip(place.X, place.Y, width, height) is var (x, y) ? view.ReadingAt(x, y) : null
                     : null;

@@ -76,17 +76,11 @@ public sealed record ViewportReading(
             return null;
         }
 
-        // Only what can be pointed at: the ions are drawn over what is being read, and a packet
-        // is translucent.
-        var picked = camera.Pick([.. picture.Where(l => l.Name is "conductors" or "cut")], aspect, clipX, clipY);
+        var picked = Picked(picture, camera, aspect, clipX, clipY);
         var matrix = camera.Matrix(aspect);
         var metal = ViewportElectrodes.At(scene, hidden, picked, cut);
 
-        var place = metal is not null || picked is { OnSurface: true, Layer: "cut" } ? picked.PointMm
-            : cut is null && !picked.OnSurface ? OnDrawnPlane(matrix, clipX, clipY)
-            : null;
-
-        if (place is not { } point)
+        if (Where(picked, metal, matrix, clipX, clipY, cut) is not { } point)
         {
             return null;
         }
@@ -113,6 +107,17 @@ public sealed record ViewportReading(
         };
     }
 
+    /// <summary>What is under a place, of what can be pointed at: the ions are drawn over what is being read, and a packet is translucent.</summary>
+    internal static PickedPoint Picked(IReadOnlyList<PictureLayer> picture, ViewportCamera camera, double aspect, double clipX, double clipY) =>
+        camera.Pick([.. picture.Where(l => l.Name is "conductors" or "cut")], aspect, clipX, clipY);
+
+    /// <summary>The point of the instrument a place on the screen stands for, or null where it stands for none.</summary>
+    internal static (double X, double Y, double Z)? Where(
+        PickedPoint picked, ElectrodeHolding? metal, double[] matrix, double clipX, double clipY, ViewportCut? cut) =>
+        metal is not null || picked is { OnSurface: true, Layer: "cut" } ? picked.PointMm
+            : cut is null && !picked.OnSurface ? OnDrawnPlane(matrix, clipX, clipY)
+            : null;
+
     /// <summary>Where the line of sight through a place meets the plane the lines of equal potential are drawn on.</summary>
     private static (double X, double Y, double Z)? OnDrawnPlane(double[] matrix, double clipX, double clipY)
     {
@@ -131,7 +136,7 @@ public sealed record ViewportReading(
     }
 
     /// <summary>Enough digits to tell a place from its neighbor a pixel away, and no more.</summary>
-    private static int DecimalsFor(double[] matrix)
+    internal static int DecimalsFor(double[] matrix)
     {
         // The length of the matrix's second row is clip units a millimeter, and a window is some
         // thousand pixels across two of them.

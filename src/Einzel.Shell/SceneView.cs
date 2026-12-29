@@ -472,6 +472,32 @@ public sealed class SceneView : OpenGlControlBase
             ? ViewportMarks.At(scene, _picture, matrix, OnFlights(matrix), bounds.Width, bounds.Height, xPx, yPx)
             : null;
 
+    /// <summary>The place a distance would be measured from at a place on the viewport.</summary>
+    /// <param name="xPx">Pixels from the left.</param>
+    /// <param name="yPx">Pixels from the top.</param>
+    /// <returns>The place, or null where there is none.</returns>
+    public MeasuredPoint? MeasuredAt(double xPx, double yPx) =>
+        Scene is { } scene && _camera is { } camera && Bounds is { Width: > 0.0, Height: > 0.0 } bounds
+            ? ViewportMeasure.At(
+                scene, _drawnHidden, _picture, camera, OnFlights(camera.Matrix(bounds.Width / bounds.Height)), bounds.Width, bounds.Height, xPx, yPx, _drawnCut)
+            : null;
+
+    /// <summary>The ends of the line being measured, drawn over the picture by the overlay: none, one or two.</summary>
+    public IReadOnlyList<MeasuredPoint> Measured
+    {
+        get => _measured;
+        set
+        {
+            if (!_measured.SequenceEqual(value))
+            {
+                _measured = value;
+                FramingChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
+
+    private IReadOnlyList<MeasuredPoint> _measured = [];
+
     /// <summary>What is at a place on the viewport: where it is, and the potential or the electrode there.</summary>
     /// <param name="clipX">Across, in clip coordinates.</param>
     /// <param name="clipY">Up, in clip coordinates.</param>
