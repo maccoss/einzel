@@ -57,7 +57,7 @@ public sealed class PlaceCommandTests(ITestOutputHelper output) : IDisposable
           "transport": { "mode": "trajectory", "maximumFlightTime": { "value": 100, "unit": "us" } },
           "record": { "planes": [
             { "name": "gate", "planePoint": { "value": [0.02, 0, 0], "unit": "m" }, "normal": { "value": [1, 0, 0] } },
-            { "planePoint": { "expression": ["far * 5 / 8", "0", "0"], "unit": "mm" }, "normal": { "value": [1, 0, 0] }, "name": "2" } ] }
+            { "planePoint": { "expression": ["far * 5 / 8", "0", "0"], "unit": "mm" }, "normal": { "value": [1, 0, 0] }, "name": "1" } ] }
         }
         """;
 
@@ -206,8 +206,9 @@ public sealed class PlaceCommandTests(ITestOutputHelper output) : IDisposable
         var path = Write(WithMarks());
         string Moved(PlaceKind kind, string name) => PlaceCommand.Move(path, kind, name, [1, 0, 0]).Outcome.Name;
 
-        Assert.Equal("gate", Moved(PlaceKind.Plane, "1"));
-        Assert.Equal("2", Moved(PlaceKind.Plane, "2"));
+        // The second plane is called 1.
+        Assert.Equal("1", Moved(PlaceKind.Plane, "1"));
+        Assert.Equal("1", Moved(PlaceKind.Plane, "2"));
         Assert.Equal("gate", Moved(PlaceKind.Plane, "#1"));
         Assert.Equal("back", Moved(PlaceKind.Detector, "1"));
         Assert.Equal("the source of heavy", Moved(PlaceKind.Source, "2"));
@@ -218,7 +219,7 @@ public sealed class PlaceCommandTests(ITestOutputHelper output) : IDisposable
     [InlineData(PlaceKind.Source, "middling", "light, heavy")]
     [InlineData(PlaceKind.Source, "light", "leave --ion out")]
     [InlineData(PlaceKind.Detector, "front", "back")]
-    [InlineData(PlaceKind.Plane, "exit", "gate, 2")]
+    [InlineData(PlaceKind.Plane, "exit", "gate, 1")]
     public void WhatIsNotThereIsRefused(PlaceKind kind, string name, string says)
     {
         var path = Write(WithMarks());

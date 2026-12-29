@@ -44,7 +44,7 @@ public sealed class ViewportMarksTests : IDisposable
         var marks = ViewportMarks.Of(scene);
 
         Assert.Equal(
-            ["Ion source", "Source of heavy", "Detector", "Detector back", "Recording plane gate", "Recording plane 2"],
+            ["Ion source", "Source of heavy", "Detector", "Detector back", "Recording plane gate", "Recording plane 1"],
             marks.Select(m => m.Title));
         Assert.Equal([0.0, 5.0, 40.0, -20.0, 20.0, 25.0], marks.Select(m => Math.Round(m.PointMm[0], 9)));
         Assert.Equal(["xyz", "xyz", "x", "xyz", "x", "x"], marks.Select(m => m.Axes));
@@ -63,6 +63,42 @@ public sealed class ViewportMarksTests : IDisposable
 
         Assert.Equal([null, "heavy"], marks.Select(m => m.Name));
         Assert.Equal(marks[0].PointMm, marks[1].PointMm);
+    }
+
+    /// <summary>Where every ion has a source of its own, each is named, the first too, and the one they do not use is not marked.</summary>
+    [Fact]
+    public void EveryIonWithItsOwnSourceIsNamed()
+    {
+        var path = Path.Combine(_root, "own.json");
+        var text = PlaceCommandTests.WithMarks();
+        var shared = text.IndexOf("\"source\"", StringComparison.Ordinal);
+
+        // Nothing starts from the model's own then, and a model may not have one.
+        text = text.Remove(shared, text.IndexOf("\"species\"", StringComparison.Ordinal) - shared);
+        File.WriteAllText(path, text.Replace(
+            "\"chargeNumber\": 1 },",
+            "\"chargeNumber\": 1, \"source\": { \"position\": { \"value\": [2, 0, 0], \"unit\": \"mm\" }, \"direction\": { \"value\": [1, 0, 0] }, \"accelerationPotential\": { \"value\": 4000, \"unit\": \"V\" } } },",
+            StringComparison.Ordinal));
+
+        Assert.Equal(["light", "heavy"], ViewportMarks.Of(ViewportCommand.Execute(path)).Where(m => m.Kind == PlaceKind.Source).Select(m => m.Name));
+    }
+
+    /// <summary>Of two within reach it is the nearer.</summary>
+    [Fact]
+    public void OfTwoWithinReachItIsTheNearer()
+    {
+        var path = Path.Combine(_root, "near.json");
+        File.WriteAllText(path, PlaceCommandTests.WithMarks().Replace("\"value\": 5, \"unit\": \"mm\", \"minimum\"", "\"value\": 0.25, \"unit\": \"mm\", \"minimum\"", StringComparison.Ordinal));
+        var scene = ViewportCommand.Execute(path);
+
+        // Looking along -z, the two sources 8 pixels apart, at the top of their uprights and clear of everything along x.
+        const double Scale = 32;
+        double[] matrix = [2 * Scale / Wide, 0, 0, 0, 0, 2 * Scale / High, 0, 0, 0, 0, 0.001, 0, 0, 0, 0, 1];
+        var upright = ViewportPicture.Marks(scene)[0].Lines.Max(line => line.PointsMm[1]);
+        PlacedMark? At(double mm) => ViewportMarks.At(scene, [], matrix, matrix, Wide, High, (0.5 * Wide) + (Scale * mm), (0.5 * High) - (Scale * upright));
+
+        Assert.Null(At(0.075)!.Name);
+        Assert.Equal("heavy", At(0.175)!.Name);
     }
 
     /// <summary>A mark is found on any of its lines, within reach of them and no farther.</summary>

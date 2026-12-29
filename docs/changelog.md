@@ -379,3 +379,14 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   An estimate takes one to three seconds longer than it did. Stopping at two passes no faster was tried first and stopped on a plateau one time in three on the volume models. A figure whose ions are flown side by side is still billed as one processor would fly them,
   which is 2.6 times over on `linear-ion-trap`.
+
+- **The ion source, the detector and the recording planes are clicked and dragged in the picture**, and moved by `einzel source move`, `detector move` and `plane move`. The picture had marked them and nothing could take hold of them: nearly every
+  template places them by a formula, which `outline --set` refuses to replace.
+
+  The rule an electrode is moved by, change the one setting that places it or give it a shift of its own, was inside the electrode's editing class and is `Placement` now, used by both. `PlaceCommandTests` moves every
+  one along every axis of every template and example and compares where all the others and all the metal are.
+
+  **The first version could not reach the source.** It is inside a tube in most instruments, and a mark behind metal was neither drawn nor found. Every test had passed. It is drawn over the metal now as the flights are, and what is drawn can be clicked.
+  Looking also found that a drop that was refused put the source back and did not say why.
+
+  A drag of one is followed from the fields already held, so some models too slow to follow an electrode follow this.

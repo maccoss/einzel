@@ -1678,6 +1678,28 @@ and the drop. How smooth it looks was not judged: that screen was drawing about 
 The handles were checked there too, on the lens and on a rod of the segmented quadrupole: sizes made, one refused, a size typed and an undo.
 **Not done**: a handle for a polygon's corner, a swept shape, a CAD part or a tilted box, turning an electrode, and adding a prism, a swept shape or a CAD part from the window.
 
+### Where ions start, end and are recorded can be clicked and dragged
+
+The picture has marked the source, the detector and the recording planes for a long time, and the only way to move one was to find
+the setting that placed it. A click on the lines of one opens a card: what it is, where, and which way it faces. **It is dragged from
+there by those lines**, or moved by typing how far. A recording plane has **Remove**. There is no Move button to press first, as an
+electrode has: a mark is a few lines, so nobody takes hold of one meaning to turn the picture. The hand shows where it can be taken hold of,
+and the line at the foot of the window names the mark the pointer is on.
+
+What is written is what `einzel source move`, `einzel detector move` and `einzel plane move` write (`docs/cli.md`), and those lines are
+journaled (`PlaceEditorTests`). A drag goes along one axis and in round steps, as an electrode's does, and the picture follows it. It follows on some
+instruments too slow to follow an electrode, because where ions start seldom has to do with the field, and the fields already held serve.
+
+- **A plane with no edge goes only the way that makes a difference.** Slid along itself it would be the same plane, so the card has a box for x alone where it faces along x.
+- **It is found by its lines and not by the area inside them**, within six pixels. A detector may be the widest thing in the picture, and electrodes are seen through it.
+- **An ion with a source of its own has a mark of its own**, also where two start at one place.
+- **What metal hides is drawn over it, paler, while Show hidden ions is on**, and can be clicked there. Seen only in the live window: the einzel lens's source is inside
+  its first tube, as most instruments' are, so the first version could not be used on the thing it was for.
+- Dragged where it cannot stand, into an electrode or behind the detector, it goes back and the card says why.
+
+**Checked in a live window** on the einzel lens, by mouse messages sent to it: each of the three clicked and dragged, one refused, a cut open, a wrong distance typed,
+a plane removed, and an undo. **Not done**: turning a detector, a plane or the ions' heading by dragging (they are settings in the Flight and Ions groups), and a handle for a detector's radius.
+
 ### What an electrode holds is set on its card
 
 Under what a selected electrode holds there is a box for each part of it: its potential, and an amplitude for each generator of its field.
