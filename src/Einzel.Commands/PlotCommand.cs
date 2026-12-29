@@ -726,6 +726,10 @@ public static class PlotCommand
                 "it can be plotted as " + string.Join(" or ", available));
     }
 
+    // A share of the ions that is the same everywhere is drawn from none to all: about itself, none would be on an axis from -1 to 1.
+    private static PlotAxis Merit(string name, string unit, IEnumerable<double?> values) =>
+        new(NameWords.Of(name), unit) { Reaches = name == "transmission" && values.OfType<double>().Distinct().Count() == 1 ? [0.0, 1.0] : [] };
+
     private static PlotOutcome OfScan(string path, ScanOutcome scan, string? of)
     {
         Chosen(of, [Scan], path);
@@ -746,7 +750,7 @@ public static class PlotCommand
             {
                 Reaches = [.. new[] { scan.From, scan.To }.OfType<double>()],
             },
-            Y = new PlotAxis(NameWords.Of(scan.FigureOfMerit.Name), scan.FigureOfMerit.Unit),
+            Y = Merit(scan.FigureOfMerit.Name, scan.FigureOfMerit.Unit, scan.Points.Select(p => p.FigureOfMerit)),
             Series =
             [
                 new PlotSeries(
@@ -909,7 +913,7 @@ public static class PlotCommand
             Available = [Scan],
             Title = $"{NameWords.Of(search.FigureOfMerit.Name)}, trying {names} together",
             X = new PlotAxis("try", "1"),
-            Y = new PlotAxis(NameWords.Of(search.FigureOfMerit.Name), search.FigureOfMerit.Unit),
+            Y = Merit(search.FigureOfMerit.Name, search.FigureOfMerit.Unit, search.Tried.Select(t => t.FigureOfMerit)),
             Series =
             [
                 new PlotSeries("each try", PlotMark.Points, tries, [.. search.Tried.Select(t => t.FigureOfMerit)]),

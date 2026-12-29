@@ -563,4 +563,37 @@ public sealed class PlotTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(1, Program.Main(["render", "plot", stored, "--of", "scan"]));
         Assert.Equal(1, Program.Main(["render", "plot", stored, "--out", stored]));
     }
+
+    /// <summary>A transmission that is the same at every point is drawn from none to all, and one that is not by how it moves.</summary>
+    [Fact]
+    public void AFlatTransmissionIsDrawnFromNoneToAll()
+    {
+        var model = Model("free-flight");
+        StudyCommand.Scan(model, new ScanRequest("ion/massToCharge", 100, 400, "flightTime", 3), Layout);
+        var scan = Assert.Single(PlotCommand.ScansOf(model, Layout));
+
+        PlotOutcome Drawn(string figure, params double[] values)
+        {
+            var path = Path.Combine(_root, Guid.NewGuid().ToString("N") + ".scan.json");
+            var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(scan))!;
+            root["figureOfMerit"]!["name"] = figure;
+
+            foreach (var (point, value) in root["points"]!.AsArray().Zip(values))
+            {
+                point!["figureOfMerit"] = value;
+            }
+
+            File.WriteAllText(path, root.ToJsonString());
+            return PlotCommand.Read(path);
+        }
+
+        Assert.Equal([0.0, 1.0], Drawn("transmission", 0.0, 0.0, 0.0).Y.Reaches);
+        Assert.Equal([0.0, 1.0], Drawn("transmission", 1.0, 1.0, 1.0).Y.Reaches);
+        Assert.Empty(Drawn("transmission", 0.98, 1.0, 0.99).Y.Reaches);
+        Assert.Empty(Drawn("axisCrossing", 5.0, 5.0, 5.0).Y.Reaches);
+
+        // The line at none is near the foot of the frame, where it was half way up.
+        var drawing = PlotDrawing.For(Drawn("transmission", 0.0, 0.0, 0.0), 480, 312, 11);
+        Assert.True(drawing.At(0.0, 0.0).Y > drawing.Bottom - (0.1 * (drawing.Bottom - drawing.Top)));
+    }
 }

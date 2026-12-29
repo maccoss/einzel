@@ -43,6 +43,7 @@ public sealed class ParameterRow(ParameterOutline outline)
             Whole = setting.Whole,
             Choices = setting.Choices ?? [],
             Choice = setting.Choice,
+            Scannable = setting.Variable,
         };
     }
 
@@ -51,6 +52,9 @@ public sealed class ParameterRow(ParameterOutline outline)
 
     /// <summary>Whether it is one the author made to be changed, rather than a value the model just gives.</summary>
     public bool Declared => Group == Instrument;
+
+    /// <summary>Whether a scan can vary it: not a count, a formula or what the model does not give.</summary>
+    public bool Scannable { get; private init; } = outline is { Editable: true, Value: not null };
 
     /// <summary>Whether it counts something.</summary>
     public bool Whole { get; private init; }
@@ -137,14 +141,14 @@ public sealed class ParameterRow(ParameterOutline outline)
     public string Removes => $"Remove {Label}";
 
     /// <summary>What the box a formula is in holds, for the same reason.</summary>
-    public string Works => $"formula of {Name}";
+    public string Works => $"formula of {Label}";
 
     /// <summary>The line under the row: its bounds, or what a setting that is not the model's own is calculated from.</summary>
     public string Detail => Editable || Tied ? (Declared ? Bounds : string.Empty)
         : "= " + Shown + (Declared ? string.Empty : ", under " + Instrument);
 
     /// <summary>What somebody pointing at the row, or typing in it, is told: the name as the document has it, and what it means.</summary>
-    public string About => Name + (Description.Length > 0 ? " - " + Description : string.Empty);
+    public string About => (Declared ? Name : Label) + (Description.Length > 0 ? " - " + Description : string.Empty);
 
     /// <summary>Whether a search finds the row, by its name, the name in words, or what it means.</summary>
     /// <param name="text">What was typed; every word of it has to be found.</param>

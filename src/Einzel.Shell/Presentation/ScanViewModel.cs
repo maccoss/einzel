@@ -287,6 +287,27 @@ public sealed class ScanViewModel
         Offered?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Takes a setting to vary by its name, from beside the box it is typed in.</summary>
+    /// <param name="name">The setting's name.</param>
+    /// <returns>Whether it can be varied; where it cannot, the status says so.</returns>
+    /// <remarks>A range is scanned, a best value looked for or an edge found, whichever was chosen; a tolerance check varies no one setting.</remarks>
+    public bool Vary(string name)
+    {
+        if (Parameters.FirstOrDefault(p => p.Name == name) is not { } chosen)
+        {
+            Say($"{NameWords.Of(name)} is not one of the numbers a scan can vary");
+            return false;
+        }
+
+        if (Kind == StudyKind.Tolerances)
+        {
+            Kind = StudyKind.Scan;
+        }
+
+        Choose(chosen);
+        return true;
+    }
+
     /// <summary>Adds a setting for a search to vary, one that is not varied already.</summary>
     /// <returns>Whether there was one left.</returns>
     public bool AddAlso()

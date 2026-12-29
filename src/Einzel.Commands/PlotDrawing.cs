@@ -129,7 +129,7 @@ public sealed class PlotDrawing
         var fromZero = plot.Map is null
             && (plot.Series.Any(s => s.Mark == PlotMark.Bars) || plot.Y.Unit.StartsWith("per ", StringComparison.Ordinal));
 
-        var values = plot.Series.SelectMany(s => s.Y).OfType<double>().Concat(_edges.Y)
+        var values = plot.Series.SelectMany(s => s.Y).OfType<double>().Concat(_edges.Y).Concat(plot.Y.Reaches)
             .Concat(plot.Reference is { } across ? [across.Value] : [])
             .Concat(fromZero ? [0.0] : Array.Empty<double>());
 

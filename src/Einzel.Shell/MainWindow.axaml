@@ -462,6 +462,9 @@
                       ToolTip.Tip="Drag to try values on the picture; let go to keep one. In the box, the up and down arrows step it" />
               <TextBlock x:Name="SettingHigh" Grid.Column="2" FontSize="11" Foreground="#9FB0C0" VerticalAlignment="Center" />
             </Grid>
+            <!-- Like the slider, it leaves the cursor where it is: leaving the box would take this away before it was pressed. -->
+            <Button x:Name="ScanThis" Content="Scan it..." Focusable="False" FontSize="11" MinHeight="24" Padding="8,2"
+                    ToolTip.Tip="Work the instrument out at a range of values of this setting (opens Scan)" />
           </StackPanel>
         </Border>
 
