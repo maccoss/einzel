@@ -147,7 +147,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel electrode resize <model.json> --name <name> --face <face> --grow-mm <d>` | Larger or smaller at one face: `low-x`, `high-x`, `low-y`, `high-y`, `low-z`, `high-z` or `radius` |
 | `einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator> \| --rf-mhz <f>]]` | What one holds: a constant potential, and an amplitude from a generator |
 | `einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]` | Another like it, that far away |
-| `einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v>` | A new one, with `--size-mm` or `--radius-mm` |
+| `einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v>` | A new one, with `--size-mm` or `--radius-mm`; a ring round the axis takes `--at-mm x --size-mm x --inner-mm <r> --outer-mm <r>` |
 | `einzel electrode remove <model.json> --name <name>` | Take one out, with the settings nothing else uses |
 | `einzel ion add <model.json> --mz <Da> [--charge <n>] [--name <name>]` | Another kind of ion, otherwise like the last there is (see "Several kinds of ion") |
 | `einzel ion rename <model.json> --ion <ion> --name <name>` | What its results are reported by |
@@ -438,7 +438,8 @@ printed board, have no one value and are refused with the settings to change.
 **What is added is made of settings**: its middle, its size and its potential each become a
 parameter named after it (`guardCenterX`, `guardPotential`), so they are in `einzel outline`, can be
 set and can be scanned. `add` takes a `rectangle` or a `disk` in a cross-section (a ring, where the
-section is turned about its axis) and a `box`, `sphere` or `cylinder` in a volume. It gives a
+section is turned about its axis: `--inner-mm` and `--outer-mm` are then the radius of its bore and of its outside, each a parameter
+such as `guardInnerRadius`, and `--at-mm` and `--size-mm` are one number each, along the axis) and a `box`, `sphere` or `cylinder` in a volume. It gives a
 constant potential; `set --rf-volts` then drives it. `copy` gives the new
 one its own copy of each setting only the original used, and shares the rest. `remove` takes out
 the settings nothing uses any more, and leaves every other electrode called what it was: one with no

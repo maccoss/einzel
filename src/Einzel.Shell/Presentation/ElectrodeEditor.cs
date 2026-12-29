@@ -313,11 +313,21 @@ public sealed partial class ElectrodeEditor
 
         var axes = place.Volume ? 3 : 2;
         string Way(int a) => place.Radial ? a == 0 ? "along" : "outward" : "xyz"[a].ToString();
+        var ring = place.Radial && shape == "rectangle";
         var form = new List<ElectrodeField> { new("name", "Name", string.Empty), new("volts", "Potential, V", "0") };
 
-        form.AddRange(Enumerable.Range(0, axes).Select(a => new ElectrodeField("at" + a, $"Middle {Way(a)}, mm", Written(start.AtMm[a]))));
+        form.AddRange(Enumerable.Range(0, ring ? 1 : axes)
+            .Select(a => new ElectrodeField("at" + a, place.Radial && a == 1 ? "Middle from the axis, mm" : $"Middle {Way(a)}, mm", Written(start.AtMm[a]))));
 
-        if (shape is "rectangle" or "box")
+        if (ring)
+        {
+            var half = start.SizeMm![1] / 2.0;
+
+            form.Add(new ElectrodeField("size0", "Length along, mm", Written(start.SizeMm[0])));
+            form.Add(new ElectrodeField("inner", "Inner radius, mm", Written(Math.Max(0.0, start.AtMm[1] - half))));
+            form.Add(new ElectrodeField("outer", "Outer radius, mm", Written(start.AtMm[1] + half)));
+        }
+        else if (shape is "rectangle" or "box")
         {
             form.AddRange(Enumerable.Range(0, axes).Select(a => new ElectrodeField("size" + a, $"Size {Way(a)}, mm", Written(start.SizeMm![a]))));
         }
@@ -369,6 +379,8 @@ public sealed partial class ElectrodeEditor
             Name = name.Length == 0 ? null : name,
             Element = element,
             SizeMm = Several("size"),
+            InnerMm = One("inner"),
+            OuterMm = One("outer"),
             RadiusMm = One("radius"),
             LengthMm = One("length"),
             Axis = form.FirstOrDefault(f => f.Key == "axis")?.Value.Trim(),
@@ -380,6 +392,7 @@ public sealed partial class ElectrodeEditor
             path => $"einzel electrode add {path} --shape {shape} --element {element} --at-mm {Written(wanted.AtMm)} --volts {Written(wanted.Volts)}"
                 + (wanted.Name is { } called ? $" --name {ShellSession.Quoted(called)}" : string.Empty)
                 + (wanted.SizeMm is { } size ? $" --size-mm {Written(size)}" : string.Empty)
+                + (wanted.InnerMm is { } inner ? $" --inner-mm {Written(inner)} --outer-mm {Written(wanted.OuterMm!.Value)}" : string.Empty)
                 + (wanted.RadiusMm is { } radius ? $" --radius-mm {Written(radius)}" : string.Empty)
                 + (wanted.LengthMm is { } length ? $" --length-mm {Written(length)} --axis {wanted.Axis}" : string.Empty));
     }

@@ -538,4 +538,62 @@ public sealed class ElectrodeCommandTests(ITestOutputHelper output) : IDisposabl
         Assert.All(metal.SkipLast(1), m => Assert.True(
             m.Distance(suggested.AtMm[0], suggested.AtMm[1], suggested.AtMm.Count > 2 ? suggested.AtMm[2] : 0.0) >= 0.9 * suggested.SizeMm![0], m.Name));
     }
+
+    /// <summary>
+    /// A ring is added by the radius of its bore and of its outside, each a setting; moved outward it takes both, and
+    /// made wider at one face it changes that one.
+    /// </summary>
+    [Fact]
+    public void ARingIsMadeOfItsTwoRadii()
+    {
+        var path = Model("einzel-lens");
+        var ring = new NewElectrode("rectangle", [20.0]) { Name = "guard", SizeMm = [2.0], InnerMm = 7.0, OuterMm = 9.0 };
+
+        (double?, double?) Radii(string text)
+        {
+            var settings = ModelJson.Parse(text).Parameters!;
+            return (settings["guardInnerRadius"].Value, settings["guardOuterRadius"].Value);
+        }
+
+        void Changes(double inner, double outer, (string Text, ElectrodeEditOutcome Outcome) edit)
+        {
+            Assert.True(edit.Outcome.Applied, string.Join("; ", edit.Outcome.Errors.Select(e => e.Constraint)));
+            Assert.Equal((inner, outer), Radii(edit.Text));
+            Assert.DoesNotContain(ModelJson.Parse(edit.Text).Parameters!.Keys, k => k.Contains("Shift", StringComparison.Ordinal) || k.Contains("Grow", StringComparison.Ordinal));
+            File.WriteAllText(path, edit.Text);
+        }
+
+        var plain = File.ReadAllText(path);
+        var added = ElectrodeCommand.Add(path, ring);
+
+        // The same ring given by its middle and its size is the same document.
+        Assert.Equal(added.Text, ElectrodeCommand.Add(path, new NewElectrode("rectangle", [20.0, 8.0]) { Name = "guard", SizeMm = [2.0, 2.0] }).Text);
+
+        Changes(7.0, 9.0, added);
+        Changes(7.5, 9.5, ElectrodeCommand.Move(path, "guard", [0.0, 0.5]));
+        Changes(6.5, 9.5, ElectrodeCommand.Resize(path, "guard", "low-y", 1.0));
+        Changes(6.5, 9.0, ElectrodeCommand.Resize(path, "guard", "high-y", -0.5));
+        Assert.Equal((19.0, 6.5, 21.0, 9.0), ElectrodeCommand.List(path).Electrodes.Where(e => e.Name == "guard")
+            .Select(e => (Math.Round(e.LowMm![0], 9), Math.Round(e.LowMm[1], 9), Math.Round(e.HighMm![0], 9), Math.Round(e.HighMm[1], 9))).Single());
+
+        File.WriteAllText(path, plain);
+
+        void Refused(string at, string why, NewElectrode wanted, string? model = null)
+        {
+            var refusal = Assert.Throws<EinzelException>(() => ElectrodeCommand.Add(model ?? path, wanted));
+            Assert.Equal(at, refusal.Error.Path);
+            Assert.Contains(why, refusal.Error.Constraint, StringComparison.Ordinal);
+        }
+
+        Refused("/args/--outer-mm", "a larger outer one", ring with { OuterMm = 7.0 });
+        Refused("/args/--outer-mm", "a larger outer one", ring with { OuterMm = null });
+        Refused("/args/--outer-mm", "a larger outer one", ring with { InnerMm = -1.0 });
+        Refused("/args/--at-mm", "one place and one length", ring with { AtMm = [20.0, 8.0] });
+        Refused("/args/--at-mm", "one place and one length", ring with { SizeMm = null });
+        Refused("/args/--inner-mm", "only a ring", ring with { Shape = "disk", RadiusMm = 1.0 });
+        Refused("/args/--inner-mm", "only a ring", ring with { Shape = "rectangle" }, Model("empty-flat-box"));
+
+        // What takes the place of the ring in the empty box is set the same way.
+        Assert.Equal((6.0, 14.0), ElectrodeCommand.List(Model("empty-round-box")).Electrodes.Select(e => (e.LowMm![1], e.HighMm![1])).Single());
+    }
 }

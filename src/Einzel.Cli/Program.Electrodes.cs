@@ -18,6 +18,7 @@ public static partial class Program
         + "       einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]\n"
         + "       einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]\n"
         + "                            --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]\n"
+        + "                            for a ring: --at-mm x --size-mm x --inner-mm <r> --outer-mm <r>\n"
         + "       einzel electrode remove <model.json> --name <name>\n"
         + "each but list also takes [--element <n>] [--dry-run], and all take [--json]\n";
 
@@ -145,8 +146,10 @@ public static partial class Program
         }
 
         if (!TryChoiceFlag(options, "shape", ElectrodeCommand.Shapes(true).Concat(ElectrodeCommand.Shapes(false)), out var shape)
-            || !TryPlaceFlag(options, "at-mm", out var at)
-            || !TryPlaceFlag(options, "size-mm", out var size)
+            || !TryPlaceFlag(options, "at-mm", out var at, orOne: true)
+            || !TryPlaceFlag(options, "size-mm", out var size, orOne: true)
+            || !TryNumberFlag(options, "inner-mm", "a radius in millimeters", out var inner)
+            || !TryNumberFlag(options, "outer-mm", "a radius in millimeters", out var outer)
             || !TryNumberFlag(options, "radius-mm", "a length in millimeters", out var radius)
             || !TryNumberFlag(options, "length-mm", "a length in millimeters", out var length)
             || !TryNumberFlag(options, "volts", "a potential in volts", out var volts)
@@ -169,6 +172,8 @@ public static partial class Program
             Name = options.Value("name"),
             Element = element,
             SizeMm = size,
+            InnerMm = inner,
+            OuterMm = outer,
             RadiusMm = radius,
             LengthMm = length,
             Axis = axis,
@@ -227,12 +232,18 @@ public static partial class Program
     }
 
     /// <summary>Two or three numbers in millimeters: x and y, and z in a volume.</summary>
-    private static bool TryPlaceFlag(CommandLine options, string flag, out double[]? place)
+    private static bool TryPlaceFlag(CommandLine options, string flag, out double[]? place, bool orOne = false)
     {
         place = null;
 
         if (options.Value(flag) is not { } text)
         {
+            return true;
+        }
+
+        if (orOne && TryNumbers(text, 1, out var one))
+        {
+            place = one;
             return true;
         }
 

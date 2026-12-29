@@ -78,6 +78,15 @@ public sealed record NewElectrode(string Shape, IReadOnlyList<double> AtMm)
     /// <summary>A rectangle's or a box's size along each axis, in millimeters.</summary>
     public IReadOnlyList<double>? SizeMm { get; init; }
 
+    /// <summary>
+    /// The radius of a ring's bore, in millimeters: a rectangle in a cross-section turned about the x axis. With
+    /// <see cref="OuterMm"/> it takes the place of the second number of <see cref="AtMm"/> and of <see cref="SizeMm"/>.
+    /// </summary>
+    public double? InnerMm { get; init; }
+
+    /// <summary>How far out a ring's metal goes from the x axis, in millimeters.</summary>
+    public double? OuterMm { get; init; }
+
     /// <summary>A disk's, a sphere's or a cylinder's radius, in millimeters.</summary>
     public double? RadiusMm { get; init; }
 
@@ -696,6 +705,29 @@ public static partial class ElectrodeCommand
 
             var (element, volume, solve) = solves.First(s => wanted.Element is null || s.Element == wanted.Element);
             var dimensions = volume ? 3 : 2;
+            var ring = wanted.Shape == "rectangle" && !volume && Rings(solve);
+
+            if (wanted.InnerMm is not null || wanted.OuterMm is not null)
+            {
+                Require(
+                    ring, FlagPath.Of("inner-mm"), "only a ring has an inner and an outer radius",
+                    "a ring is a rectangle in a field that is the same all the way round its axis; give anything else its size");
+                if (wanted is not { InnerMm: >= 0.0 and var near, OuterMm: { } far } || !double.IsFinite(far) || far <= near)
+                {
+                    throw Refusal(
+                        FlagPath.Of("outer-mm"), "a ring goes from an inner radius to a larger outer one",
+                        "give both, --inner-mm and --outer-mm, neither less than 0");
+                }
+
+                if (wanted is not { AtMm: [var middle], SizeMm: [var length] })
+                {
+                    throw Refusal(
+                        FlagPath.Of("at-mm"), "a ring given by its radii has one place and one length, along the axis",
+                        "give one number to --at-mm and one to --size-mm");
+                }
+
+                wanted = wanted with { AtMm = [middle, 0.5 * (near + far)], SizeMm = [length, far - near] };
+            }
 
             Require(
                 Shapes(volume).Contains(wanted.Shape, StringComparer.Ordinal), FlagPath.Of("shape"),
@@ -716,7 +748,7 @@ public static partial class ElectrodeCommand
 
             string Length(string what, double mm, string about, bool positive = false)
             {
-                Require(double.IsFinite(mm) && (!positive || mm > 0.0), FlagPath.Of(what.StartsWith("center", StringComparison.Ordinal) ? "at-mm" : what.StartsWith("size", StringComparison.Ordinal) ? "size-mm" : what + "-mm"), $"its {what} must be a {(positive ? "positive" : "finite")} length", "give it in millimeters");
+                Require(double.IsFinite(mm) && (!positive || mm > 0.0), FlagPath.Of(what.StartsWith("center", StringComparison.Ordinal) ? "at-mm" : what.StartsWith("size", StringComparison.Ordinal) || what.EndsWith("erRadius", StringComparison.Ordinal) ? "size-mm" : what + "-mm"), $"its {what} must be a {(positive ? "positive" : "finite")} length", "give it in millimeters");
                 var setting = Unused(stem + char.ToUpperInvariant(what[0]) + what[1..]);
                 Parameters[setting] = Setting(mm, "mm", about);
                 return setting;
@@ -734,6 +766,18 @@ public static partial class ElectrodeCommand
                     for (var axis = 0; axis < dimensions; axis++)
                     {
                         var letter = AxisNames[axis].ToUpperInvariant();
+
+                        // A ring is spoken of by its bore, and a setting for each radius is what a drawing has.
+                        if (ring && axis == 1)
+                        {
+                            var (at, half) = (wanted.AtMm[1], wanted.SizeMm![1] / 2.0);
+
+                            Require(half > 0.0 && double.IsFinite(half), FlagPath.Of("size-mm"), "its sizeY must be a positive length", "give it in millimeters");
+                            electrode["minY"] = Formula(Length("innerRadius", Tidy(wanted.InnerMm ?? (at - half)), $"The radius of the bore of '{name}'."));
+                            electrode["maxY"] = Formula(Length("outerRadius", Tidy(wanted.OuterMm ?? (at + half)), $"How far '{name}' reaches from the axis."));
+                            continue;
+                        }
+
                         var middle = Middle(axis);
                         var size = Length("size" + letter, wanted.SizeMm![axis], $"The size of '{name}' along {AxisNames[axis]}.", positive: true);
 

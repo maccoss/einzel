@@ -909,6 +909,7 @@ public static partial class Program
           electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]
           electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]
                 --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]
+                for a ring: --at-mm x --size-mm x --inner-mm <r> --outer-mm <r>
           electrode remove <model.json> --name <name>
           ion add <model.json> --mz <Da> [--charge <n>] [--name <name>]
           ion rename <model.json> --ion <ion> --name <name>

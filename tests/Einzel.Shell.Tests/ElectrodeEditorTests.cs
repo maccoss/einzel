@@ -288,7 +288,26 @@ public sealed class ElectrodeEditorTests : IDisposable
     {
         Assert.Equal("ring", ElectrodeEditor.ShapeName("rectangle", radial: true));
         Assert.Equal("rectangle", ElectrodeEditor.ShapeName("rectangle", radial: false));
-        Assert.Equal(["Name", "Potential, V", "Middle along, mm", "Middle outward, mm", "Size along, mm", "Size outward, mm"], _editor.Form(0, "rectangle").Select(f => f.Label));
+        Assert.Equal(["Name", "Potential, V", "Middle along, mm", "Length along, mm", "Inner radius, mm", "Outer radius, mm"], _editor.Form(0, "rectangle").Select(f => f.Label));
+        Assert.Equal(["Name", "Potential, V", "Middle along, mm", "Middle from the axis, mm", "Radius, mm"], _editor.Form(0, "disk").Select(f => f.Label));
+
+        // As filled in, and the line journaled for it makes the same ring.
+        var before = File.ReadAllText(_path);
+        var form = _editor.Form(0, "rectangle").ToList();
+        string[] typed = ["guard", "12", "20", "2", "11", "15.5"];
+        foreach (var (field, value) in form.Zip(typed))
+        {
+            field.Value = value;
+        }
+
+        Assert.True(_editor.Add(0, "rectangle", form), _editor.Status);
+        var guard = ElectrodeCommand.List(_path).Electrodes.Single(e => e.Name == "guard");
+        Assert.Equal([19.0, 11.0, 21.0, 15.5], guard.LowMm!.Concat(guard.HighMm!).Select(v => Math.Round(v, 9)));
+        var made = File.ReadAllText(_path);
+        Assert.Contains("--at-mm 20 --volts 12 --name guard --size-mm 2 --inner-mm 11 --outer-mm 15.5", _session.Actions[^1].Command, StringComparison.Ordinal);
+        _session.Undo();
+        Assert.Equal(before, File.ReadAllText(_path));
+        Assert.Equal(made, ElectrodeCommand.Add(_path, new NewElectrode("rectangle", [20.0]) { Name = "guard", Volts = 12.0, SizeMm = [2.0], InnerMm = 11.0, OuterMm = 15.5 }).Text);
 
         var volume = Path.Combine(_root, "gap.json");
         ProjectCommands.New(volume, "example", "parallel-plate-gap-3d");
