@@ -629,7 +629,7 @@ public static partial class ModelSettings
         }
 
         yield return new(GasModel, Gas, "gas", Kind.Word, "1", null,
-            "How ions meet the gas: none is vacuum; hardSphere is for thin gas, below about 1e-5 mbar, where a collision is rare; "
+            "How ions meet the gas: none has no gas; hardSphere is for thin gas, below about 1e-5 mbar, where a collision is rare; "
             + "langevin is for about 1e-5 to 1e-2 mbar, where an ion draws the molecule to it.")
             { Choices = [None, "hardSphere", "langevin"] };
 

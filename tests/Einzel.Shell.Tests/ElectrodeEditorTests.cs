@@ -26,6 +26,31 @@ public sealed class ElectrodeEditorTests : IDisposable
 
     private static ElectrodeHolding Clicked(string name) => new(name, 0, false, []);
 
+    /// <summary>A ring with RF is offered a row that alternates, and the line journaled says so.</summary>
+    [Fact]
+    public void ARowOfRingsWithRfAlternates()
+    {
+        var path = Path.Combine(_root, "guide.json");
+        ProjectCommands.New(path, "template", "empty-round-box");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["outline", path, "--set", "ringSizeX=2"]));
+
+        // A generator in the field, and none of it on this ring.
+        Assert.Equal(0, Einzel.Cli.Program.Main(["electrode", "set", path, "--name", "ring", "--rf-volts", "40", "--rf-mhz", "1"]));
+        Assert.Equal(0, Einzel.Cli.Program.Main(["outline", path, "--set", "ringAmplitude=0"]));
+        var editor = new ElectrodeEditor(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+        editor.Select(Clicked("ring"));
+        Assert.False(editor.Alternates);
+
+        Assert.Equal(0, Einzel.Cli.Program.Main(["outline", path, "--set", "ringAmplitude=40"]));
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        editor = new ElectrodeEditor(session);
+        editor.Select(Clicked("ring"));
+        Assert.True(editor.Alternates);
+        Assert.True(editor.Repeat(editor.RowForm(), true), editor.Status);
+        Assert.EndsWith(" --alternate", session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.Contains("mod(copy, 2)", File.ReadAllText(path), StringComparison.Ordinal);
+    }
+
     /// <summary>A row is made from the card, by the command line it journals, and what is no number of electrodes is said.</summary>
     [Fact]
     public void ARowIsMadeFromTheCard()

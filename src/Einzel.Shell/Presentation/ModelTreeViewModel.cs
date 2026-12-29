@@ -22,7 +22,7 @@ namespace Einzel.Shell.Presentation;
 /// millimeters would be reintroducing exactly that at the point of entry.
 /// </para>
 /// </remarks>
-public sealed class ParameterRow(ParameterOutline outline)
+public sealed partial class ParameterRow(ParameterOutline outline)
 {
     /// <summary>The group a declared parameter is in, which is what the author of the model made to be changed.</summary>
     public const string Instrument = "Instrument";
@@ -103,8 +103,14 @@ public sealed class ParameterRow(ParameterOutline outline)
     /// <summary>The bounds it declares, as a phrase, or empty when it declares none.</summary>
     public string Bounds { get; } = OutlineCommand.BoundsText(outline) ?? string.Empty;
 
-    /// <summary>What it means.</summary>
-    public string Description { get; } = outline.Description ?? string.Empty;
+    /// <summary>What it means, with each word it may hold called what the list beside it calls it.</summary>
+    public string Description => Choices.Count == 0 ? _description
+        : WordOf().Replace(_description, w => Choices.Contains(w.Value, StringComparer.Ordinal) && Words.Choice(Name, w.Value) is var shown && shown != w.Value ? $"\"{shown}\"" : w.Value);
+
+    private readonly string _description = outline.Description ?? string.Empty;
+
+    [GeneratedRegex("[A-Za-z]+")]
+    private static partial Regex WordOf();
 
     /// <summary>Whether a person may type into it.</summary>
     public bool Editable { get; } = outline.Editable;
@@ -164,7 +170,7 @@ public sealed class ParameterRow(ParameterOutline outline)
         (text ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word =>
             Name.Contains(word, StringComparison.OrdinalIgnoreCase)
             || Label.Contains(word, StringComparison.OrdinalIgnoreCase)
-            || (described && Description.Contains(word, StringComparison.OrdinalIgnoreCase)));
+            || (described && (Description.Contains(word, StringComparison.OrdinalIgnoreCase) || _description.Contains(word, StringComparison.OrdinalIgnoreCase))));
 
     /// <summary>What a screen reader says about the row's value box beyond its name.</summary>
     /// <remarks>

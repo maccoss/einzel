@@ -114,6 +114,27 @@ public sealed class ElectrodePartTests : IDisposable
         Assert.Equal(51.0, ModelJson.Parse(File.ReadAllText(_model)).Parameters!["guardOffsetX"].Value!.Value, 9);
     }
 
+    /// <summary>A part with no offset written stands where its file has it, and a row of it steps from there.</summary>
+    [Fact]
+    public void ARowOfItStepsFromWhereItsFileHasIt()
+    {
+        var file = Drawn("guard.stl", [20.0, -12.0, -4.0], [22.0, -6.0, 4.0]);
+
+        Assert.Equal(0, Program.Main(["electrode", "add", _model, "--shape", "mesh", "--file", file, "--file-unit", "mm", "--volts", "0", "--copy"]));
+
+        // As somebody writes one by hand.
+        var model = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(_model))!;
+        var part = model["fields"]![0]!["solve3d"]!["electrodes"]!.AsArray().Single(e => (string?)e!["shape"] == "mesh")!.AsObject();
+        "XYZ".ToList().ForEach(a => part.Remove("offset" + a));
+        File.WriteAllText(_model, model.ToJsonString());
+
+        Assert.Equal(0, Program.Main(["electrode", "repeat", _model, "--name", "guard", "--count", "3", "--by-mm", "10,0,0"]));
+
+        var row = ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(_model)), null, Path.GetDirectoryName(_model)).Model!
+            .Fields.Single().Solve3D!.Electrodes.Where(e => e.Shape == Electrode3DShape.Mesh).Select(e => Math.Round(1e3 * e.Bounds.MinX, 9));
+        Assert.Equal([20.0, 30.0, 40.0], row);
+    }
+
     /// <summary>An STL file does not say its unit, so it is asked for; inches are turned into what the format has.</summary>
     [Theory]
     [InlineData("in", 25.4)]

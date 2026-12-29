@@ -61,6 +61,38 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
     private static ParameterRow Row(ModelTreeViewModel tree, string name) =>
         tree.Parameters.Single(p => p.Name == name);
 
+    /// <summary>The help on a setting with a list calls each choice what the list does, in every shipped device, and leaves other words alone.</summary>
+    [Fact]
+    public void TheHelpCallsAChoiceWhatTheListDoes()
+    {
+        Directory.CreateDirectory(_root);
+        var seen = new HashSet<string>();
+
+        foreach (var name in Einzel.Library.DeviceTemplates.Names())
+        {
+            var path = Path.Combine(_root, name + ".json");
+            ProjectCommands.New(path, "template", name);
+
+            foreach (var setting in OutlineCommand.Execute(path).Settings.Where(s => s.Choices is not null))
+            {
+                var row = ParameterRow.For(setting);
+                seen.Add(row.Name);
+
+                foreach (var (word, shown) in row.Choices.Zip(row.ChoicesShown).Where(c => c.First != c.Second))
+                {
+                    var said = System.Text.RegularExpressions.Regex.Replace(row.Description, "\"[^\"]*\"", string.Empty);
+
+                    Assert.DoesNotMatch($"\\b{word}\\b", said);
+                    Assert.True(!setting.Description!.Contains(word, StringComparison.Ordinal) || row.Description.Contains($"\"{shown}\"", StringComparison.Ordinal), row.Description);
+                }
+
+                Assert.True(row.Matches(setting.Description!.Split(' ')[0]));
+            }
+        }
+
+        Assert.Superset(new HashSet<string> { "transport/gas/model", "transport/mode", "transport/spaceCharge" }, seen);
+    }
+
     /// <summary>An edit reaches the file through the journal, under the person's name.</summary>
     /// <remarks>
     /// <b>Three assertions about one edit, because each catches a different shortcut.</b> The
