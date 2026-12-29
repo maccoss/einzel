@@ -221,6 +221,8 @@
         <!-- The flights already drawn, played: nothing is solved or flown for it. -->
         <ToggleButton x:Name="PlayIons" Content="Play ions" IsEnabled="False"
                       ToolTip.Tip="Watch the ions move along their paths, slowed down, with pause and step" />
+        <Button x:Name="FindIon" Content="Find ion" IsEnabled="False"
+                ToolTip.Tip="Show the path of one ion by its number, or go through those that were lost" />
         <!--
           The other half of the window's purpose: not only seeing the instrument, but
           watching what it does while it does it. Amendment 25 - the action is journaled
@@ -959,7 +961,18 @@
             <StackPanel Spacing="5">
               <SelectableTextBlock x:Name="FlightName" FontSize="14" FontWeight="SemiBold" Foreground="#7A1FA2" TextWrapping="Wrap" />
               <SelectableTextBlock x:Name="FlightSays" FontSize="12" Foreground="#303840" TextWrapping="Wrap" />
-              <TextBlock x:Name="FlightHint" Text="Click elsewhere on its path to see it there, or on the background to let it go. Move an electrode, the source or the detector to see what becomes of this ion." FontSize="12" Foreground="#505860" TextWrapping="Wrap" />
+              <WrapPanel x:Name="FlightOthers">
+                <TextBlock Text="Ion" FontSize="12" Foreground="#303840" VerticalAlignment="Center" Margin="0,0,6,4" />
+                <TextBox x:Name="FlightNumber" Width="58" MinHeight="26" Padding="5,3" FontSize="12" Margin="0,0,6,4"
+                         AutomationProperties.Name="The number of the ion to show" ToolTip.Tip="Type a number and press Enter to go to that ion" />
+                <ComboBox x:Name="FlightKind" MinHeight="26" Padding="6,2" FontSize="12" MinWidth="80" Margin="0,0,6,4"
+                          AutomationProperties.Name="Which kind of ion to show" />
+                <Button x:Name="FlightBefore" Content="Previous" Margin="0,0,6,4" />
+                <Button x:Name="FlightAfter" Content="Next" Margin="0,0,6,4" />
+                <Button x:Name="FlightLost" Margin="0,0,6,4" ToolTip.Tip="Go to the next ion that was lost, and see where" />
+              </WrapPanel>
+              <TextBlock x:Name="FlightRefused" FontSize="12" Foreground="#8A2A2A" TextWrapping="Wrap" IsVisible="False" />
+              <TextBlock x:Name="FlightHint" Text="Click its path to see it there, or the background to let it go." FontSize="12" Foreground="#505860" TextWrapping="Wrap" />
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Button x:Name="FlightPlay" Content="Play from here"
                         ToolTip.Tip="Play the ions from this instant. This card follows the ion as it goes." />

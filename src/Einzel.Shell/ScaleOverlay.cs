@@ -69,7 +69,7 @@ public sealed class ScaleOverlay : Control
             return;
         }
 
-        var ink = new SolidColorBrush(Color.FromRgb(0x10, 0x50, 0xB0));
+        var ink = Brush(PictureNotes.MeasuredInk);
 
         if (ends.Count == 2)
         {
@@ -89,18 +89,8 @@ public sealed class ScaleOverlay : Control
                 new MeasuredLine(_view.Measured[0], _view.Measured[1]).Length, System.Globalization.CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight, new Typeface(FontFamily.Default, weight: FontWeight.SemiBold), 13.0, ink);
 
-            // Square to the line and above it, by as much as the words reach that way, so that no line of any slope runs through them.
-            var along = ends[1] - ends[0];
-            var length = Math.Max(1e-9, Math.Sqrt((along.X * along.X) + (along.Y * along.Y)));
-            var (acrossX, acrossY) = (along.Y / length, -along.X / length);
-            (acrossX, acrossY) = acrossY > 0.0 ? (-acrossX, -acrossY) : (acrossX, acrossY);
-            var off = (0.5 * Math.Abs(acrossX) * text.Width) + (0.5 * Math.Abs(acrossY) * text.Height) + 10.0;
-            var middle = new Point(
-                (0.5 * (ends[0].X + ends[1].X)) + (acrossX * off) - (0.5 * text.Width), (0.5 * (ends[0].Y + ends[1].Y)) + (acrossY * off) - (0.5 * text.Height));
-
-            // Kept on the picture where the line's middle is near its edge.
-            middle = new Point(
-                Math.Clamp(middle.X, 5.0, Math.Max(5.0, width - text.Width - 5.0)), Math.Clamp(middle.Y, 3.0, Math.Max(3.0, height - text.Height - 3.0)));
+            var (x, y) = PictureNotes.Beside((ends[0].X, ends[0].Y), (ends[1].X, ends[1].Y), text.Width, text.Height, 10.0, width, height);
+            var middle = new Point(x - (0.5 * text.Width), y - (0.5 * text.Height));
             context.DrawRectangle(new SolidColorBrush(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF)), null, new Rect(middle.X - 4.0, middle.Y - 2.0, text.Width + 8.0, text.Height + 4.0), 3.0, 3.0);
             context.DrawText(text, middle);
         }
@@ -200,6 +190,8 @@ public sealed class ScaleOverlay : Control
             context.DrawLine(pen, new Point(cross.PointsPx[0], cross.PointsPx[1]), new Point(cross.PointsPx[2], cross.PointsPx[3]));
         }
     }
+
+    internal static SolidColorBrush Brush((double R, double G, double B) ink) => new(Color.FromRgb(Byte(ink.R), Byte(ink.G), Byte(ink.B)));
 
     internal static byte Byte(double value) => (byte)Math.Clamp((int)Math.Round(value * 255.0), 0, 255);
 }

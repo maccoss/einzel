@@ -36,6 +36,8 @@ public sealed record ShellAction(string Command, JournalEntry? Entry);
 /// <param name="ThroughMetal">Whether flights hidden by metal are drawn through it.</param>
 /// <param name="IonsAtUs">The instant the ions are drawn at, in microseconds, or null where only their paths are.</param>
 /// <param name="ColoredBy">What the flights are colored by.</param>
+/// <param name="Measured">The distance measured on it, or null.</param>
+/// <param name="Selected">The ion whose path is drawn over the others, or null.</param>
 public sealed record PictureOnScreen(
     StillCamera Camera,
     int WidthPx,
@@ -45,7 +47,9 @@ public sealed record PictureOnScreen(
     bool SeeThrough,
     bool ThroughMetal = false,
     double? IonsAtUs = null,
-    FlightColoring ColoredBy = FlightColoring.Energy);
+    FlightColoring ColoredBy = FlightColoring.Energy,
+    MeasuredSpan? Measured = null,
+    SelectedIon? Selected = null);
 
 /// <summary>
 /// What the window is looking at: one model, one journal, one set of commands.
@@ -884,6 +888,9 @@ public sealed class ShellSession
         var lines = picture.Cut is { } faced ? (faced.LinesOnPositive ? "positive" : "negative") : null;
         var path = Journal.ModelPath;
 
+        // In a film the mark goes along with the ion, and where the ions are drawn at an instant it is at that one.
+        var ion = picture.Selected is { } asked && (film is not null || asked.AtUs == picture.IonsAtUs) ? asked with { AtUs = null } : picture.Selected;
+
         var size = string.Create(CultureInfo.InvariantCulture, $" --camera {picture.Camera.Spelling} --width-px {picture.WidthPx} --height-px {picture.HeightPx}");
 
         Record((film is null ? $"einzel render still {Quoted(Journal.ModelPath)}" : $"einzel render film {Quoted(Journal.ModelPath)}")
@@ -892,6 +899,11 @@ public sealed class ShellSession
             + (picture.ThroughMetal ? " --through-metal" : string.Empty)
             + (picture.ColoredBy == FlightColoring.Energy ? string.Empty : " --color-ions " + FlightColors.Spelling(picture.ColoredBy))
             + (picture.IonsAtUs is { } at ? string.Create(CultureInfo.InvariantCulture, $" --ions-at-us {at:R}") : string.Empty)
+            + (picture.Measured is { } span ? " --measure-mm " + span.Spelling : string.Empty)
+            + (ion is null ? string.Empty
+                : string.Create(CultureInfo.InvariantCulture, $" --select-ion {ion.Member}")
+                    + (ion.Species is { } kind ? " --ion " + Quoted(kind) : string.Empty)
+                    + (ion.AtUs is { } there ? string.Create(CultureInfo.InvariantCulture, $" --select-at-us {there:R}") : string.Empty))
             + string.Concat(hidden.Select(name => " --hide " + Quoted(name)))
             + (picture.Cut is { } cut
                 ? string.Create(CultureInfo.InvariantCulture, $" --cut {cut.Plane} --offset-mm {cut.OffsetMm:R} --cut-keeps {keeps} --cut-lines {lines}")
@@ -925,7 +937,9 @@ public sealed class ShellSession
                 throughMetal: picture.ThroughMetal,
                 ionsAtUs: picture.IonsAtUs,
                 film: film,
-                coloredBy: picture.ColoredBy).Artifact;
+                coloredBy: picture.ColoredBy,
+                measured: picture.Measured,
+                selected: ion).Artifact;
         });
     }
 

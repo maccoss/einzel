@@ -257,7 +257,8 @@ public static partial class Program
     /// </remarks>
     private static int Still(CommandLine options) =>
         TryNumberFlag(options, "ions-at-us", "a number of microseconds", out var ionsAt)
-            ? Picture(options, ionsAt, film: null)
+        && TryNumberFlag(options, "select-at-us", "a number of microseconds", out var selectAt)
+            ? Picture(options, ionsAt, selectAt, film: null)
             : (int)ExitCode.ValidationFailure;
 
     /// <summary>Films the ions moving along their paths: the still's picture, at one instant after another, as a GIF.</summary>
@@ -269,11 +270,11 @@ public static partial class Program
             return (int)ExitCode.ValidationFailure;
         }
 
-        return Picture(options, ionsAt: null, new FilmRequest(speed ?? 1.0, fps > 0 ? fps : null));
+        return Picture(options, ionsAt: null, selectAt: null, new FilmRequest(speed ?? 1.0, fps > 0 ? fps : null));
     }
 
     /// <summary>What a still and a film have in common: the picture.</summary>
-    private static int Picture(CommandLine options, double? ionsAt, FilmRequest? film)
+    private static int Picture(CommandLine options, double? ionsAt, double? selectAt, FilmRequest? film)
     {
         var positional = options.Positional.Skip(1).ToList();
 
@@ -288,6 +289,8 @@ public static partial class Program
                 $"       [--width-px N] [--height-px N] [--see-through] [--through-metal] [--color-ions energy|mz|fate] {(film is null ? "[--ions-at-us t] " : string.Empty)}[--hide <electrode>]...");
             Console.Error.WriteLine(
                 "       [--cut xy|xz|yz [--offset-mm d] [--cut-tilt a,b] [--cut-keeps positive|negative] [--cut-lines positive|negative] [--cut-color potential|field]]");
+            Console.Error.WriteLine(
+                $"       [--measure-mm x,y,z:x,y,z[:digits]] [--select-ion n [--ion <name>]{(film is null ? " [--select-at-us t]" : string.Empty)}]");
             Console.Error.WriteLine(
                 "       [--no-scale] [--dry-run] [--json]");
 
@@ -392,6 +395,11 @@ public static partial class Program
             }
         }
 
+        if (!TryAskedAbout(options, selectAt, out var measured, out var selected))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
         var root = options.PathValue(PathOption.Project) ?? InferProjectRoot(modelPath);
 
         var outcome = StillCommand.Execute(
@@ -415,7 +423,9 @@ public static partial class Program
             throughMetal: options.Has("through-metal"),
             ionsAtUs: ionsAt,
             film: film,
-            coloredBy: ions is null ? FlightColoring.Energy : (FlightColoring)FlightColors.Spellings.ToList().IndexOf(ions));
+            coloredBy: ions is null ? FlightColoring.Energy : (FlightColoring)FlightColors.Spellings.ToList().IndexOf(ions),
+            measured: measured,
+            selected: selected);
 
         if (options.Has("json"))
         {
@@ -444,7 +454,13 @@ public static partial class Program
             + (outcome.IonsAtUs is { } shown ? string.Create(CultureInfo.InvariantCulture, $"; {outcome.IonsInFlight} ions in flight at {shown:G6} us") : string.Empty)
             + (outcome.Film is { } filmed ? string.Create(CultureInfo.InvariantCulture, $"; {filmed.Frames} frames over {filmed.Seconds:0.#} s, from {filmed.FromUs:G5} to {filmed.ToUs:G5} us") : string.Empty)
             + (outcome.Hidden.Count > 0 ? $"; hidden: {string.Join(", ", outcome.Hidden)}" : string.Empty)
+            + (outcome.Measured is { } distance ? $"; the line measured is {distance.Length}" : string.Empty)
             + (outcome.Tainted ? "; marked with a hatched band for a validity violation" : string.Empty));
+
+        if (outcome.SelectedIon is { } one)
+        {
+            Console.Out.WriteLine($"{one.Name}: {string.Join("; ", one.Says)}");
+        }
 
         // GRD-2: onto stderr, so a warning is not lost in a pipe that keeps stdout.
         foreach (var warning in outcome.Warnings)
@@ -453,6 +469,40 @@ public static partial class Program
         }
 
         return (int)ExitCode.Success;
+    }
+
+    /// <summary>Reads the distance and the ion to draw over a picture.</summary>
+    private static bool TryAskedAbout(CommandLine options, double? at, out MeasuredSpan? measured, out SelectedIon? selected)
+    {
+        (measured, selected) = (null, null);
+
+        if (options.Value("measure-mm") is { } spelled
+            && (measured = MeasuredSpan.Parse(spelled, w => CommandNumber.Parses(w, out var n) ? n : null)) is null)
+        {
+            Refuse(
+                options, "measure-mm", $"--measure-mm is two different places in millimeters with a colon between them, x,y,z:x,y,z, and after another how many digits, 0 to {MeasuredSpan.MostDigits}, to write the length to; got '{spelled}'",
+                "for example --measure-mm 0,0,0:0,5.7,0, or --measure-mm 0,0,0:0,5.7,0:2");
+
+            return false;
+        }
+
+        if (!TryWholeFlag(options, "select-ion", 0, 1, int.MaxValue, out var member, "an ion's number,"))
+        {
+            return false;
+        }
+
+        var kind = options.Value("ion");
+
+        if (member == 0 && (kind is not null || at is not null))
+        {
+            Refuse(options, kind is not null ? "ion" : "select-at-us", $"--{(kind is not null ? "ion says which kind of ion" : "select-at-us says where on its path")} the one selected is, and none is: give --select-ion with it");
+
+            return false;
+        }
+
+        selected = member == 0 ? null : new SelectedIon(member, kind, at);
+
+        return true;
     }
 
     /// <summary>The usage of <c>einzel render surface</c>.</summary>

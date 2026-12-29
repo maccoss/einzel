@@ -109,4 +109,77 @@ public sealed class FlightSelectionTests : IDisposable
         selection.Click(ViewportFlights.On(more, 0, late));
         Assert.Same(flight, selection.Selected!.Flight);
     }
+
+    /// <summary>One is found with no click: by its number, by its kind, the next, and the next that was lost.</summary>
+    [Fact]
+    public void OneIsFoundByItsNumber()
+    {
+        var path = Path.Combine(_root, "lens.json");
+        ProjectCommands.New(path, "template", "einzel-lens");
+        var scene = ViewportCommand.Execute(path);
+        var flight = scene.Trajectories[0];
+
+        TrajectoryPath Of(string? kind, int member, PathEnd end) => flight with { Species = kind, Member = member, End = end };
+
+        var one = new FlightSelection();
+        Assert.False(one.CanFind);
+        one.Find(null);
+        Assert.Null(one.Selected);
+        one.Show(scene);
+        Assert.True(one.CanFind && !one.Several);
+        Assert.Null(one.LostText);
+        one.Find(null);
+        Assert.Equal(flight.TimesUs[^1], one.Selected!.AtUs);
+
+        var many = scene with
+        {
+            Trajectories =
+            [
+                Of("a", 1, PathEnd.Arrived), Of("a", 2, PathEnd.Lost), Of("a", 4, PathEnd.Unfinished),
+                Of("b", 1, PathEnd.Arrived), Of("b", 2, PathEnd.Lost),
+            ],
+        };
+
+        string Now(FlightSelection s) => s.Selected!.Flight.Species + s.Number;
+
+        var found = new FlightSelection();
+        found.Show(many);
+        Assert.Equal(["a", "b"], found.Kinds);
+        Assert.Equal("Next lost (2 of 5)", found.LostText);
+
+        // The first lost, since a lost one is mostly what is looked for.
+        found.Find(null);
+        Assert.Equal("a2", Now(found));
+
+        found.ByNumber(" 4 ", 3.0);
+        Assert.Equal("a4", Now(found));
+        Assert.Equal(3.0, found.Selected!.AtUs, 9);
+
+        found.ByNumber("3", null);
+        Assert.Equal("a4", Now(found));
+        Assert.Equal("There is no ion 3. They are numbered 1 to 4.", found.Refused);
+        found.ByNumber("x", null);
+        Assert.NotNull(found.Refused);
+
+        found.Step(1, lost: false, null);
+        Assert.Equal("b1", Now(found));
+        Assert.Null(found.Refused);
+        found.Step(-1, lost: false, null);
+        found.Step(1, lost: true, null);
+        Assert.Equal("b2", Now(found));
+        found.Step(1, lost: true, null);
+        Assert.Equal("a2", Now(found));
+        found.Step(-1, lost: false, null);
+        found.Step(-1, lost: false, null);
+        Assert.Equal("b2", Now(found));
+
+        // The same number of the other kind, or its first where it has none of that number.
+        found.OfKind("a", null);
+        Assert.Equal("a2", Now(found));
+        found.ByNumber("4", null);
+        found.OfKind("b", null);
+        Assert.Equal("b1", Now(found));
+
+        Assert.Equal(new SelectedIon(1, "b", flight.TimesUs[^1]), found.Asked);
+    }
 }

@@ -305,9 +305,9 @@ public sealed record VerbFlags(
             ["at-us", "caption", "equipotentials", "format", "offset-mm", "out", "plane", "project", "width-mm"],
             2,
             optional: ["progress"], required: 2),
-        ["render still"] = Of(["dry-run", "no-scale", "see-through", "through-metal"], ["camera", "color-ions", "cut", "cut-color", "cut-keeps", "cut-lines", "cut-tilt", "height-px", "hide", "ions-at-us", "offset-mm", "out", "project", "view", "width-px"], 2, required: 2)
+        ["render still"] = Of(["dry-run", "no-scale", "see-through", "through-metal"], ["camera", "color-ions", "cut", "cut-color", "cut-keeps", "cut-lines", "cut-tilt", "height-px", "hide", "ion", "ions-at-us", "measure-mm", "offset-mm", "out", "project", "select-at-us", "select-ion", "view", "width-px"], 2, required: 2)
             with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "hide" } },
-        ["render film"] = Of(["dry-run", "no-scale", "see-through", "through-metal"], ["camera", "color-ions", "cut", "cut-color", "cut-keeps", "cut-lines", "cut-tilt", "fps", "height-px", "hide", "offset-mm", "out", "project", "speed", "view", "width-px"], 2, required: 2)
+        ["render film"] = Of(["dry-run", "no-scale", "see-through", "through-metal"], ["camera", "color-ions", "cut", "cut-color", "cut-keeps", "cut-lines", "cut-tilt", "fps", "height-px", "hide", "ion", "measure-mm", "offset-mm", "out", "project", "select-ion", "speed", "view", "width-px"], 2, required: 2)
             with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "hide" } },
         ["render surface"] = Of(
             ["cycle-mean", "dry-run", "ions", "no-scale"],
