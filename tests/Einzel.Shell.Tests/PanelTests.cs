@@ -117,6 +117,27 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    /// <summary>With several kinds of ion, what is said once is said of one kind's figures and names it.</summary>
+    [Fact]
+    public async Task WhatQualifiesMostFiguresOfOneIonNamesIt()
+    {
+        var path = Path.Combine(_root, "two.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["outline", path, "--set", "platePotential=60"]));
+        File.WriteAllText(path, IonCommand.Add(path, 2000.0, name: "heavy").Text);
+
+        var results = new ResultsViewModel(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+
+        Assert.True(await results.RefreshAsync(preview: false), results.Status);
+
+        var heavy = results.Rows.IndexOf(results.Rows.OfType<IonHeader>().Single(h => h.Name == "heavy"));
+        var above = results.Rows.OfType<OfMostFigures>().ToList();
+
+        output.WriteLine(string.Join("\n", above));
+        Assert.Contains(above, a => results.Rows.IndexOf(a) > heavy);
+        Assert.All(above, a => Assert.Equal(results.Rows.IndexOf(a) > heavy, a.Of.StartsWith("Of all the figures of heavy", StringComparison.Ordinal)));
+    }
+
     /// <summary>A quick look says that a run gives the rest, and gives no range where it compared nothing.</summary>
     [Fact]
     public async Task AQuickLookSaysWhatItLeftOut()

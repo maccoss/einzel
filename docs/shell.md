@@ -165,7 +165,7 @@ third dimension**, and getting that wrong would be wrong rather than merely ugly
 
 | The solve says | So the conductor is | Because |
 | --- | --- | --- |
-| a cross-section (translational) | an **extruded prism**, uncapped, as far as the ions go, with the outline of each open end as a line | the geometry repeats along z, so the electrode extends past anything drawn — capping it would draw an end the model does not have. The invariant axis is the one the beam travels along, so a quadrupole's rods run the length of the flight; using the transverse span instead made them 32 mm of a 200 mm instrument and put them in the corner of the picture |
+| a cross-section (translational) | an **extruded prism**, uncapped, as far as the ions reach and to a detector that faces along the axis, and never less than a quarter of the section's height, with the outline of each open end as a line | the geometry repeats along z, so the electrode extends past anything drawn — capping it would draw an end the model does not have. The invariant axis is the one the beam travels along, so a quadrupole's rods run the length of the flight; using the transverse span instead made them 32 mm of a 200 mm instrument and put them in the corner of the picture |
 | an axisymmetric half-plane | a **solid of revolution** | the half-plane is not a picture of the geometry, it is a geometry that repeats all the way round: a rectangle there is a tube in space. A domain reaching below the axis needs no guard here — `ModelValidator` refuses one, and a second weaker copy of that rule would read as though the case existed |
 | a volume | a **surface extraction** | nothing is claimed, so nothing can be assumed |
 
@@ -717,6 +717,9 @@ back as exact. What was found of a figure that is left out, such as a peak that 
 **A model of several kinds of ion has each ion's figures under its own name**, "heavy, m/z 2000", and none of the model's: a flight time is of an ion. Flown apart, they are the figures of
 that ion's own model. Where the ions push on each other they are of the packet the run flew, read off that flight and not flown again. Densities are read off the one run they share, with one coarser run for all of them.
 **Preview** gives each its flight time. **Make it a test** is not offered on them, because a project's test names a figure and a model, and here there are several of each figure.
+
+**A warning most of the figures share is said once, above them**, and names the figures it is not of. Each it is of ends with "As said above", in the same color, and has beside it what is said of it alone. The sentences had been
+repeated in red under every figure, which buried the numbers. A sentence that is of half the figures or fewer stays beside them.
 
 A figure that is not of this model is left out, and `results.no-envelope` names it. A crossing is left out where the ion met the gas, which takes it off
 the plane it was launched in, and is quoted as in a vacuum where it met nothing. A frequency is left out where the
@@ -1676,7 +1679,15 @@ The picture that follows was checked in a live window on the lens, by mouse even
 camera and the file unchanged during the drag, a refused place, a drag taken back, one with a cut open,
 and the drop. How smooth it looks was not judged: that screen was drawing about four frames a second.
 The handles were checked there too, on the lens and on a rod of the segmented quadrupole: sizes made, one refused, a size typed and an undo.
-**Not done**: a handle for a polygon's corner, a swept shape, a CAD part or a tilted box, turning an electrode, and adding a prism, a swept shape or a CAD part from the window.
+**Not done**: a handle for a polygon's corner, a swept shape, a CAD part or a tilted box, turning an electrode by dragging, and adding a prism or a swept shape from the window.
+
+**An electrode is turned on its card**, about x, y or z by a number of degrees (`einzel electrode turn`). The row is there for the shapes the format can turn, a box and an imported part. It is renamed there too.
+
+**A part from a CAD program is one of the shapes Add electrode offers.** Choose the STL or STEP file and the form says how large the part is and where it sits. The unit of an STL file is asked for, with inches among the
+answers, since the file does not say. A file from outside the project is copied to beside the model with the edit. Undo takes the electrode out and leaves that copy.
+
+**The card stands on the side of the picture where it covers less of what it is about** (`CardSide`). That is decided when something is selected, or when its card grows, and kept until then, so the card does not change sides
+under the hand.
 
 ### Where ions start, end and are recorded can be clicked and dragged
 
@@ -1698,7 +1709,10 @@ instruments too slow to follow an electrode, because where ions start seldom has
 - Dragged where it cannot stand, into an electrode or behind the detector, it goes back and the card says why.
 
 **Checked in a live window** on the einzel lens, by mouse messages sent to it: each of the three clicked and dragged, one refused, a cut open, a wrong distance typed,
-a plane removed, and an undo. **Not done**: turning a detector, a plane or the ions' heading by dragging (they are settings in the Flight and Ions groups), and a handle for a detector's radius.
+a plane removed, and an undo. **Not done**: a handle for a detector's radius.
+
+**Each is turned by the square at the end of the line from it**, which swings the way it points. It goes in whole degrees about one of the model's axes, and onto an axis within three degrees of one. The ions follow as they do for a move. The card
+has the direction as numbers. Either is journaled as `einzel source|detector|plane turn --facing`.
 
 ### What an electrode holds is set on its card
 
@@ -1874,6 +1888,7 @@ A view turned and zoomed by hand had no command spelling until a still could tak
 (`SavePictureTests`). The PNG is solved afresh rather than from the fields the session holds for
 its redraws: a field added up from held ones is within the solve's tolerance of a fresh one and
 says so on the picture, so a save from held fields would not be the picture its own line draws.
+A line measured and an ion selected are in it, by `--measure-mm` and `--select-ion`, and in a film as well.
 It does not carry the box round a selected electrode, which marks a question asked of the window
 and not anything about the instrument. **Nor a watched run's packet**: a still draws the model's own
 instant and has no spelling for a frame of somebody's run part way along, so after a watch the
@@ -2198,7 +2213,7 @@ changed; `einzel probe --line-mm ... --to-mm ...` gives the same length.
 
 **Checked in a live window** on the einzel lens, from the side and cut open, where its 6 mm gap reads 6 mm, and on the linear ion trap in three dimensions, where finding the place under the
 pointer takes 2 to 6 ms. The line that follows the pointer was looked at in a build changed to ignore the pointer leaving, which a mouse driven by messages always seems to do.
-**Not done**: the edge of a hole cut in a volume electrode is not taken, only faces square to an axis and the outlines of cross-sections; and the line is not in a picture that is saved.
+**Not done**: the edge of a hole cut in a volume electrode is not taken, only faces square to an axis and the outlines of cross-sections.
 
 ### Clicking the path of an ion
 
@@ -2216,7 +2231,9 @@ by the name of the electrode it ended on. Its whole path is drawn over the other
 
 `ViewportFlights` and `PickedFlight` in the command layer decide it all, and `FlightSelection` what is followed. Nothing is journaled, as nothing changes.
 
-**Checked in a live window** on the einzel lens with one ion and with a packet of 40: with its exit tube dragged 5 mm along, ion 27 of 40 arrives at 7.0647 us and not 7.0405, on its card before the button is let go. **Not done**: finding an ion by its number, and the ion selected is not marked in a picture that is saved.
+**Checked in a live window** on the einzel lens with one ion and with a packet of 40: with its exit tube dragged 5 mm along, ion 27 of 40 arrives at 7.0647 us and not 7.0405, on its card before the button is let go.
+
+**Find ion** on the toolbar shows the path of an ion by its number, and its kind where there are several, the next one, or the next that was lost.
 
 ### The Line tab: the field along a line
 
@@ -2276,6 +2293,8 @@ Each is a study and a result in the project, is journaled as the command that ma
 
 **Solve each field starting from the others**, under the tolerances, is faster for most volume models and moves the last digits
 ([how](optimization.md#starting-each-solve-from-the-others)).
+
+**Scan it...** beside a setting's box opens **Scan a range** with that setting chosen.
 
 **Tolerances are typed beside every parameter there is**, with what it is now; one left empty is held exactly. What was typed stays through an
 edit of the model. **+ vary another with it** adds a setting to a search, and **Use** puts all the best values in the

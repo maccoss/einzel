@@ -1524,9 +1524,9 @@ A cross-section's electrodes are drawn to an invented depth.
 
 - **Severity:** Provenance
 - **Raised by:** viewport, `render still`
-- **When:** A translational solve with electrodes.
+- **When:** A translational solve with electrodes. The depth is as far as the ions reach and to a detector that faces along the axis, and at least a quarter of the section's height.
 - **What to do:** Informational: the depth is a drawing convention (GRD-12).
-- **Source:** `Einzel.Commands/ViewportCommand.cs:1191`
+- **Source:** `Einzel.Commands/ViewportCommand.cs:1663`
 
 ### render.cycle-mean
 

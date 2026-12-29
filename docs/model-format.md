@@ -781,6 +781,8 @@ accurate as `solved2d` with the matching symmetry.
 
 ### A mesh: a part read from an STL or STEP file (schema 0.22; scaled and turned, 0.23; STEP, 0.29)
 
+`einzel electrode add --shape mesh`, and **Add electrode** in the window, write what follows from the file (`docs/cli.md`, "Moving and adding electrodes").
+
 ```json
 { "name": "repeller", "shape": "mesh",
   "file": "parts/repeller.stl", "fileUnit": "mm",

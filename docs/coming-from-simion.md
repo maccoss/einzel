@@ -388,7 +388,7 @@ about the axes and moved. An STL file's unit must be named; a STEP file's own is
 STEP solid is cut into triangles to a chord tolerance you can set (`chordTolerance`); its
 faces may lie on planes, cylinders, cones, spheres, tori and B-spline surfaces, and
 anything else - a surface of revolution or extrusion, an assembly - is refused by name, in
-which case export STL. The file is hashed into each run's manifest, so a result is tied to
+which case export STL. **Add electrode** in the window, or `einzel electrode add --shape mesh --file part.stl`, writes the electrode. The file is hashed into each run's manifest, so a result is tied to
 the version of the part it was made from. IGES is not read. See
 [Model format](model-format.md).
 

@@ -57,6 +57,19 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - More of a model is a setting in the window: which random ions and collisions a run draws, how long the ions go on starting for, an offset in their energy, and how a
   mobility changes with the field.
 - **Fly several kinds of ion from the window.** Add another in the Ions settings, name it, set its m/z and charge, or remove it. `einzel ion add`, `rename` and `remove` do the same.
+- **Add a part drawn in a CAD program from the window.** **Add electrode**, "part from a file", takes an STL or STEP file, asks for the unit an STL file does not say, and shows how large the part is.
+  `einzel electrode add --shape mesh --file part.stl --file-unit in` does the same.
+- **Turn things in the window.** Drag the square at the end of the line from a source, a detector or a recording plane and the ions follow. A box or an imported part turns by degrees typed on its card.
+  `einzel source|detector|plane turn --facing` and `einzel electrode turn` do the same.
+- **Rename an electrode on its card**, or with `einzel electrode rename`.
+- **Find ion** on the toolbar shows the path of one ion by its number, the next one, or the next that was lost.
+- **A picture or film saved from the window has the distance you measured and the ion you selected in it.** `einzel render still` and `render film` take `--measure-mm` and `--select-ion`.
+- **Scan it...** beside a setting opens the Scan tab with that setting chosen.
+- A new figure, `spotSize`: how small a spot the ions make on the detector.
+- A ring round the axis is added by the radius of its bore and of its outside, `--inner-mm` and `--outer-mm`.
+- Results says a warning that most figures share once, above them, and names the ones it is not of. It had been repeated in red under each.
+- The Project tab says which results of a model no longer stand where only some do, and lists models in a folder that is not a project.
+- The card of what you click stands on the side of the picture where it covers less of it.
 - A project's report (Report..., `einzel report`) draws the scans, searches and tolerance checks in it, where it had listed them.
 - **Point at the picture to read it.** The foot of the window has the position in millimeters with the potential and field strength there, or the
   electrode and what it holds. On a cut it reads the cut, and otherwise the plane the equipotentials are drawn on.
@@ -174,6 +187,10 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 ## Bug Fixes
 - `einzel boundary` reads its threshold in the figure's own unit, as it prints it: 20 for a flight time is 20 us. It had
   been taken as 20 seconds. Searches of a transmission, which has no unit, are unchanged.
+- The rods of a cross-section are drawn as long whether or not the ions get through them. A mass filter that lost its ions half way was drawn with shorter rods, and a trap that threw them out sideways a tenth of a millimeter deep.
+- Where ions land is drawn to one scale along both axes, and a transmission that does not change over a scan is drawn from none to all and not as noise.
+- Metal seen exactly end on can be clicked.
+- The uncertainty of a fraction no longer runs above one or below nothing.
 - **See through metal** in the window is as clear as in a saved picture. Grounded electrodes had all
   but vanished.
 - The 3D and Top views look down on the instrument. They looked up at it from underneath, in the

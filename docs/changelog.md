@@ -413,3 +413,22 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   **The pages said an ion was followed while an electrode was dragged, and it could not be.** Its review tried it: an electrode has to be selected to be dragged, and selecting one let the ion go. Trying a setting worked, which is what had been looked at.
   It also found that a trial in which the ion was lost sooner left the card at the wrong instant when it ended, that a click on a picture about to be replaced could stop the window, and that an ion caught by one of two dynodes only "reached the detector".
+
+- **An instrument was built from the empty boxes to a saved figure using only the window, and what forced a way out of it was built.** Each has a command, journaled when it is used.
+
+  **A part from a CAD program.** The format has read STL and STEP since schema 0.22, and which file, in what unit and how far moved could be said only in the text. `einzel electrode add --shape mesh`. An STL file has no unit, so it is asked for
+  and never supposed; inches are among the answers, written as millimeters scaled by 25.4 since the format has no inch. Copying the file beside the model is what the gas's files needed too, and is one type now (`FileCopy`).
+
+  **Turning.** `source|detector|plane turn --facing`, by dragging as well, and `electrode turn`. The format turns an imported part about its file's origin. Somebody pressing a button means the part's middle, so that is what the command does, and it moves the part to
+  make it so.
+
+  **Finding an ion by its number**, and the line measured and the ion selected in what is saved: `render still` and `film --measure-mm`, `--select-ion`. The two had been on the screen and not in the file, which nothing said.
+
+  **A picture's depth was decided by the ions.** A cross-section has no length, and its metal was drawn as far as the flights went. So a quadrupole mass filter at a mass it rejects was drawn with shorter rods than at one it passes, and a trap that ejects sideways was a
+  tenth of a millimeter deep. It goes to a detector that faces along it, and is never less than a quarter of the section's height.
+
+  **Results repeated the same red sentences under every figure**, up to four lines for each number, which is how a warning stops being read. The first version said once what *every* figure shares. On the first instrument tried nothing was of every figure:
+  the flight time has the mesh's error in its interval and the turn-around does not end at the detector. What most share is said once above them, naming the ones it is not of, and each it is of still says that it is qualified (GRD-2). The test compares what is said
+  with what each figure carries. That first version was committed before its test's result was read, and the test was failing.
+
+  A new figure, `spotSize`, came from the same walk: the size of the spot on the detector is what a lens is built for, and there was no figure for it.

@@ -565,7 +565,7 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
             {
                 above.Add(says);
                 Rows.Add(new OfMostFigures(
-                    others.Count == 0 ? "Of all the figures below" : "Of all the figures below but " + string.Join(", ", others), says));
+                    $"Of all the figures {(ofIon is null ? "below" : "of " + ofIon)}{(others.Count == 0 ? string.Empty : " but " + string.Join(", ", others))}", says));
             }
         }
 
