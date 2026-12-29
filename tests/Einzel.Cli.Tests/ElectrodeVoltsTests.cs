@@ -398,6 +398,7 @@ public sealed class ElectrodeVoltsTests(ITestOutputHelper output) : IDisposable
         (text, outcome) = ElectrodeCommand.SetVolts(path, "plate", 90.0, -700.0);
         Assert.Equal((90.0, "0 -700 at 0"), Held(text, _root)["0 plate"]);
         Assert.Contains(outcome.Notes, n => n.EndsWith("change rodRF", StringComparison.Ordinal));
+        Assert.DoesNotContain(outcome.Notes, n => n.Contains("platePotential", StringComparison.Ordinal));
         Assert.Contains("plateAmplitudeOffset", ModelJson.Parse(text).Parameters!.Keys);
 
         File.WriteAllText(path, text);

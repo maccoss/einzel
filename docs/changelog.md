@@ -489,3 +489,7 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   A potential with a setting of its own has the formula put in that setting. One without has it written in the electrode. A number typed over a formula is still a trim of that one electrode, and the note names the setting behind it.
 
   **A setting named "rod RF" came back as "rod R F".** Capitals at the end of a name were taken one at a time. They are one word now, in the window, in figures and in reports.
+
+  **With it, a scan of m/z gives the filter's passband**: every ion from m/z 276 to 292 and none outside, in steps of 2, where the edges of Mathieu's first region at these voltages are 274 and 292.
+
+  **m/z was nineteen presses of an arrow down the scan's list**, and typing it did nothing. The toolkit's lists do look for what is typed, in the text of their entries, and these entries are records. `TypeAhead` looks in what is shown.

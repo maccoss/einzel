@@ -190,6 +190,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   A setting that every phase gives its own value is marked, and a scan of it is refused, since it would change nothing.
 - `einzel regime model.json` says between where and where along a flight the gas makes the way it is calculated doubtful. It is what the window's Gas check does.
 - What an electrode holds can be a formula: type `= rod RF` in its box in the window, or `einzel electrode set --rf-volts "= rodRF"`. One setting then drives as many electrodes as follow it.
+- Typing in the Scan tab's lists goes to the entry that starts with it, such as `m/z`.
 
 ## Bug Fixes
 - `einzel boundary` reads its threshold in the figure's own unit, as it prints it: 20 for a flight time is 20 us. It had

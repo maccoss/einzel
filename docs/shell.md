@@ -2292,7 +2292,7 @@ Whether what is shown is as tested is asked of `ExpectCommand`, which asks as `e
 
 ### Four studies on the Scan tab
 
-The box at the top says what to do, and only that study's boxes are under it. One button, **Start**, runs it.
+The box at the top says what to do, and only that study's boxes are under it. One button, **Start**, runs it. Typing in a list goes to the entry that starts with it: `m/z`, or `res` for resolving power.
 
 | | Asks for | Gives | Is |
 | --- | --- | --- | --- |
