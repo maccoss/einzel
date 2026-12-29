@@ -798,4 +798,27 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.Equal(1.0, range.Step);
         Assert.Equal((1.0, 11.0), (range.Low, range.High));
     }
+
+    /// <summary>A gas's name typed for its molecule's mass sets the gas, journaled as the mass it is, and says the cross section is of another.</summary>
+    [Fact]
+    public void AGasIsTypedByItsName()
+    {
+        var (session, tree) = Open();
+
+        var model = Row(tree, "transport/gas/model");
+        Assert.Equal(ParameterEdit.Applied, tree.Choose(model, model.Choices.ToList().IndexOf("hardSphere")));
+        Assert.StartsWith("nitrogen", Row(tree, "transport/gas/mass").Detail, StringComparison.Ordinal);
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "transport/gas/mass"), "Helium"));
+        Assert.Equal("4.0026", Row(tree, "transport/gas/mass").Shown);
+        Assert.StartsWith("helium", Row(tree, "transport/gas/mass").Detail, StringComparison.Ordinal);
+        Assert.Contains("enter this ion's in helium", tree.Status, StringComparison.Ordinal);
+        Assert.EndsWith("--set transport/gas/mass=4.0026", session.Actions[^1].Command, StringComparison.Ordinal);
+
+        Assert.Equal(ParameterEdit.Refused, tree.Commit(Row(tree, "transport/gas/mass"), "radon"));
+        Assert.Contains("helium, nitrogen, argon", tree.Status, StringComparison.Ordinal);
+
+        // A gas is no pressure.
+        Assert.Equal(ParameterEdit.Refused, tree.Commit(Row(tree, "transport/gas/pressure"), "helium"));
+    }
 }

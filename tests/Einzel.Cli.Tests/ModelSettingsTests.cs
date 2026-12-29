@@ -737,4 +737,68 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(at, ModelFile.Compiled(path).DetectorPoint.X * 1000.0, 1e-9);
         }
     }
+
+    /// <summary>A gas is set by its name or its formula, with how easily it is drawn to an ion where the model says that, in the units it says them in.</summary>
+    /// <param name="typed">What is given for the molecule's mass.</param>
+    /// <param name="massDa">The mass it is.</param>
+    /// <param name="polarizabilityA3">Its polarizability.</param>
+    [Theory]
+    [InlineData("helium", 4.0026, 0.205)]
+    [InlineData(" HE ", 4.0026, 0.205)]
+    [InlineData("Carbon Dioxide", 44.0095, 2.91)]
+    public void AGasIsSetByItsName(string typed, double massDa, double polarizabilityA3)
+    {
+        var text = InGas("\"polarizability\": { \"value\": 1.74e-30, \"unit\": \"m^3\" }", "4.65174e-26, \"unit\": \"kg\"");
+        var gas = Io.ModelJson.Parse(ModelSettings.With(text, "transport/gas/mass", typed)).Transport!.Gas!;
+
+        Assert.Equal(("kg", massDa), (gas.Mass!.Unit, Math.Round(Core.Units.Quantity.From(gas.Mass.Value, "kg").In("Da"), 9)));
+        Assert.Equal(("m^3", polarizabilityA3), (gas.Polarizability!.Unit, Math.Round(gas.Polarizability.Value * 1e30, 9)));
+    }
+
+    /// <summary>A model that says no polarizability is not given one, and one worked out by a formula is left to it.</summary>
+    [Fact]
+    public void OnlyWhatTheModelSaysOfTheGasIsChanged()
+    {
+        var without = ModelSettings.With(InGas("\"crossSection\": { \"value\": 250, \"unit\": \"Å^2\" }"), "transport/gas/mass", "argon");
+        Assert.Null(Io.ModelJson.Parse(without).Transport!.Gas!.Polarizability);
+        Assert.Equal(250.0, Io.ModelJson.Parse(without).Transport!.Gas!.CrossSection!.Value);
+
+        var worked = ModelSettings.With(InGas("\"polarizability\": { \"expression\": \"drawn\" }"), "transport/gas/mass", "argon");
+        Assert.Equal("drawn", Io.ModelJson.Parse(worked).Transport!.Gas!.Polarizability!.Expression);
+    }
+
+    /// <summary>The list says which gas a mass is, and does not take carbon monoxide's for nitrogen's.</summary>
+    /// <param name="mass">The mass, with its unit.</param>
+    /// <param name="said">How what is said begins.</param>
+    [Theory]
+    [InlineData("28.0134, \"unit\": \"Da\"", "nitrogen;")]
+    [InlineData("6.64647e-27, \"unit\": \"kg\"", "helium;")]
+    [InlineData("28.0101, \"unit\": \"Da\"", "or type a gas")]
+    public void TheListSaysWhichGasItIs(string mass, string said)
+    {
+        var setting = ModelSettings.Of(Io.ModelJson.Parse(InGas("\"crossSection\": { \"value\": 250, \"unit\": \"Å^2\" }", mass)), null)
+            .Single(s => s.Path == "transport/gas/mass");
+
+        Assert.StartsWith(said, setting.Reads, StringComparison.Ordinal);
+    }
+
+    /// <summary>A gas there is no name for is refused with the ones there are.</summary>
+    [Fact]
+    public void AGasWithNoNameHereIsRefusedWithThoseThatHaveOne()
+    {
+        var refusal = Assert.Throws<EinzelException>(() => ModelSettings.With(InGas("\"crossSection\": { \"value\": 250, \"unit\": \"Å^2\" }"), "transport/gas/mass", "radon"));
+
+        Assert.All(NamedGas.All, g => Assert.Contains(g.Name, refusal.Error.Suggestion, StringComparison.Ordinal));
+        Assert.Equal(NamedGas.All.Count, NamedGas.All.Select(g => NamedGas.Of(g.MassDa)).Distinct().Count());
+    }
+
+    private static string InGas(string more, string mass = "28.0134, \"unit\": \"Da\"")
+    {
+        var model = System.Text.Json.Nodes.JsonNode.Parse(Library.DeviceTemplates.Read("empty-flat-box"))!;
+
+        model["transport"]!["gas"] = System.Text.Json.Nodes.JsonNode.Parse(
+            $$"""{ "model": "langevin", "pressure": { "value": 0.001, "unit": "mbar" }, "mass": { "value": {{mass}} }, {{more}} }""");
+
+        return model.ToJsonString();
+    }
 }
