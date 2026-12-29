@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 
 namespace Einzel.Project;
 
@@ -76,6 +77,51 @@ public sealed class ProjectLayout
 
     /// <summary>Model documents. Small, text, tracked.</summary>
     public string Models => Path.Combine(Root, "models");
+
+    // Past this a file is data and not a model somebody wrote.
+    private const long LargestModelBytes = 16L * 1024 * 1024;
+
+    /// <summary>The model documents there are, in order: every JSON file under <see cref="Models"/>.</summary>
+    /// <returns>Their paths; empty where there are none.</returns>
+    /// <remarks>
+    /// <b>Without that folder, the models that lie in the root itself.</b> A model may be saved anywhere, and its results,
+    /// studies and tests are then kept beside it as they are in a project, so a listing that looked only under
+    /// <c>models/</c> said there were none beside a model that had just been run. There a file has to look like a model
+    /// to be one, as a folder of any kind may hold other JSON.
+    /// </remarks>
+    public IReadOnlyList<string> ModelFiles()
+    {
+        string[] files = Directory.Exists(Models) ? Directory.GetFiles(Models, "*.json", SearchOption.AllDirectories)
+            : Directory.Exists(Root) ? [.. Directory.GetFiles(Root, "*.json").Where(LooksLikeAModel)]
+            : [];
+
+        Array.Sort(files, StringComparer.Ordinal);
+
+        return files;
+    }
+
+    private static bool LooksLikeAModel(string path)
+    {
+        try
+        {
+            using var file = File.OpenRead(path);
+
+            if (file.Length > LargestModelBytes)
+            {
+                return false;
+            }
+
+            using var document = JsonDocument.Parse(file, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("schemaVersion", out _)
+                && document.RootElement.TryGetProperty("fields", out _);
+        }
+        catch (Exception unreadable) when (unreadable is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>Python extensions. Small, text, tracked.</summary>
     public string Extensions => Path.Combine(Root, "extensions");

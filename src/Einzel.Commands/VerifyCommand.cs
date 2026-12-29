@@ -419,7 +419,7 @@ public static class VerifyCommand
     /// </remarks>
     private static string? FindByHash(ProjectLayout layout, string hash, string stem)
     {
-        var byName = Path.Combine(layout.Models, stem + ".json");
+        var byName = Path.Combine(Directory.Exists(layout.Models) ? layout.Models : layout.Root, stem + ".json");
 
         if (File.Exists(byName)
             && ModelHash.Matches(hash, File.ReadAllText(byName)))
@@ -427,12 +427,7 @@ public static class VerifyCommand
             return byName;
         }
 
-        if (!Directory.Exists(layout.Models))
-        {
-            return File.Exists(byName) ? byName : null;
-        }
-
-        foreach (var candidate in Directory.EnumerateFiles(layout.Models, "*.json").Order(StringComparer.Ordinal))
+        foreach (var candidate in layout.ModelFiles())
         {
             if (ModelHash.Matches(hash, File.ReadAllText(candidate)))
             {

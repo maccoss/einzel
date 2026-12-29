@@ -152,24 +152,9 @@ public static class ProjectCommand
             list.Add(result);
         }
 
-        var models = new List<ProjectModel>();
-
-        if (Directory.Exists(layout.Models))
-        {
-            // Ordered, for CLI-5: a listing that reorders between runs makes every diff
-            // of it noisy for no reason.
-            var files = Directory.GetFiles(layout.Models, "*.json", SearchOption.AllDirectories);
-            Array.Sort(files, StringComparer.Ordinal);
-
-            foreach (var file in files)
-            {
-                // A model's own test document sits in tests/, but a project may keep other
-                // json beside its models; anything that does not parse as a model is
-                // reported as such rather than hidden, since a file in models/ that is not
-                // one is a thing to know about.
-                models.Add(Describe(layout, file, byModel));
-            }
-        }
+        // A file under models/ that is not a model is reported as such rather than hidden, since it
+        // is a thing to know about. In order, so that a listing does not change between runs (CLI-5).
+        var models = layout.ModelFiles().Select(file => Describe(layout, file, byModel)).ToList();
 
         var everRun = models.Count(m => m.Ran);
 

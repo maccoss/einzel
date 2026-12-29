@@ -398,23 +398,23 @@ public static partial class Program
 
         Console.Out.WriteLine();
 
-        foreach (var (label, items) in new[]
+        foreach (var (one, many, items) in new[]
         {
-            ("studies", outcome.Studies),
-            ("figures", outcome.Figures),
-            ("tests", outcome.Tests),
-            ("extensions", outcome.ExtensionNames),
+            ("study", "studies", outcome.Studies),
+            ("figure", "figures", outcome.Figures),
+            ("test", "tests", outcome.Tests),
+            ("extension", "extensions", outcome.ExtensionNames),
         })
         {
             if (items.Count > 0)
             {
-                Console.Out.WriteLine($"{items.Count} {label}: {string.Join(", ", items)}");
+                Console.Out.WriteLine($"{items.Count} {(items.Count == 1 ? one : many)}: {string.Join(", ", items)}");
             }
         }
 
         Console.Out.WriteLine();
         Console.Out.WriteLine(
-            $"{outcome.Models.Count} models, {outcome.NeverRun} never run, "
+            $"{outcome.Models.Count} model{(outcome.Models.Count == 1 ? string.Empty : "s")}, {outcome.NeverRun} never run, "
             + $"{outcome.Drifted} with a result that no longer stands");
 
         foreach (var warning in outcome.Warnings)

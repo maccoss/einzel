@@ -211,6 +211,34 @@ public sealed class PlotTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    /// <summary>A round spot is drawn round, whatever the shape of the figure and however far one ion lands from the rest.</summary>
+    [Theory]
+    [InlineData(480, 312)]
+    [InlineData(200, 600)]
+    [InlineData(1200, 260)]
+    public void ALandingPatternIsDrawnToOneScale(double width, double height)
+    {
+        double[] across = [-0.8, .. Enumerable.Range(0, 24).Select(i => 0.15 * Math.Cos(i * Math.PI / 12.0))];
+        double?[] up = [-0.57, .. Enumerable.Range(0, 24).Select(i => (double?)(0.15 * Math.Sin(i * Math.PI / 12.0)))];
+        var plot = new PlotOutcome
+        {
+            Of = PlotCommand.Landing, Available = [PlotCommand.Landing], Title = "where the ions landed", SourcePath = "a",
+            X = new PlotAxis("y", "mm"), Y = new PlotAxis("z", "mm"), Series = [new PlotSeries("ions", PlotMark.Points, across, up)],
+        };
+
+        var drawn = PlotDrawing.For(plot, width, height, 11);
+        var ((x0, y0), (x1, y1)) = (drawn.At(0.0, 0.0), drawn.At(0.1, 0.1));
+        Assert.Equal(1.0, (x1 - x0) / (y0 - y1), 2);
+
+        // And every ion is on it.
+        Assert.All(across.Zip(up), ion =>
+        {
+            var (x, y) = drawn.At(ion.First, ion.Second!.Value);
+            Assert.InRange(x, drawn.Left, drawn.Right);
+            Assert.InRange(y, drawn.Top, drawn.Bottom);
+        });
+    }
+
     /// <summary>A landing pattern is every counted ion's own place, seen along the flight.</summary>
     [Fact]
     public void ALandingPatternIsWhereEachIonEnded()

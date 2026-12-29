@@ -1119,10 +1119,6 @@
                 <ComboBox x:Name="ScanParameterBox" Grid.Column="1" HorizontalAlignment="Stretch"
                           MinHeight="28" FontSize="12" Padding="8,2" Margin="0,2"
                           AutomationProperties.Name="Parameter to vary">
-                  <ComboBox.Styles>
-                    <!-- Read out as what it shows, and not as the record behind it. -->
-                    <Style Selector="ComboBoxItem" x:DataType="commands:ScanParameter"><Setter Property="AutomationProperties.Name" Value="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" /></Style>
-                  </ComboBox.Styles>
                   <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="commands:ScanParameter">
                       <TextBlock Text="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Description}" />
@@ -1152,10 +1148,6 @@
                         <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" MinHeight="28" FontSize="12" Padding="8,2" Margin="0,2"
                                   ItemsSource="{Binding Offered}" SelectedItem="{Binding Parameter}"
                                   AutomationProperties.Name="Another parameter to vary">
-                          <ComboBox.Styles>
-                            <!-- Read out as what it shows, and not as the record behind it. -->
-                            <Style Selector="ComboBoxItem" x:DataType="commands:ScanParameter"><Setter Property="AutomationProperties.Name" Value="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" /></Style>
-                          </ComboBox.Styles>
                           <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="commands:ScanParameter">
                               <TextBlock Text="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Description}" />
@@ -1233,10 +1225,6 @@
                 <ComboBox x:Name="ScanFigure" Grid.Column="1" HorizontalAlignment="Stretch"
                           MinHeight="28" FontSize="12" Padding="8,2" Margin="0,2"
                           AutomationProperties.Name="Figure of merit to read">
-                  <ComboBox.Styles>
-                    <!-- Read out as what it shows, and not as the record behind it. -->
-                    <Style Selector="ComboBoxItem" x:DataType="commands:FigureOfMeritInfo"><Setter Property="AutomationProperties.Name" Value="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" /></Style>
-                  </ComboBox.Styles>
                   <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="commands:FigureOfMeritInfo">
                       <TextBlock Text="{Binding Name, Converter={x:Static shell:MainWindow.InWords}}" ToolTip.Tip="{Binding Description}" />
@@ -1276,10 +1264,6 @@
                       ToolTip.Tip="einzel render plot - as SVG or PDF" />
               <ComboBox x:Name="ScanStored" Margin="0,0,0,6" MinWidth="150" MaxWidth="230" MinHeight="28" FontSize="12" Padding="8,2"
                         PlaceholderText="Stored ones" IsVisible="False" AutomationProperties.Name="What this model has stored of these">
-                <ComboBox.Styles>
-                  <!-- Read out as what it shows, and not as the record behind it. -->
-                  <Style Selector="ComboBoxItem" x:DataType="presentation:StoredScan"><Setter Property="AutomationProperties.Name" Value="{Binding Name}" /></Style>
-                </ComboBox.Styles>
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="presentation:StoredScan">
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />

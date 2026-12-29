@@ -462,4 +462,36 @@ public sealed class ProjectViewTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("project.nothing-run", stderr, StringComparison.Ordinal);
         Assert.DoesNotContain("project.nothing-run", stdout, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// A model saved to a folder of its own is in what that folder is said to hold, with its results, and other JSON is
+    /// not; once there is a <c>models/</c> folder, the models are what is in it.
+    /// </summary>
+    [Fact]
+    public void AModelInAPlainFolderIsListed()
+    {
+        Directory.CreateDirectory(_root);
+        var path = Path.Combine(_root, "refl.json");
+        Assert.Equal(0, Cli("new", path, "--from-example", "single-stage-reflectron").ExitCode);
+        File.WriteAllText(Path.Combine(_root, "package.json"), """{ "name": "other", "fields": [] }""");
+        File.WriteAllText(Path.Combine(_root, "notes.json"), """{ "schemaVersion": 1 }""");
+        File.WriteAllText(Path.Combine(_root, "list.json"), "[1, 2]");
+        File.WriteAllText(Path.Combine(_root, "broken.json"), "{");
+
+        Assert.False(Assert.Single(ProjectCommand.ForModel(path).Models).Ran);
+        Assert.Equal(0, Cli("run", path).ExitCode);
+
+        var model = Assert.Single(ProjectCommand.ForModel(path).Models);
+        Assert.Equal(("refl.json", true, true, true), (model.Path, model.Valid, model.Ran, model.Current));
+        Assert.Empty(ProjectCommand.Execute(_root).Orphans);
+
+        // A stored run finds its model there though both have been given other names, and a doctor counts it.
+        File.Move(path, Path.Combine(_root, "renamed.json"));
+        var verified = Assert.Single(VerifyCommand.Execute(_root).Results);
+        Assert.Equal(("renamed.json", true), (verified.Model, verified.ModelMatches));
+        Assert.Contains(ProjectCommands.Doctor(_root).Checks, c => c is { Check: "models", Ok: true, Detail: "1 model file(s)" });
+
+        Directory.CreateDirectory(Path.Combine(_root, "models"));
+        Assert.Empty(ProjectCommand.Execute(_root).Models);
+    }
 }

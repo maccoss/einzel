@@ -129,6 +129,10 @@ public sealed record FigureOfMeritInfo(
     /// </remarks>
     [System.Text.Json.Serialization.JsonIgnore]
     public Core.Units.Dimension Dimension => Core.Units.Quantity.From(1.0, Unit).Dimension;
+
+    /// <summary>Its name in words, which is what a list of these reads out.</summary>
+    /// <returns>The words.</returns>
+    public override string ToString() => NameWords.Of(Name);
 }
 
 /// <summary>

@@ -136,6 +136,21 @@ public sealed class PlotDrawing
         var (yLow, yHigh) = Range(values, plot.Y.Logarithmic, plot.Map is null ? 0.06 : 0.0);
         yLow = fromZero ? 0.0 : yLow;
 
+        // Both ways across a detector are lengths, and a round spot is drawn round. A few times over, as the numbers
+        // beside the axis take some of the width.
+        for (var pass = 0; pass < 4 && plot.Of == PlotCommand.Landing; pass++)
+        {
+            var beside = Ticks(yLow, yHigh, logarithmic: false, 5);
+            var wide = Math.Max(size, width - (1.6 * size) - margin - (0.5 * size) - beside.Select(t => TextWidth(Tick(t, beside, logarithmic: false), size)).DefaultIfEmpty(0.0).Max());
+            var tall = Math.Max(size, height - (2.0 * line) - (0.5 * size) - top - (1.8 * size));
+            var each = Math.Max((xHigh - xLow) / wide, (yHigh - yLow) / tall);
+
+            (xLow, xHigh) = About(xLow, xHigh, each * wide);
+            (yLow, yHigh) = About(yLow, yHigh, each * tall);
+        }
+
+        static (double, double) About(double low, double high, double span) => (0.5 * (low + high - span), 0.5 * (low + high + span));
+
         var yTicks = Ticks(yLow, yHigh, plot.Y.Logarithmic, 5);
         var yText = yTicks.Select(t => Tick(t, yTicks, plot.Y.Logarithmic)).ToList();
 

@@ -137,7 +137,12 @@ public sealed record ScanRequest(
 /// <param name="From">Where a first look might start.</param>
 /// <param name="To">Where it might end.</param>
 /// <param name="Description">What the model says it is.</param>
-public sealed record ScanParameter(string Name, string Unit, double Value, double From, double To, string? Description);
+public sealed record ScanParameter(string Name, string Unit, double Value, double From, double To, string? Description)
+{
+    /// <summary>Its name in words, which is what a list of these reads out.</summary>
+    /// <returns>The words.</returns>
+    public override string ToString() => NameWords.Of(Name);
+}
 
 /// <summary>What a model can be scanned over, and what can be read at each point.</summary>
 /// <param name="Parameters">Every parameter that can be varied, as the model lists them.</param>

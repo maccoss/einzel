@@ -11,7 +11,12 @@ namespace Einzel.Shell.Presentation;
 /// <summary>A scan the project has stored, as a list offers it.</summary>
 /// <param name="Path">The stored document.</param>
 /// <param name="Name">What it is called in the list.</param>
-public sealed record StoredScan(string Path, string Name);
+public sealed record StoredScan(string Path, string Name)
+{
+    /// <summary>Its name in words, which is what a list of these reads out.</summary>
+    /// <returns>The words.</returns>
+    public override string ToString() => Name;
+}
 
 /// <summary>What the best value of a figure is.</summary>
 public enum SearchGoal

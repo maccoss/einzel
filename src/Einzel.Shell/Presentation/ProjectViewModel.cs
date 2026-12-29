@@ -335,17 +335,17 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
 
         Contents.Clear();
 
-        foreach (var (label, items) in new (string, IReadOnlyList<string>)[]
+        foreach (var (one, many, items) in new (string, string, IReadOnlyList<string>)[]
         {
-            ("studies", outcome.Studies),
-            ("figures", outcome.Figures),
-            ("tests", outcome.Tests),
-            ("extensions", outcome.ExtensionNames),
+            ("study", "studies", outcome.Studies),
+            ("figure", "figures", outcome.Figures),
+            ("test", "tests", outcome.Tests),
+            ("extension", "extensions", outcome.ExtensionNames),
         })
         {
             if (items.Count > 0)
             {
-                Contents.Add($"{items.Count} {label}: {string.Join(", ", items)}");
+                Contents.Add($"{items.Count} {(items.Count == 1 ? one : many)}: {string.Join(", ", items)}");
             }
         }
 
@@ -365,7 +365,7 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
 
         Status = string.Create(
             CultureInfo.InvariantCulture,
-            $"{outcome.Root} - {outcome.Models.Count} models, {outcome.NeverRun} never run, "
+            $"{outcome.Root} - {outcome.Models.Count} model{(outcome.Models.Count == 1 ? string.Empty : "s")}, {outcome.NeverRun} never run, "
             + $"{outcome.Drifted} stale");
 
         return wrong == 0;
