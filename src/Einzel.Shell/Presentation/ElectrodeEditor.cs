@@ -45,13 +45,18 @@ public sealed partial class ElectrodeEditor
     public DeclaredElectrode? Target { get; private set; }
 
     /// <summary>What the last change did, or why it was not made.</summary>
-    public string Status { get; private set; } = string.Empty;
+    public string Status
+    {
+        get;
+        private set => (field, _said) = (value, _session.Journal.Entries.Count);
+    } = string.Empty;
 
     /// <summary>Whether <see cref="Status"/> is why something was not done, rather than a note on what was.</summary>
-    public bool Refused => Status.Length > 0 && _noted is null;
+    public bool Refused => Status.Length > 0 && !_noted;
 
-    // How long the journal was when the note was made; null where what is shown is not a note.
-    private int? _noted;
+    // Whether what is shown is a note on what was done, and how long the journal was when it was said.
+    private bool _noted;
+    private int _said;
 
     /// <summary>
     /// The electrode the last change made, to be selected once it is drawn; null where it made none, as a
@@ -98,10 +103,10 @@ public sealed partial class ElectrodeEditor
 
         // What the last change had to say stays while it is still about what is selected, and still the last change.
         if (Target is null || was is null || (Target.Name, Target.Element) != (was.Name, was.Element)
-            || (_noted is { } then && then != _session.Journal.Entries.Count))
+            || _said != _session.Journal.Entries.Count)
         {
             Status = string.Empty;
-            _noted = null;
+            _noted = false;
         }
     }
 
@@ -135,7 +140,7 @@ public sealed partial class ElectrodeEditor
             return Resize(face, mm);
         }
 
-        _noted = null;
+        _noted = false;
         Status = "How much larger is a number of millimeters, less than zero for smaller.";
         return false;
     }
@@ -226,7 +231,7 @@ public sealed partial class ElectrodeEditor
 
         if (Number(typed) is not { } volts)
         {
-            _noted = null;
+            _noted = false;
             Status = $"What it holds is a number of volts, and '{typed?.Trim()}' is not one.";
             return false;
         }
@@ -263,6 +268,18 @@ public sealed partial class ElectrodeEditor
     public bool Copy(string? x, string? y, string? z) => Target is { } t && Typed(x, y, z) is { } by && Do(
         () => ElectrodeCommand.Copy(_session.Journal.ModelPath, t.Name, by, name: null, t.Element),
         path => $"einzel electrode copy {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --by-mm {Written(by)}");
+
+    /// <summary>Gives the selected electrode another name.</summary>
+    /// <param name="name">What to call it.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Rename(string? name)
+    {
+        var called = name?.Trim() ?? string.Empty;
+
+        return Target is { } t && called != t.Name && Do(
+            () => ElectrodeCommand.Rename(_session.Journal.ModelPath, t.Name, called, t.Element),
+            path => $"einzel electrode rename {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --as {ShellSession.Quoted(called)}");
+    }
 
     /// <summary>Removes the selected electrode.</summary>
     /// <returns>Whether the model changed.</returns>
@@ -360,7 +377,7 @@ public sealed partial class ElectrodeEditor
         {
             if (Number(field.Value) is not { } value)
             {
-                _noted = null;
+                _noted = false;
                 Status = $"{field.Label.Split(',')[0]} is a number, and '{field.Value.Trim()}' is not one.";
                 return false;
             }
@@ -428,7 +445,7 @@ public sealed partial class ElectrodeEditor
 
     private bool Do(Func<(string Text, ElectrodeEditOutcome Outcome)> change, Func<string, string> command)
     {
-        _noted = null;
+        _noted = false;
 
         try
         {
@@ -448,8 +465,8 @@ public sealed partial class ElectrodeEditor
             _ = outcome.Name.Contains('"', StringComparison.Ordinal)
                 ? _session.Edit(described, text)
                 : _session.Edit(described, text, command(ShellSession.Quoted(_session.Journal.ModelPath)));
-            Made = outcome.Action is "add" or "copy" ? (outcome.Repeated ? outcome.Name + "-0" : outcome.Name, outcome.Element) : null;
-            _noted = _session.Journal.Entries.Count;
+            Made = outcome.Action is "add" or "copy" or "rename" ? (outcome.Repeated ? outcome.Name + "-0" : outcome.Name, outcome.Element) : null;
+            _noted = true;
             Status = string.Join(" ", outcome.Notes.Select(n => char.ToUpperInvariant(n[0]) + SettingName().Replace(n[1..], m => Words.Of(m.Value)) + "."));
 
             return true;
@@ -482,7 +499,7 @@ public sealed partial class ElectrodeEditor
             return by;
         }
 
-        _noted = null;
+        _noted = false;
         Status = why;
         return null;
     }

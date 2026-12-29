@@ -596,4 +596,109 @@ public sealed class ElectrodeCommandTests(ITestOutputHelper output) : IDisposabl
         // What takes the place of the ring in the empty box is set the same way.
         Assert.Equal((6.0, 14.0), ElectrodeCommand.List(Model("empty-round-box")).Electrodes.Select(e => (e.LowMm![1], e.HighMm![1])).Single());
     }
+
+    /// <summary>
+    /// Electrodes of each shipped device called something else: the same metal at the same volts, with one name changed, no
+    /// formula left asking for a setting that is not there, and the first name given back the document there was.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Templates))]
+    public void ARenamedElectrodeIsTheSameElectrode(string name)
+    {
+        var path = Model(name);
+        var before = Compiled(File.ReadAllText(path));
+        var plain = ModelJson.Write(ModelJson.Parse(File.ReadAllText(path)));
+        var listed = ElectrodeCommand.List(path).Electrodes;
+
+        static IEnumerable<(double?, double?)> Held(string text, string root)
+        {
+            var at = Path.Combine(root, Guid.NewGuid().ToString("N") + ".json");
+            File.WriteAllText(at, text);
+            return ElectrodeCommand.List(at).Electrodes.Select(e => (e.Volts, e.Supplies.Select(s => s.Volts).FirstOrDefault())).ToList();
+        }
+
+        foreach (var e in new[] { 0, listed.Count / 2, listed.Count - 1 }.Where(i => i >= 0 && i < listed.Count).Distinct().Select(i => listed[i]))
+        {
+            var (text, outcome) = ElectrodeCommand.Rename(path, e.Name, "zz top", e.Element);
+
+            Assert.True(outcome.Applied, $"{e.Name}: {string.Join("; ", outcome.Errors.Select(r => r.Constraint))}");
+
+            var after = Compiled(text);
+            var (was, now) = (Metal(before), Metal(after));
+
+            // In order of size: formulas are listed in the order they are worked out, which goes by their names.
+            Assert.Equal(before.Parameters.Values().Select(p => p.Value.SiValue).Order(), after.Parameters.Values().Select(p => p.Value.SiValue).Order());
+            Assert.Equal(was.Count, now.Count);
+            Assert.All(was.Zip(now), pair =>
+            {
+                var its = pair.First.Element == e.Element && (pair.First.Name == e.Name || (e.Copies > 1 && pair.Second.Name.StartsWith("zz top-", StringComparison.Ordinal)));
+
+                Assert.Equal(its, pair.First.Name != pair.Second.Name);
+                Assert.True(!its || pair.Second.Name.StartsWith("zz top", StringComparison.Ordinal));
+                Assert.Equal(pair.First.Distance(3.1, 4.7, 1.3), pair.Second.Distance(3.1, 4.7, 1.3));
+            });
+            Assert.Equal(Held(plain, _root), Held(text, _root));
+
+            var renamed = Write(text);
+            var again = ElectrodeCommand.Rename(renamed, "zz top", e.Name, e.Element);
+
+            Assert.True(again.Outcome.Applied);
+
+            // One the model gives no name goes by its place, and is written with it from then on.
+            if (plain.Contains($"\"name\": \"{e.Name}\"", StringComparison.Ordinal))
+            {
+                Assert.Equal(plain, again.Text);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Its settings go with it, and a formula of another electrode's that uses one asks for it by its new name; what the detector
+    /// collects by name it still collects, and nothing it did not.
+    /// </summary>
+    [Fact]
+    public void WhatNamesARenamedElectrodeFollowsIt()
+    {
+        var path = Model("empty-flat-box");
+
+        void Keep((string Text, ElectrodeEditOutcome Outcome) made)
+        {
+            Assert.True(made.Outcome.Applied, string.Join("; ", made.Outcome.Errors.Select(e => e.Constraint)));
+            File.WriteAllText(path, made.Text);
+        }
+
+        Keep(ElectrodeCommand.Add(path, new NewElectrode("disk", [20.0, 0.0]) { Name = "rod", RadiusMm = 2.0, Volts = 7.0 }));
+        Keep(ElectrodeCommand.Copy(path, "rod", [10.0, 0.0]));
+        File.WriteAllText(path, ParameterCommand.Tie(path, "rod2Potential", "-rodPotential").Text);
+        Keep(ElectrodeCommand.Rename(path, "rod", "left rod"));
+
+        var root = JsonNode.Parse(File.ReadAllText(path))!;
+        var settings = root["parameters"]!.AsObject().Select(p => p.Key).ToList();
+
+        Assert.Equal("-leftRodPotential", (string?)root["parameters"]!["rod2Potential"]!["expression"]);
+        Assert.Contains("leftRodRadius", settings);
+        Assert.DoesNotContain(settings, s => s.StartsWith("rod", StringComparison.Ordinal) && !s.StartsWith("rod2", StringComparison.Ordinal));
+        Assert.Equal([7.0, -7.0], ElectrodeCommand.List(path).Electrodes.Where(e => e.Name.Contains("rod", StringComparison.Ordinal)).Select(e => e.Volts!.Value));
+
+        // Nor is one lost that shares the start of its name.
+        Assert.Contains(settings, s => s == "platePotential");
+
+        foreach (var to in new[] { "", " ", "rod2" })
+        {
+            Assert.Equal("/args/--as", Assert.Throws<EinzelException>(() => ElectrodeCommand.Rename(path, "left rod", to)).Error.Path);
+        }
+
+        var trap = Model("linear-ion-trap");
+        var collectors = JsonNode.Parse(File.ReadAllText(trap))!["detector"]!["collectors"]!.AsArray().Select(c => (string)c!).ToList();
+        var all = ElectrodeCommand.List(trap).Electrodes.Select(e => e.Name).Distinct().ToList();
+        var one = all.First(n => ViewportElectrodes.Covers(collectors[0], n));
+        var other = all.First(n => !collectors.Exists(c => ViewportElectrodes.Covers(c, n)));
+        int Collected(string text) => Compiled(text).Collectors.Count;
+
+        var (kept, outcome) = ElectrodeCommand.Rename(trap, one, "catcher");
+        Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+        Assert.Equal(Collected(File.ReadAllText(trap)), Collected(kept));
+        Assert.Contains("catcher", Compiled(kept).Collectors);
+        Assert.Contains("detector collects", Assert.Throws<EinzelException>(() => ElectrodeCommand.Rename(trap, other, collectors[0] + "-9")).Error.Constraint, StringComparison.Ordinal);
+    }
 }

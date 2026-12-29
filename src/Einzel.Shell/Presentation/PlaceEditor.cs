@@ -27,7 +27,46 @@ public sealed class PlaceEditor
     public PlacedMark? Selected { get; private set; }
 
     /// <summary>Why the last change was not made, or empty.</summary>
-    public string Refused { get; private set; } = string.Empty;
+    public string Refused
+    {
+        get;
+        private set => (field, _said) = (value, _session.Journal.Entries.Count);
+    } = string.Empty;
+
+    // How long the journal was when that was said: it is about the model as it was then.
+    private int _said;
+
+    /// <summary>The ways one can be pointed by name: along each axis, and against it.</summary>
+    public static IReadOnlyList<string> Ways { get; } = ["along x", "along -x", "along y", "along -y", "along z", "along -z"];
+
+    /// <summary>What pointing the selected one does, for the label beside the list.</summary>
+    public string WayLabel => Selected?.Kind switch
+    {
+        PlaceKind.Source => "Ions set off",
+        PlaceKind.Detector => "Faces",
+        _ => "The way through is",
+    };
+
+    /// <summary>Which of <see cref="Ways"/> the selected one points, or -1 where it is none of them.</summary>
+    public int Way => Selected is { } mark ? Ways.ToList().IndexOf(mark.Heading) : -1;
+
+    /// <summary>Points it another way.</summary>
+    /// <param name="way">Which of <see cref="Ways"/>.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Turn(int way)
+    {
+        if (Selected is not { } mark || way < 0 || way >= Ways.Count || way == Way)
+        {
+            return false;
+        }
+
+        double[] facing = [0.0, 0.0, 0.0];
+        facing[way / 2] = way % 2 == 0 ? 1.0 : -1.0;
+
+        return Do(
+            path => PlaceCommand.Turn(path, mark.Kind, mark.Name, facing),
+            path => $"einzel {Verb(mark.Kind)} turn {path}{Which(mark)} --facing {string.Join(',', facing.Select(d => d.ToString("R", CultureInfo.InvariantCulture)))}");
+    }
 
     /// <summary>What to do with it, for the card.</summary>
     public string Hint => Selected is not { } mark ? string.Empty
@@ -47,8 +86,15 @@ public sealed class PlaceEditor
 
     /// <summary>Takes in a newly drawn scene of the model: the same thing stays selected, wherever it is now.</summary>
     /// <param name="scene">The scene, or null when the window has none.</param>
-    public void Show(ViewportOutcome? scene) =>
+    public void Show(ViewportOutcome? scene)
+    {
         Selected = Selected is { } was && scene is not null ? ViewportMarks.Of(scene).FirstOrDefault(was.Same) : null;
+
+        if (_said != _session.Journal.Entries.Count)
+        {
+            Refused = string.Empty;
+        }
+    }
 
     /// <summary>Moves it by what was typed.</summary>
     /// <param name="x">Along x, in millimeters; nothing typed is no move that way.</param>

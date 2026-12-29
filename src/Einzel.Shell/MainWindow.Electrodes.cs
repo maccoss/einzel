@@ -39,6 +39,7 @@ public sealed partial class MainWindow
         this.FindControl<Button>("MoveBy")!.Click += (_, _) => Edited(_editor?.Move(By("X"), By("Y"), By("Z")));
         this.FindControl<Button>("CopyBy")!.Click += (_, _) => Edited(_editor?.Copy(By("X"), By("Y"), By("Z")));
         this.FindControl<Button>("ResizeBy")!.Click += (_, _) => Edited(Resizing is { } face ? _editor?.Resize(face, this.FindControl<TextBox>("GrowBy")!.Text) : null);
+        this.FindControl<Button>("RenameElectrode")!.Click += (_, _) => Edited(_editor?.Rename(this.FindControl<TextBox>("ElectrodeCalled")!.Text));
         this.FindControl<Button>("RemoveElectrode")!.Click += (_, _) => Edited(_editor?.Remove());
 
         var adding = this.FindControl<ToggleButton>("AddElectrode")!;
@@ -125,6 +126,11 @@ public sealed partial class MainWindow
         if (_boxed.Name == name && _boxed.Element == element && _boxed.Holds.SequenceEqual(holds))
         {
             return;
+        }
+
+        if (_boxed.Name != name || _boxed.Element != element)
+        {
+            this.FindControl<TextBox>("ElectrodeCalled")!.Text = name;
         }
 
         _boxed = (name, element, holds);

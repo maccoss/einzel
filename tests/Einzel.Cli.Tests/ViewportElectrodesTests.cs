@@ -505,4 +505,37 @@ public sealed class ViewportElectrodesTests(ITestOutputHelper output) : IDisposa
             Console.SetError(previousError);
         }
     }
+
+    /// <summary>
+    /// A cross-section seen along the way it repeats has its metal drawn as outlines, and the inside of one is that electrode:
+    /// clicked, it is what the pointer said was there.
+    /// </summary>
+    [Fact]
+    public void MetalSeenEndOnIsClickedInside()
+    {
+        var scene = ViewportCommand.Execute(Template("quadrupole-rf"));
+        var camera = new ViewportCamera(scene, ViewportPicture.Views["side"]);
+        var picture = ViewportPicture.Compose(scene);
+        var found = new HashSet<string>(StringComparer.Ordinal);
+
+        for (var i = 0; i < 40; i++)
+        {
+            for (var j = 0; j < 40; j++)
+            {
+                var (x, y) = (((2.0 * i) + 1.0) / 40.0 - 1.0, ((2.0 * j) + 1.0) / 40.0 - 1.0);
+                var under = ViewportElectrodes.Under(scene, null, picture, camera, 1.0, x, y);
+
+                Assert.Equal(ViewportReading.At(scene, null, picture, camera, 1.0, x, y)?.Electrode?.Name, under?.Name);
+
+                if (under is not null && found.Add(under.Name))
+                {
+                    // One that is out of the picture is not there to click.
+                    var hidden = new HashSet<string>(StringComparer.Ordinal) { under.Name };
+                    Assert.Null(ViewportElectrodes.Under(scene, hidden, ViewportPicture.Compose(scene, hidden: hidden), camera, 1.0, x, y));
+                }
+            }
+        }
+
+        Assert.Equal(ViewportElectrodes.Of(scene).Select(h => h.Name).Order(StringComparer.Ordinal), found.Order(StringComparer.Ordinal));
+    }
 }

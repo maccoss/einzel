@@ -7,16 +7,59 @@ public static partial class Program
 {
     private const string DetectorUsage =
         "usage: einzel detector move <model.json> --by-mm <x,y,z> [--plane <plane>]\n"
-        + "moves where flights end, keeping the formula that places it. --plane is for a\n"
-        + "detector with further planes: a name, or a number from 1. takes [--dry-run] and [--json]\n";
+        + "       einzel detector turn <model.json> --facing <x,y,z> [--plane <plane>]\n"
+        + "move puts where flights end somewhere else, keeping the formula that places it. turn has it face another\n"
+        + "way, such as 0,0,-1. --plane is for a detector with further planes: a name, or a number from 1.\n"
+        + "each takes [--dry-run] and [--json]\n";
 
     private static int Detector(string[] args, CommandLine options)
     {
-        if (VerbFlags.SubVerb(args) != "move")
+        switch (VerbFlags.SubVerb(args))
         {
-            return UsageRefusal(options, DetectorUsage, "detector needs an action and a model");
+            case "move":
+                return DetectorMove(options);
+            case "turn":
+                return DetectorTurn(options);
+            default:
+                return UsageRefusal(options, DetectorUsage, "detector needs an action and a model");
+        }
+    }
+
+    private static int DetectorTurn(CommandLine options)
+    {
+        if (options.Positional.Count < 2)
+        {
+            return UsageRefusal(options, DetectorUsage, "detector turn needs a model");
         }
 
+        return TryFacing(options, DetectorUsage, out var facing)
+            ? Finish(options, PlaceCommand.Turn(options.Positional[1], PlaceKind.Detector, options.Value("plane"), facing))
+            : (int)ExitCode.ValidationFailure;
+    }
+
+    /// <summary>Which way something is to point, as how much of it is along x, y and z.</summary>
+    private static bool TryFacing(CommandLine options, string usage, out double[] facing)
+    {
+        facing = [];
+
+        if (options.Value("facing") is not { } text)
+        {
+            UsageRefusal(options, usage, "say which way with --facing", FlagPath.Of("facing"));
+            return false;
+        }
+
+        if (!TryNumbers(text, 3, out var given) || given.All(part => part == 0.0))
+        {
+            Refuse(options, "facing", $"--facing takes how much of the way is along x, y and z, such as 1,0,0, and '{text}' is not that");
+            return false;
+        }
+
+        facing = given;
+        return true;
+    }
+
+    private static int DetectorMove(CommandLine options)
+    {
         if (options.Positional.Count < 2)
         {
             return UsageRefusal(options, DetectorUsage, "detector move needs a model");

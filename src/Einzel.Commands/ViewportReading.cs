@@ -119,7 +119,7 @@ public sealed record ViewportReading(
             : null;
 
     /// <summary>Where the line of sight through a place meets the plane the lines of equal potential are drawn on.</summary>
-    private static (double X, double Y, double Z)? OnDrawnPlane(double[] matrix, double clipX, double clipY)
+    internal static (double X, double Y, double Z)? OnDrawnPlane(double[] matrix, double clipX, double clipY)
     {
         var near = ViewportPick.Unproject(matrix, clipX, clipY, 0.0);
         var far = ViewportPick.Unproject(matrix, clipX, clipY, 1.0);

@@ -200,6 +200,21 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.Equal(before, File.ReadAllText(session.Journal.ModelPath));
     }
 
+    /// <summary>What is no number and has a setting in it is a formula without its equals sign being asked for.</summary>
+    [Fact]
+    public void AFormulaNeedsNoEqualsSign()
+    {
+        var (_, tree) = Open();
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(tree, "gradient"), "-2 * cap potential / turningDepth"));
+        Assert.EndsWith("--name gradient --formula \"-2 * capPotential / turningDepth\"", tree.Commands[^1], StringComparison.Ordinal);
+        Assert.True(tree.Add("half depth", "turning depth / 2", "mm"), tree.Status);
+        Assert.True(Row(tree, "halfDepth").Tied);
+
+        Assert.Equal(ParameterEdit.Refused, tree.Commit(Row(tree, "turningDepth"), "a bit more"));
+        Assert.Contains("start with = for a formula", tree.Status, StringComparison.Ordinal);
+    }
+
     /// <summary>What cannot be worked out is refused with the reason, and the model stays as it was.</summary>
     [Theory]
     [InlineData("gradient", "= capPotental / turningDepth", "capPotental")]

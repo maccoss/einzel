@@ -910,6 +910,7 @@ public static partial class Program
           electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]
                 --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]
                 for a ring: --at-mm x --size-mm x --inner-mm <r> --outer-mm <r>
+          electrode rename <model.json> --name <name> --as <name>
           electrode remove <model.json> --name <name>
           ion add <model.json> --mz <Da> [--charge <n>] [--name <name>]
           ion rename <model.json> --ion <ion> --name <name>
@@ -918,13 +919,16 @@ public static partial class Program
                 record each ion that crosses a plane, and let it fly on
           plane rename <model.json> --plane <plane> --name <name>
           plane move <model.json> --plane <plane> --by-mm x,y[,z]
+          plane turn <model.json> --plane <plane> --facing x,y,z
           plane remove <model.json> --plane <plane>
           source list <model.json>      what recorded ions the model could start from
           source from <model.json> --file <recording.csv> [--plane <plane>] [--way through|back] [--in-place]
                 start its ions as another model's run recorded them
           source reset <model.json>     describe them again, as a cloud like the one recorded
           source move <model.json> --by-mm x,y[,z] [--ion <ion>]
+          source turn <model.json> --facing x,y,z [--ion <ion>]
           detector move <model.json> --by-mm x,y[,z] [--plane <plane>]
+          detector turn <model.json> --facing x,y,z [--plane <plane>]
           parameter add <model.json> --name <name> --unit <unit> --value <v> | --formula <formula>
           parameter tie <model.json> --name <name> --formula <formula>
           parameter free <model.json> --name <name> [--value <v>]

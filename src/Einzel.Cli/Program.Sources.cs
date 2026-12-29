@@ -10,10 +10,11 @@ public static partial class Program
         + "       einzel source from <model.json> --file <recording.csv> [--plane <plane>] [--way through|back] [--in-place]\n"
         + "       einzel source reset <model.json>\n"
         + "       einzel source move <model.json> --by-mm <x,y,z> [--ion <ion>]\n"
+        + "       einzel source turn <model.json> --facing <x,y,z> [--ion <ion>]\n"
         + "from starts the model's ions as another model's run recorded them at a plane, in results/<model>.crossings.csv\n"
         + "(einzel plane add). they are put where the model's ions started before and turned to set off the way those did;\n"
         + "--in-place leaves them where they were recorded. list says what the project has recorded.\n"
-        + "move keeps the formula that places it. --ion is for an ion with a source of its own.\n"
+        + "move keeps the formula that places it. turn has the ions set off another way, such as 0,0,1. --ion is for an ion with a source of its own.\n"
         + "each takes [--json], and all but list take [--dry-run]\n";
 
     private static int Source(string[] args, CommandLine options)
@@ -28,6 +29,8 @@ public static partial class Program
                 return SourceReset(options);
             case "move":
                 return SourceMove(options);
+            case "turn":
+                return SourceTurn(options);
             default:
                 return UsageRefusal(options, SourceUsage, "source needs an action and a model");
         }
@@ -91,6 +94,18 @@ public static partial class Program
 
         return TryBy(options, out var by, SourceUsage)
             ? Finish(options, PlaceCommand.Move(options.Positional[1], PlaceKind.Source, options.Value("ion"), by))
+            : (int)ExitCode.ValidationFailure;
+    }
+
+    private static int SourceTurn(CommandLine options)
+    {
+        if (options.Positional.Count < 2)
+        {
+            return UsageRefusal(options, SourceUsage, "source turn needs a model");
+        }
+
+        return TryFacing(options, SourceUsage, out var facing)
+            ? Finish(options, PlaceCommand.Turn(options.Positional[1], PlaceKind.Source, options.Value("ion"), facing))
             : (int)ExitCode.ValidationFailure;
     }
 

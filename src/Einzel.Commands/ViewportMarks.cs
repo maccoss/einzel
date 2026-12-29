@@ -35,15 +35,15 @@ public sealed record PlacedMark(
 
         return Kind switch
         {
-            PlaceKind.Source => [$"Ions start at {at}, heading {Way()}."],
+            PlaceKind.Source => [$"Ions start at {at}, heading {Heading}."],
             PlaceKind.Detector =>
             [
-                $"At {at}, facing {Way()}. A flight ends here.",
+                $"At {at}, facing {Heading}. A flight ends here.",
                 RadiusMm is { } radius
                     ? string.Create(CultureInfo.InvariantCulture, $"It reaches {radius:0.###} mm from there. An ion that passes farther out has missed it.")
                     : "It has no edge, so an ion that reaches it anywhere has arrived.",
             ],
-            _ => [$"At {at}. Each ion is recorded as it crosses, and flies on. The way through is {Way()}."],
+            _ => [$"At {at}. Each ion is recorded as it crosses, and flies on. The way through is {Heading}."],
         };
     }
 
@@ -52,14 +52,10 @@ public sealed record PlacedMark(
     /// <returns>True where they are.</returns>
     public bool Same(PlacedMark? other) => other is not null && other.Kind == Kind && other.Name == Name;
 
-    private string Way()
-    {
-        var along = Enumerable.Range(0, 3).Where(a => Math.Abs(Direction[a]) > 1e-9).ToList();
-
-        return along.Count == 1
-            ? $"along {(Direction[along[0]] < 0.0 ? "-" : string.Empty)}{"xyz"[along[0]]}"
-            : string.Create(CultureInfo.InvariantCulture, $"({Direction[0] + 0.0:0.###}, {Direction[1] + 0.0:0.###}, {Direction[2] + 0.0:0.###})");
-    }
+    /// <summary>The way it points, in words where that is along an axis.</summary>
+    public string Heading => Enumerable.Range(0, 3).Where(a => Math.Abs(Direction[a]) > 1e-9).ToList() is [var one]
+        ? $"along {(Direction[one] < 0.0 ? "-" : string.Empty)}{"xyz"[one]}"
+        : string.Create(CultureInfo.InvariantCulture, $"({Direction[0] + 0.0:0.###}, {Direction[1] + 0.0:0.###}, {Direction[2] + 0.0:0.###})");
 }
 
 /// <summary>Finds, outlines and drags the marks of a picture that stand for a source, a detector or a recording plane.</summary>

@@ -404,6 +404,8 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
             return ParameterEdit.Unchanged;
         }
 
+        typed = row.Declared ? AsFormula(typed) : typed;
+
         if (row.Declared && (typed.StartsWith('=') || row.Tied))
         {
             return Work(row, typed) ? ParameterEdit.Applied : ParameterEdit.Refused;
@@ -434,7 +436,8 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         {
             Status = $"'{typed}' is not a number. {row.Name} is in "
                 + (row.Unit.Length > 0 ? row.Unit : "no unit")
-                + ", so write the magnitude alone, with a point for the decimal";
+                + ", so write the magnitude alone, with a point for the decimal"
+                + (row.Declared ? ", or start with = for a formula" : string.Empty);
 
             return ParameterEdit.Refused;
         }
@@ -467,7 +470,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
     public bool Add(string? words, string? typed, string? unit)
     {
         var name = ParameterCommand.NameFrom(words ?? string.Empty);
-        var (text, of) = (typed?.Trim() ?? string.Empty, unit ?? "1");
+        var (text, of) = (AsFormula(typed?.Trim() ?? string.Empty), unit ?? "1");
 
         if (name.Length == 0)
         {
@@ -544,6 +547,13 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         .Where(p => p.Declared && p.Label.Contains(' ', StringComparison.Ordinal))
         .OrderByDescending(p => p.Label.Length)
         .Aggregate(formula, (text, p) => Regex.Replace(text, $@"\b{Regex.Escape(p.Label)}\b", p.Name, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+
+    // What is no number and has one of the settings in it can only have been meant as a formula, with or without its equals sign.
+    private string AsFormula(string typed) =>
+        !typed.StartsWith('=') && !double.TryParse(typed, NumberStyles.Float, CultureInfo.InvariantCulture, out _)
+        && InNames(typed) is var named && Parameters.Any(p => p.Declared && Regex.IsMatch(named, $@"\b{Regex.Escape(p.Name)}\b", RegexOptions.CultureInvariant))
+            ? "= " + typed
+            : typed;
 
     private static string Formula(string typed) => $"\"{typed.TrimStart('=').Trim()}\"";
 

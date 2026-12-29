@@ -455,4 +455,31 @@ public sealed class ElectrodeEditorTests : IDisposable
 
         Assert.Equal(made, (File.ReadAllText(_path), _session.Actions[^1].Command));
     }
+
+    /// <summary>An electrode called something else stays selected, by a line of the journal, and why one was not goes with the next change.</summary>
+    [Fact]
+    public void AnElectrodeIsRenamedFromItsCard()
+    {
+        _editor.Select(Clicked("center"));
+        Assert.False(_editor.Rename("center"));
+        Assert.False(_editor.Rename("entrance"));
+        Assert.True(_editor.Refused);
+        Assert.Contains("already", _editor.Status, StringComparison.Ordinal);
+
+        _editor.Select(Clicked("center"));
+        Assert.True(_editor.Refused);
+
+        Assert.True(_editor.Rename(" middle ring "), _editor.Status);
+        Assert.Equal(("middle ring", 0), _editor.Made);
+        Assert.EndsWith("--name center --element 0 --as \"middle ring\"", _session.Actions[^1].Command, StringComparison.Ordinal);
+
+        _editor.Select(Clicked("middle ring"));
+        Assert.NotNull(_editor.Target);
+
+        Assert.False(_editor.Move("far", null, null));
+        Assert.True(_editor.Refused);
+        _session.Edit("something else", ElectrodeCommand.Move(_session.Journal.ModelPath, "middle ring", [0.1, 0.0]).Text);
+        _editor.Select(Clicked("middle ring"));
+        Assert.Empty(_editor.Status);
+    }
 }

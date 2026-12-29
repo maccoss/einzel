@@ -247,6 +247,27 @@ public static partial class ElectrodeCommand
         return edit.Finish("copy", copy);
     }
 
+    /// <summary>Gives an electrode another name, and its own settings names to go with it.</summary>
+    /// <param name="modelPath">The model document.</param>
+    /// <param name="name">Its name; one copy's name renames the whole repeated set.</param>
+    /// <param name="to">What to call it.</param>
+    /// <param name="element">The field element, or null where the name is in one only.</param>
+    /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
+    /// <remarks>
+    /// A setting goes with it where it is called after the electrode and no other electrode is made of it. Formulas that
+    /// use one are rewritten. One that a phase of the sequence sets keeps its name, and a study saved in the project goes
+    /// on asking for the old one.
+    /// </remarks>
+    /// <exception cref="EinzelException">There is no such electrode, or the name is taken.</exception>
+    public static (string Text, ElectrodeEditOutcome Outcome) Rename(string modelPath, string name, string to, int? element = null)
+    {
+        ArgumentNullException.ThrowIfNull(to);
+
+        var edit = new Editing(modelPath);
+
+        return edit.Finish("rename", edit.Rename(edit.Find(name, element), to.Trim()));
+    }
+
     /// <summary>Removes an electrode, and the settings nothing uses without it.</summary>
     /// <param name="modelPath">The model document.</param>
     /// <param name="name">Its name; one copy's name removes the whole repeated set.</param>
@@ -876,6 +897,79 @@ public static partial class ElectrodeCommand
             return original with { Electrode = copy, Name = called };
         }
 
+        public Target Rename(Target target, string to)
+        {
+            Require(to.Length > 0, FlagPath.Of("as"), "an electrode's name cannot be blank", "give a word");
+
+            if (to == target.Name)
+            {
+                return target;
+            }
+
+            RequireFree(target.Solve, to, "as");
+
+            // The detector's collectors name electrodes, by a stem where there are several.
+            var collectors = _root["detector"]?["collectors"] as JsonArray ?? [];
+            var stem = collectors.Select(c => (string?)c).FirstOrDefault(c => c is not null && ViewportElectrodes.Covers(c, to));
+            var collected = collectors.Any(c => c is not null && ViewportElectrodes.Covers((string)c!, target.Name));
+
+            Require(
+                collected || stem is null, FlagPath.Of("as"),
+                $"the detector collects every electrode called '{stem}', so '{to}' would become a part of it", "give another name");
+
+            for (var i = 0; i < collectors.Count; i++)
+            {
+                if ((string?)collectors[i] is { } one && (one == target.Name
+                    || (target.Electrode["repeat"] is not null && one.StartsWith(target.Name + "-", StringComparison.Ordinal))))
+                {
+                    collectors[i] = to + one[target.Name.Length..];
+                }
+            }
+
+            if (collected && !collectors.Any(c => ViewportElectrodes.Covers((string)c!, to) || ((string)c!).StartsWith(to + "-", StringComparison.Ordinal)))
+            {
+                collectors.Add(to);
+                _changed.Add($"{to} is among what the detector collects by its own name now");
+            }
+
+            var (from, into) = (Stem(target.Name), Stem(to));
+            var others = Solves().SelectMany(s => s.Solve["electrodes"] as JsonArray ?? []).OfType<JsonObject>().Where(e => e != target.Electrode).ToList();
+
+            foreach (var setting in Parameters.Select(p => p.Key).ToList())
+            {
+                if (!setting.StartsWith(from, StringComparison.Ordinal) || setting.Length == from.Length || !char.IsUpper(setting[from.Length])
+                    || !Refers(target.Electrode, setting) || others.Exists(e => Refers(e, setting)) || SetByAPhase(setting))
+                {
+                    continue;
+                }
+
+                var own = Unused(into + setting[from.Length..]);
+
+                // In its place among the others, since that is the order they are listed in.
+                var all = Parameters.Select(p => (Name: p.Key == setting ? own : p.Key, Value: p.Value?.DeepClone())).ToList();
+
+                Parameters.Clear();
+
+                foreach (var (called, value) in all)
+                {
+                    Parameters[called] = value;
+                }
+
+                if ((string?)Parameters[own]!["description"] is { } about)
+                {
+                    Parameters[own]!["description"] = about.Replace($"'{target.Name}'", $"'{to}'", StringComparison.Ordinal);
+                }
+
+                Rename(_root, setting, own);
+                _changed.Add($"setting {setting} is called {own}");
+            }
+
+            target.Electrode["name"] = to;
+            _changed.Add($"{to} was called {target.Name}");
+
+            return target with { Name = to };
+        }
+
         public void Remove(Target target)
         {
             var orphans = new Queue<string>(Parameters.Select(p => p.Key).Where(k => Refers(target.Electrode, k)));
@@ -930,7 +1024,7 @@ public static partial class ElectrodeCommand
             var stoodAt = _before.Model is { } earlier && action is "move" or "resize" ? PartsOf(earlier, target.Element, target.Name, repeated) : [];
 
             // What it holds says nothing of where it is.
-            if (action != "set" && parts.Count > 0 && BoxOf(after.Model!, target.Element) is { } box)
+            if (action is not ("set" or "rename") && parts.Count > 0 && BoxOf(after.Model!, target.Element) is { } box)
             {
                 bool Outside((string Name, double[] Low, double[] High) p) =>
                     Enumerable.Range(0, box.Low.Length).Any(a => p.High[a] <= box.Low[a] || p.Low[a] >= box.High[a]);

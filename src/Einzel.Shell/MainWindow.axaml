@@ -712,6 +712,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="presentation:StartEntry">
                   <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" VerticalContentAlignment="Top"
+                          AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding What}"
                           Margin="0,0,0,6" Background="#F1F4F7" Padding="12,9">
                     <StackPanel Spacing="2">
                       <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="#202830" />
@@ -735,6 +736,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="presentation:StartEntry">
                   <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" VerticalContentAlignment="Top"
+                          AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding What}"
                           Margin="0,0,8,8" VerticalAlignment="Stretch" Background="#F1F4F7" Padding="12,9">
                     <StackPanel Spacing="2">
                       <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="#202830" />
@@ -757,6 +759,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="presentation:StartEntry">
                   <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" VerticalContentAlignment="Top"
+                          AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding What}"
                           Margin="0,0,8,8" VerticalAlignment="Stretch" Background="#F1F4F7" Padding="12,9">
                     <StackPanel Spacing="2">
                       <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="#202830" />
@@ -876,6 +879,12 @@
                     <Button x:Name="RemoveElectrode" Content="Remove"
                             ToolTip.Tip="Take this electrode out of the model. Undo puts it back." />
                   </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBox x:Name="ElectrodeCalled" Width="150" MinHeight="26" Padding="5,3" FontSize="12"
+                             AutomationProperties.Name="What to call this electrode" />
+                    <Button x:Name="RenameElectrode" Content="Rename"
+                            ToolTip.Tip="Call this electrode something else. The settings named after it are renamed with it." />
+                  </StackPanel>
                   <StackPanel x:Name="ElectrodeResizing" Orientation="Horizontal" Spacing="6">
                     <ComboBox x:Name="ResizeFace" MinHeight="26" Padding="6,2" FontSize="12"
                               AutomationProperties.Name="Which side to make larger or smaller" />
@@ -923,6 +932,12 @@
                     <TextBox x:Name="PlaceZ" Width="58" MinHeight="26" Padding="5,3" FontSize="12"
                              AutomationProperties.Name="How far along z, in millimeters" />
                   </StackPanel>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock x:Name="PlaceWayLabel" FontSize="12" Foreground="#303840" VerticalAlignment="Center" />
+                <ComboBox x:Name="PlaceWay" MinHeight="26" Padding="6,2" FontSize="12" MinWidth="96" PlaceholderText="at an angle"
+                          AutomationProperties.Name="Which way it points"
+                          ToolTip.Tip="Point it along another axis. The settings called heading and faces, under Ions and Flight, take any other way." />
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Button x:Name="PlaceBy" Content="Move by this"

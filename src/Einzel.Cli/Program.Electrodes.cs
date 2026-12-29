@@ -19,6 +19,7 @@ public static partial class Program
         + "       einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]\n"
         + "                            --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]\n"
         + "                            for a ring: --at-mm x --size-mm x --inner-mm <r> --outer-mm <r>\n"
+        + "       einzel electrode rename <model.json> --name <name> --as <name>\n"
         + "       einzel electrode remove <model.json> --name <name>\n"
         + "each but list also takes [--element <n>] [--dry-run], and all take [--json]\n";
 
@@ -38,6 +39,8 @@ public static partial class Program
                 return ElectrodeCopy(options);
             case "add":
                 return ElectrodeAdd(options);
+            case "rename":
+                return ElectrodeRename(options);
             case "remove":
                 return ElectrodeRemove(options);
             default:
@@ -182,6 +185,18 @@ public static partial class Program
     }
 
     /// <summary>The model, the electrode's name and its field element, for an action on an electrode there is.</summary>
+    private static int ElectrodeRename(CommandLine options)
+    {
+        if (!Named(options, "rename", out var model, out var name, out var element))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        return options.Value("as") is { } called
+            ? Finish(options, ElectrodeCommand.Rename(model, name, called, element))
+            : UsageRefusal(options, ElectrodeUsage, "electrode rename needs --as", FlagPath.Of("as"));
+    }
+
     private static bool Named(CommandLine options, string action, out string model, out string name, out int? element)
     {
         model = options.Positional.Count > 1 ? options.Positional[1] : string.Empty;
