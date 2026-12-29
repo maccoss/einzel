@@ -825,7 +825,7 @@ public sealed class ScanViewModel
             }
             else if (why.TryGetValue((x, y), out var reason))
             {
-                lines.Add(place + reason);
+                lines.Add(place + Words.Failure(reason));
             }
         }
 
@@ -849,7 +849,7 @@ public sealed class ScanViewModel
             at[curve.X[i]] = curve.Y[i] is { } y
                 ? string.Create(CultureInfo.InvariantCulture, $"{curve.X[i],12:G6}  {y,14:G7}")
                 : string.Create(CultureInfo.InvariantCulture, $"{curve.X[i],12:G6}  ")
-                    + why.GetValueOrDefault(curve.X[i], "no value");
+                    + Words.Failure(why.GetValueOrDefault(curve.X[i], "no value"));
         }
 
         return [.. at.Values];

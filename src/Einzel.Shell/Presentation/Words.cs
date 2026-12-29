@@ -107,6 +107,16 @@ public static partial class Words
             + (place.Length > 0 ? $" (in the text: {place})." : ".");
     }
 
+    /// <summary>Why a point of a study has no value, without the code and the place in the file its stored line starts with.</summary>
+    /// <param name="stored">The line, as the result holds it.</param>
+    /// <returns>What was wrong, and what to do about it.</returns>
+    public static string Failure(string stored) =>
+        RefusalStart().Replace(stored, string.Empty).Replace(" -- ", " - ", StringComparison.Ordinal);
+
+    // CODE at /place/in/the/file: as EinzelError writes one for a terminal.
+    [GeneratedRegex(@"^[A-Z][A-Z0-9_]+ at /\S*: ")]
+    private static partial Regex RefusalStart();
+
     /// <summary>What a setting left out of the model means.</summary>
     /// <param name="setting">Which setting, as the outline names it.</param>
     /// <returns>A word or two, to stand in its empty box.</returns>

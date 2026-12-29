@@ -43,6 +43,19 @@ public sealed class WordsTests
         ])));
     }
 
+    /// <summary>A point with no value says why, and not which code and key of the file it is filed under.</summary>
+    [Fact]
+    public void WhyAPointHasNoValueIsWords()
+    {
+        var error = new Einzel.Core.Errors.EinzelError
+        {
+            Code = "VALUE_OUT_OF_BOUNDS", Path = "/parameters/boxLength", Constraint = "it lies outside 1 to 2000 mm", Suggestion = "bring it inside",
+        };
+
+        Assert.Equal("it lies outside 1 to 2000 mm - bring it inside", Words.Failure(error.ToString()));
+        Assert.Equal("no ion of 30 arrived", Words.Failure("no ion of 30 arrived"));
+    }
+
     /// <summary>What is wrong with a model is said first, and then where in its text.</summary>
     [Theory]
     [InlineData("/source/position", "the source starts inside 'plate'.", "The source starts inside 'plate' (in the text: source / position).")]
