@@ -164,32 +164,38 @@ public static class ElectrodeDrag
             double[] middle = [.. low.Zip(high, (a, b) => 0.5 * (a + b))];
             var along = Direction(electrode, 0, middle)[0] * byMm[0];
 
+            double[] Taken(double x, double y, double z)
+            {
+                x += along;
+
+                if (step?.Face is not null)
+                {
+                    return [.. ElectrodeHandles.Grown(electrode, selected.Name, step, low, high, [x, y, z])];
+                }
+
+                // A ring moved out is a larger ring: its box grows on every side.
+                return electrode.Radial
+                    ? [x, y + (Math.Sign(y) * byMm[1]), z + (Math.Sign(z) * byMm[1])]
+                    : [x, y + byMm[1], z + (byMm.Count > 2 ? byMm[2] : 0.0)];
+            }
+
+            // The box stands off its metal by a share of the metal's size, which a resize changes.
+            var (first, last) = (Taken(low[0], low[1], low[2]), Taken(high[0], high[1], high[2]));
+            var further = ViewportPicture.StandoffWithin([.. last.Zip(first, (b, a) => Math.Abs(b - a))])
+                - ViewportPicture.StandoffWithin([.. high.Zip(low, (b, a) => b - a)]);
+
             foreach (var line in box)
             {
                 var drawn = new double[line.PointsMm.Count / 3 * 2];
 
                 for (var i = 0; i < drawn.Length / 2; i++)
                 {
-                    var (x, y, z) = (line.PointsMm[3 * i], line.PointsMm[(3 * i) + 1], line.PointsMm[(3 * i) + 2]);
-
-                    x += along;
-
-                    if (step?.Face is not null)
-                    {
-                        var grown = ElectrodeHandles.Grown(electrode, selected.Name, step, low, high, [x, y, z]);
-                        (x, y, z) = (grown[0], grown[1], grown[2]);
-                    }
-                    else if (electrode.Radial)
-                    {
-                        // A ring moved out is a larger ring: its box grows on every side.
-                        y += Math.Sign(y) * byMm[1];
-                        z += Math.Sign(z) * byMm[1];
-                    }
-                    else
-                    {
-                        y += byMm[1];
-                        z += byMm.Count > 2 ? byMm[2] : 0.0;
-                    }
+                    double[] from = [line.PointsMm[3 * i], line.PointsMm[(3 * i) + 1], line.PointsMm[(3 * i) + 2]];
+                    var taken = Taken(from[0], from[1], from[2]);
+                    var (x, y, z) = (
+                        taken[0] + (Math.Sign(from[0] - middle[0]) * further),
+                        taken[1] + (Math.Sign(from[1] - middle[1]) * further),
+                        taken[2] + (Math.Sign(from[2] - middle[2]) * further));
 
                     drawn[2 * i] = 0.5 * widthPx * (1.0 + (matrix[0] * x) + (matrix[4] * y) + (matrix[8] * z) + matrix[12]);
                     drawn[(2 * i) + 1] = 0.5 * heightPx * (1.0 - (matrix[1] * x) - (matrix[5] * y) - (matrix[9] * z) - matrix[13]);
