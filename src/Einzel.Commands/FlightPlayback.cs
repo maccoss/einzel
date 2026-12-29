@@ -121,7 +121,7 @@ public sealed class FlightPlayback
         return end > start ? new FlightPlayback(outcome, Divide(outcome.Probe?.Model.Phases ?? [], start, end)) : null;
     }
 
-    private static bool Timed(TrajectoryPath path) =>
+    internal static bool Timed(TrajectoryPath path) =>
         path.TimesUs.Count >= 2 && path.TimesUs.Count == path.PointsMm.Count && path.TimesUs.Count == path.EnergyEv.Count;
 
     private static List<PlayedStretch> Divide(IReadOnlyList<CompiledPhase> phases, double start, double end)
@@ -220,7 +220,7 @@ public sealed class FlightPlayback
     }
 
     // Where an ion is on its path at an instant, and the last of the path's points at or before it.
-    private static (PlayedIon Ion, int Before) On(TrajectoryPath path, int which, double us)
+    internal static (PlayedIon Ion, int Before) On(TrajectoryPath path, int which, double us)
     {
         int low = 0, high = path.TimesUs.Count - 1;
 

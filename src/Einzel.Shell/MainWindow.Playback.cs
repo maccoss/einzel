@@ -96,6 +96,12 @@ public sealed partial class MainWindow
 
         _ions?.Show(_play.Flights, _play.AtUs);
 
+        if (_flight.Selected is not null)
+        {
+            _flight.Follow(_play.AtUs);
+            ShowFlight();
+        }
+
         if (_play.Running && _ticking is { IsEnabled: false })
         {
             _sinceTick.Restart();

@@ -41,6 +41,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   far. The flights follow as you drag. Marks inside an electrode are drawn over it, paler, so they can be reached. `einzel source move`, `einzel detector move` and `einzel plane move` do the same.
 - **Measure a distance on the picture.** Press **Measure** and click two places: the line between them is drawn with its length. Near an electrode's edge the edge is taken, so a 6 mm gap reads 6 mm.
   **Field along it** shows the potential between them. `einzel probe --line-mm` gives the length of its line too.
+- **Click the path of an ion** to see which ion it is, its m/z, when it was there and with what energy, and what became of it. The same ion is followed while you drag an electrode, and **Play from here** plays the ions from that instant.
 - **Operate an instrument in steps from the Sequence tab.** Add a phase, say how long it lasts and which voltages it holds or ramps, and the picture follows.
   `einzel phase list`, `add`, `set` and `remove` do the same.
 - **Use a flow calculation's result from the window.** In the Gas settings, choose the file the gas's velocity or pressure is read from. Einzel says what it holds, asks

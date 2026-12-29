@@ -285,6 +285,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _electrodes.Changed += (_, _) => ShowElectrode();
         WirePlaces();
         WireMeasure();
+        WireFlight();
         WireElectrodes();
         this.FindControl<Button>("HideElectrode")!.Click += (_, _) => _electrodes.Hide();
         this.FindControl<Button>("HideElectrodeGroup")!.Click += (_, _) => _electrodes.HideGroup();
@@ -718,7 +719,7 @@ public sealed partial class MainWindow : Window, IDisposable
             PlayedAgain(null);
             _electrodes.Show(null);
             ShowPlace(null);
-            Measuring(null);
+            OnScreen(null);
             _cut.Forget();
             this.FindControl<ToggleButton>("CutOpen")!.IsChecked = false;
         }
@@ -948,7 +949,7 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         _places?.Show(outcome);
-        Measuring(outcome);
+        OnScreen(outcome);
         _electrodes.Show(outcome);
         ShowCut();
         PlayedAgain(outcome);
@@ -1688,8 +1689,14 @@ public sealed partial class MainWindow : Window, IDisposable
                 _dragStart.X, _dragStart.Y, _host.Bounds.Width, _host.Bounds.Height);
 
             // One thing at a time. A mark is a few lines, so where the pointer is on one it is what was meant.
-            _places?.Click(clicked.MarkAt(_dragStart.X, _dragStart.Y));
-            _electrodes.Click(_places?.Selected is null ? clicked.ElectrodeAt(x, y) : null);
+            // So is a flight, and its card goes on to the electrode, which a wide beam may cover.
+            var mark = clicked.MarkAt(_dragStart.X, _dragStart.Y);
+            var electrode = mark is null ? clicked.ElectrodeAt(x, y) : null;
+            var ion = mark is null && !Moving ? clicked.FlightAt(_dragStart.X, _dragStart.Y) : null;
+
+            _places?.Click(mark);
+            _flight.Click(ion, electrode, mark is not null);
+            _electrodes.Click(ion is null ? electrode : null);
         }
 
         EndDrag();
@@ -1980,6 +1987,7 @@ public sealed partial class MainWindow : Window, IDisposable
         Text("HiddenElectrodes", _electrodes.HiddenText ?? string.Empty);
         SelectForEditing();
         ShowPlaceCard();
+        ShowFlight();
     }
 
     /// <summary>Hides the panels either side of the picture, or puts them back.</summary>

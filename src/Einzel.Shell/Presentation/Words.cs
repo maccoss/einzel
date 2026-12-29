@@ -117,7 +117,7 @@ public static partial class Words
         if (flown == 1)
         {
             return arrived == 1 ? "The ion reached the detector."
-                : lost == 1 ? "The ion was lost: it " + Fate(outcome.Trajectories[0].Fate) + "."
+                : lost == 1 ? "The ion was lost: it " + outcome.Trajectories[0].Ended + "."
                 : gaveUp == 1 ? "The calculation stopped before the ion's flight was finished, so where its path ends means nothing."
                 : "The ion was still in flight when the run ended.";
         }
@@ -140,9 +140,6 @@ public static partial class Words
     /// <returns>The two together.</returns>
     public static string WithUnit(string number, string? unit) =>
         string.IsNullOrWhiteSpace(unit) || unit == "1" ? number : number + " " + unit;
-
-    private static string Fate(string fate) =>
-        fate.StartsWith("missed", StringComparison.Ordinal) ? fate : "ended on " + fate;
 
     private static string Count(int n, string what) =>
         string.Create(CultureInfo.InvariantCulture, $"{n} {what}{(n == 1 ? string.Empty : "s")}");

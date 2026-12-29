@@ -40,6 +40,58 @@ public sealed record PickedPoint((double X, double Y, double Z) PointMm, bool On
 /// </remarks>
 public static class ViewportPick
 {
+    /// <summary>A picture with only the triangles that are at or beside a place on the screen, to be asked about many points there.</summary>
+    /// <param name="picture">The composed picture, as drawn.</param>
+    /// <param name="matrix">The matrix it is drawn with.</param>
+    /// <param name="clipX">The place across, in clip coordinates.</param>
+    /// <param name="clipY">The place up.</param>
+    /// <param name="acrossX">How far to either side, in clip coordinates.</param>
+    /// <param name="upY">How far up and down.</param>
+    /// <returns>The same layers in the same order. A point outside what was asked for has nothing under it.</returns>
+    internal static IReadOnlyList<PictureLayer> Beside(
+        IReadOnlyList<PictureLayer> picture, double[] matrix, double clipX, double clipY, double acrossX, double upY)
+    {
+        PictureMesh Near(PictureMesh mesh)
+        {
+            var vertices = mesh.VerticesMm as double[] ?? [.. mesh.VerticesMm];
+            var triangles = mesh.Triangles as int[] ?? [.. mesh.Triangles];
+            var count = vertices.Length / 3;
+            var side = new byte[count];
+
+            // Which sides of the box each corner is past. A triangle with all three past one side cannot reach in.
+            for (var v = 0; v < count; v++)
+            {
+                double x = vertices[3 * v], y = vertices[(3 * v) + 1], z = vertices[(3 * v) + 2];
+                var across = (matrix[0] * x) + (matrix[4] * y) + (matrix[8] * z) + matrix[12] - clipX;
+                var up = (matrix[1] * x) + (matrix[5] * y) + (matrix[9] * z) + matrix[13] - clipY;
+
+                side[v] = (byte)((across < -acrossX ? 1 : 0) | (across > acrossX ? 2 : 0) | (up < -upY ? 4 : 0) | (up > upY ? 8 : 0));
+            }
+
+            var (points, kept) = (new List<double>(), new List<int>());
+
+            for (var t = 0; t + 2 < triangles.Length; t += 3)
+            {
+                int a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];
+
+                if ((uint)a >= (uint)count || (uint)b >= (uint)count || (uint)c >= (uint)count || (side[a] & side[b] & side[c]) != 0)
+                {
+                    continue;
+                }
+
+                foreach (var v in (ReadOnlySpan<int>)[a, b, c])
+                {
+                    kept.Add(points.Count / 3);
+                    points.AddRange([vertices[3 * v], vertices[(3 * v) + 1], vertices[(3 * v) + 2]]);
+                }
+            }
+
+            return new PictureMesh(points.ToArray(), [], kept.ToArray(), mesh.R, mesh.G, mesh.B);
+        }
+
+        return [.. picture.Select(layer => layer.Meshes.Count == 0 ? layer : layer with { Meshes = [.. layer.Meshes.Select(Near)] })];
+    }
+
     /// <summary>Finds the point under a place on the screen.</summary>
     /// <param name="picture">The composed picture, as drawn.</param>
     /// <param name="matrix">The matrix it is drawn with: column-major 4x4, millimeters to clip space.</param>

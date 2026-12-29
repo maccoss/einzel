@@ -404,3 +404,12 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   The middle of a round detector was not found, a gap of 0.25 mm read 0.2, and **Field along it** did nothing to be seen while the panels were put away.
 
   Hovering could not be tested the way the rest of the window is: Windows tells a window that the pointer has left as soon as a message says it is there and the real mouse is not. It was looked at in a build that ignores that.
+
+- **A click on the path of an ion says which it is, where it was there and what became of it.** The same ion is followed while an electrode is dragged, and along its path while the ions are played.
+
+  A line is a few pixels wide and a beam of them covers a lens, so electrodes under one could no longer be clicked. The ion's card has a button that goes on to the electrode.
+
+  Finding the nearest of 2,400 paths took 40 ms at every move of the pointer. Shared among the processors it takes 21.
+
+  **The pages said an ion was followed while an electrode was dragged, and it could not be.** Its review tried it: an electrode has to be selected to be dragged, and selecting one let the ion go. Trying a setting worked, which is what had been looked at.
+  It also found that a trial in which the ion was lost sooner left the card at the wrong instant when it ended, that a click on a picture about to be replaced could stop the window, and that an ion caught by one of two dynodes only "reached the detector".

@@ -37,7 +37,7 @@ namespace Einzel.Shell;
 public sealed class ScaleOverlay : Control
 {
     // Half the side of a handle's square, in pixels.
-    private const double HandlePx = 4.5;
+    internal const double HandlePx = 4.5;
 
     private readonly SceneView _view;
 

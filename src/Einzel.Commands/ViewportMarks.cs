@@ -227,7 +227,7 @@ public static class ViewportMarks
     }
 
     // How far a place is from a stretch of line, and how much of the way along it the nearest point is.
-    private static (double Px, double Part) Along(double x0, double y0, double x1, double y1, double x, double y)
+    internal static (double Px, double Part) Along(double x0, double y0, double x1, double y1, double x, double y)
     {
         var (dx, dy) = (x1 - x0, y1 - y0);
         var square = (dx * dx) + (dy * dy);
