@@ -121,6 +121,21 @@ public sealed class ImportedMagneticModelTests(ITestOutputHelper output) : IDisp
         Assert.All(validation.Errors, e => Assert.False(string.IsNullOrWhiteSpace(e.Suggestion)));
     }
 
+    /// <summary>A map read from a file has a grid of its own, which cannot be made finer here, and is not called a formula.</summary>
+    [Fact]
+    public void ItsMeshIsTheFilesAndCannotBeChecked()
+    {
+        var (document, folder) = Cyclotron(Vti());
+        var path = Path.Combine(folder, "model.json");
+        File.WriteAllText(path, document.ToJsonString());
+
+        var refused = Assert.Throws<EinzelException>(() => MeshCommand.Execute(path)).Error;
+
+        Assert.Equal("/fields/0", refused.Path);
+        Assert.Contains("read from a file", refused.Constraint, StringComparison.Ordinal);
+        Assert.NotEmpty(refused.Suggestion!);
+    }
+
     /// <summary>The file's numbers are in the unit the document says, whichever unit of flux density that is.</summary>
     [Theory]
     [InlineData("T", "0.5", 0.5)]

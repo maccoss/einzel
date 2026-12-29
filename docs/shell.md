@@ -2180,7 +2180,7 @@ window's own opening size; its rows now wrap, and the slider has one to itself.
 
 A warning was shown by its code - `mesh.not-in-interval` beside a flight time, `spacecharge.ignored` at the
 end of the status line - which is what a script branches on and not what a person asks. The window now says
-"The error from the mesh is not counted in any uncertainty here. Run it again with half the cell size and compare."
+"The error from the mesh is not counted in any uncertainty here. Check mesh, on the Results tab, works it out again at half the cell size and says how far each figure moves."
 
 - **None is left out.** Each tab lists every warning it did, what is wrong first and what is only for the
   record last and dimmer. **Details** opens the engine's own message, which has the numbers, with the code.
@@ -2272,6 +2272,11 @@ came is said where it was, and a density being followed is named as that. An edi
 **Check field**, beside it, is `einzel solve` in sentences: whether the field settled and stays within what the electrodes hold, and how fine its mesh is. A good answer is about the
 equations on that mesh and not about whether the mesh is fine enough, so it says that too, and how to find out.
 
+**Check mesh**, beside that, is `einzel mesh`, and answers the question left: it works every figure out again at half the cell size and says how far each one moves. Above the list it names those that move further
+than the uncertainty given with them, and beside each figure is what it is on the finer mesh, in green where it stays within its uncertainty and in orange where it does not. The same ions fly through both, so what moves is the
+mesh's doing; in a gas the collisions differ too, and it says so. It can be stopped between figures. What it finds is written beside a figure only where that is a run's, and of the model as it was checked: not beside a
+preview's flight time, nor beside figures from before an edit. `MeshCommandTests` holds both columns to what a run gives, and `CheckMeshTests` what the window makes of them.
+
 **Compare** on the Gas check tab is `einzel compare`: the model as single ions and as a spreading density, with the time and the share that arrived for
 each, how far apart they are, and whether the number of ions flown explains it. It can be stopped between two ions and at any step of the density. The
 sentences are the command layer's (`EstimateCommand.Say`, `ModeComparison.Say`), so the window decides nothing about what agreement is. An edit
@@ -2344,6 +2349,7 @@ Everything the command line does with a finished model, the window does too:
 | Make a figure of one's own | **Make**, Extensions tab | `einzel ext register --from-model` |
 | Try it on the open model | **Try on this model**, Extensions tab | `einzel ext test --from-model` |
 | Ask whether the field settled, and how fine its mesh is | **Check field**, Results tab | `einzel solve` |
+| Ask how far each figure would move on a finer mesh | **Check mesh**, Results tab | `einzel mesh` |
 
 **Save... does not save the model**, because every edit is written as it is made, and its tip says so. The drawing is on
 the plane the picture is cut on, or the model's own where it is not cut. A tilted cut is refused, since the

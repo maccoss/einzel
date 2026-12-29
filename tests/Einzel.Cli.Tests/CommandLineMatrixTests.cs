@@ -104,6 +104,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["report"] = ["--project", "{root}", "--dry-run"],
         ["export"] = [Model, "--dry-run"],
         ["compare"] = [Model],
+        ["mesh"] = [Model],
         ["regime"] = [Model],
         ["schema"] = [],
         ["templates"] = [],

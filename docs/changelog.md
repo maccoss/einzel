@@ -548,3 +548,28 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 - **A number typed over a formula could end the window.** `ParameterCommand.Free` takes a number the model does not work with yet, and says what is then wrong. It had dropped the sentence for what changed, since an edit that is refused has none, and the window
   read the last of an empty list outside anything that catches. Typing 3 over each formula of four shipped instruments does it for at least one in every one of them; a test types it over every formula there is. **Change...** beside a calculated setting did nothing while
   a search was typed and Instrument was the group chosen: choosing the group that is chosen changes nothing, and it was the change that cleared the search.
+
+- **Whether an answer is the mesh's is one press, Check mesh, and `einzel mesh`.** Every figure of a cloud said that the mesh was not in its uncertainty, and to run again at half the cell size and compare, which left finding the setting, changing it, writing thirteen
+  figures down and putting it back to whoever read it. Every figure is worked out on both meshes now, with the same ions, and beside each is how far it moved, in green within its uncertainty and orange beyond it.
+
+  **The first model it was tried on was the reflectron of the entry before last, and its focus was the mesh's.** |C1| had been searched down to 5E-6 at a 1 mm cell.
+
+  | Cell | \|C1\| | Flight time | Resolving power |
+  | --- | --- | --- | --- |
+  | 1 mm | 4.8E-06 | 72.4524 us | 6,149 |
+  | 0.5 mm | 3.1E-04 | 72.4605 us | 5,967 |
+  | 0.25 mm | 4.4E-04 | 72.4619 us | 5,854 |
+  | 0.125 mm | 5.0E-04 | 72.4624 us | 5,896 |
+
+  Searched for on the 0.25 mm mesh the voltage is 16.923 a ring and not 16.962. A figure tuned to nothing is the one a coarse mesh spoils first, and its uncertainty said nothing of it: 3E-6 to 7E-6.
+
+  The estimate a run makes of its own goes the other way, to a mesh twice as coarse, since that costs a quarter as much, and it is declined wherever that mesh loses an electrode: these rings are 2 mm thick. A finer mesh loses nothing. The two columns are held to what
+  `einzel run` gives on each mesh, to the bit. In a gas the collisions fall otherwise as soon as the paths differ, and it says so. A density is refused, having a grid of its own beside the field's.
+
+  A move under a part in 10^9 is not called one: a quadrupole's flight time had moved by 7 parts in 10^15 and been reported as beyond its uncertainty.
+
+  **Its review found it judging what it could not.** In a gas, a figure of one ion was called beyond its uncertainty because the ion met other molecules the second time: the interval of a flight time is the integrator's and counts no collision. Such a figure is given with how far it moved and no verdict, in gray.
+  What a run says of the gas, the packet's charge and an ion's one history was on no figure and so was not said (GRD-2); the warnings are the run's own functions now. A resolving power read for `Results` had dropped what the peak says of it, since a draw of the bootstrap is a bare number.
+
+  A mesh as fine as fits has no finer one. That was refused after the first solve, for a cell size nobody had asked for, and is refused first now with the smallest that can be checked. A second electrode's finding on the finer mesh was dropped where the first had the same code. A crossing at 1e-14 mm had "trebled".
+  A field read from a file was called a formula.

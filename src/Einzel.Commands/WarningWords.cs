@@ -100,7 +100,9 @@ public static class WarningWords
             "Leave a small gap, carry the electrode past the wall, or shift the mesh by a tenth of a cell."),
         ["mesh.not-in-interval"] = new(
             "The error from the mesh is not counted in any uncertainty here.",
-            "Run it again with half the cell size and compare."),
+            "Check mesh, on the Results tab, works it out again at half the cell size and says how far each figure moves."),
+        ["mesh.collisions-differ"] = new(
+            "On the finer mesh the ions met other molecules of the gas, which moves figures too: those of one ion by any amount, and those of a cloud by about their uncertainty."),
 
         // The flight.
         ["convergence.at-resolution"] = new("The answer no longer changes as the steps are made smaller. That is good."),

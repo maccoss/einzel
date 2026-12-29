@@ -695,6 +695,53 @@ public static partial class Program
         return (int)ExitCode.Success;
     }
 
+    /// <summary>How far each of a model's figures moves when its mesh is made twice as fine.</summary>
+    /// <remarks>
+    /// The window's Check mesh. A cloud's figures say that the mesh is not in their interval and to run them again on a finer one; this does that.
+    /// </remarks>
+    private static int Mesh(CommandLine options)
+    {
+        if (options.Positional.Count == 0)
+        {
+            Console.Error.WriteLine("usage: einzel mesh <model.json> [--json]");
+            Console.Error.WriteLine("works every figure out again at half the cell size, and says how far each one moves");
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        var outcome = MeshCommand.Execute(
+            options.Positional[0], options.Has("json") ? null : Console.Error.WriteLine);
+
+        if (options.Has("json"))
+        {
+            return Emit(outcome);
+        }
+
+        var invariant = CultureInfo.InvariantCulture;
+
+        Console.Out.WriteLine(MeshCommand.Say(outcome));
+
+        foreach (var ion in outcome.Figures.GroupBy(f => f.Ion))
+        {
+            if (ion.Key is { } name)
+            {
+                Console.Out.WriteLine(name);
+            }
+
+            foreach (var figure in ion)
+            {
+                Console.Out.WriteLine(string.Create(
+                    invariant,
+                    $"  {figure.Name,-24} {Given(figure.AsGiven),16} {Given(figure.Finer),16} {(figure.AsGiven ?? figure.Finer)!.Unit,-5} {MeshCommand.Move(figure)}"));
+            }
+        }
+
+        Warn([.. outcome.Warnings, .. outcome.FinerWarnings.Select(w => w with { Message = "at half the cell size: " + w.Message })]);
+
+        return (int)ExitCode.Success;
+
+        string Given(FigureEnvelope? one) => one is null ? "-" : one.Value.ToString("G6", invariant);
+    }
+
     /// <summary>Whether the way a model is calculated holds in its gas, all along the flight.</summary>
     /// <remarks>
     /// The window's Gas check. <c>run</c> reports the worst point anywhere in the gas; this says

@@ -388,7 +388,7 @@ public static class ResultsCommand
                 : "this run did not produce it");
 
     /// <summary>The wire envelope, in the shape this command's callers see.</summary>
-    private static FigureEnvelope Envelope(string figure, MeasuredJson measured) =>
+    internal static FigureEnvelope Envelope(string figure, MeasuredJson measured) =>
         new(measured.Value,
             measured.Unit,
             measured.Uncertainty.Lower,

@@ -230,15 +230,24 @@ public static class MeshUncertainty
     {
         ArgumentNullException.ThrowIfNull(model);
 
-        return model with { Fields = [.. model.Fields.Select(Coarsened)] };
+        return AtCells(model, CellRatio);
     }
 
-    private static CompiledField Coarsened(CompiledField field) => field with
+    /// <summary>The same model with every solved element's cell size multiplied.</summary>
+    /// <param name="model">The validated model.</param>
+    /// <param name="ratio">The new cell size over the declared one.</param>
+    /// <returns>The model on the other mesh; analytic elements are carried over untouched.</returns>
+    internal static CompiledModel AtCells(CompiledModel model, double ratio)
     {
-        Solve = field.Solve is { } plane ? plane with { CellSize = plane.CellSize * CellRatio } : null,
-        Solve3D = field.Solve3D is { } volume ? volume with { CellSize = volume.CellSize * CellRatio } : null,
-        Phases = [.. field.Phases.Select(Coarsened)],
-    };
+        return model with { Fields = [.. model.Fields.Select(At)] };
+
+        CompiledField At(CompiledField field) => field with
+        {
+            Solve = field.Solve is { } plane ? plane with { CellSize = plane.CellSize * ratio } : null,
+            Solve3D = field.Solve3D is { } volume ? volume with { CellSize = volume.CellSize * ratio } : null,
+            Phases = [.. field.Phases.Select(At)],
+        };
+    }
 
     /// <summary>
     /// Names a solved element and axis whose mesh a doubled cell size leaves as it was, or

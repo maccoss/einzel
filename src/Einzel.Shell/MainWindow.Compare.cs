@@ -18,6 +18,7 @@ public sealed partial class MainWindow
 
         this.FindControl<Button>("ResultsCost")!.Click += (_, _) => _ = SayAsync("trying a small part of it...", async s => EstimateCommand.Say(await s.EstimateAsync().ConfigureAwait(true)));
         this.FindControl<Button>("ResultsSolve")!.Click += (_, _) => _ = SayAsync("solving the field...", async s => string.Join(' ', SolveCommand.Say(await s.SolveAsync().ConfigureAwait(true))));
+        this.FindControl<Button>("ResultsMesh")!.Click += (_, _) => _ = CheckMeshAsync();
         this.FindControl<Button>("CompareRun")!.Click += (_, _) => _ = CompareAsync();
     }
 
@@ -63,6 +64,51 @@ public sealed partial class MainWindow
         {
             TakeBackStopping("ResultsStatus", said);
             HeardTooLate(stopped: false);
+        }
+    }
+
+    /// <summary>Works the figures out on a finer mesh, and says above them and beside each how far they move.</summary>
+    private async Task CheckMeshAsync()
+    {
+        if (_session is not { } session || _results is not { } results)
+        {
+            return;
+        }
+
+        using var lease = _gate.TryBegin(HeavyRun.Mesh);
+
+        if (lease is null)
+        {
+            return;
+        }
+
+        Text("ResultsCostSays", "checking the mesh...");
+
+        try
+        {
+            var checking = results.CheckMeshAsync(Doing("ResultsCostSays", "checking the mesh", lease), lease.Stopping);
+            var of = session.Journal.Content;
+            _tree?.RefreshHistory();
+
+            var said = await checking.ConfigureAwait(true);
+
+            if (ReferenceEquals(session, _session))
+            {
+                Text("ResultsCostSays", said + (session.Journal.Content == of ? string.Empty : Dated));
+            }
+
+            if (results.MeshCheckStopped)
+            {
+                _status.Text = said;
+            }
+        }
+        catch (Exception refused)
+        {
+            Text("ResultsCostSays", "Could not check the mesh: " + Reason(refused));
+        }
+        finally
+        {
+            HeardTooLate(results.MeshCheckStopped);
         }
     }
 

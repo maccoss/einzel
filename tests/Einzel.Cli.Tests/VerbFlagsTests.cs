@@ -19,7 +19,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         ["project"] = ("Project", []), ["estimate"] = ("Estimate", []), ["solve"] = ("Solve", []), ["probe"] = ("Probe", []),
         ["run"] = ("Run", []), ["sweep"] = ("Sweep", []), [LegacySpelling.OptimizeVerb] = ("Optimize", []), ["optimize"] = ("Optimize", []),
         ["scan"] = ("Scan", []), ["boundary"] = ("Boundary", []), ["preview"] = ("Preview", []), ["test"] = ("Test", []),
-        ["verify"] = ("Verify", []), ["report"] = ("Report", []), ["export"] = ("Export", []), ["compare"] = ("Compare", []), ["regime"] = ("Regime", []),
+        ["verify"] = ("Verify", []), ["report"] = ("Report", []), ["export"] = ("Export", []), ["compare"] = ("Compare", []), ["mesh"] = ("Mesh", []), ["regime"] = ("Regime", []),
         ["schema"] = ("Schema", []), ["templates"] = ("Catalog", []), ["examples"] = ("Catalog", []),
         ["agents-md"] = ("AgentsMd", []), ["doctor"] = ("Doctor", []),
         ["agents"] = ("AgentTasks", []), ["agents tasks"] = ("AgentTasks", []),

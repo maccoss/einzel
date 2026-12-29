@@ -1068,16 +1068,19 @@
         -->
         <TabItem Header="Results">
           <DockPanel Margin="8,6">
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-              <Button x:Name="ResultsRun" Content="Run" FontSize="12"
+            <!-- Wrapped: in a narrow pane the last of a row would be out of reach. -->
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+              <Button x:Name="ResultsRun" Content="Run" FontSize="12" Margin="0,0,8,4"
                       ToolTip.Tip="einzel run - writes a manifest and a result" />
-              <Button x:Name="ResultsPreview" Content="Preview" FontSize="12"
+              <Button x:Name="ResultsPreview" Content="Preview" FontSize="12" Margin="0,0,8,4"
                       ToolTip.Tip="einzel preview - cheaper, writes nothing, permanently marked" />
-              <Button x:Name="ResultsCost" Content="How long?" FontSize="12"
+              <Button x:Name="ResultsCost" Content="How long?" FontSize="12" Margin="0,0,8,4"
                       ToolTip.Tip="einzel estimate - what a run would take on this computer, from a short trial" />
-              <Button x:Name="ResultsSolve" Content="Check field" FontSize="12"
+              <Button x:Name="ResultsSolve" Content="Check field" FontSize="12" Margin="0,0,8,4"
                       ToolTip.Tip="einzel solve - whether the field settled, and how fine its mesh is" />
-            </StackPanel>
+              <Button x:Name="ResultsMesh" Content="Check mesh" FontSize="12" Margin="0,0,8,4"
+                      ToolTip.Tip="einzel mesh - works every figure out again at half the cell size, and says how far each one moves" />
+            </WrapPanel>
 
             <SelectableTextBlock DockPanel.Dock="Top" x:Name="ResultsCostSays" FontSize="12" Foreground="#E6E6E6"
                                  TextWrapping="Wrap" Margin="0,0,0,6"
@@ -1173,6 +1176,12 @@
                                    IsVisible="{Binding Warnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         <!-- What the project's tests hold it to, and the way to say so. -->
                         <StackPanel Grid.Row="4" Grid.Column="1">
+                          <TextBlock Text="{Binding FinerMesh}" FontSize="10" Foreground="#8FB98F" TextWrapping="Wrap"
+                                     IsVisible="{Binding StaysWithin}" />
+                          <TextBlock Text="{Binding FinerMesh}" FontSize="10" Foreground="#E08A70" TextWrapping="Wrap"
+                                     IsVisible="{Binding MovesBeyond}" />
+                          <TextBlock Text="{Binding FinerMesh}" FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap"
+                                     IsVisible="{Binding MovesForEither}" />
                           <TextBlock Text="{Binding Tested}" FontSize="10" Foreground="#8FB98F" TextWrapping="Wrap"
                                      IsVisible="{Binding Holds}" />
                           <TextBlock Text="{Binding Tested}" FontSize="10" Foreground="#E08A70" TextWrapping="Wrap"

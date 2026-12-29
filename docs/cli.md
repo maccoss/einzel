@@ -204,6 +204,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel report [dir]` | An account of what has been run, as one self-contained page (Amendment 43) |
 | `einzel compare <model.json> [--ions N]` | Run both transport modes on the same model and report where they disagree (REG-3) |
 | `einzel regime <model.json> [--samples N]` | Fly the ion and say between where and where along its path the way it is calculated does not hold in the gas (REG-2). Exits 2 where it does not, and for a density where the gas is too thin for one. A model of several kinds of ion is refused, and exits 1. The window's Gas check |
+| `einzel mesh <model.json>` | Work every figure out again at half the cell size, and say how far each one moves and whether that is further than the uncertainty given with it. The same ions fly through both. Writes nothing. The window's Check mesh |
 | `einzel export <model.json>` | Write the solved field as VTK ImageData for ParaView; `--composite` writes the summed field and E at one instant on a grid |
 | `einzel render section <model.json \| spec.json>` | Draw a plane through the instrument as line work |
 | `einzel render film <model.json>` | The same picture with its ions moving along their paths, as a GIF that slides and web pages play. The instant and the rate are written on every frame |
@@ -1074,7 +1075,8 @@ mesh and is unchanged to the bit. **Only the single-ion flight time carries the 
 The cloud's figures below it (`confined` included), every figure the results view measures, and every study,
 scan, optimization and boundary search fly the declared mesh alone and carry
 `mesh.not-in-interval` to say their intervals leave it out - a study counts it per
-evaluation. `einzel test` and a sequenced or diffusive run still fly one mesh and say
+evaluation. `einzel mesh` answers it for all of them at once, by working each out again at half the cell size.
+`einzel test` and a sequenced or diffusive run still fly one mesh and say
 nothing about it.
 
 ### What a cloud adds to a run

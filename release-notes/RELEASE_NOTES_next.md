@@ -196,6 +196,9 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - **Advice beside a result names the setting to change, and has a button that goes to its box.** "Launch more ions" is `Raise "ions flown"`, with **Go to ions flown**.
 - Scan says under the figure chosen what it is. The focusing coefficients are called "focusing |C1|", |C2| and |C3|, on graphs too: they are magnitudes, and never cross zero.
 - A number with no unit says what it is a number of, in the window and in `einzel outline`: an energy spread is "part of the energy: 0.01 is 1 %".
+- **Check mesh**, on the Results tab, says whether the answers depend on the mesh. It works every figure out again at half the cell size and writes beside each one how far it moved, and above them which moved by
+  more than their uncertainty. `einzel mesh model.json` does the same. In a gas, a figure of one ion is given with no verdict, since other collisions move it too. A mesh whose finer one is too large is refused before anything is solved, with a cell
+  size that can be checked.
 
 ## Bug Fixes
 - `einzel boundary` reads its threshold in the figure's own unit, as it prints it: 20 for a flight time is 20 us. It had
@@ -296,6 +299,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - An uncertainty too small for the digits shown is given as "give or take 3.2E-07". It read "72.4524 to 72.4524".
 - A box left empty in the Scan tab is said to be empty.
 - **Change...** beside a setting worked out from others goes to the setting while a search is typed.
+- A resolving power in Results says when it is of few ions, or of the ones that arrived and not of all that were launched, as a run does.
 
 ## Performance
 
