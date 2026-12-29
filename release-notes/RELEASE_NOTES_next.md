@@ -62,6 +62,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - **Turn things in the window.** Drag the square at the end of the line from a source, a detector or a recording plane and the ions follow. A box or an imported part turns by degrees typed on its card.
   `einzel source|detector|plane turn --facing` and `einzel electrode turn` do the same.
 - **Rename an electrode on its card**, or with `einzel electrode rename`.
+- **Cut a hole in an electrode from its card**, round or rectangular. It is offered where the ions meet the metal, goes with the electrode when that is moved, and can be filled in again. `einzel electrode cut` and `fill` do the same.
+- **Make one electrode into a row**: a stack of rings, or plates evenly spaced. Say how many, how far apart, how much each is higher in voltage, and whether the RF alternates. `einzel electrode repeat` does the same.
 - **Find ion** on the toolbar shows the path of one ion by its number, the next one, or the next that was lost.
 - **A picture or film saved from the window has the distance you measured and the ion you selected in it.** `einzel render still` and `render film` take `--measure-mm` and `--select-ion`.
 - **Scan it...** beside a setting opens the Scan tab with that setting chosen.
@@ -94,7 +96,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   the graphics card can be used.
 - **How long? on the Results tab says what a run would take** before you start it, and **Compare on the Regime tab** works a model out as single ions and as a spreading density and says how far apart they are.
 
-- Electrodes can be moved, resized, copied, removed and added in the window. Click one, press **Move**, and
+- Electrodes can be moved, resized, copied, removed and added in the window. Click one, press **Change**, and
   drag it or type how far; drag one of the handles round it to make it larger or smaller; **Add electrode** is on the toolbar. A moved electrode keeps the formula
   that places it, so the model's other settings still carry it along, and a move into another
   electrode is refused with the reason. On a model that solves in a second or less, the metal, field and

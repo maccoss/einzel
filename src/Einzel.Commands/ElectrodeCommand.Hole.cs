@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 
 using Einzel.Core.Errors;
+using Einzel.Core.Model;
 
 using static Einzel.Commands.ModelFormulas;
 
@@ -334,8 +335,8 @@ public static partial class ElectrodeCommand
         {
             static string Whole(string formula) => formula.All(char.IsLetterOrDigit) ? formula : $"({formula})";
 
-            return second == "0" ? first
-                : first != "0" ? $"{Whole(first)} {sign} {Whole(second)}"
+            return ExpressionEvaluator.IsZero(second) ? first
+                : !ExpressionEvaluator.IsZero(first) ? $"{Whole(first)} {sign} {Whole(second)}"
                 : sign == '-' ? "-" + Whole(second) : second;
         }
 

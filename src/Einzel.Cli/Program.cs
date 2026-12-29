@@ -913,6 +913,7 @@ public static partial class Program
                 for a ring: --at-mm x --size-mm x --inner-mm <r> --outer-mm <r>
           electrode cut <model.json> --name <name> --radius-mm <r> | --size-mm <a>,<b> [--through x|y|z] [--at-mm x,y,z]
           electrode fill <model.json> --name <name> [--hole <n>]
+          electrode repeat <model.json> --name <name> --count <n> --by-mm x,y[,z] [--step-volts <v>] [--alternate]
           electrode rename <model.json> --name <name> --as <name>
           electrode remove <model.json> --name <name>
           ion add <model.json> --mz <Da> [--charge <n>] [--name <name>]

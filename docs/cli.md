@@ -150,6 +150,9 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]` | Another like it, that far away |
 | `einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v>` | A new one, with `--size-mm` or `--radius-mm`; a ring round the axis takes `--at-mm x --size-mm x --inner-mm <r> --outer-mm <r>` |
 | `einzel electrode add <model.json> --shape mesh --file <part.stl\|part.step> --volts <v> [--file-unit mm\|cm\|m\|um\|in] [--at-mm x,y,z] [--copy]` | A part drawn in a CAD program |
+| `einzel electrode cut <model.json> --name <name> --radius-mm <r> [--through x\|y\|z] [--at-mm x,y,z]` | A hole right through one, round; `--size-mm a,b` for a rectangular one |
+| `einzel electrode fill <model.json> --name <name> [--hole <n>]` | Take a hole out again |
+| `einzel electrode repeat <model.json> --name <name> --count <n> --by-mm x,y[,z] [--step-volts <v>] [--alternate]` | Make it the first of a row of electrodes like it, evenly spaced |
 | `einzel electrode rename <model.json> --name <name> --as <name>` | What it is called |
 | `einzel electrode remove <model.json> --name <name>` | Take one out, with the settings nothing else uses |
 | `einzel ion add <model.json> --mz <Da> [--charge <n>] [--name <name>]` | Another kind of ion, otherwise like the last there is (see "Several kinds of ion") |
@@ -446,6 +449,16 @@ it. A repeated electrode is one declaration, so its copies go together, and one 
 **`turn` is about the electrode's own middle**, counterclockwise as seen looking back along the axis. The angle is a setting of the electrode's own, so it can be typed over or scanned, and
 the next turn about that axis changes it. A box and an imported part in a volume can be turned, and each copy of a repeated electrode turns about its own middle. The other shapes have no angle in the format,
 and the refusal says what to do instead.
+
+**`cut` makes a hole that goes right through**, along the axis `--through` names: `--radius-mm` for a round one, `--size-mm a,b` for a rectangular one, in the order of the two axes it does not go along.
+Without `--through` it goes the way the electrode is thinnest, and without `--at-mm` it is where the line the ions set off along meets the metal, or in the middle where it does not.
+Its place is kept as a distance from the electrode's middle, in settings of its own (`plateHoleX`, `plateHoleRadius`), and it is written longer than the electrode is thick by its own width at each end. So it goes where the electrode goes, and
+stays open when that is made thicker. In a cross-section it goes along z. `fill` takes one out with its settings, and `list` says how many there are.
+A ring round the axis has a bore and cannot be cut, and nor can a swept shape, a printed board, or an electrode that is turned. An electrode with a hole in it cannot be turned either.
+
+**`repeat` makes an electrode the first of a row**: `--count` in all, each `--by-mm` from the one before, named `ring-0`, `ring-1` and so on. It stays one declaration, as in the shipped ion funnel, so the row is moved, resized and cut together, and its count
+and spacing are settings (`ringCount`, `ringPitchX`). `--step-volts` makes the potential of each that much higher than of the one before, and `--alternate` puts the RF of every other one in the opposite phase, as a
+stacked-ring guide has it. A row that would overlap is refused, saying how long the electrode is.
 
 **`set` changes what one electrode holds and no other's.** `--volts` is its constant potential and `--rf-volts` its amplitude from the
 field's generator, less than zero for the opposite phase; a field with several generators needs `--drive <name>`. A setting that only this

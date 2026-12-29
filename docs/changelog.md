@@ -432,3 +432,16 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   with what each figure carries. That first version was committed before its test's result was read, and the test was failing.
 
   A new figure, `spotSize`, came from the same walk: the size of the spot on the detector is what a lens is built for, and there was no figure for it.
+
+- **A hole is cut in an electrode, and one electrode made into a row, from the card.** `einzel electrode cut`, `fill` and `repeat`. An aperture and a stack of rings are most of what instruments are made of, and both could be written only in the model's text.
+
+  **A hole is placed from the electrode's middle and reaches past its faces by its own width.** The first version carried it past by the electrode's thickness, and a plate made thicker by an ordinary resize was then given a second setting it did not need. A hole that
+  ends on a face is closed there by a rounding. Left to itself it goes the thin way, where the ions' line meets the metal: a plate that stopped the ion lets it through with nothing typed but **Cut**.
+
+  **A bare `0` is a length only by itself.** `ion-processor-3d` has electrodes about the axis, whose middle is written `0`, and `0 + plateHoleX` is refused as a number added to a length. Found by cutting every electrode of every shipped device, and by none of the three empty boxes.
+
+  A row stays one declaration, so the count and the spacing are settings and moving one moves all. Placed by numbers, it is given settings first, as a formula knows no units.
+
+  **Nine of 38 faults put into the hole's code failed no test**, and one of the nine changes nothing. The others were mostly one side of something whose other side was tested: a hole that misses past the high face, a plate behind the source, a hole ending exactly on a face.
+
+  The button that opened all of it was called **Move**.

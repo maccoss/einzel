@@ -581,7 +581,7 @@ public sealed partial class ElectrodeEditor
             _ = outcome.Name.Contains('"', StringComparison.Ordinal)
                 ? _session.Edit(described, text)
                 : _session.Edit(described, text, command(ShellSession.Quoted(_session.Journal.ModelPath)));
-            Made = outcome.Action is "add" or "copy" or "rename" ? (outcome.Repeated ? outcome.Name + "-0" : outcome.Name, outcome.Element) : null;
+            Made = outcome.Action is "add" or "copy" or "rename" or "repeat" ? (outcome.Repeated ? outcome.Name + "-0" : outcome.Name, outcome.Element) : null;
             _noted = true;
             Status = string.Join(" ", outcome.Notes.Select(n => char.ToUpperInvariant(n[0]) + SettingName().Replace(n[1..], m => Words.Of(m.Value)) + "."));
 

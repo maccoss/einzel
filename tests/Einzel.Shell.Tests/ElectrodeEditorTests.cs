@@ -26,6 +26,52 @@ public sealed class ElectrodeEditorTests : IDisposable
 
     private static ElectrodeHolding Clicked(string name) => new(name, 0, false, []);
 
+    /// <summary>A row is made from the card, by the command line it journals, and what is no number of electrodes is said.</summary>
+    [Fact]
+    public void ARowIsMadeFromTheCard()
+    {
+        var path = Path.Combine(_root, "rings.json");
+        ProjectCommands.New(path, "template", "empty-round-box");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["outline", path, "--set", "ringSizeX=4"]));
+
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+        var before = File.ReadAllText(path);
+
+        Assert.Empty(editor.RowForm());
+        editor.Select(Clicked("ring"));
+        Assert.True(editor.Repeats);
+        Assert.False(editor.Alternates);
+
+        // 48 to 52 mm of a box 100 long.
+        var form = editor.RowForm();
+        Assert.Equal([("count", "5"), ("by0", "8"), ("by1", "0"), ("step", "0")], form.Select(f => (f.Key, f.Value)));
+
+        foreach (var no in new[] { "1", "2.5", "1001" })
+        {
+            form[0].Value = no;
+            Assert.False(editor.Repeat(form, false));
+            Assert.Contains("whole number, 2 to 1000", editor.Status, StringComparison.Ordinal);
+        }
+
+        form[0].Value = "3";
+        form.Single(f => f.Key == "step").Value = "-12.5";
+        Assert.True(editor.Repeat(form, false), editor.Status);
+        Assert.Equal(("ring-0", 0), editor.Made);
+
+        editor.Select(Clicked("ring-1"));
+        Assert.Equal("ring", editor.Target!.Name);
+        Assert.False(editor.Repeats);
+        Assert.Empty(editor.RowForm());
+        Assert.False(editor.Repeat(form, false));
+
+        var made = File.ReadAllText(path);
+        var command = Assert.Single(session.Actions.Select(a => a.Command), c => c.StartsWith("einzel electrode repeat", StringComparison.Ordinal));
+        File.WriteAllText(path, before);
+        Assert.Equal(0, Einzel.Cli.Program.Main(command.Split(' ')[1..].Select(w => w.Trim('"')).ToArray()));
+        Assert.Equal(made, File.ReadAllText(path));
+    }
+
     /// <summary>
     /// A hole is offered where the ions meet the electrode, the thin way through it; one is cut and filled in from the card, and the
     /// lines that did it do it again.

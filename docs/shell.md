@@ -1622,7 +1622,7 @@ see the next section.
 
 ### Electrodes are moved, resized, copied, removed and added in the picture
 
-**Move** on an electrode's card opens the ways to change it: drag it in the picture, or type how far
+**Change** on an electrode's card opens the ways to change it: drag it in the picture, or type how far
 along each axis; drag one of its handles to make it larger or smaller; put a copy there; or take it out. **Add electrode** on the toolbar opens a form
 with a box for each number the shape needs, filled in with somewhere free. A click on Undo or
 Ctrl+Z takes any of it back.
@@ -1682,6 +1682,12 @@ The handles were checked there too, on the lens and on a rod of the segmented qu
 **Not done**: a handle for a polygon's corner, a swept shape, a CAD part or a tilted box, turning an electrode by dragging, and adding a prism or a swept shape from the window.
 
 **An electrode is turned on its card**, about x, y or z by a number of degrees (`einzel electrode turn`). The row is there for the shapes the format can turn, a box and an imported part. It is renamed there too.
+
+**A hole is cut from the card, and one electrode is made into a row** (`einzel electrode cut`, `fill` and `repeat`). **Cut a hole...** and **Repeat...** each open a short form in place of the card's other rows, filled in with what is likeliest: a hole
+where the ions meet the metal, and as many electrodes as there is room for, up to five, with gaps as wide as they are. A row's count and spacing are then settings in the list. Checked in a live window: a plate that stopped the ions was cut and let them
+through, and a ring was made five and undone.
+
+The button that opens these was called **Move**, and nobody would look for a hole behind that. It is **Change**.
 
 **A part from a CAD program is one of the shapes Add electrode offers.** Choose the STL or STEP file and the form says how large the part is and where it sits. The unit of an STL file is asked for, with inches among the
 answers, since the file does not say. A file from outside the project is copied to beside the model with the edit. Undo takes the electrode out and leaves that copy.

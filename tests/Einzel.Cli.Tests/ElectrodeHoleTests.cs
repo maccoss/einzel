@@ -134,6 +134,10 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output) : IDisposable
         // Along a way the ions do not go it is through the middle, and so is one in a plate they miss.
         Assert.Equal([50.0, 5.0, 0.0], ElectrodeCommand.SuggestHole(path, "plate", 0, "y")!.AtMm);
         Assert.Equal([50.0, 11.0, 0.0], ElectrodeCommand.SuggestHole(New("empty-3d-box"), "plate", 0, "x")!.AtMm);
+
+        // They set off from 5 mm, away from a plate behind them.
+        Assert.Equal(0, Program.Main(["outline", path, "--set", "plateCenterX=2"]));
+        Assert.Equal([2.0, 5.0, 0.0], ElectrodeCommand.SuggestHole(path, "plate", 0, "x")!.AtMm);
     }
 
     /// <summary>A second hole has settings of its own, and filling them in again leaves the document there was.</summary>
@@ -175,6 +179,10 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output) : IDisposable
         File.WriteAllText(path, model.ToJsonString());
 
         Do(path, ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 1.5, AtMm = [51.0, 6.0, 0.0] }));
+
+        // It is carried past both faces: a hole that ends on one is closed there by a rounding.
+        var hole = Read(path).Fields[0].Solve3D!.Electrodes.Single().Holes.Single().Bounds;
+        Assert.True(hole.MinZ < -0.003 && hole.MaxZ > 0.002, $"{hole.MinZ} to {hole.MaxZ}");
         HoldsTo(path, [49, 4, -2], [55, 9, 1], 2, [51, 6, 0], (a, b) => (a * a) + (b * b) < 2.25);
 
         Do(path, ElectrodeCommand.Move(path, "block", [2.0, 1.0, 3.0]));
@@ -254,6 +262,25 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output) : IDisposable
         Assert.True(metal.SignedDistance(0.05, 0.002, 0.0) < 0.0);
     }
 
+    /// <summary>The copies of a shape that says no middle can be cut only where they are all in one place.</summary>
+    [Fact]
+    public void CopiesInDifferentPlacesAreNotCutInOne()
+    {
+        var path = New("empty-3d-box");
+        var model = JsonNode.Parse(File.ReadAllText(path), null, new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true })!.AsObject();
+
+        model["fields"]![0]!["solve3d"]!["electrodes"] = JsonNode.Parse("""
+            [{ "name": "wedge", "shape": "prism", "axis": "z", "potential": { "value": 0, "unit": "V" },
+               "lower": { "value": -5, "unit": "mm" }, "upper": { "value": 5, "unit": "mm" },
+               "vertices": [{ "x": { "value": 20, "unit": "mm" }, "y": { "value": 4, "unit": "mm" } }, { "x": { "value": 28, "unit": "mm" }, "y": { "value": 4, "unit": "mm" } },
+                            { "x": { "value": 20, "unit": "mm" }, "y": { "value": 12, "unit": "mm" } }] }]
+            """);
+        File.WriteAllText(path, model.ToJsonString());
+        Do(path, ElectrodeCommand.Repeat(path, "wedge", new ElectrodeRow(3, [12.0, 0.0, 0.0])));
+
+        Assert.Contains("different places along x", Refused(() => ElectrodeCommand.Cut(path, "wedge", new NewHole { RadiusMm = 0.5, Through = "z", AtMm = [22.0, 6.0, 0.0] })).Constraint, StringComparison.Ordinal);
+    }
+
     /// <summary>What is no hole is refused with what to do about it.</summary>
     [Fact]
     public void WhatCannotBeCutSaysSo()
@@ -268,7 +295,12 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("two sizes", Why(new NewHole { SizeMm = [1.0, 1.0, 1.0] }), StringComparison.Ordinal);
         Assert.Contains("x, y or z", Why(new NewHole { RadiusMm = 1.0, Through = "w" }), StringComparison.Ordinal);
         Assert.Contains("3 numbers", Why(new NewHole { RadiusMm = 1.0, AtMm = [50.0, 0.0] }), StringComparison.Ordinal);
+        // A slot whose middle is outside still opens the edge it reaches over, by its own size and no more.
+        Assert.True(ElectrodeCommand.Cut(path, "plate", new NewHole { SizeMm = [4.0, 1.0], AtMm = [34.0, 11.0, 0.0], Through = "y" }).Outcome.Applied);
+        Assert.Contains("would miss", Why(new NewHole { SizeMm = [1.0, 4.0], AtMm = [34.0, 11.0, 0.0], Through = "y" }), StringComparison.Ordinal);
         Assert.Contains("would miss", Why(new NewHole { RadiusMm = 1.0, AtMm = [33.9, 11.0, 0.0] }), StringComparison.Ordinal);
+
+        Assert.Contains("would miss", Why(new NewHole { RadiusMm = 1.0, AtMm = [66.1, 11.0, 0.0] }), StringComparison.Ordinal);
 
         // One that takes the whole of it leaves nothing, and the file as it was.
         var (_, all) = ElectrodeCommand.Cut(path, "plate", new NewHole { RadiusMm = 40.0 });

@@ -111,7 +111,7 @@ public static class ViewportGestures
 
     /// <summary>What a drag does once it is known what it began on.</summary>
     /// <param name="drag">What the buttons and keys say.</param>
-    /// <param name="moving">Whether the selected electrode is being moved: the card's Move button is in.</param>
+    /// <param name="moving">Whether the selected electrode is being moved: the card's Change button is in.</param>
     /// <param name="onSelected">Whether the drag began on the selected electrode, or on a handle of it.</param>
     /// <returns>A move of the electrode in place of a turn; anything else as it was.</returns>
     /// <remarks>

@@ -246,6 +246,7 @@ public sealed record VerbFlags(
         ["electrode set"] = Of(["dry-run"], ["drive", "element", "name", "rf-mhz", "rf-volts", "volts"], 2, required: 2),
         ["electrode cut"] = Of(["dry-run"], ["at-mm", "element", "name", "radius-mm", "size-mm", "through"], 2, required: 2),
         ["electrode fill"] = Of(["dry-run"], ["element", "hole", "name"], 2, required: 2),
+        ["electrode repeat"] = Of(["alternate", "dry-run"], ["by-mm", "count", "element", "name", "step-volts"], 2, required: 2),
         ["electrode rename"] = Of(["dry-run"], ["as", "element", "name"], 2, required: 2),
         ["electrode remove"] = Of(["dry-run"], ["element", "name"], 2, required: 2),
         ["ion add"] = Of(["dry-run"], ["charge", "mz", "name"], 2, required: 2),

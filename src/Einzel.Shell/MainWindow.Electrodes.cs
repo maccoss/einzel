@@ -45,6 +45,7 @@ public sealed partial class MainWindow
         this.FindControl<Button>("RemoveElectrode")!.Click += (_, _) => Edited(_editor?.Remove());
 
         WireHoles();
+        WireRows();
 
         var adding = this.FindControl<ToggleButton>("AddElectrode")!;
         var where = this.FindControl<ComboBox>("AddTo")!;
@@ -190,6 +191,7 @@ public sealed partial class MainWindow
         List("ElectrodeTurning", "TurnAbout", _editor?.TurnWays ?? []);
         List("ElectrodeFilling", "FillWhich", _editor?.Holes ?? []);
         ShowHoleForm();
+        ShowRowForm();
     }
 
     // The electrode the boxes for a hole were made for.
@@ -205,7 +207,7 @@ public sealed partial class MainWindow
         kind.SelectedIndex = 0;
         this.FindControl<ItemsControl>("HoleFields")!.ItemTemplate = this.FindControl<ItemsControl>("AddFields")!.ItemTemplate;
 
-        cutting.IsCheckedChanged += (_, _) => ShowHoleForm();
+        cutting.IsCheckedChanged += (_, _) => FormAsked(cutting, "RepeatElectrode");
         kind.SelectionChanged += (_, _) => FillHoleForm();
         way.SelectionChanged += (_, _) => FillHoleForm();
         this.FindControl<Button>("CutCancel")!.Click += (_, _) => cutting.IsChecked = false;
@@ -233,7 +235,6 @@ public sealed partial class MainWindow
 
         cutting.IsVisible = target is not null;
         this.FindControl<StackPanel>("HoleCard")!.IsVisible = show;
-        this.FindControl<StackPanel>("ElectrodeShaping")!.IsVisible = !show;
 
         if (!show)
         {
@@ -249,6 +250,70 @@ public sealed partial class MainWindow
             way.IsVisible = ways.Count > 1;
             way.SelectedIndex = _editor!.HoleWay;
             FillHoleForm();
+        }
+    }
+
+    // The electrode the boxes for a row were made for.
+    private (string Name, int Element)? _rowed;
+
+    private void WireRows()
+    {
+        var repeating = this.FindControl<ToggleButton>("RepeatElectrode")!;
+
+        this.FindControl<ItemsControl>("RowFields")!.ItemTemplate = this.FindControl<ItemsControl>("AddFields")!.ItemTemplate;
+        repeating.IsCheckedChanged += (_, _) => FormAsked(repeating, "CutHole");
+        this.FindControl<Button>("RepeatCancel")!.Click += (_, _) => repeating.IsChecked = false;
+        this.FindControl<Button>("RepeatNow")!.Click += (_, _) =>
+        {
+            var made = _editor?.Repeat(
+                this.FindControl<ItemsControl>("RowFields")!.ItemsSource as IReadOnlyList<ElectrodeField> ?? [],
+                this.FindControl<CheckBox>("RowAlternate") is { IsVisible: true, IsChecked: true });
+
+            if (made == true)
+            {
+                repeating.IsChecked = false;
+            }
+
+            Edited(made);
+        };
+    }
+
+    /// <summary>One form at a time: asking for either puts the other away.</summary>
+    private void FormAsked(ToggleButton asked, string other)
+    {
+        if (asked.IsChecked == true)
+        {
+            this.FindControl<ToggleButton>(other)!.IsChecked = false;
+        }
+
+        ShowHoleForm();
+        ShowRowForm();
+    }
+
+    /// <summary>Shows the boxes for a row while one is being made, made afresh for another electrode and kept for the same one.</summary>
+    private void ShowRowForm()
+    {
+        var repeating = this.FindControl<ToggleButton>("RepeatElectrode")!;
+        var target = _editor is { Repeats: true, Target: { } t } ? (t.Name, t.Element) : ((string, int)?)null;
+        var show = repeating.IsChecked == true && target is not null;
+
+        repeating.IsVisible = target is not null;
+        this.FindControl<StackPanel>("RowCard")!.IsVisible = show;
+        this.FindControl<StackPanel>("ElectrodeShaping")!.IsVisible = !show && !this.FindControl<StackPanel>("HoleCard")!.IsVisible;
+
+        if (!show)
+        {
+            _rowed = null;
+            return;
+        }
+
+        this.FindControl<CheckBox>("RowAlternate")!.IsVisible = _editor!.Alternates;
+
+        if (_rowed != target)
+        {
+            _rowed = target;
+            this.FindControl<CheckBox>("RowAlternate")!.IsChecked = _editor.Alternates;
+            Items("RowFields", _editor.RowForm());
         }
     }
 

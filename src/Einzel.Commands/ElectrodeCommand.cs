@@ -46,6 +46,9 @@ public sealed record DeclaredElectrode(
     /// <summary>The axes a hole can be cut through it along, as letters; empty where none can.</summary>
     public string Cuts { get; init; } = string.Empty;
 
+    /// <summary>Whether it can be made into a row of electrodes like it.</summary>
+    public bool Repeats { get; init; }
+
     /// <summary>How many holes are cut in it.</summary>
     public int Holes { get; init; }
 
@@ -417,6 +420,7 @@ public static partial class ElectrodeCommand
                     Faces = [.. FacesOf(solve, electrode, volume, parts.Count > 0 && !parts.Any(p => p.Low[1] > AxisMm))],
                     Turns = TurnsOf(solve, electrode, volume),
                     Cuts = CutsOf(solve, electrode, volume),
+                    Repeats = Repeats(solve, electrode, volume),
                     Holes = (electrode["subtract"] as JsonArray)?.Count ?? 0,
                     Volts = volts,
                     Supplies = supplies,
@@ -1133,7 +1137,7 @@ public static partial class ElectrodeCommand
                 notes.Add($"a hole that came out of '{target.Name}' no longer does: the metal now goes past the hole's end, so make the hole longer if it is to stay open");
             }
 
-            if (copies > 1)
+            if (copies > 1 && action != "repeat")
             {
                 notes.Add($"'{target.Name}' is one declaration repeated {copies} times, so all {copies} changed together");
             }

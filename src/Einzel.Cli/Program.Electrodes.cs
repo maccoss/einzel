@@ -25,6 +25,7 @@ public static partial class Program
         + "       einzel electrode cut <model.json> --name <name> --radius-mm <r> | --size-mm <a>,<b>\n"
         + "                            [--through x|y|z] [--at-mm x,y,z]\n"
         + "       einzel electrode fill <model.json> --name <name> [--hole <n>]\n"
+        + "       einzel electrode repeat <model.json> --name <name> --count <n> --by-mm x,y[,z] [--step-volts <v>] [--alternate]\n"
         + "       einzel electrode rename <model.json> --name <name> --as <name>\n"
         + "       einzel electrode remove <model.json> --name <name>\n"
         + "each but list also takes [--element <n>] [--dry-run], and all take [--json]\n";
@@ -51,6 +52,8 @@ public static partial class Program
                 return ElectrodeCut(options);
             case "fill":
                 return ElectrodeFill(options);
+            case "repeat":
+                return ElectrodeRepeat(options);
             case "rename":
                 return ElectrodeRename(options);
             case "remove":
@@ -161,6 +164,25 @@ public static partial class Program
         && TryWholeFlag(options, "hole", 0, 1, int.MaxValue, out var hole, "a hole's number,")
             ? Finish(options, ElectrodeCommand.Fill(model, name, hole == 0 ? null : hole, element))
             : (int)ExitCode.ValidationFailure;
+
+    private static int ElectrodeRepeat(CommandLine options)
+    {
+        if (!Named(options, "repeat", out var model, out var name, out var element)
+            || !TryWholeFlag(options, "count", 0, 2, ElectrodeCommand.MostCopies, out var count, "how many electrodes there are to be,")
+            || !TryNumberFlag(options, "step-volts", "a potential in volts", out var step))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        if (count == 0)
+        {
+            return UsageRefusal(options, ElectrodeUsage, "electrode repeat needs --count", FlagPath.Of("count"));
+        }
+
+        return TryBy(options, out var by)
+            ? Finish(options, ElectrodeCommand.Repeat(model, name, new ElectrodeRow(count, by) { StepVolts = step ?? 0.0, Alternate = options.Has("alternate") }, element))
+            : (int)ExitCode.ValidationFailure;
+    }
 
     private static int ElectrodeSet(CommandLine options)
     {

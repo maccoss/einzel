@@ -849,8 +849,8 @@
                 <StackPanel x:Name="ElectrodeSetting" Spacing="4" />
                 <TextBlock x:Name="SettingAbout" FontSize="12" Foreground="#505860" TextWrapping="Wrap" IsVisible="False" />
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <ToggleButton x:Name="MoveElectrode" Content="Move" MinWidth="56"
-                                ToolTip.Tip="Move, resize, copy or remove this electrode. While this is in, drag the electrode in the picture and it goes along whichever of its axes the mouse follows; drag one of the handles round it and that side goes." />
+                  <ToggleButton x:Name="MoveElectrode" Content="Change" MinWidth="56"
+                                ToolTip.Tip="Move, resize, rename, copy, repeat or remove this electrode, or cut a hole in it. While this is in, drag the electrode in the picture and it goes along whichever of its axes the mouse follows; drag one of the handles round it and that side goes." />
                   <Button x:Name="HideElectrode" Content="Hide" MinWidth="56"
                           Background="#E4E8EC" Foreground="#202830"
                           ToolTip.Tip="Leave this electrode out of the picture. The field and the flights are unchanged." />
@@ -865,7 +865,7 @@
                 -->
                 <StackPanel x:Name="ElectrodeMoving" Spacing="5" IsVisible="False" Margin="0,3,0,0">
                   <TextBlock x:Name="MoveAbout" FontSize="12" Foreground="#6B4E00" TextWrapping="Wrap" />
-                  <!-- Out of the way while a hole is being cut, whose boxes need the room. -->
+                  <!-- Out of the way while a hole or a row is being made, whose boxes need the room. -->
                   <StackPanel x:Name="ElectrodeShaping" Spacing="5">
                   <TextBlock x:Name="MoveHint" FontSize="12" Foreground="#505860" TextWrapping="Wrap" />
                   <StackPanel Orientation="Horizontal" Spacing="8">
@@ -923,8 +923,21 @@
                             ToolTip.Tip="Fill that hole with metal, as though it had never been cut" />
                   </StackPanel>
                   </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="6">
                   <ToggleButton x:Name="CutHole" Content="Cut a hole..."
                                 ToolTip.Tip="Cut a round or rectangular hole right through the electrode. It goes with the electrode when that is moved, and its place and size are settings." />
+                  <ToggleButton x:Name="RepeatElectrode" Content="Repeat..."
+                                ToolTip.Tip="Make a row of electrodes like this one, evenly spaced, as in an ion guide or a stack of rings. How many and how far apart are settings." />
+                  </StackPanel>
+                  <!-- `einzel electrode repeat`. -->
+                  <StackPanel x:Name="RowCard" Spacing="6" IsVisible="False" Margin="8,0,0,0">
+                    <ItemsControl x:Name="RowFields" Width="250" HorizontalAlignment="Left" />
+                    <CheckBox x:Name="RowAlternate" Content="RF of every other one in the opposite phase" FontSize="12" Foreground="#303840" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Button x:Name="RepeatNow" Content="Repeat" MinWidth="56" />
+                      <Button x:Name="RepeatCancel" Content="Cancel" MinWidth="56" />
+                    </StackPanel>
+                  </StackPanel>
                   <StackPanel x:Name="HoleCard" Spacing="6" IsVisible="False" Margin="8,0,0,0">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <ComboBox x:Name="HoleKind" MinHeight="26" Padding="6,2" FontSize="12" AutomationProperties.Name="Round or rectangular" />
