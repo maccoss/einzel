@@ -548,6 +548,11 @@ public sealed class StepReaderTests(ITestOutputHelper output)
             Bytes(System.Text.RegularExpressions.Regex.Replace(box, @"#100 = [^;]*;\n", string.Empty, System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5))), null, null));
         Assert.Throws<FormatException>(() => StepReader.Read(Bytes(box[..(box.Length / 2)]), null, null));
 
+        // A digit gained: the mesh of a part that size was cut finer without end.
+        var far = Assert.Throws<FormatException>(() => StepReader.Read(
+            Bytes(new System.Text.RegularExpressions.Regex(@"CARTESIAN_POINT\('',\([^,]*,", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)).Replace(box, "CARTESIAN_POINT('',(2.83E98,", 1)), null, null));
+        Assert.Contains("farther than", far.Message, StringComparison.Ordinal);
+
         // Not a STEP file at all.
         Assert.False(StepReader.Looks("solid box\nfacet normal 0 0 1\n"u8));
         Assert.True(StepReader.Looks(Bytes(box)));

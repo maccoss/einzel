@@ -508,4 +508,60 @@ public sealed class ProjectViewTests(ITestOutputHelper output) : IDisposable
         Directory.CreateDirectory(Path.Combine(_root, "models"));
         Assert.Empty(ProjectCommand.Execute(_root).Models);
     }
+
+    /// <summary>
+    /// A model in a plain folder has its studies beside it, and running one by its own path writes to the same place describing it does. The
+    /// results went to studies/results, and the ones the project shows stayed out of date however often it was run.
+    /// </summary>
+    [Fact]
+    public void AStudyRunByItsPathWritesWhereItWasFirstWritten()
+    {
+        Directory.CreateDirectory(_root);
+        var model = Path.Combine(_root, "box.json");
+        Assert.Equal(0, Cli("new", model, "--from-template", "empty-flat-box").ExitCode);
+        Assert.Equal(0, Cli("scan", model, "--parameter", "platePotential", "--from", "0", "--to", "10", "--figure", "flightTime", "--points", "2").ExitCode);
+
+        var study = Assert.Single(Directory.GetFiles(Path.Combine(_root, "studies"), "*.json"));
+        Assert.Equal(0, Cli("outline", model, "--set", "ion/massToCharge=600").ExitCode);
+        Assert.False(ProjectCommand.Execute(_root).Models.Single(m => m.Path.EndsWith("box.json", StringComparison.Ordinal)).Current);
+
+        Assert.Equal(0, Cli("scan", study).ExitCode);
+        Assert.False(Directory.Exists(Path.Combine(_root, "studies", "results")));
+        Assert.True(ProjectCommand.Execute(_root).Models.Single(m => m.Path.EndsWith("box.json", StringComparison.Ordinal)).Current);
+    }
+
+    /// <summary>A folder is its own project where it is in none, and a model in a folder that happens to be called tests is that folder's.</summary>
+    [Fact]
+    public void AFolderIsItsOwnProject()
+    {
+        var folder = Path.Combine(_root, "tests");
+        Directory.CreateDirectory(folder);
+        Assert.Equal(folder, Einzel.Project.ProjectLayout.Of(folder).Root);
+
+        var model = Path.Combine(folder, "box.json");
+        Assert.Equal(0, Cli("new", model, "--from-template", "empty-flat-box").ExitCode);
+        Assert.Equal(folder, Einzel.Project.ProjectLayout.Of(model).Root);
+
+        var other = Path.Combine(folder, "flight.json");
+        File.WriteAllText(other, "{ \"model\": \"../box.json\" }");
+        Assert.Equal(_root, Einzel.Project.ProjectLayout.Of(other).Root);
+    }
+
+    /// <summary>A model kept outside models/ that has been run is listed with its results, which may be out of date like any other's.</summary>
+    [Fact]
+    public void AModelKeptElsewhereIsListedOnceItIsRun()
+    {
+        Init();
+        Directory.CreateDirectory(Path.Combine(_root, "old"));
+        var model = Path.Combine(_root, "old", "box.json");
+        Assert.Equal(0, Cli("new", model, "--from-template", "empty-flat-box").ExitCode);
+        Assert.DoesNotContain(ProjectCommand.Execute(_root).Models, m => m.Path.EndsWith("box.json", StringComparison.Ordinal));
+
+        Assert.Equal(0, Cli("run", model).ExitCode);
+        Assert.Equal(0, Cli("outline", model, "--set", "ion/massToCharge=600").ExitCode);
+
+        var listed = Assert.Single(ProjectCommand.Execute(_root).Models, m => m.Path.EndsWith("box.json", StringComparison.Ordinal));
+        Assert.True(listed.Ran);
+        Assert.False(listed.Current);
+    }
 }

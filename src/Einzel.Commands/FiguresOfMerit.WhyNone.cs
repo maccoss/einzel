@@ -34,23 +34,18 @@ public static partial class FiguresOfMerit
     /// <param name="model">The model it was asked of.</param>
     /// <param name="energySpread">The energy spread the figures of an acceptance were asked over.</param>
     /// <param name="ions">How many ions those launched.</param>
+    /// <param name="earned">The codes of what was found in looking for it, some of which are why there is none.</param>
     /// <returns>A clause a sentence can end with, such as "none of the 300 ions reached the detector: 212 hit 'ring3'".</returns>
     /// <remarks>
     /// Read off the flight the figure was asked of, where the caller shares it (<see cref="ShareFlightsWithin"/>), and off one more of
     /// the same ions where not. What the flight earned was told when the figure was asked for and is not told again.
     /// </remarks>
-    internal static string? WhyNone(string name, CompiledModel model, double energySpread = DefaultEnergySpread, int ions = DefaultIons)
+    internal static string? WhyNone(string name, CompiledModel model, double energySpread = DefaultEnergySpread, int ions = DefaultIons, IEnumerable<string>? earned = null)
     {
-        // Nothing here is flown again for a density: its figures are read off its run, and each is absent for one reason.
+        // Nothing here is flown again for a density: its figures are read off its run, and what reading one found is handed over.
         if (StepsADensity(model))
         {
-            return name switch
-            {
-                "transitTime" => "none of the ions had reached the detector when the run ended",
-                "mobilityResolvingPower" => "no peak of ions came out during the ramp",
-                "radialSpread" => "no ions were left in the instrument when the run ended",
-                _ => null,
-            };
+            return OfTheDensity(name, model, [.. earned ?? []]);
         }
 
         return name switch
@@ -68,6 +63,10 @@ public static partial class FiguresOfMerit
             "axisCrossing" => "the ion does not cross the axis" + (OneIonsEnd(model) is { } end ? ", and" + end["the ion".Length..] : string.Empty),
             "secularFrequencyX" or "secularFrequencyY" or "secularFrequencyZ" when !IsDriven(model, Untold) =>
                 "nothing in the model is driven with RF, so its ions have no slow motion under a fast one; ask for an oscillation frequency",
+            "secularFrequencyX" or "secularFrequencyY" or "secularFrequencyZ" when SwingsUnderADrive(model, name[^1] - 'X') =>
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"the ion swings along {char.ToLowerInvariant(name[^1])} more slowly or faster than was looked for, which is from {SlowestSecular:0.##} to {FastestSecular:0.##} of the RF's frequency"),
             "secularFrequencyX" or "secularFrequencyY" or "secularFrequencyZ" or "oscillationFrequencyX" or "oscillationFrequencyY" or "oscillationFrequencyZ" =>
                 $"the ion does not swing to and fro along {char.ToLowerInvariant(name[^1])} twice, which it takes to have a frequency",
             _ => null,
@@ -77,7 +76,9 @@ public static partial class FiguresOfMerit
     /// <summary>Why each figure a run has no value for has none, by name; without those nothing more is known of.</summary>
     /// <param name="model">The model that ran.</param>
     /// <param name="has">Whether the run gave a figure.</param>
-    internal static IReadOnlyDictionary<string, string> WhyNone(CompiledModel model, Func<string, bool> has)
+    /// <param name="known">Why, for the figures whose reason was found as they were read (<see cref="MeasureDensity"/>).</param>
+    internal static IReadOnlyDictionary<string, string> WhyNone(
+        CompiledModel model, Func<string, bool> has, IReadOnlyDictionary<string, string>? known = null)
     {
         var density = StepsADensity(model);
         var reasons = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -86,6 +87,7 @@ public static partial class FiguresOfMerit
         {
             var why = name switch
             {
+                _ when known?.GetValueOrDefault(name) is { } found => found,
                 "energyDrift" => "it checks the calculation and not the instrument",
                 _ when density && !StepsOnlyADensity(model) => "the run follows a density in one phase and flies ions in another, and the figure would be of one of them",
                 _ when density && !OfADensity.Contains(name, StringComparer.Ordinal) => "it is of ions that are flown, and this run follows a density",
@@ -100,7 +102,7 @@ public static partial class FiguresOfMerit
                     "the model is driven with RF, and how fast its ions swing under that is their secular frequency",
 
                 // The names say which way, so the three are one line of a list.
-                _ => WhyNone(name, model)?.Replace($" along {char.ToLowerInvariant(name[^1])} twice", " that way twice", StringComparison.Ordinal),
+                _ => WhyNone(name, model)?.Replace($" along {char.ToLowerInvariant(name[^1])} ", " that way ", StringComparison.Ordinal),
             };
 
             if (why is not null)
@@ -110,6 +112,39 @@ public static partial class FiguresOfMerit
         }
 
         return reasons;
+    }
+
+    private static string? OfTheDensity(string name, CompiledModel model, IReadOnlyCollection<string> earned)
+    {
+        const string NoneArrived = "none of the ions had reached the detector when the run ended";
+        var ramped = model.Phases.SelectMany(p => p.Ramps).ToList();
+
+        return name switch
+        {
+            "transitTime" when model.Cloud.RateIonsPerSecond > 0.0 || model.Species.Any(s => s.RateIonsPerSecond > 0.0) =>
+                "ions are let in all the while, and an arrival does not say when that ion was",
+            "transitTime" => NoneArrived,
+            "mobilityResolvingPower" when ramped.Count == 0 => "it is read against a setting that a phase ramps, and no phase ramps one",
+            "mobilityResolvingPower" when ramped.Count > 1 => "it is read against one ramp, and the phases have several",
+            "mobilityResolvingPower" when ramped[0].Start.SiValue == ramped[0].End.SiValue => "it is read against a ramp, and the one there is ends where it starts",
+            "mobilityResolvingPower" when earned.Contains(PeakOutsideRamp) => "the ions came out before the ramp began or after it ended",
+            "mobilityResolvingPower" when earned.Contains(PeakUnresolved) => "all the ions came out within one step of the calculation, which gives their peak no width",
+            "mobilityResolvingPower" => NoneArrived,
+            "radialSpread" when model.Phases.Count > 0 => "how the ions lie at the end is not kept for a run with phases",
+            "radialSpread" => "no ions were left in the instrument when the run ended",
+            _ => null,
+        };
+    }
+
+    // Whether the ion goes to and fro, where no line of it was found among those looked for.
+    private static bool SwingsUnderADrive(CompiledModel model, int axis)
+    {
+        var (launch, species, field, settings, detector, collisions) = Setup(model, report: Untold);
+
+        return field is Fields.ITimeVaryingField driven
+            && Oscillated(
+                Recorded(model, new TrajectoryRecorder(driven.ShortestPeriodSeconds / 16.0), launch, species, field, settings, detector, collisions, Untold).Samples,
+                axis);
     }
 
     private static void Untold(ValidityWarning warning)

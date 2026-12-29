@@ -410,9 +410,18 @@ internal sealed class StepReader
         return (high - low).Length;
     }
 
+    // In the file's own unit, whichever that is.
+    private const double FarthestPoint = 1e7;
+
     private static Vec3 Point(StepRecord record)
     {
         var numbers = List(Part(record, "CARTESIAN_POINT")[1]);
+
+        // A digit lost or gained in the file makes a part the size of a planet, whose faces are then cut up without end.
+        if (numbers.Any(n => !(Math.Abs(Number(n)) <= FarthestPoint)))
+        {
+            throw new FormatException(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"a point is farther than {FarthestPoint:G1} from the file's origin, which no part is"));
+        }
 
         return numbers.Count switch
         {

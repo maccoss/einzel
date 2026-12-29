@@ -114,7 +114,10 @@ public sealed class FigureRow : INotifyPropertyChanged
     public bool MovesBeyond { get; private set; }
 
     /// <summary>Whether it was worked out and stays within the interval.</summary>
-    public bool StaysWithin => FinerMesh.Length > 0 && !MovesBeyond;
+    public bool StaysWithin => FinerMesh.Length > 0 && !MovesBeyond && !MovesForEither;
+
+    /// <summary>Whether it is of one ion in a gas and moved, which its interval does not judge.</summary>
+    public bool MovesForEither { get; private set; }
 
     /// <summary>Takes in what it is on a finer mesh.</summary>
     /// <param name="checkedOn">The figure on both.</param>
@@ -123,6 +126,7 @@ public sealed class FigureRow : INotifyPropertyChanged
         ArgumentNullException.ThrowIfNull(checkedOn);
 
         MovesBeyond = checkedOn.Beyond;
+        MovesForEither = checkedOn.OneHistory && !checkedOn.Stays;
         FinerMesh = checkedOn.Finer is { } now && checkedOn.Moved is not null && !checkedOn.Stays
             ? $"{Words.WithUnit(Number(now.Value), now.Unit)} at half the cell size: {MeshCommand.Move(checkedOn)}"
             : $"At half the cell size: {MeshCommand.Move(checkedOn)}";

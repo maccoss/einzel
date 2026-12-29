@@ -148,6 +148,18 @@ public static class RegimeCommand
         var model = ModelFile.Compiled(absolute);
         var warnings = new List<ValidityWarning>();
 
+        // Which is no verdict on the gas, and is not to be told as one: a run's exit code for a regime that does not hold says that.
+        if (model.IsFlownMixture)
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = "/species",
+                Constraint = $"the gas is checked along the path of one ion, and the model has {model.Species.Count} kinds",
+                Suggestion = "check a copy of the model with one of them as its \"ion\"; 'einzel run' judges the gas for every one of them",
+            });
+        }
+
         // THE SOLVE IS THE LONGEST SILENT STRETCH, as it is of a run, so it is announced
         // before it starts and its end is announced with how long it took.
         announce?.Invoke(
@@ -200,6 +212,12 @@ public static class RegimeCommand
                 + "trajectories, so there is no path to report the regime along. The "
                 + "numbers still vary in space; what is missing is the route through them",
                 WarningSeverity.Provenance));
+
+            // Whether the gas is thick enough for one needs no path.
+            if (DiffusionRun.TooThin(gas) is { } thin)
+            {
+                warnings.Add(thin);
+            }
 
             return new RegimeProfile(absolute, model.TransportMode, 0.0, [], [], warnings);
         }

@@ -56,11 +56,14 @@ public sealed record MeasuredSpan((double X, double Y, double Z) From, (double X
                 : null;
         }
 
-        var written = parts.SelectMany(p => p.Split(',')).Max(w => w.Contains('.', StringComparison.Ordinal) ? w.Trim().Length - w.Trim().IndexOf('.', StringComparison.Ordinal) - 1 : 0);
+        var written = parts.SelectMany(p => p.Split(',')).Max(Digits);
 
         // A slope of whole numbers is seldom a whole number long.
         var square = new[] { from.X == to.X, from.Y == to.Y, from.Z == to.Z }.Count(same => same) == 2;
         return new MeasuredSpan(from, to, Math.Min(MostDigits, square ? written : Math.Max(written, 2)));
+
+        // After the point once it is written out: 12e-1 is 1.2.
+        static int Digits(string w) => decimal.TryParse(w.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? n.Scale : 0;
 
         (double X, double Y, double Z)? Place(string of)
         {
@@ -71,7 +74,7 @@ public sealed record MeasuredSpan((double X, double Y, double Z) From, (double X
 }
 
 /// <summary>One of the ions drawn, to be drawn over the others.</summary>
-/// <param name="Member">Its number, from 1, among those of its kind.</param>
+/// <param name="Member">Its number, from 1, among those of its kind. A run's files count from 0.</param>
 /// <param name="Species">Its kind, or null where the model has one.</param>
 /// <param name="AtUs">The instant to mark on its path, in microseconds; null for when the ions are drawn, or where it ended.</param>
 public sealed record SelectedIon(int Member, string? Species = null, double? AtUs = null);

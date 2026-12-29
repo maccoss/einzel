@@ -57,6 +57,8 @@ public sealed partial class MainWindow
             switch ((e.Source as Button)?.DataContext)
             {
                 case ParameterRow { Elsewhere: true } row when _tree?.WorkedOutFrom(row) is { } from:
+                    // Listed where the search is cleared, which choosing the group that is chosen already does not do.
+                    this.FindControl<TextBox>("ParameterSearch")!.Text = string.Empty;
                     this.FindControl<ListBox>("SettingGroups")!.SelectedItem = ParameterRow.Instrument;
 
                     if (!from.Editable)

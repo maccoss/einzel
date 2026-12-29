@@ -276,9 +276,38 @@ public static class StudyBinding
     /// <param name="study">The study.</param>
     /// <param name="document">The model it is of.</param>
     /// <returns>The same instrument, and the same document where the study varies parameters alone.</returns>
-    /// <exception cref="EinzelException">The study names a setting the model does not have, or one that is not a value along a range.</exception>
-    internal static ModelDocument Of(StudyDocument study, ModelDocument document) => ModelSettings.Varying(document,
-        [study.Scan?.Parameter, study.Scan?.Against?.Parameter, study.Boundary?.Parameter, .. (study.Channels ?? []).Select(c => c?.Parameter), .. (study.Variables ?? []).Select(v => v?.Parameter)]);
+    /// <exception cref="EinzelException">
+    /// The study names a setting the model does not have, or one that is not a value along a range, or a parameter every phase gives a value of its own.
+    /// </exception>
+    internal static ModelDocument Of(StudyDocument study, ModelDocument document)
+    {
+        List<(string Path, string? Name)> varied =
+        [
+            ("/scan/parameter", study.Scan?.Parameter), ("/scan/against/parameter", study.Scan?.Against?.Parameter), ("/boundary/parameter", study.Boundary?.Parameter),
+            .. (study.Channels ?? []).Select((c, i) => ($"/channels/{i}/parameter", c?.Parameter)),
+            .. (study.Variables ?? []).Select((v, i) => ($"/variables/{i}/parameter", v?.Parameter)),
+        ];
+
+        var held = ModelSettings.HeldByEveryPhase(document);
+
+        if (varied.Find(v => v.Name is not null && held.Contains(v.Name)) is { Name: { } name, Path: var path })
+        {
+            throw new EinzelException(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = path,
+                Constraint = Held(name),
+                Suggestion = document.Sequence is { Count: > 0 }
+                    ? $"vary what a phase sets it to, as sequence/0/set/{name}, or take it out of the phases"
+                    : "take it out of the stages, or move them to the model's \"sequence\", where what a phase sets can be varied",
+            });
+        }
+
+        return ModelSettings.Varying(document, varied.Select(v => v.Name));
+    }
+
+    /// <summary>Why a study of a parameter the phases give every value of would show nothing.</summary>
+    internal static string Held(string name) => $"every phase gives '{name}' a value of its own, so varying the one outside them would change nothing";
 
     /// <summary>The perturbation channels a tolerance sweep runs.</summary>
     /// <param name="study">The study.</param>

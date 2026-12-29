@@ -1190,6 +1190,8 @@
                                      IsVisible="{Binding StaysWithin}" />
                           <TextBlock Text="{Binding FinerMesh}" FontSize="10" Foreground="#E08A70" TextWrapping="Wrap"
                                      IsVisible="{Binding MovesBeyond}" />
+                          <TextBlock Text="{Binding FinerMesh}" FontSize="10" Foreground="#9A9A9A" TextWrapping="Wrap"
+                                     IsVisible="{Binding MovesForEither}" />
                           <TextBlock Text="{Binding Tested}" FontSize="10" Foreground="#8FB98F" TextWrapping="Wrap"
                                      IsVisible="{Binding Holds}" />
                           <TextBlock Text="{Binding Tested}" FontSize="10" Foreground="#E08A70" TextWrapping="Wrap"
