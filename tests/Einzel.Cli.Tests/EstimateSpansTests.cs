@@ -531,8 +531,9 @@ public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(3.0, flown.TrajectorySeconds, 9);
             Assert.NotEmpty(model.Phases);
 
-            // A run walked phase by phase flies its ion once and no convergence ladder.
-            Assert.Equal(1.0, flown.FlightsBilled);
+            // A run walked phase by phase flies each ion of its cloud once and no convergence ladder besides.
+            Assert.Equal(64, model.Cloud.Ions);
+            Assert.Equal(64.0, flown.FlightsBilled);
         }
     }
 
