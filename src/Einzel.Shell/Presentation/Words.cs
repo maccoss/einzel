@@ -61,6 +61,28 @@ public static partial class Words
         _ => word,
     };
 
+    /// <summary>Advice with the choice it names called what the window's list calls it.</summary>
+    /// <param name="advice">What to do, in the words the command line shares, which name a choice as the file has it.</param>
+    /// <returns>The same sentence, with such a choice in quotation marks as the list has it.</returns>
+    public static string Advice(string advice) => ChoiceNamed().Replace(advice, m =>
+    {
+        var setting = m.Groups["setting"].Value switch
+        {
+            "ions push on each other" => "transport/spaceCharge",
+            "what is followed" => "transport/mode",
+            "density steps" => "transport/densityStep/scheme",
+            _ => string.Empty,
+        };
+
+        var word = m.Groups["word"].Value;
+        var shown = Choice(setting, word);
+
+        return shown == word ? m.Value : $"{m.Groups["before"].Value}\"{shown}\"";
+    });
+
+    [GeneratedRegex("(?<before>\"(?<setting>[^\"]+)\"(?: back)? to )(?<word>[A-Za-z]+)")]
+    private static partial Regex ChoiceNamed();
+
     /// <summary>What a setting left out of the model means.</summary>
     /// <param name="setting">Which setting, as the outline names it.</param>
     /// <returns>A word or two, to stand in its empty box.</returns>

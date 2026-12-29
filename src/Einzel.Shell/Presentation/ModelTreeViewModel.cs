@@ -85,7 +85,7 @@ public sealed partial class ParameterRow(ParameterOutline outline)
 
     /// <summary>Its value, or the expression that derives it.</summary>
     public string Shown { get; } = outline.Expression
-        ?? outline.Value?.ToString("G6", CultureInfo.InvariantCulture)
+        ?? (outline.Value is { } given ? Written(given) : null)
         ?? string.Empty;
 
     /// <summary>Its value in that unit; null for a calculated one.</summary>
@@ -102,6 +102,11 @@ public sealed partial class ParameterRow(ParameterOutline outline)
 
     /// <summary>The bounds it declares, as a phrase, or empty when it declares none.</summary>
     public string Bounds { get; } = OutlineCommand.BoundsText(outline) ?? string.Empty;
+
+    /// <summary>A value the model gives, as it is written: every digit of a whole number, which may be a seed, and ten of any other.</summary>
+    internal static string Written(double value) => Math.Abs(value) < 1e15 && value == Math.Truncate(value)
+        ? (value + 0.0).ToString("0", CultureInfo.InvariantCulture)
+        : value.ToString("G10", CultureInfo.InvariantCulture);
 
     /// <summary>What it means, with each word it may hold called what the list beside it calls it.</summary>
     public string Description => Choices.Count == 0 ? _description
@@ -678,7 +683,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         var called = ModelSettings.Is(name) ? Parameters.FirstOrDefault(p => p.Name == name)?.Label ?? name : name;
 
         return Set(
-            string.Create(CultureInfo.InvariantCulture, $"set {called} to {value:G6}"),
+            string.Create(CultureInfo.InvariantCulture, $"set {called} to {ParameterRow.Written(value)}"),
             [(name, value.ToString("R", CultureInfo.InvariantCulture))]);
     }
 

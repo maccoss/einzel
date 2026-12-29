@@ -25,7 +25,7 @@ public sealed class WarningNote : INotifyPropertyChanged
 
         Severity = warning.Severity;
         Says = words.Says;
-        Do = words.Do ?? string.Empty;
+        Do = Words.Advice(words.Do ?? string.Empty);
         Detail = $"{warning.Message} ({warning.Code})";
     }
 

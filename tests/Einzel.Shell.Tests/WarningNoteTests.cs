@@ -24,7 +24,7 @@ public sealed class WarningNoteTests
         Assert.Equal(["stopped at 1e-3 (field.not-converged)", "a limit of 11 ions (spacecharge.ignored)", "at a 0.25 mm cell (mesh.not-in-interval)", "added 500 ions (beam.continuous)"], notes.Select(n => n.Detail));
         Assert.Equal([true, true, false, false], notes.Select(n => n.Wrong));
         Assert.Equal([false, false, false, true], notes.Select(n => n.ForTheRecord));
-        Assert.Equal(WarningWords.Of("spacecharge.ignored")!.Do, notes[1].Do);
+        Assert.Equal(Words.Advice(WarningWords.Of("spacecharge.ignored")!.Do!), notes[1].Do);
         Assert.Equal(string.Empty, notes[3].Do);
         Assert.All(notes, n => Assert.DoesNotContain(n.Says, n.Detail, StringComparison.Ordinal));
 
@@ -33,6 +33,34 @@ public sealed class WarningNoteTests
         Assert.False(notes[0].Open);
         notes[0].Open = true;
         Assert.Equal([nameof(WarningNote.Open)], told);
+    }
+
+    /// <summary>Advice to choose something calls it what the list in the window does, and every such piece of advice is one the window can put so.</summary>
+    [Fact]
+    public void AdviceCallsAChoiceWhatTheListDoes()
+    {
+        Assert.Equal("Set \"ions push on each other\" to \"yes, every pair\", or use fewer ions.", new WarningNote(new("spacecharge.ignored", "m", WarningSeverity.ValidityViolation)).Do);
+
+        var named = 0;
+
+        foreach (var code in WarningWords.Codes)
+        {
+            var said = WarningWords.Of(code)!.Text;
+            var put = Words.Advice(said);
+
+            if (System.Text.RegularExpressions.Regex.IsMatch(said, "\"(?: back)? to [a-z]"))
+            {
+                named++;
+                Assert.Matches("\"(?: back)? to \"", put);
+                Assert.DoesNotMatch("\"(?: back)? to [a-z]", put);
+            }
+            else
+            {
+                Assert.Equal(said, put);
+            }
+        }
+
+        Assert.True(named >= 8, $"{named}");
     }
 
     /// <summary>A status line has the first thing wrong and what to do, counts the rest, and is silent about what is not wrong.</summary>

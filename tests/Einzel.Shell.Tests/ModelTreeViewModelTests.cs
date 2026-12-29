@@ -61,6 +61,17 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
     private static ParameterRow Row(ModelTreeViewModel tree, string name) =>
         tree.Parameters.Single(p => p.Name == name);
 
+    /// <summary>A value is shown with the digits it has, so that a seed can be written down and a length read back.</summary>
+    [Theory]
+    [InlineData(20240101, "20240101")]
+    [InlineData(1234.567, "1234.567")]
+    [InlineData(0.1 + 0.2, "0.3")]
+    [InlineData(-0.0, "0")]
+    [InlineData(2e20, "2E+20")]
+    [InlineData(-1e6, "-1000000")]
+    public void AValueIsShownInFull(double value, string shown) =>
+        Assert.Equal(shown, new ParameterRow(new ParameterOutline("a", value, null, "1", value, null, null, null, true)).Shown);
+
     /// <summary>The help on a setting with a list calls each choice what the list does, in every shipped device, and leaves other words alone.</summary>
     [Fact]
     public void TheHelpCallsAChoiceWhatTheListDoes()

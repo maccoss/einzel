@@ -114,7 +114,7 @@ public sealed record CheckRow(string State, string Severity, string Name, string
                         $"{Words.Of(a.FigureOfMerit)} {Words.WithUnit(observed.ToString("G8", CultureInfo.InvariantCulture), a.Unit)}: {a.Expected:G8} expected, within {Part(a.Tolerance)}")
                         + (a.Passed || a.RelativeError is not { } off ? string.Empty : $"; it is off by {Part(off)}")
                     : $"{Words.Of(a.FigureOfMerit)}: nothing arrived, so there is no value to compare")
-                + string.Concat(a.Warnings.Select(w => ". " + WarningWords.Of(w).Text)));
+                + string.Concat(a.Warnings.Select(w => ". " + Words.Advice(WarningWords.Of(w).Text))));
 
         return new CheckRow(test.Passed ? "passed" : "failed", test.Passed ? "good" : "bad", test.Name, string.Join('\n', lines));
     }

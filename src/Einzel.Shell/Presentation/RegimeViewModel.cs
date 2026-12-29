@@ -81,7 +81,7 @@ public sealed class ExcursionRow
         ArgumentNullException.ThrowIfNull(excursion);
 
         Code = excursion.Code;
-        Says = WarningWords.Of(excursion.Code)?.Text ?? excursion.Message;
+        Says = Words.Advice(WarningWords.Of(excursion.Code)?.Text ?? excursion.Message);
         Severity = excursion.Severity;
         Message = excursion.Message;
 
