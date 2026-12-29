@@ -79,11 +79,11 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
-    /// What qualifies every figure is said once above them, and each still says that it is qualified: with a sentence
-    /// under each, nothing that qualifies a number is lost and none is said twice.
+    /// What qualifies most of the figures is said once above them, naming those it is not of, and each it is of still
+    /// says that it is qualified: nothing that qualifies a number is lost, and none of it is said of another.
     /// </summary>
     [Fact]
-    public async Task WhatQualifiesEveryFigureIsSaidOnceAboveThem()
+    public async Task WhatQualifiesMostFiguresIsSaidOnceAboveThem()
     {
         var path = Path.Combine(_root, "deflected.json");
         ProjectCommands.New(path, "template", "empty-3d-box");
@@ -94,21 +94,27 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
 
         Assert.True(await results.RefreshAsync(preview: false), results.Status);
 
-        var above = Assert.Single(results.Rows.OfType<OfAllFigures>());
+        // The same run, asked what each of its figures carries.
+        var carried = (await session.ResultsAsync(preview: false)).Classes.SelectMany(c => c.Figures).Where(f => f.Measured is not null)
+            .ToDictionary(f => Words.Of(f.Name), FigureRow.Qualified, StringComparer.Ordinal);
+        var above = results.Rows.OfType<OfMostFigures>().ToList();
         var figures = results.Rows.OfType<FigureRow>().ToList();
 
-        output.WriteLine(above.Says + "\n" + string.Join("\n", figures.Select(f => f.Name + ": " + f.Warnings)));
-        Assert.Same(above, results.Rows[0]);
-        Assert.Contains("crossed the detector's plane outside the instrument", above.Says, StringComparison.Ordinal);
-        Assert.True(figures.Count > 2);
-        Assert.All(figures, f => Assert.EndsWith("s said above of them all.", f.Warnings, StringComparison.Ordinal));
-        Assert.All(figures, f => Assert.DoesNotContain("outside the instrument", f.Warnings, StringComparison.Ordinal));
-        Assert.Contains(figures, f => f.Warnings == "As said above of them all.");
+        output.WriteLine(string.Join("\n", above) + "\n" + string.Join("\n", figures.Select(f => f.Name + ": " + f.Warnings)));
+        Assert.Contains(above, a => a.Says.Contains("crossed the detector's plane outside the instrument", StringComparison.Ordinal));
+        Assert.All(above, a => Assert.True(results.Rows.IndexOf(a) < results.Rows.IndexOf(figures[0])));
+        Assert.Contains(above, a => a.Of.Contains(" but ", StringComparison.Ordinal));
 
-        // One of them has something of its own, which is not said of the rest.
-        Assert.Contains(figures, f => f.Warnings.Contains("leaves out the error", StringComparison.Ordinal));
-        Assert.DoesNotContain("leaves out the error", above.Says, StringComparison.Ordinal);
-        Assert.All(figures, f => Assert.False(string.IsNullOrEmpty(f.WarnedInFull)));
+        foreach (var figure in figures)
+        {
+            var not = above.Where(a => a.Of.Split(" but ").ElementAtOrDefault(1)?.Split(", ").Contains(figure.Label) == true).ToList();
+            var said = above.Except(not).ToList();
+
+            Assert.Equal(
+                carried[figure.Label].Order(StringComparer.Ordinal),
+                said.Select(a => a.Says).Concat(carried[figure.Label].Where(s => figure.Warnings.Contains(s, StringComparison.Ordinal))).Order(StringComparer.Ordinal));
+            Assert.Equal(said.Count > 0, figure.Warnings.EndsWith("s said above.", StringComparison.Ordinal));
+        }
     }
 
     /// <summary>A quick look says that a run gives the rest, and gives no range where it compared nothing.</summary>

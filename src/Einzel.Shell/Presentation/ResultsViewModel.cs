@@ -24,10 +24,10 @@ public sealed class FigureRow : INotifyPropertyChanged
 
     /// <summary>Creates a row from what the command reported.</summary>
     /// <param name="figure">The figure, which has a value.</param>
-    /// <param name="ofAll">What is said once above it of every figure in its list, and is pointed at here and not said again.</param>
+    /// <param name="above">What is said once above the list, of this figure among others, and is pointed at here and not said again.</param>
     /// <exception cref="ArgumentNullException"><paramref name="figure"/> is null.</exception>
     /// <exception cref="ArgumentException">There is no value for it; see <see cref="AbsentFigures"/>.</exception>
-    public FigureRow(ReportedFigure figure, IReadOnlyCollection<string>? ofAll = null)
+    public FigureRow(ReportedFigure figure, IReadOnlyCollection<string>? above = null)
     {
         ArgumentNullException.ThrowIfNull(figure);
 
@@ -53,17 +53,19 @@ public sealed class FigureRow : INotifyPropertyChanged
 
         // What qualifies the number, beside it; what is only for the record is in the tip and in the list.
         var said = Qualified(figure);
-        var own = said.Where(s => ofAll?.Contains(s) != true).ToList();
+        var own = said.Where(s => above?.Contains(s) != true).ToList();
 
         Warnings = own.Count == said.Count ? string.Join(" ", own)
-            : own.Count == 0 ? "As said above of them all."
-            : string.Join(" ", own) + " And as said above of them all.";
+            : own.Count == 0 ? "As said above."
+            : string.Join(" ", own) + " And as said above.";
         WarnedInFull = WarningNote.InFull(measured.Warnings);
     }
 
     /// <summary>What qualifies a figure's number, in words: all but what is only for the record.</summary>
-    internal static IReadOnlyList<string> Qualified(ReportedFigure figure) =>
-        [.. WarningNote.Of(figure.Measured?.Warnings ?? []).Where(n => !n.ForTheRecord).Select(n => n.Says).Distinct(StringComparer.Ordinal)];
+    /// <param name="figure">The figure.</param>
+    /// <returns>A sentence each, or none.</returns>
+    public static IReadOnlyList<string> Qualified(ReportedFigure figure) =>
+        [.. WarningNote.Of(figure?.Measured?.Warnings ?? []).Where(n => !n.ForTheRecord).Select(n => n.Says).Distinct(StringComparer.Ordinal)];
 
     /// <summary>The kind of ion it is of, where the model flies several, or null.</summary>
     public string? OfIon { get; init; }
@@ -549,15 +551,22 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
     /// <summary>Lists one ion's figures: those with a number, by class, and then those without.</summary>
     private void List(IReadOnlyList<FigureClass> classes, string? ofIon, bool preview)
     {
-        // Said of every figure it is said once, where it is read before any of them. A sentence repeated in red under each
-        // buried the numbers, and stopped being read.
-        var all = classes.SelectMany(c => c.Figures).Where(f => f.Measured is not null).ToList();
-        IReadOnlyList<string> ofAll = all.Count < 2 ? []
-            : [.. FigureRow.Qualified(all[0]).Where(s => all.All(f => FigureRow.Qualified(f).Contains(s, StringComparer.Ordinal)))];
+        // Said of most of the figures it is said once, where it is read before any of them. A sentence repeated in red
+        // under each buried the numbers, and stopped being read.
+        var all = classes.SelectMany(c => c.Figures).Where(f => f.Measured is not null)
+            .Select(f => (f.Name, Says: FigureRow.Qualified(f))).ToList();
+        var above = new List<string>();
 
-        if (ofAll.Count > 0)
+        foreach (var says in all.SelectMany(f => f.Says).Distinct(StringComparer.Ordinal))
         {
-            Rows.Add(new OfAllFigures(string.Join(" ", ofAll)));
+            var others = all.Where(f => !f.Says.Contains(says, StringComparer.Ordinal)).Select(f => Words.Of(f.Name)).ToList();
+
+            if (all.Count - others.Count > Math.Max(1, others.Count))
+            {
+                above.Add(says);
+                Rows.Add(new OfMostFigures(
+                    others.Count == 0 ? "Of all the figures below" : "Of all the figures below but " + string.Join(", ", others), says));
+            }
         }
 
         foreach (var group in classes)
@@ -576,7 +585,7 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
 
             foreach (var figure in measured)
             {
-                Rows.Add(new FigureRow(figure, ofAll) { OfIon = ofIon });
+                Rows.Add(new FigureRow(figure, above) { OfIon = ofIon });
             }
         }
 
@@ -604,9 +613,10 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 }
 
-/// <summary>What qualifies every figure listed under it.</summary>
-/// <param name="Says">The warnings, in words.</param>
-public sealed record OfAllFigures(string Says);
+/// <summary>What qualifies most of the figures listed under it.</summary>
+/// <param name="Of">Which of them, by naming those it does not.</param>
+/// <param name="Says">The warning, in words.</param>
+public sealed record OfMostFigures(string Of, string Says);
 
 /// <summary>The figures there is no number for, for one reason.</summary>
 /// <param name="Why">The reason.</param>

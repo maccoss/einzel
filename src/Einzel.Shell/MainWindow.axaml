@@ -1092,9 +1092,9 @@
                         </StackPanel>
                       </Grid>
                     </DataTemplate>
-                    <DataTemplate x:DataType="presentation:OfAllFigures">
+                    <DataTemplate x:DataType="presentation:OfMostFigures">
                       <StackPanel Margin="6,4,2,6">
-                        <TextBlock Text="Of all the figures below" FontSize="11" FontWeight="Bold" Foreground="#E08A70" />
+                        <TextBlock Text="{Binding Of}" FontSize="11" FontWeight="Bold" Foreground="#E08A70" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding Says}" FontSize="11" Foreground="#E08A70" TextWrapping="Wrap" />
                       </StackPanel>
                     </DataTemplate>
