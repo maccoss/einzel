@@ -794,7 +794,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         Status = outline.Valid
             ? "Ready. Click a value to try others on the picture; Enter keeps one."
             : string.Join(
-                "; ", outline.Errors.Select(e => $"{e.Path}: {e.Constraint}"));
+                " ", outline.Errors.Select(Words.Problem));
     }
 
     /// <summary>Re-reads the journal and the commands, and leaves the parameters alone.</summary>

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Einzel.Commands;
 using Einzel.Shell.Presentation;
 
@@ -161,6 +163,41 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.Empty(rings.HoleWays);
         Assert.Equal(-1, rings.HoleWay);
         Assert.Empty(rings.HoleForm(0, 0));
+    }
+
+    /// <summary>What is offered first in a cross-section is a slit that the ions fly through.</summary>
+    /// <remarks>It had been half of the plate each way: a pocket inside the metal, with the ions still stopped at its face.</remarks>
+    [Theory]
+    [InlineData("1,32", 17.0, new[] { "3", "8" })]
+    [InlineData("40,2", 50.0, new[] { "10", "6" })]
+    public void InACrossSectionTheHoleOfferedGoesRightThrough(string size, double x, string[] sizes)
+    {
+        var path = Path.Combine(_root, "slit.json");
+        ProjectCommands.New(path, "template", "empty-flat-box");
+        Assert.Equal(0, Einzel.Cli.Program.Main(
+            ["electrode", "add", path, "--name", "exit", "--shape", "rectangle", "--at-mm", string.Create(CultureInfo.InvariantCulture, $"{x},-2"), "--size-mm", size, "--volts", "0"]));
+
+        var editor = new ElectrodeEditor(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+        editor.Select(Clicked("exit"));
+
+        Assert.Equal(1, editor.HoleKind);
+
+        var slit = editor.HoleForm(editor.HoleKind, 0);
+        Assert.Equal(sizes, slit.Where(f => f.Key.StartsWith("size", StringComparison.Ordinal)).Select(f => f.Value));
+        Assert.True(editor.Cut(0, slit), editor.Status);
+
+        // Nothing is left of the plate on the line through the middle of the slit, from one face to the other and beyond.
+        var model = Einzel.Core.Model.ModelValidator.Validate(Einzel.Io.ModelJson.Parse(File.ReadAllText(path))).Model!;
+        var plate = model.Fields[0].Solve!.Electrodes.Single(e => e.Name == "exit");
+        var thin = size.StartsWith('1') ? (X: 1.0, Y: 0.0) : (X: 0.0, Y: 1.0);
+        var middle = slit.Where(f => f.Key.StartsWith("at", StringComparison.Ordinal)).Select(f => double.Parse(f.Value, CultureInfo.InvariantCulture)).ToArray();
+
+        for (var mm = -2.0; mm <= 2.0; mm += 0.05)
+        {
+            Assert.True(plate.SignedDistance((middle[0] + (mm * thin.X)) * 1e-3, (middle[1] + (mm * thin.Y)) * 1e-3) > 0.0, $"{mm}");
+        }
+
+        Assert.True(plate.Contains((middle[0] + (6.0 * thin.Y)) * 1e-3, (middle[1] + (6.0 * thin.X)) * 1e-3));
     }
 
     /// <summary>

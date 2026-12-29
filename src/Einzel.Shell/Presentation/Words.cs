@@ -83,6 +83,30 @@ public static partial class Words
     [GeneratedRegex("(?<before>\"(?<setting>[^\"]+)\"(?: back)? to )(?<word>[A-Za-z]+)")]
     private static partial Regex ChoiceNamed();
 
+    /// <summary>What is wrong with a model, and where in its text.</summary>
+    /// <param name="error">The refusal.</param>
+    /// <returns>A sentence, with the place after it as the Text tab names one.</returns>
+    /// <remarks>
+    /// The place used to come first, as <c>/source/position:</c>, before anything somebody who has never opened the text could read. It
+    /// is kept, since of two problems that read alike it is what tells which is which.
+    /// </remarks>
+    public static string Problem(Core.Errors.EinzelError error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+
+        var said = error.Constraint.TrimEnd('.');
+        var place = error.Path.Trim('/').Replace("/", " / ", StringComparison.Ordinal);
+
+        // A name keeps the letters it is written with, or it is not the name.
+        if (said.Split(' ')[0].All(char.IsAsciiLetterLower) && said.Length > 0)
+        {
+            said = char.ToUpperInvariant(said[0]) + said[1..];
+        }
+
+        return said
+            + (place.Length > 0 ? $" (in the text: {place})." : ".");
+    }
+
     /// <summary>What a setting left out of the model means.</summary>
     /// <param name="setting">Which setting, as the outline names it.</param>
     /// <returns>A word or two, to stand in its empty box.</returns>

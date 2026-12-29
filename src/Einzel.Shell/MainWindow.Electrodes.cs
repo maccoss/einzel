@@ -249,6 +249,7 @@ public sealed partial class MainWindow
             way.ItemsSource = ways;
             way.IsVisible = ways.Count > 1;
             way.SelectedIndex = _editor!.HoleWay;
+            this.FindControl<ComboBox>("HoleKind")!.SelectedIndex = _editor.HoleKind;
             FillHoleForm();
         }
     }

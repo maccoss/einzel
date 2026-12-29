@@ -43,6 +43,14 @@ public sealed class WordsTests
         ])));
     }
 
+    /// <summary>What is wrong with a model is said first, and then where in its text.</summary>
+    [Theory]
+    [InlineData("/source/position", "the source starts inside 'plate'.", "The source starts inside 'plate' (in the text: source / position).")]
+    [InlineData("/", "a model has a source", "A model has a source.")]
+    [InlineData("/parameters/boreRadius", "boreRadius is more than 5 mm", "boreRadius is more than 5 mm (in the text: parameters / boreRadius).")]
+    public void WhatIsWrongComesBeforeWhereItIs(string path, string constraint, string expected) =>
+        Assert.Equal(expected, Words.Problem(new Einzel.Core.Errors.EinzelError { Code = "X", Path = path, Constraint = constraint }));
+
     /// <summary>A flight the calculation gave up on is not one still in flight.</summary>
     [Fact]
     public void AFlightThatWasNotFinishedIsSaidToBeThat()

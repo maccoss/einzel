@@ -468,10 +468,9 @@ public static partial class ModelValidator
                 $"the source starts inside electrode '{name}', so the ion is "
                 + "absorbed before it moves",
             Observed = new ObservedValue(model.SourcePosition.X, "m"),
-            Suggestion = "move the source into the space the ions fly through. If this "
-                + "model came from a template, check whether a placement is written as a "
-                + "bare length while the geometry around it is parametric - changing the "
-                + "geometry then moves the metal and leaves the source behind",
+            Suggestion = "move the source to where the ions fly, or the electrode away from it. "
+                + "A place given as a number stays where it is when the electrodes round it "
+                + "are moved; one given by a formula follows them",
         });
     }
 

@@ -8,6 +8,10 @@ public sealed partial class ElectrodeEditor
     /// <summary>The kinds of hole, as the card lists them.</summary>
     public static IReadOnlyList<string> HoleKinds { get; } = ["round hole", "rectangular hole"];
 
+    /// <summary>The kind of hole offered first for the selected electrode, of <see cref="HoleKinds"/>.</summary>
+    /// <remarks>A round one in a solid. In a cross-section, which is the same all along z, what the ions fly through is a slit.</remarks>
+    public int HoleKind => Target is { Cuts.Length: 1 } ? 1 : 0;
+
     /// <summary>The ways a hole can go through the selected electrode, as the card lists them; empty where none can be cut.</summary>
     /// <remarks>A cross-section has one, along z, which is no choice and is not asked about.</remarks>
     public IReadOnlyList<string> HoleWays => [.. (Target?.Cuts ?? string.Empty).Select(a => $"through {a}")];
@@ -22,6 +26,10 @@ public sealed partial class ElectrodeEditor
     /// <param name="kind">Which of <see cref="HoleKinds"/>.</param>
     /// <param name="way">Which of <see cref="HoleWays"/>.</param>
     /// <returns>The boxes, in order; none where no hole can be cut.</returns>
+    /// <remarks>
+    /// A rectangle in a cross-section is a slit: out past both faces of the thin side, and a quarter of the long one. Half of
+    /// each, as in a solid, is a pocket with metal all round it that no ion reaches.
+    /// </remarks>
     public IReadOnlyList<ElectrodeField> HoleForm(int kind, int way)
     {
         if (Target is not { } t || way < 0 || way >= t.Cuts.Length || HoleStart(t.Cuts[way].ToString()) is not { } start)
@@ -30,13 +38,15 @@ public sealed partial class ElectrodeEditor
         }
 
         var across = Across(t.Cuts[way]);
+        var thin = start.AcrossMm[0] <= start.AcrossMm[1] ? 0 : 1;
+        double Size(int k) => start.AcrossMm[k] * (t.Cuts.Length > 1 ? 0.5 : k == thin ? 3.0 : 0.25);
         string Some(double mm) => Written(double.Parse(mm.ToString("G2", System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture));
 
         return
         [
             .. kind == 0
                 ? new ElectrodeField[] { new("radius", "Radius, mm", Some(0.25 * start.AcrossMm.Min())) }
-                : across.Select((a, k) => new ElectrodeField("size" + k, $"Size {"xyz"[a]}, mm", Some(0.5 * start.AcrossMm[k]))),
+                : across.Select((a, k) => new ElectrodeField("size" + k, $"Size {"xyz"[a]}, mm", Some(Size(k)))),
             .. across.Select(a => new ElectrodeField("at" + a, $"Middle {"xyz"[a]}, mm", Written(start.AtMm[a]))),
         ];
     }
