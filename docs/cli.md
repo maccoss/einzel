@@ -477,7 +477,7 @@ parameter named after it (`guardCenterX`, `guardPotential`), so they are in `ein
 set and can be scanned. `add` takes a `rectangle` or a `disk` in a cross-section (a ring, where the
 section is turned about its axis: `--inner-mm` and `--outer-mm` are then the radius of its bore and of its outside, each a parameter
 such as `guardInnerRadius`, and `--at-mm` and `--size-mm` are one number each, along the axis) and a `box`, `sphere` or `cylinder` in a volume. It gives a
-constant potential; `set --rf-volts` then drives it. `copy` gives the new
+constant potential, a number of volts or a formula such as `"= 9 * ringStepVolts"`; `set --rf-volts` then drives it. `copy` gives the new
 one its own copy of each setting only the original used, and shares the rest. `remove` takes out
 the settings nothing uses any more, and leaves every other electrode called what it was: one with no
 name of its own goes by its place in the list, and is given that name when an earlier one is removed.

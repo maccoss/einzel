@@ -240,7 +240,7 @@ public static partial class Program
             || !TryNumberFlag(options, "outer-mm", "a radius in millimeters", out var outer)
             || !TryNumberFlag(options, "radius-mm", "a length in millimeters", out var radius)
             || !TryNumberFlag(options, "length-mm", "a length in millimeters", out var length)
-            || !TryNumberFlag(options, "volts", "a potential in volts", out var volts)
+            || !TryVoltsFlag(options, "volts", "a potential in volts", out var volts)
             || !TryChoiceFlag(options, "axis", ["x", "y", "z"], out var axis)
             || !TryChoiceFlag(options, "file-unit", ElectrodeCommand.PartUnits, out var fileUnit)
             || !TryElement(options, out var element))

@@ -458,4 +458,25 @@ public sealed class ElectrodeVoltsTests(ITestOutputHelper output) : IDisposable
         output.WriteLine(why);
         Assert.Contains(said, why, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>One added at a formula has it in a setting of its own, as one added at a number has the number, and follows it.</summary>
+    [Fact]
+    public void ANewElectrodeCanFollowASetting()
+    {
+        var path = Model("empty-round-box");
+        File.WriteAllText(path, ParameterCommand.Add(path, "stepVolts", "V", 12.0).Text);
+
+        Assert.Equal(0, Program.Main(
+            ["electrode", "add", path, "--shape", "rectangle", "--name", "back", "--at-mm", "90", "--size-mm", "2", "--inner-mm", "0", "--outer-mm", "14", "--volts", "= 9 * stepVolts"]));
+
+        var made = ModelJson.Parse(File.ReadAllText(path)).Parameters!["backPotential"];
+        Assert.Equal(("9 * stepVolts", null), (made.Expression, made.Value));
+        Assert.Equal(108.0, Held(File.ReadAllText(path), _root)["0 back"].Volts, 9);
+
+        File.WriteAllText(path, OutlineCommand.WithParameter(path, "stepVolts", 10.0));
+        Assert.Equal(90.0, Held(File.ReadAllText(path), _root)["0 back"].Volts, 9);
+
+        var refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.Add(path, new NewElectrode("rectangle", [50.0, 10.0]) { SizeMm = [1.0, 1.0], Volts = ElectrodeVolts.From("= ") }));
+        Assert.Equal(FlagPath.Of("volts"), refused.Error.Path);
+    }
 }

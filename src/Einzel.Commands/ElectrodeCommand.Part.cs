@@ -124,7 +124,7 @@ public static partial class ElectrodeCommand
 
             var potential = Unused(stem + "Potential");
 
-            Parameters[potential] = Setting(wanted.Volts, "V", $"The potential of '{name}'.");
+            Parameters[potential] = Held(wanted.Volts, $"The potential of '{name}'.");
             electrode["potential"] = Formula(potential);
 
             Append(solve, electrode);

@@ -254,6 +254,22 @@ public static partial class ElectrodeCommand
             return (tap, "amplitude");
         }
 
+        // The setting a new electrode's potential is, a number or a formula.
+        private static JsonObject Held(ElectrodeVolts volts, string about)
+        {
+            Require(volts.Usable, FlagPath.Of("volts"), "a potential is a finite number or a formula", "give it in volts, or as = and a formula");
+
+            var setting = Setting(volts.Number, "V", about);
+
+            if (volts.Formula is { } typed)
+            {
+                setting.Remove("value");
+                setting["expression"] = typed.Trim().TrimStart('=').Trim();
+            }
+
+            return setting;
+        }
+
         // Has what an electrode holds worked out from the model's settings.
         private void TieTo(Target target, JsonObject holder, string key, string typed, string about, string flag)
         {

@@ -493,3 +493,6 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   **With it, a scan of m/z gives the filter's passband**: every ion from m/z 276 to 292 and none outside, in steps of 2, where the edges of Mathieu's first region at these voltages are 274 and 292.
 
   **m/z was nineteen presses of an arrow down the scan's list**, and typing it did nothing. The toolkit's lists do look for what is typed, in the text of their entries, and these entries are records. `TypeAhead` looks in what is shown.
+
+- **A new electrode takes a formula for its potential too**, in the window's form and as `einzel electrode add --volts "= 9 * ringStepVolts"`. Found by building a reflectron from the empty round box: the plate behind a stack of rings stepped in voltage is
+  one step above the last of them, and the form took a number only. Why the form refused something was also written on the card of whichever electrode was selected.

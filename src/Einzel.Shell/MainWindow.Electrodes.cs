@@ -117,7 +117,7 @@ public sealed partial class MainWindow
         ShowGhost();
         this.FindControl<Button>("RemoveElectrode")!.IsVisible = _editor?.Target is not null;
         this.FindControl<Button>("MoveBy")!.IsVisible = this.FindControl<Button>("CopyBy")!.IsVisible = _editor?.Target?.Axes.Length > 0;
-        Show("MoveStatus", _editor?.Status);
+        Show("MoveStatus", _editor?.StatusOfAdding == true ? null : _editor?.Status);
         this.FindControl<TextBlock>("MoveStatus")!.Foreground = new SolidColorBrush(
             _editor?.Refused == true ? Color.FromRgb(0x8A, 0x2A, 0x2A) : Color.FromRgb(0x50, 0x58, 0x60));
     }
