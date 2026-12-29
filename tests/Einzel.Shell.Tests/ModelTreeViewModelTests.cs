@@ -406,6 +406,11 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
 
         Assert.Equal("turningDepth, in mm, 5 to 200 mm", Row(tree, "turningDepth").Help);
         Assert.Equal("capPotential, in kV, 0.1 to 20 kV", Row(tree, "capPotential").Help);
+
+        // One with no unit has what it is a number of under it, and read out.
+        var spread = Row(tree, "source/cloud/energyFractionSpread");
+        Assert.Equal("part of the energy: 0.01 is 1 %", spread.Detail);
+        Assert.Equal("source/cloud/energyFractionSpread, part of the energy: 0.01 is 1 %, at least 0", spread.Help);
     }
 
     /// <summary>A redraw is listed as a command without rebuilding the rows.</summary>

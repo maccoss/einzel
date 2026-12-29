@@ -530,7 +530,7 @@ why resolving powers here have carried the caveat "energy aberration only".
 | `temperature` | Thermal velocity, drawn per component as a Gaussian of width √(kT/m). This is the whole turn-around story |
 | `transverseSpread` | Gaussian width across the direction of travel. Costs transmission |
 | `longitudinalSpread` | Gaussian width along it. Costs arrival time directly — two ions a millimeter apart are a millimeter of flight path apart |
-| `energyFractionSpread` | Gaussian width of the acceleration energy. Supply ripple, not temperature |
+| `energyFractionSpread` | Gaussian width of the acceleration energy, as a fraction of it: 0.01 is one percent. Supply ripple, not temperature. From 0 and less than 1: at 1, one ion in six would be drawn with less than no energy |
 | `rate` | Ions arriving per second as a continuous beam, with its unit (`1/s`), in a diffusive run. The packet is what is there at the start; this is what keeps coming |
 | `divergence` | Half-angle of the cone the beam fills, with its unit (`deg`, `mrad`). Directions are drawn uniformly in solid angle inside it: what an aperture or an upstream optic left behind |
 | `birthWindow` | How long the source goes on launching, with its unit (`us`, `ns`). Each ion is born at a time drawn evenly between zero and this (schema 0.27) |

@@ -507,3 +507,6 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   An interval whose ends are written alike says how wide it is: a flight time had "72.4524 to 72.4524" beside it, in the window and on the report's page, and has "give or take 3.2E-07".
 
   **The reflectron that found these was built in the window alone**, from an empty round box: nine rings, a back plate that follows them, and a search over the voltage. |C1| goes from 0.079 to 5E-6 at 16.96 V a ring, once the field-free path is short enough to have a focus.
+
+- **An energy spread of 5 was taken as five times the energy.** The row had no unit, so 5 eV or 5 percent was what anybody would mean, and 300 ions of 100 eV flew at up to 1,908 with nothing said. A number with no unit has what it is a number of
+  under it now, in the window and in `einzel outline`: "part of the energy: 0.01 is 1 %". A spread of 1 or more is refused, as an offset of -1 was: one ion in six would be drawn with less than no energy, and those are launched at rest. A test takes every such setting of every template.

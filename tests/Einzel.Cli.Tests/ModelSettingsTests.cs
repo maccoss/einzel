@@ -331,6 +331,53 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         return read.Model!;
     }
 
+    /// <summary>
+    /// A number with no unit says what it is a number of, but for a count and a part of a direction, whose names do, and a mobility's
+    /// coefficient, which has its own formula.
+    /// </summary>
+    [Fact]
+    public void ANumberWithNoUnitSaysWhatItIsOf()
+    {
+        var said = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var template in DeviceTemplates())
+        {
+            foreach (var s in OutlineCommand.Execute(New("--from-template", template)).Settings.Where(s => s.Unit == "1" && s.Choices is null && !s.Whole
+                // What a phase sets is one of the model's own, and its author's to describe.
+                && !s.Path.StartsWith("sequence/", StringComparison.Ordinal)))
+            {
+                var named = s.Path.Contains("/direction/", StringComparison.Ordinal) || s.Path.Contains("ormal/", StringComparison.Ordinal)
+                    || s.Path.EndsWith("/alpha", StringComparison.Ordinal) || s.Label.StartsWith("number of ", StringComparison.Ordinal);
+
+                Assert.True(named != s.Reads is not null, $"{template}: {s.Path}, '{s.Label}', reads '{s.Reads}'");
+
+                if (s.Reads is { } reads)
+                {
+                    said.Add(reads);
+                }
+            }
+        }
+
+        output.WriteLine(string.Join("\n", said));
+        Assert.Contains("part of the energy: 0.01 is 1 %", said);
+    }
+
+    /// <summary>5 for an energy spread is 5 eV or 5 percent to whoever types it, and was taken as five times the energy.</summary>
+    [Theory]
+    [InlineData("0.01", true)]
+    [InlineData("0.99", true)]
+    [InlineData("1", false)]
+    [InlineData("5", false)]
+    public void ASpreadOfTheWholeEnergyIsRefused(string spread, bool taken)
+    {
+        var read = Einzel.Core.Model.ModelValidator.Validate(ModelJson.Parse(Sets(
+            File.ReadAllText(Lens()), ("source/cloud/ions", "10"), ("source/cloud/energyFractionSpread", spread))));
+
+        Assert.Equal(taken, read.IsValid);
+        Assert.All(read.Errors, e => Assert.Equal("/source/cloud/energyFractionSpread", e.Path));
+        Assert.All(read.Errors, e => Assert.Contains("divide it by the energy in eV", e.Suggestion, StringComparison.Ordinal));
+    }
+
     /// <summary>A value a formula gives is the formula's, and the refusal names what to set instead.</summary>
     [Fact]
     public void AFormulaIsNotOverwritten()

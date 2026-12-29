@@ -44,8 +44,12 @@ public sealed partial class ParameterRow(ParameterOutline outline)
             Choices = setting.Choices ?? [],
             Choice = setting.Choice,
             Scannable = setting.Variable,
+            Reads = setting.Reads ?? string.Empty,
         };
     }
+
+    /// <summary>What a number with no unit is a number of, or empty.</summary>
+    public string Reads { get; private init; } = string.Empty;
 
     /// <summary>What it is listed with.</summary>
     public string Group { get; private init; } = Instrument;
@@ -163,8 +167,8 @@ public sealed partial class ParameterRow(ParameterOutline outline)
     /// <summary>What the box a formula is in holds, for the same reason.</summary>
     public string Works => $"formula of {Label}";
 
-    /// <summary>The line under the row: its bounds, or what a setting that is not the model's own is calculated from.</summary>
-    public string Detail => Editable || Tied ? (Held ? "each phase sets this: see " + ModelSettings.Phases : Declared ? Bounds : string.Empty)
+    /// <summary>The line under the row: its bounds, what a number with no unit is of, or what a setting that is not the model's own is calculated from.</summary>
+    public string Detail => Editable || Tied ? (Held ? "each phase sets this: see " + ModelSettings.Phases : Declared ? Bounds : Reads)
         : "= " + Shown + (Declared ? string.Empty : ", under " + Instrument);
 
     /// <summary>What somebody pointing at the row, or typing in it, is told: the name as the document has it, and what it means.</summary>
@@ -198,7 +202,7 @@ public sealed partial class ParameterRow(ParameterOutline outline)
     /// aloud, so it is said as what it means.
     /// </para>
     /// </remarks>
-    public string Help => Name + ", " + (Unit.Length > 0 && Unit != "1" ? "in " + Unit : "dimensionless")
+    public string Help => Name + ", " + (Unit.Length > 0 && Unit != "1" ? "in " + Unit : Reads.Length > 0 ? Reads : "dimensionless")
         + (Bounds.Length > 0 ? ", " + Bounds : string.Empty);
 
     /// <summary>The SI unit a declared unit reduces to, as a suffix.</summary>
