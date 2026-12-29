@@ -259,8 +259,12 @@ public static class EngineBuild
     /// operator. Where it was solved on the ones rebuilt from the geometry, as <c>c-trap</c> and
     /// <c>segmented-quadrupole</c> were, its field moves within the solver's tolerance.
     /// </para>
+    /// <para>
+    /// 18: an ion still flying when the time ran out, outside everything the model describes and with nothing ahead of it, has left the
+    /// instrument. It was counted as confined, and in the mean energy of what is held.
+    /// </para>
     /// </remarks>
-    public const int SolverBehaviorVersion = 17;
+    public const int SolverBehaviorVersion = 18;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

@@ -168,6 +168,9 @@ public static partial class FiguresOfMerit
     /// </summary>
     public const string StillInFlight = "still in flight at the time limit";
 
+    /// <summary>The loss channel of an ion that flew out of the instrument and has nothing ahead of it.</summary>
+    public const string LeftTheInstrument = DetectorTally.LeftChannel;
+
     /// <summary>How wide an energy spread the ensemble figures sample, as a fraction.</summary>
     /// <remarks>
     /// <para>
@@ -215,7 +218,7 @@ public static partial class FiguresOfMerit
         new("emittance", "um", "Geometric emittance of the arriving packet in its wider transverse plane. A micrometer is a millimeter-milliradian, so the number reads in the conventional unit. Smaller passes through a smaller aperture.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
         new("normalizedEmittance", "um", "Emittance of the arriving packet measured against transverse momentum, so that acceleration does not change it. The figure to compare a source by, since a geometric emittance can be improved by acceleration alone.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
         new("spotSize", "mm", "How small a spot the ions make on the detector: the root-mean-square distance of those that arrive from their own middle. What a lens is focused by. Only the ions that arrive count, so read it with the transmission.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
-        new("confined", "1", "Fraction of launched ions still inside at the end of the run: neither struck on a surface nor escaped past the detector. What a trap is measured by, since a trapped ion by definition never arrives anywhere.", true, AccuracyClass.Statistical, FlightBasis.Ensemble),
+        new("confined", "1", "Fraction of launched ions still inside at the end of the run: neither struck on a surface, nor past the detector, nor flown out of the instrument another way. What a trap is measured by, since a trapped ion by definition never arrives anywhere.", true, AccuracyClass.Statistical, FlightBasis.Ensemble),
         new("transitTime", "us", "Mean time for a diffusive run's density to reach the collecting boundary, weighted by how much arrived in each bin. What a density has instead of a flight time.", false, AccuracyClass.Statistical, FlightBasis.Cloud, ReadsTheRun: true, ForAValue: true),
         new("radialSpread", "mm", "Population-weighted standard deviation of a diffusive run's density across the direction of travel, about the packet's own centroid - radial in an axisymmetric solve, transverse in a cross-section. What confinement is measured by: a guide that holds its ions keeps this bounded, and one that does not lets it grow as the square root of time. Lower is tighter, but a floor set by the temperature and the well depth means zero is not the target.", false, AccuracyClass.Statistical, FlightBasis.Cloud),
         new("mobilityResolvingPower", "1", "Mobility resolving power K/dK of a trapped ion mobility analyzer's elution scan, read as V/dV: the ramped parameter's value at the peak of the arrival-time distribution, over how far that parameter moves during the peak's full width at half maximum. The peak is the ion-weighted mean arrival and the width is the Gaussian-equivalent 2 sqrt(2 ln 2) sigma, because the arrivals are binned at the density solver's own step and a literal half-maximum of that histogram is lumpy. Equals K/dK on the assumption that the release parameter goes as 1/K, which holds when it scales a field linear in position - a tunnel's exit potential does. Needs a diffusive model whose sequence ramps exactly one parameter; a held field releases nothing and has no scan to resolve against.", true, AccuracyClass.Boundary, FlightBasis.Cloud, ReadsTheRun: true),
@@ -1293,7 +1296,8 @@ public static partial class FiguresOfMerit
             var missed = tally.IsMiss(result.Outcome, result.FinalState.Position);
 
             events.Add(new IonEvent(
-                index, missed ? DetectorTally.MissedOutcome : result.Outcome.ToString(),
+                index, missed ? DetectorTally.MissedOutcome
+                    : tally.HasLeft(result.Outcome, result.StruckSurface, result.FinalState) ? DetectorTally.LeftOutcome : result.Outcome.ToString(),
                 tally.SurfaceOf(result.Outcome, result.FinalState.Position, result.StruckSurface),
                 result.FlightTimeSeconds) { Position = result.FinalState.Position });
 
@@ -1332,12 +1336,11 @@ public static partial class FiguresOfMerit
             // Named by surface where a surface is known, and by mechanism where it
             // is not - an ion that ran out of flight time was lost as surely as one
             // that hit metal, and ACC-5 asks for both.
-            var channel = Channel(result.Outcome, result.StruckSurface, result.FinalState.Position, tally);
+            var channel = Channel(result.Outcome, result.StruckSurface, result.FinalState, tally);
 
             losses[channel] = losses.GetValueOrDefault(channel) + 1;
 
-            if (result.Outcome == TrajectoryOutcome.MaximumFlightTimeReached
-                && result.StruckSurface is null)
+            if (channel == StillInFlight)
             {
                 remaining.Add(result.FinalState);
             }
@@ -1682,7 +1685,8 @@ public static partial class FiguresOfMerit
             var missed = tally.IsMiss(member.Outcome, member.FinalState.Position);
 
             events.Add(new IonEvent(
-                events.Count, missed ? DetectorTally.MissedOutcome : member.Outcome.ToString(),
+                events.Count, missed ? DetectorTally.MissedOutcome
+                    : tally.HasLeft(member.Outcome, member.StruckSurface, member.FinalState) ? DetectorTally.LeftOutcome : member.Outcome.ToString(),
                 tally.SurfaceOf(member.Outcome, member.FinalState.Position, member.StruckSurface),
                 member.FlightTimeSeconds) { Position = member.FinalState.Position });
 
@@ -1706,12 +1710,12 @@ public static partial class FiguresOfMerit
 
             // The same channels the independent path names, so a loss itemization
             // reads the same whether or not the ions pushed on each other.
-            var channel = Channel(member.Outcome, member.StruckSurface, member.FinalState.Position, tally);
+            var channel = Channel(member.Outcome, member.StruckSurface, member.FinalState, tally);
 
             losses[channel] = losses.GetValueOrDefault(channel) + 1;
 
             // Held, as the independent path counts it: what `confined` is the fraction of.
-            if (member.Outcome == TrajectoryOutcome.MaximumFlightTimeReached && member.StruckSurface is null)
+            if (channel == StillInFlight)
             {
                 remaining.Add(member.FinalState);
             }
@@ -2921,6 +2925,8 @@ public static partial class FiguresOfMerit
         // forwarded the field's warnings once per member.
         var (_, species, field, settings, detector, collisions) = Setup(model, report: report);
 
+        var tally = new DetectorTally(model);
+
         for (var k = 0; k < members; k++)
         {
             var fraction = members == 1 ? 0.0 : (2.0 * k / (members - 1.0)) - 1.0;
@@ -2928,8 +2934,7 @@ public static partial class FiguresOfMerit
             var result = FlyReported(
                 LaunchAt(model, spread * fraction), species, field, settings, detector, null, collisions, k, report);
 
-            if (result.Outcome == TrajectoryOutcome.MaximumFlightTimeReached
-                && result.StruckSurface is null)
+            if (Channel(result.Outcome, result.StruckSurface, result.FinalState, tally) == StillInFlight)
             {
                 held++;
             }

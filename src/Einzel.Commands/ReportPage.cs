@@ -493,6 +493,7 @@ public static class ReportPage
     {
         "StopConditionMet" => "The ion reached the detector.",
         "MissedDetector" => "The ion passed beside the detector.",
+        "LeftInstrument" => "The ion flew out of the instrument, away from the detector.",
         "StruckElectrode" => "The ion ended on an electrode.",
         "MaximumFlightTimeReached" => "The ion was still flying when the longest flight allowed was over.",
         "MaximumStepsExceeded" => "The flight took more steps than it was allowed.",

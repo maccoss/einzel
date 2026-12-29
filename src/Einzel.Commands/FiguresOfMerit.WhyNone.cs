@@ -3,6 +3,7 @@ using System.Globalization;
 using Einzel.Core.Geometry;
 using Einzel.Core.Model;
 using Einzel.Core.Results;
+using Einzel.Transport;
 using Einzel.Transport.Integration;
 
 namespace Einzel.Commands;
@@ -17,13 +18,13 @@ public static partial class FiguresOfMerit
     private const string Metal = "an electrode";
 
     /// <summary>What an ion that did not arrive is counted under, by the surface where one is known and by the mechanism where not (ACC-5).</summary>
-    private static string Channel(TrajectoryOutcome outcome, string? struck, Vec3 position, DetectorTally tally) => outcome switch
+    private static string Channel(TrajectoryOutcome outcome, string? struck, in PhaseState end, DetectorTally tally) => outcome switch
     {
         // Reached the plane and missed a detector that declares its radius: past
         // the detector, so it is neither an arrival nor still in flight.
-        TrajectoryOutcome.StopConditionMet => tally.MissedChannelAt(position),
+        TrajectoryOutcome.StopConditionMet => tally.MissedChannelAt(end.Position),
         TrajectoryOutcome.StruckElectrode => struck ?? Metal,
-        TrajectoryOutcome.MaximumFlightTimeReached => StillInFlight,
+        TrajectoryOutcome.MaximumFlightTimeReached => tally.HasLeft(outcome, struck, end) ? DetectorTally.LeftChannel : StillInFlight,
         TrajectoryOutcome.MaximumStepsExceeded => StepLimit,
         TrajectoryOutcome.StepSizeUnderflow => StepUnderflow,
         _ => "unknown",
@@ -148,6 +149,7 @@ public static partial class FiguresOfMerit
     {
         StillInFlight => (one ? "was " : "were ") + StillInFlight,
         StepLimit or StepUnderflow => (one ? "was" : "were") + " given up on by the calculation (" + channel + ")",
+        DetectorTally.LeftChannel => channel,
         _ when channel.StartsWith("missed ", StringComparison.Ordinal) => channel,
         _ => channel == Metal ? "hit " + channel : $"hit '{channel}'",
     };
@@ -160,7 +162,7 @@ public static partial class FiguresOfMerit
         var end = FlyReported(launch, species, field, settings, detector, recorder: null, collisions, 0, Untold);
 
         return tally.Counts(end.Outcome, end.FinalState.Position, end.StruckSurface) ? null
-            : "the ion did not reach the detector: it " + Fate(Channel(end.Outcome, end.StruckSurface, end.FinalState.Position, tally), one: true);
+            : "the ion did not reach the detector: it " + Fate(Channel(end.Outcome, end.StruckSurface, end.FinalState, tally), one: true);
     });
 
     // A figure of ions of a range of energies, which are flown one at a time whatever cloud the model has.
