@@ -55,6 +55,8 @@ public static partial class FiguresOfMerit
             "turnAroundTime" when model.Cloud.Recorded is not null =>
                 "the ions start as another run recorded them, and what of their spread is from turning around is not told apart in that",
             "resolvingPower" or "arrivalSpread" or "emittance" or "normalizedEmittance" or "spotSize" or "turnAroundTime" => TooFew(model),
+            "meanKineticEnergy" when SharedCloud(model, Untold).Remaining.Count == 1 =>
+                "one ion was still flying at the end, and it takes two to say how far off their mean is",
             "meanKineticEnergy" => "no ion is still flying at the end" + Where(SharedCloud(model, Untold).Losses),
             "focusingC1" or "focusingC2" or "focusingC3" or "energyPlateau" => Acceptance(model, energySpread, ions),
             "axisCrossing" when model.SourcePosition is { Y: 0.0, Z: 0.0 } => "the ion starts on the axis, and so has nowhere to cross it",
@@ -69,6 +71,47 @@ public static partial class FiguresOfMerit
                 $"the ion does not swing to and fro along {char.ToLowerInvariant(name[^1])} twice, which it takes to have a frequency",
             _ => null,
         };
+    }
+
+    /// <summary>Why each figure a run has no value for has none, by name; without those nothing more is known of.</summary>
+    /// <param name="model">The model that ran.</param>
+    /// <param name="has">Whether the run gave a figure.</param>
+    /// <param name="known">Why, for the figures whose reason was found as they were read (<see cref="MeasureDensity"/>).</param>
+    internal static IReadOnlyDictionary<string, string> WhyNone(
+        CompiledModel model, Func<string, bool> has, IReadOnlyDictionary<string, string>? known = null)
+    {
+        var density = StepsADensity(model);
+        var reasons = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var name in All.Select(f => f.Name).Where(name => !has(name)))
+        {
+            var why = name switch
+            {
+                _ when known?.GetValueOrDefault(name) is { } found => found,
+                "energyDrift" => "it checks the calculation and not the instrument",
+                _ when density && !StepsOnlyADensity(model) => "the run follows a density in one phase and flies ions in another, and the figure would be of one of them",
+                _ when density && !OfADensity.Contains(name, StringComparer.Ordinal) => "it is of ions that are flown, and this run follows a density",
+                "transitTime" or "radialSpread" or "mobilityResolvingPower" when !density => "it is of a density, and this run flies ions",
+
+                // An uncertainty takes several ions, and a study that asks for the value alone is given one from a scan of energies.
+                "arrivalSpread" or "resolvingPower" or "transmission" or "confined" or "meanKineticEnergy" when !model.Cloud.IsCloud => OfACloud,
+                "transmission" when !density => TooFew(model),
+
+                // One of the two frequencies is given, and a study can have either.
+                "oscillationFrequencyX" or "oscillationFrequencyY" or "oscillationFrequencyZ" when IsDriven(model, Untold) =>
+                    "the model is driven with RF, and how fast its ions swing under that is their secular frequency",
+
+                // The names say which way, so the three are one line of a list.
+                _ => WhyNone(name, model)?.Replace($" along {char.ToLowerInvariant(name[^1])} ", " that way ", StringComparison.Ordinal),
+            };
+
+            if (why is not null)
+            {
+                reasons[name] = why;
+            }
+        }
+
+        return reasons;
     }
 
     private static string? OfTheDensity(string name, CompiledModel model, IReadOnlyCollection<string> earned)
@@ -108,12 +151,14 @@ public static partial class FiguresOfMerit
     {
     }
 
+    private const string OfACloud = "it is of a cloud of ions, and the model flies one";
+
     // A figure of several ions that arrive.
     private static string? TooFew(CompiledModel model)
     {
         if (!model.Cloud.IsCloud)
         {
-            return "it is of a cloud of ions, and the model flies one";
+            return OfACloud;
         }
 
         var flight = SharedCloud(model, Untold);
@@ -121,6 +166,8 @@ public static partial class FiguresOfMerit
 
         return flight.Arrived.Count switch
         {
+            0 when launched == 1 => "the one ion of the cloud did not reach the detector: it " + Fate(flight.Losses[0].Surface, one: true),
+            var all when all == launched && launched < 3 => "every ion of the cloud reached the detector, and it takes three",
             0 => string.Create(CultureInfo.InvariantCulture, $"none of the {launched:N0} ions reached the detector{Where(flight.Losses)}"),
             < 3 and var few => string.Create(CultureInfo.InvariantCulture, $"only {few} of the {launched:N0} ions reached the detector, too few for it{Where(flight.Losses)}"),
             _ => null,
@@ -141,7 +188,7 @@ public static partial class FiguresOfMerit
     };
 
     // How the model's own ion ended, or null where it arrived.
-    private static string? OneIonsEnd(CompiledModel model)
+    private static string? OneIonsEnd(CompiledModel model) => Once(model, "end", () =>
     {
         var (launch, species, field, settings, detector, collisions) = Setup(model, report: Untold);
         var tally = new DetectorTally(model);
@@ -149,10 +196,11 @@ public static partial class FiguresOfMerit
 
         return tally.Counts(end.Outcome, end.FinalState.Position, end.StruckSurface) ? null
             : "the ion did not reach the detector: it " + Fate(Channel(end.Outcome, end.StruckSurface, end.FinalState.Position, tally), one: true);
-    }
+    });
 
     // A figure of ions of a range of energies, which are flown one at a time whatever cloud the model has.
-    private static string? Acceptance(CompiledModel model, double spread, int ions)
+    private static string? Acceptance(CompiledModel model, double spread, int ions) =>
+        Once(model, string.Create(CultureInfo.InvariantCulture, $"acceptance {spread:R} {ions}"), () =>
     {
         if (OneIonsEnd(model) is { } end)
         {
@@ -164,5 +212,5 @@ public static partial class FiguresOfMerit
 
         return arrived >= launched ? null
             : string.Create(CultureInfo.InvariantCulture, $"only {arrived} of the {launched} ions sent with energies from {-100.0 * spread:0.##} % to +{100.0 * spread:0.##} % reached the detector");
-    }
+    });
 }

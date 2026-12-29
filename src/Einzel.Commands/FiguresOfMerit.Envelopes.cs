@@ -29,6 +29,26 @@ public static partial class FiguresOfMerit
         public CompiledModel? PartOf;
         public CloudFlight? Part;
         public IReadOnlyList<ValidityWarning> PartWarnings = [];
+
+        // What was found out of why figures have no value, which several of a list ask of one flight.
+        public CompiledModel? SaidOf;
+        public Dictionary<string, string?> Said = new(StringComparer.Ordinal);
+    }
+
+    /// <summary>A reason several figures share, worked out once where the caller shares.</summary>
+    private static string? Once(CompiledModel model, string about, Func<string?> find)
+    {
+        if (Flights.Value is not { } shared)
+        {
+            return find();
+        }
+
+        if (!ReferenceEquals(shared.SaidOf, model))
+        {
+            (shared.SaidOf, shared.Said) = (model, new(StringComparer.Ordinal));
+        }
+
+        return shared.Said.TryGetValue(about, out var said) ? said : shared.Said[about] = find();
     }
 
     private static readonly AsyncLocal<SharedFlights?> Flights = new();
@@ -455,8 +475,8 @@ public static partial class FiguresOfMerit
     /// <param name="runs">What the run gave, for each kind of ion in the order declared.</param>
     /// <param name="progress">Told before the second run is made and as it steps, or null.</param>
     /// <returns>
-    /// The figures each kind has, by name, and what was found of those that are left out: a figure carries
-    /// its own warnings, and one with no value has nothing to carry them on (GRD-2).
+    /// The figures each kind has, by name, what was found of those that are left out, since a figure carries
+    /// its own warnings and one with no value has nothing to carry them on (GRD-2), and why each kind has not the others.
     /// </returns>
     /// <remarks>
     /// <para>
@@ -469,26 +489,34 @@ public static partial class FiguresOfMerit
     /// is reported is what a project test measures.
     /// </para>
     /// </remarks>
-    internal static (IReadOnlyList<IReadOnlyDictionary<string, Measured>> Figures, IReadOnlyList<ValidityWarning> Unplaced) MeasureDensity(
+    internal static (IReadOnlyList<IReadOnlyDictionary<string, Measured>> Figures, IReadOnlyList<ValidityWarning> Unplaced,
+        IReadOnlyList<IReadOnlyDictionary<string, string>> Absent) MeasureDensity(
         CompiledModel model, IReadOnlyList<DiffusiveArrivals> runs, RunProgress? progress = null)
     {
         var unplaced = new List<ValidityWarning>();
         List<Dictionary<string, Measured>> figures = [.. runs.Select(_ => new Dictionary<string, Measured>(StringComparer.Ordinal))];
 
+        List<Dictionary<string, string>> absent = [.. runs.Select(_ => new Dictionary<string, string>(StringComparer.Ordinal))];
+
         var read = Enumerable.Range(0, runs.Count)
             .SelectMany(ion => OfADensity.Select(name => (Ion: ion, Name: name, Read: ReadOff(name, OfOneIon(model, ion), runs[ion]))))
             .ToList();
 
-        foreach (var (ion, _, (_, earned)) in read.Where(figure => figure.Read.Value is null))
+        foreach (var (ion, name, (_, earned)) in read.Where(figure => figure.Read.Value is null))
         {
             LeftOut(ion, earned);
+
+            if (WhyNone(name, OfOneIon(model, ion), earned: earned.Select(w => w.Code)) is { } why)
+            {
+                absent[ion][name] = why;
+            }
         }
 
         var found = read.Where(figure => figure.Read.Value is not null).ToList();
 
         if (found.Count == 0)
         {
-            return (figures, unplaced);
+            return (figures, unplaced, absent);
         }
 
         var coarse = OnHalfTheGrid(model);
@@ -511,12 +539,13 @@ public static partial class FiguresOfMerit
                 Uncompared("the density could not be stepped on a grid half as fine");
             }
 
-            foreach (var (ion, _, (_, earned)) in found)
+            foreach (var (ion, name, (_, earned)) in found)
             {
                 LeftOut(ion, earned);
+                absent[ion][name] = Alone;
             }
 
-            return (figures, unplaced);
+            return (figures, unplaced, absent);
         }
 
         foreach (var (ion, name, (value, earned)) in found)
@@ -524,6 +553,7 @@ public static partial class FiguresOfMerit
             if (value is not { } si || ReadOff(name, OfOneIon(coarse, ion), coarseRuns[ion]).Value is not { } other)
             {
                 LeftOut(ion, earned);
+                absent[ion][name] = Alone;
                 continue;
             }
 
@@ -542,7 +572,7 @@ public static partial class FiguresOfMerit
                 [.. earned, .. MeshUncertainty.DensityNote(model) is { } left ? new[] { left } : []]);
         }
 
-        return (figures, unplaced);
+        return (figures, unplaced, absent);
 
         void LeftOut(int ion, IReadOnlyList<ValidityWarning> earned)
         {
@@ -564,6 +594,9 @@ public static partial class FiguresOfMerit
             + ". Give \"densityGrid\" eight intervals or more along each axis",
             WarningSeverity.Qualified));
     }
+
+    /// <summary>Why a density's figure is left out where it was read and nothing could be put beside it.</summary>
+    private const string Alone = "it could not be compared with the same on a coarser grid, which is what says how far off it is";
 
     /// <summary>A density's figures have no interval, because no second grid could be compared with the first.</summary>
     internal const string DensityUncomparedCode = "density.not-compared";

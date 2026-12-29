@@ -1320,8 +1320,9 @@ public static class ViewportPicture
         {
             // Stood off the metal by a share of the box's longest side, so its edges are in free
             // space and not on the electrode's own edges, where which of the two is drawn depends
-            // on the last bit of each one's depth.
-            var standoff = BoxStandoff * Math.Max(Math.Max(wide[0] - tight[0], wide[1] - tight[1]), wide[2] - tight[2]);
+            // on the last bit of each one's depth. A plate of a cross-section is as deep as the picture,
+            // which has nothing to do with the plate, so no further than a share of the next longest.
+            var standoff = Standoff([.. Enumerable.Range(0, 3).Select(i => wide[i] - tight[i])], BoxStandoff, BoxStandoffAcross);
             double[] low = [tight[0] - standoff, tight[1] - standoff, tight[2] - standoff];
             double[] high = [wide[0] + standoff, wide[1] + standoff, wide[2] + standoff];
 
@@ -1351,6 +1352,21 @@ public static class ViewportPicture
     /// plate. Three percent is clear of that at any size and still reads as the electrode's own box.
     /// </remarks>
     public const double BoxStandoff = 0.03;
+
+    /// <summary>The most the box stands off, as a share of the box's second longest side: what keeps the box of a long rod close to the rod.</summary>
+    public const double BoxStandoffAcross = 0.1;
+
+    private static double Standoff(double[] sides, double ofLongest, double ofNext)
+    {
+        double[] sorted = [.. sides.Order()];
+
+        return sorted[1] > 0.0 ? Math.Min(ofLongest * sorted[2], ofNext * sorted[1]) : ofLongest * sorted[2];
+    }
+
+    /// <summary>How far a drawn box stands off its metal, worked out from the drawn box's own sides.</summary>
+    /// <param name="outerSides">The box's three sides, each the metal's and the standoff twice over.</param>
+    internal static double StandoffWithin(double[] outerSides) =>
+        Standoff(outerSides, BoxStandoff / (1.0 + (2.0 * BoxStandoff)), BoxStandoffAcross / (1.0 + (2.0 * BoxStandoffAcross)));
 
     /// <summary>Whether two boxes meet, allowing a millionth of the larger one's size for rounding.</summary>
     private static bool Meet((double[] Low, double[] High) a, (double[] Low, double[] High) b)
@@ -1386,10 +1402,14 @@ public static class ViewportPicture
     /// <summary>What the colors of the marks where flights stopped mean, for those the picture has.</summary>
     /// <param name="outcome">What is on screen, or null when nothing is.</param>
     /// <returns>
-    /// Arrived, lost and unfinished, in that order, each only where a drawn flight ended that way;
-    /// empty where no flight is drawn.
+    /// Arrived, lost, still flying when the time ran out, and given up on by the calculation, in that order, each only where a drawn
+    /// flight ended that way; empty where no flight is drawn.
     /// </returns>
     /// <remarks>
+    /// <para>
+    /// The last two are one color and two entries: ions still flying are what a trap that works has at the end, and a flight given up on says
+    /// nothing of the ion.
+    /// </para>
     /// <para>
     /// <b>The colors of the stop marks are three categories, and a category with no key is a
     /// guess.</b> Green, red and amber read as good, bad and a warning to most people and to nobody
@@ -1407,7 +1427,7 @@ public static class ViewportPicture
     /// <summary>What the colors of the ways flights ended mean, for those a bundle has.</summary>
     internal static IReadOnlyList<StopKeyEntry> EndKey(IReadOnlyList<TrajectoryPath> bundle)
     {
-        var counts = new int[3];
+        var counts = new int[4];
 
         foreach (var path in bundle)
         {
@@ -1416,10 +1436,10 @@ public static class ViewportPicture
                 continue;
             }
 
-            counts[path.End switch { PathEnd.Arrived => 0, PathEnd.Lost => 1, _ => 2 }]++;
+            counts[path.End switch { PathEnd.Arrived => 0, PathEnd.Lost => 1, _ => path.GaveUp ? 3 : 2 }]++;
         }
 
-        var key = new List<StopKeyEntry>(3);
+        var key = new List<StopKeyEntry>(4);
 
         void Add(int i, string label, (double R, double G, double B) color)
         {
@@ -1431,7 +1451,8 @@ public static class ViewportPicture
 
         Add(0, "arrived", Arrived);
         Add(1, "lost", Lost);
-        Add(2, "unfinished", Unfinished);
+        Add(2, "still flying", Unfinished);
+        Add(3, "given up on", Unfinished);
 
         return key;
     }

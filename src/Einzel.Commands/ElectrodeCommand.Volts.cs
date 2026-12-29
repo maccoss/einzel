@@ -45,9 +45,9 @@ public static partial class ElectrodeCommand
     /// <param name="name">Its name; one copy's name sets the whole repeated set.</param>
     /// <param name="volts">The constant potential it is to hold, a number or a formula, or null to leave that.</param>
     /// <param name="rfVolts">The amplitude it is to have from a generator, or null to leave that.</param>
-    /// <param name="drive">Which generator, or null where its field has one.</param>
+    /// <param name="drive">Which generator, or null where its field has one; the name of the one to make, where a frequency is given.</param>
     /// <param name="element">The field element, or null where the name is in one only.</param>
-    /// <param name="rfMegahertz">The frequency of the generator to make, for a field that has none; null to use the one it has.</param>
+    /// <param name="rfMegahertz">The frequency of a generator to make, the field's first or another beside those it has; null to use one it has.</param>
     /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
     /// <remarks>
     /// Written by the rule a move is. The setting changed is one that only this electrode's potential uses;
@@ -84,7 +84,7 @@ public static partial class ElectrodeCommand
 
             if (rfMegahertz is { } frequency)
             {
-                edit.Generate(target, frequency, amplitude.Number);
+                drive = edit.Generate(target, drive, frequency, amplitude.Number);
             }
 
             edit.Drive(target, drive, amplitude);
@@ -151,25 +151,95 @@ public static partial class ElectrodeCommand
             SetTo(target, target.Electrode, "potential", volts, "Potential", "holds", "potential", "volts");
         }
 
-        /// <summary>Gives a field its first generator, a sinusoid whose frequency is a setting.</summary>
-        public void Generate(Target target, double megahertz, double volts)
+        /// <summary>Gives a field a generator, a sinusoid whose frequency is a setting: its first, or another beside those it has.</summary>
+        /// <returns>What it is called, or null for a first one that was given no name.</returns>
+        /// <remarks>
+        /// A trap needs a second: the one that holds the ions, and a slower one across a pair of its electrodes that ions swinging in step
+        /// with it are thrown out by. An electrode names the generator it is connected to once there are two, so one that had no name is given one.
+        /// </remarks>
+        public string? Generate(Target target, string? name, double megahertz, double volts)
         {
-            Require(
-                DrivesOf(target.Solve).Length == 0, FlagPath.Of("rf-mhz"), $"the field '{target.Name}' is in has a generator already",
-                "leave --rf-mhz out, and change that one's frequency in the model's settings");
+            var drives = DrivesOf(target.Solve);
+            var called = name?.Trim();
+
             Require(
                 volts != 0.0, FlagPath.Of("rf-volts"), "a generator that gives nothing is no use to an electrode", "give an amplitude in volts");
             Require(
                 (string?)target.Electrode["shape"] != "edgeProfile", FlagPath.Of("name"),
                 $"'{target.Name}' is a printed board, which holds a different potential at each place along it", "give the RF to an electrode that holds one");
+            Require(
+                drives.Length == 0 || !string.IsNullOrEmpty(called), FlagPath.Of("drive"), $"the field '{target.Name}' is in has a generator already",
+                "leave --rf-mhz out to use it, or name another to make with --drive, such as --drive excite");
+            Require(
+                called is null || called.Any(char.IsAsciiLetterOrDigit), FlagPath.Of("drive"), $"'{called}' is no name for a generator", "use letters and digits, such as excite");
+            Require(
+                !drives.Contains(called), FlagPath.Of("drive"), $"there is a generator called '{called}' already",
+                "leave --rf-mhz out to use it, or give the new one another name");
 
-            var frequency = Unused("rfFrequency");
+            var frequency = Unused(called is null ? "rfFrequency" : StemOf(called, "rf") + "Frequency");
+            var made = new JsonObject { ["frequency"] = Formula(frequency), ["waveform"] = "sinusoid" };
 
-            Parameters[frequency] = Setting(megahertz, "MHz", "The frequency of the RF.");
-            target.Solve.Remove("drives");
-            target.Solve["drive"] = new JsonObject { ["frequency"] = Formula(frequency), ["waveform"] = "sinusoid" };
-            _changed.Add($"new generator at {Said(megahertz)} MHz: new setting {frequency}");
-            _notes.Add($"the field had no RF, and has a generator at {Said(megahertz)} MHz now; {frequency} changes that");
+            Parameters[frequency] = Setting(megahertz, "MHz", called is null ? "The frequency of the RF." : $"The frequency of the generator '{called}'.");
+
+            if (called is not null)
+            {
+                made.Insert(0, "name", called);
+            }
+
+            if (drives.Length == 0)
+            {
+                target.Solve.Remove("drives");
+                target.Solve["drive"] = made;
+                _notes.Add($"the field had no RF, and has a generator at {Said(megahertz)} MHz now; {frequency} changes that");
+            }
+            else
+            {
+                Together(target.Solve, called!).Add(made);
+                _notes.Add($"the field has another generator, '{called}', at {Said(megahertz)} MHz; {frequency} changes that, and every electrode has an amplitude from it");
+            }
+
+            _changed.Add($"new generator{(called is null ? string.Empty : $" '{called}'")} at {Said(megahertz)} MHz: new setting {frequency}");
+
+            return called;
+        }
+
+        // A field's generators as a list, which is how more than one is written. The only one there was may have had no name, and needs one there.
+        private JsonArray Together(JsonObject solve, string beside)
+        {
+            if (solve["drives"] is JsonArray several)
+            {
+                return several;
+            }
+
+            var first = solve["drive"]!.DeepClone().AsObject();
+
+            if (string.IsNullOrEmpty((string?)first["name"]))
+            {
+                var name = beside == "rf" ? "main" : "rf";
+
+                first.Remove("name");
+                first.Insert(0, "name", name);
+
+                // An electrode may have been connected to it as the one generator there was, which it no longer is.
+                foreach (var tap in (solve["electrodes"] as JsonArray ?? []).SelectMany(e => e?["taps"] as JsonArray ?? []).OfType<JsonObject>())
+                {
+                    if (string.IsNullOrEmpty((string?)tap["drive"]))
+                    {
+                        tap.Remove("drive");
+                        tap.Insert(0, "drive", name);
+                    }
+                }
+
+                _changed.Add($"the generator there was is called '{name}'");
+            }
+
+            var at = solve.IndexOf("drive");
+            var list = new JsonArray { first };
+
+            solve.RemoveAt(at);
+            solve.Insert(at, "drives", list);
+
+            return list;
         }
 
         /// <summary>Sets the amplitude an electrode has from one generator, connecting it where it is not connected.</summary>

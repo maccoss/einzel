@@ -451,7 +451,7 @@ public static class StillCommand
     internal static string Coloring(FlightColoring by, IReadOnlyList<IonColorJson> key) => by switch
     {
         FlightColoring.MassToCharge => "by m/z: " + string.Join(", ", key.Select(entry => $"{entry.Label} {entry.Color}")),
-        FlightColoring.Fate => "by how each flight ended: green arrived, red lost, amber unfinished",
+        FlightColoring.Fate => "by how each flight ended: green arrived, red lost, amber still flying or given up on",
         _ => "by kinetic energy",
     };
 

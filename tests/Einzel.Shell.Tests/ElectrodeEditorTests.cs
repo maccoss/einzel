@@ -53,6 +53,62 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.Contains("mod(copy, 2)", File.ReadAllText(path), StringComparison.Ordinal);
     }
 
+    /// <summary>A second frequency is made from the card, by the command line it journals, and the other electrodes have a box for it.</summary>
+    [Fact]
+    public void ASecondFrequencyIsMadeFromTheCard()
+    {
+        // A field with no RF is given its first by the box, and has no use for this.
+        _editor.Select(Clicked("center"));
+        Assert.False(_editor.TakesAnother);
+        Assert.False(_editor.AddGenerator(_editor.GeneratorForm()));
+
+        var path = Path.Combine(_root, "rods.json");
+        ProjectCommands.New(path, "template", "quadrupole-rf");
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+        var before = File.ReadAllText(path);
+        editor.Select(Clicked("rodXPlus"));
+        Assert.True(editor.TakesAnother);
+
+        // Nothing is made without the volts.
+        var form = editor.GeneratorForm();
+        Assert.Equal(["excite", "0.1", ""], form.Select(f => f.Value));
+        Assert.False(editor.AddGenerator(form));
+        Assert.Contains("volts", editor.Status, StringComparison.Ordinal);
+
+        form[^1].Value = "4";
+        Assert.True(editor.AddGenerator(form), editor.Status);
+        editor.Select(Clicked("rodXPlus"));
+        Assert.Contains(editor.Holds, h => h == ("excite", "Amplitude of 'excite', V", "4"));
+        Assert.Equal("excite2", editor.GeneratorForm()[0].Value);
+        var line = session.Actions[^1].Command;
+        var made = File.ReadAllText(path);
+
+        editor.Select(Clicked("rodXMinus"));
+        Assert.Contains(editor.Holds, h => h == ("excite", "Amplitude of 'excite', V", "0"));
+        Assert.True(editor.SetVolts("excite", "-4"), editor.Status);
+
+        // The line journaled does what the card did.
+        File.WriteAllText(path, before);
+        Assert.Equal(0, ProjectWorkTests.Replay(line));
+        Assert.Equal(made, File.ReadAllText(path));
+
+        // And with names that look like flags.
+        File.WriteAllText(path, before);
+        session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        editor = new ElectrodeEditor(session);
+        editor.Select(Clicked("rodXPlus"));
+        Assert.True(editor.Rename("--rod"), editor.Status);
+        before = File.ReadAllText(path);
+        editor.Select(Clicked("--rod"));
+        form[0].Value = "--tickle";
+        Assert.True(editor.AddGenerator(form), editor.Status);
+        made = File.ReadAllText(path);
+        File.WriteAllText(path, before);
+        Assert.Equal(0, Einzel.Cli.Program.Main([.. session.Actions[^1].Command.Split(' ').Skip(1).Select(w => w.Trim('"'))]));
+        Assert.Equal(made, File.ReadAllText(path));
+    }
+
     /// <summary>A row is made from the card, by the command line it journals, and what is no number of electrodes is said.</summary>
     [Fact]
     public void ARowIsMadeFromTheCard()

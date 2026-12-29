@@ -126,6 +126,22 @@ public sealed class ViewportSelectionTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The box of a plate of a cross-section is as close to it whatever the depth of the picture, which is how far the ions drifted and
+    /// nothing of the plate.
+    /// </summary>
+    /// <param name="deep">Half the depth.</param>
+    [Theory]
+    [InlineData(20.0)]
+    [InlineData(500.0)]
+    public void TheBoxOfALongElectrodeIsCloseToIt(double deep)
+    {
+        var scene = StillCameraTests.Scene(StillCameraTests.Box("plate", 0, 14, 0.5, -deep, 15, 5, deep));
+        var lines = Layer(ViewportPicture.Compose(scene, selected: scene.Conductors[0].Holding), "selection").Lines;
+
+        Assert.Equal(15.0 + (ViewportPicture.BoxStandoffAcross * 4.5), lines.SelectMany(Points).Max(p => p.X), 1e-12);
+    }
+
+    /// <summary>
     /// Parts of one electrode that meet are one box, as a printed board's pieces are, and parts that
     /// do not are a box each, as a mirror image across the instrument is. A part of another electrode
     /// with the same name in another element is not selected.
@@ -163,6 +179,7 @@ public sealed class ViewportSelectionTests(ITestOutputHelper output)
             [
                 Path(PathEnd.Lost), Path(PathEnd.Arrived), Path(PathEnd.Arrived),
                 Path(PathEnd.Unfinished), Path(PathEnd.Arrived), Path(PathEnd.Lost),
+                Path(PathEnd.Unfinished) with { GaveUp = true },
                 new TrajectoryPath([], [], "nothing drawn") { End = PathEnd.Lost },
             ],
             Ends = new FlightEnds([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [10.0, 0.0, 0.0], [-1.0, 0.0, 0.0], 1.0),
@@ -170,12 +187,12 @@ public sealed class ViewportSelectionTests(ITestOutputHelper output)
 
         var key = ViewportPicture.StopKey(scene);
 
-        Assert.Equal(["arrived", "lost", "unfinished"], key.Select(k => k.Label));
-        Assert.Equal([3, 2, 1], key.Select(k => k.Count));
+        Assert.Equal(["arrived", "lost", "still flying", "given up on"], key.Select(k => k.Label));
+        Assert.Equal([3, 2, 1, 1], key.Select(k => k.Count));
 
         var marks = ViewportPicture.StopCrosses(scene, new ViewportCamera(scene, ViewportPicture.Views["iso"]).Matrix(1.0), 600.0, 600.0);
 
-        foreach (var entry in key)
+        foreach (var entry in key.GroupBy(k => (k.R, k.G, k.B)).Select(g => g.First() with { Count = g.Sum(k => k.Count) }))
         {
             Assert.Equal(2 * entry.Count, marks.Count(m => (m.R, m.G, m.B) == (entry.R, entry.G, entry.B)));
         }

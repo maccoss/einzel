@@ -657,11 +657,11 @@ public sealed class ElectrodeResizeTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(there.XPx, during.XPx, 1e-3);
             Assert.Equal(there.YPx, during.YPx, 1e-3);
 
-            // The outline during the drag is the box of the metal redrawn, but for the share it stands off.
+            // The outline during the drag is the box of the metal redrawn, round metal being drawn in flats.
             var ghost = Box(ElectrodeDrag.Outline(scene, null, holding, declared, step, matrix, Wide, High));
             var box = Box(ElectrodeDrag.Outline(redrawn, null, holding, declared, null, matrix, Wide, High));
             output.WriteLine($"{handle.Face} {step.Mm} mm at {size:F1} px/mm: outline {string.Join(", ", ghost.Select(v => v.ToString("F1")))}, redrawn {string.Join(", ", box.Select(v => v.ToString("F1")))}, before {string.Join(", ", Box(ElectrodeDrag.Outline(scene, null, holding, declared, null, matrix, Wide, High)).Select(v => v.ToString("F1")))}");
-            Assert.All(ghost.Zip(box), p => Assert.Equal(p.First, p.Second, 1.5));
+            Assert.All(ghost.Zip(box), p => Assert.Equal(p.First, p.Second, 0.5));
         }
 
         static double[] Box(IReadOnlyList<IReadOnlyList<double>> lines)

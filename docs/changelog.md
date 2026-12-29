@@ -590,3 +590,16 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   It is read off the flight the figure was asked of, which the evaluation now keeps to its end, so for most it costs one more ion at most; where part of an energy scan was lost, the scan is flown again. A tolerance check refused for want of a nominal figure, and a search whose start has none, give it too. `einzel run` of one ion said it "ended as StruckElectrode" and not on what; it names the electrode.
 
   **Three of the reasons were not so.** A density's figure had one sentence each: "no peak of ions came out during the ramp" was said of a run with no ramp, and of one whose peak was narrower than a step. It is what reading the figure found now, or what the model lacks. And an ion that takes a hundred cycles of the RF to turn round "does not swing": a secular frequency is looked for from 0.02 to 0.9 of the drive's, and it says that.
+
+- **A linear ion trap was built from an empty box in the window, up to the resonance that ejects an ion, and there it stopped: a field could be given one generator and no second.** Ejection, isolation and excitation all put a small
+  voltage of another frequency beside the RF. The format has had `drives` for that all along, and the four shipped traps use it, so it could be had only by starting from one of them or writing the file. `electrode set --drive excite --rf-mhz 0.1 --rf-volts 2` makes
+  one, and **Another frequency...** on an electrode's card. The one there was has to have a name from then on and is called `rf`. Tried on every electrode of every shipped template: what the others hold is unchanged.
+
+  **Results says why each figure is missing**, with the reasons a study's points got. "This run did not produce it" stood over twenty names. Reading them as a list, over seven models, found three that were wrong and that no test of one figure at a time had shown: a trap of one ion was
+  told "no ion is still flying at the end: 1 was still in flight"; an ion in RF was told it does not swing along x, beside its secular frequency along x, since a list gives one of the two frequencies and a study either; and "none of the 1 ions".
+
+  The amber marks of a trap's ions were called "unfinished", which is what the calculation giving up was called too. They are "still flying" and "given up on". The box round a selected plate stood as far off it as the picture is deep, a thirtieth of how far the ions drift, and so three plates' width from a
+  plate 1 mm thick. It is held to a tenth of the plate's own second side.
+
+  Its review found the reasons in that list untrue for a density in more ways than in a study's: figures that had been read and left out for want of a coarser grid to compare them with were given the sentence for ions that never arrived. The list is told what reading each one found. And an electrode connected to the one generator without naming it
+  was cut off from it by the second: naming the first writes its name into every connection that had none.

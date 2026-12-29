@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 using Einzel.Commands;
 using Einzel.Core.Errors;
 using Einzel.Core.Model;
@@ -300,6 +302,84 @@ public sealed class ElectrodeVoltsTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(2.0 * 200.0 * constant / 500.0, swing, 1e-6 * swing);
     }
 
+    /// <summary>
+    /// In every shipped device that has RF, one electrode is given another generator beside what there is, at a frequency that is a setting, and
+    /// what every electrode had it has still.
+    /// </summary>
+    /// <param name="name">The template.</param>
+    [Theory]
+    [MemberData(nameof(Templates))]
+    public void AnotherGeneratorIsPutBesideWhatThereIs(string name)
+    {
+        var path = Model(name);
+
+        if (ElectrodeCommand.List(path).Electrodes.FirstOrDefault(e => e.Volts is not null && e.Supplies.Any(s => s.Volts is not (null or 0.0))) is not { } e)
+        {
+            return;
+        }
+
+        var had = e.Supplies.Count;
+        var before = Held(File.ReadAllText(path), _root);
+        var (text, outcome) = ElectrodeCommand.SetVolts(path, e.Name, null, 12.5, "second", e.Element, 0.17);
+        Assert.True(outcome.Applied, string.Join("; ", outcome.Errors));
+        Assert.Contains("new generator 'second' at 0.17 MHz: new setting secondFrequency", outcome.Changed);
+
+        bool Mine(string key) => key == $"{e.Element} {e.Name}" || (e.Repeated && key.StartsWith($"{e.Element} {e.Name}-", StringComparison.Ordinal));
+
+        var after = Held(text, _root);
+        Assert.Equal(before.Keys, after.Keys);
+        Assert.All(before, b => Assert.Equal(
+            (b.Value.Volts, Mine(b.Key) ? $"{b.Value.Taps}{(b.Value.Taps.Length > 0 ? "; " : string.Empty)}{had} 12.5 at 0" : b.Value.Taps), after[b.Key]));
+
+        // Its frequency is a setting, and the ones there were keep theirs.
+        var file = Write(OutlineCommand.With(Write(text), "secondFrequency", "0.2"));
+        Assert.Equal([.. Frequencies(path, e.Element), 0.2e6], Frequencies(file, e.Element));
+
+        // It is used by its name from then on, and a third goes after it.
+        var other = ElectrodeCommand.List(file).Electrodes.FirstOrDefault(o => o.Element == e.Element && o.Name != e.Name && o.Supplies[^1].Volts is 0.0);
+
+        if (other is not null)
+        {
+            var opposed = Write(ElectrodeCommand.SetVolts(file, other.Name, null, -12.5, "second", e.Element).Text);
+            Assert.Equal(-12.5, ElectrodeCommand.List(opposed).Electrodes.First(o => o.Name == other.Name && o.Element == e.Element).Supplies[^1].Volts);
+        }
+
+        var third = Write(ElectrodeCommand.SetVolts(file, e.Name, null, 1.0, "tickle", e.Element, 0.05).Text);
+        Assert.Equal(["second", "tickle"], ElectrodeCommand.List(third).Electrodes.First(o => o.Name == e.Name && o.Element == e.Element).Supplies.Skip(had).Select(s => s.Drive));
+        output.WriteLine($"{name}: {e.Name}, {had} before");
+    }
+
+    private double[] Frequencies(string path, int element)
+    {
+        var field = ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(path)), null, _root).Model!.Fields[element];
+
+        return [.. (field.Solve?.Drives ?? field.Solve3D!.Drives).Select(d => Math.Round(d.FrequencyHz, 3))];
+    }
+
+    /// <summary>A generator is made under a name of its own, and one that is there is used and not made again.</summary>
+    [Fact]
+    public void AnotherGeneratorNeedsANameOfItsOwn()
+    {
+        static EinzelError Refused(Action act) => Assert.Throws<EinzelException>(act).Error;
+
+        var path = Model("quadrupole-rf");
+        Assert.Contains("--drive excite", Refused(() => ElectrodeCommand.SetVolts(path, "rodXPlus", null, 5.0, null, null, 0.1)).Suggestion, StringComparison.Ordinal);
+        Assert.Contains("--drive excite", Refused(() => ElectrodeCommand.SetVolts(path, "rodXPlus", null, 5.0, " ", null, 0.1)).Suggestion, StringComparison.Ordinal);
+        Assert.Contains("no name for a generator", Refused(() => ElectrodeCommand.SetVolts(path, "rodXPlus", null, 5.0, "--", null, 0.1)).Constraint, StringComparison.Ordinal);
+
+        // The first had no name, and is given one the new one does not have.
+        File.WriteAllText(path, ElectrodeCommand.SetVolts(path, "rodXPlus", null, 5.0, "rf", null, 0.1).Text);
+        Assert.Equal(["main", "rf"], ElectrodeCommand.List(path).Electrodes[0].Supplies.Select(s => s.Drive));
+        Assert.Contains("already", Refused(() => ElectrodeCommand.SetVolts(path, "rodXPlus", null, 5.0, "rf", null, 0.2)).Constraint, StringComparison.Ordinal);
+
+        // A first one may be named as it is made.
+        var lens = Model("einzel-lens");
+        File.WriteAllText(lens, ElectrodeCommand.SetVolts(lens, "center", null, 5.0, "guide", null, 0.7).Text);
+        var made = Assert.Single(ElectrodeCommand.List(lens).Electrodes.First(e => e.Name == "center").Supplies);
+        Assert.Equal(("guide", 5.0), (made.Drive, made.Volts));
+        Assert.Contains("guideFrequency", File.ReadAllText(lens), StringComparison.Ordinal);
+    }
+
     /// <summary>What has no one answer is refused, and says what to do.</summary>
     [Fact]
     public void WhatHasNoOneAnswerIsRefused()
@@ -523,5 +603,27 @@ public sealed class ElectrodeVoltsTests(ITestOutputHelper output) : IDisposable
 
         var refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.Add(path, new NewElectrode("rectangle", [50.0, 10.0]) { SizeMm = [1.0, 1.0], Volts = ElectrodeVolts.From("= ") }));
         Assert.Equal(FlagPath.Of("volts"), refused.Error.Path);
+    }
+
+    /// <summary>An electrode connected to the only generator without saying which is still connected to it when there are two.</summary>
+    [Fact]
+    public void AConnectionThatNamedNoGeneratorKeepsTheOneItHad()
+    {
+        var path = Model("empty-flat-box");
+        File.WriteAllText(path, ElectrodeCommand.SetVolts(path, "plate", null, 100.0, rfMegahertz: 1.0).Text);
+
+        // The long form of what that wrote, with nothing in it saying which generator.
+        var root = JsonNode.Parse(File.ReadAllText(path))!;
+        var plate = root["fields"]![0]!["solve"]!["electrodes"]![0]!.AsObject();
+        plate["taps"] = new JsonArray(new JsonObject { ["amplitude"] = plate["driveAmplitude"]!.DeepClone() });
+        plate.Remove("driveAmplitude");
+        File.WriteAllText(path, root.ToJsonString());
+        Assert.Equal(100.0, ElectrodeCommand.List(path).Electrodes.Single().Supplies.Single().Volts);
+
+        var (text, outcome) = ElectrodeCommand.SetVolts(path, "plate", null, 4.0, "excite", rfMegahertz: 0.1);
+
+        Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+        File.WriteAllText(path, text);
+        Assert.Equal([("rf", 100.0), ("excite", 4.0)], ElectrodeCommand.List(path).Electrodes.Single().Supplies.Select(s => (s.Drive, s.Volts!.Value)));
     }
 }
