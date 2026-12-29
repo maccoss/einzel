@@ -111,12 +111,23 @@ public sealed class CheckMeshTests : IDisposable
         Assert.Contains(says, before, StringComparison.Ordinal);
         Assert.Equal(onlyFiner, before[before.IndexOf("On the finer mesh:", StringComparison.Ordinal)..].Contains(says, StringComparison.Ordinal));
 
-        var record = WarningNote.Of(MeshCommand.Execute(path).Warnings).Where(n => n.ForTheRecord).ToList();
-        Assert.All(record, note => Assert.DoesNotContain(note.Says, before, StringComparison.Ordinal));
-
         Assert.True(await results.RefreshAsync(preview: false));
         Assert.Equal(onlyFiner, (await results.CheckMeshAsync()).Contains(says, StringComparison.Ordinal));
         Assert.Equal(!onlyFiner, results.Warnings.Any(w => w.Says.Contains(says, StringComparison.Ordinal)));
+    }
+
+    /// <summary>What is only for the record, and changes nothing about the figures, is not in the sentence.</summary>
+    [Fact]
+    public async Task WhatIsForTheRecordIsNotInTheSentence()
+    {
+        var path = Path.Combine(_root, "trap.json");
+        ProjectCommands.New(path, "template", "linear-ion-trap", dryRun: false);
+
+        var notes = WarningNote.Of(MeshCommand.Execute(path).Warnings);
+        var says = await new ResultsViewModel(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human))).CheckMeshAsync();
+
+        Assert.Contains(notes, n => n.ForTheRecord);
+        Assert.All(notes, n => Assert.Equal(!n.ForTheRecord, says.Contains(n.Says, StringComparison.Ordinal)));
     }
 
     /// <summary>With several kinds of ion, each row says how far its own ion's figure moves.</summary>

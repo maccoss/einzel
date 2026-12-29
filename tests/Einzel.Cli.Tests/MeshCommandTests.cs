@@ -137,11 +137,11 @@ public sealed class MeshCommandTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>A field that is a formula has no mesh, and a density has a grid of its own: each is refused with what to do.</summary>
     [Theory]
-    [InlineData("uniform-field-turnaround", "no mesh to check")]
-    [InlineData("drift-tube-diffusion", "")]
-    public void WhatHasNoMeshToCheckIsRefused(string example, string says)
+    [InlineData("example", "uniform-field-turnaround", "no mesh to check")]
+    [InlineData("template", "tims-analyzer", "a density has a grid of its own")]
+    public void WhatHasNoMeshToCheckIsRefused(string kind, string name, string says)
     {
-        var refused = Assert.Throws<EinzelException>(() => MeshCommand.Execute(New("example", example)));
+        var refused = Assert.Throws<EinzelException>(() => MeshCommand.Execute(New(kind, name)));
 
         Assert.Contains(says, refused.Errors[0].Constraint, StringComparison.Ordinal);
         Assert.NotEmpty(refused.Errors[0].Suggestion!);
@@ -252,5 +252,22 @@ public sealed class MeshCommandTests(ITestOutputHelper output) : IDisposable
         });
 
         Assert.Single(MeshCommand.Execute(path).Warnings, w => w.Code == MeshCommand.CollisionsDifferCode && w.Severity == WarningSeverity.Qualified);
+    }
+    /// <summary>What only a figure knows of itself comes with it, and so does what only the field knows where no figure carries it.</summary>
+    [Fact]
+    public void WhatAFigureAndTheFieldKnowOfThemselvesIsSaid()
+    {
+        Assert.Contains(MeshCommand.Execute(New("template", "linear-ion-trap")).Warnings, w => w.Code == "spectrum.short-record");
+
+        // Two kinds flown together are read off their packets, and the field's own findings are on none of their figures.
+        var path = New("example", "einzel-lens", model =>
+        {
+            Warm(model);
+            model["fields"]![0]!["solve"]!["electrodes"]![1]!["maxY"]!["value"] = 20;
+        });
+        File.WriteAllText(path, IonCommand.Add(path, 600, name: "heavy").Text);
+        File.WriteAllText(path, OutlineCommand.With(path, "transport/spaceCharge", "direct"));
+
+        Assert.Contains(MeshCommand.Execute(path).Warnings, w => w.Code == "mesh.node-on-shared-face");
     }
 }
