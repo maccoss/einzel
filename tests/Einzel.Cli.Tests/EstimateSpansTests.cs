@@ -793,8 +793,9 @@ public sealed class EstimateSpansTests(ITestOutputHelper output) : IDisposable
 
         output.WriteLine($"ceiling 6 us: {shorter:F3} s an evaluation; 60 us: {longer:F3} s");
 
-        // Three flights an evaluation (flightTime's ladder) of 54 more microseconds each.
-        Assert.Equal(3 * 54.0, longer - shorter, 1.0);
+        // Three flights an evaluation (flightTime's ladder), each at a tenth of the tolerance of the one before, of 54 more
+        // microseconds: 1, 1.58 and 2.51 of them.
+        Assert.Equal((1.0 + Math.Pow(10.0, 0.2) + Math.Pow(100.0, 0.2)) * 54.0, longer - shorter, 1.0);
     }
 
     /// <summary>

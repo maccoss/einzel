@@ -161,7 +161,18 @@ public sealed class CloudEstimateTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("the flight 40 times", many.Basis, StringComparison.Ordinal);
     }
 
-    /// <summary>A source with no cloud is charged for one flight, as it always was.</summary>
+    /// <summary>A run of a cloud flies its ions and, for the flight time, the nominal ion's ladder besides.</summary>
+    [Fact]
+    public void ACloudIsChargedBesideTheLadder()
+    {
+        using (EstimateCommand.PilotsForTestBy(_ => new EstimateCommand.Pilot(1.0, "a second, for a test", true, 1e-6) { Ladder = 7.0 }))
+        {
+            Assert.Equal(47.0, EstimateCommand.Execute(Model(40), threshold: 1e12).Seconds, 9);
+            Assert.Equal(7.0, EstimateCommand.Execute(Model(1), threshold: 1e12).Seconds, 9);
+        }
+    }
+
+    /// <summary>A source with no cloud is charged for the one ion's convergence ladder and nothing else.</summary>
     /// <remarks>
     /// The control. Without it, "the estimate scales with ions" would pass for a command
     /// that multiplied by something else entirely, and a single-ion model is the case every
@@ -176,12 +187,11 @@ public sealed class CloudEstimateTests(ITestOutputHelper output) : IDisposable
 
         Assert.DoesNotContain("cloud of", one.Basis, StringComparison.Ordinal);
 
-        // The whole estimate is that one flight plus whatever the fields cost, and this
-        // model has no solved field at all - so the two should be close together.
-        Assert.True(
-            one.Seconds < 3.0 * Math.Max(one.TrajectorySeconds, 1e-6),
-            $"an analytic single-ion model estimated {one.Seconds:F3} s against a "
-            + $"{one.TrajectorySeconds:F4} s flight, so something is being charged that "
-            + "neither the field nor the trajectory accounts for");
+        // The whole estimate is that ion's flights plus whatever the fields cost, and this
+        // model has no solved field at all.
+        Assert.Equal(one.FlightsBilled * one.TrajectorySeconds, one.Seconds, 12);
+
+        // Three flights at tighter and tighter tolerances: never less than three of the first.
+        Assert.InRange(one.FlightsBilled, 3.0, 10.0);
     }
 }

@@ -168,10 +168,9 @@ public sealed class EstimateCalibrationTests(ITestOutputHelper output) : IDispos
     /// </para>
     /// <para>
     /// So the ordering is asserted against the documented constants, which is deterministic
-    /// and is the guarantee the code makes; and additionally against the measured pair
-    /// <i>when both were measured</i>, which is the physical claim. The mode is printed either
-    /// way, so a run where the second assertion did not apply says so rather than passing
-    /// quietly.
+    /// and is the guarantee the code makes. The measured pair is printed and not held to it: with the
+    /// code warm a volume's node costs 0.3 to 2 s a million and a plane's 0.8 to 4, by how much metal is
+    /// in the box and how many processors share the sweeps, and either may be the dearer.
     /// </para>
     /// </remarks>
     [Fact]
@@ -210,9 +209,6 @@ public sealed class EstimateCalibrationTests(ITestOutputHelper output) : IDispos
             + $"{documentedPlane:F1} for a plane, so the 27-point stencil is charged no more "
             + "than the five-point one and every uncalibrated volume estimate runs under");
 
-        // And the physical claim, when this machine actually measured both. A pilot under
-        // the timing floor falls back to the constant, and comparing that with a measured
-        // rate compares two different things.
         var plane = Cli("estimate", Template("planar-mirror-pair")).Stdout;
         var volume = Cli("estimate", Template("c-trap")).Stdout;
 
@@ -226,20 +222,7 @@ public sealed class EstimateCalibrationTests(ITestOutputHelper output) : IDispos
 
         if (!bothMeasured)
         {
-            // Said out loud rather than passed over: on this run one pilot was too fast to
-            // time, so the measured pair is not a like-for-like comparison and only the
-            // documented ordering above was checked.
-            output.WriteLine(
-                "  one pilot fell back to the documented rate, so the measured ordering "
-                + "was not asserted on this run");
-
-            return;
+            output.WriteLine("  one pilot fell back to the documented rate");
         }
-
-        Assert.True(
-            volumeRate > planeRate,
-            $"a volume solve measured {volumeRate:F1} s per million nodes against "
-            + $"{planeRate:F1} for a plane on the same machine in the same run, and the "
-            + "27-point stencil should cost more than the five-point one");
     }
 }

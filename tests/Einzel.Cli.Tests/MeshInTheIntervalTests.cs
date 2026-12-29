@@ -899,7 +899,7 @@ public sealed class MeshInTheIntervalTests(ITestOutputHelper output) : IDisposab
 
         var single = EstimateCommand.Execute(lensPath, calibrate: false);
         var study = EstimateCommand.ForStudy(studyPath, calibrate: false);
-        var beyondFlights = study.Study!.SecondsPerEvaluation - (study.Study.Members * study.TrajectorySeconds);
+        var beyondFlights = study.Study!.SecondsPerEvaluation - (study.Study.FlightsBilled * study.TrajectorySeconds);
         var lensSolve = single.Elements.Sum(e => e.Seconds);
 
         output.WriteLine(
