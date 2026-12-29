@@ -798,4 +798,41 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
         Assert.Equal(1.0, range.Step);
         Assert.Equal((1.0, 11.0), (range.Low, range.High));
     }
+
+    /// <summary>
+    /// A number typed over any formula of any shipped instrument is kept or refused with a reason, whatever it does to the model. One that the
+    /// model does not validate with had been thrown out of the box it was typed in, which ends the window.
+    /// </summary>
+    [Theory]
+    [InlineData("einzel-lens")]
+    [InlineData("lcq-ion-trap")]
+    [InlineData("quadrupole-rf")]
+    [InlineData("empty-round-box")]
+    public void ANumberTypedOverAFormulaIsNeverThrown(string template)
+    {
+        Directory.CreateDirectory(_root);
+
+        var path = Path.Combine(_root, "typed.json");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["new", path, "--from-template", template]));
+
+        var start = File.ReadAllText(path);
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var tree = new ModelTreeViewModel(session);
+        var broken = 0;
+
+        foreach (var name in tree.Parameters.Where(p => p.Declared && !p.Editable).Select(p => p.Name).ToList())
+        {
+            tree.Commit(tree.Parameters.Single(p => p.Name == name), "3");
+            Assert.True(tree.Parameters.Single(p => p.Name == name).Editable, name);
+            Assert.NotEqual(start, File.ReadAllText(path));
+            Assert.NotEmpty(tree.Status);
+            broken += tree.Valid ? 0 : 1;
+
+            tree.Undo();
+            Assert.Equal(start, File.ReadAllText(path));
+        }
+
+        output.WriteLine($"{broken} left the model invalid");
+        Assert.True(broken > 0);
+    }
 }

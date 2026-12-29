@@ -513,3 +513,7 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
 - **Advice has a button that goes to the setting it names.** Twenty of the warnings said to launch more ions, give the source a size or use a smaller gain, and the list calls those "ions flown", "beam width" and "density step length", in two of its five groups. They are named as the list
   names them, and pressing **Go to beam width** puts the cursor in the box. `spacecharge.point-packet` read as though the push between ions had been worked out and was infinite; it says that it is left out and that there is no telling how much it would change.
+
+- **A number typed over a formula could end the window.** `ParameterCommand.Free` takes a number the model does not work with yet, and says what is then wrong. It had dropped the sentence for what changed, since an edit that is refused has none, and the window
+  read the last of an empty list outside anything that catches. Typing 3 over each formula of four shipped instruments does it for at least one in every one of them; a test types it over every formula there is. **Change...** beside a calculated setting did nothing while
+  a search was typed and Instrument was the group chosen: choosing the group that is chosen changes nothing, and it was the change that cleared the search.

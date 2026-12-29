@@ -621,7 +621,7 @@ public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
                 return false;
             }
 
-            _session.Edit(outcome.Changed[^1], text, command(ShellSession.Quoted(_session.Journal.ModelPath)));
+            _session.Edit(outcome.Changed is [.., var last] ? last : $"{outcome.Action} {outcome.Name}", text, command(ShellSession.Quoted(_session.Journal.ModelPath)));
         }
         catch (EinzelException refusal)
         {
