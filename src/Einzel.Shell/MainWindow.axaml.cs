@@ -718,6 +718,7 @@ public sealed partial class MainWindow : Window, IDisposable
             PlayedAgain(null);
             _electrodes.Show(null);
             ShowPlace(null);
+            Measuring(null);
             _cut.Forget();
             this.FindControl<ToggleButton>("CutOpen")!.IsChecked = false;
         }
@@ -947,8 +948,7 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         _places?.Show(outcome);
-        _measure.Show(outcome);
-        ShowMeasure();
+        Measuring(outcome);
         _electrodes.Show(outcome);
         ShowCut();
         PlayedAgain(outcome);

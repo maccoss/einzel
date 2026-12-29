@@ -57,6 +57,13 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>Takes in whatever scene is on the screen now, tried or kept, or none.</summary>
+    private void Measuring(ViewportOutcome? scene)
+    {
+        _measure.Show(scene);
+        ShowMeasure();
+    }
+
     /// <summary>Opens the Line tab on the line measured.</summary>
     private void FieldAlongMeasured()
     {
