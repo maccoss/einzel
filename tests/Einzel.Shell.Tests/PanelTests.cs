@@ -397,6 +397,8 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         output.WriteLine(regime.Status);
 
         Assert.NotEmpty(regime.Samples);
+        Assert.Equal(regime.Excursions.Count == 0, regime.Status.StartsWith("The way this model is calculated holds", StringComparison.Ordinal));
+        Assert.Contains(regime.Excursions.Count == 0 ? $"each of the {regime.Samples.Count} points" : $"of the {regime.Samples.Count} points", regime.Status, StringComparison.Ordinal);
         Assert.Contains(session.Actions, a => a.Command == $"einzel run {session.Journal.ModelPath}");
     }
 

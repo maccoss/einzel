@@ -1516,7 +1516,7 @@
           already reports these numbers, and does it at the worst place anywhere in the gas,
           which is right for a warning and tells nobody what to change.
         -->
-        <TabItem Header="Regime">
+        <TabItem Header="Gas check">
           <DockPanel Margin="8,6">
             <!--
               REG-3: where the gas is neither thin nor thick both ways of working a model out
@@ -1549,14 +1549,14 @@
             </StackPanel>
 
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-              <Button x:Name="RegimeInspect" Content="Inspect" FontSize="12"
-                      ToolTip.Tip="Walk the path and read the dimensionless numbers at each step" />
+              <Button x:Name="RegimeInspect" Content="Check" FontSize="12"
+                      ToolTip.Tip="Fly one ion and ask at each step whether the way it is calculated holds in that gas (einzel regime)" />
             </StackPanel>
 
             <SelectableTextBlock DockPanel.Dock="Top" x:Name="RegimeStatus" FontSize="11"
                                  Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" />
 
-            <TextBlock DockPanel.Dock="Top" Text="Where the gas makes the calculation doubtful" FontSize="11"
+            <TextBlock DockPanel.Dock="Top" x:Name="ExcursionHeading" IsVisible="False" Text="Where the gas makes the calculation doubtful" FontSize="11"
                        FontWeight="Bold" Foreground="#E0E0E0" Margin="0,0,0,2" />
             <ScrollViewer DockPanel.Dock="Top" MaxHeight="150" Margin="0,0,0,8">
               <ItemsControl x:Name="ExcursionList">
@@ -1587,20 +1587,20 @@
             -->
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
               <StackPanel>
-                <Grid ColumnDefinitions="56,60,66,62,64,58,62,58" Margin="0,0,0,2">
-                  <TextBlock Grid.Column="0" Text="t/us" Classes="head" />
-                  <TextBlock Grid.Column="1" Text="x/mm" Classes="head" />
-                  <TextBlock Grid.Column="2" Text="v m/s" Classes="head" />
-                  <TextBlock Grid.Column="3" Text="mbar" Classes="head" />
-                  <TextBlock Grid.Column="4" Text="mfp/mm" Classes="head" />
-                  <TextBlock Grid.Column="5" Text="Kn" Classes="head" />
-                  <TextBlock Grid.Column="6" Text="per cycle" Classes="head" />
-                  <TextBlock Grid.Column="7" Text="E/N Td" Classes="head" />
+                <Grid ColumnDefinitions="52,50,54,56,56,56,74,58" Margin="0,0,0,2">
+                  <TextBlock Grid.Column="0" Text="time&#10;us" Classes="head" ToolTip.Tip="Since the ion started" />
+                  <TextBlock Grid.Column="1" Text="place x&#10;mm" Classes="head" ToolTip.Tip="How far along x the ion is" />
+                  <TextBlock Grid.Column="2" Text="speed&#10;m/s" Classes="head" />
+                  <TextBlock Grid.Column="3" Text="pressure&#10;mbar" Classes="head" />
+                  <TextBlock Grid.Column="4" Text="free path&#10;mm" Classes="head" ToolTip.Tip="How far the ion goes, on average, between two collisions with the gas" />
+                  <TextBlock Grid.Column="5" Text="Knudsen&#10;number" Classes="head" ToolTip.Tip="The free path over the shortest side of the box the field is solved in, or over the way to the detector where no field is solved. Below 1 the gas moves as a fluid, and how it flows matters" />
+                  <TextBlock Grid.Column="6" Text="collisions&#10;per RF cycle" Classes="head" ToolTip.Tip="Above 1 the ion is hit more than once in a cycle, and the RF does not hold it as it would in thinner gas" />
+                  <TextBlock Grid.Column="7" Text="field / gas&#10;Td" Classes="head" ToolTip.Tip="The strength of the field over the number of gas molecules in a volume, in townsend. The higher it is, the more the field heats the ion" />
                 </Grid>
                 <ItemsControl x:Name="RegimeGrid">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="presentation:RegimeRow">
-                      <Grid ColumnDefinitions="56,60,66,62,64,58,62,58"
+                      <Grid ColumnDefinitions="52,50,54,56,56,56,74,58"
                             Classes.violated="{Binding Violated}"
                             ToolTip.Tip="{Binding Violations}">
                         <TextBlock Grid.Column="0" Text="{Binding Time}" Classes="cell" />
@@ -1631,7 +1631,7 @@
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
               <Button x:Name="SequenceAdd" Content="Add a phase" FontSize="12"
                       ToolTip.Tip="Add a phase after the last one, starting as that one ends" />
-              <Button x:Name="SequenceRead" Content="Read" FontSize="12"
+              <Button x:Name="SequenceRead" Content="Refresh" FontSize="12"
                       ToolTip.Tip="Read the declared timeline from the model" />
             </StackPanel>
 
@@ -1727,7 +1727,7 @@
         <TabItem Header="Project">
           <DockPanel Margin="8,6">
             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-              <Button x:Name="ProjectRead" Content="Read" FontSize="12" Margin="0,0,6,4"
+              <Button x:Name="ProjectRead" Content="Refresh" FontSize="12" Margin="0,0,6,4"
                       ToolTip.Tip="Re-read the project and the state of each model" />
               <Button x:Name="ProjectTest" Content="Run tests" FontSize="12" Margin="0,0,6,4"
                       ToolTip.Tip="Run every test in the project's tests folder: a model and the figures it must give (einzel test)" />
@@ -1754,7 +1754,7 @@
               <ItemsControl x:Name="ProjectChecks">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="presentation:CheckRow">
-                    <Grid ColumnDefinitions="64,*" Margin="0,3,14,3">
+                    <Grid ColumnDefinitions="70,*" Margin="0,3,14,3">
                       <TextBlock Grid.Column="0" Text="{Binding State}" FontSize="10" FontWeight="Bold"
                                  Classes="state" Classes.bad="{Binding Bad}"
                                  Classes.warn="{Binding Warn}" Classes.good="{Binding Good}" />
@@ -1774,11 +1774,11 @@
                   <!--
                     The state word is colored by severity rather than by being one of four
                     fixed colors, because "not run" is not a problem - it is where every
-                    model starts - and painting it like "stale" would make a fresh project
+                    model starts - and painting it like "out of date" would make a fresh project
                     look broken.
                   -->
                   <DataTemplate x:DataType="presentation:ProjectRow">
-                    <Grid ColumnDefinitions="64,*,Auto" Margin="0,3,14,3">
+                    <Grid ColumnDefinitions="70,*,Auto" Margin="0,3,14,3">
                       <TextBlock Grid.Column="0" Text="{Binding State}" FontSize="10" FontWeight="Bold"
                                  Classes="state" Classes.bad="{Binding Bad}"
                                  Classes.warn="{Binding Warn}" Classes.good="{Binding Good}" />
@@ -1863,7 +1863,7 @@
         <TabItem Header="Extensions">
           <DockPanel Margin="8,6">
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-              <Button x:Name="ExtensionsRead" Content="Read" FontSize="12"
+              <Button x:Name="ExtensionsRead" Content="Refresh" FontSize="12"
                       ToolTip.Tip="List the project's extensions" />
               <TextBox x:Name="ExtensionName" Width="130" FontSize="12" Watermark="name" AutomationProperties.Name="A name for a new extension" />
               <Button x:Name="ExtensionMake" Content="Make" FontSize="12"

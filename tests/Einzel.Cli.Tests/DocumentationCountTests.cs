@@ -626,7 +626,7 @@ public sealed partial class DocumentationCountTests(ITestOutputHelper output)
     public void TheShellPageCountsTheViewsTheWindowHas()
     {
         var markup = Read("src/Einzel.Shell/MainWindow.axaml");
-        var tabs = Regex.Matches(markup, @"<TabItem Header=""([A-Za-z]+)""").Select(m => m.Groups[1].Value).ToList();
+        var tabs = Regex.Matches(markup, @"<TabItem Header=""([A-Za-z ]+)""").Select(m => m.Groups[1].Value).ToList();
 
         Assert.True(tabs.Count >= 3, $"only {tabs.Count} tabs were read from MainWindow.axaml");
 

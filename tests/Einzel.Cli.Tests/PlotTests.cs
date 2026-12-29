@@ -345,6 +345,25 @@ public sealed class PlotTests(ITestOutputHelper output) : IDisposable
         Assert.DoesNotContain(PlotCommand.ModelChangedCode, said, StringComparison.Ordinal);
     }
 
+    /// <summary>A histogram of many ions in a gas is not captioned as the time of one; the flight time, which is that, still is.</summary>
+    [Fact]
+    public void WhatIsSaidOfOneIonsTimeIsNotSaidOfTheCloud()
+    {
+        const string Code = "collisions.single-ion-interval";
+        var model = Model("slit-transmission");
+        Assert.Equal(0, Program.Main(["outline", model, "--set", "transport/gas/model=hardSphere", "--set", "transport/gas/pressure=0.00001",
+            "--set", "transport/gas/mass=28", "--set", "transport/gas/crossSection=100"]));
+
+        var stored = Run(model);
+        var root = JsonDocument.Parse(File.ReadAllText(stored)).RootElement;
+
+        string[] Said(JsonElement figure) => [.. figure.GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("code").GetString()!)];
+
+        Assert.Contains(Code, Said(root.GetProperty("flightTime")));
+        Assert.DoesNotContain(Code, Said(root.GetProperty("ensemble").GetProperty("transmission")));
+        Assert.DoesNotContain(PlotCommand.Read(stored).Warnings, w => w.Code == Code);
+    }
+
     /// <summary>What a scan found, drawn where its values say, with a gap where it found nothing.</summary>
     [Fact]
     public void AScansCurveIsDrawnAtItsValuesAndBrokenWhereThereAreNone()

@@ -1419,6 +1419,10 @@ public static class RunCommand
             WarningSeverity.Qualified);
     }
 
+    /// <summary>A potential in millivolts, with figures left in it however small it is.</summary>
+    internal static string Millivolts(double volts) =>
+        (1e3 * volts).ToString(Math.Abs(1e3 * volts) >= 1.0 ? "F1" : "G2", System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>What a run of several species that push on each other says about how it was done.</summary>
     /// <remarks>
     /// The packet is one, so this is said of it once: the sum, what each species' trajectories
@@ -1570,7 +1574,7 @@ public static class RunCommand
                 new ValidityWarning(
                     "spacecharge.ignored",
                     $"a packet of {charge.Population} ions in {charge.EffectiveRadiusM * 1e3:F3} mm carries "
-                    + $"{charge.PotentialVolts * 1e3:F1} mV across itself, which is a flight-time error of "
+                    + $"{Millivolts(charge.PotentialVolts)} mV across itself, which is a flight-time error of "
                     + $"{charge.TimingFraction / 1e-6:F1} ppm against the 1 ppm budget. The ions here do not "
                     + $"push on each other: this run does not model space charge. This packet holds about "
                     + $"{Population(limit)} within budget, and the estimate is an upper bound - a mirror at a "
@@ -3082,21 +3086,19 @@ public static class RunCommand
 
         var regimeWarnings = Transport.Collisions.RegimeDiagnostics.ForTrajectoryMode(gas, regime);
 
-        if (gas.IsPresent)
-        {
-            regimeWarnings =
-            [
-                .. regimeWarnings,
-                new ValidityWarning(
-                    "collisions.single-ion-interval",
-                    "this flight time is one collisional history. The interval on it is the "
-                    + "integrator's own convergence and not the spread of arrival times a packet "
-                    + "would have: refining the tolerance does not average over the collisions, it "
-                    + "reruns the same draws against a slightly different trajectory. Declare an "
-                    + "ion cloud for a number whose interval means what it looks like",
-                    WarningSeverity.Qualified),
-            ];
-        }
+        // On the flight time and not in the list a cloud inherits: what a cloud counts is many
+        // histories, and a histogram of thirty ions was captioned as the time of one.
+        ValidityWarning[] oneHistory = !gas.IsPresent ? [] :
+        [
+            new ValidityWarning(
+                "collisions.single-ion-interval",
+                "this flight time is one collisional history. The interval on it is the "
+                + "integrator's own convergence and not the spread of arrival times a packet "
+                + "would have: refining the tolerance does not average over the collisions, it "
+                + "reruns the same draws against a slightly different trajectory. Declare an "
+                + "ion cloud for a number whose interval means what it looks like",
+                WarningSeverity.Qualified),
+        ];
 
         // A half-space's ramp does not stop where the document says the plate is, and an
         // ion with more energy than the cap turns round behind it - self-consistently, and
@@ -3121,7 +3123,7 @@ public static class RunCommand
             DetectorTally.OfOneIon(model, finest.Outcome, finest.FinalState.Position);
 
         var flightTime = Carry(
-            MeshUncertainty.Combine(study.FlightTime, mesh), [.. fieldWarnings, .. detectorWarnings]);
+            MeshUncertainty.Combine(study.FlightTime, mesh), [.. fieldWarnings, .. oneHistory, .. detectorWarnings]);
 
         if (exportVtu)
         {

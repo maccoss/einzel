@@ -760,6 +760,7 @@ public sealed partial class MainWindow : Window, IDisposable
         Items("ResultsWarnings", _results.Warnings);
         Items("RegimeGrid", _regime.Samples);
         Items("ExcursionList", _regime.Excursions);
+        this.FindControl<TextBlock>("ExcursionHeading")!.IsVisible = false;
         Items("RegimeWarnings", _regime.Warnings);
         Items("PhaseList", _sequence.Phases);
         OpenNamedList(_kinds, new IonKindsViewModel(_session));
@@ -1387,6 +1388,7 @@ public sealed partial class MainWindow : Window, IDisposable
             }
 
             Text("RegimeStatus", _regime.Status);
+            this.FindControl<TextBlock>("ExcursionHeading")!.IsVisible = _regime.Excursions.Count > 0;
             _regimeShown = true;
         }
         catch (Exception refused)

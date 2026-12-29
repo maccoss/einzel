@@ -64,6 +64,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - **Rename an electrode on its card**, or with `einzel electrode rename`.
 - **Cut a hole in an electrode from its card**, round or rectangular. It is offered where the ions meet the metal, goes with the electrode when that is moved, and can be filled in again. `einzel electrode cut` and `fill` do the same.
 - **Make one electrode into a row**: a stack of rings, or plates evenly spaced. Say how many, how far apart, how much each is higher in voltage, and whether the RF alternates. `einzel electrode repeat` does the same.
+- The window's help, its advice under a figure, the Project tab and the report use the words of the lists and buttons, and a value is shown with all its digits, a random seed included.
 - **Find ion** on the toolbar shows the path of one ion by its number, the next one, or the next that was lost.
 - **A picture or film saved from the window has the distance you measured and the ion you selected in it.** `einzel render still` and `render film` take `--measure-mm` and `--select-ion`.
 - **Scan it...** beside a setting opens the Scan tab with that setting chosen.

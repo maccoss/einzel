@@ -48,7 +48,7 @@ public sealed class RegimeRow
     /// <summary>Local mean free path, in millimeters.</summary>
     public string MeanFreePath { get; }
 
-    /// <summary>Mean free path over the tightest constriction.</summary>
+    /// <summary>Mean free path over the length the profile gives.</summary>
     public string Knudsen { get; }
 
     /// <summary>Collisions per drive cycle, or a dash where undriven.</summary>
@@ -126,7 +126,7 @@ public sealed class ExcursionRow
 public sealed class RegimeViewModel : INotifyPropertyChanged
 {
     private readonly ShellSession _session;
-    private string _status = "not yet inspected";
+    private string _status = "Check says whether the way this model is calculated holds at its gas pressure, all along the flight.";
     private bool _stopped;
 
     // What the rows on show are, in the words used when they were filled in, or null while
@@ -287,13 +287,15 @@ public sealed class RegimeViewModel : INotifyPropertyChanged
             return "nothing to report along - see the note below";
         }
 
+        var points = profile.Samples.Count;
         var violated = profile.Samples.Count(s => s.Violations.Count > 0);
 
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{profile.Samples.Count} points, Knudsen against a {Length(profile.ApertureMm)} mm "
-            + $"constriction - {violated} outside validity in "
-            + $"{profile.Excursions.Count} stretch(es)");
+        var verdict = violated == 0
+            ? $"The way this model is calculated holds in its gas all along the flight, at each of the {points} points looked at."
+            : $"The way this model is calculated is doubtful at {violated} of the {points} points looked at along the flight"
+                + (profile.Excursions.Count == 1 ? ", in one stretch." : $", in {profile.Excursions.Count} stretches.");
+
+        return verdict + $" The Knudsen number is the free path over {Length(profile.ApertureMm)} mm.";
     }
 
     /// <summary>A length in millimeters, without exponent notation for ordinary sizes.</summary>

@@ -7,7 +7,7 @@ notice, which arrived with `Einzel.Update`. It runs where the engine runs - the 
 builds and runs it on Windows and Linux; macOS is supported by the toolkit and not covered
 by those tests, so treat it as untested. Parameters are edited through the session journal
 and can be undone, the viewport orbits, pans and zooms with a ruler in the corner, and
-Journal, Results, Regime, Sequence, Project and Extensions are tabs beside it.
+Journal, Results, Gas check (the regime inspector), Sequence, Project and Extensions are tabs beside it.
 
 **There was a second shell, on WPF, and it is gone.** The WPF one came first and was
 Windows-only; `Einzel.Shell` was written beside it on Avalonia, carried every view across,
@@ -805,7 +805,7 @@ reported by neither its success nor its failure; it is simply absent. That is th
 most models in a working project are in and the first thing a person opening a folder
 wants to see, so `einzel project` reports four states rather than two: **invalid** (a thing
 to fix), **stale** (a thing to re-run), **not run** (where every model starts), and
-**current**. Keeping "not run" visually distinct from "stale" matters - a fresh project has
+**current**. The window calls the second and the last "out of date" and "up to date". Keeping "not run" visually distinct from "stale" matters - a fresh project has
 run nothing, and painting those the same says a new project is broken.
 
 Validation is run rather than read from a stored result, because a model can be edited into
@@ -2173,7 +2173,7 @@ window's own opening size; its rows now wrap, and the slider has one to itself.
 
 A warning was shown by its code - `mesh.not-in-interval` beside a flight time, `spacecharge.ignored` at the
 end of the status line - which is what a script branches on and not what a person asks. The window now says
-"The uncertainty shown leaves out the error from the mesh. Run it again with half the cell size and compare."
+"The error from the mesh is not counted in any uncertainty here. Run it again with half the cell size and compare."
 
 - **None is left out.** Each tab lists every warning it did, what is wrong first and what is only for the
   record last and dimmer. **Details** opens the engine's own message, which has the numbers, with the code.
@@ -2265,7 +2265,7 @@ came is said where it was, and a density being followed is named as that. An edi
 **Check field**, beside it, is `einzel solve` in sentences: whether the field settled and stays within what the electrodes hold, and how fine its mesh is. A good answer is about the
 equations on that mesh and not about whether the mesh is fine enough, so it says that too, and how to find out.
 
-**Compare** on the Regime tab is `einzel compare`: the model as single ions and as a spreading density, with the time and the share that arrived for
+**Compare** on the Gas check tab is `einzel compare`: the model as single ions and as a spreading density, with the time and the share that arrived for
 each, how far apart they are, and whether the number of ions flown explains it. It can be stopped between two ions and at any step of the density. The
 sentences are the command layer's (`EstimateCommand.Say`, `ModeComparison.Say`), so the window decides nothing about what agreement is. An edit
 leaves the comparison up and says beside it that it is of the model before. `CompareTabTests`

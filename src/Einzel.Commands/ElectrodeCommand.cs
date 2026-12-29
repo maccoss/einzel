@@ -1139,7 +1139,7 @@ public static partial class ElectrodeCommand
 
             if (copies > 1 && action != "repeat")
             {
-                notes.Add($"'{target.Name}' is one declaration repeated {copies} times, so all {copies} changed together");
+                notes.Add($"'{target.Name}' is a set of {copies} written once, so all {copies} changed together");
             }
 
             // What was wrong before the edit does not stop it, or a broken model could not be mended this way. What the

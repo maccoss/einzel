@@ -442,6 +442,20 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   A row stays one declaration, so the count and the spacing are settings and moving one moves all. Placed by numbers, it is given settings first, as a formula knows no units.
 
-  **Nine of 38 faults put into the hole's code failed no test**, and one of the nine changes nothing. The others were mostly one side of something whose other side was tested: a hole that misses past the high face, a plate behind the source, a hole ending exactly on a face.
+  **Faults put into this showed what no test looked at**, one side of something whose other side was tested: a hole that misses past the high face, a plate behind the source, a hole ending exactly on a face. A
+  second round found more on the row's side: nothing noticed when the card's command forgot to say that a row alternates, or when a part from a file had no offset to step from.
 
   The button that opened all of it was called **Move**.
+
+- **A stacked-ring guide built from an empty box without leaving the window**, gas, RF, ions, a scan and a report included. With 30 ions at 5 eV in 1e-3 mbar, 77 percent arrive with the RF at zero and 97 to 100 percent from 25 V to 200 V.
+
+  What stopped it was words. The help beside a list named choices as the file does, so the gas's said `hardSphere` and `langevin` over a list of "thin, hard spheres" and "denser, Langevin"; and the advice under a figure said to set "ions push on each other" to `direct`,
+  which the list calls "yes, every pair". An earlier entry made advice name the *setting* as the window lists it, and its test took any choice the file has. The command line keeps the file's words, since `outline --set` takes those.
+
+  **A seed was shown as `2.02401E+07`.** Values were shown to six figures, so what could be read off the window was not the model's. They are shown whole.
+
+  A scan said that it computes no uncertainty and that "the uncertainty shown" leaves out the mesh. The sentence is one that is true of both now. The report said a run "Ended StopConditionMet", and that 0.0 mV was an error of 367 ppm.
+
+  **A histogram of thirty ions was captioned as the time of one**, and advised launching a cloud. That one ion's collisions are one draw is said of the flight time, and the cloud inherited it.
+
+  The Regime tab is called Gas check, and says first whether the way the model is calculated holds along the flight. Its heading "Where the gas makes the calculation doubtful" had stood over the table of every point, whether or not any was.

@@ -12,7 +12,7 @@ namespace Einzel.Shell.Presentation;
 /// <param name="Arrived">How many of them did.</param>
 public sealed record CompareRow(string How, string Took, string Arrived);
 
-/// <summary>The model as single ions beside the model as a density, on the Regime tab.</summary>
+/// <summary>The model as single ions beside the model as a density, on the Gas check tab.</summary>
 /// <remarks>What agreement amounts to is the command layer's sentence; this lays it out (UI-1).</remarks>
 public sealed class CompareViewModel
 {

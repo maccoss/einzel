@@ -666,4 +666,23 @@ public sealed class ReportTests(ITestOutputHelper output) : IDisposable
 
         output.WriteLine(stdout.Trim());
     }
+
+    /// <summary>Every way a run can end has its sentence, and a build is known by seven characters of its commit.</summary>
+    [Fact]
+    public void WhatTheReportSaysIsInWords()
+    {
+        foreach (var end in Enum.GetNames<Einzel.Transport.Integration.TrajectoryOutcome>()
+            .Concat(["MissedDetector", "DensityEvolved", "SequenceCompleted", "SpeciesFlown"]))
+        {
+            Assert.DoesNotContain(end, Einzel.Commands.ReportPage.Ended(end), StringComparison.Ordinal);
+        }
+
+        Assert.Equal("It ended as Odd.", Einzel.Commands.ReportPage.Ended("Odd"));
+        Assert.Equal("26.2.0+e77327b", Einzel.Commands.VerifyCommand.ShortBuild("26.2.0+e77327b42ed5b2e5"));
+        Assert.Equal("26.2.0+e77327b", Einzel.Commands.VerifyCommand.ShortBuild("26.2.0+e77327b"));
+        Assert.Equal("26.2.0", Einzel.Commands.VerifyCommand.ShortBuild("26.2.0"));
+        Assert.Equal("13.1", Einzel.Commands.RunCommand.Millivolts(0.0131));
+        Assert.Equal("0.0068", Einzel.Commands.RunCommand.Millivolts(6.83e-6));
+        Assert.Equal("0", Einzel.Commands.RunCommand.Millivolts(0.0));
+    }
 }

@@ -99,7 +99,7 @@ public static class WarningWords
             "Two electrodes at different voltages, or an electrode and the grounded wall, meet exactly on a line of the mesh, so one had to be chosen there.",
             "Leave a small gap, carry the electrode past the wall, or shift the mesh by a tenth of a cell."),
         ["mesh.not-in-interval"] = new(
-            "The uncertainty shown leaves out the error from the mesh.",
+            "The error from the mesh is not counted in any uncertainty here.",
             "Run it again with half the cell size and compare."),
 
         // The flight.
@@ -150,7 +150,7 @@ public static class WarningWords
         ["collisions.rate-underestimated"] = new(
             "Some ions moved faster than the collision model allows for, so they had too few collisions and the result is off by an unknown amount.",
             "Lower the voltages if the ions need not be so fast."),
-        ["collisions.single-ion-interval"] = new("This is the time of one ion with one set of random collisions. Another would take a different time.", "Launch a cloud of ions to see the spread."),
+        ["collisions.single-ion-interval"] = new("This is the time of one ion with one set of random collisions. Another would take a different time.", "To see the spread, fly a cloud of ions and look at when they arrive."),
         ["collisions.sequence-leg"] = new("How many collisions the ions had in this phase."),
         ["gas.flow-extrapolated"] = new("Some ions went outside the region the gas flow file covers, where the flow at its edge was used.", "Use a file that covers the whole path."),
         ["gas.pressure-extrapolated"] = new("Some ions went outside the region the gas pressure file covers, where the pressure at its edge was used.", "Use a file that covers the whole path."),
@@ -174,7 +174,7 @@ public static class WarningWords
         ["regime.no-gas"] = new("There is no gas in this model, so there is nothing to check."),
         ["regime.no-path"] = new("No ion flew, so there is no path to report the gas along."),
         ["regime.no-trajectory"] = new("This model follows a density, so there is no single path to report the gas along."),
-        ["regime.overlap-band"] = new("At this pressure the ions can be followed one by one or as a density, and the two should agree.", "Compare them, on the Regime tab."),
+        ["regime.overlap-band"] = new("At this pressure the ions can be followed one by one or as a density, and the two should agree.", "Compare them, on the Gas check tab."),
         ["regime.path-thinned"] = new("Not every collision is listed along this path."),
         ["regime.trajectory-above-validity"] = new(
             "The gas is too dense to follow the ions one by one.",

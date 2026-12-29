@@ -317,7 +317,7 @@ public sealed class ElectrodeCommandTests(ITestOutputHelper output) : IDisposabl
         var (before, after) = (Metal(Compiled(File.ReadAllText(path))), Metal(Compiled(text)));
 
         Assert.Equal(("plate", 3), (outcome.Name, outcome.Copies));
-        Assert.Contains(outcome.Notes, n => n.Contains("repeated 3 times", StringComparison.Ordinal));
+        Assert.Contains(outcome.Notes, n => n.Contains("a set of 3", StringComparison.Ordinal));
 
         for (var i = 0; i < 3; i++)
         {
