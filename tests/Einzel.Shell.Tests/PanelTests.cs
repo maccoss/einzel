@@ -385,6 +385,21 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.Empty(regime.Samples);
     }
 
+    /// <summary>How much of the flight is doubtful is counted along the path, and why is counted apart.</summary>
+    [Theory]
+    [InlineData("--", "holds in its gas all along the flight, at each of the 2 points looked at.")]
+    [InlineData("a-aa-", "is doubtful at 3 of the 5 points looked at along the flight, in 2 stretches.")]
+    [InlineData("-ab-", "is doubtful at 2 of the 4 points looked at along the flight, in one stretch, for 2 reasons.")]
+    [InlineData("ab", "is doubtful all along the flight, at each of the 2 points looked at, for 2 reasons.")]
+    [InlineData("", "No point was looked at.")]
+    public void WhatTheGasMakesDoubtfulIsCountedAlongTheFlight(string path, string said)
+    {
+        var samples = path.Select((c, i) => new RegimeSample(i, [i, 0.0, 0.0], 1.0, 1.0, 1.0, 1.0, null, 1.0, c == '-' ? [] : [c.ToString()])).ToList();
+        var excursions = path.Where(c => c != '-').Select(c => new RegimeExcursion(c.ToString(), "m", "Qualified", 0.0, 1.0, 0.0, 1.0, 1)).ToList();
+
+        Assert.Contains(said, RegimeViewModel.Describe(new RegimeProfile("m.json", "trajectory", 5.0, samples, excursions, [])), StringComparison.Ordinal);
+    }
+
     /// <summary>The regime walk in the background reads the gas along the path.</summary>
     [Fact]
     public async Task TheRegimeIsWalkedInTheBackground()
@@ -399,7 +414,7 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
         Assert.NotEmpty(regime.Samples);
         Assert.Equal(regime.Excursions.Count == 0, regime.Status.StartsWith("The way this model is calculated holds", StringComparison.Ordinal));
         Assert.Contains(regime.Excursions.Count == 0 ? $"each of the {regime.Samples.Count} points" : $"of the {regime.Samples.Count} points", regime.Status, StringComparison.Ordinal);
-        Assert.Contains(session.Actions, a => a.Command == $"einzel run {session.Journal.ModelPath}");
+        Assert.Contains(session.Actions, a => a.Command == $"einzel regime {session.Journal.ModelPath}");
     }
 
     /// <summary>The manifests and results stored under the project.</summary>

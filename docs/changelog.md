@@ -474,3 +474,11 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   The hole offered in a cross-section's plate was half of the plate each way: a pocket inside the metal that no ion reaches. It is a slit right through now. A source inside an electrode was reported as `/source/position: ...` with advice about "a bare length
   while the geometry around it is parametric"; what is wrong comes first, and then where. Two warnings that come to the same words are one note.
+
+  **`einzel regime` was named in the window, and four times in these pages, and there was no such command.** The Gas check journaled itself as `einzel run`, which does not say what it said. There is one now, over the same engine: it says between where and
+  where, and exits 2 where the way of calculating does not hold. The test of written command lines looked at flags of verbs it knew and passed over a verb it did not; it reads the window's markup as well, and fails on a command there is not.
+
+  **What invalidated a result was the third thing the Gas check said, out of sight under two remarks.** The gravest is first. "In 3 stretches" had been one stretch for three reasons.
+
+  A model with a gas and no molecule's mass was refused with `add {"value": 28.0134, "unit": "Da"}`, in a window whose box takes 28.0134. How a refusal is worded there was written in a dozen places; it is `Words.Refusal`, which writes a value as the boxes take one, and
+  a problem names its setting where there is one. `einzel outline` shows a seed whole too.

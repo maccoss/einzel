@@ -1176,7 +1176,7 @@ public sealed class ShellSession
     {
         Journal.Reconcile();
 
-        Record($"einzel run {Quoted(Journal.ModelPath)}", entry: null);
+        Record($"einzel regime {Quoted(Journal.ModelPath)}", entry: null);
 
         return Journal.ModelPath;
     }

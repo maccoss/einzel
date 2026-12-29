@@ -191,11 +191,26 @@ public sealed class SettingStudiesTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("sequence/0/duration, sequence/0/set/platePotential, sequence/1/duration", refused.Suggestion, StringComparison.Ordinal);
         Assert.DoesNotContain(" platePotential", refused.Suggestion, StringComparison.Ordinal);
 
+        // In a phase's own name where it has one; from the place alone there is only its number.
+        Assert.Equal(
+            ["length of wait", "plate potential in wait", "length of push", "plate potential in push"],
+            OutlineCommand.Execute(model).Settings.Where(s => s.Group == ModelSettings.Phases).Select(s => s.Label));
+
         // Left to the model in one phase, it is used there.
         Assert.Equal(["platePotential"], OutlineCommand.Execute(model).Parameters.Where(p => p.HeldByPhases).Select(p => p.Name));
         Assert.Equal(0, Program.Main(["phase", "add", model, "--duration-us", "1", "--name", "after"]));
         Assert.Equal(0, Program.Main(["phase", "set", model, "--phase", "after", "--hold", "platePotential=none"]));
         Assert.DoesNotContain(OutlineCommand.Execute(model).Parameters, p => p.HeldByPhases);
+    }
+
+    /// <summary>A ramp goes from where a setting stood, so the model's own value is used however many phases ramp it.</summary>
+    [Fact]
+    public void WhatEveryPhaseRampsIsStillTheModelsToSet()
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(DeviceTemplates.Read("empty-flat-box"))!;
+        root["sequence"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"duration": {"value": 1, "unit": "us"}, "ramp": {"platePotential": {"value": 5, "unit": "V"} } }]""");
+
+        Assert.Empty(ModelSettings.HeldByEveryPhase(ModelJson.Parse(root.ToJsonString())));
     }
 
     /// <summary>A formula in a phase is refused as it was: only a study's own name for the number is read there.</summary>

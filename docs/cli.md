@@ -203,6 +203,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel verify [dir]` | Are the stored results still the answer? (GRD-10) |
 | `einzel report [dir]` | An account of what has been run, as one self-contained page (Amendment 43) |
 | `einzel compare <model.json> [--ions N]` | Run both transport modes on the same model and report where they disagree (REG-3) |
+| `einzel regime <model.json> [--samples N]` | Fly the ion and say between where and where along its path the way it is calculated does not hold in the gas (REG-2). Exits 2 where it does not. The window's Gas check |
 | `einzel export <model.json>` | Write the solved field as VTK ImageData for ParaView; `--composite` writes the summed field and E at one instant on a grid |
 | `einzel render section <model.json \| spec.json>` | Draw a plane through the instrument as line work |
 | `einzel render film <model.json>` | The same picture with its ions moving along their paths, as a GIF that slides and web pages play. The instant and the rate are written on every frame |

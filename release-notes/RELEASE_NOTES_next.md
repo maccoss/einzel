@@ -186,6 +186,9 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   scattered: `crossSectionSpeedExponent` beside the cross section. Schema 0.36. Left out, nothing
   changes, and the shipped traps leave it out: neither the ions they detect nor their peak widths
   depend on it.
+- **How long a phase lasts, and what it sets, can be scanned**, so the delay before a pulse is a setting like any other: they are in a group of their own, Phases, beside the picture, and `einzel scan model.json --parameter sequence/0/duration` takes them.
+  A setting that every phase gives its own value is marked, and a scan of it is refused, since it would change nothing.
+- `einzel regime model.json` says between where and where along a flight the gas makes the way it is calculated doubtful. It is what the window's Gas check does.
 
 ## Bug Fixes
 - `einzel boundary` reads its threshold in the figure's own unit, as it prints it: 20 for a flight time is 20 us. It had
@@ -263,6 +266,10 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - Two electrodes of a cross-section that touch are not refused as overlapping because of rounding, and two polygons of one height that
   overlap end to end are refused. A hole of no thickness in a volume electrode is refused.
 - The regime is judged at the fastest of the RF generators that are switched on, not at the first one written.
+- The hole offered in an electrode of a cross-section is a slit right through it. It was a pocket inside the metal, which no ion reaches.
+- What is wrong with a model is said before where it is, by the name of its setting where it has one, and advice in the window gives a value as it is typed and not as the file writes it.
+- The Gas check lists what makes a result invalid before what only qualifies it.
+- `einzel outline` shows every digit of a whole number. A random seed read `2.02401E+07`.
 
 ## Performance
 

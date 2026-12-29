@@ -68,7 +68,7 @@ public sealed record RegimeExcursion(
 /// <param name="Mode">The transport mode the model selected.</param>
 /// <param name="ApertureMm">The length the Knudsen number is taken against: the shortest side of the box the field is solved in.</param>
 /// <param name="Samples">The path, in flight order.</param>
-/// <param name="Excursions">Where the selected description does not hold.</param>
+/// <param name="Excursions">Where the selected description does not hold, the gravest first.</param>
 /// <param name="Warnings">What applies to the run as a whole (GRD-2).</param>
 public sealed record RegimeProfile(
     string ModelPath,
@@ -345,7 +345,11 @@ public static class RegimeCommand
             }
         }
 
-        return [.. excursions.OrderBy(e => e.FromUs).ThenBy(e => e.Code, StringComparer.Ordinal)];
+        // The gravest first: a list is read from the top, and what makes the result no answer at all was under two remarks.
+        return [.. excursions
+            .OrderByDescending(e => Enum.Parse<WarningSeverity>(e.Severity))
+            .ThenBy(e => e.FromUs)
+            .ThenBy(e => e.Code, StringComparer.Ordinal)];
     }
 
     /// <summary>The field magnitude at a point, at an instant.</summary>

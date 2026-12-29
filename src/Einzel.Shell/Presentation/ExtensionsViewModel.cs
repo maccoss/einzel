@@ -270,8 +270,7 @@ public sealed class ExtensionsViewModel : INotifyPropertyChanged
         }
     }
 
-    private static string Refused(Exception refusal) =>
-        ElectrodeEditor.Why(refusal) + ((refusal as EinzelException)?.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
+    private static string Refused(Exception refusal) => Words.Refusal(refusal);
 
     private void Clear()
     {

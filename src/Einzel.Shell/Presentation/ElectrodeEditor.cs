@@ -570,7 +570,7 @@ public sealed partial class ElectrodeEditor
             {
                 var why = outcome.Errors[0];
                 Status = $"Not done, because then {Of(why)}."
-                    + (why.Path.StartsWith("/fields/", StringComparison.Ordinal) && why.Suggestion is { } how ? $" {char.ToUpperInvariant(how[0])}{how[1..]}." : string.Empty);
+                    + (why.Path.StartsWith("/fields/", StringComparison.Ordinal) && why.Suggestion is { } how ? $" {char.ToUpperInvariant(how[0])}{Words.AsTyped(how)[1..]}." : string.Empty);
                 return false;
             }
 
@@ -591,8 +591,7 @@ public sealed partial class ElectrodeEditor
         {
             // The file held by another program, or on a drive that has gone, is a reason to show
             // like any other: thrown out of a click it would take the window and its undo with it.
-            Status = $"Not done: {Why(refused)}"
-                + ((refused as EinzelException)?.Error.Suggestion is { } how ? $" - {how}." : ".");
+            Status = $"Not done: {Words.Refusal(refused)}.";
             return false;
         }
     }

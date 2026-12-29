@@ -614,7 +614,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         return true;
     }
 
-    private static string Because(EinzelError error) => $"Not done: {error.Constraint}" + (error.Suggestion is { } how ? $" - {how}" : string.Empty);
+    private static string Because(EinzelError error) => $"Not done: {Words.Refusal(error)}";
 
     /// <summary>Commits a word chosen from a row's list.</summary>
     /// <param name="row">The row.</param>
@@ -720,8 +720,7 @@ public sealed class ModelTreeViewModel : INotifyPropertyChanged
         {
             // AGT-3's error is already a recovery instruction, so the window shows it
             // rather than writing its own.
-            Status = refusal.Error.Constraint
-                + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
+            Status = Words.Refusal(refusal);
 
             return false;
         }

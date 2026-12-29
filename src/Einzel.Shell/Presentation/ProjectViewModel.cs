@@ -316,8 +316,7 @@ public sealed class ProjectViewModel : INotifyPropertyChanged
 
             // AGT-3's error is already a recovery instruction, so it is shown rather than
             // reworded.
-            Status = refusal.Error.Constraint
-                + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
+            Status = Words.Refusal(refusal);
 
             return false;
         }

@@ -861,9 +861,7 @@ public sealed class ScanViewModel
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private static string Reason(Exception error) => error is EinzelException refusal
-        ? refusal.Error.Constraint + (refusal.Error.Suggestion is { } how ? " - " + how : string.Empty)
-        : error.Message;
+    private static string Reason(Exception error) => Words.Refusal(error);
 
     // The document's own way of writing a number: a point, and no grouping, so "1,5" is refused
     // rather than read as fifteen.

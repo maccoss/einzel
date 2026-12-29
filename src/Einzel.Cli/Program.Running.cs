@@ -183,7 +183,7 @@ public static partial class Program
             // apart, which is GRD-1's habit applied to an input rather than a result.
             var shown = parameter.Expression is { } expression
                 ? expression
-                : string.Create(invariant, $"{parameter.Value:G6}");
+                : parameter.Value is { } given ? Written(given) : string.Empty;
 
             var bounds = OutlineCommand.BoundsText(parameter);
 
@@ -205,7 +205,7 @@ public static partial class Program
             {
                 var shown = setting.Expression
                     ?? setting.Choice
-                    ?? setting.Value?.ToString("G6", invariant)
+                    ?? (setting.Value is { } number ? Written(number) : null)
                     ?? "-";
 
                 Console.Out.WriteLine(
@@ -232,11 +232,13 @@ public static partial class Program
         return (int)ExitCode.ValidationFailure;
     }
 
-    /// <summary>A value just set, as a person reads it: a number to six figures, a word as it is.</summary>
-    private static string Shown(string value) =>
-        CommandNumber.Parses(value, out var number)
-            ? number.ToString("G6", CultureInfo.InvariantCulture)
-            : value;
+    /// <summary>A value just set, as a person reads it: a number as the model has it, a word as it is.</summary>
+    private static string Shown(string value) => CommandNumber.Parses(value, out var number) ? Written(number) : value;
+
+    // To six figures a seed read 2.02401E+07, which typed back is another seed.
+    private static string Written(double value) => Math.Abs(value) < 1e15 && value == Math.Truncate(value)
+        ? (value + 0.0).ToString("0", CultureInfo.InvariantCulture)
+        : value.ToString("G15", CultureInfo.InvariantCulture);
 
     private static int Validate(CommandLine options)
     {

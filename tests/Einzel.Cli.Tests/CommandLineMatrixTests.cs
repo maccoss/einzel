@@ -104,6 +104,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["report"] = ["--project", "{root}", "--dry-run"],
         ["export"] = [Model, "--dry-run"],
         ["compare"] = [Model],
+        ["regime"] = [Model],
         ["schema"] = [],
         ["templates"] = [],
         ["examples"] = [],
@@ -766,6 +767,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
     [InlineData("probe {model} --line-mm 0,0,0 --to-mm 1,0,0 --samples -5", "samples")]
     [InlineData("compare {model} --ions 0", "ions")]
     [InlineData("compare {model} --ions many", "ions")]
+    [InlineData("regime {model} --samples 1", "samples")]
+    [InlineData("regime {model} --samples many", "samples")]
     [InlineData("render animation {film} --dry-run --fps 30fps", "fps")]
     [InlineData("render animation {film} --dry-run --fps 0", "fps")]
     [InlineData("render animation {film} --dry-run --width-mm wide", "width-mm")]

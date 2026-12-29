@@ -6,7 +6,7 @@ namespace Einzel.Cli.Tests;
 
 /// <summary>
 /// Every <c>einzel ...</c> command line written down in the source and in the documentation
-/// names flags its verb reads.
+/// names a command there is and flags its verb reads.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -34,6 +34,13 @@ public sealed class WrittenCommandLinesTests(ITestOutputHelper output)
         [("run", "vtuu")] = "docs/cli.md: the misspelled flag that ran the model when --help was on the line, quoted as what is now refused",
     };
 
+    private static readonly HashSet<string> Known = [.. VerbFlags.ByVerb.Keys.Select(k => k.Split(' ')[0]), .. VerbFlags.Families];
+
+    private static readonly string[] Sources = ["*.cs", "*.axaml"];
+
+    /// <summary>What the program takes that is not one of its verbs, and what a comment says it does not take.</summary>
+    private static readonly string[] NotCommands = ["help", "undo"];
+
     /// <summary>The check itself.</summary>
     [Fact]
     public void EveryWrittenCommandLineNamesFlagsItsVerbReads()
@@ -47,7 +54,7 @@ public sealed class WrittenCommandLinesTests(ITestOutputHelper output)
 
         Assert.NotNull(root);
 
-        var files = Directory.GetFiles(Path.Combine(root!.FullName, "src"), "*.cs", SearchOption.AllDirectories)
+        var files = Sources.SelectMany(kind => Directory.GetFiles(Path.Combine(root!.FullName, "src"), kind, SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Concat(Directory.GetFiles(Path.Combine(root.FullName, "docs"), "*.md", SearchOption.AllDirectories)
@@ -60,8 +67,21 @@ public sealed class WrittenCommandLinesTests(ITestOutputHelper output)
         var checkedLines = 0;
         var checkedFlags = 0;
 
+        var called = 0;
+
         foreach (var file in files)
         {
+            // A command nobody can run, named in a page and in a tip of the window: 'einzel regime' was, before there was one.
+            foreach (Match named in Regex.Matches(File.ReadAllText(file), @"(?:`|<c>|\(|\$"")einzel ([a-z][a-z-]*)(?=[\s`<)])"))
+            {
+                called++;
+
+                if (!Known.Contains(named.Groups[1].Value) && !NotCommands.Contains(named.Groups[1].Value))
+                {
+                    wrong.Add($"{Path.GetRelativePath(root.FullName, file)}: there is no command 'einzel {named.Groups[1].Value}'");
+                }
+            }
+
             foreach (var (verb, flags) in CommandLines(File.ReadAllText(file)))
             {
                 checkedLines++;
@@ -89,13 +109,14 @@ public sealed class WrittenCommandLinesTests(ITestOutputHelper output)
         output.WriteLine($"{checkedLines} command lines, {checkedFlags} flags, in {files.Count} files");
 
         // The control: the scan reads command lines, and the one that started this is among them.
+        Assert.True(called > 300, $"only {called} commands were found named");
         Assert.True(checkedLines > 200, $"only {checkedLines} command lines were found");
         Assert.Contains(
             CommandLines("see the unit list from 'einzel schema --units' for known symbols"),
             line => line.Verb == "schema" && line.Flags.SequenceEqual(["units"]));
         Assert.Null(Program.CommandLineProblem(["schema", "--units"]));
 
-        Assert.True(wrong.Count == 0, $"{wrong.Count} written command lines name a flag their verb does not read:\n" + string.Join("\n", wrong.Distinct()));
+        Assert.True(wrong.Count == 0, $"{wrong.Count} written command lines name a command there is not, or a flag their verb does not read:\n" + string.Join("\n", wrong.Distinct()));
 
         // An exemption nothing uses any more is a line somebody fixed, or a typo in this list.
         Assert.Empty(Refused.Keys.Except(met));

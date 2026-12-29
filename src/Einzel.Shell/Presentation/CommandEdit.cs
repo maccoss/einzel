@@ -39,7 +39,7 @@ internal static class CommandEdit
         }
         catch (Exception refused) when (ElectrodeEditor.Unreadable(refused))
         {
-            return $"Not done: {ElectrodeEditor.Why(refused)}" + ((refused as EinzelException)?.Error.Suggestion is { } how ? $" - {how}." : ".");
+            return $"Not done: {Words.Refusal(refused)}.";
         }
     }
 }

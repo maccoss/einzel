@@ -237,8 +237,7 @@ public sealed class RegimeViewModel : INotifyPropertyChanged
         Warnings.Clear();
         _shown = null;
 
-        Status = refusal.Error.Constraint
-            + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
+        Status = Words.Refusal(refusal);
 
         return false;
     }
@@ -268,32 +267,40 @@ public sealed class RegimeViewModel : INotifyPropertyChanged
 
         Status = Describe(profile);
 
-        _shown = Status;
+        // A stopped check says what is still on show, and an empty profile is nothing on show.
+        _shown = profile.Samples.Count > 0 ? Status : null;
 
         return profile.Samples.Count > 0;
     }
 
     /// <summary>What the profile says, in a phrase.</summary>
+    /// <param name="profile">The profile.</param>
+    /// <returns>One or two sentences.</returns>
     /// <remarks>
     /// An empty profile is a statement rather than an absence, and which statement matters:
     /// a vacuum has no regime numbers, and a diffusive model has no path to report them
-    /// along. Both are on the record as warnings; this says which without paraphrasing
-    /// them.
+    /// along. Both are on the record as warnings, which are shown under this.
     /// </remarks>
-    private static string Describe(RegimeProfile profile)
+    public static string Describe(RegimeProfile profile)
     {
         if (profile.Samples.Count == 0)
         {
-            return "nothing to report along - see the note below";
+            return "No point was looked at.";
         }
 
         var points = profile.Samples.Count;
         var violated = profile.Samples.Count(s => s.Violations.Count > 0);
 
+        // A stretch is of the path. One that is doubtful for three reasons is three excursions.
+        var stretches = profile.Samples.Where((s, i) => s.Violations.Count > 0 && (i == 0 || profile.Samples[i - 1].Violations.Count == 0)).Count();
+        var reasons = profile.Excursions.Select(e => e.Code).Distinct(StringComparer.Ordinal).Count();
+
         var verdict = violated == 0
             ? $"The way this model is calculated holds in its gas all along the flight, at each of the {points} points looked at."
-            : $"The way this model is calculated is doubtful at {violated} of the {points} points looked at along the flight"
-                + (profile.Excursions.Count == 1 ? ", in one stretch." : $", in {profile.Excursions.Count} stretches.");
+            : (violated == points
+                ? $"The way this model is calculated is doubtful all along the flight, at each of the {points} points looked at"
+                : $"The way this model is calculated is doubtful at {violated} of the {points} points looked at along the flight, in {(stretches == 1 ? "one stretch" : $"{stretches} stretches")}")
+                + (reasons > 1 ? $", for {reasons} reasons." : ".");
 
         return verdict + $" The Knudsen number is the free path over {Length(profile.ApertureMm)} mm.";
     }

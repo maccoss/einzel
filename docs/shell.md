@@ -757,6 +757,9 @@ silent substitution `RunCommand`'s own comment warns against. A *diffusive* mode
 too, until RND-8 was asked of the mode rather than the pressure. And the excursion test used
 a model that declares no gas, so it returned early and asserted nothing.
 
+**It is `einzel regime`** on the command line, which exits 2 where the mode in use does not hold. What is found is listed with
+the gravest first, and how many stretches of the flight are doubtful is counted apart from how many reasons there are.
+
 ## The sequence editor
 
 §16 asks for "the state machine as a timeline, with excitations and transport mode per

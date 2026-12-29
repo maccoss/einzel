@@ -409,8 +409,7 @@ public sealed class SequenceViewModel : INotifyPropertyChanged
             Phases.Clear();
             Warnings.Clear();
 
-            Status = refusal.Error.Constraint
-                + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
+            Status = Words.Refusal(refusal);
 
             return false;
         }

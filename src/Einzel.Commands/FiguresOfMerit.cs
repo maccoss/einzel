@@ -367,7 +367,7 @@ public static partial class FiguresOfMerit
         // GRD-2 on the envelope itself, not only on the caller's sink. A measured figure is a
         // GRD-1 envelope with room for its warnings, so what its own flight earned - a cloud the
         // integrator gave up on part way, above all - is carried on it rather than handed to a
-        // callback that a caller such as `einzel results` does not pass. Forwarded as well, so a
+        // callback that a caller such as `einzel scan` does not pass. Forwarded as well, so a
         // caller that does pass one still hears it.
         var earned = new List<Core.Results.ValidityWarning>();
 

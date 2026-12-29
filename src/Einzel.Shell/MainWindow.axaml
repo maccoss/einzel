@@ -1558,7 +1558,7 @@
 
             <TextBlock DockPanel.Dock="Top" x:Name="ExcursionHeading" IsVisible="False" Text="Where the gas makes the calculation doubtful" FontSize="11"
                        FontWeight="Bold" Foreground="#E0E0E0" Margin="0,0,0,2" />
-            <ScrollViewer DockPanel.Dock="Top" MaxHeight="150" Margin="0,0,0,8">
+            <ScrollViewer DockPanel.Dock="Top" MaxHeight="230" Margin="0,0,0,8">
               <ItemsControl x:Name="ExcursionList">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="presentation:ExcursionRow">
@@ -1574,7 +1574,8 @@
               </ItemsControl>
             </ScrollViewer>
 
-            <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="110" Margin="0,6,0,0">
+            <!-- Above the table, since where there is no table it is the whole of the answer. -->
+            <ScrollViewer DockPanel.Dock="Top" MaxHeight="110" Margin="0,0,0,6">
               <ItemsControl x:Name="RegimeWarnings" ItemTemplate="{StaticResource Warning}" />
             </ScrollViewer>
 
@@ -1585,7 +1586,7 @@
               row, because a violated point is not a worse point but one where the
               description in use does not apply.
             -->
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="RegimeTable" IsVisible="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
               <StackPanel>
                 <Grid ColumnDefinitions="52,50,54,56,56,56,74,58" Margin="0,0,0,2">
                   <TextBlock Grid.Column="0" Text="time&#10;us" Classes="head" ToolTip.Tip="Since the ion started" />

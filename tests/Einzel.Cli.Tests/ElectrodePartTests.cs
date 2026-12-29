@@ -181,10 +181,25 @@ public sealed class ElectrodePartTests : IDisposable
         Assert.NotEqual(0, Program.Main(["electrode", "add", _model, "--shape", "mesh", "--file", far, "--file-unit", "mm", "--volts", "0", "--copy"]));
         Assert.NotEqual(0, Program.Main(["electrode", "add", _model, "--shape", "mesh", "--file", junk, "--file-unit", "mm", "--volts", "0", "--copy"]));
         Assert.NotEqual(0, Program.Main(["electrode", "add", _model, "--shape", "box", "--file", far, "--at-mm", "50,-9,1", "--size-mm", "1,1,1", "--volts", "0"]));
-        Assert.NotEqual(0, Program.Main(["electrode", "add", _model, "--shape", "mesh", "--file", far, "--file-unit", "mm", "--radius-mm", "3", "--volts", "0"]));
+
+        // One that would stand, but for the size given with it.
+        var stands = Drawn("stands.stl", [40.0, -12.0, -5.0], [44.0, -6.0, 5.0]);
+        Assert.NotEqual(0, Program.Main(["electrode", "add", _model, "--shape", "mesh", "--file", stands, "--file-unit", "mm", "--radius-mm", "3", "--volts", "0"]));
 
         Assert.Equal(before, File.ReadAllText(_model));
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(_model)!, "*.stl"));
+    }
+
+    /// <summary>A part left where the project does not reach is said to be, and one copied beside the model is not.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APartLeftOutsideTheProjectIsSaidToBe(bool copy)
+    {
+        var file = Drawn("a.stl", [40.0, -12.0, -5.0], [44.0, -6.0, 5.0]);
+        var added = ElectrodeCommand.Add(_model, new NewElectrode("mesh", []) { File = file, FileUnit = "mm", CopyFile = copy }).Outcome;
+
+        Assert.Equal(!copy, added.Notes.Any(n => n.Contains("is outside the project", StringComparison.Ordinal)));
     }
 
     /// <summary>A file of the same name that is another part is not written over, and the same part twice is one file.</summary>

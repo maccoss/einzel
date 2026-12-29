@@ -387,7 +387,7 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         }
         catch (EinzelException refusal)
         {
-            Status = refusal.Error.Constraint + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
+            Status = Words.Refusal(refusal);
             return false;
         }
     }
@@ -479,8 +479,7 @@ public sealed class ResultsViewModel : INotifyPropertyChanged
         Tainted = false;
         _shown = null;
 
-        Status = refusal.Error.Constraint
-            + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
+        Status = Words.Refusal(refusal);
 
         return false;
     }

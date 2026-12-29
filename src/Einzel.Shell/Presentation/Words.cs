@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 
 using Einzel.Commands;
+using Einzel.Core.Errors;
 
 namespace Einzel.Shell.Presentation;
 
@@ -70,6 +71,7 @@ public static partial class Words
         {
             "ions push on each other" => "transport/spaceCharge",
             "what is followed" => "transport/mode",
+            "gas" => "transport/gas/model",
             "density steps" => "transport/densityStep/scheme",
             _ => string.Empty,
         };
@@ -83,14 +85,51 @@ public static partial class Words
     [GeneratedRegex("(?<before>\"(?<setting>[^\"]+)\"(?: back)? to )(?<word>[A-Za-z]+)")]
     private static partial Regex ChoiceNamed();
 
-    /// <summary>What is wrong with a model, and where in its text.</summary>
+    /// <summary>Why something was refused, and what to do about it.</summary>
+    /// <param name="error">What was thrown.</param>
+    /// <returns>A line with no full stop.</returns>
+    public static string Refusal(Exception error) => error switch
+    {
+        AggregateException { InnerException: { } first } => Refusal(first),
+        EinzelException refusal => Refusal(refusal.Error),
+        _ => ElectrodeEditor.Why(error),
+    };
+
+    /// <summary>What is refused, and what to do about it.</summary>
     /// <param name="error">The refusal.</param>
-    /// <returns>A sentence, with the place after it as the Text tab names one.</returns>
+    /// <returns>A line with no full stop.</returns>
+    public static string Refusal(EinzelError error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+
+        return error.Constraint.TrimEnd('.') + (error.Suggestion is { Length: > 0 } how ? " - " + AsTyped(how).TrimEnd('.') : string.Empty);
+    }
+
+    /// <summary>Advice with a value written as the box beside it takes one, where the engine writes it as the file does.</summary>
+    /// <param name="suggestion">The advice, such as <c>add {"value": 28.0134, "unit": "Da"} for nitrogen</c>.</param>
+    /// <returns>The same in words: <c>add 28.0134 Da for nitrogen</c>.</returns>
+    /// <remarks>The Text tab shows the engine's own, since there it is what is typed.</remarks>
+    public static string AsTyped(string suggestion) =>
+        Wrapped().Replace(
+            WrittenValue().Replace(suggestion, m => m.Groups["value"].Value.Contains("...", StringComparison.Ordinal)
+                ? "a value and its unit"
+                : (m.Groups["value"].Value.Trim('[', ']') + " " + m.Groups["unit"].Value.Replace("...", "and their unit", StringComparison.Ordinal)).TrimEnd()),
+            "${held}");
+
+    [GeneratedRegex("""\{"value": (?<value>\[[^\]]*\]|[^,{}]+)(?:, "unit": "(?<unit>[^"]*)")?\}""")]
+    private static partial Regex WrittenValue();
+
+    [GeneratedRegex("""\{"[A-Za-z]+": (?<held>[^{}"]+)\}""")]
+    private static partial Regex Wrapped();
+
+    /// <summary>What is wrong with a model, and where to put it right.</summary>
+    /// <param name="error">The refusal.</param>
+    /// <returns>A sentence, with the setting after it where there is one, and otherwise the place as the Text tab names one.</returns>
     /// <remarks>
     /// The place used to come first, as <c>/source/position:</c>, before anything somebody who has never opened the text could read. It
     /// is kept, since of two problems that read alike it is what tells which is which.
     /// </remarks>
-    public static string Problem(Core.Errors.EinzelError error)
+    public static string Problem(EinzelError error)
     {
         ArgumentNullException.ThrowIfNull(error);
 
@@ -103,8 +142,12 @@ public static partial class Words
             said = char.ToUpperInvariant(said[0]) + said[1..];
         }
 
+        // A setting is one of the rows beside the picture, which is nearer than the text.
+        var name = error.Path.Trim('/');
+        var label = name.Contains('/', StringComparison.Ordinal) ? ModelSettings.LabelOf(name) : name;
+
         return said
-            + (place.Length > 0 ? $" (in the text: {place})." : ".");
+            + (label != name ? $" (the setting \"{label}\")." : place.Length > 0 ? $" (in the text: {place})." : ".");
     }
 
     /// <summary>Why a point of a study has no value, without the code and the place in the file its stored line starts with.</summary>

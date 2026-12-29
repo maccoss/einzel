@@ -80,7 +80,7 @@ public sealed class CompareViewModel
         catch (EinzelException refusal)
         {
             Forget();
-            Status = refusal.Error.Constraint + (refusal.Error.Suggestion is { } how ? $" - {how}" : string.Empty);
+            Status = Words.Refusal(refusal);
         }
         catch (OperationCanceledException)
         {
