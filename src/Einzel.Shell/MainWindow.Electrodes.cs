@@ -39,6 +39,7 @@ public sealed partial class MainWindow
         this.FindControl<Button>("MoveBy")!.Click += (_, _) => Edited(_editor?.Move(By("X"), By("Y"), By("Z")));
         this.FindControl<Button>("CopyBy")!.Click += (_, _) => Edited(_editor?.Copy(By("X"), By("Y"), By("Z")));
         this.FindControl<Button>("ResizeBy")!.Click += (_, _) => Edited(Resizing is { } face ? _editor?.Resize(face, this.FindControl<TextBox>("GrowBy")!.Text) : null);
+        this.FindControl<Button>("TurnBy")!.Click += (_, _) => Edited(_editor?.Turn(this.FindControl<ComboBox>("TurnAbout")!.SelectedIndex, this.FindControl<TextBox>("TurnDegrees")!.Text));
         this.FindControl<Button>("RenameElectrode")!.Click += (_, _) => Edited(_editor?.Rename(this.FindControl<TextBox>("ElectrodeCalled")!.Text));
         this.FindControl<Button>("RemoveElectrode")!.Click += (_, _) => Edited(_editor?.Remove());
 
@@ -171,14 +172,18 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>Lists the faces of the selected electrode, keeping the one that was chosen.</summary>
+    /// <summary>Lists the faces of the selected electrode and the axes it turns about, keeping what was chosen.</summary>
     private void ShowFaces()
     {
-        var faces = _editor?.Target?.Faces ?? [];
-        var choice = this.FindControl<ComboBox>("ResizeFace")!;
-        var names = faces.Select(f => _editor!.FaceName(f)).ToList();
+        List("ElectrodeResizing", "ResizeFace", [.. (_editor?.Target?.Faces ?? []).Select(f => _editor!.FaceName(f))]);
+        List("ElectrodeTurning", "TurnAbout", _editor?.TurnWays ?? []);
+    }
 
-        this.FindControl<StackPanel>("ElectrodeResizing")!.IsVisible = faces.Count > 0;
+    private void List(string row, string list, IReadOnlyList<string> names)
+    {
+        var choice = this.FindControl<ComboBox>(list)!;
+
+        this.FindControl<StackPanel>(row)!.IsVisible = names.Count > 0;
 
         if (choice.ItemsSource is not IReadOnlyList<string> listed || !listed.SequenceEqual(names))
         {
@@ -212,6 +217,7 @@ public sealed partial class MainWindow
             }
 
             this.FindControl<TextBox>("GrowBy")!.Text = string.Empty;
+            this.FindControl<TextBox>("TurnDegrees")!.Text = string.Empty;
 
             _electrodes.Expect(_editor.Made);
             Edited();

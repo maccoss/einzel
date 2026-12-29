@@ -482,4 +482,34 @@ public sealed class ElectrodeEditorTests : IDisposable
         _editor.Select(Clicked("middle ring"));
         Assert.Empty(_editor.Status);
     }
+
+    /// <summary>What can be turned lists the axes it turns about, and a turn is journaled as the command that makes it; the lens's rings list none.</summary>
+    [Fact]
+    public void AnElectrodeIsTurnedByWhatIsTyped()
+    {
+        _editor.Select(Clicked("center"));
+        Assert.Empty(_editor.TurnWays);
+        Assert.False(_editor.Turn(0, "5"));
+
+        var path = Path.Combine(_root, "box.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+
+        editor.Select(Clicked("plate"));
+        Assert.Equal(["about x", "about y", "about z"], editor.TurnWays);
+
+        foreach (var typed in new[] { "", "a bit", null })
+        {
+            Assert.False(editor.Turn(1, typed));
+            Assert.Contains("number of degrees", editor.Status, StringComparison.Ordinal);
+        }
+
+        Assert.False(editor.Turn(3, "5"));
+        Assert.True(editor.Turn(1, " -12.5 "), editor.Status);
+        Assert.EndsWith(" --name plate --element 0 --about y --degrees -12.5", session.Actions[^1].Command, StringComparison.Ordinal);
+
+        editor.Select(Clicked("plate"));
+        Assert.Equal(["about y"], editor.TurnWays);
+    }
 }

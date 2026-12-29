@@ -53,6 +53,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["electrode rename"] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--as", "middle"],
         ["electrode remove"] = ["{root}/models/lens.json", "--dry-run", "--name", "center"],
         ["electrode resize"] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--face", "high-x", "--grow-mm", "0.1"],
+        ["electrode turn"] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--about", "x", "--degrees", "10"],
         ["ion add"] = ["{root}/models/lens.json", "--dry-run", "--mz", "600"],
         ["ion rename"] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2", "--name", "heavy"],
         ["ion remove"] = ["{root}/models/mixture.json", "--dry-run", "--ion", "2"],
@@ -198,6 +199,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["as"] = ("made", null),
         ["by-mm"] = ("0.1,0", "1"),
         ["face"] = ("high-x", "left"),
+        ["degrees"] = ("10", "abc"),
         ["grow-mm"] = ("0.1", "abc"),
         ["element"] = ("0", "first"),
         ["size-mm"] = ("1,1", "1"),
@@ -274,6 +276,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("electrode set", "drive")] = ["{root}/models/trap.json", "--dry-run", "--name", "rodYPlusLeft", "--rf-volts", "250"],
         [("electrode resize", "name")] = ["{root}/models/lens.json", "--dry-run", "--face", "high-x", "--grow-mm", "0.1"],
         [("electrode resize", "face")] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--grow-mm", "0.1"],
+        [("electrode turn", "name")] = ["{root}/models/box.json", "--dry-run", "--about", "x", "--degrees", "10"],
+        [("electrode turn", "about")] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--degrees", "10"],
+        [("electrode turn", "degrees")] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--about", "x"],
         [("electrode resize", "grow-mm")] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--face", "high-x"],
         [("gas flow", "file")] = ["{root}/models/gassy.json", "--dry-run"],
         [("gas flow", "remove")] = ["{root}/models/gassy.json", "--dry-run"],
@@ -350,6 +355,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
     private static readonly Dictionary<(string Verb, string Flag), (string Good, string? Bad)> Overrides = new()
     {
         [("probe", "of")] = ("field", "strength"),
+        [("electrode turn", "about")] = ("x", "sideways"),
+        [("electrode turn", "name")] = ("plate", null),
         [("source move", "ion")] = ("heavy", null),
         [("source turn", "ion")] = ("heavy", null),
         [("render still", "ion")] = ("heavy", null),
@@ -587,6 +594,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "front.json"), "--from-template", "tims-front-end"]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "mixture.json"), "--from-template", "einzel-lens"]));
         Assert.Equal(0, Program.Main(["ion", "add", Path.Combine(_root, "models", "mixture.json"), "--mz", "600"]));
+        Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "box.json"), "--from-template", "empty-3d-box"]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "planes.json"), "--from-template", "einzel-lens"]));
         Assert.Equal(0, Program.Main(["plane", "add", Path.Combine(_root, "models", "planes.json"), "--name", "xy"]));
 

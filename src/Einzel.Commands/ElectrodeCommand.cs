@@ -40,6 +40,9 @@ public sealed record DeclaredElectrode(
     /// <summary>The faces it can be made larger or smaller at, of <see cref="ElectrodeCommand.Faces"/>.</summary>
     public IReadOnlyList<string> Faces { get; init; } = [];
 
+    /// <summary>The axes it can be turned about by itself: some of <c>x</c>, <c>y</c> and <c>z</c>, or none.</summary>
+    public string Turns { get; init; } = string.Empty;
+
     /// <summary>
     /// The constant potential it holds, in volts; null where its copies hold different ones, where it is a printed
     /// board, or where the model does not validate.
@@ -102,7 +105,7 @@ public sealed record NewElectrode(string Shape, IReadOnlyList<double> AtMm)
 
 /// <summary>What changing a model's electrodes did, or why it was not done.</summary>
 /// <param name="ModelPath">The model.</param>
-/// <param name="Action"><c>add</c>, <c>copy</c>, <c>move</c>, <c>resize</c>, <c>set</c> or <c>remove</c>.</param>
+/// <param name="Action"><c>add</c>, <c>copy</c>, <c>move</c>, <c>resize</c>, <c>turn</c>, <c>set</c>, <c>rename</c> or <c>remove</c>.</param>
 /// <param name="Name">The electrode's name.</param>
 /// <param name="Element">The field element that declares it.</param>
 /// <param name="Copies">How many electrodes the change was to: more than one where the declaration repeats.</param>
@@ -119,7 +122,7 @@ public sealed record ElectrodeEditOutcome(
 }
 
 /// <summary>
-/// Adds, copies, moves, resizes and removes the electrodes a model declares, and sets what they hold:
+/// Adds, copies, moves, resizes, turns and removes the electrodes a model declares, and sets what they hold:
 /// <c>einzel electrode</c>, and what the window does when one is dragged.
 /// </summary>
 /// <remarks>
@@ -394,6 +397,7 @@ public static partial class ElectrodeCommand
                     Repeated = electrode["repeat"] is not null,
                     Radial = Rings(solve),
                     Faces = [.. FacesOf(solve, electrode, volume, parts.Count > 0 && !parts.Any(p => p.Low[1] > AxisMm))],
+                    Turns = TurnsOf(solve, electrode, volume),
                     Volts = volts,
                     Supplies = supplies,
                     Parts = parts,

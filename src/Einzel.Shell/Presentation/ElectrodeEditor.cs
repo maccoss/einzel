@@ -153,6 +153,34 @@ public sealed partial class ElectrodeEditor
         () => ElectrodeCommand.Resize(_session.Journal.ModelPath, t.Name, face, growMm, t.Element),
         path => $"einzel electrode resize {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --face {face} --grow-mm {Written(growMm)}");
 
+    /// <summary>The axes the selected electrode can be turned about, as the card lists them.</summary>
+    public IReadOnlyList<string> TurnWays => [.. (Target?.Turns ?? string.Empty).Select(a => $"about {a}")];
+
+    /// <summary>Turns the selected electrode about its own middle, by what was typed.</summary>
+    /// <param name="way">Which of <see cref="TurnWays"/>.</param>
+    /// <param name="typed">How far, in degrees.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Turn(int way, string? typed)
+    {
+        if (Target is not { } t || way < 0 || way >= t.Turns.Length)
+        {
+            return false;
+        }
+
+        if (Number(typed) is not { } degrees)
+        {
+            _noted = false;
+            Status = "How far to turn it is a number of degrees, less than zero for clockwise.";
+            return false;
+        }
+
+        var about = t.Turns[way].ToString();
+
+        return Do(
+            () => ElectrodeCommand.Turn(_session.Journal.ModelPath, t.Name, about, degrees, t.Element),
+            path => $"einzel electrode turn {path} --name {ShellSession.Quoted(t.Name)} --element {t.Element} --about {about} --degrees {Written(degrees)}");
+    }
+
     /// <summary>Does what a drag asked for: a move, or a change of size.</summary>
     /// <param name="step">The drag.</param>
     /// <returns>Whether the model changed.</returns>

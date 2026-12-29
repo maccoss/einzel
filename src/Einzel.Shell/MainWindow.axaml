@@ -898,6 +898,14 @@
                     <Button x:Name="ResizeBy" Content="Larger by this"
                             ToolTip.Tip="Move that side outward by the distance typed, less than zero to make the electrode smaller. The other sides stay where they are." />
                   </StackPanel>
+                  <StackPanel x:Name="ElectrodeTurning" Orientation="Horizontal" Spacing="6">
+                    <ComboBox x:Name="TurnAbout" MinHeight="26" Padding="6,2" FontSize="12"
+                              AutomationProperties.Name="Which axis to turn it about" />
+                    <TextBox x:Name="TurnDegrees" Width="58" MinHeight="26" Padding="5,3" FontSize="12"
+                             AutomationProperties.Name="How far to turn it, in degrees" />
+                    <Button x:Name="TurnBy" Content="Turn, degrees"
+                            ToolTip.Tip="Turn the electrode about its own middle by the degrees typed: counterclockwise with that axis pointing at you, less than zero for clockwise. The angle is a setting from then on." />
+                  </StackPanel>
                 </StackPanel>
                 <TextBlock x:Name="MoveStatus" FontSize="12" Foreground="#8A2A2A" TextWrapping="Wrap" IsVisible="False" />
               </StackPanel>

@@ -14,6 +14,7 @@ public static partial class Program
         "usage: einzel electrode list <model.json>\n"
         + "       einzel electrode move <model.json> --name <name> --by-mm x,y[,z]\n"
         + "       einzel electrode resize <model.json> --name <name> --face low-x|high-x|low-y|high-y|low-z|high-z|radius --grow-mm <d>\n"
+        + "       einzel electrode turn <model.json> --name <name> --about x|y|z --degrees <d>\n"
         + "       einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator> | --rf-mhz <f>]]\n"
         + "       einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]\n"
         + "       einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]\n"
@@ -33,6 +34,8 @@ public static partial class Program
                 return ElectrodeMove(options);
             case "resize":
                 return ElectrodeResize(options);
+            case "turn":
+                return ElectrodeTurn(options);
             case "set":
                 return ElectrodeSet(options);
             case "copy":
@@ -77,7 +80,9 @@ public static partial class Program
                 + string.Concat(e.Supplies.Where(s => s.Volts is not null and not 0.0).Select(s =>
                     $", {s.Volts!.Value.ToString("G6", CultureInfo.InvariantCulture)} V {(s.Drive.Length == 0 ? "RF" : s.Drive)}"));
 
-            Console.Out.WriteLine($"  {e.Name + copies,-28} {e.Shape,-11} element {e.Element}  {place}{holds}  {moves}{faces}");
+            var turns = e.Turns.Length == 0 ? string.Empty : $"  turns about {string.Join(", ", e.Turns.AsEnumerable())}";
+
+            Console.Out.WriteLine($"  {e.Name + copies,-28} {e.Shape,-11} element {e.Element}  {place}{holds}  {moves}{faces}{turns}");
         }
 
         if (outcome.Electrodes.Count == 0)
@@ -111,6 +116,26 @@ public static partial class Program
         }
 
         return Finish(options, ElectrodeCommand.Resize(model, name, face!, grow!.Value, element));
+    }
+
+    private static int ElectrodeTurn(CommandLine options)
+    {
+        if (!Named(options, "turn", out var model, out var name, out var element)
+            || !TryChoiceFlag(options, "about", ["x", "y", "z"], out var about)
+            || !TryNumberFlag(options, "degrees", "how far in degrees, less than zero for clockwise", out var degrees))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        foreach (var (flag, given) in new (string, bool)[] { ("about", about is not null), ("degrees", degrees is not null) })
+        {
+            if (!given)
+            {
+                return UsageRefusal(options, ElectrodeUsage, $"electrode turn needs --{flag}", FlagPath.Of(flag));
+            }
+        }
+
+        return Finish(options, ElectrodeCommand.Turn(model, name, about!, degrees!.Value, element));
     }
 
     private static int ElectrodeSet(CommandLine options)
