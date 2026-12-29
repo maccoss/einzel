@@ -22,6 +22,7 @@ public sealed class RegimeRow
         Speed = Fixed(sample.SpeedMs, 1);
         Pressure = General(sample.PressureMbar);
         MeanFreePath = General(sample.MeanFreePathMm);
+        GasPath = General(sample.GasMeanFreePathMm);
         Knudsen = General(sample.Knudsen);
         PerCycle = sample.CollisionsPerRfCycle is { } cycle ? General(cycle) : "-";
         ReducedField = General(sample.ReducedFieldTd);
@@ -45,10 +46,13 @@ public sealed class RegimeRow
     /// <summary>Local pressure, in millibar.</summary>
     public string Pressure { get; }
 
-    /// <summary>Local mean free path, in millimeters.</summary>
+    /// <summary>How far the ion goes there between collisions, in millimeters.</summary>
     public string MeanFreePath { get; }
 
-    /// <summary>Mean free path over the length the profile gives.</summary>
+    /// <summary>How far a molecule of the gas goes there before it meets another, in millimeters.</summary>
+    public string GasPath { get; }
+
+    /// <summary>The gas's own free path over the width the profile gives.</summary>
     public string Knudsen { get; }
 
     /// <summary>Collisions per drive cycle, or a dash where undriven.</summary>
@@ -302,7 +306,7 @@ public sealed class RegimeViewModel : INotifyPropertyChanged
                 : $"The way this model is calculated is doubtful at {violated} of the {points} points looked at along the flight, in {(stretches == 1 ? "one stretch" : $"{stretches} stretches")}")
                 + (reasons > 1 ? $", for {reasons} reasons." : ".");
 
-        return verdict + $" The Knudsen number is the free path over {Length(profile.ApertureMm)} mm.";
+        return verdict + $" The Knudsen number is the gas's own free path over the {Length(profile.ApertureMm)} mm it has between the metal.";
     }
 
     /// <summary>A length in millimeters, without exponent notation for ordinary sizes.</summary>

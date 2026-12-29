@@ -374,21 +374,20 @@ public sealed record BackgroundGas
     /// <param name="speedSi">Ion speed, in meters per second.</param>
     /// <returns>The mean free path.</returns>
     /// <remarks>
-    /// The distance an ion covers per collision on average, which is what the
-    /// Knudsen number is built from. For hard spheres this is 1/(n sigma) in the
-    /// fast-ion limit; for Langevin it is v/(n k), which does depend on speed
-    /// because the <em>rate</em> does not.
+    /// For hard spheres 1/(n sigma), at any speed and at none. An ion slower than the gas goes less far than this
+    /// between collisions, because the gas comes to it: how often is <see cref="CollisionRateSi"/>'s to say. For Langevin it is v/(n k),
+    /// which does depend on speed because the <em>rate</em> does not.
     /// </remarks>
     public double MeanFreePathSi(double ionMassSi, double chargeSi, double speedSi)
     {
-        var rate = Model switch
+        var perMeter = Model switch
         {
-            CollisionModel.HardSphere => NumberDensitySi * TypicalCrossSectionSi(ionMassSi, speedSi) * speedSi,
-            CollisionModel.Langevin => NumberDensitySi * LangevinRateSi(ionMassSi, chargeSi),
+            CollisionModel.HardSphere => NumberDensitySi * TypicalCrossSectionSi(ionMassSi, speedSi),
+            CollisionModel.Langevin when speedSi > 0.0 => NumberDensitySi * LangevinRateSi(ionMassSi, chargeSi) / speedSi,
             _ => 0.0,
         };
 
-        return rate > 0.0 ? speedSi / rate : double.PositiveInfinity;
+        return perMeter > 0.0 ? 1.0 / perMeter : double.PositiveInfinity;
     }
 
     /// <summary>
@@ -398,9 +397,14 @@ public sealed record BackgroundGas
     /// <param name="chargeSi">Ion charge, in coulombs.</param>
     /// <param name="speedSi">Ion speed relative to the bulk gas, in meters per second.</param>
     /// <returns>The rate.</returns>
+    /// <remarks>
+    /// The speed is the one between the two of them, sqrt(v^2 + 8kT/(pi m)), which is within 3 percent of its average over the gas. At the
+    /// ion's speed alone an ion at rest was never hit, and one cooled to 150 m/s in helium at a tenth of the rate it is.
+    /// </remarks>
     public double CollisionRateSi(double ionMassSi, double chargeSi, double speedSi) => Model switch
     {
-        CollisionModel.HardSphere => NumberDensitySi * TypicalCrossSectionSi(ionMassSi, speedSi) * speedSi,
+        CollisionModel.HardSphere => NumberDensitySi * TypicalCrossSectionSi(ionMassSi, speedSi)
+            * Math.Sqrt((speedSi * speedSi) + (4.0 / Math.PI * ThermalSpeedSi * ThermalSpeedSi)),
         CollisionModel.Langevin => NumberDensitySi * LangevinRateSi(ionMassSi, chargeSi),
         _ => 0.0,
     };

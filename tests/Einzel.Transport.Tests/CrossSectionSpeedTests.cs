@@ -142,7 +142,11 @@ public sealed class CrossSectionSpeedTests(ITestOutputHelper output)
         output.WriteLine($"{speed:G3} m/s: {numbers.MeanFreePathM * 1e3:F4} mm against {expected * 1e3:F4}");
 
         Assert.Equal(1.0, numbers.MeanFreePathM / expected, 0.02);
-        Assert.Equal(speed * 1e-3 / numbers.MeanFreePathM, numbers.CollisionsPerFlight, 1e-9 * numbers.CollisionsPerFlight);
+
+        // How often is of the speed between the two, so an ion at rest is hit by a gas that is not.
+        var often = gas.NumberDensitySi * met * (4.0 / Math.Sqrt(Math.PI)) * (5.0 / Speeds) / Angles * 1e-3;
+        output.WriteLine($"  {numbers.CollisionsPerFlight:G5} collisions against {often:G5}");
+        Assert.Equal(1.0, numbers.CollisionsPerFlight / often, 0.02);
     }
 
     [Fact]

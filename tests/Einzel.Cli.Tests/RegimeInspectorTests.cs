@@ -133,44 +133,24 @@ public sealed class RegimeInspectorTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
-    /// In a uniform gas the pressure is flat and the Knudsen number is not.
+    /// In a uniform gas the pressure and the Knudsen number are flat, and how far the ion goes is not.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// <b>Which of these is constant is the physics, and getting it wrong was my first
-    /// version of this test.</b> The pressure is a property of the gas and does not vary
-    /// where the gas does not - so a profile that reported it varying would mean the local
-    /// substitution was reading something other than the local density.
-    /// </para>
-    /// <para>
-    /// The Knudsen number is a mean free path over a length, and the mean free path depends
-    /// on the ion's <em>speed</em>: an ion colliding its way down a tube is slowing and
-    /// speeding continually, so its mean free path changes even though the gas does not.
-    /// A profile reporting a constant Knudsen number in a gas that damps the ion would mean
-    /// the speed was not entering at all — which is what the worst-case measurement does,
-    /// deliberately, and is exactly what this view must not do.
-    /// </para>
+    /// The Knudsen number is of the gas, which does not change with how fast an ion is going through it. How far the ion
+    /// goes between collisions does: one that did not would mean the ion's own speed was not entering at all.
     /// </remarks>
     [Fact]
-    public void InAUniformGasThePressureIsFlatAndTheKnudsenNumberIsNot()
+    public void InAUniformGasTheKnudsenNumberIsFlatAndTheIonsFreePathIsNot()
     {
         var profile = RegimeCommand.Execute(Example("gas-flow-carry"), samples: 24);
 
-        var pressures = profile.Samples.Select(s => s.PressureMbar).Distinct().ToList();
-        var knudsens = profile.Samples.Select(s => s.Knudsen).Distinct().ToList();
-        var speeds = profile.Samples.Select(s => s.SpeedMs).ToList();
+        var paths = profile.Samples.Select(s => s.MeanFreePathMm).Distinct().ToList();
+        output.WriteLine($"{paths.Count} distinct free paths of the ion over {profile.Samples.Count} samples");
 
-        output.WriteLine(
-            $"{pressures.Count} distinct pressures and {knudsens.Count} distinct Knudsen "
-            + $"numbers over {profile.Samples.Count} samples");
-        output.WriteLine($"speed {speeds.Min():F1} to {speeds.Max():F1} m/s");
-
-        Assert.Single(pressures);
-
-        // Varying, and varying because the speed does - the two move together, which is
-        // what says the local speed is entering rather than a constant standing in for it.
-        Assert.True(knudsens.Count > 1, "the Knudsen number did not follow the ion's speed");
-        Assert.True(speeds.Max() > speeds.Min());
+        Assert.Single(profile.Samples.Select(s => s.PressureMbar).Distinct());
+        Assert.Single(profile.Samples.Select(s => s.GasMeanFreePathMm).Distinct());
+        Assert.Single(profile.Samples.Select(s => s.Knudsen).Distinct());
+        Assert.True(paths.Count > 1, "how far the ion goes did not follow its speed");
     }
 
     /// <summary>

@@ -258,6 +258,7 @@ internal static class DeclaredFlight
     /// <summary>REG-2's verdict on the flight a picture or a preview is about to show.</summary>
     /// <param name="model">The compiled model.</param>
     /// <param name="gas">The gas, from <see cref="GasFor"/>.</param>
+    /// <param name="field">Gives the assembled field; asked only where there is a gas to judge.</param>
     /// <returns>The trajectory mode's regime warnings; empty in vacuum or for a density.</returns>
     /// <remarks>
     /// <para>
@@ -280,7 +281,7 @@ internal static class DeclaredFlight
     /// </para>
     /// </remarks>
     internal static IReadOnlyList<Core.Results.ValidityWarning> RegimeWarnings(
-        CompiledModel model, Transport.Collisions.BackgroundGas gas)
+        CompiledModel model, Transport.Collisions.BackgroundGas gas, Func<IElectrostaticField> field)
     {
         // These are the trajectory mode's regime warnings, so they apply to a model that
         // flies trajectories. A diffusive model has a density and no trajectory to be outside
@@ -301,7 +302,7 @@ internal static class DeclaredFlight
             species,
             Math.Max(model.SourceDirection.Length * model.LaunchSpeedSi(), 1.0),
             model.MaximumFlightTimeSi,
-            RunCommand.SmallestAperture(model),
+            RunCommand.GasSpace(model, field()),
             RunCommand.DriveFrequency(model));
 
         return Transport.Collisions.RegimeDiagnostics.ForTrajectoryMode(gas, numbers);

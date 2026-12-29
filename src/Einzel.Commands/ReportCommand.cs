@@ -967,7 +967,8 @@ public static class ReportCommand
         if (run.Regime is { } regime)
         {
             yield return Number("gas pressure", regime.PressureMbar, "mbar", "G4");
-            yield return Number("mean free path", regime.MeanFreePathMm, "mm", "G4");
+            yield return Number("ion's free path", regime.MeanFreePathMm, "mm", "G4");
+            yield return Number("gas's own free path", regime.GasMeanFreePathMm, "mm", "G4");
             yield return Number("Knudsen number", regime.Knudsen, "", "G4");
             yield return Number(
                 "collisions per flight", regime.CollisionsPerFlight, "", "G4");

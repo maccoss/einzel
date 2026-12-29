@@ -146,6 +146,9 @@ longer than the crossing; before, its stream happened to let it through. Slowed 
 few collisions it meets far fewer than 506: the ensemble column is what was counted, 465 over all
 100 rays. The mean free path and Knudsen number are properties of the gas and did not move.
 
+**The Knudsen columns here are the ion's mean free path over 6 mm**, which is what the engine reported then. Since 2026-12-29 it is made of the gas's own free path: nitrogen's is 100, 50 and 25 mm at these
+pressures, so 17, 8.3 and 4.2 over the same 6 mm. All are above 1 either way.
+
 What the same table read on the correlated streams (vacuum 56 / center 44 / 29 was on an earlier
 build; the vacuum row moved by one ray with the engine's later field changes, not with the
 streams, which a vacuum flight does not draw on):

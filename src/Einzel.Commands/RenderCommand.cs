@@ -501,7 +501,7 @@ public static class RenderCommand
         var figure = SectionRenderer.Render(
             model, spec, provenance, densities, Plan(handed.Value),
             gas: renderGas,
-            transportWarnings: Said(DeclaredFlight.RegimeWarnings(model, renderGas), runWarnings));
+            transportWarnings: Said(DeclaredFlight.RegimeWarnings(model, renderGas, () => handed.Value.Field), runWarnings));
 
         if (!dryRun)
         {
@@ -724,7 +724,7 @@ public static class RenderCommand
             model, spec, animation, provenance, densities,
             gas: animationGas,
             built: () => Plan(handed.Value),
-            transportWarnings: Said(DeclaredFlight.RegimeWarnings(model, animationGas), runWarnings));
+            transportWarnings: Said(DeclaredFlight.RegimeWarnings(model, animationGas, () => handed.Value.Field), runWarnings));
 
         var artifacts = new List<string>(frames.Count + 1);
 

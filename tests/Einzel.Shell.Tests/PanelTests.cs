@@ -396,7 +396,7 @@ public sealed class PanelTests(ITestOutputHelper output) : IDisposable
     [InlineData("", "No point was looked at.")]
     public void WhatTheGasMakesDoubtfulIsCountedAlongTheFlight(string path, string said)
     {
-        var samples = path.Select((c, i) => new RegimeSample(i, [i, 0.0, 0.0], 1.0, 1.0, 1.0, 1.0, null, 1.0, c == '-' ? [] : [c.ToString()])).ToList();
+        var samples = path.Select((c, i) => new RegimeSample(i, [i, 0.0, 0.0], 1.0, 1.0, 1.0, 1.0, 1.0, null, 1.0, c == '-' ? [] : [c.ToString()])).ToList();
         var excursions = path.Where(c => c != '-').Select(c => new RegimeExcursion(c.ToString(), "m", "Qualified", 0.0, 1.0, 0.0, 1.0, 1)).ToList();
 
         Assert.Contains(said, RegimeViewModel.Describe(new RegimeProfile("m.json", "trajectory", 5.0, samples, excursions, [])), StringComparison.Ordinal);

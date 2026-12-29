@@ -249,7 +249,7 @@ AI agent, which uses the same commands, and it will reproduce what you did.
 
 The trap runs in helium at 0.004 mbar, and the ion collides with it as it flies. Open **Gas check**
 and press **Check**: the window walks the ion's path and reads, at each step, the pressure, the
-mean free path, the Knudsen number, the collisions per RF cycle and the reduced field E/N, with any
+ion's mean free path and the gas's own, the Knudsen number, the collisions per RF cycle and the reduced field E/N, with any
 point where the transport model is outside its range of validity flagged in red.
 
 For this model the run also says, among its warnings, that hard-sphere collisions are declared at a

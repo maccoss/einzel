@@ -295,6 +295,9 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - The picture stays on the instrument when ions fly out of it. It had zoomed out to hold flights meters long.
 - The Sequence tab says what a phase changes on every supply an electrode is on, and of fields with no electrodes. Of a phase that only turned on a second generator it had said that nothing changes.
 - The Sequence tab's lists and buttons tell a screen reader which phase they belong to.
+- **Traps in thin gas are no longer warned that the gas flows as a fluid.** The check compared the ion's free path with the instrument's size, where it is the gas's own that decides. Results, `einzel regime` and the Gas check tab now give both; `--json` has
+  `gasMeanFreePathMm`, and `knudsen` and `apertureMm` have new values.
+- The collisions a run reports per flight and per RF cycle count the gas's motion. For a slow or trapped ion they had been up to a thousand times too few. The flights themselves have not changed.
 
 ## Performance
 

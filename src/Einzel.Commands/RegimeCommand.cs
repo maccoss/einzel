@@ -14,8 +14,9 @@ namespace Einzel.Commands;
 /// <param name="PositionMm">Where, in millimeters.</param>
 /// <param name="SpeedMs">How fast the ion is going there, in meters per second.</param>
 /// <param name="PressureMbar">Local gas pressure, in millibar.</param>
-/// <param name="MeanFreePathMm">Local mean free path, in millimeters.</param>
-/// <param name="Knudsen">Mean free path over the shortest side of the box the field is solved in.</param>
+/// <param name="MeanFreePathMm">How far the ion goes there between collisions, in millimeters.</param>
+/// <param name="GasMeanFreePathMm">How far a molecule of the gas goes there before it meets another, in millimeters.</param>
+/// <param name="Knudsen">The gas's own free path over the width of the space it is in.</param>
 /// <param name="CollisionsPerRfCycle">
 /// Expected collisions per drive cycle, or absent where the field is not driven.
 /// </param>
@@ -32,6 +33,7 @@ public sealed record RegimeSample(
     double SpeedMs,
     double PressureMbar,
     double MeanFreePathMm,
+    double GasMeanFreePathMm,
     double Knudsen,
     double? CollisionsPerRfCycle,
     double ReducedFieldTd,
@@ -66,7 +68,7 @@ public sealed record RegimeExcursion(
 /// <summary>The dimensionless numbers along a path, and where they go wrong.</summary>
 /// <param name="ModelPath">The model, as an absolute path.</param>
 /// <param name="Mode">The transport mode the model selected.</param>
-/// <param name="ApertureMm">The length the Knudsen number is taken against: the shortest side of the box the field is solved in.</param>
+/// <param name="ApertureMm">How wide the space the gas is in is, which the Knudsen number is taken against.</param>
 /// <param name="Samples">The path, in flight order.</param>
 /// <param name="Excursions">Where the selected description does not hold, the gravest first.</param>
 /// <param name="Warnings">What applies to the run as a whole (GRD-2).</param>
@@ -233,7 +235,7 @@ public static class RegimeCommand
         }
 
         var species = IonSpecies.FromModel(model);
-        var aperture = Aperture(model);
+        var aperture = RunCommand.GasSpace(model, field);
         var drive = field is ITimeVaryingField driven && driven.ShortestPeriodSeconds > 0.0
             ? 1.0 / driven.ShortestPeriodSeconds
             : 0.0;
@@ -267,6 +269,7 @@ public static class RegimeCommand
                 SpeedMs: speed,
                 PressureMbar: numbers.PressureMbar,
                 MeanFreePathMm: numbers.MeanFreePathM * 1e3,
+                GasMeanFreePathMm: numbers.GasMeanFreePathM * 1e3,
                 Knudsen: numbers.Knudsen,
                 CollisionsPerRfCycle: double.IsFinite(numbers.CollisionsPerRfCycle)
                     ? numbers.CollisionsPerRfCycle
@@ -364,9 +367,6 @@ public static class RegimeCommand
         field is ITimeVaryingField driven
             ? driven.ElectricFieldAt(in point, atSeconds).Length
             : field.ElectricFieldAt(in point).Length;
-
-    /// <summary>The length the Knudsen number is taken against, in meters: the one a run takes, so the two agree.</summary>
-    private static double Aperture(CompiledModel model) => RunCommand.SmallestAperture(model);
 
     /// <summary>Flies the nominal ion through its own gas and samples the path.</summary>
     /// <remarks>

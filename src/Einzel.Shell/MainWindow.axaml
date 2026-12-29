@@ -1612,7 +1612,7 @@
             </ScrollViewer>
 
             <!--
-              The table scrolls sideways rather than squeezing eight columns into the panel,
+              The table scrolls sideways rather than squeezing nine columns into the panel,
               and its header scrolls with it so a column is never read under the wrong name.
               A violated row is shaded, which is the highlight section 16 asks for - on the
               row, because a violated point is not a worse point but one where the
@@ -1620,20 +1620,21 @@
             -->
             <ScrollViewer x:Name="RegimeTable" IsVisible="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
               <StackPanel>
-                <Grid ColumnDefinitions="52,50,54,56,56,56,74,58" Margin="0,0,0,2">
+                <Grid ColumnDefinitions="52,50,54,56,56,56,56,74,58" Margin="0,0,0,2">
                   <TextBlock Grid.Column="0" Text="time&#10;us" Classes="head" ToolTip.Tip="Since the ion started" />
                   <TextBlock Grid.Column="1" Text="place x&#10;mm" Classes="head" ToolTip.Tip="How far along x the ion is" />
                   <TextBlock Grid.Column="2" Text="speed&#10;m/s" Classes="head" />
                   <TextBlock Grid.Column="3" Text="pressure&#10;mbar" Classes="head" />
-                  <TextBlock Grid.Column="4" Text="free path&#10;mm" Classes="head" ToolTip.Tip="How far the ion goes, on average, between two collisions with the gas" />
-                  <TextBlock Grid.Column="5" Text="Knudsen&#10;number" Classes="head" ToolTip.Tip="The free path over the shortest side of the box the field is solved in, or over the way to the detector where no field is solved. Below 1 the gas moves as a fluid, and how it flows matters" />
-                  <TextBlock Grid.Column="6" Text="collisions&#10;per RF cycle" Classes="head" ToolTip.Tip="Above 1 the ion is hit more than once in a cycle, and the RF does not hold it as it would in thinner gas" />
-                  <TextBlock Grid.Column="7" Text="field / gas&#10;Td" Classes="head" ToolTip.Tip="The strength of the field over the number of gas molecules in a volume, in townsend. The higher it is, the more the field heats the ion" />
+                  <TextBlock Grid.Column="4" Text="ion's free&#10;path, mm" Classes="head" ToolTip.Tip="How far the ion goes, on average, between two collisions with the gas. This is what cools and scatters it" />
+                  <TextBlock Grid.Column="5" Text="gas's free&#10;path, mm" Classes="head" ToolTip.Tip="How far a molecule of the gas goes, on average, before it meets another. Longer than the ion's, which is a larger target" />
+                  <TextBlock Grid.Column="6" Text="Knudsen&#10;number" Classes="head" ToolTip.Tip="The gas's free path over the width of the space between the metal. Below 1 the gas moves as a fluid, and how it flows matters" />
+                  <TextBlock Grid.Column="7" Text="collisions&#10;per RF cycle" Classes="head" ToolTip.Tip="Above 1 the ion is hit more than once in a cycle, and the RF does not hold it as it would in thinner gas" />
+                  <TextBlock Grid.Column="8" Text="field / gas&#10;Td" Classes="head" ToolTip.Tip="The strength of the field over the number of gas molecules in a volume, in townsend. The higher it is, the more the field heats the ion" />
                 </Grid>
                 <ItemsControl x:Name="RegimeGrid">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="presentation:RegimeRow">
-                      <Grid ColumnDefinitions="52,50,54,56,56,56,74,58"
+                      <Grid ColumnDefinitions="52,50,54,56,56,56,56,74,58"
                             Classes.violated="{Binding Violated}"
                             ToolTip.Tip="{Binding Violations}">
                         <TextBlock Grid.Column="0" Text="{Binding Time}" Classes="cell" />
@@ -1641,9 +1642,10 @@
                         <TextBlock Grid.Column="2" Text="{Binding Speed}" Classes="cell" />
                         <TextBlock Grid.Column="3" Text="{Binding Pressure}" Classes="cell" />
                         <TextBlock Grid.Column="4" Text="{Binding MeanFreePath}" Classes="cell" />
-                        <TextBlock Grid.Column="5" Text="{Binding Knudsen}" Classes="cell" />
-                        <TextBlock Grid.Column="6" Text="{Binding PerCycle}" Classes="cell" />
-                        <TextBlock Grid.Column="7" Text="{Binding ReducedField}" Classes="cell" />
+                        <TextBlock Grid.Column="5" Text="{Binding GasPath}" Classes="cell" />
+                        <TextBlock Grid.Column="6" Text="{Binding Knudsen}" Classes="cell" />
+                        <TextBlock Grid.Column="7" Text="{Binding PerCycle}" Classes="cell" />
+                        <TextBlock Grid.Column="8" Text="{Binding ReducedField}" Classes="cell" />
                       </Grid>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>

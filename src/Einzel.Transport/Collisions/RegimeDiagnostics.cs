@@ -7,14 +7,16 @@ namespace Einzel.Transport.Collisions;
 /// The dimensionless numbers that say whether the chosen description applies.
 /// </summary>
 /// <param name="PressureMbar">Gas pressure, in millibar.</param>
-/// <param name="MeanFreePathM">Ion mean free path, in meters.</param>
-/// <param name="ApertureM">The length the Knudsen number is taken against, in meters.</param>
-/// <param name="Knudsen">Mean free path over that length.</param>
+/// <param name="MeanFreePathM">How far the ion goes between collisions, in meters.</param>
+/// <param name="GasMeanFreePathM">How far a molecule of the gas goes before it meets another, in meters.</param>
+/// <param name="ApertureM">How wide the space the gas is in is, in meters.</param>
+/// <param name="Knudsen">The gas's own free path over that width: below 1 it flows as a fluid.</param>
 /// <param name="CollisionsPerFlight">Expected collisions over the whole flight.</param>
 /// <param name="CollisionsPerRfCycle">Expected collisions per drive cycle, or NaN when undriven.</param>
 public readonly record struct RegimeNumbers(
     double PressureMbar,
     double MeanFreePathM,
+    double GasMeanFreePathM,
     double ApertureM,
     double Knudsen,
     double CollisionsPerFlight,
@@ -60,9 +62,9 @@ public static class RegimeDiagnostics
     /// <param name="speedSi">A representative ion speed, in meters per second.</param>
     /// <param name="flightSeconds">The flight duration, in seconds.</param>
     /// <param name="apertureM">
-    /// The smallest length the ion has to pass through, in meters. The Knudsen
-    /// number is meaningless without one, and the honest choice is the tightest
-    /// constriction rather than the size of the whole instrument.
+    /// How wide the space the gas is in is, in meters: what its own free path is compared with. Not the
+    /// tightest opening. A gas is a fluid in a wide space at a pressure where it is not one in a slot, so
+    /// the slot would pass what the space does not.
     /// </param>
     /// <param name="driveHz">The drive frequency, or zero when undriven.</param>
     /// <returns>The numbers.</returns>
@@ -178,11 +180,15 @@ public static class RegimeDiagnostics
         var rate = here.CollisionRateSi(species.MassSi, species.ChargeSi, speedSi);
         var path = here.MeanFreePathSi(species.MassSi, species.ChargeSi, speedSi);
 
+        // The molecules' and not the ion's: it is the gas that is asked whether it is a fluid.
+        var own = here.IsPresent ? GasViscosity.MeanFreePathSi(here.MassSi, here.TemperatureK, here.PressureSi) : double.PositiveInfinity;
+
         return new RegimeNumbers(
             PressureMbar: here.PressureSi / 1e2,
             MeanFreePathM: path,
+            GasMeanFreePathM: own,
             ApertureM: apertureM,
-            Knudsen: apertureM > 0.0 ? path / apertureM : double.PositiveInfinity,
+            Knudsen: apertureM > 0.0 ? own / apertureM : double.PositiveInfinity,
             CollisionsPerFlight: rate * flightSeconds,
             CollisionsPerRfCycle: driveHz > 0.0 ? rate / driveHz : double.NaN);
     }
@@ -238,10 +244,11 @@ public static class RegimeDiagnostics
         {
             warnings.Add(new ValidityWarning(
                 "regime.knudsen-continuum",
-                $"the mean free path is {numbers.MeanFreePathM * 1e3:G3} mm against a "
-                + $"{numbers.ApertureM * 1e3:G3} mm aperture, a Knudsen number of "
-                + $"{numbers.Knudsen:G3}. Below 1 the gas is a continuum on the scale of the "
-                + "geometry and the neutral velocity field matters; "
+                $"a molecule of the gas goes {numbers.GasMeanFreePathM * 1e3:G3} mm before it meets another"
+                + (GasViscosity.IsKnown(gas.MassSi) ? string.Empty
+                    : " (at the least: the viscosity of this gas is not known here, so the shortest free path of those that are was taken)")
+                + $", in a space {numbers.ApertureM * 1e3:G3} mm wide, a Knudsen number of "
+                + $"{numbers.Knudsen:G3}. Below 1 the gas flows as a fluid and how it moves matters; "
                 + (gas.IsFlowing || gas.IsGraded
                     ? "this run's gas is "
                         + (gas.IsFlowing ? "moving" : "still")

@@ -785,7 +785,8 @@ public static partial class Program
                 $"{profile.Samples.Count} points along the flight, {doubtful} where the '{profile.Mode}' mode is doubtful"));
 
             Range("pressure", profile.Samples.Select(s => s.PressureMbar), "mbar");
-            Range("free path", profile.Samples.Select(s => s.MeanFreePathMm), "mm");
+            Range("ion between collisions", profile.Samples.Select(s => s.MeanFreePathMm), "mm");
+            Range("gas's own free path", profile.Samples.Select(s => s.GasMeanFreePathMm), "mm");
             Range(string.Create(invariant, $"Knudsen number over {profile.ApertureMm:G4} mm"), profile.Samples.Select(s => s.Knudsen), string.Empty);
             Range("collisions per RF cycle", profile.Samples.Select(s => s.CollisionsPerRfCycle).OfType<double>(), string.Empty);
             Range("field over gas", profile.Samples.Select(s => s.ReducedFieldTd), "Td");

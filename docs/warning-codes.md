@@ -644,7 +644,7 @@ More than one collision per RF cycle.
 - **Raised by:** `run`
 - **When:** `CollisionsPerRfCycle > 1`, counted against the fastest generator that feeds an electrode in some phase; the pseudopotential picture does not apply to trajectories.
 - **What to do:** Use the diffusive mode with the effective potential, or lower the pressure.
-- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:252`
+- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:264`
 
 ### regime.comparison-incomplete
 
@@ -698,13 +698,13 @@ The diffusive mode is run below its validity pressure.
 
 ### regime.knudsen-continuum
 
-Knudsen number below 1: the gas is a continuum on the geometry's scale.
+Knudsen number below 1: a gas molecule meets another before it crosses the space between the metal, so the gas flows as a fluid.
 
 - **Severity:** Qualified
 - **Raised by:** `run`
-- **When:** `Knudsen < 1` and finite. The message says the run treats the gas as stationary and uniform.
+- **When:** `Knudsen < 1` and finite: the gas's own free path over the width of the space it is in, not the ion's. The message says whether the run treats the gas as still and uniform.
 - **What to do:** Import a gas velocity/pressure field, or use the diffusive mode.
-- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:240`
+- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:246`
 
 ### regime.model-above-validity
 
@@ -714,7 +714,7 @@ Langevin capture is declared below the crossover.
 - **Raised by:** `run`
 - **When:** `gas.model == Langevin` and pressure below `LangevinMbar`; will over-damp and miss the arrival-time pedestal.
 - **What to do:** Declare the hard-sphere model.
-- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:273`
+- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:285`
 
 ### regime.model-below-validity
 
@@ -724,7 +724,7 @@ Hard-sphere scattering is declared above the Langevin crossover.
 - **Raised by:** `run`
 - **When:** `gas.model == HardSphere` and pressure above `LangevinMbar`; will under-damp.
 - **What to do:** Declare the Langevin model.
-- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:262`
+- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:274`
 
 ### regime.no-gas
 
@@ -764,7 +764,7 @@ The pressure is inside the band where both transport descriptions apply.
 - **Raised by:** `run`
 - **When:** Pressure above `OverlapMbar` and not above `DiffusiveMbar`.
 - **What to do:** Run `einzel compare` (REG-3) to report the disagreement. (The message text still says the comparison cannot be made.)
-- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:229`
+- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:236`
 
 ### regime.path-thinned
 
@@ -784,7 +784,7 @@ Trajectory integration is run above 1e-2 mbar.
 - **Raised by:** `run`; also `render section`, `render animation`, `preview`, the viewport and `render still`
 - **When:** Pressure above `DiffusiveMbar`.
 - **What to do:** Use `"mode": "diffusion"` at this pressure. (The message text still says the diffusive mode is not built; it is.)
-- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:217`
+- **Source:** `Einzel.Transport/Collisions/RegimeDiagnostics.cs:223`
 
 ### REGIME_INVALID
 

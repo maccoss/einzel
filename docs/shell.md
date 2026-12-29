@@ -740,11 +740,14 @@ differ — on a hundredfold density ramp:
 
 | | thin end | thick end | worst-case |
 | --- | --- | --- | --- |
-| Knudsen number | **4.17** | **0.042** | 0.042 |
+| Knudsen number | **8.05** | **0.081** | 0.081 |
 | Reduced field | 40000 Td | 400 Td | — |
 
 One end free-molecular, the other a continuum, in the same instrument. A single verdict
 describes neither.
+
+The table gives two free paths: the ion's, which says how often it is hit, and the gas's own, which the Knudsen number is made of
+([which is which](pressure.md#which-free-path-over-which-length)).
 
 **Thresholds are not restated in the view.** Each sample goes to the same
 `RegimeDiagnostics.ForTrajectoryMode` a run uses, so a boundary that moves moves once — a

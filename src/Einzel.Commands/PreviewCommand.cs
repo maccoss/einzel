@@ -204,7 +204,7 @@ public static class PreviewCommand
         // on the trajectory mode in this gas, and the stream's own quality flags (GRD-2).
         IReadOnlyList<ValidityWarning> flightWarnings =
         [
-            .. DeclaredFlight.RegimeWarnings(model, gas),
+            .. DeclaredFlight.RegimeWarnings(model, gas, () => field),
             .. sampler is null
                 ? []
                 : FlightTimeStudy.CollisionWarnings(

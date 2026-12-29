@@ -573,3 +573,18 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   their polarizabilities, which go with the mass where the model has one and are within 4 percent of NIST's list. Carbon dioxide has none: two values for it are 15 percent apart, and which one a slow ion sees was not settled. The collision cross section does not: it is of one ion in one gas, so it stays and the window says to enter the other.
 
 - **A screen reader is told which phase a control is of.** Every phase in the Sequence tab had a list called "change a setting in this phase", a button called "Remove" and so on, and three phases had three of each. They say the phase, with its number, since two phases may have one name. Found because the script that works the window for these checks could not tell them apart either.
+
+- **Whether a gas flows is asked of the gas and not of the ion.** The Knudsen number was the ion's mean free path over the shortest side of the box the field is solved in, and every shipped trap at 0.004 mbar of helium carried a warning that its gas was a
+  continuum. An ion is a far larger target than a helium atom: it goes 7 mm there where helium goes 49, between rods 7.5 apart. The gas's own path is taken from its measured viscosity (Berg and Moldover 2012, eleven gases), over the widest space between
+  metal on the way from the source to the detector.
+
+  | | Was | Is |
+  | --- | --- | --- |
+  | `linear-ion-trap`, 0.004 mbar of helium | 0.24 | 6.6 |
+  | `lcq-ion-trap`, 0.002 mbar | 0.62 | 6.0 |
+  | A funnel at 2 mbar, over 1.5 mm | 0.014 | 0.022 |
+
+  **The question put to the user had been about the length**, slot or bore or box, and a branch that measured every opening along the path is dropped. With the right free path none of the three lengths warns for a trap, and all of them do for a funnel.
+
+  **An ion at rest was never hit.** Printing the two paths side by side showed the ion's as infinite where it stood still. The rate was the cross section times the ion's own speed, and a cooled ion is slower than the helium: `linear-ion-trap-held` reported 0.03 collisions in a flight that
+  has 36. It is taken at the speed between the two now, within 2 percent of the average over the gas. The flights were always right, since the sampler draws its own neutrals; it was what a run says of them, and whether `regime.collisions-outrun-rf` is raised.
