@@ -130,6 +130,23 @@ public sealed class ElectrodeRepeatTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    /// <summary>As many are suggested as there is room for up to the end of the box, from two to five, with gaps as wide as the ring.</summary>
+    [Theory]
+    [InlineData(20, 5)]
+    [InlineData(74, 4)]
+    [InlineData(82, 3)]
+    [InlineData(97, 2)]
+    public void AsManyAsThereIsRoomFor(double middle, int count)
+    {
+        // Rings of 4 mm in a box 100 mm long, 8 mm apart.
+        var path = New("empty-round-box");
+        Assert.Equal(0, Program.Main(["outline", path, "--set", "ringSizeX=4"]));
+        Assert.Equal(0, Program.Main(["outline", path, "--set", FormattableString.Invariant($"ringCenterX={middle}")]));
+
+        var row = ElectrodeCommand.SuggestRow(path, "ring", 0)!;
+        Assert.Equal((count, 8.0, 0.0), (row.Count, row.ByMm[0], row.ByMm[1]));
+    }
+
     /// <summary>What is no row is refused with what to do about it.</summary>
     [Fact]
     public void WhatIsNoRowSaysSo()

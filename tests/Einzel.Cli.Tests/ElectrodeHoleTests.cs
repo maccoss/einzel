@@ -89,6 +89,11 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output) : IDisposable
         Enlarged();
         HoldsTo(path, low, high, through, at, hole);
 
+        // Past both faces, and not only up to them.
+        var open = Read(path).Fields[0].Solve3D!.Electrodes.Single().Holes.Single().Bounds;
+        double[] from = [open.MinX, open.MinY, open.MinZ], to = [open.MaxX, open.MaxY, open.MaxZ];
+        Assert.True(1e3 * from[through] < low[through] - 0.5 && 1e3 * to[through] > high[through] + 0.5, $"{from[through]} to {to[through]}");
+
         Do(path, ElectrodeCommand.Move(path, "plate", [3.0, -2.0, 1.0]));
         (low, high, at) = ([38, 7, -8], [68, 11, 10], [51, 9.5, 3]);
         HoldsTo(path, low, high, through, at, hole);
