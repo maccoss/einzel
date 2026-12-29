@@ -134,11 +134,11 @@ public sealed class GasSpaceTests(ITestOutputHelper output) : IDisposable
         output.WriteLine(thick.Message);
         Assert.Contains("over the longest flight allowed", thick.Message, StringComparison.Ordinal);
 
-        if (FiguresOfMerit.Measure(figure, model, ions: 4) is { } measured)
-        {
-            var (_, _, _, warnings) = measured;
-            Assert.DoesNotContain(warnings, w => w.Code.StartsWith("regime.", StringComparison.Ordinal));
-        }
+        // How many of four are still in it, which there is an answer to whether or not any arrive.
+        var heard = new List<Core.Results.ValidityWarning>();
+        var (_, _, _, warnings) = FiguresOfMerit.Measure("confined", model with { Cloud = model.Cloud with { Ions = 4 } }, ions: 4, report: heard.Add)!;
+        Assert.Contains(heard, w => w.Code == "regime.trajectory-above-validity");
+        Assert.DoesNotContain(warnings, w => w.Code.StartsWith("regime.", StringComparison.Ordinal));
 
         Assert.Contains("over this flight", PreviewCommand.Execute(path).FlightTime.Warnings.First(w => w.Code == "regime.trajectory-above-validity").Message, StringComparison.Ordinal);
     }
