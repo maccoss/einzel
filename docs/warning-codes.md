@@ -258,7 +258,7 @@ A field of a tolerance sweep was solved starting from the fields the sweep had a
 - **Raised by:** `mesh`
 - **When:** The model has a gas its ions collide with. The same ions leave the source and the same random stream is drawn from, but a path that differs at all is hit at other moments, so what differs between the two is the mesh and the draw together. A figure of one ion, such as the flight time, is not judged there at all: its interval counts none of the collisions.
 - **What to do:** Read a figure that moved by less than its own uncertainty as one that has not been shown to depend on the mesh. Fly more ions to narrow it.
-- **Source:** `Einzel.Commands/MeshCommand.cs`
+- **Source:** `src/Einzel.Commands/MeshCommand.cs`
 
 ### mesh.face-beside-node-plane
 
