@@ -2069,8 +2069,13 @@ Five repeats back to back within a second never got there, so what was timed was
 | `astral-3d` | 2.1 | 0.6 | 0.6 |
 
 The pilot now stands aside for 120 ms between passes and stops when three in a row are no faster. The first few are on a mesh
-coarser again, an eighth of the work. An estimate takes one to three seconds longer for it on most models. Repeats of
-one estimate agree to about 15 percent; one in two dozen still stopped too early and came out three times over.
+coarser again, an eighth of the work. An estimate takes one to three seconds longer for it on most models. A first pass
+that takes over a second is not the only one, which it was until a review of this: one estimate of `ion-processor-3d` in a dozen
+billed 7.9 s for a solve of 2.9. Forty repeats on four models have since agreed, to 15 percent on the volumes of a second or more.
+Which code is warm is remembered by the way through the solver, a volume with metal in it and one without being two.
+
+`pilotSpread` is how far a typical settled pass is above the cheapest. It was the dearest, so one pass in which the computer did something
+else read as timings that differ by 1,414 percent.
 
 **What the compiling cost is billed once**, as `warmUpSeconds`: a small model's run is over before its code is
 optimized, and leaving it out had `planar-mirror-pair` at half of what a run takes.

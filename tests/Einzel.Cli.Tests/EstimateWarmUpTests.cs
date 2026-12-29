@@ -34,67 +34,178 @@ public sealed class EstimateWarmUpTests(ITestOutputHelper output) : IDisposable
 
     private string Template(string name) => Write(name, Library.DeviceTemplates.Read(name));
 
+    // Passes that take what they are told to, the last of them again and again, and no clock.
+    private static Func<double> Taking(params double[] milliseconds)
+    {
+        var pass = 0;
+
+        return () => milliseconds[Math.Min(pass++, milliseconds.Length - 1)];
+    }
+
+    private static readonly Action Nothing = () => { };
+
     /// <summary>A pilot is repeated past a plateau, and what the slow passes took over the settled ones is its warming up.</summary>
     /// <remarks>
-    /// The passes are 100, 100, 100 and then 10 ms. Two passes no faster than the first is where a sweep shared among
-    /// threads waits for its optimized code, so stopping there gives ten times the figure.
+    /// Two passes no faster than the first is where a sweep shared among threads waits for its optimized code, so stopping
+    /// there gives ten times the figure.
     /// </remarks>
     [Fact]
     public void APilotIsRepeatedUntilItIsNoFaster()
     {
-        var passes = 0;
-        var warming = 0;
+        var aside = 0;
+        var timed = EstimateCommand.Settled(Taking(30, 20, 20), Taking(100, 100, 100, 10, 11, 12, 11), cold: true, () => aside++);
 
-        var (milliseconds, warmUp, spread) = EstimateCommand.Settled(
-            () => warming++, () => Thread.Sleep(passes++ < 3 ? 100 : 10), cold: true);
+        Assert.Equal(10.0, timed.Milliseconds);
+        Assert.Equal(10.0 + (3 * 90.0), timed.WarmUp, 9);
+        Assert.Equal(0.1, timed.Spread, 9);
+        Assert.True(timed.NoFaster);
 
-        output.WriteLine($"{passes} passes: {milliseconds:F1} ms, {warmUp:F0} ms warming up, spreading {spread:P0}");
+        // After each of the three on the coarser mesh, and between the seven of the pilot.
+        Assert.Equal(3 + 6, aside);
+    }
 
-        Assert.Equal(3, warming);
-        Assert.InRange(milliseconds, 9.0, 60.0);
-        Assert.InRange(warmUp, 3 * 40.0, 1000.0);
+    /// <summary>One pass in which the computer did something else is neither the warming up nor how firm the figure is.</summary>
+    [Fact]
+    public void OneSlowPassIsNotTheWorkDiffering()
+    {
+        var timed = EstimateCommand.Settled(Taking(20), Taking(10, 10, 150, 10), cold: true, Nothing);
 
-        // The three slow passes are in the warming up and not in how firm the figure is: ten times the settled ones.
-        Assert.InRange(spread, 0.0, 5.0);
+        Assert.Equal(10.0, timed.Milliseconds);
+        Assert.Equal(0.0, timed.Spread);
+        Assert.Equal(0.0, timed.WarmUp);
+    }
+
+    /// <summary>A first pass over a second is not the only one: it is the pass that says least.</summary>
+    [Fact]
+    public void ASlowFirstPassIsNotTheFigure()
+    {
+        Assert.Equal(370.0, EstimateCommand.Settled(Taking(100), Taking(1020, 370), cold: true, Nothing).Milliseconds);
+
+        // Warm, a pass that long has said what there is to say.
+        Assert.Equal(1020.0, EstimateCommand.Settled(Taking(100), Taking(1020, 370), cold: false, Nothing).Milliseconds);
     }
 
     /// <summary>Code already warm is timed without standing aside for it, and nothing is billed for warming it.</summary>
     [Fact]
     public void WarmCodeIsNotWarmedAgain()
     {
-        var warming = 0;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var timed = EstimateCommand.Settled(
+            () => throw new InvalidOperationException("warmed again"), Taking(12, 10), cold: false, () => Assert.Fail("stood aside"));
 
-        var (_, warmUp, _) = EstimateCommand.Settled(() => warming++, () => { }, cold: false);
-
-        Assert.Equal(0, warming);
-        Assert.Equal(0.0, warmUp);
-        Assert.True(clock.ElapsedMilliseconds < 1000, $"{clock.ElapsedMilliseconds} ms to time nothing");
+        Assert.Equal(10.0, timed.Milliseconds);
+        Assert.Equal(0.0, timed.WarmUp);
     }
 
     /// <summary>A mesh the warming solve cannot hold an electrode on does not stop the pilot from being timed.</summary>
     [Fact]
     public void AWarmingSolveThatIsRefusedLeavesThePilot()
     {
-        var (milliseconds, _, _) = EstimateCommand.Settled(
-            () => throw new InvalidOperationException("too coarse, for a test"), () => Thread.Sleep(5), cold: true);
+        var timed = EstimateCommand.Settled(
+            () => throw new InvalidOperationException("too coarse, for a test"), Taking(5), cold: true, Nothing);
 
-        Assert.InRange(milliseconds, 4.0, 60.0);
+        Assert.Equal(5.0, timed.Milliseconds);
+    }
+
+    /// <summary>A way through the solver is warm once a pilot on it was no faster, and not because one was tried.</summary>
+    /// <remarks>
+    /// One flag for all volumes, set by the first pilot whatever it did, had the next element's compiling billed as its
+    /// solve, at every evaluation of a study.
+    /// </remarks>
+    [Fact]
+    public void AWayThroughTheSolverIsWarmOnceItHasSettled()
+    {
+        var path = "a test's, " + Guid.NewGuid().ToString("N");
+        var warming = 0;
+
+        double Warming()
+        {
+            warming++;
+            return 1.0;
+        }
+
+        // Two passes of 2 s are over the budget.
+        Assert.False(EstimateCommand.TimedOn(path, Warming, Taking(2000), Nothing).NoFaster);
+        Assert.Equal(3, warming);
+
+        Assert.True(EstimateCommand.TimedOn(path, Warming, Taking(10), Nothing).NoFaster);
+        Assert.Equal(6, warming);
+
+        EstimateCommand.TimedOn(path, Warming, Taking(10), Nothing);
+        Assert.Equal(6, warming);
+
+        EstimateCommand.TimedOn(path + ", another", Warming, Taking(10), Nothing);
+        Assert.Equal(9, warming);
+    }
+
+    /// <summary>Solves that run different code are different ways through the solver.</summary>
+    [Fact]
+    public void ADifferentSolverIsADifferentWay()
+    {
+        static Core.Model.CompiledField Solved(string template) =>
+            Core.Model.ModelValidator.Validate(Io.ModelJson.Parse(Library.DeviceTemplates.Read(template))).Model!
+                .Fields.First(f => f.Solve is not null || f.Solve3D is not null);
+
+        var volume = Solved("linear-ion-trap-3d");
+        var plan = Fields.Solved.GeometryBuilder3D.Memory(Fields.Solved.Geometry3D.Of(volume.Solve3D!));
+
+        var ways = new[]
+        {
+            EstimateCommand.SolverPath(volume, plan),
+            EstimateCommand.SolverPath(volume, plan with { Galerkin = !plan.Galerkin }),
+            EstimateCommand.SolverPath(Solved("einzel-lens"), null),
+            EstimateCommand.SolverPath(Solved("quadrupole"), null),
+        };
+
+        output.WriteLine(string.Join("; ", ways));
+        Assert.Equal(4, ways.Distinct().Count());
     }
 
     /// <summary>Each solved element is billed what it was timed at, and not what the first was.</summary>
     [Fact]
     public void EachElementIsTimedByItself()
     {
-        var costed = EstimateCommand.Execute(Template("linear-ion-trap-3d"));
-        var rates = costed.Elements.Select(e => e.Seconds / (e.NodeCount / 1e6)).ToList();
+        using (EstimateCommand.RatesForTest(index => index == 1 ? null : 5.0 - index))
+        {
+            var costed = EstimateCommand.Execute(Template("linear-ion-trap-3d"), threshold: 1e12);
 
-        output.WriteLine(string.Join(", ", rates.Select(r => $"{r:F2} s per million nodes")));
+            // The second could not be timed, and is billed as the dearest that was.
+            Assert.Equal([5.0, 5.0, 3.0], costed.Elements.Select(e => Math.Round(e.Seconds / (e.NodeCount / 1e6), 9)));
+            Assert.Contains("the dearest of the 3, each timed by itself", costed.Basis, StringComparison.Ordinal);
+        }
+    }
 
-        // The first is driven through more solves than the other two and holds the dynodes: about twice their rate.
-        Assert.Equal(3, rates.Count);
-        Assert.True(rates[0] > 1.2 * rates[1] && rates[0] > 1.2 * rates[2], "the first element is the dear one");
-        Assert.Contains("the dearest of the 3, each timed by itself", costed.Basis, StringComparison.Ordinal);
+    /// <summary>
+    /// Where a rate was not timed on the element, the solve at the declared mesh is charged a rate a channel before an estimate
+    /// decides to make it; a rate that was timed has the channels in it.
+    /// </summary>
+    [Fact]
+    public void AnUntimedDeclaredSolveIsChargedItsChannels()
+    {
+        var path = Template("ion-funnel");
+        var work = EstimateCommand.SolveWork(Core.Model.ModelValidator.Validate(Io.ModelJson.Parse(File.ReadAllText(path))).Model!);
+        var failed = new EstimateCommand.Pilot(0.0, "not measured, for a test", false, 0.0);
+
+        bool Flown(double? rate)
+        {
+            var asked = new System.Collections.Concurrent.ConcurrentBag<double>();
+
+            // Between one channel at the documented rate and the funnel's two.
+            using (EstimateCommand.RatesForTest(_ => rate))
+            using (EstimateCommand.DeclaredPilotSolveBudgetForTest(0.75 * work))
+            using (EstimateCommand.PilotsForTestBy(coarsening =>
+            {
+                asked.Add(coarsening);
+                return failed;
+            }))
+            {
+                EstimateCommand.Execute(path, threshold: 1e12);
+            }
+
+            return asked.Contains(1.0);
+        }
+
+        Assert.False(Flown(null));
+        Assert.True(Flown(13.0));
     }
 
     /// <summary>A run is billed the warming up once, and says so; a study is billed it once and not at each evaluation.</summary>

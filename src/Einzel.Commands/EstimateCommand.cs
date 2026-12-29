@@ -288,7 +288,7 @@ public sealed record EstimateOutcome
     internal double? DeclaredMemoryMiB { get; init; }
 
     /// <summary>
-    /// How far the repeated pilots spread, as a fraction of the cheapest.
+    /// How far a typical one of the repeated pilots is above the cheapest, as a fraction of it.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -764,16 +764,24 @@ public static class EstimateCommand
         return clock.Elapsed.TotalMilliseconds;
     }
 
-    /// <summary>How far the later half of some passes differ, as a fraction of the cheapest of them.</summary>
+    /// <summary>How far the later half of some passes are above the cheapest of them, by their median.</summary>
     /// <remarks>
     /// The later half, since the first passes run code that is still being compiled and how much slower that is
     /// says nothing of how firm the figure is.
     /// </remarks>
-    private static double Spread(List<double> passes)
-    {
-        var later = passes.Skip(passes.Count / 2).ToList();
+    private static double Spread(List<double> passes) => Above(passes.Skip(passes.Count / 2), passes.Min());
 
-        return later.Count > 1 && later.Min() > 0.0 ? (later.Max() - later.Min()) / later.Min() : 0.0;
+    /// <summary>How far the median of some passes is above the cheapest of all, as a fraction of it.</summary>
+    /// <remarks>
+    /// Not the dearest: one pass in which the computer did something else is not the work differing, and had an
+    /// estimate say its timings differed by 1,414 percent where all the others agreed.
+    /// </remarks>
+    private static double Above(IEnumerable<double> passes, double cheapest)
+    {
+        var sorted = passes.Order().ToList();
+        var median = 0.5 * (sorted[(sorted.Count - 1) / 2] + sorted[sorted.Count / 2]);
+
+        return cheapest > 0.0 ? (median - cheapest) / cheapest : 0.0;
     }
 
     /// <summary>What a test has the solver's warming up cost, in place of what it did.</summary>
@@ -784,16 +792,48 @@ public static class EstimateCommand
     /// <returns>What restores what was in force before, when disposed.</returns>
     internal static IDisposable WarmUpForTest(double seconds) => Override(ForcedWarmUp, new Budget(seconds));
 
-    /// <summary>Kinds of solve this process has timed with its code warm: planes, then volumes.</summary>
-    private static readonly bool[] Warm = new bool[2];
+    /// <summary>The ways through the solver this process has timed until they were no faster.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> Warm = new(StringComparer.Ordinal);
+
+    /// <summary>Which way through the solver an element's solve takes, which is which code has to be compiled for it.</summary>
+    /// <param name="element">A solved element.</param>
+    /// <param name="plan">What its solve holds, which says which coarse levels it is solved on.</param>
+    /// <returns>A name for the way.</returns>
+    internal static string SolverPath(CompiledField element, SolveMemory? plan) =>
+        element.Solve3D is not null
+            ? plan is { Galerkin: true } ? "volume, levels from the operator" : "volume, levels from the geometry"
+            : $"plane, {element.Solve?.Symmetry}";
+
+    /// <summary>Times a pilot as <see cref="Settled"/> does, warming its code up unless this process has.</summary>
+    /// <param name="path">The way through the solver it takes, as <see cref="SolverPath"/> names it.</param>
+    /// <param name="warming">A smaller solve that takes the same way, returning its milliseconds.</param>
+    /// <param name="pilot">The pilot, returning its milliseconds.</param>
+    /// <param name="standAside">What is done between passes; a pause where omitted.</param>
+    /// <returns>As <see cref="Settled"/>.</returns>
+    /// <remarks>
+    /// A pilot cut off by its budget has not shown its code to be warm, so the next one is not taken to be.
+    /// </remarks>
+    internal static (double Milliseconds, double WarmUp, double Spread, bool NoFaster) TimedOn(
+        string path, Func<double> warming, Func<double> pilot, Action? standAside = null)
+    {
+        var timed = Settled(warming, pilot, !Warm.ContainsKey(path), standAside);
+
+        if (timed.NoFaster)
+        {
+            Warm[path] = true;
+        }
+
+        return timed;
+    }
 
     /// <summary>Times a pilot solve once the code it runs has settled, and says what getting there cost.</summary>
-    /// <param name="warming">A smaller solve of the same kind.</param>
-    /// <param name="pilot">The pilot.</param>
+    /// <param name="warming">A smaller solve of the same kind, returning its milliseconds.</param>
+    /// <param name="pilot">The pilot, returning its milliseconds.</param>
     /// <param name="cold">Whether this process has yet to time a solve of this kind.</param>
+    /// <param name="standAside">What is done between passes of cold code; a pause where omitted.</param>
     /// <returns>
-    /// The cheapest pass in milliseconds; what the slower ones before it took over what they would have, warm; and how far
-    /// the passes spread.
+    /// The cheapest pass in milliseconds; what the slower ones before the settled ones took over what they would have, warm;
+    /// how far a typical settled pass is above the cheapest; and whether it stopped for being no faster and not for its budget.
     /// </returns>
     /// <remarks>
     /// <para>
@@ -811,8 +851,11 @@ public static class EstimateCommand
     /// model's run takes.
     /// </para>
     /// </remarks>
-    internal static (double Milliseconds, double WarmUp, double Spread) Settled(Action warming, Action pilot, bool cold)
+    internal static (double Milliseconds, double WarmUp, double Spread, bool NoFaster) Settled(
+        Func<double> warming, Func<double> pilot, bool cold, Action? standAside = null)
     {
+        standAside ??= () => Thread.Sleep(WarmingPauseMs);
+
         var small = new List<double>();
         var passes = new List<double>();
 
@@ -820,8 +863,8 @@ public static class EstimateCommand
         {
             while (cold && small.Count < WarmingPasses && small.Sum() < PilotRepeatBudgetMs)
             {
-                small.Add(Timed(warming));
-                Thread.Sleep(WarmingPauseMs);
+                small.Add(warming());
+                standAside();
             }
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -830,29 +873,37 @@ public static class EstimateCommand
         }
 
         var best = double.PositiveInfinity;
+        var stale = 0;
 
-        for (var stale = 0; stale < PassesNoFaster && passes.Count < SettlingPasses && passes.Sum() < PilotRepeatBudgetMs;)
+        var budget = cold ? ColdPilotBudgetMs : PilotRepeatBudgetMs;
+
+        while (stale < PassesNoFaster && passes.Count < SettlingPasses && passes.Sum() < budget)
         {
             if (cold && passes.Count > 0)
             {
-                Thread.Sleep(WarmingPauseMs);
+                standAside();
             }
 
-            passes.Add(Timed(pilot));
+            passes.Add(pilot());
             stale = passes[^1] < StillFaster * best ? 0 : stale + 1;
             best = Math.Min(best, passes[^1]);
         }
 
-        var over = small.Sum(took => took - small.Min()) + passes.Sum(took => took - best);
+        // Of the passes before the ones that were no faster: a slow one among those is the computer's doing.
+        var over = small.Sum(took => took - small.Min()) + passes.SkipLast(stale).Sum(took => took - best);
 
-        // Of the passes that were no faster, which are the settled ones.
-        var settled = passes.TakeLast(PassesNoFaster).Append(best).ToList();
-
-        return (best, cold ? over : 0.0, passes.Count > 1 ? (settled.Max() - best) / best : 0.0);
+        return (best, cold ? over : 0.0, Above(passes.TakeLast(PassesNoFaster), best), stale >= PassesNoFaster);
     }
 
     /// <summary>How long the repeats may cost in total before settling for what is measured.</summary>
     private const double PilotRepeatBudgetMs = 1000.0;
+
+    /// <summary>The same for a pilot whose code is still being compiled, in milliseconds.</summary>
+    /// <remarks>
+    /// A first pass of <c>ion-processor-3d</c> takes three times what the later ones do. Where it came to just over a
+    /// second it was the only one, and one estimate in a dozen billed 7.9 s for a solve of 2.9.
+    /// </remarks>
+    private const double ColdPilotBudgetMs = 3000.0;
 
     /// <summary>
     /// The most a declared-resolution pilot's solve may be estimated to cost before an estimate
@@ -1286,7 +1337,7 @@ public static class EstimateCommand
     /// <summary>What a solve costs per node ON THIS MACHINE, measured rather than quoted.</summary>
     /// <param name="pilot">A function that solves a copy so many times coarser and returns its node count.</param>
     /// <param name="fallback">The documented rate, used when the pilot is too quick to time.</param>
-    /// <param name="volume">Whether it is a volume solve.</param>
+    /// <param name="path">The way through the solver it takes, as <see cref="SolverPath"/> names it.</param>
     /// <returns>
     /// The rate in seconds per million nodes, how it was arrived at, how far the passes spread, what was spent warming up,
     /// and whether the rate was measured.
@@ -1313,17 +1364,16 @@ public static class EstimateCommand
     /// </para>
     /// </remarks>
     private static (double Rate, string How, double Spread, double WarmUpMs, bool Measured) CalibrateRate(
-        Func<double, long> pilot, double fallback, bool volume)
+        Func<double, long> pilot, double fallback, string path)
     {
         try
         {
             var nodes = 0L;
-            var kind = volume ? 1 : 0;
 
-            var (milliseconds, warmUp, spread) = Settled(
-                () => pilot(PilotCoarsening * WarmingCoarsening), () => nodes = pilot(PilotCoarsening), !Warm[kind]);
-
-            Warm[kind] = true;
+            var (milliseconds, warmUp, spread, _) = TimedOn(
+                path,
+                () => Timed(() => pilot(PilotCoarsening * WarmingCoarsening)),
+                () => Timed(() => nodes = pilot(PilotCoarsening)));
 
             if (nodes <= 0 || milliseconds < PilotFloorMs)
             {
@@ -1370,11 +1420,29 @@ public static class EstimateCommand
     /// <param name="How">How that was arrived at; empty where the model has no element of the kind.</param>
     /// <param name="Spread">How far the pilots' passes spread, at most.</param>
     /// <param name="WarmUpSeconds">What was spent before the solver's code was up to speed.</param>
+    /// <param name="Timed">Which elements' rates are their own, timed here; the others' are documented or a neighbor's.</param>
     private sealed record SolveRates(
-        IReadOnlyList<double> PerElement, double Dearest, string How, double Spread, double WarmUpSeconds);
+        IReadOnlyList<double> PerElement,
+        double Dearest,
+        string How,
+        double Spread,
+        double WarmUpSeconds,
+        IReadOnlySet<int> Timed);
+
+    /// <summary>What a test has each solved element timed at, null for one that could not be.</summary>
+    private static readonly AsyncLocal<Func<int, double?>?> ForcedRates = new();
+
+    /// <summary>
+    /// Has each solved element of the calling flow's estimates timed at what <paramref name="rate"/> says, until disposed,
+    /// so that what is done with the rates can be checked without a clock.
+    /// </summary>
+    /// <param name="rate">Seconds per million nodes of the element at an index, or null for one that cannot be coarsened.</param>
+    /// <returns>What restores what was in force before, when disposed.</returns>
+    internal static IDisposable RatesForTest(Func<int, double?> rate) => Override(ForcedRates, rate);
 
     /// <summary>Times every plane, or every volume, of a model.</summary>
     /// <param name="model">The model.</param>
+    /// <param name="plans">What each element's solve holds.</param>
     /// <param name="volume">Whether the volumes are asked about, or the planes.</param>
     /// <param name="calibrate">Whether to time anything, or quote the documented rate.</param>
     /// <returns>The rates.</returns>
@@ -1383,7 +1451,7 @@ public static class EstimateCommand
     /// the first element's stood for all. On <c>linear-ion-trap-3d</c> the first costs twice what the
     /// others do. Past <see cref="ElementPilotBudgetMs"/> the rest are billed at the dearest timed.
     /// </remarks>
-    private static SolveRates RatesOf(CompiledModel model, bool volume, bool calibrate)
+    private static SolveRates RatesOf(CompiledModel model, List<SolveMemory?> plans, bool volume, bool calibrate)
     {
         var documented = volume ? VolumeSecondsPerMegaNode : SecondsPerMegaNode;
         var rates = new double[model.Fields.Count];
@@ -1395,7 +1463,7 @@ public static class EstimateCommand
         {
             solved.ForEach(i => rates[i] = documented);
 
-            return new(rates, documented, solved.Count == 0 ? string.Empty : Documented(documented), 0.0, 0.0);
+            return new(rates, documented, solved.Count == 0 ? string.Empty : Documented(documented), 0.0, 0.0, new HashSet<int>());
         }
 
         var pilots = new List<(double Rate, string How, double Spread, double WarmUpMs, bool Measured)>();
@@ -1410,7 +1478,10 @@ public static class EstimateCommand
                 break;
             }
 
-            pilots.Add(CalibrateRate(coarser => Coarser(model.Fields[index], coarser), documented, volume));
+            pilots.Add(ForcedRates.Value is { } forced
+                ? (forced(index) ?? documented, "a rate, for a test", 0.0, 0.0, forced(index) is not null)
+                : CalibrateRate(
+                    coarser => Coarser(model.Fields[index], coarser), documented, SolverPath(model.Fields[index], plans[index])));
             since = pilots.Count == 1 ? clock.Elapsed.TotalMilliseconds : since;
         }
 
@@ -1429,7 +1500,8 @@ public static class EstimateCommand
             dearest.Rate,
             dearest.How + (solved.Count > 1 ? $"; the dearest of the {solved.Count}, {(pilots.Count < solved.Count ? $"{pilots.Count} of which were" : "each")} timed by itself" : string.Empty),
             pilots.Max(p => p.Spread),
-            ForcedWarmUp.Value?.Seconds ?? (pilots.Sum(p => p.WarmUpMs) / 1000.0));
+            ForcedWarmUp.Value?.Seconds ?? (pilots.Sum(p => p.WarmUpMs) / 1000.0),
+            solved.Where((_, i) => i < pilots.Count && pilots[i].Measured).ToHashSet());
     }
 
     /// <summary>Solves one element on a coarser mesh, and returns the nodes of it.</summary>
@@ -1586,8 +1658,8 @@ public static class EstimateCommand
 
         // Measured, and only for the kinds this model contains: a plane-only model
         // must not pay for a volume pilot it will never use.
-        var planeRate = RatesOf(model, volume: false, calibrate);
-        var volumeRate = RatesOf(model, volume: true, calibrate);
+        var planeRate = RatesOf(model, plans, volume: false, calibrate);
+        var volumeRate = RatesOf(model, plans, volume: true, calibrate);
 
         double Rate(int index) => planeRate.PerElement[index] + volumeRate.PerElement[index];
 
@@ -1612,8 +1684,12 @@ public static class EstimateCommand
         // is, for the gate to refuse.
         if (!trajectory.Measured && calibrate && spans.TrajectorySeconds > 0.0)
         {
-            // Every channel is in a measured rate, as the pilot solves them all.
-            var declaredSolve = Enumerable.Range(0, plans.Count).Sum(i => Rate(i) * (plans[i]?.Nodes ?? 0L) / 1e6);
+            // Every channel is in a rate timed on the element, as its pilot solves them all. One that is documented or a
+            // neighbor's knows nothing of how many this one has.
+            var declaredSolve = Enumerable.Range(0, plans.Count).Sum(i => plans[i] is { } plan
+                ? Rate(i) * plan.Nodes / 1e6
+                    * (planeRate.Timed.Contains(i) || volumeRate.Timed.Contains(i) ? 1 : Math.Max(1, plan.Channels))
+                : 0.0);
             var budget = ForcedDeclaredBudget.Value?.Seconds ?? DeclaredPilotSolveBudgetSeconds;
 
             if (declaredSolve <= budget)

@@ -374,5 +374,8 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   **Two wrong terms had agreed with the clock.** Putting the solves right left the Astral's evaluation billed 2.5 s for one of 3.9: the convergence ladder flies three times, each at a tenth of the tolerance of the one before, and was billed as three of the first. They cost 6.0
   there and 3 to 5 elsewhere, counted from the pilot's own steps. `einzel run` flies the ladder too and was billed one flight.
 
+  Its review found the same error left in three places. One flag said all volume code was warm, whichever solver the first had used and whether or not it had settled. A first pass of just over a second was the only one, so one estimate of
+  `ion-processor-3d` in a dozen was 2.7 times over on its solve. And the spread was the dearest pass's, so one hiccup read as 1,414 percent: GitHub's Windows machine found that, in a test that slept. The tests of the timing take their passes from a list now and use no clock.
+
   An estimate takes one to three seconds longer than it did. Stopping at two passes no faster was tried first and stopped on a plateau one time in three on the volume models. A figure whose ions are flown side by side is still billed as one processor would fly them,
   which is 2.6 times over on `linear-ion-trap`.
