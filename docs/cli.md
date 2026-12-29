@@ -1966,21 +1966,24 @@ many at once saved 1.5 to 2.7 times, 2 to 3, 3.4 to 5 and 6 to 11. Eight densiti
 times, and four meshes on one graphics card 1.6. The least is billed, since an estimate that runs
 under is the worse one: seven tenths of the square root of how many run, which is 1.4, 2, 2.8 and 4.
 
-| 24 instruments (`einzel-lens` 64), 32 processors | billed before | billed | took |
-|---|---:|---:|---:|
-| `einzel-lens` | 11.6 s | 3.8 s | 1.6 s |
-| `segmented-quadrupole` | 10.5 s | 4.3 s | 3.3 s |
-| `c-trap` | 39.4 s | 13.4 s | 5.9 s |
-| `linear-ion-trap` | 17.0 s | 7.2 s | 1.9 s |
-| `ion-funnel` | 25.6 s | 8.0 s | 2.2 s |
-| `astral-3d` | 146 s | 49 s | 22 s |
+| 24 instruments (`einzel-lens` 64), 32 processors | billed | took |
+|---|---:|---:|
+| `einzel-lens` | 1.0 s | 1.7 s |
+| `segmented-quadrupole` | 2.9 s | 3.2 s |
+| `c-trap` | 4.2 s | 3.8 s |
+| `linear-ion-trap` | 5.0 s | 1.9 s |
+| `ion-funnel` | 1.6 s | 2.5 s |
+| `astral-3d` | 29 s | 22 s |
 
-What is still over is one evaluation's price, which a small mesh's rate is stretched to give.
+A study of a second or two is billed under by up to a second, which is starting the program and compiling what is not
+the solver. Over 400, 150 and 100 instruments the lens, the funnel and the quadrupole are billed 5.5, 7.2 and 9.4 s and
+take 3.7, 5.5 and 8.5. `linear-ion-trap` is over because its 21 ions are billed as one processor would fly them.
 `--json` has the two counts as `evaluations` and `elapsedEvaluations`; a scan's
 and a sweep's second has in it the instrument as declared, worked out once by itself before the rest.
 
 **The two terms scale differently.** An evaluation solves the field once and flies every
-ensemble member through it, so a study costs `elapsedEvaluations x (solve + members x flight)`.
+ensemble member through it, so a study costs `elapsedEvaluations x (solve + flightsBilled x flight)`, and
+`warmUpSeconds` once. `flightsBilled` is the count of flights, except for a figure read off the convergence ladder.
 Multiplying the model's own total by the evaluation count charges a whole solve per
 member — 4.8x over on the shipped mirror pair at nine members.
 
@@ -2002,6 +2005,11 @@ of the shipped reflectron was costed at **29 s against a measured 1.08 s**, and 
 the acceptance run shrank its study to get past it. An unrecognized figure falls back to the
 ensemble count, which is the conservative direction: the gate exists to stop a surprise
 rather than to permit one.
+
+**Three flights of the ladder are not three of the first.** Each is at a tenth of the tolerance of the one before, so
+its steps are shorter: by the step controller's exponent of a fifth the three cost 5.1 of the first. The pilot is flown at all
+three and their steps counted, which gives 6.0 on the Astral, and 3 where the drive or the mesh holds the step. They
+were billed as three, and `einzel run`, which flies the same ladder for its interval, was billed one.
 
 ### Moving the gate
 
@@ -2049,15 +2057,36 @@ If the ion finishes inside the pilot window there is nothing to extrapolate. Oth
 scales on flight time covered and names the bias rather than applying a correction factor,
 because which limit binds — resolution or tolerance — depends on the model.
 
-**Pilots repeat while repeating is cheap.** A single timing of a short pilot is mostly
-jitting and scheduling: the plane rate swung between 14.9 and 29.0 s per million nodes run
-to run. Taking the cheapest of up to five, and stopping once the pilot has cost about a
-second, brings that to about **2 percent** — self-limiting in the right direction, since
-a short pilot is the noisy one and is cheap to repeat while a long one is already well
-measured.
+**A solve is timed once its code has been compiled.** The first solves of a program run code the runtime has not
+optimized yet, and it puts the optimized code in place only once nothing new has been compiled for a tenth of a second.
+Five repeats back to back within a second never got there, so what was timed was mostly the compiling:
 
-Measured end to end on a volume model: **6.25 s estimated against 7.06 s actual**, where
-the same model estimated 1.81 s before.
+| seconds per million nodes | five repeats | settled | the declared mesh, settled |
+|---|---:|---:|---:|
+| `linear-ion-trap-3d` | 12.7 | 1.4 | 0.9 to 1.6 |
+| `lcq-ion-trap` | 9.5 | 1.4 | 1.3 |
+| `ion-processor-3d` | 6.3 | 1.4 | 0.9 to 1.1 |
+| `astral-3d` | 2.1 | 0.6 | 0.6 |
+
+The pilot now stands aside for 120 ms between passes and stops when three in a row are no faster. The first few are on a mesh
+coarser again, an eighth of the work. An estimate takes one to three seconds longer for it on most models. Repeats of
+one estimate agree to about 15 percent; one in two dozen still stopped too early and came out three times over.
+
+**What the compiling cost is billed once**, as `warmUpSeconds`: a small model's run is over before its code is
+optimized, and leaving it out had `planar-mirror-pair` at half of what a run takes.
+
+**Each solved element is timed by itself.** The first one's rate stood for all, and on `linear-ion-trap-3d` the first costs twice
+what the other two do.
+
+| | run billed before | billed | took | evaluation billed before | billed | took |
+|---|---:|---:|---:|---:|---:|---:|
+| `linear-ion-trap-3d` | 31.9 s | 4.2 s | 5.1 s | - | - | - |
+| `ion-processor-3d` | 23.8 s | 7.6 s | 6.1 s | 16.3 s | 3.2 s | 2.0 to 2.3 s |
+| `astral-3d` | 6.2 s | 7.5 s | 6.1 s | 5.0 s | 3.4 s | 3.8 s |
+| `quadrupole` | 0.27 s | 0.10 s | 0.19 s | 0.22 s | 0.013 s | 0.009 to 0.014 s |
+
+Without a pilot (`--no-calibrate`) a plane is quoted at 13 s per million nodes, what the dearest shipped template takes on one
+processor, and a volume at 15, three times what its dearest takes on one. That was 65.
 
 ### A run's second solve is billed, and a study's is not
 
@@ -2515,8 +2544,8 @@ restating the limit is item 10 of SPEC.md's "What to do next".
 
 ### What it excludes, stated on every estimate
 
-**Process start and just-in-time compilation** — a fixed cost, negligible for a multi-day
-study and not for a thirty-second one. On the separation scan: **23.1 s estimated against
+**Process start**, and just-in-time compilation but for the solver's, which is billed once — a fixed cost, negligible for a
+multi-day study and not for a two-second one. Before the solver's was billed: on the separation scan, **23.1 s estimated against
 30.3 s of wall clock (0.76x)**, of which about 5 s is process start, so **0.89x of the
 computation itself**. Run-to-run spread is 1 percent.
 

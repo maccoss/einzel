@@ -7,7 +7,7 @@ namespace Einzel.Cli.Tests;
 /// <summary>What an estimate times is a solve and a flight as a study makes them, and not the compiling of either.</summary>
 /// <remarks>
 /// The first solves of a process run code the runtime has not optimized. Five repeats within a second never got past
-/// that, and <c>linear-ion-trap-3d</c> was billed 39 s an evaluation for one of four.
+/// that, and <c>linear-ion-trap-3d</c> was billed 32 s for a run of 5.
 /// </remarks>
 public sealed class EstimateWarmUpTests(ITestOutputHelper output) : IDisposable
 {
@@ -97,9 +97,9 @@ public sealed class EstimateWarmUpTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("the dearest of the 3, each timed by itself", costed.Basis, StringComparison.Ordinal);
     }
 
-    /// <summary>A run is billed the warming up once, and says so; a study's evaluation is not billed it at all.</summary>
+    /// <summary>A run is billed the warming up once, and says so; a study is billed it once and not at each evaluation.</summary>
     [Fact]
-    public void WarmingUpIsARunsAndNotAnEvaluations()
+    public void WarmingUpIsBilledOnce()
     {
         const double WarmUp = 1000.0;
 
@@ -116,12 +116,13 @@ public sealed class EstimateWarmUpTests(ITestOutputHelper output) : IDisposable
 
             Assert.Equal(WarmUp, run.WarmUpSeconds);
             Assert.Equal(WarmUp + solves + (run.FlightsBilled * run.TrajectorySeconds) + run.MeshCompanionSeconds, run.Seconds, 9);
-            Assert.Contains("a run pays that once and it is in the total", run.Basis, StringComparison.Ordinal);
+            Assert.Contains("that is paid once and it is in the total", run.Basis, StringComparison.Ordinal);
 
             var costed = EstimateCommand.ForStudy(study, calibrate: true, threshold: 1e12);
 
             Assert.InRange(costed.Study!.SecondsPerEvaluation, 0.0, 0.1 * WarmUp);
-            Assert.Equal(0.0, costed.WarmUpSeconds);
+            Assert.Equal(WarmUp + (costed.Study.ElapsedEvaluations * costed.Study.SecondsPerEvaluation), costed.Seconds, 9);
+            Assert.Contains("compiling the solver's code is, once", costed.Basis, StringComparison.Ordinal);
         }
     }
 

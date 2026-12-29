@@ -96,7 +96,8 @@ public sealed record StudyEstimate
 
     /// <summary>
     /// How long the study takes, counted in evaluations made one after another. The study's
-    /// <see cref="EstimateOutcome.Seconds"/> is this times <see cref="SecondsPerEvaluation"/>.
+    /// <see cref="EstimateOutcome.Seconds"/> is this times <see cref="SecondsPerEvaluation"/>, and
+    /// <see cref="EstimateOutcome.WarmUpSeconds"/> once.
     /// </summary>
     /// <remarks>
     /// Less than <see cref="Evaluations"/> where enough run at once, and not <see cref="InFlight"/> times
@@ -224,8 +225,8 @@ public sealed record EstimateOutcome
     /// What this process spent on the solver before its code was compiled and up to speed, of <see cref="Seconds"/>.
     /// </summary>
     /// <remarks>
-    /// Paid once by whatever solves first, so a run is billed it and a study's evaluations are not. Zero where nothing
-    /// was timed, and in a process that has already timed a solve.
+    /// Paid once by whatever solves first, so a run and a study are each billed it once and a study's evaluations are
+    /// not. Zero where nothing was timed, and in a process that has already timed a solve.
     /// </remarks>
     public double WarmUpSeconds { get; init; }
 
@@ -1942,7 +1943,7 @@ public static class EstimateCommand
             seconds += warmUp;
             basis += string.Create(
                 Inv,
-                $" The first solves here took {warmUp:G3} s longer than the same solves later, while the program's code was compiled; a run pays that once and it is in the total.");
+                $" The first solves here took {warmUp:G3} s longer than the same solves later, while the program's code was compiled; that is paid once and it is in the total.");
         }
 
         return new EstimateOutcome
@@ -2384,7 +2385,8 @@ public static class EstimateCommand
         // mesh, and multiplying the companion by the evaluation count would bill solves no
         // study makes.
         //
-        // Nor the ladder the run's flight time is read off, or what the process pays once to have its code compiled.
+        // Nor the ladder the run's flight time is read off, or what the process pays once to have its code compiled,
+        // which the study is billed once.
         var runSeconds = model.Seconds - model.MeshCompanionSeconds - model.WarmUpSeconds
             - ((model.FlightsBilled - flown) * model.TrajectorySeconds);
 
@@ -2402,7 +2404,7 @@ public static class EstimateCommand
         // NOT THE COUNT. A scan and a sweep run their evaluations side by side, and one billed as
         // though they queued was quoted 14 minutes for half a minute's work.
         var elapsed = Elapsed(study, kind, evaluations);
-        var seconds = elapsed * perEvaluation;
+        var seconds = (elapsed * perEvaluation) + model.WarmUpSeconds;
 
         // Where the flights were sampled across the range, those are what the study bills, so a
         // model whose own pilot failed is measured by them; where nothing could be flown at all,
@@ -2450,7 +2452,9 @@ public static class EstimateCommand
                 : " What the trajectories cost is NOT MEASURED - no pilot could be flown, at the "
                 + "declared values or across the study's range - so this leaves them out, and the "
                 + "gate refuses it rather than pass a study billed without its flights.")
-            + " Process start and just-in-time compilation are not included - a fixed cost, "
+            + (model.WarmUpSeconds > 0.0
+                ? " Process start is not included, and compiling the solver's code is, once: fixed costs, "
+                : " Process start and just-in-time compilation are not included - a fixed cost, ")
             + "which is negligible for a long study and is not for a short one.";
 
         // THE LARGEST OVER THE RANGE, NOT THE NOMINAL. A study that varies the mesh varies what
@@ -2515,7 +2519,6 @@ public static class EstimateCommand
             // No evaluation solves the companion, and the total above leaves it out; a
             // breakdown that still named its cost would not add up to the operation costed.
             MeshCompanionSeconds = 0.0,
-            WarmUpSeconds = 0.0,
             FlightsBilled = flights,
             AboveThreshold = seconds > threshold || !trajectoryMeasured,
             TrajectoryMeasured = trajectoryMeasured,

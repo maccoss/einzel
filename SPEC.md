@@ -2101,8 +2101,16 @@ one evaluation, flights included. Multiplying by the ion count double-counts, an
 diffusive model it charges for trajectories that mode does not produce (TRN-2, RND-8) while
 flying pilot ions through a model that has none.
 
-**What remains excluded is stated on every estimate**: process start and just-in-time
-compilation, being fixed costs that matter for a thirty-second scan and not for a multi-day
+**Fifth: a rate measured on this machine was a rate of this machine compiling.** The pilot solve was
+repeated five times within a second, which is before the runtime has put optimized code in place, so `linear-ion-trap-3d` was
+timed at 12.7 s per million nodes where it runs at 1.4, and a run of it that takes 5 s was billed 32. The pilot waits for the
+code to settle now, each solved element is timed by itself, and what the compiling cost is billed once. **It had been
+hiding an error the other way**: the convergence ladder's three flights, at tighter and tighter tolerances, were billed as
+three of the first, and a run's as one, where they cost 3 to 6. An estimate that agrees with the clock can be two wrong
+terms, so each is checked against its own part of the run (`EstimateWarmUpTests`; table in `docs/cli.md`).
+
+**What remains excluded is stated on every estimate**: process start and the just-in-time
+compilation of what is not the solver, being fixed costs that matter for a thirty-second scan and not for a multi-day
 one. Measured on a mirror-separation scan - the adversarial case, since it sweeps across a focusing condition and evaluation cost varies 2.2x along it: **23.1 s estimated against 30.3 s of wall clock (0.76x), of which about 5 s is process start the estimate excludes by design** - so 0.89x of the computation itself. Run-to-run spread is 1 percent.
 
 ### 32 - An exact analytic field cannot be one element of a beamline
