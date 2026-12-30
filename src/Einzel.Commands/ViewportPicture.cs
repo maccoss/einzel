@@ -387,7 +387,7 @@ public static class ViewportPicture
             "field", [], cut is null ? Field(outcome) : CuttingPlane.Equipotentials(cut, span, LineReach(outcome, span), knee), 1.0, WritesDepth: true);
         var flights = new PictureLayer("paths", [], paths, 1.0, WritesDepth: true);
         var marks = new PictureLayer("ends", [], ends, 1.0, WritesDepth: true);
-        var box = new PictureLayer("selection", [], Selection(outcome, hidden, selected), 1.0, WritesDepth: true);
+        var box = new PictureLayer("selection", [], Marked(outcome, hidden, selected), 1.0, WritesDepth: true);
         var outlines = new PictureLayer("rims", [], cut is null ? rims : CuttingPlane.Clip(cut, rims), 1.0, WritesDepth: true);
         var plane = new PictureLayer("cut", cut is null ? [] : CuttingPlane.Meshes(cut, hidden, span, knee), [], 1.0, WritesDepth: true);
         var metal = new PictureLayer("conductors", Conductors(outcome, hidden, cut, selected), [], opacity, WritesDepth: opacity >= 1.0);
@@ -1004,7 +1004,7 @@ public static class ViewportPicture
     /// The first is taken across the coordinate axis the vector lies least along, so a plane
     /// facing down an axis gets a square with its sides along the other two.
     /// </remarks>
-    private static ((double X, double Y, double Z) U, (double X, double Y, double Z) V) Across((double X, double Y, double Z) n)
+    internal static ((double X, double Y, double Z) U, (double X, double Y, double Z) V) Across((double X, double Y, double Z) n)
     {
         var (ax, ay, az) = (Math.Abs(n.X), Math.Abs(n.Y), Math.Abs(n.Z));
         var axis = ax <= ay && ax <= az ? (X: 1.0, Y: 0.0, Z: 0.0)
@@ -1317,35 +1317,84 @@ public static class ViewportPicture
             }
         }
 
-        var (r, g, b2) = Highlight;
-        var lines = new List<PictureLine>(4 * boxes.Count);
+        return [.. boxes.SelectMany(box => Edges(box.Low, box.High, null))];
+    }
 
-        foreach (var (tight, wide) in boxes)
+    /// <summary>The same boxes as the picture has them: round an electrode that is turned, turned with it.</summary>
+    /// <param name="outcome">What the command layer measured.</param>
+    /// <param name="hidden">Names of electrodes left out, or null for none.</param>
+    /// <param name="selected">The electrode clicked, or null.</param>
+    /// <returns>Four lines a box.</returns>
+    /// <remarks>
+    /// An upright box round a plate at 40 degrees touches it at four edges and is mostly empty. <see cref="Selection"/> stays upright, for what works from the
+    /// place an electrode takes up along the axes.
+    /// </remarks>
+    public static IReadOnlyList<PictureLine> Marked(
+        ViewportOutcome outcome, IReadOnlySet<string>? hidden, ElectrodeHolding? selected)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        var turned = selected is null ? [] : Shown(outcome, hidden)
+            .Where(c => IsSelected(c, selected) && c.VerticesMm.Count >= 3)
+            .Select(c => (Surface: c, Turn: c.Solid?.TurnedBy(aboutMiddle: true)))
+            .ToList();
+
+        if (turned.Count == 0 || turned.Any(c => c.Turn is null))
         {
-            // Stood off the metal by a share of the box's longest side, so its edges are in free
-            // space and not on the electrode's own edges, where which of the two is drawn depends
-            // on the last bit of each one's depth. A plate of a cross-section is as deep as the picture,
-            // which has nothing to do with the plate, so no further than a share of the next longest.
-            var standoff = StandoffOf([.. Enumerable.Range(0, 3).Select(i => wide[i] - tight[i])]);
-            double[] low = [tight[0] - standoff, tight[1] - standoff, tight[2] - standoff];
-            double[] high = [wide[0] + standoff, wide[1] + standoff, wide[2] + standoff];
-
-            // A box with no thickness along an axis - a sheet - is still drawn, as its outline.
-            double X(int i) => i == 0 ? low[0] : high[0];
-            double Y(int i) => i == 0 ? low[1] : high[1];
-            double Z(int i) => i == 0 ? low[2] : high[2];
-
-            // The bottom and top rings, and two of the uprights as part of a third line; the other two uprights.
-            lines.Add(new PictureLine(
-                [X(0), Y(0), Z(0), X(1), Y(0), Z(0), X(1), Y(1), Z(0), X(0), Y(1), Z(0), X(0), Y(0), Z(0),
-                 X(0), Y(0), Z(1), X(1), Y(0), Z(1), X(1), Y(1), Z(1), X(0), Y(1), Z(1), X(0), Y(0), Z(1)],
-                r, g, b2));
-            lines.Add(new PictureLine([X(1), Y(0), Z(0), X(1), Y(0), Z(1)], r, g, b2));
-            lines.Add(new PictureLine([X(1), Y(1), Z(0), X(1), Y(1), Z(1)], r, g, b2));
-            lines.Add(new PictureLine([X(0), Y(1), Z(0), X(0), Y(1), Z(1)], r, g, b2));
+            return Selection(outcome, hidden, selected);
         }
 
-        return lines;
+        return
+        [
+            .. turned.SelectMany(c =>
+            {
+                var (minX, minY, minZ, maxX, maxY, maxZ) = c.Surface.Solid!.Unturned(aboutMiddle: true).Bounds;
+
+                return Edges([1e3 * minX, 1e3 * minY, 1e3 * minZ], [1e3 * maxX, 1e3 * maxY, 1e3 * maxZ], p =>
+                {
+                    var (x, y, z) = c.Turn!.Value.Apply(1e-3 * p.X, 1e-3 * p.Y, 1e-3 * p.Z);
+
+                    // An image is the electrode seen across its mirror.
+                    return (c.Surface.MirrorMm is { } mirror ? (2.0 * mirror) - (1e3 * x) : 1e3 * x, 1e3 * y, 1e3 * z);
+                });
+            }),
+        ];
+    }
+
+    // The twelve edges of a box stood off its metal, as four lines, and where each corner of it is drawn if that is not where it is.
+    private static List<PictureLine> Edges(
+        double[] tight, double[] wide, Func<(double X, double Y, double Z), (double X, double Y, double Z)>? placed)
+    {
+        var (r, g, b2) = Highlight;
+        var lines = new List<PictureLine>(4);
+
+        // Stood off the metal by a share of the box's longest side, so its edges are in free
+        // space and not on the electrode's own edges, where which of the two is drawn depends
+        // on the last bit of each one's depth. A plate of a cross-section is as deep as the picture,
+        // which has nothing to do with the plate, so no further than a share of the next longest.
+        var standoff = StandoffOf([.. Enumerable.Range(0, 3).Select(i => wide[i] - tight[i])]);
+        double[] low = [tight[0] - standoff, tight[1] - standoff, tight[2] - standoff];
+        double[] high = [wide[0] + standoff, wide[1] + standoff, wide[2] + standoff];
+
+        // A box with no thickness along an axis - a sheet - is still drawn, as its outline.
+        double X(int i) => i == 0 ? low[0] : high[0];
+        double Y(int i) => i == 0 ? low[1] : high[1];
+        double Z(int i) => i == 0 ? low[2] : high[2];
+
+        // The bottom and top rings, and two of the uprights as part of a third line; the other two uprights.
+        lines.Add(new PictureLine(
+            [X(0), Y(0), Z(0), X(1), Y(0), Z(0), X(1), Y(1), Z(0), X(0), Y(1), Z(0), X(0), Y(0), Z(0),
+             X(0), Y(0), Z(1), X(1), Y(0), Z(1), X(1), Y(1), Z(1), X(0), Y(1), Z(1), X(0), Y(0), Z(1)],
+            r, g, b2));
+        lines.Add(new PictureLine([X(1), Y(0), Z(0), X(1), Y(0), Z(1)], r, g, b2));
+        lines.Add(new PictureLine([X(1), Y(1), Z(0), X(1), Y(1), Z(1)], r, g, b2));
+        lines.Add(new PictureLine([X(0), Y(1), Z(0), X(0), Y(1), Z(1)], r, g, b2));
+
+        return placed is null ? lines
+            : [.. lines.Select(line => line with
+            {
+                PointsMm = [.. line.PointsMm.Chunk(3).SelectMany(p => placed((p[0], p[1], p[2])) is var (x, y, z) ? new[] { x, y, z } : p)],
+            })];
     }
 
     /// <summary>How far the box stands off the electrode it marks, as a share of the box's longest side.</summary>

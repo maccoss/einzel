@@ -151,10 +151,11 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel electrode resize <model.json> --name <name> --face <face> --grow-mm <d>` | Larger or smaller at one face: `low-x`, `high-x`, `low-y`, `high-y`, `low-z`, `high-z` or `radius` |
 | `einzel electrode corner <model.json> --name <name> --corner <n> --by-mm a,b [--add] [--along x\|y\|z]` | Move one corner of its outline, or with `--add` make a new one after it |
 | `einzel electrode corner <model.json> --name <name> --corner <n> --remove [--along x\|y\|z]` | Take a corner out |
-| `einzel electrode turn <model.json> --name <name> --about x\|y\|z --degrees <d>` | Turn one about its own middle: a box or an imported part in a volume |
+| `einzel electrode turn <model.json> --name <name> --about x\|y\|z --degrees <d>` | Turn one about its own middle: anything in a volume but a sphere |
 | `einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator>] [--rf-mhz <f>]]` | What one holds: a constant potential, and an amplitude from a generator. Either is a number of volts or a formula, `--rf-volts "= -rodRF"` |
 | `einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]` | Another like it, that far away |
 | `einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v>` | A new one, with `--size-mm` or `--radius-mm`; a ring round the axis takes `--at-mm x --size-mm x --inner-mm <r> --outer-mm <r>` |
+| `einzel electrode add <model.json> --shape ring --at-mm x,y,z --inner-mm <r> --outer-mm <r> --length-mm <l> --axis x\|y\|z --volts <v> [--from-deg <a> --to-deg <a>]` | A ring in a volume, or the part of one between two angles |
 | `einzel electrode add <model.json> --shape mesh --file <part.stl\|part.step> --volts <v> [--file-unit mm\|cm\|m\|um\|in] [--at-mm x,y,z] [--copy]` | A part drawn in a CAD program |
 | `einzel electrode cut <model.json> --name <name> --radius-mm <r> [--through x\|y\|z] [--at-mm x,y,z]` | A hole right through one, round; `--size-mm a,b` for a rectangular one |
 | `einzel electrode fill <model.json> --name <name> [--hole <n>]` | Take a hole out again |
@@ -176,6 +177,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel source turn <model.json> --facing x,y,z [--ion <ion>]` | Point its ions another way |
 | `einzel detector move <model.json> --by-mm x,y[,z] [--plane <plane>]` | Move where flights end |
 | `einzel detector turn <model.json> --facing x,y,z [--plane <plane>]` | Face it another way |
+| `einzel detector size <model.json> --radius-mm r \| --no-edge [--plane <plane>]` | How far from its middle it reaches |
 | `einzel parameter add <model.json> --name <name> --unit <unit> --value <v>` | A parameter of the model's own, or with `--formula` one worked out from others (see "Working a parameter out from others") |
 | `einzel parameter tie <model.json> --name <name> --formula <formula>` | Have one worked out from others |
 | `einzel parameter free <model.json> --name <name> [--value <v>]` | Have one hold a number again: what its formula comes to, or the one given, which is written whether or not the model validates with it, as `outline --set` does |
@@ -314,7 +316,7 @@ einzel detector move lens.json --by-mm -10,0
 ```
 
 - **A formula is kept**, by the rule `einzel electrode move` has ("Moving and adding electrodes"): the one free setting that places it and nothing else is changed, or it is given a shift of its own.
-  `einzel outline --set` gives one a new place outright, and refuses where a formula says it.
+  `einzel outline --set` gives one a new place outright, and refuses where a formula says it, unless the formula is one free setting that nothing else is worked out from. That is then what it sets, and the list says so.
 - **`--ion` is for an ion with a source of its own**, and `--plane` on a detector for one of its further planes. Left out, they mean the source and the plane every model has. Each is a name, or a number from 1.
 - Ions that start as another model recorded them are moved by where they are put. The recording is as it was.
 - One moved where it cannot be, a source into an electrode for one, is refused with the reason, and the file is as it was.
@@ -324,6 +326,13 @@ three numbers matters, not their length. A detector turned to face away from the
 
 ```
 einzel detector turn lens.json --facing -1,0.2,0
+```
+
+**`detector size --radius-mm r` is how far from its middle a detector reaches**, and an ion that comes to its plane farther out has missed it. With `--no-edge` it collects wherever its
+plane is reached, which is what one is that has never been given a size. A radius that is a formula stays one, by the rule a move has: the one setting that gives it is changed, or it gets one of its own.
+
+```
+einzel detector size quadrupole.json --radius-mm 6
 ```
 
 ### Starting one model where another ended
@@ -445,8 +454,8 @@ A hole cut in the electrode that comes out at the face goes with it, so a plate 
 something round has no end that goes with a `radius`; where the metal grows past one, the command says that it no longer comes out.
 
 A disk, a sphere and a cylinder have one face round them, `radius`, and a cylinder and a prism have their two
-ends. A polygon is shaped by its corners (`corner`, below). A swept shape, a printed board, a CAD part and a box that is tilted have no face that goes by itself: their size is in
-their own settings. One that would leave nothing of the electrode, or only what a hole has taken, is not written, and neither is
+ends. A polygon is shaped by its corners (`corner`, below). A ring in a volume has its two ends, its outside, `radius`, and its `bore`. Any other swept shape, a printed board and a CAD part have no face that goes by itself: their size is in
+their own settings. The sides of a turned electrode are called by its own axes, as they were before it was turned, and the side across from the one that moves stays where it is. One with a hole that does not turn with it is refused. One that would leave nothing of the electrode, or only what a hole has taken, is not written, and neither is
 one that would make a bore less than nothing: 4 mm larger at `low-y` closes a bore of 4 mm in radius, and 6 mm is refused. A ring that
 reaches the axis has no bore, so it has no `low-y`.
 
@@ -465,18 +474,18 @@ varies it by name may now vary another. An outline that would cross itself, touc
 In a repeated electrode whose copies differ, a corner added is half way in every copy, written as a formula of both ends of the edge. A curve in an outline is listed, and its points are its own settings. A swept shape, a tilted or turned box, and a round electrode have no corners to move.
 
 **`turn` is about the electrode's own middle**, counterclockwise as seen looking back along the axis. The angle is a setting of the electrode's own, so it can be typed over or scanned, and
-the next turn about that axis changes it. A turned box cannot be resized, shaped by its corners or cut until it is turned back, and the command says so when it is first turned. A box and an imported part in a volume can be turned (a part by its `rotateAbout`, schema 0.37), and each copy of a repeated electrode turns about its own middle. The other shapes have no angle in the format,
-and the refusal says what to do instead.
+the next turn about that axis changes it. A turned box or prism has no corners to shape until it is turned back, and the command says so when it is first turned. Anything in a volume can be turned but a sphere, about one axis and then another (`rotate`, schema 0.39; a part from a file by its `rotateAbout`, schema 0.37), and each copy of a repeated electrode turns about its own middle: a ring's is its center. A rod or a whole ring
+is not turned about the axis it is round, and nothing in a cross-section is, and the refusal says what to do instead.
 
 **`cut` makes a hole that goes right through**, along the axis `--through` names: `--radius-mm` for a round one, `--size-mm a,b` for a rectangular one, in the order of the two axes it does not go along.
 Without `--through` it goes the way the electrode is thinnest, and without `--at-mm` it is where the line the ions set off along meets the metal, or in the middle where it does not.
 Its place is kept as a distance from the electrode's middle, in settings of its own (`plateHoleX`, `plateHoleRadius`), and it is written longer than the electrode is thick by its own width at each end. So it goes where the electrode goes, and
 stays open when that is made thicker. In a cross-section it goes along z. `fill` takes one out with its settings, and `list` says how many there are.
 A hole that would touch no metal is refused: a bent electrode, or a part from a file, does not fill the box it is in. Left to itself, a hole goes where the metal is deepest there.
-A ring round the axis has a bore and cannot be cut, and nor can a printed board or a box that is turned.
+A ring round the axis has a bore and cannot be cut, and nor can a printed board.
 
-**A hole turns with its electrode** (`holesTurn`, schema 0.38), so cut it first and turn the electrode after: one that is turned already is turned back, cut, and turned again. A hole that was cut in a part while it was turned is where it was cut, and the part is not turned with it;
-the command says so as the hole is cut. A hole that a document places in a turned electrode without `holesTurn` is treated the same. Where a document turns the holes by a formula of the electrode's own angle, the command does not turn them again: it names the setting that turns both.
+**A hole turns with its electrode** (`holesTurn`, schema 0.38). One cut in an electrode that is turned already goes along the electrode's own axes, square to its sides: `--through` and `--size-mm` are then of the electrode as it stands before it is turned, and the command says so. `--at-mm` is too. Without it the hole is where the ions' line meets the metal as it is turned.
+A hole that a document places in a turned electrode without `holesTurn` stays where its own numbers put it: a part takes further holes the same way, and is not turned with them, and any other shape is refused another until that one is filled. Where a document turns the holes by a formula of the electrode's own angle, the command does not turn them again: it names the setting that turns both.
 
 **`repeat` makes an electrode the first of a row**: `--count` in all, each `--by-mm` from the one before, named `ring-0`, `ring-1` and so on. It stays one declaration, as in the shipped ion funnel, so the row is moved, resized and cut together, and its count
 and spacing are settings (`ringCount`, `ringPitchX`). `--step-volts` makes the potential of each that much higher than of the one before, and `--alternate` puts the RF of every other one in the opposite phase, as a
@@ -496,11 +505,20 @@ printed board, have no one value and are refused with the settings to change.
 parameter named after it (`guardCenterX`, `guardPotential`), so they are in `einzel outline`, can be
 set and can be scanned. `add` takes a `rectangle` or a `disk` in a cross-section (a ring, where the
 section is turned about its axis: `--inner-mm` and `--outer-mm` are then the radius of its bore and of its outside, each a parameter
-such as `guardInnerRadius`, and `--at-mm` and `--size-mm` are one number each, along the axis) and a `box`, `sphere` or `cylinder` in a volume. It gives a
+such as `guardInnerRadius`, and `--at-mm` and `--size-mm` are one number each, along the axis) and a `box`, `sphere`, `cylinder` or `ring` in a volume. It gives a
 constant potential, a number of volts or a formula such as `"= 9 * ringStepVolts"`; `set --rf-volts` then drives it. `copy` gives the new
 one its own copy of each setting only the original used, and shares the rest. `remove` takes out
 the settings nothing uses any more, and leaves every other electrode called what it was: one with no
 name of its own goes by its place in the list, and is given that name when an earlier one is removed.
+
+**`--shape ring` in a volume adds a ring, or a curved plate**, which is a part of one: `--from-deg` and `--to-deg` say where it begins and ends, and without them it goes all the way round.
+`--at-mm` is the middle of the ring that it is, which for a curved plate is the point it is curved about and not a point in its metal. Angles are counted from the first of the two axes across it toward
+the second: about z from x toward y, about y from x toward z, about x from y toward z. Two plates of a sector that bends a beam through 90 degrees are
+
+```
+einzel electrode add box.json --shape ring --axis z --at-mm 40,-30,0 --inner-mm 24 --outer-mm 26 --length-mm 20 --from-deg 0 --to-deg 90 --volts -8 --name inner
+einzel electrode add box.json --shape ring --axis z --at-mm 40,-30,0 --inner-mm 34 --outer-mm 36 --length-mm 20 --from-deg 0 --to-deg 90 --volts 8 --name outer
+```
 
 **`--shape mesh` adds a part from a file**, STL or STEP. It starts where its file puts it, and `--at-mm` moves it from there. An STL file does not say its unit, so `--file-unit` has to; a STEP file says its own.
 The part gets four settings, `<name>OffsetX`, `Y` and `Z` and `<name>Potential`. A model names its files relative to itself, so one from outside the project needs `--copy`, which puts it beside the
@@ -516,8 +534,7 @@ wholly outside the box its field is solved in, where it would validate and not b
 model that is invalid already can still be edited, or it could not be mended this way. `--dry-run`
 says what would change.
 
-Refused by name: moving a printed board (it is an edge of its field's box), a swept electrode across
-its axis, anything in a cross-section along z, and anything in a cross-section that is turned as a
+Refused by name: moving a printed board (it is an edge of its field's box), anything in a cross-section along z, and anything in a cross-section that is turned as a
 whole.
 
 ### The preview tier

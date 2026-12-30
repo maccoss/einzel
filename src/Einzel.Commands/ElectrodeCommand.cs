@@ -76,11 +76,36 @@ public sealed record DeclaredElectrode(
     /// <summary>Each copy's own corners in millimeters; empty where the model does not validate.</summary>
     internal IReadOnlyList<(string Name, double[] Low, double[] High)> Parts { get; init; } = [];
 
+    /// <summary>Each copy of a volume's ring as it is before it is turned; empty for anything else, and where the model does not validate.</summary>
+    internal IReadOnlyList<RingPart> Rings { get; init; } = [];
+
     /// <summary>
-    /// Each copy that can be turned, in millimeters: what it is turned about, a box round it, and how far that box is turned in degrees. A box is as it was before
-    /// it was turned; a part from a file is as it stands, and turned about the middle its file gives it, which is not the middle of the box round it once it is turned.
+    /// Each copy that can be turned, in millimeters: what it is turned about, a box round it, and how far that box is turned in degrees and about which axis. A tilted
+    /// box is as it was before it was tilted; anything else is as it stands, and a part from a file is turned about the middle its file gives it, which is not the
+    /// middle of the box round it once it is turned.
     /// </summary>
-    internal IReadOnlyList<(string Name, double[] About, double[] Low, double[] High, double Degrees)> Blocks { get; init; } = [];
+    internal IReadOnlyList<(string Name, double[] About, double[] Low, double[] High, double Degrees, int Axis)> Blocks { get; init; } = [];
+
+    /// <summary>
+    /// Each copy that is turned: its corners in millimeters as they are before it is turned, and the turn. Empty where it is not turned, which is what the picture's outline and
+    /// the handles of its sides follow.
+    /// </summary>
+    internal IReadOnlyList<(string Name, double[] Low, double[] High, Core.Geometry.TurnAbout Turn)> Own { get; init; } = [];
+
+    // One copy of those: a place of it in millimeters, and which way a direction of it goes, as it is turned.
+    internal (double[] Low, double[] High, Func<double[], double[]> Place, Func<double[], double[]> Way)? OwnOf(string copy)
+    {
+        if (Own.Count == 0)
+        {
+            return null;
+        }
+
+        var (_, low, high, turn) = Own.FirstOrDefault(o => o.Name == copy, Own[0]);
+
+        return (low, high,
+            p => turn.Apply(1e-3 * p[0], 1e-3 * p[1], 1e-3 * p[2]) is var (x, y, z) ? [1e3 * x, 1e3 * y, 1e3 * z] : p,
+            d => turn.Turn.Apply(d[0], d[1], d[2]) is var (x, y, z) ? [x, y, z] : d);
+    }
 
     /// <summary>The corners of one copy's outline.</summary>
     /// <param name="along">The axis the outline runs along, of <see cref="Outlines"/>.</param>
@@ -117,8 +142,8 @@ public sealed record ElectrodeListOutcome(string ModelPath, IReadOnlyList<Declar
 
 /// <summary>An electrode to add.</summary>
 /// <param name="Shape">
-/// <c>rectangle</c> or <c>disk</c> in a cross-section, <c>box</c>, <c>sphere</c>, <c>cylinder</c> or <c>mesh</c>, a part
-/// read from a file, in a volume.
+/// <c>rectangle</c> or <c>disk</c> in a cross-section, <c>box</c>, <c>sphere</c>, <c>cylinder</c>, <c>ring</c>, which may go part of the way
+/// round, or <c>mesh</c>, a part read from a file, in a volume.
 /// </param>
 /// <param name="AtMm">Its middle in millimeters: x and y, and z in a volume. Empty for a part left where its file puts it.</param>
 public sealed record NewElectrode(string Shape, IReadOnlyList<double> AtMm)
@@ -133,22 +158,31 @@ public sealed record NewElectrode(string Shape, IReadOnlyList<double> AtMm)
     public IReadOnlyList<double>? SizeMm { get; init; }
 
     /// <summary>
-    /// The radius of a ring's bore, in millimeters: a rectangle in a cross-section turned about the x axis. With
+    /// The radius of a ring's bore, in millimeters. In a cross-section turned about the x axis a ring is a rectangle, and with
     /// <see cref="OuterMm"/> it takes the place of the second number of <see cref="AtMm"/> and of <see cref="SizeMm"/>.
     /// </summary>
     public double? InnerMm { get; init; }
 
-    /// <summary>How far out a ring's metal goes from the x axis, in millimeters.</summary>
+    /// <summary>How far out a ring's metal goes from its axis, in millimeters.</summary>
     public double? OuterMm { get; init; }
 
     /// <summary>A disk's, a sphere's or a cylinder's radius, in millimeters.</summary>
     public double? RadiusMm { get; init; }
 
-    /// <summary>A cylinder's length, in millimeters.</summary>
+    /// <summary>A cylinder's length, or a volume's ring's, in millimeters.</summary>
     public double? LengthMm { get; init; }
 
-    /// <summary>The axis a cylinder runs along: <c>x</c>, <c>y</c> or <c>z</c>.</summary>
+    /// <summary>The axis a cylinder or a volume's ring runs along: <c>x</c>, <c>y</c> or <c>z</c>.</summary>
     public string? Axis { get; init; }
+
+    /// <summary>
+    /// Where a part of a volume's ring begins, in degrees round its axis; with <see cref="ToDegrees"/>, or neither for all of one. From the first of the
+    /// two axes across it toward the second, in the order x, y, z: about z from x toward y, about y from x toward z, and about x from y toward z.
+    /// </summary>
+    public double? FromDegrees { get; init; }
+
+    /// <summary>Where it ends, in degrees.</summary>
+    public double? ToDegrees { get; init; }
 
     /// <summary>What it holds: a number of volts, or a formula over the model's settings.</summary>
     public ElectrodeVolts Volts { get; init; }
@@ -220,7 +254,7 @@ public static partial class ElectrodeCommand
     /// <param name="volume">Whether the element is a volume rather than a cross-section.</param>
     /// <returns>Their names, as the document spells them.</returns>
     public static IReadOnlyList<string> Shapes(bool volume) =>
-        volume ? ["box", "cylinder", "sphere", "mesh"] : ["rectangle", "disk"];
+        volume ? ["box", "cylinder", Ring, "sphere", "mesh"] : ["rectangle", "disk"];
 
     /// <summary>Every electrode a model declares.</summary>
     /// <param name="modelPath">The model document.</param>
@@ -383,6 +417,8 @@ public static partial class ElectrodeCommand
             SizeMm = [.. spans.Select(_ => size)],
             RadiusMm = Snap(size / 2.0, size / 20.0),
             LengthMm = size,
+            InnerMm = shape == Ring ? Snap(size / 2.0, size / 20.0) : null,
+            OuterMm = shape == Ring ? size : null,
             Axis = "z",
         };
 
@@ -449,6 +485,8 @@ public static partial class ElectrodeCommand
 
                 var name = NameOf(electrode, i);
                 var parts = model is null ? [] : PartsOf(model, element, name, electrode["repeat"] is not null);
+                var ring = known is null || !volume ? null : SidesOf(electrode, q => ValueOf(q, known, electrode));
+                var rings = ring is null || model is null ? [] : RingsOf(model, element, name, electrode["repeat"] is not null);
                 var outlines = OutlinesOf(solve, electrode, volume);
                 var drawn = outlines.ToDictionary(
                     way => way,
@@ -464,7 +502,9 @@ public static partial class ElectrodeCommand
                 {
                     Repeated = electrode["repeat"] is not null,
                     Radial = Rings(solve),
-                    Faces = [.. FacesOf(solve, electrode, volume, parts.Count > 0 && !parts.Any(p => p.Low[1] > AxisMm))],
+                    Faces = ring is not null ? RingFaces(solve, electrode, ring, rings.All(r => r.InnerMm <= AxisMm))
+                        : [.. FacesOf(solve, electrode, volume, parts.Count > 0 && !parts.Any(p => p.Low[1] > AxisMm))],
+                    Rings = rings,
                     Turns = TurnsOf(solve, electrode, volume, Square(model, element, electrode, name)),
                     Cuts = CutsOf(solve, electrode, volume, Square(model, element, electrode, name)),
                     Repeats = Repeats(solve, electrode, volume),
@@ -477,6 +517,7 @@ public static partial class ElectrodeCommand
                     Supplies = supplies,
                     Parts = parts,
                     Blocks = model is null ? [] : BlocksOf(model, element, name, electrode["repeat"] is not null),
+                    Own = model is null ? [] : OwnBoxesOf(model, element, name, electrode),
                     Solved = model is null ? null : BoxOf(model, element),
                     MirrorXMm = 1e3 * (model?.Fields[element].Solve?.ReflectAboutX ?? model?.Fields[element].Solve3D?.ReflectAboutX),
                 });
@@ -490,6 +531,10 @@ public static partial class ElectrodeCommand
 
     // A cross-section turned as a whole: its x is not the instrument's.
     private static bool Turned(JsonObject solve) => solve["tiltHalfTurns"] is not null;
+
+    // Whether a typed shape is written with an angle of its own, of either kind. A part from a file has its own way of saying where it is.
+    private static bool Tilted(JsonObject shape) =>
+        shape["tiltHalfTurns"] is not null || ((string?)shape["shape"] != "mesh" && shape["rotate"] is JsonArray { Count: > 0 });
 
     private static double[] Corner(IEnumerable<double[]> corners, Func<double, double, double> pick) =>
         corners.Aggregate((a, b) => [.. a.Zip(b, pick)]);
@@ -537,8 +582,8 @@ public static partial class ElectrodeCommand
             "cylinder" => axis == along ? [.. Ends(), (shape, "center" + letter, null)] : [(shape, "center" + letter, null)],
             // The outline's own x and y are the two axes other than the prism's, in world order.
             "prism" => axis == along ? Ends() : Vertices(axis == (along == 0 ? 1 : 0) ? "x" : "y"),
-            // Swept about an axis through the origin, so along it is the only way it can go.
-            "revolve" => axis == along ? Vertices("y") : null,
+            // Its outline says where it is along its axis, unless the point the outline is counted from does.
+            "revolve" => axis == along && shape["center" + letter] is null ? Vertices("y") : [(shape, "center" + letter, null)],
             "mesh" => [(shape, "offset" + letter, null)],
             _ => null,
         };
@@ -594,18 +639,32 @@ public static partial class ElectrodeCommand
         ];
     }
 
-    private static List<(string Name, double[] About, double[] Low, double[] High, double Degrees)> BlocksOf(CompiledModel model, int element, string name, bool repeated) =>
+    private static List<(string Name, double[] About, double[] Low, double[] High, double Degrees, int Axis)> BlocksOf(CompiledModel model, int element, string name, bool repeated) =>
     [
-        .. (model.Fields[element].Solve3D?.Electrodes ?? []).Where(e => e.Shape is Electrode3DShape.Box or Electrode3DShape.Mesh && Names(name, repeated, e.Name)).Select(e =>
+        .. (model.Fields[element].Solve3D?.Electrodes ?? []).Where(e => e.Shape != Electrode3DShape.Sphere && Names(name, repeated, e.Name)).Select(e =>
         {
-            var part = e.Shape == Electrode3DShape.Mesh;
-            var (x, y, z) = e.Middle;
+            var part = e.Shape != Electrode3DShape.Box || e.TurnedWith is not null;
+            var (x, y, z) = e.TurnsAbout;
             var b = part ? e.Bounds : (e.MinX, e.MinY, e.MinZ, e.MaxX, e.MaxY, e.MaxZ);
 
             return (e.Name, new[] { 1e3 * x, 1e3 * y, 1e3 * z }, new[] { 1e3 * b.MinX, 1e3 * b.MinY, 1e3 * b.MinZ }, new[] { 1e3 * b.MaxX, 1e3 * b.MaxY, 1e3 * b.MaxZ },
-                part ? 0.0 : 180.0 * e.TiltHalfTurns);
+                part ? 0.0 : 180.0 * e.TiltHalfTurns, (int)e.TiltAxis);
         }),
     ];
+
+    private static List<(string Name, double[] Low, double[] High, Core.Geometry.TurnAbout Turn)> OwnBoxesOf(CompiledModel model, int element, string name, JsonObject shape)
+    {
+        var middle = (string?)shape["rotateAbout"] == "middle";
+
+        return
+        [
+            .. (model.Fields[element].Solve3D?.Electrodes ?? []).Where(e => Names(name, shape["repeat"] is not null, e.Name) && e.TurnedBy(middle) is not null).Select(e =>
+            {
+                var b = e.Unturned(middle).Bounds;
+                return (e.Name, new[] { 1e3 * b.MinX, 1e3 * b.MinY, 1e3 * b.MinZ }, new[] { 1e3 * b.MaxX, 1e3 * b.MaxY, 1e3 * b.MaxZ }, e.TurnedBy(middle)!.Value);
+            }),
+        ];
+    }
 
     /// <summary>The corners of a cross-section's electrode as the model declares it, in millimeters; null for a printed board.</summary>
     internal static (double[] Low, double[] High)? PlaneBounds(CompiledElectrode e) => e.Shape switch
@@ -742,11 +801,15 @@ public static partial class ElectrodeCommand
                     turned ? "its whole cross-section is turned, so its own axes are not the instrument's: change its settings instead"
                     : (string?)target.Electrode["shape"] is "edgeProfile" ? "it is a printed board, which is an edge of its field's box: move that edge instead"
                     : !target.Volume && axis == 2 ? "a cross-section is the same all along z, so there is nowhere along it to be"
-                    : "it is swept about an axis through the origin, so it can only go along that axis");
+                    : "nothing in it says where it is along that axis: change the model's text");
 
                 Shift(target, axis, 1e-3 * byMm[axis], slots!);
             }
         }
+
+        // A part read from a file stands at its own origin until it is given an offset, and a swept outline's axis goes through the model's.
+        private static bool NoneIsZero(JsonObject holder, string key) =>
+            key.StartsWith("offset", StringComparison.Ordinal) || (string?)holder["shape"] == "revolve";
 
         private void Shift(Target target, int axis, double by, List<(JsonObject Holder, string Key, string? Index)> slots)
         {
@@ -754,10 +817,9 @@ public static partial class ElectrodeCommand
 
             foreach (var (holder, key, index) in slots)
             {
-                // A part read from a file stands at its own origin until it is given an offset.
                 if (holder[key] is not JsonObject quantity)
                 {
-                    if (!key.StartsWith("offset", StringComparison.Ordinal))
+                    if (!NoneIsZero(holder, key))
                     {
                         continue;
                     }
@@ -820,6 +882,15 @@ public static partial class ElectrodeCommand
             var (element, volume, solve) = solves.First(s => wanted.Element is null || s.Element == wanted.Element);
             var dimensions = volume ? 3 : 2;
             var ring = wanted.Shape == "rectangle" && !volume && Rings(solve);
+
+            Require(
+                wanted.Shape == Ring || (wanted.FromDegrees ?? wanted.ToDegrees) is null, FlagPath.Of("from-deg"), "only a ring goes part of the way round",
+                "leave --from-deg and --to-deg out");
+
+            if (wanted.Shape == Ring && volume)
+            {
+                return AddRing(wanted, element, solve);
+            }
 
             if (wanted.InnerMm is not null || wanted.OuterMm is not null)
             {
@@ -1106,6 +1177,8 @@ public static partial class ElectrodeCommand
         {
             var own = Parameters.Select(p => p.Key).Where(k => Refers(target.Electrode, k)).ToList();
             var electrodes = (target.Solve["electrodes"] as JsonArray)!;
+
+            Require(electrodes.Count > 1, FlagPath.Of("name"), $"{target.Name} is the only electrode, and a field is solved round at least one", "add what is to take its place first, and then remove it");
 
             // An unnamed electrode is called after its place in the list, so those after this one would
             // each take the name of the one before, and whatever names them - a detector's collectors,

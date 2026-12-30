@@ -719,15 +719,47 @@ public sealed class ModelTreeViewModelTests(ITestOutputHelper output) : IDisposa
 
         // What a formula gives is there too, saying where to change it: an ion with no energy listed looks like one that has none.
         var energy = tree.Listed.Single(row => row.Name == "source/accelerationPotential");
-        Assert.False(energy.Editable);
-        Assert.EndsWith(", under Instrument", energy.Detail, StringComparison.Ordinal);
-        Assert.True(energy.Elsewhere);
-        Assert.Equal((ParameterRow.Instrument, true), (tree.WorkedOutFrom(energy)?.Group, energy.Shown.Contains(tree.WorkedOutFrom(energy)!.Name, StringComparison.Ordinal)));
+        Assert.True(energy.Typed);
+        Assert.Contains(tree.Parameters, p => p.Declared && p.Name == energy.SetBy);
+
+        var place = tree.Parameters.First(row => row.Elsewhere);
+        tree.Group = place.Group;
+        Assert.Contains(place, tree.Listed);
+        Assert.False(place.Editable);
+        Assert.EndsWith(", under Instrument", place.Detail, StringComparison.Ordinal);
+        Assert.True(place.Elsewhere);
+        Assert.Equal((ParameterRow.Instrument, true), (tree.WorkedOutFrom(place)?.Group, place.Shown.Contains(tree.WorkedOutFrom(place)!.Name, StringComparison.Ordinal)));
         Assert.All(tree.Parameters.Where(p => p.Declared || p.Editable), p => Assert.False(p.Elsewhere));
 
         tree.Search = "gas";
 
         Assert.Contains(tree.Listed, row => row.Group == "Gas");
+    }
+
+    /// <summary>
+    /// A place typed over a number beside a formula becomes a setting of its own, and its row keeps its box, which then sets that.
+    /// </summary>
+    [Fact]
+    public void ARowThatOneSettingGivesKeepsItsBox()
+    {
+        var path = Path.Combine(_root, "box.json");
+        Directory.CreateDirectory(_root);
+        ProjectCommands.New(path, "template", "empty-3d-box");
+
+        var tree = new ModelTreeViewModel(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+        ParameterRow Row() => tree.Parameters.Single(p => p.Name == "detector/planePoint/y");
+
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(), "-6"));
+        Assert.True(Row().Typed);
+        Assert.False(Row().Elsewhere);
+        Assert.Equal(("-6", "mm", "detectorY"), (Row().Shown, Row().Unit, Row().SetBy));
+        Assert.EndsWith("the same as detector Y, under Instrument", Row().Detail, StringComparison.Ordinal);
+        Assert.Equal((true, "detectorY"), (Row().Scannable, Row().Varied));
+
+        Assert.Equal(ParameterEdit.Unchanged, tree.Commit(Row(), "-6"));
+        Assert.Equal(ParameterEdit.Applied, tree.Commit(Row(), "-7"));
+        Assert.Equal(("-7", "-7"), (Row().Shown, tree.Parameters.Single(p => p.Name == "detectorY").Shown));
+        Assert.EndsWith("--set detectorY=-7", tree.Commands.Last(c => c.Contains("outline", StringComparison.Ordinal)), StringComparison.Ordinal);
     }
 
     /// <summary>A model with no parameters opens on what it does give.</summary>

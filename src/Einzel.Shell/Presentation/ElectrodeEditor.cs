@@ -215,6 +215,7 @@ public sealed partial class ElectrodeEditor
         return (face, Target?.Radial) switch
         {
             (ElectrodeCommand.Radius, _) => "radius",
+            (ElectrodeCommand.Inside, _) => "bore",
             ("low-y", true) => "bore",
             ("high-y", true) => "outside",
             _ => $"{face.Split('-')[0]} {face[^1]} side",
@@ -494,15 +495,27 @@ public sealed partial class ElectrodeEditor
         {
             form.AddRange(Enumerable.Range(0, axes).Select(a => new ElectrodeField("size" + a, $"Size {Way(a)}, mm", Written(start.SizeMm![a]))));
         }
+        else if (shape == ElectrodeCommand.Ring)
+        {
+            form.Add(new ElectrodeField("inner", "Inner radius, mm", Written(start.InnerMm ?? 0.5)));
+            form.Add(new ElectrodeField("outer", "Outer radius, mm", Written(start.OuterMm ?? 1.0)));
+        }
         else
         {
             form.Add(new ElectrodeField("radius", "Radius, mm", Written(start.RadiusMm!.Value)));
         }
 
-        if (shape == "cylinder")
+        if (shape is "cylinder" or ElectrodeCommand.Ring)
         {
             form.Add(new ElectrodeField("length", "Length, mm", Written(start.LengthMm!.Value)));
             form.Add(new ElectrodeField("axis", "Runs along x, y or z", start.Axis!));
+        }
+
+        // All the way round to begin with, and a part of one by changing either.
+        if (shape == ElectrodeCommand.Ring)
+        {
+            form.Add(new ElectrodeField("from", "Begins at, degrees round it", "0"));
+            form.Add(new ElectrodeField("to", "Ends at, degrees round it", "360"));
         }
 
         return form;
@@ -613,6 +626,8 @@ public sealed partial class ElectrodeEditor
             RadiusMm = One("radius"),
             LengthMm = One("length"),
             Axis = form.FirstOrDefault(f => f.Key == "axis")?.Value.Trim(),
+            FromDegrees = One("from"),
+            ToDegrees = One("to"),
             Volts = volts,
         };
 
@@ -623,7 +638,8 @@ public sealed partial class ElectrodeEditor
                 + (wanted.SizeMm is { } size ? $" --size-mm {Written(size)}" : string.Empty)
                 + (wanted.InnerMm is { } inner ? $" --inner-mm {Written(inner)} --outer-mm {Written(wanted.OuterMm!.Value)}" : string.Empty)
                 + (wanted.RadiusMm is { } radius ? $" --radius-mm {Written(radius)}" : string.Empty)
-                + (wanted.LengthMm is { } length ? $" --length-mm {Written(length)} --axis {wanted.Axis}" : string.Empty)));
+                + (wanted.LengthMm is { } length ? $" --length-mm {Written(length)} --axis {wanted.Axis}" : string.Empty)
+                + (wanted.FromDegrees is { } from ? $" --from-deg {Written(from)} --to-deg {Written(wanted.ToDegrees!.Value)}" : string.Empty)));
     }
 
     // What is said of adding one is about the form, and not about the electrode whose card is up.

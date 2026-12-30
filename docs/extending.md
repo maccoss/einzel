@@ -40,7 +40,7 @@ integrator, or the transport core.
 | TIMS front end | `fringe` on a bounded element's region | attribute |
 | rectilinear trap | start at rest; parametric vector placement; a dimensionless zero | attributes |
 
-Three kinds, and that is the whole list. **Twenty-eight device templates have cost thirty-six
+Three kinds, and that is the whole list. **Twenty-eight device templates have cost thirty-eight
 schema versions, all purely additive.** Roughly half the templates needed nothing below the
 library at all.
 
@@ -228,7 +228,9 @@ distance is the file-frame distance times the scale, and the map is affine, so a
 along a segment is the same fraction in both frames. It is how a tilted box is a box. The
 triangles are never moved, so every electrode made from one file shares one surface and
 one search tree. The one query that is not a change of frame is the box round the part,
-which is worked out from the turned corners and kept by the turn.
+which is worked out from the turned corners and kept by the turn. The typed shapes are turned the
+same way (`rotate`, schema 0.39), and what had to change below the library for all four of them
+was that point and that box.
 
 **A shape may be cut out of a volume electrode, and that needed no new primitive.**
 `subtract` (schema 0.21) rests on the two queries above. The distance is the larger of the

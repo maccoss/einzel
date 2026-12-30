@@ -13,7 +13,7 @@ public static partial class Program
     private const string ElectrodeUsage =
         "usage: einzel electrode list <model.json>\n"
         + "       einzel electrode move <model.json> --name <name> --by-mm x,y[,z]\n"
-        + "       einzel electrode resize <model.json> --name <name> --face low-x|high-x|low-y|high-y|low-z|high-z|radius --grow-mm <d>\n"
+        + "       einzel electrode resize <model.json> --name <name> --face low-x|high-x|low-y|high-y|low-z|high-z|radius|bore --grow-mm <d>\n"
         + "       einzel electrode corner <model.json> --name <name> --corner <n> --by-mm a,b [--add] | --remove   [--along x|y|z]\n"
         + "       einzel electrode turn <model.json> --name <name> --about x|y|z --degrees <d>\n"
         + "       einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator>] [--rf-mhz <f>]]\n"
@@ -21,6 +21,8 @@ public static partial class Program
         + "       einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]\n"
         + "                            --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]\n"
         + "                            for a ring: --at-mm x --size-mm x --inner-mm <r> --outer-mm <r>\n"
+        + "                            for a ring in a volume: --shape ring --at-mm x,y,z --inner-mm <r> --outer-mm <r> --length-mm <l> --axis x|y|z\n"
+        + "                            and for part of one: [--from-deg <a> --to-deg <a>]\n"
         + "       einzel electrode add <model.json> --shape mesh --file <part.stl|part.step> --volts <v> [--name <name>]\n"
         + "                            [--file-unit mm|cm|m|um|in] [--at-mm x,y,z] [--copy]\n"
         + "       einzel electrode cut <model.json> --name <name> --radius-mm <r> | --size-mm <a>,<b>\n"
@@ -272,6 +274,8 @@ public static partial class Program
             || !TryNumberFlag(options, "length-mm", "a length in millimeters", out var length)
             || !TryVoltsFlag(options, "volts", "a potential in volts", out var volts)
             || !TryChoiceFlag(options, "axis", ["x", "y", "z"], out var axis)
+            || !TryNumberFlag(options, "from-deg", "an angle in degrees", out var from)
+            || !TryNumberFlag(options, "to-deg", "an angle in degrees", out var to)
             || !TryChoiceFlag(options, "file-unit", ElectrodeCommand.PartUnits, out var fileUnit)
             || !TryElement(options, out var element))
         {
@@ -303,6 +307,8 @@ public static partial class Program
             RadiusMm = radius,
             LengthMm = length,
             Axis = axis,
+            FromDegrees = from,
+            ToDegrees = to,
             Volts = volts!.Value,
             File = file,
             FileUnit = fileUnit,

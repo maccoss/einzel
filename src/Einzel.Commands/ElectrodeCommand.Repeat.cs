@@ -87,7 +87,7 @@ public static partial class ElectrodeCommand
             Require(double.IsFinite(row.StepVolts), FlagPath.Of("step-volts"), "a step in potential is a finite number", "give it in volts");
 
             // The format refuses these too, at such length that what to do about it is hard to find.
-            if ((string?)target.Electrode["shape"] is "rectangle" or "box" && target.Electrode["tiltHalfTurns"] is null && _before.Model is not null
+            if ((string?)target.Electrode["shape"] is "rectangle" or "box" && !Tilted(target.Electrode) && _before.Model is not null
                 && Parts(target)[0] is var (_, low, high) && Enumerable.Range(0, dimensions).All(a => Math.Abs(row.ByMm[a]) < high[a] - low[a] - AxisMm))
             {
                 var most = Enumerable.Range(0, dimensions).MaxBy(a => Math.Abs(row.ByMm[a]));
@@ -117,8 +117,7 @@ public static partial class ElectrodeCommand
 
                 foreach (var (holder, key, _) in slots!)
                 {
-                    // A part read from a file stands at its own origin until it is given an offset.
-                    if (holder[key] is null && !key.StartsWith("offset", StringComparison.Ordinal))
+                    if (holder[key] is null && !NoneIsZero(holder, key))
                     {
                         continue;
                     }
