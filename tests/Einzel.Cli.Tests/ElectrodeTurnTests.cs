@@ -459,21 +459,21 @@ public sealed class ElectrodeTurnTests : IDisposable
     [Fact]
     public void TheHoleOfATurnedOneIsJudgedByItsOwnSides()
     {
-        string Cut(string through, IReadOnlyList<double>? size)
+        string Cut(string through, IReadOnlyList<double>? size, double degrees)
         {
             var path = With(part: false);
             File.WriteAllText(path, ElectrodeCommand.Cut(path, "block", new NewHole { Through = through, RadiusMm = size is null ? 0.8 : null, SizeMm = size }).Text);
-            Turn(path, "z", 25.0);
+            Turn(path, "z", degrees);
             return path;
         }
 
         // Along its own x, and it is made higher: the box round it goes past the end of the one round the hole.
-        var (_, higher) = ElectrodeCommand.Resize(Cut("x", null), "block", "high-y", 1.0);
+        var (_, higher) = ElectrodeCommand.Resize(Cut("x", null, 45.0), "block", "high-y", 2.0);
         Assert.True(higher.Applied);
         Assert.DoesNotContain(higher.Notes, n => n.Contains("no longer does", StringComparison.Ordinal));
 
         // A hole 5 by 4 in a plate 6 by 3 leaves a strip at each end, and then at neither.
-        var strips = Cut("z", [5.0, 4.0]);
+        var strips = Cut("z", [5.0, 4.0], 25.0);
         var (text, one) = ElectrodeCommand.Resize(strips, "block", "high-x", -0.6);
         Assert.True(one.Applied, string.Join("; ", one.Errors.Select(e => e.Constraint)));
         File.WriteAllText(strips, text);
