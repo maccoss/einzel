@@ -82,6 +82,27 @@ public sealed record DeclaredElectrode(
     /// </summary>
     internal IReadOnlyList<(string Name, double[] About, double[] Low, double[] High, double Degrees)> Blocks { get; init; } = [];
 
+    /// <summary>
+    /// Each copy that is turned: its corners in millimeters as they are before it is turned, and the turn. Empty where it is not turned, which is what the picture's outline and
+    /// the handles of its sides follow.
+    /// </summary>
+    internal IReadOnlyList<(string Name, double[] Low, double[] High, Core.Geometry.TurnAbout Turn)> Own { get; init; } = [];
+
+    // One copy of those: a place of it in millimeters, and which way a direction of it goes, as it is turned.
+    internal (double[] Low, double[] High, Func<double[], double[]> Place, Func<double[], double[]> Way)? OwnOf(string copy)
+    {
+        if (Own.Count == 0)
+        {
+            return null;
+        }
+
+        var (_, low, high, turn) = Own.FirstOrDefault(o => o.Name == copy, Own[0]);
+
+        return (low, high,
+            p => turn.Apply(1e-3 * p[0], 1e-3 * p[1], 1e-3 * p[2]) is var (x, y, z) ? [1e3 * x, 1e3 * y, 1e3 * z] : p,
+            d => turn.Turn.Apply(d[0], d[1], d[2]) is var (x, y, z) ? [x, y, z] : d);
+    }
+
     /// <summary>The corners of one copy's outline.</summary>
     /// <param name="along">The axis the outline runs along, of <see cref="Outlines"/>.</param>
     /// <param name="copy">The copy's name; the first for one there is not.</param>
@@ -477,6 +498,7 @@ public static partial class ElectrodeCommand
                     Supplies = supplies,
                     Parts = parts,
                     Blocks = model is null ? [] : BlocksOf(model, element, name, electrode["repeat"] is not null),
+                    Own = model is null ? [] : OwnBoxesOf(model, element, name, electrode),
                     Solved = model is null ? null : BoxOf(model, element),
                     MirrorXMm = 1e3 * (model?.Fields[element].Solve?.ReflectAboutX ?? model?.Fields[element].Solve3D?.ReflectAboutX),
                 });
@@ -606,6 +628,20 @@ public static partial class ElectrodeCommand
                 part ? 0.0 : 180.0 * e.TiltHalfTurns);
         }),
     ];
+
+    private static List<(string Name, double[] Low, double[] High, Core.Geometry.TurnAbout Turn)> OwnBoxesOf(CompiledModel model, int element, string name, JsonObject shape)
+    {
+        var middle = (string?)shape["rotateAbout"] == "middle";
+
+        return
+        [
+            .. (model.Fields[element].Solve3D?.Electrodes ?? []).Where(e => Names(name, shape["repeat"] is not null, e.Name) && e.TurnedBy(middle) is not null).Select(e =>
+            {
+                var b = e.Unturned(middle).Bounds;
+                return (e.Name, new[] { 1e3 * b.MinX, 1e3 * b.MinY, 1e3 * b.MinZ }, new[] { 1e3 * b.MaxX, 1e3 * b.MaxY, 1e3 * b.MaxZ }, e.TurnedBy(middle)!.Value);
+            }),
+        ];
+    }
 
     /// <summary>The corners of a cross-section's electrode as the model declares it, in millimeters; null for a printed board.</summary>
     internal static (double[] Low, double[] High)? PlaneBounds(CompiledElectrode e) => e.Shape switch

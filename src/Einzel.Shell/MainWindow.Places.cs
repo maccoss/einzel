@@ -13,12 +13,13 @@ public sealed partial class MainWindow
     // Whether the drag that is going on is of one of these.
     private bool _placing;
 
-    // By its handle, which turns it.
-    private bool _turning;
+    // By which of its handles, where it is by one: the one that turns it, or a detector's edge.
+    private ElectrodeHandle? _placeHandle;
 
     // Whose card is open, so that what was typed for one is not left for the next.
     private PlacedMark? _placeShown;
     private bool _fillingPlace;
+    private (string? Name, string? Radius)? _sizeShown;
 
     private void WirePlaces()
     {
@@ -35,6 +36,16 @@ public sealed partial class MainWindow
             }
         };
         this.FindControl<Button>("RemovePlace")!.Click += (_, _) => Placed(places => places.Remove());
+        this.FindControl<Button>("PlaceSizeSet")!.Click += (_, _) => Placed(places => places.Size(PlaceBox("Size").Text));
+        this.FindControl<Button>("PlaceNoEdge")!.Click += (_, _) => Placed(places => places.TakeEdgeAway());
+        PlaceBox("Size").KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Enter)
+            {
+                e.Handled = true;
+                Placed(places => places.Size(PlaceBox("Size").Text));
+            }
+        };
     }
 
     private TextBox PlaceBox(string axis) => this.FindControl<TextBox>("Place" + axis)!;
@@ -64,6 +75,7 @@ public sealed partial class MainWindow
         if (change(places))
         {
             ClearPlaceBoxes();
+            _sizeShown = null;
             Edited();
         }
 
@@ -104,6 +116,16 @@ public sealed partial class MainWindow
             this.FindControl<StackPanel>("PlaceGo" + char.ToUpperInvariant(axis))!.IsVisible = mark?.Axes.Contains(axis, StringComparison.Ordinal) == true;
         }
 
+        // What was typed stays while it is refused, and gives way when the detector's size has changed.
+        this.FindControl<StackPanel>("PlaceSizeRow")!.IsVisible = _places?.Sized == true;
+        this.FindControl<Button>("PlaceNoEdge")!.IsVisible = _places?.Edged == true;
+
+        if ((mark?.Name, _places?.SizeShown) is var size && size != _sizeShown)
+        {
+            _sizeShown = size;
+            PlaceBox("Size").Text = _places?.SizeShown;
+        }
+
         this.FindControl<Button>("RemovePlace")!.IsVisible = _places?.Removable == true;
         ShowGhost();
     }
@@ -115,16 +137,17 @@ public sealed partial class MainWindow
 
         return !_gate.Busy && _places?.Selected is not null && _view is { Ghost: { } ghost } view
             && view.CurrentMatrix(width / Math.Max(1.0, height)) is { } matrix
-            && (ViewportMarks.Holds(ghost(matrix, width, height).Lines, at.X, at.Y) || OnTurn(at));
+            && (ViewportMarks.Holds(ghost(matrix, width, height).Lines, at.X, at.Y) || PlaceHandleAt(at) is not null);
     }
 
-    /// <summary>Whether a place on the picture is on the handle the one selected is turned by.</summary>
-    private bool OnTurn(Avalonia.Point at)
+    /// <summary>The handle of the one selected at a place on the picture, or null.</summary>
+    private ElectrodeHandle? PlaceHandleAt(Avalonia.Point at)
     {
         var (width, height) = (_host.Bounds.Width, _host.Bounds.Height);
 
         return _places?.Selected is not null && _view is { Ghost: { } ghost } view
             && view.CurrentMatrix(width / Math.Max(1.0, height)) is { } matrix
-            && ElectrodeHandles.At(ghost(matrix, width, height).Handles, at.X, at.Y) is not null;
+            ? ElectrodeHandles.At(ghost(matrix, width, height).Handles, at.X, at.Y)
+            : null;
     }
 }

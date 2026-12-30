@@ -318,7 +318,8 @@ public sealed class ViewportMarksTests : IDisposable
 
                 var (lines, handles) = ViewportMarks.Selected(scene, mark, null, matrix, Wide, High);
                 var at = Pixel(matrix, mark.PointMm[0], mark.PointMm[1], mark.PointMm[2]);
-                Assert.Equal([handle], handles);
+                Assert.Equal(handle, handles[0]);
+                Assert.Equal(mark.RadiusMm is null ? 1 : 2, handles.Count);
                 Assert.Equal(new[] { at.X, at.Y, handle.XPx, handle.YPx }.Select(v => Math.Round(v, 6)), lines[^1].Select(v => Math.Round(v, 6)));
 
                 foreach (var way in ways)
@@ -414,5 +415,65 @@ public sealed class ViewportMarksTests : IDisposable
         var was = ViewportMarks.Outline(scene, source, null, matrix, Wide, High)[3];
         Assert.Equal((2.0 * was[0]) - was[2], about[2], 6);
         Assert.Equal((2.0 * was[1]) - was[3], about[3], 6);
+    }
+
+    /// <summary>A detector with an edge has a square handle off it: pulled out it reaches farther by what the mouse went, and its outline is the edge it will have.</summary>
+    [Fact]
+    public void ADetectorIsMadeLargerByItsEdge()
+    {
+        var scene = Marked();
+        var marks = ViewportMarks.Of(scene);
+        var mark = marks[3];
+        var path = Path.Combine(_root, "sized.json");
+
+        Assert.Equal(5.0, mark.RadiusMm);
+        Assert.All(marks.Where(m => m.RadiusMm is null), m => Assert.Null(ViewportMarks.SizeHandle(m, null, Matrix(scene), Wide, High)));
+
+        foreach (var view in new[] { "iso", "side", "top", "front" })
+        {
+            var matrix = Matrix(scene, view);
+            var handle = ViewportMarks.SizeHandle(mark, null, matrix, Wide, High)!;
+            var (x, y) = Pixel(matrix, mark.PointMm[0], mark.PointMm[1], mark.PointMm[2]);
+            var scale = Math.Sqrt((handle.AcrossPx * handle.AcrossPx) + (handle.DownPx * handle.DownPx));
+
+            // Off the edge by the standoff, along the way the ring is widest on the picture.
+            Assert.Equal((5.0 * scale) + ElectrodeHandles.StandoffPixels, Math.Sqrt(Math.Pow(handle.XPx - x, 2) + Math.Pow(handle.YPx - y, 2)), 6);
+
+            var ring = ViewportMarks.Outline(scene, mark, null, matrix, Wide, High)[0];
+            var widest = Enumerable.Range(0, ring.Count / 2).Max(i => Math.Sqrt(Math.Pow(ring[2 * i] - x, 2) + Math.Pow(ring[(2 * i) + 1] - y, 2)));
+            Assert.InRange(5.0 * scale, widest - 1e-6, widest * 1.01);
+
+            var handles = ViewportMarks.Selected(scene, mark, null, matrix, Wide, High).Handles;
+            Assert.Contains(handle, handles);
+
+            // Up the picture, but where the round one is in the way.
+            Assert.True(handle.YPx <= y + 1e-6 || view == "top", $"{view} {handle.YPx} {y}");
+            Assert.True(handles.Count == 1 || Math.Sqrt(Math.Pow(handles[0].XPx - handles[1].XPx, 2) + Math.Pow(handles[0].YPx - handles[1].YPx, 2)) >= ElectrodeTurn.ClearPixels);
+
+            // Moved, it goes along; turned, the edge is not where it was and there is none until that is done.
+            var moved = ViewportMarks.SizeHandle(mark, new ElectrodeStep('x', 3.0, [3.0, 1.0, 0.0]), matrix, Wide, High)!;
+            var to = Pixel(matrix, mark.PointMm[0] + 3.0, mark.PointMm[1] + 1.0, mark.PointMm[2]);
+            Assert.Equal((Math.Round(handle.XPx + to.X - x, 6), Math.Round(handle.YPx + to.Y - y, 6)), (Math.Round(moved.XPx, 6), Math.Round(moved.YPx, 6)));
+            Assert.Null(ViewportMarks.SizeHandle(mark, new ElectrodeStep('z', 90, [0, 0, 0]) { Facing = [0.0, 1.0, 0.0] }, matrix, Wide, High));
+
+            // Kept clear of the one it is turned by, wherever that is.
+            var clear = ViewportMarks.SizeHandle(mark, null, matrix, Wide, High, handle with { XPx = handle.XPx + 5.0 })!;
+            Assert.Equal((Math.Round((2.0 * x) - handle.XPx, 6), Math.Round((2.0 * y) - handle.YPx, 6)), (Math.Round(clear.XPx, 6), Math.Round(clear.YPx, 6)));
+            Assert.Equal((-handle.AcrossPx, -handle.DownPx), (clear.AcrossPx, clear.DownPx));
+
+            var step = ViewportMarks.Resize(mark, handle, 2.0 * handle.AcrossPx, 2.0 * handle.DownPx);
+            Assert.Equal(2.0, step.Mm, 6);
+            Assert.Equal(7.0, ViewportMarks.Radius(mark, step)!.Value, 9);
+
+            // Drawn as the model it makes is.
+            File.WriteAllText(path, PlaceCommand.Size(Path.Combine(_root, "marks.json"), "back", ViewportMarks.Radius(mark, step)).Text);
+            var made = ViewportCommand.Execute(path);
+            Assert.Equal(
+                ViewportMarks.Outline(made, ViewportMarks.Of(made)[3], null, matrix, Wide, High)[0].Select(v => Math.Round(v, 4)),
+                ViewportMarks.Outline(scene, mark, step, matrix, Wide, High)[0].Select(v => Math.Round(v, 4)));
+
+            // Pulled in through its middle it is still a detector.
+            Assert.True(ViewportMarks.Radius(mark, ViewportMarks.Resize(mark, handle, -9.0 * handle.AcrossPx, -9.0 * handle.DownPx)) > 0.0);
+        }
     }
 }

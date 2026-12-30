@@ -3941,6 +3941,7 @@ underneath (`ElectrodeResizeTests` moves every face of one of each shape of ever
 underneath (`ElectrodeVoltsTests` sets every one of every shipped device and compares every other). A field with no generator is given its first the same way.
 **Where ions start, end and are recorded is clicked and dragged there too (2026-12-28)**, with `einzel source move`, `detector move` and `plane move`
 underneath (`PlaceCommandTests` moves each along each axis in every shipped device and example and compares every other, and all the metal).
+**A detector is resized there by a handle off its edge (2026-12-29)**, with `einzel detector size` underneath (the same tests size the detector of every shipped device).
 **A distance is measured there by clicking two places (2026-12-28)**, and is the length `einzel probe --line-mm` gives (`ViewportMeasureTests` clicks a pixel or
 four off the faces of a gap, a bore and a mirror image, and gets what the model declares).
 **An ion's path is clicked there for what became of it (2026-12-28)**, by the electrode it ended on (`ViewportFlightsTests`), which is ACC-5's itemized loss asked of one ion.
@@ -4000,6 +4001,7 @@ measures, for every figure of four example models. PRJ-7's assertions could be r
 Not done there: a swept shape, which is written in the model's text.
 **It is turned there by dragging, 2026-12-29** (`ElectrodeTurnTests`, against the metal the turn makes; `MovePreviewTests`), a box or a part from a file, with `electrode turn`. **Its holes turn with it** (schema 0.38): the metal is compared with
 the same electrode's before the turn, asked at places turned back, and the field of a plate turned a quarter with that of the plate written the other way round, to 1e-6 V of 100.
+**One that is turned is cut and resized as it stands**, along its own axes, and its outline and handles follow its sides: the metal is asked at 6,000 places after each edit, against arithmetic on the box before the turn.
 **Results and a preview work for a model of several kinds of ion, 2026-12-27** (`ResultsOfEachIonTests`, `TrajectoryMixtureTests.ResultsAreThoseOfEachIonAlone`): each ion has its figures under its own name, equal to the last
 bit to those of that ion's own model where they fly apart, to the run's own ensemble where they are one packet, and to 1e-9 to the single-ion density run. Not done: a project test of one, as a test names no ion.
 

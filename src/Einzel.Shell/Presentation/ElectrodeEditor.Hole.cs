@@ -19,6 +19,11 @@ public sealed partial class ElectrodeEditor
     /// <summary>The way a hole goes unless another is chosen, of <see cref="HoleWays"/>: the one the electrode is thinnest along.</summary>
     public int HoleWay => Target is { Cuts: { Length: > 0 } cuts } && HoleStart(null) is { } start ? cuts.IndexOf(start.Through, StringComparison.Ordinal) : -1;
 
+    /// <summary>What a hole's boxes mean where the selected electrode is turned; null where it is not.</summary>
+    public string? HoleNote => Target is { Cuts.Length: > 0 } t && HoleStart(null) is { Turned: true }
+        ? $"'{t.Name}' is turned: the hole goes along its own x, y or z, and turns with it. The middle is where it would be if '{t.Name}' were not turned."
+        : null;
+
     /// <summary>The holes in the selected electrode, as the card lists them.</summary>
     public IReadOnlyList<string> Holes => Target is { Holes: > 0 and var n } ? n == 1 ? ["the hole"] : [.. Enumerable.Range(1, n).Select(i => $"hole {i}")] : [];
 

@@ -265,6 +265,7 @@ public sealed record VerbFlags(
         ["source turn"] = Of(["dry-run"], ["facing", "ion"], 2, required: 2),
         ["detector move"] = Of(["dry-run"], ["by-mm", "plane"], 2, required: 2),
         ["detector turn"] = Of(["dry-run"], ["facing", "plane"], 2, required: 2),
+        ["detector size"] = Of(["dry-run", "no-edge"], ["radius-mm", "plane"], 2, required: 2),
         ["parameter add"] = Of(["dry-run"], ["about", "formula", "name", "unit", "value"], 2, required: 2),
         ["parameter tie"] = Of(["dry-run"], ["formula", "name"], 2, required: 2),
         ["parameter free"] = Of(["dry-run"], ["name", "value"], 2, required: 2),
