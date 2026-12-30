@@ -632,7 +632,7 @@ public sealed class ElectrodeResizeTests(ITestOutputHelper output) : IDisposable
             : [.. new ViewportCamera(scene, ViewportPicture.Views[view]).Matrix(Wide / High)];
         var holding = ViewportElectrodes.Of(scene).Single(e => e.Name == electrode);
         var declared = ElectrodeCommand.Find(path, holding.Name, holding.Element)!;
-        var handles = ElectrodeHandles.Of(scene, null, holding, declared, null, matrix, Wide, High);
+        var handles = ElectrodeHandles.Of(scene, null, holding, declared, null, matrix, Wide, High).Where(h => h.Turning is null).ToList();
 
         output.WriteLine($"{holding.Name} ({declared.Shape}): {string.Join(", ", handles.Select(h => $"{h.Face} {h.XPx:F0},{h.YPx:F0}"))}");
         Assert.Equal(faces.Split(' '), handles.Select(h => h.Face));

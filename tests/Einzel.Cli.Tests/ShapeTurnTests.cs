@@ -264,6 +264,27 @@ public sealed class ShapeTurnTests : IDisposable
         Turn(path, "z", -33.0);
 
         Assert.Equal(before, ModelJson.Write(ModelJson.Parse(File.ReadAllText(path))));
+
+        // With a hole in it, what says that the hole turns too goes with the turn.
+        Kept(path, ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.4, Through = "x", AtMm = kind == "quarter" ? [52, 3.5, 3.5] : kind == "ring" ? [52, 5, 0] : [52, 6, -1] }));
+        Turn(path, "z", 33.0);
+        Assert.True(Written(path)["holesTurn"]!.GetValue<bool>());
+        Turn(path, "z", -33.0);
+        Assert.Null(Written(path)["holesTurn"]);
+    }
+
+    /// <summary>Part of a turned ring is held by its own box turned, and not by one for the whole ring.</summary>
+    [Fact]
+    public void ThePartOfARingIsNotTakenForAllOfIt()
+    {
+        var path = With("quarter");
+        Turn(path, "z", 33.0);
+
+        // The quarter is from 50 to 54 along x and from 0 to 7 each way across, and turns about the middle of that.
+        var b = Metal(path).Bounds;
+        var (c, s) = (Math.Cos(33.0 * Math.PI / 180.0), Math.Sin(33.0 * Math.PI / 180.0));
+        Assert.Equal((2.0 * ((2.0 * c) + (3.5 * s)), 2.0 * ((2.0 * s) + (3.5 * c)), 7.0), (1e3 * (b.MaxX - b.MinX), 1e3 * (b.MaxY - b.MinY), 1e3 * (b.MaxZ - b.MinZ)),
+            EqualityComparer<(double X, double Y, double Z)>.Create((p, q) => Math.Abs(p.X - q.X) + Math.Abs(p.Y - q.Y) + Math.Abs(p.Z - q.Z) < 1e-9));
     }
 
     /// <summary>A box tilted about one axis, by hand or by a setting, takes a turn about another, and keeps the first.</summary>
@@ -430,6 +451,11 @@ public sealed class ShapeTurnTests : IDisposable
         Turn(rod, "x", 5.0);
         Assert.Equal("xyz", ElectrodeCommand.List(rod).Electrodes.Single().Turns);
 
+        // Nor is one with a hole through its side the same all the way round.
+        var holed = With("cylinder");
+        Kept(holed, ElectrodeCommand.Cut(holed, "block", new NewHole { RadiusMm = 0.4, Through = "x", AtMm = [52, 6, -1] }));
+        Assert.Equal("xyz", ElectrodeCommand.List(holed).Electrodes.Single().Turns);
+
         Assert.Equal("yz", ElectrodeCommand.List(With("ring")).Electrodes.Single().Turns);
         Assert.Equal("xyz", ElectrodeCommand.List(With("quarter")).Electrodes.Single().Turns);
 
@@ -437,6 +463,24 @@ public sealed class ShapeTurnTests : IDisposable
         Assert.Contains(Turn(wedge, "x", 5.0).Notes, n => n.Contains("no corners to shape", StringComparison.Ordinal));
         Assert.DoesNotContain(Turn(wedge, "x", 5.0).Notes, n => n.Contains("no corners to shape", StringComparison.Ordinal));
         Assert.Empty(ElectrodeCommand.List(wedge).Electrodes.Single().Outlines);
+    }
+
+    /// <summary>Half a turn is as good as none for a box, and not for a wedge: a drag goes on to where the mouse is.</summary>
+    /// <param name="kind">The shape.</param>
+    /// <param name="alike">After how many degrees it is the same again.</param>
+    [Theory]
+    [InlineData("box", 180.0)]
+    [InlineData("prism", 360.0)]
+    [InlineData("quarter", 360.0)]
+    public void HalfATurnIsNoTurnOnlyForABox(string kind, double alike)
+    {
+        var path = With(kind);
+        var scene = ViewportCommand.Execute(path);
+        var holding = ViewportElectrodes.Of(scene).Single(e => e.Name == "block");
+        var handles = ElectrodeHandles.Of(
+            scene, null, holding, ElectrodeCommand.List(path).Electrodes.Single(), null, new ViewportCamera(scene, ViewportPicture.Views["side"]).Matrix(1.4), 1000.0, 700.0);
+
+        Assert.Equal(alike, handles.Single(h => h.Turning is not null).Turning!.AlikeDegrees);
     }
 
     /// <summary>What a document may not say of a turn is refused at the place that says it.</summary>
