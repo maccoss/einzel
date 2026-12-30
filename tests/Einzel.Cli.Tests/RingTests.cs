@@ -419,7 +419,7 @@ public sealed class RingTests : IDisposable
     [InlineData("z", "ends", 25.0, 0.0, "middle and width")]
     [InlineData("z", "ends", 25.0, 35.0, "settings")]
     [InlineData("z", "begins", -25.0, 35.0, "settings")]
-    [InlineData("z", "ends", 25.0, 35.0, "numbers")]
+    [InlineData("z", "begins", -25.0, 35.0, "numbers")]
     public void APartOfARingIsMadeLongerAtOneEnd(string axis, string face, double degrees, double turned, string written)
     {
         var path = With(Ring(axis, 10.0, 90.0));
@@ -513,6 +513,7 @@ public sealed class RingTests : IDisposable
 
         Assert.Equal((int)ExitCode.ValidationFailure, Program.Main(["electrode", "resize", path, "--name", "arc", "--face", "ends", "--grow-mm", "5"]));
         Assert.Equal((int)ExitCode.ValidationFailure, Program.Main(["electrode", "resize", path, "--name", "arc", "--face", "radius", "--grow-deg", "5"]));
+        Assert.Equal((int)ExitCode.ValidationFailure, Program.Main(["electrode", "resize", path, "--name", "arc", "--face", "ends", "--grow-deg", "5", "--grow-mm", "5"]));
         Assert.Equal(90.0, 180.0 * Metal(path).ToHalfTurns, 1e-9);
         Assert.Equal(0, Program.Main(["electrode", "resize", path, "--name", "arc", "--face", "ends", "--grow-deg", "5"]));
         Assert.Equal(95.0, 180.0 * Metal(path).ToHalfTurns, 1e-9);
