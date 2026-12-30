@@ -89,6 +89,7 @@ public sealed class WordsTests
     [InlineData("give it one: 'einzel outline <model.json> --set transport/gas/model=hardSphere', with its pressure", "give it one: the setting \"gas\", with its pressure")]
     [InlineData("'einzel outline --set' gives it another", "the setting's box gives it another")]
     [InlineData("run 'einzel schema --study' for its shape", "run 'einzel schema --study' for its shape")]
+    [InlineData("run 'einzel tester' first", "run 'einzel tester' first")]
     [InlineData("landingY does not cross 0 mm", "landing Y does not cross 0 mm")]
     [InlineData("'landingY' is of ions, and boreRadius is a setting", "'landingY' is of ions, and boreRadius is a setting")]
     public void WhatACommandIsCalledIsAPlaceInTheWindow(string said, string shown)
