@@ -117,6 +117,70 @@ public sealed class MagnetCommandTests : IDisposable
         Assert.True(along[1] > 0.0);
     }
 
+    /// <summary>
+    /// Given its corners and not its strength, it is the way through along the flight that the bend is worked out over, however tall and deep the box is.
+    /// </summary>
+    [Fact]
+    public void ItBendsByTheWidthTheIonsCross()
+    {
+        var path = Model();
+        Assert.Equal(0, Program.Main(["magnet", "add", path, "--from-mm", "-600,-400,-7", "--to-mm", "-550,300,9"]));
+
+        var model = Compiled(path);
+        var radius = model.MassSi * model.LaunchSpeedSi() / (model.ChargeSi * model.Fields[^1].FluxDensity.Z);
+        Assert.InRange(0.050 / radius, 0.47, 0.53);
+    }
+
+    /// <summary>For an ion that starts at rest there is no bend to work out and no circle to give, and one of no strength says that it has none.</summary>
+    [Fact]
+    public void OneForAnIonAtRestIsOfAnOrdinaryStrength()
+    {
+        var path = Model("example", "accelerating-gap");
+        Assert.Equal(0.0, Compiled(path).LaunchSpeedSi());
+        Assert.Equal(0, Program.Main(["magnet", "add", path]));
+        Assert.Equal(0.1, Compiled(path).Fields[^1].FluxDensity.Z);
+        Assert.Null(MagnetCommand.Marks(Compiled(path)).Single().TurnRadiusMm);
+
+        Assert.Equal(0, Program.Main(["outline", path, "--set", "fields/1/fluxDensity/z=0"]));
+        var mark = ViewportMarks.Of(ViewportCommand.Execute(path)).Single(m => m.Kind == PlaceKind.Magnet);
+        Assert.StartsWith("It has no strength yet.", Assert.Single(mark.Lines()), StringComparison.Ordinal);
+    }
+
+    /// <summary>A side keeps the unit it is written in.</summary>
+    [Fact]
+    public void ASideInAnotherUnitGoesAsFar()
+    {
+        var path = Model();
+        Assert.Equal(0, Program.Main(["magnet", "add", path, "--from-mm", "10,-4,-5", "--to-mm", "20,4,6"]));
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        root["fields"]![1]!["region"]!["maxX"] = new System.Text.Json.Nodes.JsonObject { ["value"] = 2.0, ["unit"] = "cm" };
+        File.WriteAllText(path, root.ToJsonString());
+
+        Assert.Equal(0, Program.Main(["magnet", "move", path, "--magnet", "1", "--by-mm", "3,0"]));
+        var region = ModelJson.Parse(File.ReadAllText(path)).Fields![1].Region!;
+        Assert.Equal((13.0, 2.3, "cm"), (region.MinX!.Value, region.MaxX!.Value, region.MaxX.Unit));
+    }
+
+    /// <summary>Every corner of the box is on the picture, from whichever side it is looked at.</summary>
+    [Theory]
+    [InlineData(-32.0, -24.0)]
+    [InlineData(32.0, -24.0)]
+    [InlineData(-32.0, 24.0)]
+    public void AllOfItIsOnThePicture(double yaw, double pitch)
+    {
+        var path = Model();
+        Assert.Equal(0, Program.Main(["magnet", "add", path, "--from-mm", "-700,-400,-400", "--to-mm", "-300,400,400"]));
+        var scene = ViewportCommand.Execute(path);
+        var magnet = scene.Ends!.Magnets.Single();
+        double[] matrix = [.. Framing.Measure(scene, yaw, pitch).Matrix(1.5)];
+
+        for (var corner = 0; corner < 8; corner++)
+        {
+            double[] at = [.. Enumerable.Range(0, 3).Select(a => ((corner >> a) % 2 == 0 ? magnet.LowMm : magnet.HighMm)[a])];
+            Assert.All(Enumerable.Range(0, 2), row => Assert.InRange((matrix[row] * at[0]) + (matrix[4 + row] * at[1]) + (matrix[8 + row] * at[2]) + matrix[12 + row], -1.0, 1.0));
+        }
+    }
+
     /// <summary>Moved, both its sides along that axis go and nothing else does, whether numbers or formulas place them.</summary>
     [Theory]
     [InlineData(false)]
@@ -329,15 +393,6 @@ public sealed class MagnetCommandTests : IDisposable
 
         Assert.InRange(wide.Max(p => p.X) - wide.Min(p => p.X), 1.0, 2.2 * 2.0 * alone.HalfWidthMm);
         Assert.True(small.Max(p => p.Y) >= magnet.HighMm[1] - 1e-9 && small.Min(p => p.Z) <= magnet.LowMm[2] + 1e-9);
-
-        // From an angle too, every corner of it is on the picture.
-        double[] matrix = [.. Framing.Measure(scene, -32.0, -24.0).Matrix(1.5)];
-
-        for (var corner = 0; corner < 8; corner++)
-        {
-            double[] at = [.. Enumerable.Range(0, 3).Select(a => ((corner >> a) % 2 == 0 ? magnet.LowMm : magnet.HighMm)[a])];
-            Assert.All(Enumerable.Range(0, 2), row => Assert.InRange((matrix[row] * at[0]) + (matrix[4 + row] * at[1]) + (matrix[8 + row] * at[2]) + matrix[12 + row], -1.0, 1.0));
-        }
     }
 
     /// <summary>A magnet changes no ion's energy, so what the ions are colored by is one value and not the rounding spread over a scale.</summary>

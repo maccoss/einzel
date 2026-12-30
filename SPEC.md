@@ -3764,7 +3764,7 @@ What is true now (the findings are in `docs/changelog-archive.md`, under "The pa
 **R2. Magnetic fields.** **First step done, 2026-11-15 (PR #71), and this entry went on saying
 otherwise until 2026-12-09.** ~~There is no B field and no velocity-dependent force anywhere.~~
 A declared uniform B (`uniformMagnetic`, schema 0.15), optionally bounded to a box with a hard
-edge and added, moved and removed in the window and by `einzel magnet` since 2026-12-30, and the v x B force in single-ion flight: the `magnetic-sector-180` example holds
+edge and added, moved, resized and removed in the window and by `einzel magnet` since 2026-12-30, and the v x B force in single-ion flight: the `magnetic-sector-180` example holds
 `15 mm / v + pi m / (|q| B)` = 6.853527 us to a part in a million, and abutting magnets are
 landed on at their shared face. **An imported B is built (2026-12-12, schema 0.30)**: an
 `importedMagnetic` element reads a flux density sampled on a regular grid from an ASCII VTK

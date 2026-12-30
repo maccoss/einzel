@@ -1733,7 +1733,7 @@ instruments too slow to follow an electrode, because where ions start seldom has
 - **What metal hides is drawn over it, paler, while Show hidden ions is on**, and can be clicked there. Seen only in the live window: the einzel lens's source is inside
   its first tube, as most instruments' are, so the first version could not be used on the thing it was for.
 - Dragged where it cannot stand, into an electrode or behind the detector, it goes back and the card says why.
-- **A magnet is taken hold of the same way**, by an edge of its box. The picture is not made small for one far wider than the ions need: it is framed as far as half the rest of the instrument beyond it, and drawn on past the edge.
+- **A magnet is taken hold of the same way**, by an edge of its box, and made larger or smaller by a square handle off each side, which leaves the side across from it. The picture is not made small for one far wider than the ions need: it is framed as far as half the rest of the instrument beyond it, and drawn on past the edge.
 
 **Checked in a live window** on the einzel lens, by mouse messages sent to it: each of the three clicked and dragged, one refused, a cut open, a wrong distance typed,
 a plane removed, and an undo.

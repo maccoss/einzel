@@ -743,3 +743,5 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   **What was in the way.** The picture cut off the top of the magnet, framed by two corners of a box that has eight. The energy scale ran from 99.999999999567 to 100 eV and colored the paths by it: a magnet changes no energy, and what differs by under a part in a million is one value now. Magnet 1 had its settings under
   "field 2", since the box the electrodes are in is a field too; a figure or a stored study knows only that number, so the list says which it is.
+
+- **A magnet is made larger or smaller by a handle at each side**, and by `einzel magnet resize`. The rule is a move's: a side given by a formula keeps it. A side pushed past the one across from it stops a step short, as a detector's edge does past its middle.
