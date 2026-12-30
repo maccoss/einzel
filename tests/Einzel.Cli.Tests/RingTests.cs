@@ -456,32 +456,67 @@ public sealed class RingTests : IDisposable
         Assert.Equal("xyz", ElectrodeCommand.List(path).Electrodes[0].Axes);
     }
 
-    /// <summary>Nor has one with a rectangle's four corners in the wrong order, or with one of them standing for several.</summary>
-    /// <param name="crossed">Whether two of the corners change places, or else one is repeated.</param>
+    /// <summary>Nor has one with four corners of which two are in one place, or of which one stands for several.</summary>
+    /// <param name="run">Whether the last corner is a run of them, the first of which is a rectangle's.</param>
     [Theory]
-    [InlineData(true)]
     [InlineData(false)]
-    public void FourCornersAreNotAlwaysARectangle(bool crossed)
+    [InlineData(true)]
+    public void FourCornersAreNotAlwaysARectangle(bool run)
     {
         var path = With(Ring());
         Assert.Equal(["low-z", "high-z", "radius", "bore"], ElectrodeCommand.List(path).Electrodes[0].Faces);
 
+        static JsonObject Mm(double value) => new() { ["value"] = value, ["unit"] = "mm" };
+        static JsonObject Corner(double r, double z) => new() { ["x"] = Mm(r), ["y"] = Mm(z) };
+
+        var last = Corner(4.0, 0.0);
+        last["y"] = new JsonObject { ["expression"] = "-k * cellSize", ["unit"] = "mm" };
+        last["count"] = new JsonObject { ["value"] = 2, ["unit"] = "1" };
+        last["index"] = "k";
+
         var model = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
-        var corners = model["fields"]![0]!["solve3d"]!["electrodes"]![0]!["vertices"]!.AsArray();
-
-        if (crossed)
-        {
-            var one = corners[1]!;
-            corners.RemoveAt(1);
-            corners.Insert(2, one);
-        }
-        else
-        {
-            corners[1]!["count"] = new JsonObject { ["value"] = 1, ["unit"] = "1" };
-        }
-
+        model["fields"]![0]!["solve3d"]!["electrodes"]![0]!["vertices"] = run
+            ? new JsonArray(Corner(4.0, -2.0), Corner(6.0, -2.0), Corner(6.0, 0.0), last)
+            : new JsonArray(Corner(4.0, -2.0), Corner(6.0, -2.0), Corner(6.0, -2.0), Corner(4.0, 0.0));
         File.WriteAllText(path, model.ToJsonString());
+
+        Assert.NotNull(ElectrodeCommand.List(path).Electrodes[0].LowMm);
         Assert.Empty(ElectrodeCommand.List(path).Electrodes[0].Faces);
+        Assert.Throws<EinzelException>(() => ElectrodeCommand.Resize(path, "arc", "bore", 0.5));
+    }
+
+    /// <summary>The mirror image of a part of a ring is resized as its image would be, whichever side of it goes.</summary>
+    /// <param name="face">The face.</param>
+    [Theory]
+    [InlineData("bore")]
+    [InlineData("radius")]
+    public void AnImageIsResizedTheOtherWayRound(string face)
+    {
+        const double Mirror = 100.0;
+
+        var path = With(Ring("z", 0.0, 80.0));
+        var model = JsonNode.Parse(File.ReadAllText(path))!;
+        model["fields"]![0]!["solve3d"]!["reflectAboutX"] = new JsonObject { ["value"] = Mirror, ["unit"] = "mm" };
+        File.WriteAllText(path, model.ToJsonString());
+
+        var declared = ElectrodeCommand.Find(path, "arc", 0)!;
+        Assert.Equal(Mirror, declared.MirrorXMm!.Value, 1e-9);
+        double[] low = [.. declared.LowMm!], high = [.. declared.HighMm!];
+        double[] Image(double x, double[] of) => [(2.0 * Mirror) - x, of[1], of[2]];
+        var step = new ElectrodeStep('r', 0.5, [0.0, 0.0, 0.0]) { Face = face };
+        var went = 0;
+
+        foreach (var x in new[] { low[0], high[0] })
+        {
+            var own = ElectrodeHandles.Grown(declared, "arc", step, low, high, [x, high[1], high[2]]);
+            var image = ElectrodeHandles.Grown(declared, "arc", step, Image(high[0], low), Image(low[0], high), Image(x, high));
+
+            Assert.Equal((2.0 * Mirror) - own[0], image[0], 1e-9);
+            went += Math.Abs(own[0] - x) > 1e-6 ? 1 : 0;
+        }
+
+        // One end of it only, or the image could not be told from the electrode.
+        Assert.Equal(1, went);
     }
 
     /// <summary>Made into a row across its own axis, each stands beside the one before: an axis nobody placed is at zero and not nowhere.</summary>
