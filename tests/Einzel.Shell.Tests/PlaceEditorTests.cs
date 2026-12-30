@@ -272,4 +272,33 @@ public sealed class PlaceEditorTests : IDisposable
 
         Assert.Equal(sized, File.ReadAllText(_path));
     }
+
+    /// <summary>A further plane of the detector is sized by its name, in the line that is journaled and in the picture that follows the drag.</summary>
+    [Fact]
+    public void AFurtherPlaneIsSizedByItsName()
+    {
+        var path = Path.Combine(_root, "marks.json");
+        File.WriteAllText(path, File.ReadAllText(_path).Replace(
+            "\"detector\": {", "\"detector\": { \"planes\": [ { \"name\": \"far side\", \"planePoint\": { \"value\": [-20, 0, 0], \"unit\": \"mm\" }, \"normal\": { \"value\": [1, 0, 0] }, \"radius\": { \"value\": 5, \"unit\": \"mm\" } } ],",
+            StringComparison.Ordinal));
+
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new PlaceEditor(session);
+        var mark = ViewportMarks.Of(ViewportCommand.Execute(path)).Single(m => m.Name == "far side");
+        var step = new ElectrodeStep('r', 1.5, [0.0, 0.0, 0.0]) { Face = ElectrodeCommand.Radius };
+
+        var drawn = PlaceEditor.Draw(path, session.Solves, mark, step, solve: true);
+        Assert.Equal(6.5, ViewportMarks.Of(drawn.Scene!).Single(m => m.Name == "far side").RadiusMm!.Value, 9);
+
+        editor.Click(mark);
+        Assert.True(editor.Make(step), editor.Refused);
+        editor.Show(ViewportCommand.Execute(path));
+        Assert.Equal("6.5", editor.SizeShown);
+        Assert.True(editor.TakeEdgeAway(), editor.Refused);
+
+        Assert.All(
+            session.Actions.Select(a => a.Command).Where(c => c.Contains("detector size", StringComparison.Ordinal)),
+            c => Assert.Contains("--plane \"far side\"", c, StringComparison.Ordinal));
+        Assert.Equal(2, session.Actions.Count(a => a.Command.Contains("detector size", StringComparison.Ordinal)));
+    }
 }

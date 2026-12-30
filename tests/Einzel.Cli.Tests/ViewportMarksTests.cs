@@ -445,7 +445,21 @@ public sealed class ViewportMarksTests : IDisposable
 
             var handles = ViewportMarks.Selected(scene, mark, null, matrix, Wide, High).Handles;
             Assert.Contains(handle, handles);
+
+            // Up the picture, but where the round one is in the way.
+            Assert.True(handle.YPx <= y + 1e-6 || view == "top", $"{view} {handle.YPx} {y}");
             Assert.True(handles.Count == 1 || Math.Sqrt(Math.Pow(handles[0].XPx - handles[1].XPx, 2) + Math.Pow(handles[0].YPx - handles[1].YPx, 2)) >= ElectrodeTurn.ClearPixels);
+
+            // Moved, it goes along; turned, the edge is not where it was and there is none until that is done.
+            var moved = ViewportMarks.SizeHandle(mark, new ElectrodeStep('x', 3.0, [3.0, 1.0, 0.0]), matrix, Wide, High)!;
+            var to = Pixel(matrix, mark.PointMm[0] + 3.0, mark.PointMm[1] + 1.0, mark.PointMm[2]);
+            Assert.Equal((Math.Round(handle.XPx + to.X - x, 6), Math.Round(handle.YPx + to.Y - y, 6)), (Math.Round(moved.XPx, 6), Math.Round(moved.YPx, 6)));
+            Assert.Null(ViewportMarks.SizeHandle(mark, new ElectrodeStep('z', 90, [0, 0, 0]) { Facing = [0.0, 1.0, 0.0] }, matrix, Wide, High));
+
+            // Kept clear of the one it is turned by, wherever that is.
+            var clear = ViewportMarks.SizeHandle(mark, null, matrix, Wide, High, handle with { XPx = handle.XPx + 5.0 })!;
+            Assert.Equal((Math.Round((2.0 * x) - handle.XPx, 6), Math.Round((2.0 * y) - handle.YPx, 6)), (Math.Round(clear.XPx, 6), Math.Round(clear.YPx, 6)));
+            Assert.Equal((-handle.AcrossPx, -handle.DownPx), (clear.AcrossPx, clear.DownPx));
 
             var step = ViewportMarks.Resize(mark, handle, 2.0 * handle.AcrossPx, 2.0 * handle.DownPx);
             Assert.Equal(2.0, step.Mm, 6);
