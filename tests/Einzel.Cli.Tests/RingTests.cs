@@ -144,6 +144,42 @@ public sealed class RingTests : IDisposable
         Assert.InRange(inside, 100, 2500);
     }
 
+    /// <summary>The field round a curved plate is that of the same plate about the origin, in a box moved with it.</summary>
+    [Fact]
+    public void ItsFieldGoesWithIt()
+    {
+        var there = With(Ring("z", 0.0, 90.0));
+        var model = JsonNode.Parse(File.ReadAllText(there))!.AsObject();
+        var solve = model["fields"]![0]!["solve3d"]!;
+        var plate = solve["electrodes"]![0]!.AsObject();
+        static JsonObject Mm(double v) => new() { ["value"] = v, ["unit"] = "mm" };
+
+        plate.Remove("centerX");
+        plate.Remove("centerY");
+        plate["vertices"] = new JsonArray([.. new[] { (4.0, -1.5), (6.5, -1.5), (6.5, 1.5), (4.0, 1.5) }.Select(v => (JsonNode)new JsonObject { ["x"] = Mm(v.Item1), ["y"] = Mm(v.Item2) })]);
+        (solve["minX"], solve["maxX"], solve["minY"], solve["maxY"], solve["minZ"], solve["maxZ"]) = (Mm(-52), Mm(48), Mm(-21), Mm(19), Mm(-19.5), Mm(20.5));
+
+        // Clear of the metal, which is where they stood.
+        model["source"]!["position"] = new JsonObject { ["value"] = new JsonArray(-40, 0, 0), ["unit"] = "mm" };
+
+        var here = Path.Combine(_root, "origin.json");
+        File.WriteAllText(here, model.ToJsonString());
+
+        var (moved, first) = (FieldProbe.Open(there), FieldProbe.Open(here));
+        var (off, most) = (0.0, 0.0);
+
+        for (var i = 0; i < 1000; i++)
+        {
+            var (x, y, z) = ((i % 10 * 2.0) - 9.1, (i / 10 % 10 * 2.0) - 9.1, (i / 100) - 4.6);
+            var (a, b) = (moved.At(0, new Core.Geometry.Vec3(x + 52.0, y + 1.0, z - 0.5), 0.0).PotentialV!.Value, first.At(0, new Core.Geometry.Vec3(x, y, z), 0.0).PotentialV!.Value);
+            off = Math.Max(off, Math.Abs(a - b));
+            most = Math.Max(most, Math.Abs(a));
+        }
+
+        Assert.True(most > 9.0, $"{most} V at the most");
+        Assert.True(off < 1e-6, $"{off} V apart");
+    }
+
     /// <summary>A part of one has metal between its two angles and none past them, counted from the first axis across it to the second.</summary>
     /// <param name="axis">Which way it runs.</param>
     [Theory]

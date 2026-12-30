@@ -224,8 +224,8 @@ public static partial class ElectrodeCommand
             // All the way round is what the format means by saying nothing.
             if (sweep < 360.0)
             {
-                electrode["fromHalfTurns"] = Formula($"{Its("From", wanted.FromDegrees!.Value, "deg", $"Where '{name}' begins, round its axis.")} / {PerHalfTurn}");
-                electrode["toHalfTurns"] = Formula($"{Its("To", wanted.ToDegrees!.Value, "deg", $"Where '{name}' ends, round its axis.")} / {PerHalfTurn}");
+                electrode["fromHalfTurns"] = Formula($"{Its("BeginsAt", wanted.FromDegrees!.Value, "deg", $"Where '{name}' begins, round its axis.")} / {PerHalfTurn}");
+                electrode["toHalfTurns"] = Formula($"{Its("EndsAt", wanted.ToDegrees!.Value, "deg", $"Where '{name}' ends, round its axis.")} / {PerHalfTurn}");
             }
 
             var potential = Unused(stem + "Potential");
