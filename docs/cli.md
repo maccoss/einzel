@@ -476,7 +476,7 @@ A hole that would touch no metal is refused: a bent electrode, or a part from a 
 A ring round the axis has a bore and cannot be cut, and nor can a printed board or a box that is turned.
 
 **A hole turns with its electrode** (`holesTurn`, schema 0.38), so cut it first and turn the electrode after: one that is turned already is turned back, cut, and turned again. A hole that was cut in a part while it was turned is where it was cut, and the part is not turned with it;
-the command says so as the hole is cut. A hole that a document places in a turned electrode without `holesTurn` is treated the same.
+the command says so as the hole is cut. A hole that a document places in a turned electrode without `holesTurn` is treated the same. Where a document turns the holes by a formula of the electrode's own angle, the command does not turn them again: it names the setting that turns both.
 
 **`repeat` makes an electrode the first of a row**: `--count` in all, each `--by-mm` from the one before, named `ring-0`, `ring-1` and so on. It stays one declaration, as in the shipped ion funnel, so the row is moved, resized and cut together, and its count
 and spacing are settings (`ringCount`, `ringPitchX`). `--step-volts` makes the potential of each that much higher than of the one before, and `--alternate` puts the RF of every other one in the opposite phase, as a
