@@ -1691,13 +1691,13 @@ A plain ring dragged at one corner is a cone, and a plate a wedge. A box has thr
 
 The drawn surface of a slanted face in a volume is stepped at the cells of the mesh. The field is not: it is solved with the electrode's own distance.
 
-**Not done**: a handle for a swept shape, a CAD part or a tilted box, moving the points of a curve, and adding a swept shape from the window.
+**Not done**: a square handle for a swept shape or a CAD part, moving the points of a curve, and adding a swept shape from the window.
 
 **An electrode is turned on its card**, about x, y or z by a number of degrees (`einzel electrode turn`). The row is there for the shapes the format can turn, a box and an imported part. It is renamed there too.
 
 **Or by the round handle off its corner** (`ElectrodeTurn`). A drag round the electrode turns it about the one of x, y and z that points most nearly at the viewer, which is the turn it looks like; for another axis, turn the picture first. A box turned already goes on about its own axis, and has no handle in
-a view that shows that turn from its edge. The angle it comes to is a whole number of degrees, and square within three of it; type a finer one. Brought back to where it was taken hold of, it changes nothing. Where another handle is in the way it stands off the next corner. The outline goes round with the mouse, a mirror image's the other way, and the picture follows where the model is quick to solve. While a box is turned the format takes no other size,
-shape or hole for it, and the card says to turn it back for those. The holes it has already turn with it. Checked in a live window: a plate dragged to 17 degrees, dropped, and dragged back to square, which left the file as it was; and one with a hole cut in it, whose hole went round with it.
+a view that shows that turn from its edge. The angle it comes to is a whole number of degrees, and square within three of it; type a finer one. Brought back to where it was taken hold of, it changes nothing. Where another handle is in the way it stands off the next corner. The outline goes round with the mouse, a mirror image's the other way, and the picture follows where the model is quick to solve. Its outline then follows its sides, and so do its square handles: a side is pulled the way it
+faces, and the one across from it stays where it is. The sides are called as they were before the turn. A hole cut in it goes along its own axes, which the form says. Only its corners cannot be moved while it is turned. The holes it has turn with it. Checked in a live window: a plate dragged to 17 degrees, dropped, and dragged back to square, which left the file as it was; and one with a hole cut in it, whose hole went round with it.
 
 **A hole is cut from the card, and one electrode is made into a row** (`einzel electrode cut`, `fill` and `repeat`). A cross-section is offered a slit that goes right through its thin side, and a solid a round hole. **Cut a hole...** and **Repeat...** each open a short form in place of the card's other rows, filled in with what is likeliest: a hole
 where the ions meet the metal, and as many electrodes as there is room for, up to five, with gaps as wide as they are. A row's count and spacing are then settings in the list. Checked in a live window: a plate that stopped the ions was cut and let them

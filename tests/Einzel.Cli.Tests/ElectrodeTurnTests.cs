@@ -341,6 +341,243 @@ public sealed class ElectrodeTurnTests : IDisposable
         }
     }
 
+    /// <summary>The outline of one that is turned follows its sides while nothing is done to it, while it is moved and while a side is pulled: it is the box the metal then has.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void TheOutlineFollowsTheSidesOfOneThatIsTurned(bool part, bool mirrored)
+    {
+        var path = With(part);
+
+        if (mirrored)
+        {
+            var model = JsonNode.Parse(File.ReadAllText(path))!;
+            model["fields"]![0]!["solve3d"]!["reflectAboutX"] = new JsonObject { ["value"] = 100, ["unit"] = "mm" };
+            File.WriteAllText(path, model.ToJsonString());
+        }
+
+        Turn(path, "z", 25.0);
+        var (scene, selected, declared) = Drawn(path);
+        double[] matrix = [.. new ViewportCamera(scene, (0.0, 0.0)).Matrix(Wide / High)];
+        var scale = Px(matrix, 1, 0, 0).X - Px(matrix, 0, 0, 0).X;
+
+        // The corners of the block as arithmetic has them: its own, with the high x side out by so much, turned about where it was and moved.
+        void Check(ElectrodeStep? step, double wider, double[] by)
+        {
+            var boxes = ElectrodeDrag.Outline(scene, null, selected, declared, step, matrix, Wide, High).Where((_, i) => i % 4 == 0).ToList();
+            Assert.Equal(mirrored ? 2 : 1, boxes.Count);
+
+            for (var i = 0; i < boxes.Count; i++)
+            {
+                foreach (var (u, v) in new[] { (-3.0, -1.5), (3.0 + wider, -1.5), (-3.0, 1.5), (3.0 + wider, 1.5) })
+                {
+                    var (sin, cos) = Math.SinCos(25.0 * Math.PI / 180.0);
+                    var x = 52.0 + (cos * u) - (sin * v) + by[0];
+                    var at = Px(matrix, i == 0 ? x : 200.0 - x, 6.0 + (sin * u) + (cos * v) + by[1], -1.0 + by[2]);
+
+                    // It stands off the metal by a little.
+                    Assert.True(
+                        Enumerable.Range(0, boxes[i].Count / 2).Min(k => Math.Sqrt(Math.Pow(boxes[i][2 * k] - at.X, 2) + Math.Pow(boxes[i][(2 * k) + 1] - at.Y, 2))) < 0.45 * scale,
+                        $"box {i}, corner {u}, {v}");
+                }
+            }
+        }
+
+        Check(null, 0.0, [0, 0, 0]);
+        Check(new ElectrodeStep('x', 2.0, [2.0, 0, 0]), 0.0, [2.0, 0, 0]);
+        Check(new ElectrodeStep('y', -1.5, [0, -1.5, 0]), 0.0, [0, -1.5, 0]);
+
+        if (!part)
+        {
+            Check(new ElectrodeStep('x', 2.0, [0, 0, 0]) { Face = "high-x" }, 2.0, [0, 0, 0]);
+        }
+    }
+
+    /// <summary>
+    /// A side of a turned box goes out along the box and the others stay where they are, with the hole in it: a point is in the metal after it exactly where arithmetic
+    /// on the box's own sides says. The box turns about its middle, which the side takes half way along.
+    /// </summary>
+    [Theory]
+    [InlineData("z", 25.0, "high-x", 2.0)]
+    [InlineData("z", 25.0, "low-x", 1.5)]
+    [InlineData("z", -70.0, "high-y", -0.5)]
+    [InlineData("y", 40.0, "low-z", 1.0)]
+    [InlineData("x", 33.0, "high-z", 0.7)]
+    [InlineData("x", 33.0, "high-x", 1.0)]
+    public void ASideOfATurnedOneGoesByItself(string about, double degrees, string face, double grow)
+    {
+        foreach (var hole in new[] { false, true })
+        {
+            var path = With(part: false);
+
+            if (hole)
+            {
+                var (cut, done) = ElectrodeCommand.Cut(path, "block", new NewHole { Through = "z", RadiusMm = 0.8, AtMm = [51.0, 6.2, -1.0] });
+                Assert.True(done.Applied, string.Join("; ", done.Errors.Select(e => e.Constraint)));
+                File.WriteAllText(path, cut);
+            }
+
+            Turn(path, about, degrees);
+            Assert.Equal(6, ElectrodeCommand.Find(path, "block", 0)!.Faces.Count);
+            var (text, outcome) = ElectrodeCommand.Resize(path, "block", face, grow);
+            Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+            File.WriteAllText(path, text);
+
+            double[] low = [-3.0, -1.5, -1.0], high = [3.0, 1.5, 1.0];
+            var axis = "xyz".IndexOf(face[^1], StringComparison.Ordinal);
+            (face[0] == 'h' ? high : low)[axis] += face[0] == 'h' ? grow : -grow;
+
+            var metal = Metal(path);
+            var random = new Random(7);
+            var a = "xyz".IndexOf(about, StringComparison.Ordinal);
+            var (b, c) = ((a + 1) % 3, (a + 2) % 3);
+            var (sin, cos) = Math.SinCos(degrees * Math.PI / 180.0);
+            var (inside, inHole) = (0, 0);
+
+            for (var i = 0; i < 6000; i++)
+            {
+                double[] own = [-6.0 + (12.0 * random.NextDouble()), -3.0 + (6.0 * random.NextDouble()), -3.0 + (6.0 * random.NextDouble())];
+                double[] at = [.. own];
+                (at[b], at[c]) = ((cos * own[b]) - (sin * own[c]), (sin * own[b]) + (cos * own[c]));
+                var box = Enumerable.Range(0, 3).All(k => own[k] > low[k] && own[k] < high[k]);
+                var gone = hole && Math.Pow(own[0] + 1.0, 2) + Math.Pow(own[1] - 0.2, 2) < 0.64;
+
+                Assert.Equal(box && !gone, metal.SignedDistance(1e-3 * (52.0 + at[0]), 1e-3 * (6.0 + at[1]), 1e-3 * (at[2] - 1.0)) < 0.0);
+                inside += box ? 1 : 0;
+                inHole += box && gone ? 1 : 0;
+            }
+
+            Assert.True(inside > 300 && (!hole || inHole > 15), $"{inside} in the box and {inHole} in its hole");
+        }
+    }
+
+    /// <summary>
+    /// What is said of a hole as its box is resized is of the box's own sides: a side moved past where the hole ends has nothing to do with a hole that goes another way, and
+    /// one that leaves only what the hole has taken is refused.
+    /// </summary>
+    [Fact]
+    public void TheHoleOfATurnedOneIsJudgedByItsOwnSides()
+    {
+        string Cut(string through, IReadOnlyList<double>? size, double degrees)
+        {
+            var path = With(part: false);
+            File.WriteAllText(path, ElectrodeCommand.Cut(path, "block", new NewHole { Through = through, RadiusMm = size is null ? 0.8 : null, SizeMm = size }).Text);
+            Turn(path, "z", degrees);
+            return path;
+        }
+
+        // Along its own x, and it is made higher: the box round it goes past the end of the one round the hole.
+        var (_, higher) = ElectrodeCommand.Resize(Cut("x", null, 45.0), "block", "high-y", 6.0);
+        Assert.True(higher.Applied);
+        Assert.Contains(higher.Changed, c => c.Contains("the side across from high-y stays where it is", StringComparison.Ordinal));
+        Assert.DoesNotContain(higher.Notes, n => n.Contains("no longer does", StringComparison.Ordinal));
+
+        // A hole 5 by 4 in a plate 6 by 3 leaves a strip at each end, and then at neither.
+        var strips = Cut("z", [5.0, 4.0], 25.0);
+        var (text, one) = ElectrodeCommand.Resize(strips, "block", "high-x", -0.6);
+        Assert.True(one.Applied, string.Join("; ", one.Errors.Select(e => e.Constraint)));
+        File.WriteAllText(strips, text);
+        var (_, both) = ElectrodeCommand.Resize(strips, "block", "low-x", -0.6);
+        Assert.False(both.Applied);
+        Assert.Contains("nothing would be left", Assert.Single(both.Errors).Constraint, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Copies turned alike are resized together, and each is drawn where it is; turned each by its own angle no one change does it, and where the angle is not known, since the model does not
+    /// validate, the command says so.
+    /// </summary>
+    [Fact]
+    public void CopiesAreResizedOnlyWhereTheyAreTurnedAlike()
+    {
+        string Row(string angle) => With(part: false, block =>
+        {
+            block["repeat"] = JsonNode.Parse("""{ "count": { "expression": "2", "unit": "1" }, "index": "k" }""");
+            block["minX"] = new JsonObject { ["expression"] = "boxLength * (0.49 + 0.15 * k)" };
+            block["maxX"] = new JsonObject { ["expression"] = "boxLength * (0.55 + 0.15 * k)" };
+            (block["tiltAxis"], block["tiltHalfTurns"]) = ("z", new JsonObject { ["expression"] = angle });
+        });
+
+        var alike = Row("0.1");
+        var scene = ViewportCommand.Execute(alike);
+        var declared = ElectrodeCommand.Find(alike, "block", 0)!;
+        double[] matrix = [.. new ViewportCamera(scene, (0.0, 0.0)).Matrix(Wide / High)];
+
+        foreach (var k in new[] { 0, 1 })
+        {
+            var selected = ViewportElectrodes.Of(scene).Single(e => e.Name == $"block-{k}");
+            var line = ElectrodeDrag.Outline(scene, null, selected, declared, null, matrix, Wide, High)[0];
+            Assert.Equal(Px(matrix, 52.0 + (15.0 * k), 0.0, 0.0).X, 0.5 * (line.Where((_, i) => i % 2 == 0).Min() + line.Where((_, i) => i % 2 == 0).Max()), 0.1);
+        }
+
+        Assert.True(ElectrodeCommand.Resize(alike, "block-1", "high-x", 1.0).Outcome.Applied);
+
+        var refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.Resize(Row("0.1 + 0.1 * k"), "block", "high-x", 1.0));
+        Assert.Contains("each turned by a different angle", refused.Error.Constraint, StringComparison.Ordinal);
+
+        refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.Resize(Row("0.1 + nothingOfTheName"), "block", "high-x", 1.0));
+        Assert.Contains("does not validate", refused.Error.Constraint, StringComparison.Ordinal);
+    }
+
+    /// <summary>The round handle of a part that is turned stands where a box's does that is turned as far: off the corner it has now and not off the box round it.</summary>
+    [Theory]
+    [InlineData(25.0)]
+    [InlineData(-40.0)]
+    public void TheRoundHandleOfATurnedPartIsOffItsOwnCorner(double degrees)
+    {
+        var at = Enumerable.Range(0, 2).Select(i => i == 1).Select(part =>
+        {
+            var path = With(part);
+            Turn(path, "z", degrees);
+            var (scene, selected, declared) = Drawn(path);
+            double[] matrix = [.. new ViewportCamera(scene, (0.0, 0.0)).Matrix(Wide / High)];
+            var middle = Px(matrix, 52.0, 6.0, -1.0);
+
+            // With no square handle to keep clear of, as a part has none.
+            var handle = ElectrodeTurn.Handle(declared, selected.Name, null, matrix, Wide, High, [])!;
+            return (X: handle.XPx - middle.X, Y: handle.YPx - middle.Y);
+        }).ToList();
+
+        Assert.Equal(at[0].X, at[1].X, 1e-3);
+        Assert.Equal(at[0].Y, at[1].Y, 1e-3);
+    }
+
+    /// <summary>The handle of a turned box's side is on that side, is pulled the way the side faces, and asks for what it is pulled.</summary>
+    [Fact]
+    public void TheSidesOfATurnedOneHaveHandles()
+    {
+        var path = With(part: false);
+        Turn(path, "z", 25.0);
+        var (scene, selected, declared) = Drawn(path);
+        double[] matrix = [.. new ViewportCamera(scene, (0.0, 0.0)).Matrix(Wide / High)];
+        var handles = ElectrodeHandles.Of(scene, null, selected, declared, null, matrix, Wide, High);
+        var (sin, cos) = Math.SinCos(25.0 * Math.PI / 180.0);
+
+        foreach (var (face, x, y, out0, out1) in new[]
+        {
+            ("high-x", 3.0 * cos, 3.0 * sin, cos, sin), ("low-x", -3.0 * cos, -3.0 * sin, -cos, -sin),
+            ("high-y", -1.5 * sin, 1.5 * cos, -sin, cos), ("low-y", 1.5 * sin, -1.5 * cos, sin, -cos),
+        })
+        {
+            var handle = handles.Single(h => h.Face == face);
+            var from = Px(matrix, 52.0 + x, 6.0 + y, -1.0);
+            var to = Px(matrix, 52.0 + x + out0, 6.0 + y + out1, -1.0);
+            var (dx, dy) = (to.X - from.X, to.Y - from.Y);
+
+            // Off the middle of that side, straight out from it.
+            Assert.Equal(0.0, ((handle.XPx - from.X) * dy) - ((handle.YPx - from.Y) * dx), 1e-6);
+            Assert.True(((handle.XPx - from.X) * dx) + ((handle.YPx - from.Y) * dy) > 0.0, face);
+            Assert.Equal(dx, handle.AcrossPx, 1e-6);
+            Assert.Equal(dy, handle.DownPx, 1e-6);
+            Assert.Equal((face, 2.0), ElectrodeHandles.Drag(handle, 2.0 * dx, 2.0 * dy) is var step ? (step.Face, step.Mm) : default);
+        }
+
+        // Moved, they go along with it.
+        var moved = ElectrodeHandles.Of(scene, null, selected, declared, new ElectrodeStep('x', 2.0, [2.0, 0.0, 0.0]), matrix, Wide, High);
+        var across = Px(matrix, 2.0, 0.0, 0.0).X - Px(matrix, 0.0, 0.0, 0.0).X;
+        Assert.Equal(handles.Single(h => h.Face == "high-x").XPx + across, moved.Single(h => h.Face == "high-x").XPx, 1e-6);
+    }
+
     /// <summary>One turned already goes on from where it stands, to whole degrees in all, and to square where it is nearly so.</summary>
     [Fact]
     public void ItGoesToWholeDegreesAndToSquare()
@@ -807,58 +1044,193 @@ public sealed class ElectrodeTurnTests : IDisposable
 
             var refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.Turn(path, "block", "z", 90.0)).Error;
             Assert.Contains("would not turn with it", refused.Constraint, StringComparison.Ordinal);
-            Assert.Contains("cut the hole there", refused.Suggestion, StringComparison.Ordinal);
+            Assert.Contains("cut it again", refused.Suggestion, StringComparison.Ordinal);
         }
     }
 
     /// <summary>
-    /// A hole goes where the electrode stood when it was cut. One cut in a part already turned is said to stop it turning, and after a hole has turned with its electrode
-    /// another waits until it is square.
+    /// A hole cut in an electrode that is turned is the one cut before the turn, at the same place and turned with it: in a box, in a part turned about its middle, its
+    /// file's origin or two axes, round or not, whichever way it goes. The next hole and the next turn go on from there.
+    /// </summary>
+    [Theory]
+    [InlineData("box")]
+    [InlineData("middle")]
+    [InlineData("origin")]
+    [InlineData("two axes")]
+    public void AHoleCutInATurnedOneTurnsWithIt(string how)
+    {
+        static void Tip(JsonObject block, string how)
+        {
+            static JsonNode By(double halfTurns) => new JsonObject { ["value"] = halfTurns, ["unit"] = "1" };
+
+            if (how == "box")
+            {
+                (block["tiltAxis"], block["tiltHalfTurns"]) = ("y", By(0.17));
+                return;
+            }
+
+            block["rotate"] = new JsonArray(new JsonObject { ["about"] = "z", ["halfTurns"] = By(0.17) });
+
+            if (how == "two axes")
+            {
+                block["rotate"]!.AsArray().Add(new JsonObject { ["about"] = "x", ["halfTurns"] = By(-0.4) });
+            }
+
+            if (how != "origin")
+            {
+                block["rotateAbout"] = "middle";
+            }
+        }
+
+        static void Same(CompiledElectrode3D one, CompiledElectrode3D other)
+        {
+            var random = new Random(3);
+            var b = one.Bounds;
+            Assert.Equal(b.MinY, other.Bounds.MinY, 1e-12);
+
+            for (var i = 0; i < 1500; i++)
+            {
+                double[] at = [b.MinX + ((b.MaxX - b.MinX) * random.NextDouble()), b.MinY + ((b.MaxY - b.MinY) * random.NextDouble()), b.MinZ + ((b.MaxZ - b.MinZ) * random.NextDouble())];
+                Assert.Equal(one.SignedDistance(at[0], at[1], at[2]), other.SignedDistance(at[0], at[1], at[2]), 1e-12);
+            }
+        }
+
+        var part = how != "box";
+
+        foreach (var hole in new[]
+        {
+            new NewHole { RadiusMm = 0.6, Through = "x", AtMm = [51, 5.4, -0.8] },
+            new NewHole { RadiusMm = 0.6, Through = "y", AtMm = [51, 5.4, -0.8] },
+            new NewHole { SizeMm = [2.0, 0.7], Through = "z", AtMm = [51, 5.4, -0.8] },
+        })
+        {
+            var turned = With(part, b => Tip(b, how));
+            var solid = Metal(turned);
+            var (text, cut) = ElectrodeCommand.Cut(turned, "block", hole);
+            Assert.True(cut.Applied);
+            Assert.Contains(cut.Changed, c => c.Contains($"along its own {hole.Through}", StringComparison.Ordinal) && c.Contains("before it is turned", StringComparison.Ordinal));
+            File.WriteAllText(turned, text);
+
+            var first = With(part);
+            File.WriteAllText(first, ElectrodeCommand.Cut(first, "block", hole).Text);
+            var model = JsonNode.Parse(File.ReadAllText(first))!;
+            var block = model["fields"]![0]!["solve3d"]!["electrodes"]![0]!.AsObject();
+            Tip(block, how);
+            block["holesTurn"] = true;
+            File.WriteAllText(first, model.ToJsonString());
+
+            Same(Metal(first), Metal(turned));
+            Assert.Equal(solid.Bounds, Metal(turned).Bounds);
+
+            // Another, and round again.
+            var next = new NewHole { RadiusMm = 0.4, Through = "z", AtMm = [53.6, 6.6, -1] };
+
+            foreach (var path in new[] { first, turned })
+            {
+                Assert.Equal("xyz", ElectrodeCommand.List(path).Electrodes.Single().Cuts);
+                File.WriteAllText(path, ElectrodeCommand.Cut(path, "block", next).Text);
+                Turn(path, part ? "x" : "y", 20.0);
+                Assert.Equal(2, Metal(path).Holes.Count);
+            }
+
+            Same(Metal(first), Metal(turned));
+        }
+    }
+
+    /// <summary>
+    /// Left to itself, a hole in a tilted plate goes through it the thin way where the ions meet it, wherever along the plate that is, and they fly through.
+    /// </summary>
+    [Theory]
+    [InlineData(20.0)]
+    [InlineData(-35.0)]
+    public void TheIonsGoThroughAHoleCutInATiltedPlate(double degrees)
+    {
+        static JsonObject Mm(double v) => new() { ["value"] = v, ["unit"] = "mm" };
+
+        var path = With(part: false);
+        var model = ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(path)), null, _root).Model!;
+        var (from, way) = (model.SourcePosition, model.SourceDirection);
+        Assert.Equal(1.0, way.X, 1e-12);
+
+        // 2 mm thick, its middle 3 mm to one side of the ions' line and 2 to the other.
+        double[] middle = [(1e3 * from.X) + 30.0, (1e3 * from.Y) + 3.0, (1e3 * from.Z) - 2.0], half = [1.0, 7.0, 6.0];
+        path = With(part: false, block =>
+        {
+            for (var a = 0; a < 3; a++)
+            {
+                (block["min" + "XYZ"[a]], block["max" + "XYZ"[a]]) = (Mm(middle[a] - half[a]), Mm(middle[a] + half[a]));
+            }
+        });
+        Turn(path, "z", degrees);
+
+        bool Stopped() => Metal(path).FirstEntry(from.X, from.Y, from.Z, from.X + 0.06, from.Y, from.Z) is not null;
+        Assert.True(Stopped());
+
+        var place = ElectrodeCommand.SuggestHole(path, "block", 0)!;
+        Assert.Equal(("x", true), (place.Through, place.Turned));
+
+        // The line meets the plate's middle plane 3 mm below its middle, which is 3 over the cosine along the plate.
+        Assert.Equal(middle[1] - (3.0 / Math.Cos(degrees * Math.PI / 180.0)), place.AtMm[1], 5.001e-4);
+        Assert.Equal(Math.Round(place.AtMm[1], 3), place.AtMm[1]);
+        Assert.Equal(1e3 * from.Z, place.AtMm[2], 1e-6);
+
+        File.WriteAllText(path, ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 1.5 }).Text);
+        Assert.False(Stopped());
+    }
+
+    /// <summary>
+    /// Turned after it is cut an electrode goes about its own middle, which may be in the hole. A part with a hole that was written not to turn takes others that do not, and
+    /// a box, whose formulas say nothing of where its faces then are, takes none; filled, both are cut where they stand.
     /// </summary>
     [Fact]
     public void AHoleIsCutSquareAndThenTurned()
     {
-        // The advice a refusal gives works, on a box and on a part.
         foreach (var part in new[] { false, true })
         {
             var path = With(part);
-            Turn(path, "y", 25.0);
-
-            if (!part)
-            {
-                Assert.Contains("turn it back", Assert.Throws<EinzelException>(() => ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.3 })).Error.Suggestion, StringComparison.Ordinal);
-            }
-
-            Turn(path, "y", -25.0);
-            var (text, cut) = ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.3 });
-            Assert.True(cut.Applied);
-            Assert.DoesNotContain(cut.Notes, n => n.Contains("cannot be turned further", StringComparison.Ordinal));
-            File.WriteAllText(path, text);
+            File.WriteAllText(path, ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.3 }).Text);
+            Assert.Null(BlockIn(path)["holesTurn"]);
             var square = Metal(path);
             Turn(path, "y", 25.0);
 
-            // It turns about the middle of the block, which is in the hole, and not about the middle of what is left.
             var stands = ElectrodeCommand.List(path).Electrodes.Single();
             Assert.Equal([52.0, 6.0, -1.0], stands.Blocks.Single().About.Select(v => Math.Round(v, 9)));
             Assert.True(Metal(path).SignedDistance(0.052, 0.006, -0.001) > 0.0);
             Assert.Equal(square.SignedDistance(0.052, 0.006, -0.001), Metal(path).SignedDistance(0.052, 0.006, -0.001), 1e-12);
 
-            Assert.Equal(string.Empty, stands.Cuts);
-            Assert.Contains("turn it again", Assert.Throws<EinzelException>(() => ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.3 })).Error.Suggestion, StringComparison.Ordinal);
-            Assert.Null(ElectrodeCommand.SuggestHole(path, "block", 0));
-
-            // Filled, a part is as one that never had one, and can be cut where it stands.
+            // Filled, a part is as one that never had one, and either can be cut where it stands.
             File.WriteAllText(path, ElectrodeCommand.Fill(path, "block").Text);
             Assert.Equal(part, BlockIn(path)["holesTurn"] is null);
-            Assert.Equal(part ? "xyz" : string.Empty, ElectrodeCommand.List(path).Electrodes.Single().Cuts);
-        }
+            Assert.Equal("xyz", ElectrodeCommand.List(path).Electrodes.Single().Cuts);
+            File.WriteAllText(path, ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.3 }).Text);
+            Assert.True((bool)BlockIn(path)["holesTurn"]!);
 
-        var turned = With(part: true);
-        Turn(turned, "y", 25.0);
-        var (after, outcome) = ElectrodeCommand.Cut(turned, "block", new NewHole { RadiusMm = 0.3 });
-        Assert.Contains(outcome.Notes, n => n.Contains("cannot be turned further", StringComparison.Ordinal));
-        File.WriteAllText(turned, after);
-        Assert.Equal(string.Empty, ElectrodeCommand.List(turned).Electrodes.Single().Turns);
+            // Said by hand not to turn.
+            var model = JsonNode.Parse(File.ReadAllText(path))!;
+            model["fields"]![0]!["solve3d"]!["electrodes"]![0]!.AsObject().Remove("holesTurn");
+            File.WriteAllText(path, model.ToJsonString());
+
+            if (part)
+            {
+                var (text, cut) = ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.3, Through = "z", AtMm = [50.5, 6.5, -1] });
+                Assert.Contains(cut.Notes, n => n.Contains("this one does not either", StringComparison.Ordinal));
+                Assert.DoesNotContain("holesTurn", text, StringComparison.Ordinal);
+                File.WriteAllText(path, text);
+                Assert.True(Metal(path).SignedDistance(0.0505, 0.0065, -0.001) > 0.0);
+                File.WriteAllText(path, ElectrodeCommand.Fill(path, "block", 2).Text);
+            }
+            else
+            {
+                Assert.Equal(string.Empty, ElectrodeCommand.List(path).Electrodes.Single().Cuts);
+                Assert.Null(ElectrodeCommand.SuggestHole(path, "block", 0));
+                Assert.Contains("fill that one first", Assert.Throws<EinzelException>(() => ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.3 })).Error.Suggestion, StringComparison.Ordinal);
+            }
+
+            Assert.Equal(string.Empty, ElectrodeCommand.List(path).Electrodes.Single().Turns);
+            File.WriteAllText(path, ElectrodeCommand.Fill(path, "block").Text);
+            File.WriteAllText(path, ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.3 }).Text);
+            Assert.Equal(part ? "xyz" : "y", ElectrodeCommand.List(path).Electrodes.Single().Turns);
+        }
     }
 
     /// <summary>
@@ -902,7 +1274,7 @@ public sealed class ElectrodeTurnTests : IDisposable
             Turn(path, "x", -degrees);
 
             var (text, cut) = ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.8 });
-            Assert.DoesNotContain(cut.Notes, n => n.Contains("cannot be turned further", StringComparison.Ordinal));
+            Assert.DoesNotContain(cut.Changed, c => c.Contains("before it is turned", StringComparison.Ordinal));
             File.WriteAllText(path, text);
 
             var square = Metal(path);

@@ -28,7 +28,11 @@ public sealed record NewHole
 /// <param name="Through">The axis it goes along.</param>
 /// <param name="AtMm">A place it goes through, as x, y and z in millimeters.</param>
 /// <param name="AcrossMm">How large the electrode is along each of the other two axes.</param>
-public sealed record HolePlace(string Through, IReadOnlyList<double> AtMm, IReadOnlyList<double> AcrossMm);
+public sealed record HolePlace(string Through, IReadOnlyList<double> AtMm, IReadOnlyList<double> AcrossMm)
+{
+    /// <summary>Whether the electrode is turned, and the axes and the place are its own: where they are before it is turned.</summary>
+    public bool Turned { get; init; }
+}
 
 public static partial class ElectrodeCommand
 {
@@ -41,6 +45,10 @@ public static partial class ElectrodeCommand
     /// <remarks>
     /// Where the electrode is placed by formulas the hole is placed from its middle and goes past both its faces by its own
     /// width, so that it stays where it is in the electrode, and stays open, when a setting of the electrode's is changed.
+    /// <para>
+    /// In an electrode that is turned the hole is cut along the electrode's own axes, at a place given as it is before the
+    /// turn, and turns with it: what a drill put through the part on the bench would make.
+    /// </para>
     /// </remarks>
     /// <exception cref="EinzelException">There is no such electrode, or it cannot have that hole.</exception>
     public static (string Text, ElectrodeEditOutcome Outcome) Cut(string modelPath, string name, NewHole hole, int? element = null)
@@ -97,8 +105,8 @@ public static partial class ElectrodeCommand
             (string?)shape["shape"] != "rectangle" ? "its outline says how wide the bore is, in the model's text"
             : "make it smaller at low-y with 'electrode resize', which widens the bore; one that is solid to the axis has none, so add one in its place with --inner-mm, the bore's radius")
         : Turned(solve) ? ("its whole cross-section is turned", "write the hole in the model's text")
-        : shape["tiltHalfTurns"] is not null || (HolesTurn(shape) && !square)
-            ? ("it is turned, and a hole goes along x, y or z", "turn it back to where it was first, cut the hole, and turn it again: the hole turns with it")
+        : volume && !square && (string?)shape["shape"] == "box" && HasHoles(shape) && !HolesTurn(shape)
+            ? ("it is turned, and has a hole that does not turn with it", "fill that one first and cut it again, or write the hole in the model's text")
         : !volume && (string?)shape["shape"] is not ("rectangle" or "disk" or "polygon") ? ("it is a printed board, which has no thickness to cut", "give it a strip at another potential")
         : null;
 
@@ -127,7 +135,8 @@ public static partial class ElectrodeCommand
                 hole.SizeMm is null || (hole.SizeMm.Count == 2 && hole.SizeMm.All(s => double.IsFinite(s) && s > 0.0)), FlagPath.Of("size-mm"),
                 "a rectangular hole has two sizes, one along each axis it does not go along", "give two positive lengths in millimeters, in the order x, y, z");
 
-            var parts = Parts(target);
+            var turned = InItsOwnAxes(target);
+            var parts = Places(target);
             var place = HoleAt(target, hole.Through);
             var through = Array.IndexOf(AxisNames, place.Through);
             int[] across = [.. Enumerable.Range(0, 3).Where(a => a != through)];
@@ -255,32 +264,31 @@ public static partial class ElectrodeCommand
 
             holes.Add(cut);
 
-            // One that was turned and has been turned back keeps the setting it was turned by, which is there to be typed over or scanned.
-            if (target.Volume && HasAngle(target.Electrode) && Square(target))
+            // One that is turned, or was and has been turned back: its angle is there to be typed over or scanned.
+            if (target.Volume && HasAngle(target.Electrode) && !HolesTurn(target.Electrode))
             {
-                if (FollowedBy(target.Electrode) is { } setting)
+                if (holes.Count == 1)
+                {
+                    target.Electrode["holesTurn"] = true;
+                }
+                else if (FollowedBy(target.Electrode) is { } setting)
                 {
                     _notes.Add($"the other holes in '{target.Name}' are turned with it by formulas of '{setting}', and this one is not");
                 }
-                else if (holes.Count > 1)
+                else if (Square(target))
                 {
                     HolesGoWith(target);
                 }
                 else
                 {
-                    target.Electrode["holesTurn"] = true;
+                    _notes.Add($"'{target.Name}' is turned and has a hole that does not turn with it, so this one does not either: it is cut where the electrode stands now, along the instrument's axes");
                 }
             }
 
             _changed.Add(
                 $"a {(hole.RadiusMm is { } r ? $"round hole {Said(2.0 * r)} mm across" : $"rectangular hole {Said(hole.SizeMm![0])} by {Said(hole.SizeMm[1])} mm")} "
-                + $"cut through {target.Name} along {place.Through}, at {string.Join(", ", across.Select(a => $"{AxisNames[a]} {Said(at[a])}"))} mm");
+                + $"cut through {target.Name} along {(turned ? "its own " : string.Empty)}{place.Through}, at {string.Join(", ", across.Select(a => $"{AxisNames[a]} {Said(at[a])}"))} mm{(turned ? ", all as it stands before it is turned" : string.Empty)}");
             _changed.Add($"new settings {string.Join(", ", made)}");
-
-            if (target.Volume && !Square(target))
-            {
-                _notes.Add($"'{target.Name}' is turned, and the hole is cut where it stands now: it cannot be turned further with this hole in it. One cut before it is turned goes round with it");
-            }
         }
 
         public void Fill(Target target, int? which)
@@ -317,7 +325,8 @@ public static partial class ElectrodeCommand
         /// <summary>Where a hole would go through the target.</summary>
         public HolePlace HoleAt(Target target, string? through)
         {
-            var (_, low, high) = Parts(target)[0];
+            var (_, low, high) = Places(target)[0];
+            var turn = InItsOwnAxes(target) ? CopiesOf(target).First().TurnedBy(AboutMiddle(target)) : null;
             var along = through is not null ? Array.IndexOf(AxisNames, through)
                 : target.Volume ? Enumerable.Range(0, 3).MinBy(a => high[a] - low[a]) : 2;
             double[] at = [.. Enumerable.Range(0, 3).Select(a => a < low.Length ? 0.5 * (low[a] + high[a]) : 0.0)];
@@ -326,7 +335,9 @@ public static partial class ElectrodeCommand
             if (target.Volume)
             {
                 var (source, way) = (_before.Model!.SourcePosition, _before.Model.SourceDirection);
-                double[] from = [1e3 * source.X, 1e3 * source.Y, 1e3 * source.Z], heading = [way.X, way.Y, way.Z];
+                var (x, y, z) = turn?.Undo(source.X, source.Y, source.Z) ?? (source.X, source.Y, source.Z);
+                var (alongX, alongY, alongZ) = turn?.Turn.Undo(way.X, way.Y, way.Z) ?? (way.X, way.Y, way.Z);
+                double[] from = [1e3 * x, 1e3 * y, 1e3 * z], heading = [alongX, alongY, alongZ];
 
                 // Where the line the ions set off along goes through it, if it does.
                 if (heading[along] != 0.0 && (at[along] - from[along]) / heading[along] is >= 0.0 and var far)
@@ -341,12 +352,13 @@ public static partial class ElectrodeCommand
             }
 
             // Something bent, or a triangle, need not have its middle in it.
-            if (MetalOf(target, holes: false) is { } metal && !Meets(metal, [.. at.Select(v => 1e-3 * v)], Parts(target)[0], along, 0.0))
+            if (MetalOf(target, holes: false) is { } metal && !Meets(metal, [.. at.Select(v => 1e-3 * v)], Places(target)[0], along, 0.0))
             {
                 at = Deepest(metal, low, high, along, at);
             }
 
-            return new HolePlace(AxisNames[along], [.. at.Select(Tidy)], [.. across.Select(a => high[a] - low[a])]);
+            // Turned back it is a place no box or formula gave, so it is offered to a micrometer.
+            return new HolePlace(AxisNames[along], [.. at.Select(v => turn is null ? Tidy(v) : Math.Round(v, 3))], [.. across.Select(a => high[a] - low[a])]) { Turned = turn is not null };
         }
 
         // How far a point is from the metal of the first of the target's copies, in meters and less than nothing inside; with or without its holes.
@@ -357,6 +369,7 @@ public static partial class ElectrodeCommand
             if (_before.Model!.Fields[target.Element].Solve3D is { } volume)
             {
                 var part = volume.Electrodes.First(e => Names(target.Name, several, e.Name));
+                part = InItsOwnAxes(target) ? part.Unturned(AboutMiddle(target)) : part;
                 part = holes ? part : part with { Holes = [] };
                 return part.SignedDistance;
             }
@@ -424,6 +437,26 @@ public static partial class ElectrodeCommand
             }
 
             return best;
+        }
+
+        // Whether a hole is cut along the electrode's own axes: it is turned, and what holes it has turn with it.
+        private bool InItsOwnAxes(Target target) => target.Volume && !Square(target) && (!HasHoles(target.Electrode) || HolesTurn(target.Electrode));
+
+        private static bool AboutMiddle(Target target) => (string?)target.Electrode["rotateAbout"] == "middle";
+
+        private IEnumerable<CompiledElectrode3D> CopiesOf(Target target) =>
+            _before.Model!.Fields[target.Element].Solve3D!.Electrodes.Where(e => Names(target.Name, target.Electrode["repeat"] is not null, e.Name));
+
+        // Where each copy is, in the axes a hole is cut along.
+        private List<(string Name, double[] Low, double[] High)> Places(Target target)
+        {
+            var parts = Parts(target);
+
+            return !InItsOwnAxes(target) ? parts : [.. CopiesOf(target).Select(e =>
+            {
+                var b = e.Unturned(AboutMiddle(target)).Bounds;
+                return (e.Name, new[] { 1e3 * b.MinX, 1e3 * b.MinY, 1e3 * b.MinZ }, new[] { 1e3 * b.MaxX, 1e3 * b.MaxY, 1e3 * b.MaxZ });
+            })];
         }
 
         private List<(string Name, double[] Low, double[] High)> Parts(Target target)

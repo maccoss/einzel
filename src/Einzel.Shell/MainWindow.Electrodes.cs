@@ -244,6 +244,7 @@ public sealed partial class MainWindow
 
         cutting.IsVisible = target is not null;
         this.FindControl<StackPanel>("HoleCard")!.IsVisible = show;
+        Show("HoleNote", show ? _editor!.HoleNote : null);
 
         if (!show)
         {

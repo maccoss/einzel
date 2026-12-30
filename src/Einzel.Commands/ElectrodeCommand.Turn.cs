@@ -132,7 +132,7 @@ public static partial class ElectrodeCommand
         if (HasHoles(shape) && !HolesTurn(shape) && !square)
         {
             return ("it has a hole that was cut while it was turned, and the hole would not turn with it",
-                "fill the hole, turn it back to where it was first, and cut the hole there: it then turns with it");
+                "fill the hole and cut it again: it then turns with it");
         }
 
         if (kind == "mesh")
@@ -214,7 +214,7 @@ public static partial class ElectrodeCommand
 
             if (was is null)
             {
-                _notes.Add($"while '{target.Name}' is turned its sides cannot be resized, it has no corners to shape and no hole can be cut in it: turn it back for those");
+                _notes.Add($"while '{target.Name}' is turned it has no corners to shape: turn it back for that");
             }
 
             target.Electrode["tiltAxis"] = about;

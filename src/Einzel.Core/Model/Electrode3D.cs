@@ -472,6 +472,44 @@ public sealed record CompiledElectrode3D : IHeldElectrode
         ? turned.Apply(OwnMiddle.X, OwnMiddle.Y, OwnMiddle.Z)
         : OwnMiddle;
 
+    /// <summary>How the electrode is turned and about what, or null where it is not.</summary>
+    /// <param name="aboutMiddle">For a mesh, whether it is its middle that stays where it is, and not its file's origin. A box turns about its middle.</param>
+    /// <returns>The turn, from where <see cref="Unturned"/> has it to where it is.</returns>
+    public Geometry.TurnAbout? TurnedBy(bool aboutMiddle)
+    {
+        if (Shape == Electrode3DShape.Box)
+        {
+            return TiltHalfTurns == 0.0 ? null : new Geometry.TurnAbout(Geometry.Rotation3.About((int)TiltAxis, TiltHalfTurns), Middle.X, Middle.Y, Middle.Z);
+        }
+
+        if (Turn.IsIdentity)
+        {
+            return null;
+        }
+
+        var (x, y, z) = aboutMiddle ? Middle : (OffsetX, OffsetY, OffsetZ);
+
+        return new Geometry.TurnAbout(Turn, x, y, z);
+    }
+
+    /// <summary>The electrode as it stands before it is turned, and with it the holes that turn with it.</summary>
+    /// <param name="aboutMiddle">For a mesh, whether it is its middle that stays where it is, and not its file's origin.</param>
+    /// <returns>The electrode turned back.</returns>
+    public CompiledElectrode3D Unturned(bool aboutMiddle)
+    {
+        var (x, y, z) = Shape == Electrode3DShape.Mesh && aboutMiddle ? ModelValidator.Swing(Mesh!, Scale, Turn) : default;
+
+        return this with
+        {
+            TiltHalfTurns = 0.0,
+            Turn = Geometry.Rotation3.Identity,
+            OffsetX = OffsetX - x,
+            OffsetY = OffsetY - y,
+            OffsetZ = OffsetZ - z,
+            Holes = Holes.Any(h => h.TurnedWith is not null) ? [.. Holes.Select(h => h with { TurnedWith = null })] : Holes,
+        };
+    }
+
     private (double X, double Y, double Z) OwnMiddle => Shape switch
     {
         Electrode3DShape.Sphere => (CenterX, CenterY, CenterZ),

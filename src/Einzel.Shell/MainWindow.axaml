@@ -986,6 +986,7 @@
                       <ComboBox x:Name="HoleThrough" MinHeight="26" Padding="6,2" FontSize="12" AutomationProperties.Name="Which way it goes through" />
                     </StackPanel>
                     <ItemsControl x:Name="HoleFields" Width="230" HorizontalAlignment="Left" />
+                    <TextBlock x:Name="HoleNote" FontSize="12" Foreground="#505860" TextWrapping="Wrap" MaxWidth="278" HorizontalAlignment="Left" IsVisible="False" />
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <Button x:Name="CutNow" Content="Cut the hole" MinWidth="56" />
                       <Button x:Name="CutCancel" Content="Cancel" MinWidth="56" />

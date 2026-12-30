@@ -4000,6 +4000,7 @@ measures, for every figure of four example models. PRJ-7's assertions could be r
 Not done there: a swept shape, which is written in the model's text.
 **It is turned there by dragging, 2026-12-29** (`ElectrodeTurnTests`, against the metal the turn makes; `MovePreviewTests`), a box or a part from a file, with `electrode turn`. **Its holes turn with it** (schema 0.38): the metal is compared with
 the same electrode's before the turn, asked at places turned back, and the field of a plate turned a quarter with that of the plate written the other way round, to 1e-6 V of 100.
+**One that is turned is cut and resized as it stands**, along its own axes, and its outline and handles follow its sides: the metal is asked at 6,000 places after each edit, against arithmetic on the box before the turn.
 **Results and a preview work for a model of several kinds of ion, 2026-12-27** (`ResultsOfEachIonTests`, `TrajectoryMixtureTests.ResultsAreThoseOfEachIonAlone`): each ion has its figures under its own name, equal to the last
 bit to those of that ion's own model where they fly apart, to the run's own ensemble where they are one packet, and to 1e-9 to the single-ion density run. Not done: a project test of one, as a test names no ion.
 
