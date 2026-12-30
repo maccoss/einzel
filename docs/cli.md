@@ -170,6 +170,9 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel plane move <model.json> --plane <plane> --by-mm x,y[,z]` | Move one (see "Moving the source, the detector and the recording planes") |
 | `einzel plane turn <model.json> --plane <plane> --facing x,y,z` | Point one another way |
 | `einzel plane remove <model.json> --plane <plane>` | Take one out |
+| `einzel magnet add <model.json> [--tesla x,y,z] [--from-mm x,y,z --to-mm x,y,z]` | A box with the same magnetic field all through it (see "Adding a magnet") |
+| `einzel magnet move <model.json> --magnet <magnet> --by-mm x,y[,z]` | Move one |
+| `einzel magnet remove <model.json> --magnet <magnet>` | Take one out |
 | `einzel source list <model.json>` | What the model starts from, and what recorded ions its project holds that it could start from |
 | `einzel source from <model.json> --file <recording.csv>` | Start its ions as another model's run recorded them: `--plane`, `--way through\|back`, `--in-place` (see "Starting one model where another ended") |
 | `einzel source reset <model.json>` | Describe its ions again, as a cloud like the one recorded |
@@ -334,6 +337,22 @@ plane is reached, which is what one is that has never been given a size. A radiu
 ```
 einzel detector size quadrupole.json --radius-mm 6
 ```
+
+### Adding a magnet
+
+```
+einzel magnet add sector.json
+  added magnet 1, from 35, -15, -15 to 65, 15, 15 mm, 0, 0, 0.54 T
+einzel magnet move sector.json --magnet 1 --by-mm 5,0
+einzel outline sector.json --set fields/1/fluxDensity/z=0.6
+```
+
+- **With nothing said** it is a cube half way from the source to the detector, a third of that distance on a side, with its field along z (along y where the ions fly along z).
+  It is as strong as turns the model's ion by about 30 degrees; for an ion that starts at rest that cannot be worked out, and it is 0.1 T.
+- **The field stops dead at the sides**, with no fringe (`field.magnet-hard-edge`). `docs/magnetic-fields.md` says what that leaves out.
+- **Magnets go by their number**, `magnet 1` or `1`, since the format gives a field no name. One read from a file counts, and is moved by its offset.
+- **How strong it is and where each side is are settings**, called by the number of the *field*, so `einzel scan` takes them. A side given by a formula is moved by the rule a detector is.
+- A magnet with no sides fills all space, and there is nowhere to move it to. A density has no magnet: adding one to such a model is refused.
 
 ### Starting one model where another ended
 

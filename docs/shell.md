@@ -1733,6 +1733,7 @@ instruments too slow to follow an electrode, because where ions start seldom has
 - **What metal hides is drawn over it, paler, while Show hidden ions is on**, and can be clicked there. Seen only in the live window: the einzel lens's source is inside
   its first tube, as most instruments' are, so the first version could not be used on the thing it was for.
 - Dragged where it cannot stand, into an electrode or behind the detector, it goes back and the card says why.
+- **A magnet is taken hold of the same way**, by an edge of its box. The picture is not made small for one far wider than the ions need: it is framed as far as half the rest of the instrument beyond it, and drawn on past the edge.
 
 **Checked in a live window** on the einzel lens, by mouse messages sent to it: each of the three clicked and dragged, one refused, a cut open, a wrong distance typed,
 a plane removed, and an undo.
@@ -1810,6 +1811,11 @@ open square with an arrow the way through it. Its name is typed beside it, and i
 picture as they are changed. After a **Run**, Results says of each plane how many ions went through it and how many came back, when, where and with what
 energy, each with its spread, and says so where none did. It is `einzel plane` (`docs/cli.md`), journaled as that line. A model whose ions push on each
 other, or that follows a density, has no single ion to record, and the button says that.
+
+**A magnet is a button.** In Field, over the settings, **Add a magnet** puts a box with a magnetic field in it half way to the detector, strong enough to turn the model's ion by about 30
+degrees. It is drawn as the edges of the box with an arrow the way the field points, and is clicked and dragged by those edges as a detector is. Its card says how strong it is, where
+its sides are and the radius of the circle the model's ion goes round in it; **Strength and sides...** goes to its settings. Those are called by the number of the field and not of the magnet, so the list says
+which that is. It is `einzel magnet` (`docs/cli.md`), journaled as that line (`MagnetsViewModel`, `MagnetCommandTests`).
 
 **A second kind of ion is a button.** In Ions, over the settings, **Add another kind of ion** flies one more beside what there is, a fifth heavier until
 its m/z is changed below. Where there are several each has its name in a box, which is what its results are reported by, and a **Remove**. Down to one, the

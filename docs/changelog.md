@@ -734,3 +734,12 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   One that gives anything else as well is still refused, since that would change too and the row would not say so.
 
   **Check mesh said that a normalized emittance does not move**, whatever it did: 3 percent, beside the plain emittance, which said so. A move under a billionth of the flight's length was taken for none, which is right for where an ion crosses the axis. A normalized emittance is of the ion's speed over light's, and all of it is smaller than that.
+
+- **A magnet is added, moved and removed in the window, and as `einzel magnet`.** The engine has had one since schema 0.15, and it could be had only by writing the model's text; the window did not draw it, so an ion turned in empty space. One added with nothing said is on the ions' way and
+  turns them by about 30 degrees, by r = mv/qB, and the test holds the flight to the same arithmetic. It is drawn as its box, dragged by an edge, and its card gives the radius.
+
+  **A 90 degree magnetic sector was built with it from the empty flat box, using nothing but the window.** Source and slit 50 mm from the magnet's faces and 0.644 T for a radius of 50: 200 ions of m/z 500 with a spread of angles of 1 degree meet at the slit, where Barber's rule puts them. Scanned in m/z through a slit of
+  1 mm, half get through at 495.3 and at 505.5; the first-order dispersion of such a sector says 495.1 and 505.3.
+
+  **What was in the way.** The picture cut off the top of the magnet, framed by two corners of a box that has eight. The energy scale ran from 99.999999999567 to 100 eV and colored the paths by it: a magnet changes no energy, and what differs by under a part in a million is one value now. Magnet 1 had its settings under
+  "field 2", since the box the electrodes are in is a field too; a figure or a stored study knows only that number, so the list says which it is.
