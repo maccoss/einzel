@@ -14,6 +14,9 @@ public sealed record NamedRow(string Noun, int Place, string Name)
     /// <summary>What the box is for, for a reader that cannot see where it is.</summary>
     public string Label => string.Create(CultureInfo.InvariantCulture, $"name of {Noun} {Place}");
 
+    /// <summary>What else tells which it is, or empty.</summary>
+    public string Note { get; init; } = string.Empty;
+
     /// <summary>What the button does, for the same reason.</summary>
     public string Removes => $"Remove {Name}";
 }
@@ -49,18 +52,19 @@ public abstract class NamedListViewModel
     /// <summary>Reads the list again.</summary>
     public void Refresh()
     {
-        IReadOnlyList<string> names = [];
+        IReadOnlyList<string> names = [], notes = [];
 
         try
         {
             names = Read(_session.Journal.ModelPath);
+            notes = Notes(_session.Journal.ModelPath);
         }
         catch (Exception unread) when (ElectrodeEditor.Unreadable(unread))
         {
             // The tree above says what is wrong with the document.
         }
 
-        var rows = names.Select((name, i) => new NamedRow(_noun, i + 1, name)).ToList();
+        var rows = names.Select((name, i) => new NamedRow(_noun, i + 1, name) { Note = notes.ElementAtOrDefault(i) ?? string.Empty }).ToList();
 
         // Left alone where nothing changed, so a box being typed in is not replaced under the cursor.
         if (!rows.SequenceEqual(Rows))
@@ -109,6 +113,11 @@ public abstract class NamedListViewModel
     /// <param name="modelPath">The model document.</param>
     /// <returns>The names.</returns>
     protected abstract IReadOnlyList<string> Read(string modelPath);
+
+    /// <summary>What else tells which each is, in the same order, where a name is not enough.</summary>
+    /// <param name="modelPath">The model document.</param>
+    /// <returns>The notes, or none.</returns>
+    protected virtual IReadOnlyList<string> Notes(string modelPath) => [];
 
     /// <summary>What the rename command makes of the model.</summary>
     /// <param name="modelPath">The model document.</param>
@@ -225,6 +234,10 @@ public sealed class MagnetsViewModel(ShellSession session) : NamedListViewModel(
 
     /// <inheritdoc/>
     protected override IReadOnlyList<string> Read(string modelPath) => MagnetCommand.Names(modelPath);
+
+    /// <inheritdoc/>
+    protected override IReadOnlyList<string> Notes(string modelPath) =>
+        [.. MagnetCommand.Fields(modelPath).Select(f => string.Create(CultureInfo.InvariantCulture, $"field {f} in the settings below"))];
 
     /// <inheritdoc/>
     protected override (string Text, NamedEditOutcome Outcome) Removed(string modelPath, string which) => MagnetCommand.Remove(modelPath, which);

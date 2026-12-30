@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Einzel.Render;
 
 namespace Einzel.Commands;
@@ -636,11 +638,24 @@ public static class ViewportPicture
         CuttingPlane.Span(cut, PotentialSpan(outcome), Shading.Widest(Drawn(outcome)));
 
     /// <summary>The ends of the sequential ramp, anchored once across the whole bundle.</summary>
+    /// <remarks>
+    /// One value where they are as near as the integrator keeps an energy (ACC-4): in a magnet no ion's changes, and stretched over what is left the
+    /// ramp would color a path by rounding.
+    /// </remarks>
     internal static (double Low, double High) EnergyEnds(ViewportOutcome outcome)
     {
         var low = outcome.LowestEnergyEv ?? 0.0;
 
-        return (low, outcome.HighestEnergyEv ?? low);
+        var high = outcome.HighestEnergyEv ?? low;
+
+        if (high == low || high - low > 1e-6 * high)
+        {
+            return (low, high);
+        }
+
+        var one = double.Parse(high.ToString("G7", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+
+        return (one, one);
     }
 
     private static List<PictureLine> Field(ViewportOutcome outcome)

@@ -333,9 +333,10 @@ public sealed record Framing(
 
         foreach (var magnet in ends.Magnets)
         {
-            foreach (var corner in new[] { magnet.LowMm, magnet.HighMm })
+            // All eight: seen from an angle, the box reaches farthest at one that is neither the lowest nor the highest.
+            for (var corner = 0; corner < 8; corner++)
             {
-                double At(int a) => Math.Clamp(corner[a], low[a] - room, high[a] + room);
+                double At(int a) => Math.Clamp((corner >> a) % 2 == 0 ? magnet.LowMm[a] : magnet.HighMm[a], low[a] - room, high[a] + room);
 
                 yield return (At(0), At(1), At(2));
             }

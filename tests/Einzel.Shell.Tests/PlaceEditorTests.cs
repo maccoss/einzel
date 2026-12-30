@@ -69,6 +69,10 @@ public sealed class PlaceEditorTests : IDisposable
         Assert.True(list.Add(), list.Refused);
         Assert.Equal("Remove magnet 1", Assert.Single(list.Rows).Removes);
 
+        // Its settings are called by the number of the field, which is not the number of the magnet.
+        Assert.Equal("field 2 in the settings below", list.Rows[0].Note);
+        Assert.Contains(new ModelTreeViewModel(_session).Parameters, p => p.Label == "magnetic field z of field 2");
+
         _editor.Click(Mark(PlaceKind.Magnet));
         Assert.False(_editor.Turnable);
         Assert.False(_editor.Sized);

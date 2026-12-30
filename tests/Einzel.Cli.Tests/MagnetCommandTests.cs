@@ -220,5 +220,33 @@ public sealed class MagnetCommandTests : IDisposable
 
         Assert.InRange(wide.Max(p => p.X) - wide.Min(p => p.X), 1.0, 2.2 * 2.0 * alone.HalfWidthMm);
         Assert.True(small.Max(p => p.Y) >= magnet.HighMm[1] - 1e-9 && small.Min(p => p.Z) <= magnet.LowMm[2] + 1e-9);
+
+        // From an angle too, every corner of it is on the picture.
+        double[] matrix = [.. Framing.Measure(scene, -32.0, -24.0).Matrix(1.5)];
+
+        for (var corner = 0; corner < 8; corner++)
+        {
+            double[] at = [.. Enumerable.Range(0, 3).Select(a => ((corner >> a) % 2 == 0 ? magnet.LowMm : magnet.HighMm)[a])];
+            Assert.All(Enumerable.Range(0, 2), row => Assert.InRange((matrix[row] * at[0]) + (matrix[4 + row] * at[1]) + (matrix[8 + row] * at[2]) + matrix[12 + row], -1.0, 1.0));
+        }
+    }
+
+    /// <summary>A magnet changes no ion's energy, so what the ions are colored by is one value and not the rounding spread over a scale.</summary>
+    [Fact]
+    public void ItChangesNoEnergy()
+    {
+        var path = Model();
+        File.WriteAllText(path, MagnetCommand.Add(path).Text);
+        var scene = ViewportCommand.Execute(path);
+        var scale = ViewportPicture.Scales(scene).Single(s => s.Quantity == "energy");
+        var energy = scene.LowestEnergyEv!.Value;
+
+        Assert.True(scale.IsSingleValue);
+        Assert.Equal(energy, scale.Low, 1e-6 * energy);
+
+        // One part in a hundred thousand is a difference, and is shown as one.
+        var apart = ViewportPicture.Scales(scene with { HighestEnergyEv = energy * 1.00001 }).Single(s => s.Quantity == "energy");
+        Assert.Equal((energy, energy * 1.00001), (apart.Low, apart.High));
+        Assert.True(ViewportPicture.Scales(scene with { HighestEnergyEv = energy * 1.0000001 }).Single(s => s.Quantity == "energy").IsSingleValue);
     }
 }

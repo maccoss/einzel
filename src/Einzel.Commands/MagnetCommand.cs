@@ -30,11 +30,17 @@ public static class MagnetCommand
     /// <param name="modelPath">The model document.</param>
     /// <returns>What each is called, in order.</returns>
     /// <exception cref="EinzelException">The document does not read.</exception>
-    public static IReadOnlyList<string> Names(string modelPath)
+    public static IReadOnlyList<string> Names(string modelPath) => [.. Fields(modelPath).Select((_, at) => NameAt(at))];
+
+    /// <summary>Which of a model's fields each magnet is, counted from 1 as the names of its settings count them.</summary>
+    /// <param name="modelPath">The model document.</param>
+    /// <returns>The number of each, in order.</returns>
+    /// <exception cref="EinzelException">The document does not read.</exception>
+    public static IReadOnlyList<int> Fields(string modelPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
 
-        return [.. Enumerable.Range(0, (ModelJson.Parse(File.ReadAllText(modelPath)).Fields ?? []).Count(f => IsMagnet(f?.Type))).Select(NameAt)];
+        return [.. (ModelJson.Parse(File.ReadAllText(modelPath)).Fields ?? []).Select((f, at) => (IsMagnet(f?.Type), at + 1)).Where(f => f.Item1).Select(f => f.Item2)];
     }
 
     /// <summary>Adds a magnet.</summary>
