@@ -152,7 +152,7 @@ public static class WarningWords
         ["collisions.rate-underestimated"] = new(
             "Some ions moved faster than the collision model allows for, so they had too few collisions and the result is off by an unknown amount.",
             "Lower the voltages if the ions need not be so fast."),
-        ["collisions.single-ion-interval"] = new("This is the time of one ion with one set of random collisions. Another would take a different time.", "To see the spread, raise \"ions flown\" and look at when they arrive."),
+        ["collisions.single-ion-interval"] = new("This is of one ion with one set of random collisions. Another would arrive at a different time and place.", "To see the spread, raise \"ions flown\" and look at when they arrive."),
         ["collisions.sequence-leg"] = new("How many collisions the ions had in this phase."),
         ["gas.flow-extrapolated"] = new("Some ions went outside the region the gas flow file covers, where the flow at its edge was used.", "Use a file that covers the whole path."),
         ["gas.pressure-extrapolated"] = new("Some ions went outside the region the gas pressure file covers, where the pressure at its edge was used.", "Use a file that covers the whole path."),

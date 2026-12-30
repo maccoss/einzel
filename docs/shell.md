@@ -687,6 +687,9 @@ Class T figures are computed *from*, and `energyDrift` says in its own descripti
 is a diagnostic rather than a design target. §12 lists neither, and assigning them a class
 to make the grouping tidy would weaken what it says about the twelve that do belong.
 
+**They are listed in the order they are read in**: when the ions arrive and how many, how they arrive and where, and after those what
+only a mirror or a trap is tuned by. They were alphabetical, so an energy plateau stood above the flight time.
+
 **The layout is the requirement.** §16 says uncertainty and warnings sit alongside the
 value and never behind a disclosure control — the rule in that section most easily broken
 by somebody who has not read §4, because a value is small and an envelope is bulky and
@@ -1653,7 +1656,7 @@ clicked at all.
 
 **A handle stands off each face, and dragging it moves that face alone** (`ElectrodeHandles`). It is off
 the metal and not the edge itself, since a plate is often a few pixels thick and there would be nowhere left to
-move it by. A ring has four: its ends, its outside and its bore, which can be closed and no further. A rod has its ends and its radius. A face seen nearly square on
+move it by. A ring has four: its ends, its outside and its bore, which can be closed and no further. A rod has its ends and its radius, and a ring in a volume its bore as well; a curved plate's stand on the middle of the plate, and it has one more off each end, which is taken round the plate's axis: that end goes to a whole number of degrees, and to square within three of it, and the other stays where it is. Those two are not there while the plate is seen from its edge. A face seen nearly square on
 has none until the picture is turned. The handles are on the electrode and not on its mirror image, whose
 box grows with it. The steps are the round ones a move goes in, the line at the foot of the window says how
 much larger or smaller, and **Larger by this** on the card does the same by typing. What is written is
@@ -1691,13 +1694,15 @@ A plain ring dragged at one corner is a cone, and a plate a wedge. A box has thr
 
 The drawn surface of a slanted face in a volume is stepped at the cells of the mesh. The field is not: it is solved with the electrode's own distance.
 
-**Not done**: a handle for a swept shape, a CAD part or a tilted box, moving the points of a curve, and adding a swept shape from the window.
+**Not done**: a square handle for a CAD part or for a swept shape that is no ring, moving the points of a curve, and adding any swept shape but a ring from the window.
 
-**An electrode is turned on its card**, about x, y or z by a number of degrees (`einzel electrode turn`). The row is there for the shapes the format can turn, a box and an imported part. It is renamed there too.
+**A ring in a volume is added like a rod**, by its bore, its outside, its length and the axis it is round. Its last two boxes say where it begins and ends in degrees; between 0 and 90 it is a curved plate, and two of them bend a beam.
 
-**Or by the round handle off its corner** (`ElectrodeTurn`). A drag round the electrode turns it about the one of x, y and z that points most nearly at the viewer, which is the turn it looks like; for another axis, turn the picture first. A box turned already goes on about its own axis, and has no handle in
-a view that shows that turn from its edge. The angle it comes to is a whole number of degrees, and square within three of it; type a finer one. Brought back to where it was taken hold of, it changes nothing. Where another handle is in the way it stands off the next corner. The outline goes round with the mouse, a mirror image's the other way, and the picture follows where the model is quick to solve. While a box is turned the format takes no other size,
-shape or hole for it, and the card says to turn it back for those. The holes it has already turn with it. Checked in a live window: a plate dragged to 17 degrees, dropped, and dragged back to square, which left the file as it was; and one with a hole cut in it, whose hole went round with it.
+**An electrode is turned on its card**, about x, y or z by a number of degrees (`einzel electrode turn`). The row is there for everything in a volume but a sphere, and offers the axes it can be turned about: not the one a rod or a ring is round. It is renamed there too.
+
+**Or by the round handle off its corner** (`ElectrodeTurn`). A drag round the electrode turns it about the one of x, y and z that points most nearly at the viewer, which is the turn it looks like; for another axis, turn the picture first. One turned already about one axis is turned about
+another as well. The angle it comes to is a whole number of degrees, and square within three of it; type a finer one. Brought back to where it was taken hold of, it changes nothing. Where another handle is in the way it stands off the next corner. The outline goes round with the mouse, a mirror image's the other way, and the picture follows where the model is quick to solve. Its outline then follows its sides, and so do its square handles: a side is pulled the way it
+faces, and the one across from it stays where it is. The sides are called as they were before the turn. A hole cut in it goes along its own axes, which the form says. Only its corners cannot be moved while it is turned. The holes it has turn with it. Checked in a live window: a plate dragged to 17 degrees, dropped, and dragged back to square, which left the file as it was; and one with a hole cut in it, whose hole went round with it.
 
 **A hole is cut from the card, and one electrode is made into a row** (`einzel electrode cut`, `fill` and `repeat`). A cross-section is offered a slit that goes right through its thin side, and a solid a round hole. **Cut a hole...** and **Repeat...** each open a short form in place of the card's other rows, filled in with what is likeliest: a hole
 where the ions meet the metal, and as many electrodes as there is room for, up to five, with gaps as wide as they are. A row's count and spacing are then settings in the list. Checked in a live window: a plate that stopped the ions was cut and let them
@@ -1710,6 +1715,8 @@ answers, since the file does not say. A file from outside the project is copied 
 
 **The card stands on the side of the picture where it covers less of what it is about** (`CardSide`). That is decided when something is selected, or when its card grows, and kept until then, so the card does not change sides
 under the hand.
+
+In a narrow picture neither side is clear of an electrode in the middle, and its handles are then under the card. **The bar with three dots above a card drags it aside**, over the lists beside the picture as well. It stays there until something else is selected.
 
 ### Where ions start, end and are recorded can be clicked and dragged
 
@@ -1729,11 +1736,15 @@ instruments too slow to follow an electrode, because where ions start seldom has
 - **What metal hides is drawn over it, paler, while Show hidden ions is on**, and can be clicked there. Seen only in the live window: the einzel lens's source is inside
   its first tube, as most instruments' are, so the first version could not be used on the thing it was for.
 - Dragged where it cannot stand, into an electrode or behind the detector, it goes back and the card says why.
+- **A magnet is taken hold of the same way**, by an edge of its box, and made larger or smaller by a square handle off each side, which leaves the side across from it. The picture is not made small for one far wider than the ions need: it is framed as far as half the rest of the instrument beyond it, and drawn on past the edge.
 
 **Checked in a live window** on the einzel lens, by mouse messages sent to it: each of the three clicked and dragged, one refused, a cut open, a wrong distance typed,
-a plane removed, and an undo. **Not done**: a handle for a detector's radius.
+a plane removed, and an undo.
 
-**Each is turned by the square at the end of the line from it**, which swings the way it points. It goes in whole degrees about one of the model's axes, and onto an axis within three degrees of one. The ions follow as they do for a move. The card
+**A detector's size is changed by the square handle off its edge**, or typed in the box on its card, and **No edge** has it collect wherever its plane is reached (`einzel detector size`). The handle is where
+the view shows the ring widest, and goes to the other end where the round one is in its way. One with no edge has no handle, since there is nothing to take hold of: typing a radius gives it one. Pulled in past the middle it stops one step short of nothing.
+
+**Each is turned by the round handle at the end of the line from it**, which swings the way it points. It goes in whole degrees about one of the model's axes, and onto an axis within three degrees of one. The ions follow as they do for a move. The card
 has the direction as numbers. Either is journaled as `einzel source|detector|plane turn --facing`.
 
 ### What an electrode holds is set on its card
@@ -1785,7 +1796,8 @@ followed; how long a flight is followed, whether the ions push on each other, an
   **random collisions** which collisions they meet. Another number, or a few, shows how much of an answer is chance. **ions start over** spreads their
   starts, as through a gate left open, and **energy offset** flies them all a few percent off. A mobility that is given has how it changes with the field
   and how strong a field it holds to. Each is listed only where it does something.
-- **A value worked out from the instrument's settings** is listed with its formula and "under Instrument", where it is changed.
+- **A value worked out from the instrument's settings** is listed with its formula and "under Instrument", where it is changed. One that is exactly
+  one of them, which gives nothing else, has a box all the same, and the line under it says which: typing there changes that setting.
 - **An emptied box** takes a value out of the model where it may do without: a detector with no radius has no edge.
 - A model that declares no parameters opens on Ions, not on an empty list.
 
@@ -1802,6 +1814,11 @@ open square with an arrow the way through it. Its name is typed beside it, and i
 picture as they are changed. After a **Run**, Results says of each plane how many ions went through it and how many came back, when, where and with what
 energy, each with its spread, and says so where none did. It is `einzel plane` (`docs/cli.md`), journaled as that line. A model whose ions push on each
 other, or that follows a density, has no single ion to record, and the button says that.
+
+**A magnet is a button.** In Field, over the settings, **Add a magnet** puts a box with a magnetic field in it half way to the detector, strong enough to turn the model's ion by about 30
+degrees. It is drawn as the edges of the box with an arrow the way the field points, and is clicked and dragged by those edges as a detector is. Its card says how strong it is, where
+its sides are and the radius of the circle the model's ion goes round in it; **Strength and sides...** goes to its settings. Those are called by the number of the field and not of the magnet, so the list says
+which that is. It is `einzel magnet` (`docs/cli.md`), journaled as that line (`MagnetsViewModel`, `MagnetCommandTests`).
 
 **A second kind of ion is a button.** In Ions, over the settings, **Add another kind of ion** flies one more beside what there is, a fifth heavier until
 its m/z is changed below. Where there are several each has its name in a box, which is what its results are reported by, and a **Remove**. Down to one, the
@@ -2240,7 +2257,11 @@ changed; `einzel probe --line-mm ... --to-mm ...` gives the same length.
 
 **Checked in a live window** on the einzel lens, from the side and cut open, where its 6 mm gap reads 6 mm, and on the linear ion trap in three dimensions, where finding the place under the
 pointer takes 2 to 6 ms. The line that follows the pointer was looked at in a build changed to ignore the pointer leaving, which a mouse driven by messages always seems to do.
-**Not done**: the edge of a hole cut in a volume electrode is not taken, only faces square to an axis and the outlines of cross-sections.
+**The edge of a hole is taken too**, and the sides of an electrode that is turned. A hole's edge is where its wall meets the electrode's surface, both as the model declares them, so it is found in an electrode of any shape: a bore through
+the round side of a rod as well as an aperture in a plate. A round hole is taken at the four ends of its two widths where one is within reach, which makes 8 mm of two clicks a hand puts nearly opposite each other. Just inside the
+hole counts, whatever stands behind it. An edge that metal hides is not taken. A turned electrode is measured along its own axes.
+
+**Not done**: the edges of a shape swept from an outline, or of a part from a file, that are not square to an axis.
 
 ### Clicking the path of an ion
 
@@ -2317,7 +2338,7 @@ The box at the top says what to do, and only that study's boxes are under it. On
 | --- | --- | --- | --- |
 | **Scan a range** | a setting, a range, how many points | the curve | `einzel scan` |
 | **Find the best values** | one setting or several, a range for each, what best is | the best value of each, with **Use** | `einzel optimize` |
-| **Find where it crosses a value** | a setting, a range, the value | the last two values the edge lies between | `einzel boundary` |
+| **Find where it crosses a value** | a setting, a range, the value | where it crosses, and the last two values that lies between, with **Use** | `einzel boundary` |
 | **Check building tolerances** | how far each parameter may be off, how many to build | how the figure spreads, and what each tolerance does alone | `einzel sweep` |
 
 Each is a study and a result in the project, is journaled as the command that makes it again, fills in as it goes and hears
@@ -2329,11 +2350,14 @@ Each is a study and a result in the project, is journaled as the command that ma
 **Scan it...** beside a setting's box opens **Scan a range** with that setting chosen.
 
 **Tolerances are typed beside every parameter there is**, with what it is now; one left empty is held exactly. What was typed stays through an
-edit of the model. **+ vary another with it** adds a setting to a search, and **Use** puts all the best values in the
+edit of the model. **+ vary another with it** adds a setting to a search, and **Use** puts all the values found in the
 model as one edit, so one **Undo** takes them all back.
 
 **The ion, the gas and the flight are in the list with the instrument's settings**, after them: m/z, where the ions start, the gas pressure, the longest
 flight. A mass scan of a lens is the first thing somebody asks of one, and the shipped lens declares no parameter for the mass.
+
+**What is refused is said in the window's words.** The engine's messages name commands, as `run 'einzel scan' first`, since the command line shows them too. Here that reads "use Scan a range (on the Scan tab) first".
+`Words.Places` says where each is, and `WordsTests` finds every command a message names in the source, and every place in the window.
 
 **Which side of an edge counts is not asked.** It matters only where the figure stops existing, which is always outside:
 the side a figure is good on is the other one, so it is above for a transmission and below for a spread.

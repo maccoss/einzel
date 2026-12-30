@@ -608,7 +608,7 @@ A sampled relative speed exceeded the null-collision bound.
 
 ### collisions.single-ion-interval
 
-A single-ion flight time in a gas is one collisional history.
+When or where a single ion arrives in a gas is one collisional history.
 
 - **Severity:** Qualified
 - **Raised by:** `run`

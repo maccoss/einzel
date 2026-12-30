@@ -185,7 +185,7 @@ internal static class ElectrodeOutline
         if (electrode.Parts.Count > 0 && electrode.Parts[0].Low.Length > axis)
         {
             var part = ElectrodeHandles.PartOf(electrode, selected.Name);
-            var (low, high) = ElectrodeHandles.Stands(electrode, step, part.Low, part.High);
+            var (low, high) = ElectrodeHandles.Stands(electrode, selected.Name, step, part.Low, part.High);
 
             return (low[axis], high[axis]);
         }

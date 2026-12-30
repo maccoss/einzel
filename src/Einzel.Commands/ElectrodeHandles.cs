@@ -23,9 +23,20 @@ public sealed record ElectrodeHandle(string Face, double XPx, double YPx, double
     /// <summary>What it turns the electrode about, where that is what it does; null for any other.</summary>
     public ElectrodeTurning? Turning { get; init; }
 
+    /// <summary>
+    /// How far round the part of a ring goes that it makes longer or shorter, where that is what it does; null for any other. The handle is then taken round the ring's axis: the way
+    /// across and down are from the axis to it, and those too are the same a quarter turn on.
+    /// </summary>
+    public RingSweep? Sweep { get; init; }
+
     /// <summary>Whether it is drawn as the one chosen.</summary>
     public bool Chosen { get; init; }
 }
+
+/// <summary>A part of a ring, seen from the end of it that is held.</summary>
+/// <param name="AtDegrees">The angle that end is at.</param>
+/// <param name="GoesDegrees">How far round the part goes.</param>
+public sealed record RingSweep(double AtDegrees, double GoesDegrees);
 
 /// <summary>Turns a drag of one face of an electrode into a change of its size.</summary>
 /// <remarks>
@@ -77,8 +88,10 @@ public static class ElectrodeHandles
             return [];
         }
 
-        var part = PartOf(electrode, selected.Name);
-        var (low, high) = Stands(electrode, step, part.Low, part.High);
+        // The sides of one that is turned are where they were before the turn and then turned with it, and a move takes them on from there.
+        var own = electrode.OwnOf(selected.Name);
+        var part = own is { } o ? (selected.Name, o.Low, o.High) : PartOf(electrode, selected.Name);
+        var (low, high) = own is not null && step?.Face is null ? (part.Low, part.High) : Stands(electrode, selected.Name, step, part.Low, part.High);
         double[] middle = [.. low.Zip(high, (a, b) => 0.5 * (a + b))];
 
         if (middle.Length == 2)
@@ -89,7 +102,6 @@ public static class ElectrodeHandles
         }
 
         var outward = ElectrodeDrag.Outward(matrix, [0.0, 0.0, 0.0]);
-        var scale = ElectrodeDrag.Scale(matrix, widthPx, heightPx);
         var handles = new List<ElectrodeHandle>();
 
         if (outline is { } along)
@@ -105,27 +117,90 @@ public static class ElectrodeHandles
 
         void Add(string face, double[] at, double[] way, double room = double.MaxValue)
         {
-            var (x, y) = Along(way);
-            var length = Math.Sqrt((x * x) + (y * y));
+            if (own is { } turned)
+            {
+                (at, way) = (turned.Place(at), turned.Way(way));
+                at = step is { Face: null } ? [.. at.Zip(step.ByMm, (v, by) => v + by)] : at;
+            }
 
-            if (!(length >= ElectrodeDrag.SeenAtLeast * scale) || length == 0.0)
+            if (Off(face, at, way, matrix, widthPx, heightPx, room) is { } handle)
+            {
+                handles.Add(handle);
+            }
+        }
+
+        // Where a part of a ring begins or ends, off it the way it would grow. It is held round the axis, so in a view that shows the ring from its edge there is nothing to hold.
+        void OfAnEnd(RingPart ring, string face, double[] axis)
+        {
+            var (at, way) = face == ElectrodeCommand.Ends ? (ring.Metal.ToHalfTurns, 1.0) : (ring.Metal.FromHalfTurns, -1.0);
+            var (r, off) = (0.5 * (ring.InnerMm + ring.OuterMm), way * StandoffPixels / ElectrodeDrag.Scale(matrix, widthPx, heightPx));
+            var (across, on) = (ring.OutAt(at), ring.OutAt(at + 0.5));
+            double[] arm = [.. across.Zip(on, (u, t) => (r * u) + (off * t))], quarter = [.. across.Zip(on, (u, t) => (r * t) - (off * u))];
+
+            if (own is { } turned)
+            {
+                (axis, arm, quarter) = (turned.Place(axis), turned.Way(arm), turned.Way(quarter));
+                axis = step is { Face: null } ? [.. axis.Zip(step.ByMm, (v, by) => v + by)] : axis;
+            }
+
+            var ((x, y), (qx, qy), (px, py)) = (Along(arm), Along(quarter), Along(axis));
+            var full = arm.Sum(v => v * v) * Math.Pow(ElectrodeDrag.Scale(matrix, widthPx, heightPx), 2);
+
+            if (Math.Abs((x * qy) - (y * qx)) < ElectrodeDrag.SeenAtLeast * full)
             {
                 return;
             }
 
-            var (px, py) = Along(at);
-            var off = Math.Min(StandoffPixels, room * length) / length;
+            handles.Add(new ElectrodeHandle(face, (0.5 * widthPx * (1.0 + matrix[12])) + px + x, (0.5 * heightPx * (1.0 - matrix[13])) + py + y, x, y)
+            {
+                AcrossTooPx = qx, DownTooPx = qy, Sweep = new RingSweep(180.0 * at, 180.0 * (ring.Metal.ToHalfTurns - ring.Metal.FromHalfTurns)),
+            });
+        }
 
-            handles.Add(new ElectrodeHandle(
-                face,
-                (0.5 * widthPx * (1.0 + matrix[12])) + px + (off * x),
-                (0.5 * heightPx * (1.0 - matrix[13])) + py + (off * y),
-                x, y));
+        // On the metal: the middle of a ring's box is in its bore, or for a part of one beside it.
+        void OfARing(RingPart ring, string face)
+        {
+            ring = ring.Grown(step?.Face, step?.Mm ?? 0.0);
+
+            var (inner, outer) = (ring.InnerMm, ring.OuterMm);
+            var way = !ring.Whole ? ring.Outward : Enumerable.Range(0, 3).Where(a => a != ring.Along)
+                .Select(a => Unit(a, 1.0)).MaxBy(d => { var (x, y) = Along(d); return Math.Round((x * x) + (y * y), 6); })!;
+
+            // Where it has been taken to; one that is turned is taken there after its turn.
+            double[] axis = [.. ring.OnItsAxis.Select((v, a) => a == ring.Along ? middle[a] : own is null && step is { Face: null } ? v + step.ByMm[a] : v)];
+            double[] Off(double r) => [.. axis.Zip(way, (m, d) => m + (r * d))];
+
+            if (ElectrodeCommand.GoesRound(face))
+            {
+                OfAnEnd(ring, face, axis);
+            }
+            else if (face == ElectrodeCommand.Radius)
+            {
+                Add(face, Off(outer), way);
+            }
+            else if (face == ElectrodeCommand.Inside)
+            {
+                // Never past the axis, as for a bore in a cross-section.
+                Add(face, Off(inner), [.. way.Select(d => -d)], 0.5 * inner);
+            }
+            else
+            {
+                var end = face[0] == 'h';
+                var at = Off(0.5 * (inner + outer));
+                at[ring.Along] = end ? high[ring.Along] : low[ring.Along];
+                Add(face, at, Unit(ring.Along, end ? 1.0 : -1.0));
+            }
         }
 
         // One with sides of its own to move has its corners in their place while it is shaped by them.
         foreach (var face in outline is null || electrode.Shape == "prism" ? electrode.Faces : [])
         {
+            if (RingOf(electrode, selected.Name) is { } ring)
+            {
+                OfARing(ring, face);
+                continue;
+            }
+
             if (face == ElectrodeCommand.Radius)
             {
                 var r = 0.5 * Enumerable.Range(0, low.Length).Where(a => Round(electrode, a)).Min(a => high[a] - low[a]);
@@ -184,6 +259,40 @@ public static class ElectrodeHandles
         return handles;
     }
 
+    /// <summary>A handle standing off a face.</summary>
+    /// <param name="face">Which.</param>
+    /// <param name="at">The middle of it, in millimeters.</param>
+    /// <param name="way">Outward.</param>
+    /// <param name="matrix">The matrix the picture is drawn with, column by column.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <param name="room">How far off it may stand, in millimeters.</param>
+    /// <returns>The handle, or null for a face seen nearly square on.</returns>
+    internal static ElectrodeHandle? Off(
+        string face, IReadOnlyList<double> at, IReadOnlyList<double> way, IReadOnlyList<double> matrix, double widthPx, double heightPx, double room = double.MaxValue)
+    {
+        (double X, double Y) Along(IReadOnlyList<double> d) => (
+            0.5 * widthPx * ((matrix[0] * d[0]) + (matrix[4] * d[1]) + (matrix[8] * d[2])),
+            -0.5 * heightPx * ((matrix[1] * d[0]) + (matrix[5] * d[1]) + (matrix[9] * d[2])));
+
+        var (x, y) = Along(way);
+        var length = Math.Sqrt((x * x) + (y * y));
+
+        if (!(length >= ElectrodeDrag.SeenAtLeast * ElectrodeDrag.Scale(matrix, widthPx, heightPx)) || length == 0.0)
+        {
+            return null;
+        }
+
+        var (px, py) = Along(at);
+        var off = Math.Min(StandoffPixels, room * length) / length;
+
+        return new ElectrodeHandle(
+            face,
+            (0.5 * widthPx * (1.0 + matrix[12])) + px + (off * x),
+            (0.5 * heightPx * (1.0 - matrix[13])) + py + (off * y),
+            x, y);
+    }
+
     /// <summary>The axis that the outline a view shows best runs along.</summary>
     /// <param name="electrode">The electrode.</param>
     /// <param name="matrix">The matrix the picture is drawn with, column by column.</param>
@@ -231,11 +340,16 @@ public static class ElectrodeHandles
             return ElectrodeTurn.Drag(handle, turning, acrossPx, downPx);
         }
 
+        if (handle.Sweep is { } sweep)
+        {
+            return new ElectrodeStep(' ', ElectrodeTurn.Longer(handle, sweep, acrossPx, downPx), [0.0, 0.0, 0.0]) { Face = handle.Face };
+        }
+
         var square = (handle.AcrossPx * handle.AcrossPx) + (handle.DownPx * handle.DownPx);
         var step = ElectrodeDrag.StepMm(Math.Sqrt(square));
         var mm = Math.Round(Math.Round(((handle.AcrossPx * acrossPx) + (handle.DownPx * downPx)) / square / step) * step, 9);
 
-        return new ElectrodeStep(handle.Face == ElectrodeCommand.Radius ? 'r' : handle.Face[^1], mm, [0.0, 0.0, 0.0]) { Face = handle.Face };
+        return new ElectrodeStep(handle.Face is ElectrodeCommand.Radius or ElectrodeCommand.Inside ? 'r' : handle.Face[^1], mm, [0.0, 0.0, 0.0]) { Face = handle.Face };
     }
 
     /// <summary>Where a point of the box round an electrode goes when a face does.</summary>
@@ -257,6 +371,28 @@ public static class ElectrodeHandles
         }
 
         var part = PartOf(electrode, copy);
+
+        if (RingOf(electrode, copy) is { } ring && ElectrodeCommand.OfARing(step.Face))
+        {
+            // The box round a part of a ring goes at one side and not at another, and its bore can be one of its sides.
+            var (was, now) = (ring.Box(null, 0.0), ring.Box(step.Face, step.Mm));
+
+            for (var a = 0; a < 3; a++)
+            {
+                double Shown(double v) => Math.Clamp(v, electrode.Solved?.Low[a] ?? double.MinValue, electrode.Solved?.High[a] ?? double.MaxValue);
+                var (down, up) = (Shown(now.Low[a]) - Shown(was.Low[a]), Shown(now.High[a]) - Shown(was.High[a]));
+
+                // An image in x is the same box the other way round.
+                if (a == 0 && electrode.MirrorXMm is { } across && ((0.5 * (low[0] + high[0])) - across) * ((0.5 * (was.Low[0] + was.High[0])) - across) < 0.0)
+                {
+                    (down, up) = (-up, -down);
+                }
+
+                at[a] += Side(a) > 0.0 ? up : down;
+            }
+
+            return at;
+        }
 
         // How far a face goes on the picture, which shows none of the metal past the box the field is
         // solved in: an electrode reaching beyond it is as large as before until its face comes inside.
@@ -303,14 +439,22 @@ public static class ElectrodeHandles
         return at;
     }
 
+    private static RingPart? RingOf(DeclaredElectrode electrode, string copy) =>
+        electrode.Rings.Count == 0 ? null : electrode.Rings.FirstOrDefault(r => r.Name == copy, electrode.Rings[0]);
+
     // The copy that was clicked, where the declaration stands for several.
     internal static (string Name, double[] Low, double[] High) PartOf(DeclaredElectrode electrode, string copy) =>
         electrode.Parts.FirstOrDefault(p => p.Name == copy, electrode.Parts[0]);
 
-    // The corners of one copy, in the model's own axes, with a drag's change made.
-    internal static (double[] Low, double[] High) Stands(DeclaredElectrode electrode, ElectrodeStep? step, double[] low, double[] high)
+    // The corners of one copy, in the model's own axes or a turned one's, with a drag's change made.
+    internal static (double[] Low, double[] High) Stands(DeclaredElectrode electrode, string copy, ElectrodeStep? step, double[] low, double[] high)
     {
         (low, high) = ([.. low], [.. high]);
+
+        if (ElectrodeCommand.OfARing(step?.Face) && RingOf(electrode, copy) is { } ring)
+        {
+            return ring.Box(step!.Face, step.Mm);
+        }
 
         for (var a = 0; step is not null && a < low.Length; a++)
         {

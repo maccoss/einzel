@@ -356,8 +356,8 @@ public static partial class ModelValidator
         }
 
         var holes = new List<CompiledElectrode3D>(subtract.Count);
-        var turned = declared.HolesTurn ? TurnOf(electrode, declared) : null;
-        var bounds = turned is null ? electrode.Bounds : Unturned(electrode, declared).Bounds;
+        var turned = declared.HolesTurn ? electrode.TurnedBy(declared.RotateAbout == "middle") : null;
+        var bounds = turned is null ? electrode.Bounds : electrode.Unturned(declared.RotateAbout == "middle").Bounds;
         var refused = false;
 
         for (var i = 0; i < subtract.Count; i++)
@@ -460,48 +460,58 @@ public static partial class ModelValidator
         return refused ? null : electrode with { Holes = holes };
     }
 
-    /// <summary>How an electrode is turned and about what, or null where it is not.</summary>
-    private static TurnAbout? TurnOf(CompiledElectrode3D electrode, Electrode3DDocument declared)
-    {
-        if (electrode.Shape == Electrode3DShape.Box)
-        {
-            var (x, y, z) = electrode.Middle;
-
-            return electrode.TiltHalfTurns == 0.0 ? null : new TurnAbout(Rotation3.About((int)electrode.TiltAxis, electrode.TiltHalfTurns), x, y, z);
-        }
-
-        if (electrode.Turn.IsIdentity)
-        {
-            return null;
-        }
-
-        // About its file's origin that is what stays where it is, and about its middle that is.
-        var about = declared.RotateAbout == "middle" ? electrode.Middle : (electrode.OffsetX, electrode.OffsetY, electrode.OffsetZ);
-
-        return new TurnAbout(electrode.Turn, about.Item1, about.Item2, about.Item3);
-    }
-
-    /// <summary>An electrode as it stands before it is turned.</summary>
-    private static CompiledElectrode3D Unturned(CompiledElectrode3D electrode, Electrode3DDocument declared)
-    {
-        var (x, y, z) = electrode.Shape == Electrode3DShape.Mesh && declared.RotateAbout == "middle" ? Swing(electrode.Mesh!, electrode.Scale, electrode.Turn) : default;
-
-        return electrode with
-        {
-            TiltHalfTurns = 0.0,
-            Turn = Rotation3.Identity,
-            OffsetX = electrode.OffsetX - x,
-            OffsetY = electrode.OffsetY - y,
-            OffsetZ = electrode.OffsetZ - z,
-        };
-    }
-
     /// <summary>Compiles one 3D electrode, its repeat already applied.</summary>
     /// <remarks>
     /// The name is handed in rather than read from the declaration, so that
     /// <see cref="ElectrodeName"/> is the one place an unnamed electrode is named.
     /// </remarks>
     private static CompiledElectrode3D? CompileElectrode3D(
+        Electrode3DDocument electrode,
+        string name,
+        string path,
+        IReadOnlyList<CompiledDrive> drives,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors)
+    {
+        if (CompileShape3D(electrode, name, path, drives, p, errors) is not { } compiled)
+        {
+            return null;
+        }
+
+        if (electrode.Rotate is null || compiled.Shape == Electrode3DShape.Mesh)
+        {
+            return compiled;
+        }
+
+        if (compiled.Shape == Electrode3DShape.Sphere || electrode.TiltHalfTurns is not null || electrode.TiltAxis is not null)
+        {
+            var sphere = compiled.Shape == Electrode3DShape.Sphere;
+
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"{path}/rotate",
+                Constraint = sphere
+                    ? $"'{name}' is a sphere, which is the same every way round"
+                    : $"'{name}' has both a tilt and a list of turns, and one of them says how it stands",
+                Observed = new ObservedValue(0.0, electrode.Shape ?? "(none)"),
+                Suggestion = sphere ? "remove it" : "write the tilt as the first of the turns, and remove \"tiltAxis\" and \"tiltHalfTurns\"",
+            });
+            return null;
+        }
+
+        if (Turns(electrode.Rotate, path, $"'{name}'", p, errors) is not { } turn)
+        {
+            return null;
+        }
+
+        var (x, y, z) = compiled.TurnsAbout;
+
+        return turn.IsIdentity ? compiled : compiled with { TurnedWith = new Geometry.TurnAbout(turn, x, y, z) };
+    }
+
+    /// <summary>The shape an electrode declares, before any <c>rotate</c> of it but a mesh's.</summary>
+    private static CompiledElectrode3D? CompileShape3D(
         Electrode3DDocument electrode,
         string name,
         string path,
@@ -538,7 +548,6 @@ public static partial class ModelValidator
                 : electrode.OffsetZ is not null ? "offsetZ"
                 : electrode.Scale is not null ? "scale"
                 : electrode.ChordTolerance is not null ? "chordTolerance"
-                : electrode.Rotate is not null ? "rotate"
                 : electrode.RotateAbout is not null ? "rotateAbout"
                 : null;
 
@@ -556,8 +565,8 @@ public static partial class ModelValidator
             }
         }
 
-        // The other shapes have no angle, so holes said to turn with one would be said to do what nothing does.
-        if (electrode.HolesTurn && electrode.Shape is not ("box" or "mesh"))
+        // A sphere has no angle, so holes said to turn with one would be said to do what nothing does.
+        if (electrode.HolesTurn && electrode.Shape is "sphere")
         {
             errors.Add(new EinzelError
             {
@@ -565,7 +574,7 @@ public static partial class ModelValidator
                 Path = $"{path}/holesTurn",
                 Constraint = $"'{name}' is a {electrode.Shape ?? "(no shape)"}, which has no angle for its holes to turn by",
                 Observed = new ObservedValue(0.0, electrode.Shape ?? "(none)"),
-                Suggestion = "remove it; a box and a mesh are the shapes that are turned",
+                Suggestion = "remove it; every other shape can be turned",
             });
             return null;
         }
@@ -706,8 +715,9 @@ public static partial class ModelValidator
                             $"'{name}' is a {electrode.Shape} and only a box may be tilted",
                         Observed = new ObservedValue(0.0, electrode.Shape ?? "(none)"),
                         Suggestion =
-                            "remove the tilt, or describe this electrode as a box - a sphere "
-                            + "is unchanged by rotation and a cylinder is oriented by 'axis'",
+                            electrode.Shape == "sphere"
+                                ? "remove the tilt: a sphere is the same every way round"
+                                : "turn it with \"rotate\", a list of turns about the coordinate axes; 'axis' says which way it lies before them",
                     });
 
                     return null;
@@ -819,7 +829,7 @@ public static partial class ModelValidator
                         Path = $"{path}/{(electrode.TiltHalfTurns is not null ? "tiltHalfTurns" : "tiltAxis")}",
                         Constraint = $"'{name}' is a prism and only a box may be tilted",
                         Observed = new ObservedValue(0.0, "prism"),
-                        Suggestion = "a prism is oriented by 'axis' and shaped by its vertices; write the tilt into the outline",
+                        Suggestion = "turn it with \"rotate\", a list of turns about the coordinate axes; 'axis' says which way it lies before them",
                     });
                     return null;
                 }
@@ -888,7 +898,7 @@ public static partial class ModelValidator
                         Constraint = $"'{name}' is a revolve and only a box may be tilted",
                         Observed = new ObservedValue(0.0, "revolve"),
                         Suggestion =
-                            "a revolve is oriented by 'axis' and swept by 'fromHalfTurns' and 'toHalfTurns'",
+                            "turn it with \"rotate\", a list of turns about the coordinate axes; 'axis' says which way it lies before them",
                     });
 
                     return null;
@@ -926,7 +936,13 @@ public static partial class ModelValidator
                         electrode.ToHalfTurns, $"{path}/toHalfTurns",
                         Dimension.Dimensionless, p, errors);
 
-                if (vertices is null || from is null || to is null)
+                // Where its axis stands: nothing said is through the origin, which is all there was before schema 0.40.
+                Quantity? Standing(QuantityValue? written, string key) =>
+                    written is null ? Quantity.Si(0.0, length) : TryQuantity(written, $"{path}/{key}", length, p, errors);
+
+                var (centerX, centerY, centerZ) = (Standing(electrode.CenterX, "centerX"), Standing(electrode.CenterY, "centerY"), Standing(electrode.CenterZ, "centerZ"));
+
+                if (vertices is null || from is null || to is null || centerX is null || centerY is null || centerZ is null)
                 {
                     return null;
                 }
@@ -1004,6 +1020,9 @@ public static partial class ModelValidator
                     Axis = axis.Value,
                     FromHalfTurns = Math.Min(from.Value.SiValue, to.Value.SiValue),
                     ToHalfTurns = Math.Max(from.Value.SiValue, to.Value.SiValue),
+                    CenterX = centerX.Value.SiValue,
+                    CenterY = centerY.Value.SiValue,
+                    CenterZ = centerZ.Value.SiValue,
                 };
             }
 
@@ -1184,7 +1203,7 @@ public static partial class ModelValidator
         if (electrodes.Count == 0 && errors.Count == 0)
         {
             errors.Add(Missing($"{path}/electrodes",
-                "a solved3d field needs at least one electrode",
+                "a field solved in a volume needs at least one electrode",
                 "add a box, a sphere or a cylinder"));
         }
 

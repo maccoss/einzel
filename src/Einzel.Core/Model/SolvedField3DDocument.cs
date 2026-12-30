@@ -224,7 +224,7 @@ public sealed record Electrode3DDocument : ITappedElectrode
     public IReadOnlyList<HoleDocument>? Subtract { get; init; }
 
     /// <summary>
-    /// For a <c>box</c> or a <c>mesh</c>: whether the shapes in <see cref="Subtract"/> turn with it (schema 0.38). They stay where they are
+    /// Whether the shapes in <see cref="Subtract"/> turn with the electrode (schema 0.38; for shapes other than a box and a mesh, 0.39). They stay where they are
     /// written when absent.
     /// </summary>
     /// <remarks>
@@ -268,13 +268,13 @@ public sealed record Electrode3DDocument : ITappedElectrode
     /// <summary>Box: upper z bound.</summary>
     public QuantityValue? MaxZ { get; init; }
 
-    /// <summary>Sphere or cylinder: center x.</summary>
+    /// <summary>Sphere or cylinder: center x. Revolve: how far along x the point its outline is counted from stands from the origin (schema 0.40); zero when absent.</summary>
     public QuantityValue? CenterX { get; init; }
 
-    /// <summary>Sphere or cylinder: center y.</summary>
+    /// <summary>Sphere or cylinder: center y. Revolve: as <see cref="CenterX"/>, along y.</summary>
     public QuantityValue? CenterY { get; init; }
 
-    /// <summary>Sphere or cylinder: center z.</summary>
+    /// <summary>Sphere or cylinder: center z. Revolve: as <see cref="CenterX"/>, along z.</summary>
     public QuantityValue? CenterZ { get; init; }
 
     /// <summary>Sphere or cylinder: radius.</summary>
@@ -375,11 +375,12 @@ public sealed record Electrode3DDocument : ITappedElectrode
     public QuantityValue? Scale { get; init; }
 
     /// <summary>
-    /// For a <c>mesh</c>: turns of the part about the file's origin, each about one
-    /// coordinate axis, applied in the order written (schema 0.23). None when absent.
+    /// Turns of the electrode, each about one coordinate axis, applied in the order written. None when absent. A <c>mesh</c> is turned about its file's
+    /// origin (schema 0.23) unless <see cref="RotateAbout"/> says otherwise; a <c>box</c>, <c>cylinder</c>, <c>prism</c> or <c>revolve</c> about its own middle (schema 0.39).
     /// </summary>
     /// <remarks>
-    /// After <see cref="Scale"/> and before the offsets, so the offsets say where the file's
+    /// A shape is written as it stands before the turns, so its lengths, its outline and its <see cref="Axis"/> are its own. For a mesh they come
+    /// after <see cref="Scale"/> and before the offsets, so the offsets say where the file's
     /// origin ends up. The order matters: a quarter turn about x and then one about z is not
     /// the same as the two the other way round.
     /// </remarks>

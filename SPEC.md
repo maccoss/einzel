@@ -179,7 +179,7 @@ the manifest's `solverBehaviorVersion`, result keys (`normalizedEmittanceMmMrad`
 codes (`optimizer.*`, `spacecharge.modeled`), figures of merit (`normalizedEmittance`),
 template and example names (`traveling-wave-guide`, `thermalization`), every template's own
 parameter and electrode names, and the public API (`Optimizer`, `SolverBehaviorVersion`).
-The model schema is 0.38.
+The model schema is 0.40.
 
 **What still reads**, held by `LegacySpellingTests`: a model that declares a schema version
 before 0.33 may use the old keys, and reads to the same document; a stored manifest, a
@@ -2740,7 +2740,7 @@ in a table.
 
 | Tag | Requirement (abridged from r06) | Status | Where it stands |
 | --- | --- | --- | --- |
-| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-eight device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the traveling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-eight templates have cost thirty-six schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
+| `LIB-1` | Device templates are data in the same schema as any other model , plus a declared parameter surface. If supporting a new device requires a change below ... | **Met** | Twenty-eight device templates, all data in the model schema. **The signal has fired about twelve times and every one was vocabulary, not architecture** - nothing has ever required a change to the solver, the integrator or the transport core. Three kinds, enumerated with their instances in `docs/extending.md`: a *function* in the expression grammar (`log` for the Kingdon trap, `cosPi`/`sinPi` for any multipole above four rods, `asinPi` for the C-trap's slot, `floor`/`mod` for a repeated ring), an *attribute* on an existing element (`drivePhase` as an expression for the traveling wave, `repeat`, a tilt on a box, Neumann faces on `solve3d`, `axis` on the analytic RF element, `fringe` on a region, a parametric launch direction), and a *primitive* (`polygon` for the linear ion trap's hyperbolic rod, `prism` for its three axial sections, `revolve` for the C-trap's bent one). Twenty-eight templates have cost thirty-eight schema versions, all purely additive, and roughly half needed nothing below the library at all. **Two entries are worth distinguishing from the rest.** The Paul trap's was not a missing capability but a *wrong validator*: `CanDoWork` asked whether any electrode held non-zero DC, so a trap holding all of its potential as drive was refused as a model in which nothing could move an ion - the rule says to believe the signal, and telling "there is a bug here" from "the abstraction is wrong" is part of using it. And `revolve` arrived late for a device that had shipped for months: `c-trap` modeled its bent rods as chains of overlapping spheres because no primitive could express one, which is the format's limit correctly worked around and then **not revisited when the limit moved**. See Amendment 50 for what that cost. |
 
 ### Licensing (§20)
 
@@ -3764,7 +3764,7 @@ What is true now (the findings are in `docs/changelog-archive.md`, under "The pa
 **R2. Magnetic fields.** **First step done, 2026-11-15 (PR #71), and this entry went on saying
 otherwise until 2026-12-09.** ~~There is no B field and no velocity-dependent force anywhere.~~
 A declared uniform B (`uniformMagnetic`, schema 0.15), optionally bounded to a box with a hard
-edge, and the v x B force in single-ion flight: the `magnetic-sector-180` example holds
+edge and added, moved, resized and removed in the window and by `einzel magnet` since 2026-12-30, and the v x B force in single-ion flight: the `magnetic-sector-180` example holds
 `15 mm / v + pi m / (|q| B)` = 6.853527 us to a part in a million, and abutting magnets are
 landed on at their shared face. **An imported B is built (2026-12-12, schema 0.30)**: an
 `importedMagnetic` element reads a flux density sampled on a regular grid from an ASCII VTK
@@ -3941,8 +3941,9 @@ underneath (`ElectrodeResizeTests` moves every face of one of each shape of ever
 underneath (`ElectrodeVoltsTests` sets every one of every shipped device and compares every other). A field with no generator is given its first the same way.
 **Where ions start, end and are recorded is clicked and dragged there too (2026-12-28)**, with `einzel source move`, `detector move` and `plane move`
 underneath (`PlaceCommandTests` moves each along each axis in every shipped device and example and compares every other, and all the metal).
+**A detector is resized there by a handle off its edge (2026-12-29)**, with `einzel detector size` underneath (the same tests size the detector of every shipped device).
 **A distance is measured there by clicking two places (2026-12-28)**, and is the length `einzel probe --line-mm` gives (`ViewportMeasureTests` clicks a pixel or
-four off the faces of a gap, a bore and a mirror image, and gets what the model declares).
+four off the faces of a gap, a bore, a hole in a plate, a turned plate and a mirror image, and gets what the model declares).
 **An ion's path is clicked there for what became of it (2026-12-28)**, by the electrode it ended on (`ViewportFlightsTests`), which is ACC-5's itemized loss asked of one ion.
 **A study varies the ion, the gas and the flight (2026-12-27)**, and not only declared parameters: `--parameter ion/massToCharge`, and m/z in the
 Scan tab's list (`SettingStudiesTests` compares each with the same edit made to the file, on every shipped device).
@@ -3997,9 +3998,16 @@ measures, for every figure of four example models. PRJ-7's assertions could be r
 **An instrument is built start to finish in the window with a part from a CAD program in it, 2026-12-29** (`ElectrodePartTests`, `PartPickerTests`, `ElectrodeTurnTests`), with `einzel electrode add --shape mesh`, `electrode turn`,
 `electrode rename` and `source|detector|plane turn` underneath. **A hole is cut and a row made there too** (`ElectrodeHoleTests`, `ElectrodeRepeatTests`, on every electrode of every shipped device), with `electrode cut`, `fill` and `repeat`.
 **An electrode is shaped there by its corners** (`ElectrodeCornerTests`, every corner of every shipped device; `ElectrodeEditorTests`), with `electrode corner`: a rectangle becomes a polygon and a box a prism.
-Not done there: a swept shape, which is written in the model's text.
+**A ring, or part of one, is added in a volume, moved, sized and turned there, 2026-12-29** (schema 0.40, `RingTests`, `ElectrodeEditorTests`), with `electrode add --shape ring`: a swept outline had its axis through the origin and nowhere else. Its metal and where a line first meets it are
+those of the same one at the origin, asked at places moved back, at 4,000 places about each axis. Not done there: any other outline swept round an axis, which is written in the model's text.
 **It is turned there by dragging, 2026-12-29** (`ElectrodeTurnTests`, against the metal the turn makes; `MovePreviewTests`), a box or a part from a file, with `electrode turn`. **Its holes turn with it** (schema 0.38): the metal is compared with
 the same electrode's before the turn, asked at places turned back, and the field of a plate turned a quarter with that of the plate written the other way round, to 1e-6 V of 100.
+**One that is turned is cut and resized as it stands**, along its own axes, and its outline and handles follow its sides: the metal is asked at 6,000 places after each edit, against arithmetic on the box before the turn.
+**Any shape but a sphere is turned, about one axis after another, 2026-12-29** (schema 0.39, `ShapeTurnTests`): a cylinder, a prism, a ring, a quarter of one and a box, each against the same shape asked at places turned back by plain
+arithmetic, for its metal, the box round it and where a line first meets it; and the field of a turned prism with that of the same block tilted, to 1e-6 V of 100.
+**A curved plate is made longer at either end by dragging it round its axis, 2026-12-30** (`RingTests.APartOfARingIsMadeLongerAtOneEnd`, `AnEndIsTakenRoundTheAxis`): the end is where the mouse is, to half a pixel, turned or not, and the other end is the same metal in the same place.
+**Where the ions land is a figure, and a crossing found goes in the model, 2026-12-30** (`LandingTests`, `ScanPanelTests.AnEdgeOfASettingGoesInTheModel`): `landingX`, `landingY` and `landingZ`, found missing by building a velocity filter in the window alone. A refusal there names
+the window's own places and not commands (`WordsTests`, which reads every command a message names out of the source).
 **Results and a preview work for a model of several kinds of ion, 2026-12-27** (`ResultsOfEachIonTests`, `TrajectoryMixtureTests.ResultsAreThoseOfEachIonAlone`): each ion has its figures under its own name, equal to the last
 bit to those of that ion's own model where they fly apart, to the run's own ensemble where they are one packet, and to 1e-9 to the single-ion density run. Not done: a project test of one, as a test names no ion.
 

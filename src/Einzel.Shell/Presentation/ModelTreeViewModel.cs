@@ -29,24 +29,34 @@ public sealed partial class ParameterRow(ParameterOutline outline)
 
     /// <summary>The row of a value the model gives outside its parameters.</summary>
     /// <param name="setting">What the outline says of it.</param>
+    /// <param name="by">The parameter that gives it and nothing else, which is then what its box changes; null where none does.</param>
     /// <returns>The row.</returns>
-    public static ParameterRow For(SettingOutline setting)
+    public static ParameterRow For(SettingOutline setting, ParameterOutline? by = null)
     {
         ArgumentNullException.ThrowIfNull(setting);
 
-        return new ParameterRow(new ParameterOutline(
-            setting.Path, setting.Value, setting.Expression, setting.Unit, setting.ResolvedSi,
-            setting.Minimum, setting.Maximum, setting.Description, setting.Editable))
+        return new ParameterRow(by is { Value: not null }
+            ? by with { Name = setting.Path, Description = setting.Description, Used = true }
+            : new ParameterOutline(
+                setting.Path, setting.Value, setting.Expression, setting.Unit, setting.ResolvedSi,
+                setting.Minimum, setting.Maximum, setting.Description, setting.Editable))
         {
+            SetBy = by?.Name,
             Label = setting.Label,
             Group = setting.Group,
             Whole = setting.Whole,
             Choices = setting.Choices ?? [],
             Choice = setting.Choice,
-            Scannable = setting.Variable,
+            Scannable = setting.Variable || by is not null,
             Reads = setting.Reads ?? string.Empty,
         };
     }
+
+    /// <summary>The model's own setting that gives it, which is what its box changes; null for one that is itself.</summary>
+    public string? SetBy { get; private init; }
+
+    /// <summary>What a study calls it.</summary>
+    public string Varied => SetBy ?? Name;
 
     /// <summary>What a number with no unit is a number of, or empty.</summary>
     public string Reads { get; private init; } = string.Empty;
@@ -168,7 +178,8 @@ public sealed partial class ParameterRow(ParameterOutline outline)
     public string Works => $"formula of {Label}";
 
     /// <summary>The line under the row: its bounds, what a number with no unit is of, or what a setting that is not the model's own is calculated from.</summary>
-    public string Detail => Editable || Tied ? (Held ? "each phase sets this: see " + ModelSettings.Phases : Declared ? Bounds : Reads)
+    public string Detail => SetBy is { } by ? string.Join("; ", new[] { Bounds, Reads, $"the same as {Words.Of(by)}, under {Instrument}" }.Where(t => t.Length > 0))
+        : Editable || Tied ? (Held ? "each phase sets this: see " + ModelSettings.Phases : Declared ? Bounds : Reads)
         : "= " + Shown + (Declared ? string.Empty : ", under " + Instrument);
 
     /// <summary>What somebody pointing at the row, or typing in it, is told: the name as the document has it, and what it means.</summary>
@@ -722,14 +733,15 @@ public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
     /// </remarks>
     public bool Set(string name, double value)
     {
-        var called = ModelSettings.Is(name) ? Parameters.FirstOrDefault(p => p.Name == name)?.Label ?? name : name;
-
         return Set(
-            string.Create(CultureInfo.InvariantCulture, $"set {called} to {ParameterRow.Written(value)}"),
+            string.Create(CultureInfo.InvariantCulture, $"set {InTheList(name)} to {ParameterRow.Written(value)}"),
             [(name, value.ToString("R", CultureInfo.InvariantCulture))]);
     }
 
-    /// <summary>Puts the best values a search found in the model, as one edit.</summary>
+    // A setting is known by its label, and a parameter by the name a formula uses.
+    private string InTheList(string name) => ModelSettings.Is(name) ? Parameters.FirstOrDefault(p => p.Name == name)?.Label ?? name : name;
+
+    /// <summary>Puts the values a search found in the model, as one edit.</summary>
     /// <param name="best">The values.</param>
     /// <returns>Whether the edit was applied.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="best"/> is null.</exception>
@@ -738,7 +750,7 @@ public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
         ArgumentNullException.ThrowIfNull(best);
 
         return best.Count > 0 && Set(
-            "set " + string.Join(", ", best.Select(b => $"{b.Parameter} to {b.Text}")),
+            "set " + string.Join(", ", best.Select(b => $"{InTheList(b.Parameter)} to {b.Text}")),
             [.. best.Select(b => (b.Parameter, b.Value.ToString("R", CultureInfo.InvariantCulture)))]);
     }
 
@@ -838,7 +850,7 @@ public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
 
         foreach (var setting in outline.Settings)
         {
-            Parameters.Add(ParameterRow.For(setting));
+            Parameters.Add(ParameterRow.For(setting, outline.Parameters.FirstOrDefault(p => p.Name == setting.SetBy)));
         }
 
         List();

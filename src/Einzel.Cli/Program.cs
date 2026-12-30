@@ -199,6 +199,7 @@ public static partial class Program
             "phase" => Phase(args, options),
             "ion" => Ion(args, options),
             "plane" => Plane(args, options),
+            "magnet" => Magnet(args, options),
             "source" => Source(args, options),
             "detector" => Detector(args, options),
             "parameter" => Parameter(args, options),
@@ -876,7 +877,7 @@ public static partial class Program
                 --set <name>=<value>    change one, in its own declared unit
           electrode list <model.json>   the electrodes, where each is and which way it can move
           electrode move <model.json> --name <name> --by-mm x,y[,z]
-          electrode resize <model.json> --name <name> --face <face> --grow-mm <d>
+          electrode resize <model.json> --name <name> --face <face> --grow-mm <d> | --face begins|ends --grow-deg <a>
           electrode corner <model.json> --name <name> --corner <n> --by-mm a,b [--add] | --remove   [--along x|y|z]
                 move one corner of its outline, add one after it, or take it out
           electrode turn <model.json> --name <name> --about x|y|z --degrees <d>
@@ -885,6 +886,7 @@ public static partial class Program
           electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]
                 --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]
                 for a ring: --at-mm x --size-mm x --inner-mm <r> --outer-mm <r>
+                for a ring in a volume: --at-mm x,y,z --inner-mm <r> --outer-mm <r> --length-mm <l> --axis x|y|z [--from-deg <a> --to-deg <a>]
           electrode cut <model.json> --name <name> --radius-mm <r> | --size-mm <a>,<b> [--through x|y|z] [--at-mm x,y,z]
           electrode fill <model.json> --name <name> [--hole <n>]
           electrode repeat <model.json> --name <name> --count <n> --by-mm x,y[,z] [--step-volts <v>] [--alternate]
@@ -899,6 +901,11 @@ public static partial class Program
           plane move <model.json> --plane <plane> --by-mm x,y[,z]
           plane turn <model.json> --plane <plane> --facing x,y,z
           plane remove <model.json> --plane <plane>
+          magnet add <model.json> [--tesla x,y,z] [--from-mm x,y,z --to-mm x,y,z]
+                a box with a magnetic field in it
+          magnet move <model.json> --magnet <magnet> --by-mm x,y[,z]
+          magnet resize <model.json> --magnet <magnet> --face <side> --grow-mm <d>
+          magnet remove <model.json> --magnet <magnet>
           source list <model.json>      what recorded ions the model could start from
           source from <model.json> --file <recording.csv> [--plane <plane>] [--way through|back] [--in-place]
                 start its ions as another model's run recorded them
@@ -907,6 +914,7 @@ public static partial class Program
           source turn <model.json> --facing x,y,z [--ion <ion>]
           detector move <model.json> --by-mm x,y[,z] [--plane <plane>]
           detector turn <model.json> --facing x,y,z [--plane <plane>]
+          detector size <model.json> --radius-mm r | --no-edge [--plane <plane>]
           parameter add <model.json> --name <name> --unit <unit> --value <v> | --formula <formula>
           parameter tie <model.json> --name <name> --formula <formula>
           parameter free <model.json> --name <name> [--value <v>]

@@ -328,6 +328,37 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.Equal(made, File.ReadAllText(path));
     }
 
+    /// <summary>One that is turned is cut from the card too, along its own axes, which the card says; the line that did it does it again.</summary>
+    [Fact]
+    public void AHoleIsCutInATurnedOneFromTheCard()
+    {
+        var path = Path.Combine(_root, "tilted.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+
+        var editor = new ElectrodeEditor(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+        editor.Select(Clicked("plate"));
+        Assert.Null(editor.HoleNote);
+
+        File.WriteAllText(path, ElectrodeCommand.Turn(path, "plate", "z", 33.0).Text);
+        var before = File.ReadAllText(path);
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        editor = new ElectrodeEditor(session);
+        editor.Select(Clicked("plate"));
+        Assert.Contains("'plate' is turned", editor.HoleNote, StringComparison.Ordinal);
+
+        // The boxes are of the plate as it was: 30 by 4 by 18 about (50, 11, 0).
+        Assert.Equal(1, editor.HoleWay);
+        Assert.Equal(["4.5", "50", "0"], editor.HoleForm(0, 1).Select(f => f.Value));
+        Assert.True(editor.Cut(1, editor.HoleForm(0, 1)), editor.Status);
+
+        var made = File.ReadAllText(path);
+        Assert.Contains("holesTurn", made, StringComparison.Ordinal);
+        var command = Assert.Single(session.Actions.Select(a => a.Command), c => c.StartsWith("einzel electrode cut", StringComparison.Ordinal));
+        File.WriteAllText(path, before);
+        Assert.Equal(0, Einzel.Cli.Program.Main(command.Split(' ')[1..].Select(w => w.Trim('"')).ToArray()));
+        Assert.Equal(made, File.ReadAllText(path));
+    }
+
     /// <summary>
     /// A hole is offered where the ions meet the electrode, the thin way through it; one is cut and filled in from the card, and the
     /// lines that did it do it again.
@@ -720,6 +751,43 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.True(other.Add(0, "cylinder", other.Form(0, "cylinder")), other.Status);
     }
 
+    /// <summary>A ring in a volume is asked for by its bore, its outside and its length, and a curved plate by where it begins and ends as well.</summary>
+    [Fact]
+    public void ACurvedPlateIsAdded()
+    {
+        var path = Path.Combine(_root, "sector.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+        var empty = File.ReadAllText(path);
+
+        var form = editor.Form(0, "ring").ToList();
+        Assert.Equal(["name", "volts", "at0", "at1", "at2", "inner", "outer", "length", "axis", "from", "to"], form.Select(f => f.Key));
+
+        // As it is offered, all the way round, and nothing in the model of angles.
+        Assert.True(editor.Add(0, "ring", form), editor.Status);
+        Assert.DoesNotContain("HalfTurns", File.ReadAllText(path), StringComparison.Ordinal);
+        session.Undo();
+        Assert.Equal(empty, File.ReadAllText(path));
+
+        form = [.. editor.Form(0, "ring")];
+        string[] typed = ["outer", "8", "45", "-2", "0", "6", "7", "5", "z", "0", "90"];
+        foreach (var (field, value) in form.Zip(typed))
+        {
+            field.Value = value;
+        }
+
+        Assert.True(editor.Add(0, "ring", form), editor.Status);
+        Assert.Contains(
+            "--shape ring --element 0 --at-mm 45,-2,0 --volts 8 --name outer --inner-mm 6 --outer-mm 7 --length-mm 5 --axis z --from-deg 0 --to-deg 90",
+            session.Actions[^1].Command, StringComparison.Ordinal);
+        var made = ElectrodeCommand.List(path).Electrodes.Single(e => e.Name == "outer");
+        Assert.Equal([45.0, -2.0, -2.5, 52.0, 5.0, 2.5], made.LowMm!.Concat(made.HighMm!).Select(v => Math.Round(v, 9)));
+
+        form[9].Value = "late";
+        Assert.False(editor.Add(0, "ring", form));
+    }
+
     /// <summary>A change of size that cannot stand, or is not a number, changes nothing and says why.</summary>
     [Fact]
     public void ASizeThatCannotBeSaysWhy()
@@ -752,6 +820,32 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.Equal("0.2 mm smaller at its bore", Grown("low-y", -0.2));
         Assert.Equal("0.2 mm larger at its low x side", Grown("low-x", 0.2));
         Assert.Equal("1 mm smaller in radius", Grown(ElectrodeCommand.Radius, -1.0));
+        Assert.Equal("12 degrees longer where it ends", Grown(ElectrodeCommand.Ends, 12.0));
+        Assert.Equal("5 degrees shorter where it begins", Grown(ElectrodeCommand.Begins, -5.0));
+    }
+
+    /// <summary>A curved plate is made longer from its card by degrees, and the line journaled is the command that does it.</summary>
+    [Fact]
+    public void ACurvedPlateIsMadeLongerByDegrees()
+    {
+        var path = Path.Combine(_root, "arc.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+        File.WriteAllText(path, ElectrodeCommand.Add(
+            path, new NewElectrode("ring", [50.0, 0.0, 0.0]) { Name = "arc", InnerMm = 4.0, OuterMm = 6.0, LengthMm = 4.0, Axis = "z", FromDegrees = 10.0, ToDegrees = 90.0, Volts = 5.0 }).Text);
+
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+        editor.Select(Clicked("arc"));
+
+        Assert.Equal(["where it begins", "where it ends"], ElectrodeCommand.Find(path, "arc", 0)!.Faces.TakeLast(2).Select(editor.FaceName));
+        Assert.Equal("mm mm deg deg", string.Join(' ', ElectrodeCommand.Find(path, "arc", 0)!.Faces.TakeLast(4).Select(ElectrodeEditor.GrowsBy)));
+
+        Assert.False(editor.Resize("ends", "wide"));
+        Assert.Contains("number of degrees", editor.Status, StringComparison.Ordinal);
+
+        Assert.True(editor.Resize("ends", "15"), editor.Status);
+        Assert.EndsWith("--name arc --element 0 --face ends --grow-deg 15", session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.Contains("arcEndsAt 90 to 105 deg", session.Journal.Entries[^1].Description, StringComparison.Ordinal);
     }
 
     /// <summary>What is said about the electrode chosen: which ways it goes, and that a set goes together.</summary>
@@ -913,7 +1007,7 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.EndsWith(" --name plate --element 0 --about y --degrees -12.5", session.Actions[^1].Command, StringComparison.Ordinal);
 
         editor.Select(Clicked("plate"));
-        Assert.Equal(["about y"], editor.TurnWays);
+        Assert.Equal(["about x", "about y", "about z"], editor.TurnWays);
     }
 
     /// <summary>What a card's box holds may be a formula, with the settings called what the list calls them, and the card says it is one.</summary>

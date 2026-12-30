@@ -443,7 +443,8 @@ public sealed partial class DetectorPlanesTests(ITestOutputHelper output) : IDis
     /// where the surface is made, where arrivals are told apart, where the density's
     /// collecting face is found, where a density is given a region that ends at that face,
     /// where the plane is handed to a drawing and drawn, where a new recording plane is
-    /// set parallel to it, and where the detector itself is turned.
+    /// set parallel to it, where the detector itself is turned, and where a figure of the
+    /// place an ion lands is left out along the way the detector faces.
     /// </remarks>
     [Fact]
     public void NoFlightBuildsItsOwnDetectorSurface()
@@ -452,7 +453,7 @@ public sealed partial class DetectorPlanesTests(ITestOutputHelper output) : IDis
         {
             "CompiledModel.cs", "ModelValidator.cs", "DetectorSurface.cs", "DetectorTally.cs",
             "DiffusionRun.cs", "ModelSettings.cs", "ViewportCommand.cs", "ViewportPicture.cs",
-            "PlaneCommand.cs", "PlaceCommand.cs",
+            "PlaneCommand.cs", "PlaceCommand.cs", "FiguresOfMerit.cs",
         };
 
         var root = RepositoryRoot();

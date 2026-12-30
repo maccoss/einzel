@@ -230,8 +230,11 @@ public static class MeshUncertainty
     {
         ArgumentNullException.ThrowIfNull(model);
 
-        return AtCells(model, CellRatio);
+        // The same list for the same model, by which its field is known to be the one already built.
+        return model with { Fields = Coarser.GetValue(model.Fields, _ => AtCells(model, CellRatio).Fields) };
     }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<CompiledField>, IReadOnlyList<CompiledField>> Coarser = [];
 
     /// <summary>The same model with every solved element's cell size multiplied.</summary>
     /// <param name="model">The validated model.</param>

@@ -513,9 +513,9 @@ public sealed class ElectrodeResizeTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(before.HighMm![0], after.HighMm![0], 1e-9);
     }
 
-    /// <summary>A box tilted about its middle has no face that goes by itself, and says so.</summary>
+    /// <summary>A turned box has its six sides; with a hole that does not turn with it it has none, and says why.</summary>
     [Fact]
-    public void ATiltedBoxHasNoFaces()
+    public void ATiltedBoxWithAHoleThatStaysHasNoFaces()
     {
         var found = DeviceTemplates.Names().Select(Model).SelectMany(p => ElectrodeCommand.List(p).Electrodes
             .Where(e => e.Shape == "box").Select(e => (Path: p, Electrode: e))).ToList();
@@ -527,9 +527,15 @@ public sealed class ElectrodeResizeTests(ITestOutputHelper output) : IDisposable
         electrode["tiltHalfTurns"] = new System.Text.Json.Nodes.JsonObject { ["value"] = 0.1, ["unit"] = "1" };
         var tilted = Write(tree.ToJsonString());
 
-        Assert.Empty(ElectrodeCommand.Find(tilted, box.Name, box.Element)!.Faces);
-        var refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.Resize(tilted, box.Name, "high-x", 1.0, box.Element));
-        Assert.Contains("tilted", refused.Error.Suggestion, StringComparison.Ordinal);
+        Assert.Equal(6, ElectrodeCommand.Find(tilted, box.Name, box.Element)!.Faces.Count);
+
+        // The hole need not make sense for the box: the sides are refused before anything is worked out.
+        electrode["subtract"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["shape"] = "sphere" });
+        var cut = Write(tree.ToJsonString());
+
+        Assert.Empty(ElectrodeCommand.Find(cut, box.Name, box.Element)!.Faces);
+        var refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.Resize(cut, box.Name, "high-x", 1.0, box.Element));
+        Assert.Contains("does not turn with it", refused.Error.Suggestion, StringComparison.Ordinal);
     }
 
     /// <summary>A handle is taken hold of from near it and not from far, the nearer of two that are close.</summary>
@@ -626,7 +632,7 @@ public sealed class ElectrodeResizeTests(ITestOutputHelper output) : IDisposable
             : [.. new ViewportCamera(scene, ViewportPicture.Views[view]).Matrix(Wide / High)];
         var holding = ViewportElectrodes.Of(scene).Single(e => e.Name == electrode);
         var declared = ElectrodeCommand.Find(path, holding.Name, holding.Element)!;
-        var handles = ElectrodeHandles.Of(scene, null, holding, declared, null, matrix, Wide, High);
+        var handles = ElectrodeHandles.Of(scene, null, holding, declared, null, matrix, Wide, High).Where(h => h.Turning is null).ToList();
 
         output.WriteLine($"{holding.Name} ({declared.Shape}): {string.Join(", ", handles.Select(h => $"{h.Face} {h.XPx:F0},{h.YPx:F0}"))}");
         Assert.Equal(faces.Split(' '), handles.Select(h => h.Face));

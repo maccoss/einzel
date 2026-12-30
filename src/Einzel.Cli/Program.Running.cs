@@ -228,6 +228,7 @@ public static partial class Program
                 Console.Out.WriteLine(
                     $"  {setting.Path,-34} {shown,-18} {(setting.Unit == "1" ? string.Empty : setting.Unit),-8}"
                     + (setting.Choices is { } words ? "  " + string.Join(" | ", words)
+                        : setting.SetBy is { } by ? $"  (sets {by})"
                         : !setting.Editable ? "  (derived)"
                         : !setting.Declared ? "  (not declared)"
                         : string.Empty)

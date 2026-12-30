@@ -102,8 +102,70 @@ public static partial class Words
     {
         ArgumentNullException.ThrowIfNull(error);
 
-        return error.Constraint.TrimEnd('.') + (error.Suggestion is { Length: > 0 } how ? " - " + AsTyped(how).TrimEnd('.') : string.Empty);
+        return InWindow(error.Constraint).TrimEnd('.') + (error.Suggestion is { Length: > 0 } how ? " - " + AsTyped(InWindow(how)).TrimEnd('.') : string.Empty);
     }
+
+    /// <summary>What each command a message names is called where somebody looking at the window would find it.</summary>
+    /// <remarks>The longest that a line starts with is the one meant. Each is a noun, so that the sentence round it still reads.</remarks>
+    public static readonly IReadOnlyList<(string Command, string Place)> Places =
+    [
+        ("compare", "Compare (on the Gas check tab)"),
+        ("doctor", "Check this computer (on the Project tab)"),
+        ("electrode list", "the electrode's card"),
+        ("export", "Save..."),
+        ("ext", "the Extensions tab"),
+        ("init", "Project in an empty folder (under New...)"),
+        ("ion add", "Add another kind of ion (under Ions)"),
+        ("ion remove", "Remove (under Ions)"),
+        ("magnet add", "Add a magnet (under Field)"),
+        ("new --from-model", "A copy of the model (under Save...)"),
+        ("outline", "the list of settings"),
+        ("outline --set", "the setting's box"),
+        ("outline <model.json> --set transport/gas/model", "the setting \"gas\""),
+        ("parameter add", "+ add a setting"),
+        ("parameter free", "the setting's box"),
+        ("phase add", "Add a phase (on the Sequence tab)"),
+        ("phase set", "the Sequence tab"),
+        ("plane add", "Record ions at a plane (under Flight)"),
+        ("probe", "the Line tab"),
+        ("project", "the Project tab"),
+        ("render", "Save..."),
+        ("render surface", "the Surface tab"),
+        ("run", "Run"),
+        ("scan", "Scan a range (on the Scan tab)"),
+        ("solve", "Check field"),
+        ("test", "Run tests (on the Project tab)"),
+        ("validate", "the Text tab"),
+    ];
+
+    /// <summary>A message with the commands and the figures it names called what the window calls them.</summary>
+    /// <param name="message">What the engine said, which the command line says too: <c>run 'einzel scan' first</c>.</param>
+    /// <returns>The same with somewhere to go in the window: <c>use Scan a range (on the Scan tab) first</c>. A command the window has nothing for is left as it is.</returns>
+    public static string InWindow(string message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        var placed = NamedCommand().Replace(message, m =>
+        {
+            var line = m.Groups["line"].Value;
+            var place = Places
+                .Where(p => line == p.Command || (line.StartsWith(p.Command, StringComparison.Ordinal) && !char.IsAsciiLetter(line[p.Command.Length])))
+                .OrderBy(p => p.Command.Length).Select(p => p.Place).LastOrDefault();
+
+            return place is null ? m.Value : m.Groups["run"].Value switch { "" => place, ['R', ..] => "Use " + place, _ => "use " + place };
+        });
+
+        return Name().Replace(placed, m => Figures.Contains(m.Value) ? Of(m.Value) : m.Value);
+    }
+
+    private static readonly HashSet<string> Figures = [.. FiguresOfMerit.All.Select(f => f.Name)];
+
+    [GeneratedRegex("(?<run>[Rr]un )?'einzel (?<line>[^']+)'")]
+    private static partial Regex NamedCommand();
+
+    // A figure in quotation marks is a name somebody may have to type, and is left.
+    [GeneratedRegex(@"(?<![\w'""/.])[a-z]+[A-Z]\w*(?![\w'""/])")]
+    private static partial Regex Name();
 
     /// <summary>Advice with a value written as the box beside it takes one, where the engine writes it as the file does.</summary>
     /// <param name="suggestion">The advice, such as <c>add {"value": 28.0134, "unit": "Da"} for nitrogen</c>.</param>
@@ -133,7 +195,7 @@ public static partial class Words
     {
         ArgumentNullException.ThrowIfNull(error);
 
-        var said = error.Constraint.TrimEnd('.');
+        var said = InWindow(error.Constraint).TrimEnd('.');
         var place = error.Path.Trim('/').Replace("/", " / ", StringComparison.Ordinal);
 
         // A name keeps the letters it is written with, or it is not the name.

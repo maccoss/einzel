@@ -1499,12 +1499,12 @@ public static class RunCommand
         ];
     }
 
-    /// <summary>What a flight time of one ion through a gas is not.</summary>
+    /// <summary>What the arrival of one ion through a gas is not.</summary>
     internal static ValidityWarning OneHistory { get; } = new(
         "collisions.single-ion-interval",
-        "this flight time is one collisional history. The interval on it is the "
-        + "integrator's own convergence and not the spread of arrival times a packet "
-        + "would have: refining the tolerance does not average over the collisions, it "
+        "this is one ion's flight, and so one collisional history. The interval on when "
+        + "or where it arrives is the integrator's own convergence and not the spread a "
+        + "packet would have: refining the tolerance does not average over the collisions, it "
         + "reruns the same draws against a slightly different trajectory. Declare an "
         + "ion cloud for a number whose interval means what it looks like",
         WarningSeverity.Qualified);

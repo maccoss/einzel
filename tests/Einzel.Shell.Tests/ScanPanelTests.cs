@@ -611,7 +611,10 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         Assert.StartsWith("edge: center potential 45", scan.Status, StringComparison.Ordinal);
         Assert.Equal(150.0, scan.Plot!.Reference!.Value);
         Assert.InRange(scan.Plot.Upright!.Value, 455.0, 460.0);
-        Assert.Empty(scan.Best);
+
+        // The edge is offered to the model, as a best value is.
+        var found = Assert.Single(scan.Best);
+        Assert.Equal(("centerPotential", Math.Round(scan.Plot.Upright.Value, 3)), (found.Parameter, Math.Round(found.Value, 3)));
 
         var line = session.Actions[^1].Command;
         Assert.StartsWith("einzel boundary ", line, StringComparison.Ordinal);
@@ -620,12 +623,38 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(0, Again(line));
         Assert.Equal(before, File.ReadAllText(stored));
 
-        // A value it does not cross is said with what each end gave, in the units on the screen.
+        // A value it does not cross is said with what each end gave, in the units on the screen, and finds nothing to offer.
         scan.Threshold = "1000";
         Assert.False(await scan.DoAsync(OneAtATime()));
+        Assert.Empty(scan.Best);
+        Assert.DoesNotContain(scan.Plot?.Notes ?? [], n => n.Contains("interval", StringComparison.Ordinal));
+        Assert.StartsWith("axis crossing does not cross", scan.Status, StringComparison.Ordinal);
+        Assert.Contains("Use Scan a range (on the Scan tab)", scan.Status, StringComparison.Ordinal);
         output.WriteLine(scan.Status);
         Assert.Contains("does not cross 1000 mm", scan.Status, StringComparison.Ordinal);
         Assert.Contains("335.", scan.Status, StringComparison.Ordinal);
+    }
+
+    /// <summary>A value found for a setting outside the parameters goes into the model, and is called there what the list calls it.</summary>
+    [Fact]
+    public async Task AnEdgeOfASettingGoesInTheModel()
+    {
+        var session = Open("--from-template", "empty-flat-box");
+        var scan = new ScanViewModel(session);
+        scan.Refresh();
+        scan.Kind = StudyKind.Edge;
+        scan.Choose(scan.Parameters.Single(p => p.Name == "source/direction/y"));
+        scan.Figure = scan.Figures.Single(f => f.Name == "landingY");
+        (scan.From, scan.To, scan.Threshold) = ("0", "0.1", "0");
+
+        Assert.True(await scan.DoAsync(OneAtATime()), scan.Status);
+
+        var tree = new ModelTreeViewModel(session);
+        Assert.True(tree.Use(scan.Best), tree.Status);
+        Assert.StartsWith("set heading y to ", session.Actions[^1].Entry!.Description, StringComparison.Ordinal);
+
+        var (model, _) = Einzel.Core.Model.ModelValidator.Validate(Einzel.Io.ModelJson.Parse(File.ReadAllText(session.Journal.ModelPath)));
+        Assert.InRange(FiguresOfMerit.Evaluator("landingY")(model!)!.Value * 1e3, -0.02, 0.02);
     }
 
     /// <summary>The inside of an edge is the side a figure is good on, so that where it stops existing is the other.</summary>
@@ -874,8 +903,8 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         var scan = new ScanViewModel(session);
         scan.Refresh();
 
-        Assert.Equal(scan.Parameters.Select(p => p.Name).Order(), tree.Parameters.Where(r => r.Scannable).Select(r => r.Name).Order());
-        Assert.All(tree.Parameters.Where(r => r.Scannable), r => Assert.True(scan.Vary(r.Name), r.Name));
+        Assert.Equal(scan.Parameters.Select(p => p.Name).Order(), tree.Parameters.Where(r => r.Scannable).Select(r => r.Varied).Distinct().Order());
+        Assert.All(tree.Parameters.Where(r => r.Scannable), r => Assert.True(scan.Vary(r.Varied), r.Name));
     }
 
     /// <summary>What the figure chosen is stands under its name, in whole sentences and in no word only the file or the specification has.</summary>
