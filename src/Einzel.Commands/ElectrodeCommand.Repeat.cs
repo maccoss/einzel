@@ -117,8 +117,7 @@ public static partial class ElectrodeCommand
 
                 foreach (var (holder, key, _) in slots!)
                 {
-                    // A part read from a file stands at its own origin until it is given an offset.
-                    if (holder[key] is null && !key.StartsWith("offset", StringComparison.Ordinal))
+                    if (holder[key] is null && !NoneIsZero(holder, key))
                     {
                         continue;
                     }

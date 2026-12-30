@@ -412,6 +412,7 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
                 var to = (by.Value!.Value * 1.01) + 0.001;
 
                 Assert.True(by.Editable, $"{name}: {by.Name}");
+                Assert.Single(Formulas(JsonNode.Parse(text)!), f => System.Text.RegularExpressions.Regex.IsMatch(f, $"\\b{by.Name}\\b"));
                 Assert.Equal(OutlineCommand.WithParameter(path, by.Name, to), ModelSettings.With(text, row.Path, to.ToString("R", CultureInfo.InvariantCulture)));
                 some++;
             }
@@ -425,6 +426,31 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         }
 
         Assert.True(some > 10, $"{some}");
+
+        static IEnumerable<string> Formulas(JsonNode? node) => node switch
+        {
+            JsonObject block => block.SelectMany(p => p.Key == "expression" ? p.Value is JsonArray three ? three.Select(e => (string)e!) : [(string)p.Value!] : Formulas(p.Value)),
+            JsonArray list => list.SelectMany(Formulas),
+            _ => [],
+        };
+    }
+
+    /// <summary>One a phase sets is the phase's, and a number typed for it would be used by no run.</summary>
+    [Fact]
+    public void WhatAPhaseSetsIsNotSetThrough()
+    {
+        var path = New("--from-template", "empty-flat-box");
+        var row = OutlineCommand.Execute(path).Settings.First(s => s.SetBy is not null);
+        var model = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        model["sequence"] = new JsonArray(new JsonObject
+        {
+            ["name"] = "one",
+            ["duration"] = new JsonObject { ["value"] = 1.0, ["unit"] = "us" },
+            ["set"] = new JsonObject { [row.SetBy!] = new JsonObject { ["value"] = 1.0, ["unit"] = (string)model["parameters"]![row.SetBy!]!["unit"]! } },
+        });
+        File.WriteAllText(path, model.ToJsonString());
+
+        Assert.Null(OutlineCommand.Execute(path).Settings.Single(s => s.Path == row.Path).SetBy);
     }
 
     /// <summary>

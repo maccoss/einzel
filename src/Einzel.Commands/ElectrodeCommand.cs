@@ -807,16 +807,19 @@ public static partial class ElectrodeCommand
             }
         }
 
+        // A part read from a file stands at its own origin until it is given an offset, and a swept outline's axis goes through the model's.
+        private static bool NoneIsZero(JsonObject holder, string key) =>
+            key.StartsWith("offset", StringComparison.Ordinal) || (string?)holder["shape"] == "revolve";
+
         private void Shift(Target target, int axis, double by, List<(JsonObject Holder, string Key, string? Index)> slots)
         {
             var written = new List<WrittenPlace>();
 
             foreach (var (holder, key, index) in slots)
             {
-                // A part read from a file stands at its own origin until it is given an offset, and a swept outline's axis goes through the model's.
                 if (holder[key] is not JsonObject quantity)
                 {
-                    if (!key.StartsWith("offset", StringComparison.Ordinal) && (string?)holder["shape"] != "revolve")
+                    if (!NoneIsZero(holder, key))
                     {
                         continue;
                     }

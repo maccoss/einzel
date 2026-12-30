@@ -455,4 +455,66 @@ public sealed class RingTests : IDisposable
         Assert.Empty(ElectrodeCommand.List(path).Electrodes[0].Faces);
         Assert.Equal("xyz", ElectrodeCommand.List(path).Electrodes[0].Axes);
     }
+
+    /// <summary>Nor has one with a rectangle's four corners in the wrong order, or with one of them standing for several.</summary>
+    /// <param name="crossed">Whether two of the corners change places, or else one is repeated.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FourCornersAreNotAlwaysARectangle(bool crossed)
+    {
+        var path = With(Ring());
+        Assert.Equal(["low-z", "high-z", "radius", "bore"], ElectrodeCommand.List(path).Electrodes[0].Faces);
+
+        var model = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        var corners = model["fields"]![0]!["solve3d"]!["electrodes"]![0]!["vertices"]!.AsArray();
+
+        if (crossed)
+        {
+            var one = corners[1]!;
+            corners.RemoveAt(1);
+            corners.Insert(2, one);
+        }
+        else
+        {
+            corners[1]!["count"] = new JsonObject { ["value"] = 1, ["unit"] = "1" };
+        }
+
+        File.WriteAllText(path, model.ToJsonString());
+        Assert.Empty(ElectrodeCommand.List(path).Electrodes[0].Faces);
+    }
+
+    /// <summary>Made into a row across its own axis, each stands beside the one before: an axis nobody placed is at zero and not nowhere.</summary>
+    [Fact]
+    public void ARowOfThemGoesAcross()
+    {
+        var path = With(Ring());
+        var model = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        var ring = model["fields"]![0]!["solve3d"]!["electrodes"]![0]!.AsObject();
+        Assert.True(ring.Remove("centerY"));
+        File.WriteAllText(path, model.ToJsonString());
+
+        var (text, outcome) = ElectrodeCommand.Repeat(path, "arc", new ElectrodeRow(2, [0.0, 16.0, 0.0]));
+        File.WriteAllText(path, text);
+        Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+        var parts = ModelValidator.Validate(ModelJson.Parse(text)).Model!.Fields.SelectMany(f => f.Solve3D?.Electrodes ?? []).Where(e => e.Name.StartsWith("arc-", StringComparison.Ordinal)).ToList();
+        Assert.Equal([0.0, 0.016], parts.Select(e => Math.Round(e.CenterY, 12)));
+    }
+
+    /// <summary>A bore closed by a drag goes no further than the axis, and nor does its handle.</summary>
+    [Fact]
+    public void TheHandleOfABoreStopsAtTheAxis()
+    {
+        var path = With(Ring());
+        var scene = ViewportCommand.Execute(path);
+        double[] matrix = [.. new ViewportCamera(scene, (0.0, 0.0)).Matrix(Wide / High)];
+        var holding = ViewportElectrodes.Of(scene).Single(e => e.Name == "arc");
+        var declared = ElectrodeCommand.Find(path, "arc", holding.Element)!;
+
+        ElectrodeHandle Bore(double mm) => ElectrodeHandles.Of(scene, null, holding, declared, new ElectrodeStep(' ', mm, [0.0, 0.0, 0.0]) { Face = "bore" }, matrix, Wide, High).Single(h => h.Face == "bore");
+
+        var (closed, past) = (Bore(4.0), Bore(6.0));
+        Assert.Equal((closed.XPx, closed.YPx), (past.XPx, past.YPx));
+        Assert.NotEqual((Bore(3.0).XPx, Bore(3.0).YPx), (closed.XPx, closed.YPx));
+    }
 }
