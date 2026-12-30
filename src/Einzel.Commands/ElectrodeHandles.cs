@@ -77,8 +77,10 @@ public static class ElectrodeHandles
             return [];
         }
 
-        var part = PartOf(electrode, selected.Name);
-        var (low, high) = Stands(electrode, step, part.Low, part.High);
+        // The sides of one that is turned are where they were before the turn and then turned with it, and a move takes them on from there.
+        var own = electrode.OwnOf(selected.Name);
+        var part = own is { } o ? (selected.Name, o.Low, o.High) : PartOf(electrode, selected.Name);
+        var (low, high) = own is not null && step?.Face is null ? (part.Low, part.High) : Stands(electrode, step, part.Low, part.High);
         double[] middle = [.. low.Zip(high, (a, b) => 0.5 * (a + b))];
 
         if (middle.Length == 2)
@@ -105,6 +107,12 @@ public static class ElectrodeHandles
 
         void Add(string face, double[] at, double[] way, double room = double.MaxValue)
         {
+            if (own is { } turned)
+            {
+                (at, way) = (turned.Place(at), turned.Way(way));
+                at = step is { Face: null } ? [.. at.Zip(step.ByMm, (v, by) => v + by)] : at;
+            }
+
             var (x, y) = Along(way);
             var length = Math.Sqrt((x * x) + (y * y));
 

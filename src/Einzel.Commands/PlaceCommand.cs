@@ -91,6 +91,25 @@ public static class PlaceCommand
         return edit.Finish(edit.Turn(kind, name, facing), "turn");
     }
 
+    /// <summary>Makes a detector larger or smaller, or has it collect wherever its plane is reached.</summary>
+    /// <param name="modelPath">The model document.</param>
+    /// <param name="name">A further plane's name, or null for the plane the detector always has.</param>
+    /// <param name="radiusMm">How far from its middle it reaches, in millimeters; null for a detector with no edge.</param>
+    /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
+    /// <remarks>A radius worked out by a formula stays one, as a place does (<see cref="Placement"/>). One with no edge has it taken out.</remarks>
+    /// <exception cref="EinzelException">There is no such plane, or the radius is not a length more than nothing.</exception>
+    public static (string Text, NamedEditOutcome Outcome) Size(string modelPath, string? name, double? radiusMm)
+    {
+        if (radiusMm is { } mm && !(double.IsFinite(mm) && mm > 0.0))
+        {
+            throw Refused("radius-mm", "a detector's radius is a finite length more than nothing", "give millimeters, or leave it with no edge");
+        }
+
+        var edit = new Editing(modelPath);
+
+        return edit.Finish(edit.Size(name, radiusMm), "size");
+    }
+
     private sealed class Editing : ModelEditing
     {
         private readonly Dictionary<string, Quantity>? _values;
@@ -189,6 +208,58 @@ public static class PlaceCommand
             }
 
             Say($"{called} {(kind == PlaceKind.Source ? "sends ions" : "faces")} along ({string.Join(", ", facing.Select(f => (f + 0.0).ToString("0.######", CultureInfo.InvariantCulture)))})");
+
+            return called;
+        }
+
+        public string Size(string? name, double? radiusMm)
+        {
+            var (vector, stem, called) = Find(PlaceKind.Detector, name);
+            var holder = (JsonObject)vector.Parent!;
+            var had = holder["radius"] as JsonObject;
+            var formula = (string?)had?["expression"];
+
+            if (radiusMm is not { } mm)
+            {
+                holder.Remove("radius");
+                Say(had is null ? $"{called} had no edge" : $"{called} has no edge now: an ion that reaches its plane anywhere has arrived");
+
+                if (formula is not null)
+                {
+                    Say($"its radius was worked out as {formula}, and that is gone");
+                }
+
+                return called;
+            }
+
+            // Where a formula says it and what it comes to is not known, there is nothing to add a difference to.
+            double? stands = formula is null || _values is null ? null : ExpressionEvaluator.Evaluate(formula, _values, "/detector/radius").SiValue;
+
+            if (had is null || (double?)had["value"] is null || (formula is not null && stands is null))
+            {
+                holder["radius"] = new JsonObject { ["value"] = mm, ["unit"] = "mm" };
+                Say($"{called} reaches {Said(mm)} mm from its middle");
+            }
+            else if (stands is { } now)
+            {
+                var by = Tidy((1e-3 * mm) - now);
+
+                if (by != 0.0)
+                {
+                    foreach (var line in Placement.Change(
+                        Root, _values, $"{called} {Said(1e3 * now)} to {Said(mm)} mm in radius", stem + "GrowRadius",
+                        $"How much larger the radius of {called} has been made than the model's other settings make it.", "added to the formula for its radius",
+                        by, [new WrittenPlace(formula!, written => had["expression"] = written)]))
+                    {
+                        Say(line);
+                    }
+                }
+            }
+            else
+            {
+                had["value"] = Tidy(1e-3 * mm / UnitRegistry.Resolve((string?)had["unit"] ?? string.Empty).SiFactor);
+                Say($"{called} reaches {Said(mm)} mm from its middle");
+            }
 
             return called;
         }

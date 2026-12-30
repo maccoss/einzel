@@ -828,6 +828,13 @@
         </Border>
 
         <StackPanel x:Name="Cards" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Spacing="6">
+          <!-- What the cards are dragged by, off an electrode in the middle of a narrow picture. -->
+          <Border x:Name="CardGrip" IsVisible="False" Height="14" Cursor="SizeAll" HorizontalAlignment="Left"
+                  Background="#F2FFFFFF" BorderBrush="#C9CFD4" BorderThickness="1" CornerRadius="4"
+                  AutomationProperties.Name="Drag to move the card"
+                  ToolTip.Tip="Drag this to move the card off what it covers. It goes back when something else is selected.">
+            <TextBlock Text="&#x2022; &#x2022; &#x2022;" FontSize="9" Foreground="#505860" Margin="10,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
           <!-- A distance being measured: above the other cards, since it is what the clicks are for while it is out. -->
           <Border x:Name="MeasureCard" IsVisible="False"
                   HorizontalAlignment="Left" MaxWidth="360"
@@ -986,6 +993,7 @@
                       <ComboBox x:Name="HoleThrough" MinHeight="26" Padding="6,2" FontSize="12" AutomationProperties.Name="Which way it goes through" />
                     </StackPanel>
                     <ItemsControl x:Name="HoleFields" Width="230" HorizontalAlignment="Left" />
+                    <TextBlock x:Name="HoleNote" FontSize="12" Foreground="#505860" TextWrapping="Wrap" MaxWidth="278" HorizontalAlignment="Left" IsVisible="False" />
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <Button x:Name="CutNow" Content="Cut the hole" MinWidth="56" />
                       <Button x:Name="CutCancel" Content="Cancel" MinWidth="56" />
@@ -1042,6 +1050,15 @@
                         ToolTip.Tip="Move it by the distances typed. The settings that place it still do: one of them changes, or it is given a shift of its own." />
                 <Button x:Name="RemovePlace" Content="Remove"
                         ToolTip.Tip="Stop recording ions at this plane. Undo puts it back." />
+              </StackPanel>
+              <StackPanel x:Name="PlaceSizeRow" Orientation="Horizontal" Spacing="6" IsVisible="False">
+                <TextBlock Text="Radius, mm" FontSize="12" Foreground="#303840" VerticalAlignment="Center" />
+                <TextBox x:Name="PlaceSize" Width="70" MinHeight="26" Padding="5,3" FontSize="12" VerticalContentAlignment="Center" Watermark="no edge"
+                         AutomationProperties.Name="How far the detector reaches from its middle, in millimeters" />
+                <Button x:Name="PlaceSizeSet" Content="Set"
+                        ToolTip.Tip="An ion that passes farther from the middle than this has missed the detector." />
+                <Button x:Name="PlaceNoEdge" Content="No edge"
+                        ToolTip.Tip="Count an ion wherever it reaches the detector's plane." />
               </StackPanel>
               <TextBlock x:Name="PlaceStatus" FontSize="12" Foreground="#8A2A2A" TextWrapping="Wrap" IsVisible="False" />
             </StackPanel>

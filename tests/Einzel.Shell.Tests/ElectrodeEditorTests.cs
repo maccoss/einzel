@@ -328,6 +328,37 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.Equal(made, File.ReadAllText(path));
     }
 
+    /// <summary>One that is turned is cut from the card too, along its own axes, which the card says; the line that did it does it again.</summary>
+    [Fact]
+    public void AHoleIsCutInATurnedOneFromTheCard()
+    {
+        var path = Path.Combine(_root, "tilted.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+
+        var editor = new ElectrodeEditor(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+        editor.Select(Clicked("plate"));
+        Assert.Null(editor.HoleNote);
+
+        File.WriteAllText(path, ElectrodeCommand.Turn(path, "plate", "z", 33.0).Text);
+        var before = File.ReadAllText(path);
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        editor = new ElectrodeEditor(session);
+        editor.Select(Clicked("plate"));
+        Assert.Contains("'plate' is turned", editor.HoleNote, StringComparison.Ordinal);
+
+        // The boxes are of the plate as it was: 30 by 4 by 18 about (50, 11, 0).
+        Assert.Equal(1, editor.HoleWay);
+        Assert.Equal(["4.5", "50", "0"], editor.HoleForm(0, 1).Select(f => f.Value));
+        Assert.True(editor.Cut(1, editor.HoleForm(0, 1)), editor.Status);
+
+        var made = File.ReadAllText(path);
+        Assert.Contains("holesTurn", made, StringComparison.Ordinal);
+        var command = Assert.Single(session.Actions.Select(a => a.Command), c => c.StartsWith("einzel electrode cut", StringComparison.Ordinal));
+        File.WriteAllText(path, before);
+        Assert.Equal(0, Einzel.Cli.Program.Main(command.Split(' ')[1..].Select(w => w.Trim('"')).ToArray()));
+        Assert.Equal(made, File.ReadAllText(path));
+    }
+
     /// <summary>
     /// A hole is offered where the ions meet the electrode, the thin way through it; one is cut and filled in from the card, and the
     /// lines that did it do it again.
@@ -913,7 +944,7 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.EndsWith(" --name plate --element 0 --about y --degrees -12.5", session.Actions[^1].Command, StringComparison.Ordinal);
 
         editor.Select(Clicked("plate"));
-        Assert.Equal(["about y"], editor.TurnWays);
+        Assert.Equal(["about x", "about y", "about z"], editor.TurnWays);
     }
 
     /// <summary>What a card's box holds may be a formula, with the settings called what the list calls them, and the card says it is one.</summary>

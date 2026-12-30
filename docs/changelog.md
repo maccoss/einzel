@@ -690,3 +690,33 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   **Its review found four faults, all of an electrode that stands square and has not always.** A part turned back keeps its angle setting at 0, and a hole cut then was not said to turn: typing the angle again, or scanning it, left the hole behind. Turned about two axes and back about both, a part was still "turned",
   since cos^2 + sin^2 is not 1 to the last bit at 49 of the whole angles up to 180. A hole that follows its plate by a formula of the plate's own angle, which was the way to write one before, would have been turned twice; the command names the setting that turns both. And a box that says its holes turn could not be shaped by its corners.
+
+- **A turned electrode is cut and resized as it stands.** The window drew a tilted plate in an upright box that touched it at four corners, with no square handles, and refused it a hole: it was turned back, changed and turned again. Its outline follows its sides now, each side has its handle, and a hole goes along
+  the plate's own axes.
+
+  **A side moves the middle the box turns about.** Written into the model as it is for an upright box, 2 mm on one side of a plate at 25 degrees shifts the side across from it, by 0.4 mm. The box is moved back by the difference, which is half the change less half the change turned, so an edit of one side is two changes in the
+  file. The test asks 6,000 places whether they are in the metal, with a hole in the plate and without.
+
+  A hole that does not turn with its box, which a document can have, is along neither's axes, and such a box is still refused both. Its corners are refused too: a prism has no angle in the format.
+
+- **A detector is resized in the picture**, by a square handle off its edge, by typing, and by `einzel detector size --radius-mm`. How large it is decides what a transmission counts, and it was a row under Flight in the list of settings.
+
+  A radius that is a formula stays one, by the rule a move has, so the part of that rule that is not about a direction is `Placement.Change` now and serves both. Seen edge on the ring is a line, so the handle stands off where the view shows it widest.
+
+- **Measure takes the edge of a hole, and the sides of a turned electrode.** An aperture is what a plate is made for, and its width was read off the drawing: 7.9 for 8, with the drawing's corners cut off by up to a cell of its mesh.
+
+  An edge is where two surfaces meet, and the model declares both as distances, so the place is closed in on from the pointer by the two. Nothing in that knows a plate from a rod. Three things in it looked right and were not. The far rim of a hole seen at a slant was taken for the near one.
+  A plate seen from its side had the rim of a hole inside it, where nobody can see it. And a face with a hole in it was "slid to the metal beside the pointer", which is the hole's edge a little to one side, and called exact.
+
+  Fault checks then found seven lines no test looked at, and writing the tests found two more faults: of a hole's two ends the hidden one could be nearer the pointer, was refused, and the one in sight was not tried; and the edge of a notch was not found from outside it.
+
+  **It took 45 ms at every move of the pointer on `linear-ion-trap-3d`**, where it had taken 4, since each question projected the whole picture again and an edge asks up to twenty. The triangles are sorted by where on the screen they are once for each place of the camera (`ScreenIndex`), and a move takes 0.5 ms. The two ways are held to the same answer.
+
+- **Any electrode in a volume is turned but a sphere, about one axis after another**: a cylinder, a prism, a swept outline and a box. A rod could lie only along x, y or z, a wedge could not be turned at all, and a plate turned about one axis was refused a second. They take the list of turns a part from a file has had since
+  schema 0.23, always about their own middle (schema 0.39). Below the library it is what a tilted box is: the point asked about is turned back. Cutting, resizing, the handles and measuring follow the shape's own axes, as they did a box's.
+
+  **The test of it found metal that had been missed since a hole could be cut in a swept outline.** Where a line first meets a swept outline is found by taking the stretches between its crossings and asking the middle of each, and it was asked of the electrode with its holes. A stretch through a ring's wall with a hole half way along it was open all through, so an
+  ion, and an arm of the mesh, went through the metal on either side. No shipped model has a hole in a swept ring. The solver-behavior version goes to 20.
+
+  **The first look at it had two boxes round the rod**, one along its sides and an upright one that touched it at the corners: the picture's own mark of what is selected had never turned. It does now, in a still as well, a mirror image's too. The card lay over the handle the rod is turned by, and in a picture that narrow both
+  sides do. It is dragged aside by a bar above it. And the list of axes went back to x after each turn, since a rod turned once can be turned about an axis more.

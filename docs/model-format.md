@@ -1,4 +1,4 @@
-# Model format, schema 0.38
+# Model format, schema 0.39
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -278,8 +278,8 @@ another potential shares no metal with the plate; and in a drawing.
 - A hole narrower than the electrode is its smallest feature, for the mesh warnings and
   for how far the solver coarsens.
 - Under a `repeat`, a hole's placement may use the repeat's index.
-- **`"holesTurn": true` turns the holes with the electrode** (schema 0.38), for a `box` or a
-  `mesh`. Each hole is then written where it is before `tiltHalfTurns` or `rotate` turns the
+- **`"holesTurn": true` turns the holes with the electrode** (schema 0.38), for any shape
+  that can be turned. Each hole is then written where it is before `tiltHalfTurns` or `rotate` turns the
   electrode, and goes round with it about the same point, so an aperture stays square to its
   plate at any angle and the angle can be scanned. Left out, a hole is where its own numbers
   put it, whatever the electrode does. A box whose holes turn may be tilted by up to 1 half
@@ -925,7 +925,7 @@ outline's own combined with the slab's, exactly as a box combines its three, so 
 cut cells; its first crossing walks the outline's crossings and takes the first interval
 that is inside both the outline and the slab, so a re-entrant outline finds a link's entry
 through its notch. A square prism reproduces a box to 3e-18 m in distance and to the bit in a
-solve. A prism may not be tilted: write the tilt into the outline.
+solve. A prism takes no `tiltHalfTurns`; it is [turned by `rotate`](#any-shape-but-a-sphere-may-be-turned-schema-039).
 
 ### A revolve: the polygon, swept round an arc
 
@@ -954,8 +954,8 @@ Half turns for the same reason everything angular here uses them — `double.Cos
 `double.SinPi` are exact at quarter turns, where `Math.Cos(Math.PI / 2)` is 6.1e-17 and a
 cap at a right angle lands a hair off the axis. `2.0` is a full revolution and is the only
 value for which the ends close; the sweep must be positive and no more than that.
-`lower`/`upper` are refused, since the sweep is what bounds it, and a `tilt` is refused for
-the same reason a prism's is: write it into the outline.
+`lower`/`upper` are refused, since the sweep is what bounds it, and
+`tiltHalfTurns` is refused as a prism's is: `rotate` turns it.
 
 **The signed distance reduces to the outline's own inside the sweep.** Resolve the query
 into (radius, along) and the distance to the solid of revolution *is* `PolygonDistance` —
@@ -1909,7 +1909,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.38 all load, and a test reads a document at every version the
+Schema 0.1 through 0.39 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed. That has one exception, made before
@@ -1931,8 +1931,8 @@ STEP file with its `chordTolerance`, 0.30 the `importedMagnetic` field element, 
 a `source` on a species, 0.32 `imageCharges` in a packet's self-field, 0.33 the
 American spelling of the keys, 0.34 several `species` with `"spaceCharge": "direct"`,
 0.35 a `recorded` source, 0.36 a gas's `crossSectionSpeedExponent`, 0.37 a mesh's
-`rotateAbout`, and an `energyFraction` and an `energyFractionSpread` by formula, and 0.38
-`holesTurn` on an electrode. All but 0.33 are
+`rotateAbout`, and an `energyFraction` and an `energyFractionSpread` by formula, 0.38
+`holesTurn` on an electrode, and 0.39 `rotate` on a volume's typed shapes. All but 0.33 are
 purely additive, and 0.33 still reads what came before it, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,
@@ -2108,6 +2108,35 @@ half a turn is refused rather than wrapped, because every orientation of a box i
 within that and a document meaning 0.05 and writing 5 has made a unit mistake.
 
 The tilt is about the box's own center, and applies to boxes only.
+
+### Any shape but a sphere may be turned (schema 0.39)
+
+`rotate` is the list of turns an imported part takes, on a `box`, a `cylinder`, a `prism` or a
+`revolve`: each `about` one of `x`, `y` and `z`, one after another in the order written.
+
+```json
+{
+  "name": "deflector", "shape": "prism", "axis": "z",
+  "lower": { "value": -3, "unit": "mm" }, "upper": { "value": 1, "unit": "mm" },
+  "vertices": [ ...three corners or more... ],
+  "rotate": [
+    { "about": "z", "halfTurns": { "expression": "wedgeHalfTurns", "unit": "1" } },
+    { "about": "x", "halfTurns": { "value": 0.1, "unit": "1" } }
+  ],
+  "potential": { "value": 100, "unit": "V" }
+}
+```
+
+- **It turns about the middle of the box the shape is in before it is turned**, which for a
+  ring is its center and for a cylinder its middle. There is no `rotateAbout`: that is for a
+  part whose file has an origin of its own.
+- **Its own numbers are of the shape before the turn**: corners, ends, radius, axis, and the
+  holes where `holesTurn` is `true`.
+- **A box has `tiltHalfTurns` or `rotate`, not both.** One angle about one axis is the same box
+  either way, to the bit. A box that has to be turned about a second axis is written with `rotate`.
+- A `sphere` is refused one, being the same every way round.
+
+`einzel electrode turn` writes it.
 
 ### It is a rotation of the query, not a fourth shape
 

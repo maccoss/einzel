@@ -1691,13 +1691,13 @@ A plain ring dragged at one corner is a cone, and a plate a wedge. A box has thr
 
 The drawn surface of a slanted face in a volume is stepped at the cells of the mesh. The field is not: it is solved with the electrode's own distance.
 
-**Not done**: a handle for a swept shape, a CAD part or a tilted box, moving the points of a curve, and adding a swept shape from the window.
+**Not done**: a square handle for a swept shape or a CAD part, moving the points of a curve, and adding a swept shape from the window.
 
-**An electrode is turned on its card**, about x, y or z by a number of degrees (`einzel electrode turn`). The row is there for the shapes the format can turn, a box and an imported part. It is renamed there too.
+**An electrode is turned on its card**, about x, y or z by a number of degrees (`einzel electrode turn`). The row is there for everything in a volume but a sphere, and offers the axes it can be turned about: not the one a rod or a ring is round. It is renamed there too.
 
-**Or by the round handle off its corner** (`ElectrodeTurn`). A drag round the electrode turns it about the one of x, y and z that points most nearly at the viewer, which is the turn it looks like; for another axis, turn the picture first. A box turned already goes on about its own axis, and has no handle in
-a view that shows that turn from its edge. The angle it comes to is a whole number of degrees, and square within three of it; type a finer one. Brought back to where it was taken hold of, it changes nothing. Where another handle is in the way it stands off the next corner. The outline goes round with the mouse, a mirror image's the other way, and the picture follows where the model is quick to solve. While a box is turned the format takes no other size,
-shape or hole for it, and the card says to turn it back for those. The holes it has already turn with it. Checked in a live window: a plate dragged to 17 degrees, dropped, and dragged back to square, which left the file as it was; and one with a hole cut in it, whose hole went round with it.
+**Or by the round handle off its corner** (`ElectrodeTurn`). A drag round the electrode turns it about the one of x, y and z that points most nearly at the viewer, which is the turn it looks like; for another axis, turn the picture first. One turned already about one axis is turned about
+another as well. The angle it comes to is a whole number of degrees, and square within three of it; type a finer one. Brought back to where it was taken hold of, it changes nothing. Where another handle is in the way it stands off the next corner. The outline goes round with the mouse, a mirror image's the other way, and the picture follows where the model is quick to solve. Its outline then follows its sides, and so do its square handles: a side is pulled the way it
+faces, and the one across from it stays where it is. The sides are called as they were before the turn. A hole cut in it goes along its own axes, which the form says. Only its corners cannot be moved while it is turned. The holes it has turn with it. Checked in a live window: a plate dragged to 17 degrees, dropped, and dragged back to square, which left the file as it was; and one with a hole cut in it, whose hole went round with it.
 
 **A hole is cut from the card, and one electrode is made into a row** (`einzel electrode cut`, `fill` and `repeat`). A cross-section is offered a slit that goes right through its thin side, and a solid a round hole. **Cut a hole...** and **Repeat...** each open a short form in place of the card's other rows, filled in with what is likeliest: a hole
 where the ions meet the metal, and as many electrodes as there is room for, up to five, with gaps as wide as they are. A row's count and spacing are then settings in the list. Checked in a live window: a plate that stopped the ions was cut and let them
@@ -1710,6 +1710,8 @@ answers, since the file does not say. A file from outside the project is copied 
 
 **The card stands on the side of the picture where it covers less of what it is about** (`CardSide`). That is decided when something is selected, or when its card grows, and kept until then, so the card does not change sides
 under the hand.
+
+In a narrow picture neither side is clear of an electrode in the middle, and its handles are then under the card. **The bar with three dots above a card drags it aside**, over the lists beside the picture as well. It stays there until something else is selected.
 
 ### Where ions start, end and are recorded can be clicked and dragged
 
@@ -1731,9 +1733,12 @@ instruments too slow to follow an electrode, because where ions start seldom has
 - Dragged where it cannot stand, into an electrode or behind the detector, it goes back and the card says why.
 
 **Checked in a live window** on the einzel lens, by mouse messages sent to it: each of the three clicked and dragged, one refused, a cut open, a wrong distance typed,
-a plane removed, and an undo. **Not done**: a handle for a detector's radius.
+a plane removed, and an undo.
 
-**Each is turned by the square at the end of the line from it**, which swings the way it points. It goes in whole degrees about one of the model's axes, and onto an axis within three degrees of one. The ions follow as they do for a move. The card
+**A detector's size is changed by the square handle off its edge**, or typed in the box on its card, and **No edge** has it collect wherever its plane is reached (`einzel detector size`). The handle is where
+the view shows the ring widest, and goes to the other end where the round one is in its way. One with no edge has no handle, since there is nothing to take hold of: typing a radius gives it one. Pulled in past the middle it stops one step short of nothing.
+
+**Each is turned by the round handle at the end of the line from it**, which swings the way it points. It goes in whole degrees about one of the model's axes, and onto an axis within three degrees of one. The ions follow as they do for a move. The card
 has the direction as numbers. Either is journaled as `einzel source|detector|plane turn --facing`.
 
 ### What an electrode holds is set on its card
@@ -2240,7 +2245,11 @@ changed; `einzel probe --line-mm ... --to-mm ...` gives the same length.
 
 **Checked in a live window** on the einzel lens, from the side and cut open, where its 6 mm gap reads 6 mm, and on the linear ion trap in three dimensions, where finding the place under the
 pointer takes 2 to 6 ms. The line that follows the pointer was looked at in a build changed to ignore the pointer leaving, which a mouse driven by messages always seems to do.
-**Not done**: the edge of a hole cut in a volume electrode is not taken, only faces square to an axis and the outlines of cross-sections.
+**The edge of a hole is taken too**, and the sides of an electrode that is turned. A hole's edge is where its wall meets the electrode's surface, both as the model declares them, so it is found in an electrode of any shape: a bore through
+the round side of a rod as well as an aperture in a plate. A round hole is taken at the four ends of its two widths where one is within reach, which makes 8 mm of two clicks a hand puts nearly opposite each other. Just inside the
+hole counts, whatever stands behind it. An edge that metal hides is not taken. A turned electrode is measured along its own axes.
+
+**Not done**: the edges of a shape swept from an outline, or of a part from a file, that are not square to an axis.
 
 ### Clicking the path of an ion
 
