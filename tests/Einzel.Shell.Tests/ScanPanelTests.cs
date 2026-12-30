@@ -627,6 +627,7 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         scan.Threshold = "1000";
         Assert.False(await scan.DoAsync(OneAtATime()));
         Assert.Empty(scan.Best);
+        Assert.DoesNotContain(scan.Plot?.Notes ?? [], n => n.Contains("interval", StringComparison.Ordinal));
         Assert.StartsWith("axis crossing does not cross", scan.Status, StringComparison.Ordinal);
         Assert.Contains("Use Scan a range (on the Scan tab)", scan.Status, StringComparison.Ordinal);
         output.WriteLine(scan.Status);

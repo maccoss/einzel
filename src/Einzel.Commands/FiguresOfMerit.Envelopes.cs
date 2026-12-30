@@ -296,9 +296,9 @@ public static partial class FiguresOfMerit
         {
             try
             {
-                // A sharing of its own, so that the declared mesh's field is still the one held
-                // for the figure after this.
-                using var apart = FieldAssembly.ShareWithin();
+                // Beside the declared mesh's field, which is still held for the figure after this, as
+                // this one is: the places along three axes are asked of the same coarser mesh.
+                using var apart = FieldAssembly.ShareApart();
                 var crossed = place(MeshUncertainty.Coarsened(declared), found.Add);
 
                 return found.Exists(w => w.Severity == WarningSeverity.ValidityViolation) ? null : crossed;
