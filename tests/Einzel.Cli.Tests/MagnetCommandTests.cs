@@ -286,6 +286,9 @@ public sealed class MagnetCommandTests : IDisposable
 
             // The box: the arrow's length follows it only once it is drawn again.
             Assert.Equal(then.Lines.Take(6).SelectMany(l => l).Select(v => Math.Round(v, 6) + 0.0), during.Lines.Take(6).SelectMany(l => l).Select(v => Math.Round(v, 6) + 0.0));
+            // And the arrow is in the middle of it, where it begins.
+            var ((ax, ay), (bx, by)) = ((during.Lines[6][0], during.Lines[6][1]), (then.Lines[6][0], then.Lines[6][1]));
+            Assert.Equal((0.0, 0.0), (Math.Round(ax - bx, 6) + 0.0, Math.Round(ay - by, 6) + 0.0));
             Assert.Equal(then.Handles.SelectMany(h => new[] { Math.Round(h.XPx, 6), Math.Round(h.YPx, 6) }), during.Handles.SelectMany(h => new[] { Math.Round(h.XPx, 6), Math.Round(h.YPx, 6) }));
 
             var pushed = ViewportMarks.Resize(mark, handle, -99.0 * handle.AcrossPx, -99.0 * handle.DownPx);
@@ -306,6 +309,7 @@ public sealed class MagnetCommandTests : IDisposable
 
         var read = Model("example", "magnetic-sector-imported");
         Assert.Equal("/args/--magnet", Path(() => PlaceCommand.Resize(read, "1", "high-x", 1.0)));
+        Assert.Contains("as large as the file says", Assert.Throws<EinzelException>(() => PlaceCommand.Resize(read, "1", "high-x", 1.0)).Errors[0].Constraint, StringComparison.Ordinal);
         var mark = ViewportMarks.Of(ViewportCommand.Execute(read)).Single(m => m.Kind == PlaceKind.Magnet);
         Assert.Empty(ViewportMarks.SideHandles(mark, null, [0.02, 0, 0, 0, 0, 0.02, 0, 0, 0, 0, 0.001, 0, -1.0, 0, 0, 1], 800, 600));
 
