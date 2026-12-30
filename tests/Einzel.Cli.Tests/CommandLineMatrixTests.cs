@@ -54,6 +54,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["electrode remove"] = ["{root}/models/lens.json", "--dry-run", "--name", "center"],
         ["electrode resize"] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--face", "high-x", "--grow-mm", "0.1"],
         ["electrode turn"] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--about", "x", "--degrees", "10"],
+        ["electrode corner"] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--corner", "1", "--by-mm", "0.1,0", "--along", "z"],
         ["electrode cut"] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--radius-mm", "1"],
         ["electrode repeat"] = ["{root}/models/rods.json", "--dry-run", "--name", "rodXPlus", "--count", "2", "--by-mm", "20,0"],
         ["electrode fill"] = ["{root}/models/holed.json", "--dry-run", "--name", "plate"],
@@ -215,6 +216,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["axis"] = ("z", "w"),
         ["through"] = ("z", "w"),
         ["hole"] = ("1", "first"),
+        ["corner"] = ("1", "first"),
+        ["along"] = ("z", "sideways"),
         ["step-volts"] = ("1", "abc"),
         ["count"] = ("2", "1.5"),
         ["shape"] = ("rectangle", "blob"),
@@ -292,6 +295,11 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("electrode turn", "name")] = ["{root}/models/box.json", "--dry-run", "--about", "x", "--degrees", "10"],
         [("electrode turn", "about")] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--degrees", "10"],
         [("electrode turn", "degrees")] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--about", "x"],
+        [("electrode corner", "name")] = ["{root}/models/box.json", "--dry-run", "--corner", "1", "--by-mm", "0.1,0", "--along", "z"],
+        [("electrode corner", "corner")] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--by-mm", "0.1,0", "--along", "z"],
+        [("electrode corner", "by-mm")] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--corner", "1", "--along", "z"],
+        [("electrode corner", "along")] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--corner", "1", "--by-mm", "0.1,0"],
+        [("electrode corner", "remove")] = ["{root}/models/box.json", "--dry-run", "--name", "plate", "--corner", "1", "--along", "z"],
         [("electrode cut", "name")] = ["{root}/models/box.json", "--dry-run", "--radius-mm", "1"],
         [("electrode cut", "radius-mm")] = ["{root}/models/box.json", "--dry-run", "--name", "plate"],
         [("electrode cut", "size-mm")] = ["{root}/models/box.json", "--dry-run", "--name", "plate"],
@@ -377,6 +385,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("probe", "of")] = ("field", "strength"),
         [("electrode turn", "about")] = ("x", "sideways"),
         [("electrode turn", "name")] = ("plate", null),
+        [("electrode corner", "name")] = ("plate", null),
+        [("electrode corner", "by-mm")] = ("0.1,0", "1,2,3"),
         [("electrode cut", "name")] = ("plate", null),
         [("electrode repeat", "name")] = ("rodXPlus", null),
         [("electrode repeat", "by-mm")] = ("20,0", "1"),
@@ -553,7 +563,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
                 // the switch, and that refusal is its own test: a cycle mean of a static field.
                 if (!given.Contains("--" + flag) && (verb, flag) != ("render surface", "cycle-mean"))
                 {
-                    yield return new Case(verb, "valid", [.. words, .. given, "--" + flag], null);
+                    yield return new Case(verb, "valid", [.. words, .. Forms.GetValueOrDefault((verb, flag), given), "--" + flag], null);
                 }
             }
 

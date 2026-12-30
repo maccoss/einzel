@@ -62,6 +62,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - **Turn things in the window.** Drag the square at the end of the line from a source, a detector or a recording plane and the ions follow. A box or an imported part turns by degrees typed on its card.
   `einzel source|detector|plane turn --facing` and `einzel electrode turn` do the same.
 - **Rename an electrode on its card**, or with `einzel electrode rename`.
+- **Shape an electrode by its corners**: press **Change**, then **Corners...**, and drag a corner. A ring becomes a cone and a plate a wedge. Drag one of the small handles between two corners to make another. `einzel electrode corner` does the same.
 - **Cut a hole in an electrode from its card**, round or rectangular. It is offered where the ions meet the metal, goes with the electrode when that is moved, and can be filled in again. `einzel electrode cut` and `fill` do the same.
 - **Make one electrode into a row**: a stack of rings, or plates evenly spaced. Say how many, how far apart, how much each is higher in voltage, and whether the RF alternates. `einzel electrode repeat` does the same.
 - The window's help, its advice under a figure, the Project tab and the report use the words of the lists and buttons, and a value is shown with all its digits, a random seed included.
@@ -290,6 +291,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - A part from a file that has been turned keeps its angle about its own middle, so the angle can be typed over, scanned or turned back without the part moving away (`rotateAbout` on a mesh, schema 0.37). A part with a hole cut in it is no longer turned without the hole.
 - A detector turned away from the ions and back again is where it was. It could end up on the ion source, and the flight was over at once.
 - Renaming an electrode the detector collects leaves the others that name covered still collected.
+- **Side** shows a model of one ring, a Paul trap or an orbital trap from its side. It had shown the end.
+- The history says both parts of a move along two axes.
 - A hole that would touch no metal is refused, and one left to itself is put where the metal is.
 - An electrode that a phase of the sequence drives is no longer given a formula that quietly takes it away from the phase.
 - A study file of a parameter that every phase sets is refused. It gave the same answer at every point.

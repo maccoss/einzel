@@ -648,3 +648,20 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   the gas they do. In a gas that flows, both are of the speed between the ion and the gas: one carried by a jet had been given the collisions of an ion shot through it.
 
   **An ion standing in a very fast jet lost collisions.** The rate they are drawn under allowed for the gas's warmth and not its flow. It was flagged when it happened (`collisions.rate-underestimated`), and does not now.
+
+- **An electrode is shaped by its corners**, by dragging them in the picture and as `einzel electrode corner`. The window could make rectangles and disks. A cone, a wedge or a skimmer was written in the model's text, corner by corner.
+
+  A rectangle becomes a polygon and a box a prism as its first corner moves, with the formulas of its sides kept, so the settings that sized it still size it. A new corner is written as the one before it with a shift of its own and not as the middle of its neighbors: then neither of them carries it
+  when it is moved. Settings are called by the corner's number, and the number changes when an earlier corner goes; the settings are renamed with it, and a study that names one is warned of.
+
+  Over a thousand corners of the shipped devices were moved, one at a time, and every other corner of every electrode stayed where it was. The validator refused 64 of the moves, nearly all of them in the two Astral models.
+
+  **"Side" showed the end of a ring.** Found by looking at the first cone. An instrument was taken to run along z where its metal is half as wide again as it is long, and any ring is as wide as it is high. The flights count now, and so does the height. Five of the
+  seventy shipped models are seen another way for it: the empty round box, two orbital traps and two Paul traps, all of them turned about x.
+
+  The history gave a two-axis move as its second half only, and now gives both.
+
+  **Its review found seven faults, five of them in what a corner shares with the other edits.** A resize says that a hole no longer comes out, and refuses to leave nothing of an electrode; the corners did neither. A corner added after one tied to a formula ended in a null reference, as did a model with a side
+  missing. Taking out a corner could give its setting's name to the next one with no word of it, since the check looked at the settings still there. With the corners open, a second box showed the outline seen on its edge.
+
+  **A corner added to a funnel's ring was half way in the first ring only**, 4 mm from where the picture showed it in the twentieth. Where copies differ in shape no one distance is half way in all, so there it is written as a formula of both ends of the edge. Neither end carries it along when it is dragged.

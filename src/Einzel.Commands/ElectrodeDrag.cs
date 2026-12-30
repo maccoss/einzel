@@ -12,13 +12,16 @@ public sealed record ElectrodeStep(char Axis, double Mm, IReadOnlyList<double> B
     /// </summary>
     public string? Face { get; init; }
 
+    /// <summary>What is done to one corner of its outline, where that is what goes; <see cref="Mm"/> is then the farther of the two ways it goes.</summary>
+    public CornerChange? Corner { get; init; }
+
     /// <summary>The way a source, a detector or a plane is turned to point, where it is turned and not moved.</summary>
     public IReadOnlyList<double>? Facing { get; init; }
 
     /// <summary>Whether another step takes the electrode to the same place.</summary>
     /// <param name="other">The other, or null.</param>
     /// <returns>True where they are the same change.</returns>
-    public bool Same(ElectrodeStep? other) => other is not null && other.Face == Face && (Facing is null ? other.Facing is null : other.Facing?.SequenceEqual(Facing) == true) && other.ByMm.SequenceEqual(ByMm) && other.Mm == Mm;
+    public bool Same(ElectrodeStep? other) => other is not null && other.Face == Face && (Corner is null ? other.Corner is null : Corner.Same(other.Corner)) && (Facing is null ? other.Facing is null : other.Facing?.SequenceEqual(Facing) == true) && other.ByMm.SequenceEqual(ByMm) && other.Mm == Mm;
 }
 
 /// <summary>
@@ -135,7 +138,7 @@ public static class ElectrodeDrag
         return Steps.First(m => m * decade >= least * (1.0 - 1e-9)) * decade;
     }
 
-    /// <summary>The box round the selected electrode, where a drag would put it, as lines on the picture.</summary>
+    /// <summary>The box round the selected electrode, where a drag would put it, as lines on the picture; its own outline while a corner is dragged.</summary>
     /// <param name="scene">The scene drawn.</param>
     /// <param name="hidden">Names left out of it.</param>
     /// <param name="selected">The electrode drawn as selected.</param>
@@ -151,6 +154,12 @@ public static class ElectrodeDrag
     {
         ArgumentNullException.ThrowIfNull(electrode);
         ArgumentNullException.ThrowIfNull(matrix);
+
+        if (step?.Corner is { } corner && electrode.Outlines.Length > 0)
+        {
+            return ElectrodeOutline.Lines(
+                scene, hidden, selected, electrode, corner.Along?[0] ?? electrode.Outlines[0], step, matrix, widthPx, heightPx);
+        }
 
         var lines = new List<IReadOnlyList<double>>();
         var byMm = step?.ByMm ?? [0.0, 0.0, 0.0];

@@ -210,6 +210,75 @@ public static partial class ElectrodeCommand
                 || (Out(e.First.High[a], h.First.High[a], 1) && !Out(e.Second.High[a], h.Second.High[a], 1)))));
     }
 
+    /// <summary>Whether a mouth of a hole is behind metal that was open before.</summary>
+    /// <remarks>
+    /// Asked of the metal at the mouth and not of the box round the electrode, since a corner drawn out to one side makes the box larger and
+    /// covers nothing.
+    /// </remarks>
+    private static bool Covered(CompiledModel before, CompiledModel after, int element, string name, bool repeated)
+    {
+        var (was, now) = (Mouths(before), Mouths(after));
+
+        return was.Count == now.Count && was.Zip(now).Any(m => !m.First && m.Second);
+
+        List<bool> Mouths(CompiledModel model)
+        {
+            var covered = new List<bool>();
+
+            if (model.Fields[element].Solve3D is { } volume)
+            {
+                foreach (var e in volume.Electrodes.Where(e => Names(name, repeated, e.Name)))
+                {
+                    foreach (var h in e.Holes)
+                    {
+                        covered.AddRange(Behind(
+                            [h.Bounds.MinX, h.Bounds.MinY, h.Bounds.MinZ], [h.Bounds.MaxX, h.Bounds.MaxY, h.Bounds.MaxZ], p => e.SignedDistance(p[0], p[1], p[2])));
+                    }
+                }
+
+                return covered;
+            }
+
+            foreach (var e in (model.Fields[element].Solve?.Electrodes ?? []).Where(e => Names(name, repeated, e.Name)))
+            {
+                foreach (var b in e.Holes.Select(PlaneBounds).OfType<(double[] Low, double[] High)>())
+                {
+                    covered.AddRange(Behind([.. b.Low.Select(v => 1e-3 * v)], [.. b.High.Select(v => 1e-3 * v)], p => e.SignedDistance(p[0], p[1])));
+                }
+            }
+
+            return covered;
+        }
+
+        // Each way out of a hole's box, low and high along each axis: whether there is metal a hair past it, in its middle or near its rim.
+        static IEnumerable<bool> Behind(double[] low, double[] high, Func<double[], double> metal)
+        {
+            const double Hair = 1e-7;
+
+            for (var axis = 0; axis < low.Length; axis++)
+            {
+                foreach (var end in new[] { low[axis] - Hair, high[axis] + Hair })
+                {
+                    double[] middle = [.. low.Zip(high, (a, b) => 0.5 * (a + b))];
+                    middle[axis] = end;
+                    var points = new List<double[]> { middle };
+
+                    foreach (var other in Enumerable.Range(0, low.Length).Where(o => o != axis))
+                    {
+                        foreach (var way in new[] { -0.45, 0.45 })
+                        {
+                            var at = (double[])middle.Clone();
+                            at[other] += way * (high[other] - low[other]);
+                            points.Add(at);
+                        }
+                    }
+
+                    yield return points.Exists(p => metal(p) < 0.0);
+                }
+            }
+        }
+    }
+
     private sealed partial class Editing
     {
         // Settings, with how much each is to change by, in meters.

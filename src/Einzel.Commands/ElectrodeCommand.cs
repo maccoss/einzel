@@ -49,6 +49,15 @@ public sealed record DeclaredElectrode(
     /// <summary>Whether it can be made into a row of electrodes like it.</summary>
     public bool Repeats { get; init; }
 
+    /// <summary>The axes its outline can run along where it can be shaped by its corners, as letters; empty where it cannot.</summary>
+    public string Outlines { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The corners of its outline in order, a rectangle's from its lowest one round; empty for a box, which has one outline for each
+    /// axis, and where it cannot be shaped by them.
+    /// </summary>
+    public IReadOnlyList<ElectrodeCorner> Corners { get; init; } = [];
+
     /// <summary>How many holes are cut in it.</summary>
     public int Holes { get; init; }
 
@@ -66,6 +75,30 @@ public sealed record DeclaredElectrode(
 
     /// <summary>Each copy's own corners in millimeters; empty where the model does not validate.</summary>
     internal IReadOnlyList<(string Name, double[] Low, double[] High)> Parts { get; init; } = [];
+
+    /// <summary>The corners of one copy's outline.</summary>
+    /// <param name="along">The axis the outline runs along, of <see cref="Outlines"/>.</param>
+    /// <param name="copy">The copy's name; the first for one there is not.</param>
+    /// <returns>The corners and curves in order; none where it cannot be worked out.</returns>
+    public IReadOnlyList<ElectrodeCorner> CornersAlong(char along, string? copy = null)
+    {
+        if (!Drawn.TryGetValue(along, out var copies) || copies.Count == 0)
+        {
+            return [];
+        }
+
+        var which = Math.Max(0, Parts.ToList().FindIndex(p => p.Name == copy));
+
+        return
+        [
+            .. copies[Math.Min(which, copies.Count - 1)].GroupBy(p => p.Entry).Select(e =>
+                new ElectrodeCorner(e.Key + 1, e.First().Corner ? [e.First().A, e.First().B] : null, e.Count())),
+        ];
+    }
+
+    /// <summary>The outline of each copy for each axis of <see cref="Outlines"/>, in the order of <see cref="Parts"/>; empty where it cannot be worked out.</summary>
+    internal IReadOnlyDictionary<char, IReadOnlyList<IReadOnlyList<ElectrodeCommand.OutlinePoint>>> Drawn { get; init; } =
+        new Dictionary<char, IReadOnlyList<IReadOnlyList<ElectrodeCommand.OutlinePoint>>>();
 
     /// <summary>The corners of the box its field is solved in, past which none of it is drawn; null where the model does not validate.</summary>
     internal (double[] Low, double[] High)? Solved { get; init; }
@@ -394,6 +427,7 @@ public static partial class ElectrodeCommand
     {
         var root = JsonNode.Parse(ModelJson.Write(ModelJson.Parse(text)))!.AsObject();
         var model = ModelValidator.Validate(ModelJson.Parse(text), null, Path.GetDirectoryName(absolute)).Model;
+        var known = model?.Parameters.Values();
         var found = new List<DeclaredElectrode>();
 
         foreach (var (element, volume, solve) in SolvesOf(root))
@@ -409,6 +443,10 @@ public static partial class ElectrodeCommand
 
                 var name = NameOf(electrode, i);
                 var parts = model is null ? [] : PartsOf(model, element, name, electrode["repeat"] is not null);
+                var outlines = OutlinesOf(solve, electrode, volume);
+                var drawn = outlines.ToDictionary(
+                    way => way,
+                    way => (IReadOnlyList<IReadOnlyList<OutlinePoint>>)[.. parts.Select((p, copy) => OutlineOf(electrode, "xyz".IndexOf(way, StringComparison.Ordinal), known!, copy, (p.Low, p.High)) ?? [])]);
                 var (volts, supplies) = HeldBy(model, root, solve, electrode, element, name, electrode["repeat"] is not null);
 
                 found.Add(new DeclaredElectrode(
@@ -424,6 +462,9 @@ public static partial class ElectrodeCommand
                     Turns = TurnsOf(solve, electrode, volume),
                     Cuts = CutsOf(solve, electrode, volume),
                     Repeats = Repeats(solve, electrode, volume),
+                    Outlines = outlines,
+                    Corners = outlines.Length == 1 ? CornersOf(electrode, (drawn[outlines[0]] is [var first, ..] ? first : null)) : [],
+                    Drawn = drawn,
                     Holes = (electrode["subtract"] as JsonArray)?.Count ?? 0,
                     Volts = volts,
                     Formula = WorkedOutAs(root, electrode["potential"]),
@@ -1004,22 +1045,13 @@ public static partial class ElectrodeCommand
 
                 var own = Unused(into + setting[from.Length..]);
 
-                // In its place among the others, since that is the order they are listed in.
-                var all = Parameters.Select(p => (Name: p.Key == setting ? own : p.Key, Value: p.Value?.DeepClone())).ToList();
-
-                Parameters.Clear();
-
-                foreach (var (called, value) in all)
-                {
-                    Parameters[called] = value;
-                }
+                Recall(setting, own);
 
                 if ((string?)Parameters[own]!["description"] is { } about)
                 {
                     Parameters[own]!["description"] = about.Replace($"'{target.Name}'", $"'{to}'", StringComparison.Ordinal);
                 }
 
-                Rename(_root, setting, own);
                 _changed.Add($"setting {setting} is called {own}");
             }
 
@@ -1027,6 +1059,27 @@ public static partial class ElectrodeCommand
             _changed.Add($"{to} was called {target.Name}");
 
             return target with { Name = to };
+        }
+
+        /// <summary>Calls a setting something else, wherever the document uses it.</summary>
+        private void Recall(string setting, string own)
+        {
+            // In its place among the others, since that is the order they are listed in.
+            var all = Parameters.Select(p => (Name: p.Key == setting ? own : p.Key, Value: p.Value?.DeepClone())).ToList();
+
+            Parameters.Clear();
+
+            foreach (var (called, value) in all)
+            {
+                Parameters[called] = value;
+            }
+
+            Rename(_root, setting, own);
+
+            if (_values is { } known && known.Remove(setting, out var stands))
+            {
+                known[own] = stands;
+            }
         }
 
         public void Remove(Target target)
@@ -1094,7 +1147,7 @@ public static partial class ElectrodeCommand
                 ? PartsOf(was, target.Element, target.Name, repeated).Count
                 : parts.Count);
 
-            var stoodAt = _before.Model is { } earlier && action is "move" or "resize" ? PartsOf(earlier, target.Element, target.Name, repeated) : [];
+            var stoodAt = _before.Model is { } earlier && action is "move" or "resize" or "corner" ? PartsOf(earlier, target.Element, target.Name, repeated) : [];
 
             // What it holds says nothing of where it is.
             if (action is not ("set" or "rename") && parts.Count > 0 && BoxOf(after.Model!, target.Element) is { } box)
@@ -1109,7 +1162,7 @@ public static partial class ElectrodeCommand
                 // A stop is put outside its field's box on purpose, to catch what gets past; it can
                 // be moved about out there. Where one stood is not known of a model that did not
                 // validate, and the note below says enough.
-                if (parts.All(Outside) && (action is not ("move" or "resize") || (stoodAt.Count > 0 && !stoodAt.All(Outside))))
+                if (parts.All(Outside) && (action is not ("move" or "resize" or "corner") || (stoodAt.Count > 0 && !stoodAt.All(Outside))))
                 {
                     refused = true;
                     errors =
@@ -1139,7 +1192,7 @@ public static partial class ElectrodeCommand
             }
 
             // The first is known of any model, and the second only of one that validates.
-            if (_emptied || (action is "resize" or "cut" && errors.Count == 0 && parts.Count > 0 && Hollow(after.Model!, target.Element, target.Name, repeated)))
+            if (_emptied || (action is "resize" or "cut" or "corner" && errors.Count == 0 && parts.Count > 0 && Hollow(after.Model!, target.Element, target.Name, repeated)))
             {
                 refused = true;
                 errors =
@@ -1154,8 +1207,8 @@ public static partial class ElectrodeCommand
                 ];
             }
 
-            if (action == "resize" && errors.Count == 0 && _before.Model is { } open && after.Model is { } now
-                && Stopped(open, now, target.Element, target.Name, repeated))
+            if (action is "resize" or "corner" && errors.Count == 0 && _before.Model is { } open && after.Model is { } now
+                && (action == "resize" ? Stopped(open, now, target.Element, target.Name, repeated) : Covered(open, now, target.Element, target.Name, repeated)))
             {
                 notes.Add($"a hole that came out of '{target.Name}' no longer does: the metal now goes past the hole's end, so make the hole longer if it is to stay open");
             }

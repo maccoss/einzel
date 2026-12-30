@@ -231,44 +231,48 @@ public static class ViewportPicture
     /// Processor - shows its end plate from that side view and nothing else.
     /// </para>
     /// <para>
-    /// The instrument runs along z where its metal, or its flights where it has none, reaches
-    /// half as far again along z as along x. A cross-section's drawn depth is a convention and
-    /// not a length, so its conductors are left out and it runs along x.
+    /// The instrument runs along z where its metal and its flights reach half as far again along z
+    /// as along x, and as along y. A ring is as wide as it is high, so its width says nothing of
+    /// which way the instrument runs: one thin ring was taken for an instrument along z, and its
+    /// side view looked down the bore. A cross-section's drawn depth is a convention and not a length,
+    /// so its conductors are left out.
     /// </para>
     /// </remarks>
     public static InstrumentViews ViewsFor(ViewportOutcome outcome)
     {
         ArgumentNullException.ThrowIfNull(outcome);
 
-        double lowX = double.MaxValue, highX = double.MinValue, lowZ = double.MaxValue, highZ = double.MinValue;
+        double[] low = [double.MaxValue, double.MaxValue, double.MaxValue];
+        double[] high = [double.MinValue, double.MinValue, double.MinValue];
 
-        void Take(double x, double z)
+        void Take(IReadOnlyList<double> from, int at)
         {
-            lowX = Math.Min(lowX, x);
-            highX = Math.Max(highX, x);
-            lowZ = Math.Min(lowZ, z);
-            highZ = Math.Max(highZ, z);
-        }
-
-        if (outcome.Conductors.Count > 0)
-        {
-            foreach (var conductor in outcome.Conductors.Where(c => c.RimsMm.Count == 0))
+            for (var axis = 0; axis < 3; axis++)
             {
-                for (var i = 0; i + 2 < conductor.VerticesMm.Count; i += 3)
-                {
-                    Take(conductor.VerticesMm[i], conductor.VerticesMm[i + 2]);
-                }
+                low[axis] = Math.Min(low[axis], from[at + axis]);
+                high[axis] = Math.Max(high[axis], from[at + axis]);
             }
         }
-        else
+
+        foreach (var conductor in outcome.Conductors.Where(c => c.RimsMm.Count == 0))
+        {
+            for (var i = 0; i + 2 < conductor.VerticesMm.Count; i += 3)
+            {
+                Take(conductor.VerticesMm, i);
+            }
+        }
+
+        // A thin plate the ions fly through is wider than it is thick, and they say which way the instrument runs. Through a
+        // cross-section they drift along the depth it has not got.
+        if (outcome.Conductors.All(c => c.RimsMm.Count == 0))
         {
             foreach (var point in outcome.Trajectories.SelectMany(t => t.PointsMm).Where(p => p.Count >= 3))
             {
-                Take(point[0], point[2]);
+                Take(point, 0);
             }
         }
 
-        var alongZ = highZ > lowZ && highZ - lowZ > 1.5 * (highX - lowX);
+        var alongZ = high[2] > low[2] && high[2] - low[2] > 1.5 * Math.Max(high[0] - low[0], high[1] - low[1]);
 
         return alongZ
             ? new InstrumentViews('z', Iso: (-58.0, -24.0), Side: (-90.0, 0.0), Top: (-90.0, -90.0), End: (0.0, 0.0))

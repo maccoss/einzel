@@ -149,6 +149,8 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel electrode list <model.json>` | The electrodes: shape, where each is, which way it can move and which faces it can be resized at |
 | `einzel electrode move <model.json> --name <name> --by-mm x,y[,z]` | Move one (see "Moving and adding electrodes") |
 | `einzel electrode resize <model.json> --name <name> --face <face> --grow-mm <d>` | Larger or smaller at one face: `low-x`, `high-x`, `low-y`, `high-y`, `low-z`, `high-z` or `radius` |
+| `einzel electrode corner <model.json> --name <name> --corner <n> --by-mm a,b [--add] [--along x\|y\|z]` | Move one corner of its outline, or with `--add` make a new one after it |
+| `einzel electrode corner <model.json> --name <name> --corner <n> --remove [--along x\|y\|z]` | Take a corner out |
 | `einzel electrode turn <model.json> --name <name> --about x\|y\|z --degrees <d>` | Turn one about its own middle: a box or an imported part in a volume |
 | `einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator>] [--rf-mhz <f>]]` | What one holds: a constant potential, and an amplitude from a generator. Either is a number of volts or a formula, `--rf-volts "= -rodRF"` |
 | `einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]` | Another like it, that far away |
@@ -443,7 +445,7 @@ A hole cut in the electrode that comes out at the face goes with it, so a plate 
 something round has no end that goes with a `radius`; where the metal grows past one, the command says that it no longer comes out.
 
 A disk, a sphere and a cylinder have one face round them, `radius`, and a cylinder and a prism have their two
-ends. A polygon, a swept shape, a printed board, a CAD part and a box that is tilted have no face that goes by itself: their size is in
+ends. A polygon is shaped by its corners (`corner`, below). A swept shape, a printed board, a CAD part and a box that is tilted have no face that goes by itself: their size is in
 their own settings. One that would leave nothing of the electrode, or only what a hole has taken, is not written, and neither is
 one that would make a bore less than nothing: 4 mm larger at `low-y` closes a bore of 4 mm in radius, and 6 mm is refused. A ring that
 reaches the axis has no bore, so it has no `low-y`.
@@ -451,6 +453,16 @@ reaches the axis has no bore, so it has no `low-y`.
 A setting a sequence phase sets is counted as used elsewhere. Holes cut out of an electrode go with
 it. A repeated electrode is one declaration, so its copies go together, and one copy's name
 (`ring-3`) names the set.
+
+**`corner` shapes an electrode by the corners of its outline**, counted from 1 in the order the outline goes round. `--by-mm` is along the outline's two axes: x and y in a cross-section, along the axis and out from it
+in one turned into rings, and in a volume the two axes other than the one the outline runs along. `--add` makes a corner half way from the one named to the next, and moves that. `--remove` takes one out, down to three.
+
+A rectangle becomes a polygon and a box a prism as this is first done, with the formulas of its sides carried over, so what sized it still does. Seen from each of its three axes a box has a different outline, and `--along` says which is meant. A prism cannot be
+turned, so a box to be turned as well is turned instead of shaped, and the command says so.
+
+A corner is moved by the rule an electrode is, and a setting made for one is called by its number (`plateCorner2ShiftX`). Where a corner before it is added or taken out, its number changes and the setting's name with it, and the command says that a study which
+varies it by name may now vary another. An outline that would cross itself, touch metal at another potential or go past the axis of a ring is refused. Corners drawn out past the end of a hole close it, which is said, and corners that leave all of the metal inside a hole are refused.
+In a repeated electrode whose copies differ, a corner added is half way in every copy, written as a formula of both ends of the edge. A curve in an outline is listed, and its points are its own settings. A swept shape, a tilted or turned box, and a round electrode have no corners to move.
 
 **`turn` is about the electrode's own middle**, counterclockwise as seen looking back along the axis. The angle is a setting of the electrode's own, so it can be typed over or scanned, and
 the next turn about that axis changes it. A box and an imported part in a volume can be turned (a part by its `rotateAbout`, schema 0.37), and each copy of a repeated electrode turns about its own middle. The other shapes have no angle in the format,

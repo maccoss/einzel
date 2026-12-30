@@ -70,6 +70,29 @@ public sealed class NamedViewTests : IDisposable
         }
     }
 
+    /// <summary>One thin electrode the ions fly through is wider than it is long, and is seen from the side all the same.</summary>
+    [Theory]
+    [InlineData("empty-round-box", "ringSizeX=1")]
+    [InlineData("empty-3d-box", "plateSizeX=1")]
+    public void AThinElectrodeDoesNotSayWhichWayTheInstrumentRuns(string template, string thin)
+    {
+        var path = Path.Combine(_directory, template + ".json");
+        ProjectCommands.New(path, "template", template);
+        Assert.Equal(0, Program.Main(["outline", path, "--set", thin]));
+
+        Assert.Equal('x', ViewportPicture.ViewsFor(ViewportCommand.Execute(path)).Along);
+    }
+
+    /// <summary>One whose ions stay in the middle is as wide as it is high, and that is not a length either.</summary>
+    [Fact]
+    public void ATrapTurnedAboutXIsSeenFromTheSideOfIt()
+    {
+        var path = Path.Combine(_directory, "held.json");
+        ProjectCommands.New(path, "example", "paul-trap-held");
+
+        Assert.Equal('x', ViewportPicture.ViewsFor(ViewportCommand.Execute(path)).Along);
+    }
+
     /// <summary>A cross-section's drawn depth is not its length.</summary>
     [Fact]
     public void ACrossSectionRunsAlongXHoweverDeepItIsDrawn()
