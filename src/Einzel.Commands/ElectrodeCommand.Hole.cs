@@ -357,7 +357,8 @@ public static partial class ElectrodeCommand
                 at = Deepest(metal, low, high, along, at);
             }
 
-            return new HolePlace(AxisNames[along], [.. at.Select(Tidy)], [.. across.Select(a => high[a] - low[a])]) { Turned = turn is not null };
+            // Turned back it is a place no box or formula gave, so it is offered to a micrometer.
+            return new HolePlace(AxisNames[along], [.. at.Select(v => turn is null ? Tidy(v) : Math.Round(v, 3))], [.. across.Select(a => high[a] - low[a])]) { Turned = turn is not null };
         }
 
         // How far a point is from the metal of the first of the target's copies, in meters and less than nothing inside; with or without its holes.

@@ -415,7 +415,8 @@ public static partial class ElectrodeCommand
             half[Array.IndexOf(AxisNames, face[^1..])] = 0.5e3 * by;
             var (x, y, z) = Core.Geometry.Rotation3.About((int)turns[0].TiltAxis, turns[0].TiltHalfTurns).Apply(half[0], half[1], half[2]);
 
-            return [.. new[] { x - half[0], y - half[1], z - half[2] }.Select(d => Math.Abs(d) < 1e-9 ? 0.0 : d)];
+            // To a nanometer, so that what is written in the file and shown in the boxes can be read.
+            return [.. new[] { x - half[0], y - half[1], z - half[2] }.Select(d => Math.Round(d, 6))];
         }
 
         private static string? Formula(JsonNode? quantity) => (string?)quantity?["expression"];
