@@ -224,6 +224,18 @@ public sealed record Electrode3DDocument : ITappedElectrode
     public IReadOnlyList<HoleDocument>? Subtract { get; init; }
 
     /// <summary>
+    /// For a <c>box</c> or a <c>mesh</c>: whether the shapes in <see cref="Subtract"/> turn with it (schema 0.38). They stay where they are
+    /// written when absent.
+    /// </summary>
+    /// <remarks>
+    /// Written so, a hole is placed in the electrode as it is before <see cref="TiltHalfTurns"/> or <see cref="Rotate"/> turns it, and goes round with
+    /// it about the same point. An aperture in a tilted plate is then square to the plate at any angle, and the angle can be scanned. A hole that says
+    /// nothing is where its own numbers put it, as it was before there was a way to say otherwise.
+    /// </remarks>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HolesTurn { get; init; }
+
+    /// <summary>
     /// What the electrode is called: how a lost ion, a channel and an error name it, so it
     /// must differ from every other electrode's in the same solve. Omitted, it is
     /// <c>electrode-N</c> after its place in the list.

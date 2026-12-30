@@ -465,8 +465,8 @@ public static partial class ElectrodeCommand
                     Repeated = electrode["repeat"] is not null,
                     Radial = Rings(solve),
                     Faces = [.. FacesOf(solve, electrode, volume, parts.Count > 0 && !parts.Any(p => p.Low[1] > AxisMm))],
-                    Turns = TurnsOf(solve, electrode, volume),
-                    Cuts = CutsOf(solve, electrode, volume),
+                    Turns = TurnsOf(solve, electrode, volume, Square(model, element, electrode, name)),
+                    Cuts = CutsOf(solve, electrode, volume, Square(model, element, electrode, name)),
                     Repeats = Repeats(solve, electrode, volume),
                     Outlines = outlines,
                     Corners = outlines.Length == 1 ? CornersOf(electrode, (drawn[outlines[0]] is [var first, ..] ? first : null)) : [],
@@ -599,7 +599,7 @@ public static partial class ElectrodeCommand
         .. (model.Fields[element].Solve3D?.Electrodes ?? []).Where(e => e.Shape is Electrode3DShape.Box or Electrode3DShape.Mesh && Names(name, repeated, e.Name)).Select(e =>
         {
             var part = e.Shape == Electrode3DShape.Mesh;
-            var (x, y, z) = e.Center;
+            var (x, y, z) = e.Middle;
             var b = part ? e.Bounds : (e.MinX, e.MinY, e.MinZ, e.MaxX, e.MaxY, e.MaxZ);
 
             return (e.Name, new[] { 1e3 * x, 1e3 * y, 1e3 * z }, new[] { 1e3 * b.MinX, 1e3 * b.MinY, 1e3 * b.MinZ }, new[] { 1e3 * b.MaxX, 1e3 * b.MaxY, 1e3 * b.MaxZ },

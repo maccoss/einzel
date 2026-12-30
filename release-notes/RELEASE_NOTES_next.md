@@ -63,8 +63,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   `einzel source|detector|plane turn --facing` and `einzel electrode turn` do the same.
 - **Rename an electrode on its card**, or with `einzel electrode rename`.
 - **Shape an electrode by its corners**: press **Change**, then **Corners...**, and drag a corner. A ring becomes a cone and a plate a wedge. Drag one of the small handles between two corners to make another. `einzel electrode corner` does the same.
-- **Turn an electrode by dragging**: press **Change** and drag the round handle off its corner. It goes to whole degrees, and to square when it is close.
-- **Cut a hole in an electrode from its card**, round or rectangular. It is offered where the ions meet the metal, goes with the electrode when that is moved, and can be filled in again. `einzel electrode cut` and `fill` do the same.
+- **Turn an electrode by dragging**: press **Change** and drag the round handle off its corner. It goes to whole degrees, and to square when it is close. The holes in it turn with it, so an aperture plate can be tilted.
+- **Cut a hole in an electrode from its card**, round or rectangular. It is offered where the ions meet the metal, goes with the electrode when that is moved or turned, and can be filled in again. `einzel electrode cut` and `fill` do the same.
 - **Make one electrode into a row**: a stack of rings, or plates evenly spaced. Say how many, how far apart, how much each is higher in voltage, and whether the RF alternates. `einzel electrode repeat` does the same.
 - The window's help, its advice under a figure, the Project tab and the report use the words of the lists and buttons, and a value is shown with all its digits, a random seed included.
 - **Find ion** on the toolbar shows the path of one ion by its number, the next one, or the next that was lost.
@@ -289,7 +289,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - What is wrong with a model is said before where it is, by the name of its setting where it has one, and advice in the window gives a value as it is typed and not as the file writes it.
 - The Gas check lists what makes a result invalid before what only qualifies it.
 - `einzel outline` shows every digit of a whole number. A random seed read `2.02401E+07`.
-- A part from a file that has been turned keeps its angle about its own middle, so the angle can be typed over, scanned or turned back without the part moving away (`rotateAbout` on a mesh, schema 0.37). A part with a hole cut in it is no longer turned without the hole.
+- A part from a file that has been turned keeps its angle about its own middle, so the angle can be typed over, scanned or turned back without the part moving away (`rotateAbout` on a mesh, schema 0.37). A hole cut in a part turns with it.
 - A detector turned away from the ions and back again is where it was. It could end up on the ion source, and the flight was over at once.
 - Renaming an electrode the detector collects leaves the others that name covered still collected.
 - **Side** shows a model of one ring, a Paul trap or an orbital trap from its side. It had shown the end.

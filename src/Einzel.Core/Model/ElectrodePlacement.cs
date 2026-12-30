@@ -82,7 +82,7 @@ public static class ElectrodePlacement
             || a.FromHalfTurns != b.FromHalfTurns || a.ToHalfTurns != b.ToHalfTurns
             || !ReferenceEquals(a.Mesh, b.Mesh)
             || a.OffsetX != b.OffsetX || a.OffsetY != b.OffsetY || a.OffsetZ != b.OffsetZ
-            || a.Scale != b.Scale || a.Turn != b.Turn
+            || a.Scale != b.Scale || a.Turn != b.Turn || a.TurnedWith != b.TurnedWith
             || !a.Vertices.SequenceEqual(b.Vertices)
             || a.Holes.Count != b.Holes.Count)
         {

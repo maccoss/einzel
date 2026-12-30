@@ -97,6 +97,16 @@ public sealed record CompiledElectrode3D : IHeldElectrode
     /// </remarks>
     public IReadOnlyList<CompiledElectrode3D> Holes { get; init; } = [];
 
+    /// <summary>
+    /// For a hole: the turn it is given with the electrode it is cut out of, its own numbers saying where it is
+    /// before that. Null where its numbers are where it is.
+    /// </summary>
+    /// <remarks>
+    /// The point asked about is turned back, as it is for a tilted box, so a hole turned with its electrode is the same shape
+    /// asked in another place. It is the hole's and not the electrode's so that whoever asks a hole where it is need not know.
+    /// </remarks>
+    public Geometry.TurnAbout? TurnedWith { get; init; }
+
     /// <summary>The surface of a <see cref="Electrode3DShape.Mesh"/> electrode, in meters, as its file has it.</summary>
     /// <remarks>
     /// Shared between every compilation of the same file, and between every electrode made
@@ -413,7 +423,7 @@ public sealed record CompiledElectrode3D : IHeldElectrode
     {
         get
         {
-            var center = SolidCenter;
+            var center = Middle;
 
             // With no hole, or a hole that leaves the middle alone, the middle as it always was.
             if (Holes.Count == 0 || SignedDistance(center.X, center.Y, center.Z) < 0.0)
@@ -455,8 +465,14 @@ public sealed record CompiledElectrode3D : IHeldElectrode
         }
     }
 
-    /// <summary>The middle of the shape as declared, its holes not yet cut.</summary>
-    private (double X, double Y, double Z) SolidCenter => Shape switch
+    /// <summary>
+    /// The middle of the shape as declared, its holes not counted: what it is turned about. Unlike <see cref="Center"/> it may be in a hole.
+    /// </summary>
+    public (double X, double Y, double Z) Middle => TurnedWith is { } turned
+        ? turned.Apply(OwnMiddle.X, OwnMiddle.Y, OwnMiddle.Z)
+        : OwnMiddle;
+
+    private (double X, double Y, double Z) OwnMiddle => Shape switch
     {
         Electrode3DShape.Sphere => (CenterX, CenterY, CenterZ),
 
@@ -530,7 +546,9 @@ public sealed record CompiledElectrode3D : IHeldElectrode
     /// </para>
     /// </remarks>
     public (double MinX, double MinY, double MinZ, double MaxX, double MaxY, double MaxZ)
-        Bounds => Shape switch
+        Bounds => TurnedWith is { } turned ? turned.Round(OwnBounds) : OwnBounds;
+
+    private (double MinX, double MinY, double MinZ, double MaxX, double MaxY, double MaxZ) OwnBounds => Shape switch
     {
         Electrode3DShape.Sphere => (
             CenterX - Radius, CenterY - Radius, CenterZ - Radius,
@@ -762,6 +780,11 @@ public sealed record CompiledElectrode3D : IHeldElectrode
     /// <summary>The signed distance to the shape as declared, its holes not yet cut.</summary>
     private double SolidDistance(double x, double y, double z)
     {
+        if (TurnedWith is { } turned)
+        {
+            (x, y, z) = turned.Undo(x, y, z);
+        }
+
         switch (Shape)
         {
             case Electrode3DShape.Sphere:
@@ -1024,6 +1047,13 @@ public sealed record CompiledElectrode3D : IHeldElectrode
     {
         low = 0.0;
         high = 0.0;
+
+        // A turn is rigid, so the fractions along the segment are the same ones before it.
+        if (TurnedWith is { } turned)
+        {
+            (fromX, fromY, fromZ) = turned.Undo(fromX, fromY, fromZ);
+            (toX, toY, toZ) = turned.Undo(toX, toY, toZ);
+        }
 
         switch (Shape)
         {

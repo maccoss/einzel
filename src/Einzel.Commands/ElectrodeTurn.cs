@@ -124,7 +124,7 @@ public static class ElectrodeTurn
             AcrossTooPx = vx,
             DownTooPx = vy,
             Stem = stem,
-            Turning = new ElectrodeTurning("xyz"[axis], stands, electrode.Shape == "box" ? 180.0 : 360.0),
+            Turning = new ElectrodeTurning("xyz"[axis], stands, electrode is { Shape: "box", Holes: 0 } ? 180.0 : 360.0),
         };
     }
 
@@ -153,7 +153,7 @@ public static class ElectrodeTurn
         var square = 90.0 * Math.Round(stands / 90.0);
         var degrees = Math.Round((Math.Abs(stands - square) <= SquareWithin ? square : Math.Round(stands)) - turning.FromDegrees, 9);
 
-        // Half way round, a box is the box it was.
+        // Half way round, a box with no hole in it is the box it was.
         return new ElectrodeStep(turning.About, degrees % turning.AlikeDegrees == 0.0 ? 0.0 : degrees, [0.0, 0.0, 0.0]) { Turned = true };
     }
 

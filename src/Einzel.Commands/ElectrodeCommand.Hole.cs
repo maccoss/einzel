@@ -83,21 +83,22 @@ public static partial class ElectrodeCommand
         var edit = new Editing(modelPath);
         var target = edit.Find(name, element);
 
-        return CutsOf(target.Solve, target.Electrode, target.Volume) is { Length: > 0 } axes && (through is null || axes.Contains(through, StringComparison.Ordinal))
+        return CutsOf(target.Solve, target.Electrode, target.Volume, edit.Square(target)) is { Length: > 0 } axes && (through is null || axes.Contains(through, StringComparison.Ordinal))
             ? edit.HoleAt(target, through) : null;
     }
 
     /// <summary>The axes a hole may be cut along.</summary>
-    private static string CutsOf(JsonObject solve, JsonObject shape, bool volume) =>
-        WhyWhole(solve, shape, volume) is not null ? string.Empty : volume ? "xyz" : "z";
+    private static string CutsOf(JsonObject solve, JsonObject shape, bool volume, bool square) =>
+        WhyWhole(solve, shape, volume, square) is not null ? string.Empty : volume ? "xyz" : "z";
 
     // Why an electrode can have no hole cut in it.
-    private static (string Constraint, string Suggestion)? WhyWhole(JsonObject solve, JsonObject shape, bool volume) =>
+    private static (string Constraint, string Suggestion)? WhyWhole(JsonObject solve, JsonObject shape, bool volume, bool square) =>
         !volume && Rings(solve) ? ("it is turned round the axis, and the hole in it is its bore",
             (string?)shape["shape"] != "rectangle" ? "its outline says how wide the bore is, in the model's text"
             : "make it smaller at low-y with 'electrode resize', which widens the bore; one that is solid to the axis has none, so add one in its place with --inner-mm, the bore's radius")
         : Turned(solve) ? ("its whole cross-section is turned", "write the hole in the model's text")
-        : shape["tiltHalfTurns"] is not null ? ("it is turned, and a hole goes along x, y or z", "import it as a part with the hole in it, which can be turned")
+        : shape["tiltHalfTurns"] is not null || (HolesTurn(shape) && !square)
+            ? ("it is turned, and a hole goes along x, y or z", "turn it back to where it was first, cut the hole, and turn it again: the hole turns with it")
         : !volume && (string?)shape["shape"] is not ("rectangle" or "disk" or "polygon") ? ("it is a printed board, which has no thickness to cut", "give it a strip at another potential")
         : null;
 
@@ -105,12 +106,12 @@ public static partial class ElectrodeCommand
     {
         public void Cut(Target target, NewHole hole)
         {
-            if (WhyWhole(target.Solve, target.Electrode, target.Volume) is { } why)
+            if (WhyWhole(target.Solve, target.Electrode, target.Volume, Square(target)) is { } why)
             {
                 throw Refusal(FlagPath.Of("name"), $"no hole can be cut in '{target.Name}': {why.Constraint}", why.Suggestion);
             }
 
-            var axes = CutsOf(target.Solve, target.Electrode, target.Volume);
+            var axes = CutsOf(target.Solve, target.Electrode, target.Volume, Square(target));
 
             Require(
                 hole.Through is not { } asked || (asked.Length == 1 && axes.Contains(asked, StringComparison.Ordinal)), FlagPath.Of("through"),
@@ -253,10 +254,33 @@ public static partial class ElectrodeCommand
             }
 
             holes.Add(cut);
+
+            // One that was turned and has been turned back keeps the setting it was turned by, which is there to be typed over or scanned.
+            if (target.Volume && HasAngle(target.Electrode) && Square(target))
+            {
+                if (FollowedBy(target.Electrode) is { } setting)
+                {
+                    _notes.Add($"the other holes in '{target.Name}' are turned with it by formulas of '{setting}', and this one is not");
+                }
+                else if (holes.Count > 1)
+                {
+                    HolesGoWith(target);
+                }
+                else
+                {
+                    target.Electrode["holesTurn"] = true;
+                }
+            }
+
             _changed.Add(
                 $"a {(hole.RadiusMm is { } r ? $"round hole {Said(2.0 * r)} mm across" : $"rectangular hole {Said(hole.SizeMm![0])} by {Said(hole.SizeMm[1])} mm")} "
                 + $"cut through {target.Name} along {place.Through}, at {string.Join(", ", across.Select(a => $"{AxisNames[a]} {Said(at[a])}"))} mm");
             _changed.Add($"new settings {string.Join(", ", made)}");
+
+            if (target.Volume && !Square(target))
+            {
+                _notes.Add($"'{target.Name}' is turned, and the hole is cut where it stands now: it cannot be turned further with this hole in it. One cut before it is turned goes round with it");
+            }
         }
 
         public void Fill(Target target, int? which)
@@ -278,6 +302,12 @@ public static partial class ElectrodeCommand
             if (holes.Count == 0)
             {
                 target.Electrode.Remove("subtract");
+
+                // A box may be at an angle that only one with holes has.
+                if ((string?)target.Electrode["shape"] == "mesh")
+                {
+                    target.Electrode.Remove("holesTurn");
+                }
             }
 
             _changed.Add($"{(which is null ? "the hole" : $"hole {which}")} in {target.Name} filled");

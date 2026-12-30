@@ -950,7 +950,7 @@
                   <ToggleButton x:Name="ShapeCorners" Content="Corners..."
                                 ToolTip.Tip="Shape the electrode by its corners: drag one, add one, take one out or type where it goes. A plate becomes a wedge, a ring becomes a cone." />
                   <ToggleButton x:Name="CutHole" Content="Cut a hole..."
-                                ToolTip.Tip="Cut a round or rectangular hole right through the electrode. It goes with the electrode when that is moved, and its place and size are settings." />
+                                ToolTip.Tip="Cut a round or rectangular hole right through the electrode. It goes with the electrode when that is moved or turned, and its place and size are settings." />
                   <ToggleButton x:Name="RepeatElectrode" Content="Repeat..."
                                 ToolTip.Tip="Make a row of electrodes like this one, evenly spaced, as in an ion guide or a stack of rings. How many and how far apart are settings." />
                   </StackPanel>

@@ -1,4 +1,4 @@
-# Model format, schema 0.37
+# Model format, schema 0.38
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -278,6 +278,13 @@ another potential shares no metal with the plate; and in a drawing.
 - A hole narrower than the electrode is its smallest feature, for the mesh warnings and
   for how far the solver coarsens.
 - Under a `repeat`, a hole's placement may use the repeat's index.
+- **`"holesTurn": true` turns the holes with the electrode** (schema 0.38), for a `box` or a
+  `mesh`. Each hole is then written where it is before `tiltHalfTurns` or `rotate` turns the
+  electrode, and goes round with it about the same point, so an aperture stays square to its
+  plate at any angle and the angle can be scanned. Left out, a hole is where its own numbers
+  put it, whatever the electrode does. A box whose holes turn may be tilted by up to 1 half
+  turn either way and not 0.5, since upside down it is no longer the box it was.
+  `einzel electrode turn` writes this.
 
 **And a cross-section electrode may (schema 0.25).** `subtract` on a `solved2d` electrode
 lists rectangles and disks where it has no metal. A slot that opens on a face could always
@@ -837,7 +844,7 @@ and an outline in a drawing, with nothing special-cased anywhere.
   of open edges. Export a solid body, not a sheet.
 - **The file is one of the run's inputs.** Its contents are hashed into the run's manifest
   beside the model, and `einzel verify` reports a result as drift when the file has changed.
-- `subtract` cuts holes in it as in any electrode. A stage may not move, turn or resize it.
+- `subtract` cuts holes in it as in any electrode, and `holesTurn` turns them with it. A stage may not move, turn or resize it.
 
 #### A STEP file (schema 0.29)
 
@@ -1902,7 +1909,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.37 all load, and a test reads a document at every version the
+Schema 0.1 through 0.38 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed. That has one exception, made before
@@ -1923,8 +1930,9 @@ cloud, 0.28 `species` in a run that flies trajectories, 0.29 a `mesh` read from 
 STEP file with its `chordTolerance`, 0.30 the `importedMagnetic` field element, 0.31
 a `source` on a species, 0.32 `imageCharges` in a packet's self-field, 0.33 the
 American spelling of the keys, 0.34 several `species` with `"spaceCharge": "direct"`,
-0.35 a `recorded` source, 0.36 a gas's `crossSectionSpeedExponent`, and 0.37 a mesh's
-`rotateAbout`, and an `energyFraction` and an `energyFractionSpread` by formula. All but 0.33 are
+0.35 a `recorded` source, 0.36 a gas's `crossSectionSpeedExponent`, 0.37 a mesh's
+`rotateAbout`, and an `energyFraction` and an `energyFractionSpread` by formula, and 0.38
+`holesTurn` on an electrode. All but 0.33 are
 purely additive, and 0.33 still reads what came before it, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,
