@@ -1685,7 +1685,13 @@ The picture that follows was checked in a live window on the lens, by mouse even
 camera and the file unchanged during the drag, a refused place, a drag taken back, one with a cut open,
 and the drop. How smooth it looks was not judged: that screen was drawing about four frames a second.
 The handles were checked there too, on the lens and on a rod of the segmented quadrupole: sizes made, one refused, a size typed and an undo.
-**Not done**: a handle for a polygon's corner, a swept shape, a CAD part or a tilted box, turning an electrode by dragging, and adding a prism or a swept shape from the window.
+**An electrode is shaped by its corners** (`einzel electrode corner`, `ElectrodeOutline`). **Corners...** on the card puts a round handle at each corner of the outline, and a smaller one between two corners wherever there is room, which makes a corner there when
+it is dragged. A corner goes both ways at once, in round steps each way, and what the electrode would be is drawn as it goes, with the ions. Clicking a handle chooses that corner, and the form moves it by typing, adds one after it or takes it out.
+A plain ring dragged at one corner is a cone, and a plate a wedge. A box has three outlines, and the form asks which. An outline seen on its edge has no handles, since a drag would mean nothing there.
+
+The drawn surface of a slanted face in a volume is stepped at the cells of the mesh. The field is not: it is solved with the electrode's own distance.
+
+**Not done**: a handle for a swept shape, a CAD part or a tilted box, moving the points of a curve, turning an electrode by dragging, and adding a swept shape from the window.
 
 **An electrode is turned on its card**, about x, y or z by a number of degrees (`einzel electrode turn`). The row is there for the shapes the format can turn, a box and an imported part. It is renamed there too.
 
@@ -2094,7 +2100,8 @@ empty journal, and its results began with three rows saying what the run had not
   measured.
 - **Side, Top and End are turned to the way the instrument runs** (`ViewportPicture.ViewsFor`).
   Side was a fixed axis, and on the Ion Processor, which is built along z, it showed the end plate.
-  An instrument runs along z where its metal reaches half as far again along z as along x; a
+  An instrument runs along z where its metal and its flights reach half as far again along z as along x or y, so that
+  one thin ring is seen from its side; a
   cross-section's drawn depth does not count. `render still --view` keeps its fixed axes.
 - **3D and Top look down.** They had looked up from underneath since the first viewport, and
   every test of a view compared pictures made with the same matrix (`docs/rendering.md`).

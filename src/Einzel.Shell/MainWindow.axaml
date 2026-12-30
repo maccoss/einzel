@@ -955,7 +955,7 @@
                                 ToolTip.Tip="Make a row of electrodes like this one, evenly spaced, as in an ion guide or a stack of rings. How many and how far apart are settings." />
                   </StackPanel>
                   <!-- `einzel electrode corner`. -->
-                  <StackPanel x:Name="CornerCard" Spacing="6" IsVisible="False" Margin="8,0,0,0">
+                  <StackPanel x:Name="CornerCard" Spacing="6" IsVisible="False" Margin="8,0,0,0" MaxWidth="278" HorizontalAlignment="Left">
                     <TextBlock FontSize="12" Foreground="#505860" TextWrapping="Wrap"
                                Text="Drag a round handle to move that corner, or a small one between two to make a corner there. Where there are none, the outline is seen from its edge: turn the picture." />
                     <StackPanel Orientation="Horizontal" Spacing="6">

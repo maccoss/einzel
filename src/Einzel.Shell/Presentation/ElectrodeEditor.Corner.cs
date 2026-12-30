@@ -114,7 +114,8 @@ public sealed partial class ElectrodeEditor
             () => ElectrodeCommand.Corner(_session.Journal.ModelPath, t.Name, change, t.Element),
             path => $"einzel electrode corner {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --corner {change.Number}"
                 + (change.Removes ? " --remove" : (change.Adds ? " --add" : string.Empty) + $" --by-mm {Written(change.ByMm)}")
-                + (change.Along is { } along ? $" --along {along}" : string.Empty));
+                + (change.Along is { } along ? $" --along {along}" : string.Empty),
+            said: $"{t.Name}: {Said(change)}");
 
         if (made)
         {
@@ -126,9 +127,21 @@ public sealed partial class ElectrodeEditor
 
     private string Said(CornerChange change)
     {
-        var by = string.Join(", ", change.ByMm.Select((mm, i) => string.Create(CultureInfo.InvariantCulture, $"{mm:+0.######;-0.######;0} mm {CornerAxis(i).ToLowerInvariant()}")));
+        string Way(int which) => CornerAxis(which) switch
+        {
+            "Along the axis" => "along the axis",
+            "From the axis" => "out from the axis",
+            var axis => $"along {axis}",
+        };
 
-        return change.Adds ? $"a new corner after corner {change.Number}, {by} from half way to the next" : $"corner {change.Number} {by}";
+        if (change.Removes)
+        {
+            return $"corner {change.Number} taken out";
+        }
+
+        var by = string.Join(", ", change.ByMm.Select((mm, i) => string.Create(CultureInfo.InvariantCulture, $"{mm:+0.######;-0.######;0} mm {Way(i)}")));
+
+        return change.Adds ? $"a new corner after corner {change.Number}" + (change.ByMm.All(d => d == 0.0) ? ", half way to the next" : $", {by} from half way to the next") : $"corner {change.Number} {by}";
     }
 
     // Another electrode is started on at its first corner, and one with fewer than it had at its last.

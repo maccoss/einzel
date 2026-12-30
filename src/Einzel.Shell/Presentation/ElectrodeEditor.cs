@@ -685,7 +685,7 @@ public sealed partial class ElectrodeEditor
             : $"for {name}, {why.Constraint}";
     }
 
-    private bool Do(Func<(string Text, ElectrodeEditOutcome Outcome)> change, Func<string, string> command, string? drive = null)
+    private bool Do(Func<(string Text, ElectrodeEditOutcome Outcome)> change, Func<string, string> command, string? drive = null, string? said = null)
     {
         _noted = false;
 
@@ -701,8 +701,9 @@ public sealed partial class ElectrodeEditor
                 return false;
             }
 
-            var described = outcome.Changed.LastOrDefault(c => c.StartsWith(outcome.Name, StringComparison.Ordinal))
-                ?? $"{outcome.Action} {outcome.Name}";
+            // A move along two axes is two changes, and the history says both.
+            var lines = outcome.Changed.Where(c => c.StartsWith(outcome.Name, StringComparison.Ordinal)).ToList();
+            var described = said ?? (lines.Count == 0 ? $"{outcome.Action} {outcome.Name}" : outcome.Action == "move" ? string.Join("; ", lines) : lines[^1]);
 
             // A name with a quote in it has no spelling on a command line here, whether it is the new one, the one it had or a generator's.
             _ = new[] { outcome.Name, Target?.Name, drive }.Any(n => n?.Contains('"', StringComparison.Ordinal) == true)

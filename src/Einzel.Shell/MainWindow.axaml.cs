@@ -1602,6 +1602,14 @@ public sealed partial class MainWindow : Window, IDisposable
         _placing = _drag == ViewportDrag.Electrode && placed;
         _turning = _placing && OnTurn(point.Position);
         _handle = _drag == ViewportDrag.Electrode && !placed ? handle : null;
+
+        if (_handle?.Corner is { Adds: false } corner)
+        {
+            // The one in hand is the one marked, and the one the boxes are of.
+            _editor?.Choose(corner.Number);
+            ShowCornerForm();
+        }
+
         _grabbed = _drag == ViewportDrag.Electrode && !placed && _handle is null ? view.Pick(clipX, clipY)?.PointMm : null;
 
         e.Pointer.Capture(_host);

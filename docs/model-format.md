@@ -1222,9 +1222,11 @@ thin plate. Two polygons that
 share an edge are tangent, not overlapping; two that share interior at different
 excitations are refused as any other pair of conductors is.
 
-**Two things it does not do.** A polygon is a cross-section, so it lives in `solved2d`;
-the volume solver's primitives are box, sphere and cylinder, and an extruded polygon in
-three dimensions is not yet expressible. And a polygon is a polyline, not a curve: a
+A polygon is a cross-section, so it lives in `solved2d`; an outline carried along an axis of a
+volume is a `prism`. `einzel electrode corner`, and **Corners...** in the window, move, add and
+take out the corners of either.
+
+**One thing it does not do.** A polygon is a polyline, not a curve: a
 conductor that is an equipotential of a transcendental field can be approximated to any
 tolerance, but the document is then sampling a curve it cannot name, and the tolerance is
 the author's to state.

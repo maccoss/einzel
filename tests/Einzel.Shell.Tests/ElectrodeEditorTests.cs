@@ -93,7 +93,7 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.Equal(5, editor.Corners.Count);
 
         var step = new ElectrodeStep('c', 1.0, [0.0, 0.0, 0.0]) { Corner = new CornerChange(3, [1.0, -0.5]) };
-        Assert.Equal(along is null ? "corner 3 +1 mm along the axis, -0.5 mm from the axis" : "corner 3 +1 mm x, -0.5 mm z", editor.Said(step));
+        Assert.Equal(along is null ? "corner 3 +1 mm along the axis, -0.5 mm out from the axis" : "corner 3 +1 mm along x, -0.5 mm along z", editor.Said(step));
         Assert.True(editor.Make(step), editor.Status);
         Assert.StartsWith("a new corner after corner 3, +1 mm", editor.Said(step with { Corner = step.Corner with { Adds = true } }), StringComparison.Ordinal);
         editor.Select(Clicked(name));
@@ -121,7 +121,12 @@ public sealed class ElectrodeEditorTests : IDisposable
         }
 
         Assert.Equal(4, commands.Count);
-        Assert.Equal(4, session.Journal.Entries.Count);
+
+        // Each is said whole in the history, both ways a corner went and that one was made or taken out.
+        Assert.Equal(
+            [$"{name}: corner 2 +2.5 mm", $"{name}: a new corner after corner 2, half way to the next", $"{name}: corner 3 +1 mm", $"{name}: corner 5 taken out"],
+            session.Journal.Entries.Select(e => e.Description.Split(" along")[0]));
+        Assert.EndsWith(editor.Said(step), session.Journal.Entries[2].Description, StringComparison.Ordinal);
         Assert.Equal(now, File.ReadAllText(path));
 
         static string Moved(string shown, double by) =>
