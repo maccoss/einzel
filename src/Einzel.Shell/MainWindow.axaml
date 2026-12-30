@@ -1038,20 +1038,20 @@
                           AutomationProperties.Name="Which way it points"
                           ToolTip.Tip="Point it along another axis. The settings called heading and faces, under Ions and Flight, take any other way." />
               </StackPanel>
-              <StackPanel x:Name="PlaceSizeRow" Orientation="Horizontal" Spacing="6" IsVisible="False">
-                <TextBlock Text="Radius, mm" FontSize="12" Foreground="#303840" VerticalAlignment="Center" />
-                <TextBox x:Name="PlaceSize" Width="70" MinHeight="26" Padding="5,3" FontSize="12" Watermark="no edge"
-                         AutomationProperties.Name="How far the detector reaches from its middle, in millimeters" />
-                <Button x:Name="PlaceSizeSet" Content="Set"
-                        ToolTip.Tip="An ion that passes farther from the middle than this has missed the detector." />
-                <Button x:Name="PlaceNoEdge" Content="No edge"
-                        ToolTip.Tip="Count an ion wherever it reaches the detector's plane." />
-              </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Button x:Name="PlaceBy" Content="Move by this"
                         ToolTip.Tip="Move it by the distances typed. The settings that place it still do: one of them changes, or it is given a shift of its own." />
                 <Button x:Name="RemovePlace" Content="Remove"
                         ToolTip.Tip="Stop recording ions at this plane. Undo puts it back." />
+              </StackPanel>
+              <StackPanel x:Name="PlaceSizeRow" Orientation="Horizontal" Spacing="6" IsVisible="False">
+                <TextBlock Text="Radius, mm" FontSize="12" Foreground="#303840" VerticalAlignment="Center" />
+                <TextBox x:Name="PlaceSize" Width="70" MinHeight="26" Padding="5,3" FontSize="12" VerticalContentAlignment="Center" Watermark="no edge"
+                         AutomationProperties.Name="How far the detector reaches from its middle, in millimeters" />
+                <Button x:Name="PlaceSizeSet" Content="Set"
+                        ToolTip.Tip="An ion that passes farther from the middle than this has missed the detector." />
+                <Button x:Name="PlaceNoEdge" Content="No edge"
+                        ToolTip.Tip="Count an ion wherever it reaches the detector's plane." />
               </StackPanel>
               <TextBlock x:Name="PlaceStatus" FontSize="12" Foreground="#8A2A2A" TextWrapping="Wrap" IsVisible="False" />
             </StackPanel>

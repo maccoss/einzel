@@ -101,7 +101,7 @@ public sealed class PlaceEditor
             return Size(radius);
         }
 
-        Refused = "How far it reaches is a number of millimeters more than nothing. No edge has it collect wherever its plane is reached.";
+        Refused = "How far it reaches is a number of millimeters more than nothing." + (Edged ? " Press No edge to have it collect wherever its plane is reached." : string.Empty);
         return false;
     }
 

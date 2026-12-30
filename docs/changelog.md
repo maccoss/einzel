@@ -698,3 +698,7 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   file. The test asks 6,000 places whether they are in the metal, with a hole in the plate and without.
 
   A hole that does not turn with its box, which a document can have, is along neither's axes, and such a box is still refused both. Its corners are refused too: a prism has no angle in the format.
+
+- **A detector is resized in the picture**, by a square handle off its edge, by typing, and by `einzel detector size --radius-mm`. How large it is decides what a transmission counts, and it was a row under Flight in the list of settings.
+
+  A radius that is a formula stays one, by the rule a move has, so the part of that rule that is not about a direction is `Placement.Change` now and serves both. Seen edge on the ring is a line, so the handle stands off where the view shows it widest.

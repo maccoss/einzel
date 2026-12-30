@@ -3941,6 +3941,7 @@ underneath (`ElectrodeResizeTests` moves every face of one of each shape of ever
 underneath (`ElectrodeVoltsTests` sets every one of every shipped device and compares every other). A field with no generator is given its first the same way.
 **Where ions start, end and are recorded is clicked and dragged there too (2026-12-28)**, with `einzel source move`, `detector move` and `plane move`
 underneath (`PlaceCommandTests` moves each along each axis in every shipped device and example and compares every other, and all the metal).
+**A detector is resized there by a handle off its edge (2026-12-29)**, with `einzel detector size` underneath (the same tests size the detector of every shipped device).
 **A distance is measured there by clicking two places (2026-12-28)**, and is the length `einzel probe --line-mm` gives (`ViewportMeasureTests` clicks a pixel or
 four off the faces of a gap, a bore and a mirror image, and gets what the model declares).
 **An ion's path is clicked there for what became of it (2026-12-28)**, by the electrode it ended on (`ViewportFlightsTests`), which is ACC-5's itemized loss asked of one ion.
