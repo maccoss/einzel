@@ -687,3 +687,6 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   a hole through the middle to the deepest metal, for the coarse meshes, and the handle would have gone round that.
 
   Whether a hole reaches its electrode is asked of the two before the turn. The box round a tilted plate reaches things the plate does not, so a hole that misses would have been let through at some angles and refused at others.
+
+  **Its review found four faults, all of an electrode that stands square and has not always.** A part turned back keeps its angle setting at 0, and a hole cut then was not said to turn: typing the angle again, or scanning it, left the hole behind. Turned about two axes and back about both, a part was still "turned",
+  since cos^2 + sin^2 is not 1 to the last bit at 49 of the whole angles up to 180. A hole that follows its plate by a formula of the plate's own angle, which was the way to write one before, would have been turned twice; the command names the setting that turns both. And a box that says its holes turn could not be shaped by its corners.

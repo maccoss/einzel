@@ -254,6 +254,24 @@ public static partial class ElectrodeCommand
             }
 
             holes.Add(cut);
+
+            // One that was turned and has been turned back keeps the setting it was turned by, which is there to be typed over or scanned.
+            if (target.Volume && HasAngle(target.Electrode) && Square(target))
+            {
+                if (FollowedBy(target.Electrode) is { } setting)
+                {
+                    _notes.Add($"the other holes in '{target.Name}' are turned with it by formulas of '{setting}', and this one is not");
+                }
+                else if (holes.Count > 1)
+                {
+                    HolesGoWith(target);
+                }
+                else
+                {
+                    target.Electrode["holesTurn"] = true;
+                }
+            }
+
             _changed.Add(
                 $"a {(hole.RadiusMm is { } r ? $"round hole {Said(2.0 * r)} mm across" : $"rectangular hole {Said(hole.SizeMm![0])} by {Said(hole.SizeMm[1])} mm")} "
                 + $"cut through {target.Name} along {place.Through}, at {string.Join(", ", across.Select(a => $"{AxisNames[a]} {Said(at[a])}"))} mm");

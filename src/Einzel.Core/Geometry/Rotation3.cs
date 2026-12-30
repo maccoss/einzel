@@ -37,6 +37,11 @@ public readonly record struct Rotation3(
     /// <summary>Whether this is exactly no rotation.</summary>
     public bool IsIdentity => this == Identity;
 
+    /// <summary>Whether this is no rotation but for rounding, as turns about two axes and back again leave it.</summary>
+    public bool IsNone =>
+        Math.Abs(Xx - 1.0) + Math.Abs(Yy - 1.0) + Math.Abs(Zz - 1.0)
+            + Math.Abs(Xy) + Math.Abs(Xz) + Math.Abs(Yx) + Math.Abs(Yz) + Math.Abs(Zx) + Math.Abs(Zy) < 1e-12;
+
     /// <summary>
     /// A rotation about one coordinate axis, counterclockwise seen looking back along that
     /// axis toward the origin, by a number of half turns: 0.5 is a right angle.

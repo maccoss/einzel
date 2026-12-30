@@ -289,6 +289,7 @@ public static partial class ElectrodeCommand
                 _notes.Add($"'{target.Name}' cannot be turned any more, as only a box can: move its corners instead");
                 (shape["axis"], shape["lower"], shape["upper"]) = (AxisNames[along], Side("min", along), Side("max", along));
                 shape.Remove("tiltAxis");
+                shape.Remove("holesTurn");
             }
 
             foreach (var axis in AxisNames.Select(n => n.ToUpperInvariant()))

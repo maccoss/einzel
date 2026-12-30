@@ -862,6 +862,151 @@ public sealed class ElectrodeTurnTests : IDisposable
     }
 
     /// <summary>
+    /// A part turned and turned back keeps the setting it was turned by. A hole cut in it then goes round with it when that setting is typed over, which a scan does too, and
+    /// so does one cut after the only one there was has been filled.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHoleCutInAPartTurnedBackFollowsItsSetting(bool again)
+    {
+        var path = With(part: true);
+        Turn(path, "y", 25.0);
+        Turn(path, "y", -25.0);
+        File.WriteAllText(path, ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.8 }).Text);
+
+        if (again)
+        {
+            File.WriteAllText(path, ElectrodeCommand.Fill(path, "block").Text);
+            Assert.Null(BlockIn(path)["holesTurn"]);
+            File.WriteAllText(path, ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.8 }).Text);
+        }
+
+        var square = Metal(path);
+        Put(path, "blockTurnedAboutY", 25.0);
+        IsTurned(Metal(path), square, "y", 25.0);
+    }
+
+    /// <summary>
+    /// Turned about two axes and back about both, a part stands as it did, though the turns multiply to one only to rounding: it can be cut, and turned with its hole.
+    /// </summary>
+    [Fact]
+    public void TurnedBackAboutTwoAxesItIsSquareAgain()
+    {
+        foreach (var degrees in new[] { 3.0, 7.0, 10.0, 12.0 })
+        {
+            var path = With(part: true);
+            Turn(path, "x", degrees);
+            Turn(path, "y", 20.0);
+            Turn(path, "y", -20.0);
+            Turn(path, "x", -degrees);
+
+            var (text, cut) = ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.8 });
+            Assert.DoesNotContain(cut.Notes, n => n.Contains("cannot be turned further", StringComparison.Ordinal));
+            File.WriteAllText(path, text);
+
+            var square = Metal(path);
+            Assert.Equal("xyz", ElectrodeCommand.List(path).Electrodes.Single().Turns);
+            Turn(path, "z", 30.0);
+            IsTurned(Metal(path), square, "z", 30.0);
+        }
+
+        // A turn too small to see is still one.
+        Assert.False(Rotation3.About(1, 1e-9).IsNone);
+        Assert.True(Rotation3.Identity.IsNone);
+    }
+
+    /// <summary>
+    /// Holes a document turns by formulas of the setting that turns their electrode are not turned a second time: the command names that setting. Holes that do not follow it
+    /// turn from then on, and that is said.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void HolesThatFollowByFormulasAreNotTurnedTwice(bool part, bool through)
+    {
+        string Written(bool follow)
+        {
+            var path = WithHoles(part, block =>
+            {
+                static JsonNode Tilt() => JsonNode.Parse("""{ "expression": "blockTilt / 3.141592653589793" }""")!;
+
+                if (part)
+                {
+                    block["rotateAbout"] = "middle";
+                    block["rotate"] = new JsonArray(new JsonObject { ["about"] = "y", ["halfTurns"] = Tilt() });
+                }
+                else
+                {
+                    (block["tiltAxis"], block["tiltHalfTurns"]) = ("y", Tilt());
+                }
+
+                if (follow)
+                {
+                    block["subtract"]![2]!["tiltHalfTurns"] = through ? JsonNode.Parse("""{ "expression": "slotTilt / 3.141592653589793" }""") : Tilt();
+                }
+            });
+            var model = JsonNode.Parse(File.ReadAllText(path))!;
+            model["parameters"]!["blockTilt"] = JsonNode.Parse("""{ "value": 0, "unit": "deg" }""");
+            model["parameters"]!["slotTilt"] = JsonNode.Parse("""{ "expression": "blockTilt", "unit": "deg" }""");
+            File.WriteAllText(path, model.ToJsonString());
+            return path;
+        }
+
+        var followed = Written(follow: true);
+        Assert.Equal(string.Empty, ElectrodeCommand.List(followed).Electrodes.Single().Turns);
+        var refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.Turn(followed, "block", "y", 10.0)).Error;
+        Assert.Contains("turned twice", refused.Constraint, StringComparison.Ordinal);
+        Assert.Contains("'blockTilt'", refused.Suggestion, StringComparison.Ordinal);
+
+        // Standing at an angle too, where what else is wrong is not what helps.
+        var tilted = Written(follow: true);
+        Put(tilted, "blockTilt", 5.0);
+        Assert.Contains("'blockTilt'", Assert.Throws<EinzelException>(() => ElectrodeCommand.Turn(tilted, "block", "y", 10.0)).Error.Suggestion, StringComparison.Ordinal);
+
+        if (part)
+        {
+            var (text, cut) = ElectrodeCommand.Cut(followed, "block", new NewHole { RadiusMm = 0.3 });
+            Assert.Contains(cut.Notes, n => n.Contains("this one is not", StringComparison.Ordinal));
+            File.WriteAllText(followed, text);
+            Assert.Null(BlockIn(followed)["holesTurn"]);
+        }
+
+        var path = Written(follow: false);
+        var square = Metal(path);
+        var outcome = ElectrodeCommand.Turn(path, "block", "y", 10.0).Outcome;
+        Assert.Contains(outcome.Notes, n => n.Contains("from now on", StringComparison.Ordinal));
+        Turn(path, "y", 10.0);
+        Assert.DoesNotContain(ElectrodeCommand.Turn(path, "block", "y", 10.0).Outcome.Notes, n => n.Contains("from now on", StringComparison.Ordinal));
+        Put(path, "blockTilt", 5.0);
+        IsTurned(Metal(path), square, "y", 15.0);
+    }
+
+    /// <summary>A box that says its holes turn, and stands square, is still shaped by its corners; it is then no box, and says nothing of turning.</summary>
+    [Fact]
+    public void OneThatSaysItsHolesTurnCanBeShaped()
+    {
+        var path = WithHoles(part: false, block => block["holesTurn"] = true);
+        var (text, outcome) = ElectrodeCommand.Corner(path, "block", new CornerChange(1, [-1, 0]) { Along = "z" });
+
+        Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+        File.WriteAllText(path, text);
+        Assert.Equal("prism", (string?)BlockIn(path)["shape"]);
+        Assert.Null(BlockIn(path)["holesTurn"]);
+    }
+
+    private static void Put(string path, string setting, double degrees)
+    {
+        var model = JsonNode.Parse(File.ReadAllText(path))!;
+        var value = model["parameters"]![setting]!;
+        Assert.Equal("deg", (string?)value["unit"]);
+        value["value"] = degrees;
+        File.WriteAllText(path, model.ToJsonString());
+    }
+
+    /// <summary>
     /// The field of a plate with a hole turned by a right angle is the field of the same plate written the other way round, hole and all: the solver has the hole where the
     /// geometry has. It is not the field of the plate with the hole left behind.
     /// </summary>
