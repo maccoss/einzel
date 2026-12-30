@@ -222,8 +222,8 @@ public static partial class FiguresOfMerit
         new("normalizedEmittance", "um", "Emittance of the arriving packet measured against transverse momentum, so that acceleration does not change it. The figure to compare a source by, since a geometric emittance can be improved by acceleration alone.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
         new("spotSize", "mm", "How small a spot the ions make on the detector: the root-mean-square distance of those that arrive from their own middle. What a lens is focused by. Only the ions that arrive count, so read it with the transmission.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
         new("landingX", "mm", "Where on the detector the ions land, along x: the middle of those that cross its plane, or the place of the one ion where the source is no cloud. What a deflector, a sector or a velocity filter is set by. A place in the instrument, as every other is, and not a distance from the middle of the detector. None along the way the detector faces, where every ion lands at the detector.", false, AccuracyClass.Trajectory, FlightBasis.CloudOrOneFlight, ForAValue: true),
-        new("landingY", "mm", "Where on the detector the ions land, along y, as the one along x is.", false, AccuracyClass.Trajectory, FlightBasis.CloudOrOneFlight, ForAValue: true),
-        new("landingZ", "mm", "Where on the detector the ions land, along z, as the one along x is.", false, AccuracyClass.Trajectory, FlightBasis.CloudOrOneFlight, ForAValue: true),
+        new("landingY", "mm", "Where on the detector the ions land, along y: the middle of those that cross its plane, or the place of the one ion where the source is no cloud. What a deflector, a sector or a velocity filter is set by. None where the detector faces along y.", false, AccuracyClass.Trajectory, FlightBasis.CloudOrOneFlight, ForAValue: true),
+        new("landingZ", "mm", "Where on the detector the ions land, along z: the middle of those that cross its plane, or the place of the one ion where the source is no cloud. What a deflector, a sector or a velocity filter is set by. None where the detector faces along z.", false, AccuracyClass.Trajectory, FlightBasis.CloudOrOneFlight, ForAValue: true),
         new("confined", "1", "Fraction of launched ions still inside at the end of the run: neither struck on a surface, nor past the detector, nor flown out of the instrument another way. What a trap is measured by, since a trapped ion by definition never arrives anywhere.", true, AccuracyClass.Statistical, FlightBasis.Ensemble),
         new("transitTime", "us", "Mean time for a diffusive run's density to reach the collecting boundary, weighted by how much arrived in each bin. What a density has instead of a flight time.", false, AccuracyClass.Statistical, FlightBasis.Cloud, ReadsTheRun: true, ForAValue: true),
         new("radialSpread", "mm", "Population-weighted standard deviation of a diffusive run's density across the direction of travel, about the packet's own centroid - radial in an axisymmetric solve, transverse in a cross-section. What confinement is measured by: a guide that holds its ions keeps this bounded, and one that does not lets it grow as the square root of time. Lower is tighter, but a floor set by the temperature and the well depth means zero is not the target.", false, AccuracyClass.Statistical, FlightBasis.Cloud),
@@ -241,6 +241,9 @@ public static partial class FiguresOfMerit
         new("secularFrequencyY", "kHz", "Strongest line in the ion's motion along y, below the drive, as the one along x is.", false, AccuracyClass.Boundary, FlightBasis.OneFlight, ForAValue: true),
         new("secularFrequencyZ", "kHz", "Strongest line in the ion's motion along z, below the drive, as the one along x is.", false, AccuracyClass.Boundary, FlightBasis.OneFlight, ForAValue: true),
     ];
+
+    /// <summary>The same figures in the order a list of a run's answers is read in: when the ions arrive and how many, then how they arrive and where, then what a mirror and a trap are tuned by.</summary>
+    public static IReadOnlyList<FigureOfMeritInfo> AsRead => Catalog;
 
     /// <summary>Every figure of merit that can be named, ordered by name.</summary>
     public static IReadOnlyList<FigureOfMeritInfo> All =>
@@ -1932,6 +1935,11 @@ public static partial class FiguresOfMerit
         var end = FlyReported(launch, species, field, settings, detector, recorder: null, collisions, 0, report);
         var arrived = tally.Counts(end.Outcome, end.FinalState.Position, end.StruckSurface);
         tally.Report(report);
+
+        if (model.Gas.IsPresent)
+        {
+            report?.Invoke(RunCommand.OneHistory);
+        }
 
         return arrived && end.Outcome == TrajectoryOutcome.StopConditionMet ? Component(end.FinalState.Position, axis) : null;
     }

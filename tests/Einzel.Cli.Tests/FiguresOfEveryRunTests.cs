@@ -288,6 +288,18 @@ public sealed class FiguresOfEveryRunTests(ITestOutputHelper output) : IDisposab
         Assert.DoesNotContain("meanKineticEnergy", shown.Keys);
     }
 
+    /// <summary>A run's list begins with when the ions arrive, and gives where they land before what only a mirror is tuned by.</summary>
+    [Fact]
+    public void AListIsInTheOrderItIsReadIn()
+    {
+        var listed = ResultsCommand.Execute(Example("einzel-lens")).Classes.SelectMany(c => c.Figures).Select(f => f.Name).ToList();
+
+        Assert.Equal("flightTime", listed[0]);
+        Assert.True(listed.IndexOf("landingY") < listed.IndexOf("focusingC1"), string.Join(", ", listed));
+        Assert.Equal(FiguresOfMerit.All.Select(f => f.Name).Order(StringComparer.Ordinal), FiguresOfMerit.AsRead.Select(f => f.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(listed.Count, FiguresOfMerit.AsRead.Count);
+    }
+
     /// <summary>The spot a drifting packet makes is its width and its temperature's, which free flight adds in squares; and a focus makes it smaller.</summary>
     [Fact]
     public void ASpotIsAsWideAsThePacketHasBecome()

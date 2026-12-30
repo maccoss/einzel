@@ -1438,7 +1438,7 @@
             <WrapPanel Orientation="Horizontal">
               <Button x:Name="ScanRun" Content="Start" Margin="0,0,8,6" FontSize="12" />
               <Button x:Name="ScanUse" Margin="0,0,8,6" FontSize="12" IsVisible="False"
-                      ToolTip.Tip="Put the best values in the model, as if you had typed them" />
+                      ToolTip.Tip="Put what was found in the model, as if you had typed it" />
               <Button x:Name="ScanSave" Content="Save figure..." Margin="0,0,8,6" FontSize="12" IsEnabled="False"
                       ToolTip.Tip="einzel render plot - as SVG or PDF" />
               <ComboBox x:Name="ScanStored" Margin="0,0,0,6" MinWidth="150" MaxWidth="230" MinHeight="28" FontSize="12" Padding="8,2"

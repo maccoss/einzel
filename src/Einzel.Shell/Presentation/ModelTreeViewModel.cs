@@ -733,14 +733,15 @@ public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
     /// </remarks>
     public bool Set(string name, double value)
     {
-        var called = ModelSettings.Is(name) ? Parameters.FirstOrDefault(p => p.Name == name)?.Label ?? name : name;
-
         return Set(
-            string.Create(CultureInfo.InvariantCulture, $"set {called} to {ParameterRow.Written(value)}"),
+            string.Create(CultureInfo.InvariantCulture, $"set {InTheList(name)} to {ParameterRow.Written(value)}"),
             [(name, value.ToString("R", CultureInfo.InvariantCulture))]);
     }
 
-    /// <summary>Puts the best values a search found in the model, as one edit.</summary>
+    // A setting is known by its label, and a parameter by the name a formula uses.
+    private string InTheList(string name) => ModelSettings.Is(name) ? Parameters.FirstOrDefault(p => p.Name == name)?.Label ?? name : name;
+
+    /// <summary>Puts the values a search found in the model, as one edit.</summary>
     /// <param name="best">The values.</param>
     /// <returns>Whether the edit was applied.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="best"/> is null.</exception>
@@ -749,7 +750,7 @@ public sealed partial class ModelTreeViewModel : INotifyPropertyChanged
         ArgumentNullException.ThrowIfNull(best);
 
         return best.Count > 0 && Set(
-            "set " + string.Join(", ", best.Select(b => $"{b.Parameter} to {b.Text}")),
+            "set " + string.Join(", ", best.Select(b => $"{InTheList(b.Parameter)} to {b.Text}")),
             [.. best.Select(b => (b.Parameter, b.Value.ToString("R", CultureInfo.InvariantCulture)))]);
     }
 

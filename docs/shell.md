@@ -687,6 +687,9 @@ Class T figures are computed *from*, and `energyDrift` says in its own descripti
 is a diagnostic rather than a design target. §12 lists neither, and assigning them a class
 to make the grouping tidy would weaken what it says about the twelve that do belong.
 
+**They are listed in the order they are read in**: when the ions arrive and how many, how they arrive and where, and after those what
+only a mirror or a trap is tuned by. They were alphabetical, so an energy plateau stood above the flight time.
+
 **The layout is the requirement.** §16 says uncertainty and warnings sit alongside the
 value and never behind a disclosure control — the rule in that section most easily broken
 by somebody who has not read §4, because a value is small and an envelope is bulky and
@@ -2335,7 +2338,7 @@ The box at the top says what to do, and only that study's boxes are under it. On
 | --- | --- | --- | --- |
 | **Scan a range** | a setting, a range, how many points | the curve | `einzel scan` |
 | **Find the best values** | one setting or several, a range for each, what best is | the best value of each, with **Use** | `einzel optimize` |
-| **Find where it crosses a value** | a setting, a range, the value | the last two values the edge lies between | `einzel boundary` |
+| **Find where it crosses a value** | a setting, a range, the value | where it crosses, and the last two values that lies between, with **Use** | `einzel boundary` |
 | **Check building tolerances** | how far each parameter may be off, how many to build | how the figure spreads, and what each tolerance does alone | `einzel sweep` |
 
 Each is a study and a result in the project, is journaled as the command that makes it again, fills in as it goes and hears
@@ -2347,11 +2350,14 @@ Each is a study and a result in the project, is journaled as the command that ma
 **Scan it...** beside a setting's box opens **Scan a range** with that setting chosen.
 
 **Tolerances are typed beside every parameter there is**, with what it is now; one left empty is held exactly. What was typed stays through an
-edit of the model. **+ vary another with it** adds a setting to a search, and **Use** puts all the best values in the
+edit of the model. **+ vary another with it** adds a setting to a search, and **Use** puts all the values found in the
 model as one edit, so one **Undo** takes them all back.
 
 **The ion, the gas and the flight are in the list with the instrument's settings**, after them: m/z, where the ions start, the gas pressure, the longest
 flight. A mass scan of a lens is the first thing somebody asks of one, and the shipped lens declares no parameter for the mass.
+
+**What is refused is said in the window's words.** The engine's messages name commands, as `run 'einzel scan' first`, since the command line shows them too. Here that reads "use Scan a range (on the Scan tab) first".
+`Words.Places` says where each is, and `WordsTests` finds every command a message names in the source, and every place in the window.
 
 **Which side of an edge counts is not asked.** It matters only where the figure stops existing, which is always outside:
 the side a figure is good on is the other one, so it is above for a transmission and below for a spread.

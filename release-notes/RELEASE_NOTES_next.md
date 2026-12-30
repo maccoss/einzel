@@ -73,6 +73,9 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - **Cut a hole in an electrode from its card**, round or rectangular. It is offered where the ions meet the metal, goes with the electrode when that is moved or turned, and can be filled in again. `einzel electrode cut` and `fill` do the same.
 - **Magnets in the window.** Under Field, **Add a magnet** puts a box with a magnetic field in it on the ions' way, strong enough to turn them by about 30 degrees. It is drawn in the picture, dragged there and made larger by a handle at each side, and its card gives the radius
   the ion goes round in. Until now a magnet could be had only by writing the model's text. `einzel magnet add`, `move`, `resize` and `remove` do the same.
+- **Where the ions land on the detector** is a figure along each axis, `landingX`, `landingY` and `landingZ`: what a deflector, a sector or a velocity filter is set by.
+- **Find where it crosses a value** has the button **Use**, as the best values have, which puts what was found in the model.
+- What the window says when something is refused names its own buttons and tabs, where it named commands. Results lists its figures in the order they are read in, the flight time first.
 - **Make one electrode into a row**: a stack of rings, or plates evenly spaced. Say how many, how far apart, how much each is higher in voltage, and whether the RF alternates. `einzel electrode repeat` does the same.
 - The window's help, its advice under a figure, the Project tab and the report use the words of the lists and buttons, and a value is shown with all its digits, a random seed included.
 - **Find ion** on the toolbar shows the path of one ion by its number, the next one, or the next that was lost.

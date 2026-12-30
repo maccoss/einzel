@@ -113,6 +113,10 @@ public sealed class LandingTests
         Assert.Null(At("landingY", Compile(json)));
         Assert.StartsWith("the ion did not reach the detector: it missed", FiguresOfMerit.WhyNone("landingY", Compile(json)), StringComparison.Ordinal);
 
+        // Two that arrive are too few for a middle, as they are for a spot.
+        Assert.Null(At("landingY", Compile(Cloud(Model(), 2))));
+        Assert.Equal("every ion of the cloud reached the detector, and it takes three", FiguresOfMerit.WhyNone("landingY", Compile(Cloud(Model(), 2))));
+
         Cloud(json, 4);
         Assert.Null(At("landingY", Compile(json)));
         Assert.StartsWith("none of the 4 ions reached the detector: 4 missed", FiguresOfMerit.WhyNone("landingY", Compile(json)), StringComparison.Ordinal);
@@ -176,6 +180,37 @@ public sealed class LandingTests
 
             Assert.InRange(half, 1e-7, 0.5);
             Assert.InRange(At("landingY", Compile(finer))!.Value, value.In("mm") - half, value.In("mm") + half);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>In a gas one ion's place is one history's and says so, and is not judged against a finer mesh; a cloud's is neither.</summary>
+    /// <param name="ions">How many ions, or none for the one.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(20)]
+    public void OneIonInAGasIsOneHistory(int ions)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "einzel-landing", Guid.NewGuid().ToString("N"));
+
+        try
+        {
+            var path = Path.Combine(root, "box.json");
+            ProjectCommands.New(path, "template", "empty-flat-box");
+            var json = JsonNode.Parse(File.ReadAllText(path))!;
+            json["transport"]!["gas"] = JsonNode.Parse("""
+                { "model": "hardSphere", "pressure": { "value": 0.0001, "unit": "mbar" }, "mass": { "value": 28.0134, "unit": "Da" }, "crossSection": { "value": 250, "unit": "Å^2" } }
+                """);
+            File.WriteAllText(path, (ions == 0 ? json : Cloud(json, ions)).ToJsonString());
+
+            var (_, _, _, warnings) = FiguresOfMerit.Measure("landingY", Compile(json))!;
+            Assert.Equal(ions == 0, warnings.Any(w => w.Code == RunCommand.OneHistory.Code));
+
+            var landing = MeshCommand.Execute(path).Figures.Single(f => f.Name == "landingY");
+            Assert.Equal(ions == 0, landing.OneHistory);
         }
         finally
         {

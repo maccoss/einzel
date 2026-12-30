@@ -129,11 +129,11 @@ public static class MeshCommand
         List<MeshFigure> figures =
         [
             .. from at in given.Keys.Union(finer.Keys)
-               orderby at.Ion, FiguresOfMerit.All.Index().First(f => f.Item.Name == at.Name).Index
+               orderby at.Ion, FiguresOfMerit.AsRead.Index().First(f => f.Item.Name == at.Name).Index
                select new MeshFigure(
                    at.Name, model.IsMixture ? model.Species[at.Ion].Name : null, given.GetValueOrDefault(at), finer.GetValueOrDefault(at))
                {
-                   Scale = ScaleOf(at.Name, model), OneHistory = model.Gas.IsPresent && !FiguresOfMerit.FliesTheCloud(at.Name),
+                   Scale = ScaleOf(at.Name, model), OneHistory = model.Gas.IsPresent && (!model.Cloud.IsCloud || !FiguresOfMerit.FliesTheCloud(at.Name)),
                },
         ];
 

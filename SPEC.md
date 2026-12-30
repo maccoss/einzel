@@ -4005,6 +4005,8 @@ the same electrode's before the turn, asked at places turned back, and the field
 **One that is turned is cut and resized as it stands**, along its own axes, and its outline and handles follow its sides: the metal is asked at 6,000 places after each edit, against arithmetic on the box before the turn.
 **Any shape but a sphere is turned, about one axis after another, 2026-12-29** (schema 0.39, `ShapeTurnTests`): a cylinder, a prism, a ring, a quarter of one and a box, each against the same shape asked at places turned back by plain
 arithmetic, for its metal, the box round it and where a line first meets it; and the field of a turned prism with that of the same block tilted, to 1e-6 V of 100.
+**Where the ions land is a figure, and a crossing found goes in the model, 2026-12-30** (`LandingTests`, `ScanPanelTests.AnEdgeOfASettingGoesInTheModel`): `landingX`, `landingY` and `landingZ`, found missing by building a velocity filter in the window alone. A refusal there names
+the window's own places and not commands (`WordsTests`, which reads every command a message names out of the source).
 **Results and a preview work for a model of several kinds of ion, 2026-12-27** (`ResultsOfEachIonTests`, `TrajectoryMixtureTests.ResultsAreThoseOfEachIonAlone`): each ion has its figures under its own name, equal to the last
 bit to those of that ion's own model where they fly apart, to the run's own ensemble where they are one packet, and to 1e-9 to the single-ion density run. Not done: a project test of one, as a test names no ion.
 

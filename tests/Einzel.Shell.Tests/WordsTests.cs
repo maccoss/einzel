@@ -78,6 +78,70 @@ public sealed class WordsTests
         Assert.Equal("it is missing - " + window, Words.Refusal(new AggregateException(new Einzel.Core.Errors.EinzelException(error))));
     }
 
+    /// <summary>A command a refusal names is somewhere to go in the window, and a figure is called what the lists call it.</summary>
+    /// <param name="said">What the engine says.</param>
+    /// <param name="shown">What the window does.</param>
+    [Theory]
+    [InlineData("Run 'einzel scan' over the same range first", "Use Scan a range (on the Scan tab) over the same range first")]
+    [InlineData("add one with 'einzel magnet add'", "add one with Add a magnet (under Field)")]
+    [InlineData("put right what 'einzel validate' says first", "put right what the Text tab says first")]
+    [InlineData("run 'einzel ext list' to see what is", "use the Extensions tab to see what is")]
+    [InlineData("give it one: 'einzel outline <model.json> --set transport/gas/model=hardSphere', with its pressure", "give it one: the setting \"gas\", with its pressure")]
+    [InlineData("'einzel outline --set' gives it another", "the setting's box gives it another")]
+    [InlineData("run 'einzel schema --study' for its shape", "run 'einzel schema --study' for its shape")]
+    [InlineData("landingY does not cross 0 mm", "landing Y does not cross 0 mm")]
+    [InlineData("'landingY' is of ions, and boreRadius is a setting", "'landingY' is of ions, and boreRadius is a setting")]
+    public void WhatACommandIsCalledIsAPlaceInTheWindow(string said, string shown)
+    {
+        Assert.Equal(shown, Words.InWindow(said));
+        Assert.Equal(shown + " - " + shown, Words.Refusal(new Einzel.Core.Errors.EinzelError { Code = "X", Path = "/", Constraint = said, Suggestion = said }));
+    }
+
+    /// <summary>Every command that a message of the engine's names has a place in the window, but the few the window has nothing for.</summary>
+    [Fact]
+    public void EveryCommandAMessageNamesHasAPlace()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Einzel.slnx")))
+        {
+            root = root.Parent;
+        }
+
+        string[] none = ["schema", "schema --study", "schema --units", "agents-md"];
+        var source = Path.Combine(root!.FullName, "src");
+        var named = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                && !f.Contains("Einzel.Cli", StringComparison.Ordinal) && !f.Contains("Einzel.Mcp", StringComparison.Ordinal))
+            .SelectMany(File.ReadAllLines)
+            .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal))
+            .SelectMany(line => System.Text.RegularExpressions.Regex.Matches(line, "'einzel (?<line>[a-z][^'\"]*)'").Select(m => m.Groups["line"].Value))
+            .Distinct().ToList();
+
+        Assert.True(named.Count > 20, $"only {named.Count} found");
+        Assert.DoesNotContain(named, line => !none.Contains(line) && Words.InWindow($"'einzel {line}'").Contains("einzel", StringComparison.Ordinal));
+
+        // And each place is one there is: a button, a tab or an entry of a menu by that name.
+        var window = string.Concat(Directory.EnumerateFiles(Path.Combine(source, "Einzel.Shell"), "*.axaml").Select(File.ReadAllText));
+        Assert.All(Words.Places, p =>
+        {
+            foreach (var part in p.Place.TrimEnd(')').Split(" ("))
+            {
+                var name = part.Replace("on the ", string.Empty, StringComparison.Ordinal).Replace("under ", string.Empty, StringComparison.Ordinal);
+
+                if (name.StartsWith("the ", StringComparison.Ordinal) && !name.EndsWith(" tab", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                name = (name.StartsWith("the ", StringComparison.Ordinal) ? name[4..] : name).Replace(" tab", string.Empty, StringComparison.Ordinal);
+                Assert.True(
+                    name is "Ions" or "Field" or "Flight" or "Scan a range" || window.Contains($"\"{name}\"", StringComparison.Ordinal) || window.Contains($"\"{name}...\"", StringComparison.Ordinal),
+                    $"nothing in the window is called '{name}', which '{p.Command}' sends to");
+            }
+        });
+    }
+
     /// <summary>What is wrong with a model is said first, and then where in its text.</summary>
     [Theory]
     [InlineData("/source/position", "the source starts inside 'plate'.", "The source starts inside 'plate' (the settings \"start x, y, z\").")]

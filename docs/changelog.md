@@ -745,3 +745,14 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   "field 2", since the box the electrodes are in is a field too; a figure or a stored study knows only that number, so the list says which it is.
 
 - **A magnet is made larger or smaller by a handle at each side**, and by `einzel magnet resize`. The rule is a move's: a side given by a formula keeps it. A side pushed past the one across from it stops a step short, as a detector's edge does past its middle.
+
+- **A velocity filter was built from the empty flat box in the window, and there was no figure to set it by.** Two plates at 20 V each way, 18 mm apart, and a magnet across them: such a filter is right when the ion comes out where it would have with neither on,
+  and none of the 25 figures said where an ion lands. `landingX`, `landingY` and `landingZ` do, of one ion or of the middle of a cloud's.
+
+  **It is not where the arithmetic puts it.** A field of E over the ion's speed is 0.358 T, and the ion then lands 4.25 mm off. Searched for, it is 0.411. The plates' field reaches past their ends and the magnet's stops with them, so the plates push for longer than the magnet pushes back.
+
+  **An answer could not be used.** The search for the best value has a button that puts it in the model, and the search for a crossing had none, so 0.41123 had to be read off and typed under another tab. It has the same button now.
+
+  **What was refused was explained in commands.** "Run 'einzel scan' over the same range first", in a window with a Scan tab. Each command a message can name has its place in the window now, `Words.Places`, and a test reads the engine's source for every one it names and the window's for each place.
+
+  A single ion's landing in a gas carried no word of being one history, and Check mesh judged it as though it were more: what the flight time had been given and the new figure had not. Results listed its figures by the alphabet, an energy plateau before the flight time.
