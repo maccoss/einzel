@@ -28,6 +28,33 @@ public sealed class ElectrodeEditorTests : IDisposable
 
     private static ElectrodeHolding Clicked(string name) => new(name, 0, false, []);
 
+    /// <summary>With the corners open, another box shows the outline the view is along, as the first did; one chosen by hand stays while the box does.</summary>
+    [Fact]
+    public void AnotherBoxShowsTheOutlineTheViewIsAlong()
+    {
+        var path = Path.Combine(_root, "boxes.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+        Assert.Equal(0, Einzel.Cli.Program.Main(["electrode", "add", path, "--name", "other", "--shape", "box", "--at-mm", "20,0,0", "--size-mm", "4,8,8", "--volts", "0"]));
+        var editor = new ElectrodeEditor(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+        double[] side = [.. new ViewportCamera(ViewportCommand.Execute(path), ViewportPicture.Views["side"]).Matrix(1.5)];
+
+        editor.Select(Clicked("plate"));
+        editor.See(side, 900, 600);
+        Assert.Equal('z', editor.Outline);
+        editor.Select(Clicked("other"));
+        Assert.Equal('x', editor.Outline);
+        editor.See(side, 900, 600);
+        Assert.Equal('z', editor.Outline);
+
+        editor.Outline = 'y';
+        editor.Select(Clicked("other"));
+        editor.See(side, 900, 600);
+        Assert.Equal('y', editor.Outline);
+        editor.CornersPutAway();
+        editor.See(side, 900, 600);
+        Assert.Equal('z', editor.Outline);
+    }
+
     /// <summary>A ring with RF is offered a row that alternates, and the line journaled says so.</summary>
     [Fact]
     public void ARowOfRingsWithRfAlternates()

@@ -192,6 +192,7 @@ public static partial class ElectrodeCommand
                 change.Along is not null || ways.Length == 1, FlagPath.Of("along"),
                 $"'{target.Name}' is a box, which has an outline whichever of its axes it is seen along", "say which with --along x, y or z");
 
+            var had = Parameters.Select(p => p.Key).ToHashSet(StringComparer.Ordinal);
             var along = "xyz".IndexOf(change.Along ?? ways, StringComparison.Ordinal);
             var vertices = Outlined(target, along);
             var place = change.Number - 1;
@@ -213,7 +214,7 @@ public static partial class ElectrodeCommand
                 vertices.RemoveAt(place);
                 _changed.Add($"{target.Name} corner {change.Number} taken out");
                 Sweep(own);
-                Renumber(target, vertices);
+                Renumber(target, vertices, had);
                 return;
             }
 
@@ -222,7 +223,7 @@ public static partial class ElectrodeCommand
                 vertex = Halfway(target, vertices, place);
                 vertices.Insert(++place, vertex);
                 _changed.Add($"{target.Name} has a new corner {place + 1}, half way from corner {place} to the next");
-                Renumber(target, vertices);
+                Renumber(target, vertices, had);
             }
 
             var (a, b) = Across(along);
@@ -278,7 +279,7 @@ public static partial class ElectrodeCommand
 
             var (a, b) = Across(along);
 
-            JsonNode Side(string end, int axis) => shape[end + AxisNames[axis].ToUpperInvariant()]!.DeepClone();
+            JsonNode Side(string end, int axis) => Given(target, shape, end + AxisNames[axis].ToUpperInvariant(), "it").DeepClone();
             JsonObject Point(string x, string y) => new() { ["x"] = Side(x, a), ["y"] = Side(y, b) };
 
             var corners = new JsonArray(Point("min", "min"), Point("max", "min"), Point("max", "max"), Point("min", "max"));
@@ -314,6 +315,18 @@ public static partial class ElectrodeCommand
             return vertex!;
         }
 
+        // A model that does not validate can be edited, and may lack what an edit needs.
+        private static JsonObject Given(Target target, JsonObject holder, string key, string of)
+        {
+            var quantity = holder[key] as JsonObject;
+
+            Require(
+                quantity is not null && (Formula(quantity) is not null || quantity["value"] is JsonValue value && value.TryGetValue<double>(out _)), FlagPath.Of("name"),
+                $"'{target.Name}' has no '{key}' where {of} needs one", "put right what 'einzel validate' says first");
+
+            return quantity!;
+        }
+
         /// <summary>A corner half way from one to the next.</summary>
         /// <remarks>
         /// Written as the first of the two with a setting of its own added, and not as the middle of both: then neither of them carries it
@@ -326,14 +339,21 @@ public static partial class ElectrodeCommand
 
             foreach (var key in new[] { "x", "y" })
             {
-                var (start, end) = ((JsonObject)from[key]!, (JsonObject)to[key]!);
+                var (start, end) = (Given(target, from, key, $"corner {place + 1}"), Given(target, to, key, "the corner after it"));
+                var apart = Copies(target).Select(copy => (At(target, end, copy) - At(target, start, copy)) is { } d ? 0.5 * d : (double?)null).ToList();
 
                 Require(
-                    At(target, start, 0) is not null && At(target, end, 0) is not null, FlagPath.Of("corner"),
+                    apart.Count > 0 && apart.TrueForAll(d => d is not null), FlagPath.Of("corner"),
                     $"where the corners of '{target.Name}' are is not known while the model does not validate", "put right what 'einzel validate' says first");
 
-                var half = 0.5 * (At(target, end, 0)!.Value - At(target, start, 0)!.Value);
-                var half0 = Math.Abs(half) <= 1e-12 ? 0.0 : half;
+                if (apart.Exists(d => Math.Abs(d!.Value - apart[0]!.Value) > 1e-12))
+                {
+                    // Copies of different shapes have no one distance that is half way in all of them.
+                    vertex[key] = Formula($"0.5 * ({Term(target, start, key, place)}) + 0.5 * ({Term(target, end, key, place)})");
+                    continue;
+                }
+
+                var half0 = Math.Abs(apart[0]!.Value) <= 1e-12 ? 0.0 : apart[0]!.Value;
                 var own = start.DeepClone().AsObject();
 
                 vertex[key] = own;
@@ -344,21 +364,12 @@ public static partial class ElectrodeCommand
                     continue;
                 }
 
-                // The corner it is made from may have been moved by a setting of its own, which goes on being that one's.
-                var moved = NamesIn(formula).Distinct(StringComparer.Ordinal).Where(n => IsOwn(target, n, out _, out _)).ToList();
-
-                foreach (var setting in moved)
-                {
-                    var mine = Unused(setting);
-
-                    Parameters[mine] = Parameters[setting]!.DeepClone();
-                    Know(mine);
-                    formula = Words(formula, w => w == setting ? mine : w);
-                }
+                formula = Apart(target, formula);
 
                 if (half0 != 0.0)
                 {
-                    var shift = moved.Count > 0 ? NamesIn(formula).First(n => IsOwn(target, n, out _, out _)) : null;
+                    // One tied to a formula has no number to add to.
+                    var shift = NamesIn(formula).FirstOrDefault(n => IsOwn(target, n, out _, out _) && Parameters[n]?["value"] is not null);
 
                     if (shift is null)
                     {
@@ -377,6 +388,43 @@ public static partial class ElectrodeCommand
             }
 
             return vertex;
+        }
+
+        // A corner may have been moved by a setting of its own, which goes on being that one's: one made from it has another like it.
+        private string Apart(Target target, string formula)
+        {
+            foreach (var setting in NamesIn(formula).Distinct(StringComparer.Ordinal).Where(n => IsOwn(target, n, out _, out _)).ToList())
+            {
+                var mine = Unused(setting);
+
+                Parameters[mine] = Parameters[setting]!.DeepClone();
+
+                if (_values is { } values && values.TryGetValue(setting, out var worth))
+                {
+                    values[mine] = worth;
+                }
+
+                formula = Words(formula, w => w == setting ? mine : w);
+            }
+
+            return formula;
+        }
+
+        // One end of an edge as a term of a formula, where the other end is of another size in each copy.
+        private string Term(Target target, JsonObject quantity, string key, int place)
+        {
+            if (Formula(quantity) is { } formula)
+            {
+                return Apart(target, formula);
+            }
+
+            // A formula knows no units, so a number in one is a setting.
+            var named = Unused($"{Stem(target.Name)}Corner{place + 2}From{"xyz"[AxisOf(target, key)].ToString().ToUpperInvariant()}");
+
+            Parameters[named] = Setting((double)quantity["value"]!, (string?)quantity["unit"] ?? string.Empty, $"Where an edge of '{target.Name}' that a corner was made half way along has one of its ends.");
+            Know(named);
+
+            return named;
         }
 
         // A setting made since the document was read, for the formulas asked after it.
@@ -402,7 +450,7 @@ public static partial class ElectrodeCommand
                 return;
             }
 
-            var quantity = (JsonObject)vertex[key]!;
+            var quantity = Given(target, vertex, key, $"corner {place + 1}");
             var written = new List<WrittenPlace>();
 
             if (Formula(quantity) is { } expression)
@@ -443,7 +491,10 @@ public static partial class ElectrodeCommand
         }
 
         /// <summary>Calls the settings that move single corners by the numbers the corners have now.</summary>
-        private void Renumber(Target target, JsonArray vertices)
+        /// <param name="target">The electrode.</param>
+        /// <param name="vertices">Its corners, as they are now.</param>
+        /// <param name="had">The settings there were before the edit, the ones it took out among them.</param>
+        private void Renumber(Target target, JsonArray vertices, HashSet<string> had)
         {
             var called = new List<(string Now, string Wanted)>();
 
@@ -470,19 +521,24 @@ public static partial class ElectrodeCommand
                 return (c.Now, Free: free, c.Wanted);
             }).ToList();
 
+            var another = false;
+
             foreach (var (now, free, wanted) in by)
             {
                 var own = Unused(wanted);
 
                 Recall(free, own);
 
-                if (_before.Model?.Parameters.Values().ContainsKey(now) != false)
+                // One made in this edit was never called anything else, and a name there was before now means this corner.
+                another |= had.Contains(own);
+
+                if (had.Contains(now))
                 {
                     _changed.Add($"setting {now} is called {own}, after the corner's number now");
                 }
             }
 
-            if (by.Exists(b => called.Exists(c => c.Wanted == b.Now)))
+            if (another)
             {
                 _notes.Add("corners were counted again, so a study that varies one by its setting's name may vary another corner now: look at which it names");
             }

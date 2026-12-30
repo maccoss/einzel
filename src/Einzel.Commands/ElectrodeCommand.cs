@@ -1192,7 +1192,7 @@ public static partial class ElectrodeCommand
             }
 
             // The first is known of any model, and the second only of one that validates.
-            if (_emptied || (action is "resize" or "cut" && errors.Count == 0 && parts.Count > 0 && Hollow(after.Model!, target.Element, target.Name, repeated)))
+            if (_emptied || (action is "resize" or "cut" or "corner" && errors.Count == 0 && parts.Count > 0 && Hollow(after.Model!, target.Element, target.Name, repeated)))
             {
                 refused = true;
                 errors =
@@ -1207,8 +1207,8 @@ public static partial class ElectrodeCommand
                 ];
             }
 
-            if (action == "resize" && errors.Count == 0 && _before.Model is { } open && after.Model is { } now
-                && Stopped(open, now, target.Element, target.Name, repeated))
+            if (action is "resize" or "corner" && errors.Count == 0 && _before.Model is { } open && after.Model is { } now
+                && (action == "resize" ? Stopped(open, now, target.Element, target.Name, repeated) : Covered(open, now, target.Element, target.Name, repeated)))
             {
                 notes.Add($"a hole that came out of '{target.Name}' no longer does: the metal now goes past the hole's end, so make the hole longer if it is to stay open");
             }

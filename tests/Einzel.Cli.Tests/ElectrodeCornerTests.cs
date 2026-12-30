@@ -214,6 +214,138 @@ public sealed class ElectrodeCornerTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("coneCorner2ShiftX", Own(path));
     }
 
+    /// <summary>A corner whose setting is a formula can have one added after it: the new one stands half way, and moves by itself.</summary>
+    [Fact]
+    public void ACornerIsAddedAfterOneTiedToAFormula()
+    {
+        var path = Model("empty-round-box");
+        Do(path, "ring", new CornerChange(1, [2, 0]));
+        File.WriteAllText(path, ParameterCommand.Tie(path, "ringCorner1ShiftX", "ringSizeX / 5").Text);
+        Assert.Equal([47, 6], Corners(path, "ring")[0]);
+
+        Do(path, "ring", new CornerChange(1, [0, 0]) { Adds = true });
+        Assert.Equal([[47, 6], [51, 6], [55, 6], [55, 14], [45, 14]], Corners(path, "ring"));
+        Do(path, "ring", new CornerChange(2, [1, 1]));
+        Assert.Equal([[47, 6], [52, 7], [55, 6], [55, 14], [45, 14]], Corners(path, "ring"));
+        Assert.Equal("ringSizeX / 5", ModelJson.Parse(File.ReadAllText(path)).Parameters!["ringCorner1ShiftX"].Expression);
+    }
+
+    /// <summary>A corner added to a set whose copies differ in shape is half way in every one, which is where the picture shows it.</summary>
+    [Fact]
+    public void ACornerAddedIsHalfWayInEveryCopy()
+    {
+        var path = Model("ion-funnel");
+        var rings = ElectrodeCommand.List(path).Electrodes.Single(e => e.Name == "ring");
+        double[][] Of(DeclaredElectrode e, int copy) => [.. e.CornersAlong('z', $"ring-{copy}").Select(c => c.AtMm!.ToArray())];
+        var before = Enumerable.Range(0, rings.Copies).Select(i => Of(rings, i)).ToList();
+
+        Assert.True(Math.Abs(before[0][1][1] - before[^1][1][1]) > 1.0);
+        Do(path, "ring", new CornerChange(2, [0.1, 0.25]) { Adds = true });
+        var after = ElectrodeCommand.List(path).Electrodes.Single(e => e.Name == "ring");
+
+        for (var i = 0; i < before.Count; i++)
+        {
+            var now = Of(after, i);
+
+            Assert.Equal(5, now.Length);
+            Assert.Equal((0.5 * (before[i][1][0] + before[i][2][0])) + 0.1, now[2][0], 1e-9);
+            Assert.Equal((0.5 * (before[i][1][1] + before[i][2][1])) + 0.25, now[2][1], 1e-9);
+            Assert.Equal(before[i][1], now[1]);
+            Assert.Equal(before[i][2], now[3]);
+        }
+
+        // Dragged again it goes by what was asked, and so do its neighbors without it.
+        Do(path, "ring", new CornerChange(3, [0, 0.5]));
+        Do(path, "ring", new CornerChange(2, [0, 0.125]));
+        var last = Of(ElectrodeCommand.List(path).Electrodes.Single(e => e.Name == "ring"), 7);
+
+        Assert.Equal((0.5 * (before[7][1][1] + before[7][2][1])) + 0.75, last[2][1], 1e-9);
+        Assert.Equal(before[7][1][1] + 0.125, last[1][1], 1e-9);
+    }
+
+    /// <summary>Where a name that a study may use comes to mean another corner it is said, also where the one that had it is gone; and not otherwise.</summary>
+    [Fact]
+    public void AnotherCornerUnderAnOldNameIsWarnedOf()
+    {
+        var path = Model("empty-round-box");
+        Do(path, "ring", new CornerChange(2, [2, 0]));
+        Do(path, "ring", new CornerChange(3, [1, 0]));
+
+        Assert.Contains(Do(path, "ring", new CornerChange(2, [0, 0]) { Removes = true }).Notes, n => n.Contains("may vary another corner", StringComparison.Ordinal));
+        Assert.Equal(["ringCorner2ShiftX"], Own(path));
+
+        // The one made has a shift of its own, under the name of the one after it.
+        Assert.Contains(Do(path, "ring", new CornerChange(1, [0, 0]) { Adds = true }).Notes, n => n.Contains("may vary another corner", StringComparison.Ordinal));
+        Assert.Equal(["ringCorner2ShiftX", "ringCorner3ShiftX"], Own(path));
+
+        // Corner 3 is called 4, and nothing was called 4 or 2.
+        File.Delete(path);
+        Model("empty-round-box");
+        Do(path, "ring", new CornerChange(3, [1, 0]));
+        Assert.DoesNotContain(Do(path, "ring", new CornerChange(1, [0, 0]) { Adds = true }).Notes, n => n.Contains("may vary another corner", StringComparison.Ordinal));
+        Assert.Equal(["ringCorner2ShiftX", "ringCorner4ShiftX"], Own(path));
+    }
+
+    /// <summary>Corners drawn out past a hole's end say that it is closed, and those that leave it open say nothing.</summary>
+    [Fact]
+    public void AHoleTheCornersCoverIsSaid()
+    {
+        static bool Closed(ElectrodeEditOutcome outcome) => outcome.Notes.Any(n => n.Contains("no longer does", StringComparison.Ordinal));
+
+        var path = Model("empty-3d-box");
+        File.WriteAllText(path, ElectrodeCommand.Cut(path, "plate", new NewHole { RadiusMm = 2.0, Through = "x" }).Text);
+
+        // A little farther out is still within the hole, which reaches past the metal by its own width.
+        Assert.False(Closed(Do(path, "plate", new CornerChange(1, [-1, 0]) { Along = "z" })));
+        var second = Do(path, "plate", new CornerChange(2, [5, 0]));
+        var third = Do(path, "plate", new CornerChange(3, [5, 0]));
+        Assert.True(Closed(second) ^ Closed(third), "said once, by the move that closes it");
+
+        // A cross-section has the same said of it.
+        path = Model("empty-flat-box");
+        File.WriteAllText(path, ElectrodeCommand.Cut(path, "plate", new NewHole { SizeMm = [2.0, 8.0], AtMm = [50, 11] }).Text);
+        Assert.False(Closed(Do(path, "plate", new CornerChange(1, [1, 0]))));
+        Assert.True(Closed(Do(path, "plate", new CornerChange(3, [0, 8]))) ^ Closed(Do(path, "plate", new CornerChange(4, [0, 8]))));
+    }
+
+    /// <summary>Corners that leave all of an electrode inside its own hole are refused.</summary>
+    [Fact]
+    public void CornersThatLeaveNothingAreRefused()
+    {
+        var path = Model("empty-flat-box");
+        File.WriteAllText(path, ElectrodeCommand.Cut(path, "plate", new NewHole { SizeMm = [40.0, 3.0], AtMm = [50, 11] }).Text);
+        Do(path, "plate", new CornerChange(1, [0, 3]));
+        Do(path, "plate", new CornerChange(2, [0, 3]));
+        Do(path, "plate", new CornerChange(3, [0, -0.6]));
+        var (_, outcome) = ElectrodeCommand.Corner(path, "plate", new CornerChange(4, [0, -0.6]));
+
+        Assert.False(outcome.Applied);
+        Assert.Contains("nothing would be left", Assert.Single(outcome.Errors).Constraint, StringComparison.Ordinal);
+    }
+
+    /// <summary>A model with a coordinate missing is refused by naming it, and not as a defect.</summary>
+    [Theory]
+    [InlineData("empty-3d-box", "plate", "minX", "z", false)]
+    [InlineData("empty-round-box", "ring", "y", null, false)]
+    [InlineData("empty-round-box", "ring", "y", null, true)]
+    public void AMissingCoordinateIsNamed(string template, string name, string missing, string? along, bool adds)
+    {
+        var path = Model(template);
+
+        if (along is null)
+        {
+            Do(path, name, new CornerChange(3, [0, 1]));
+        }
+
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        var electrode = root["fields"]!.AsArray().SelectMany(f => (f!["solve"] ?? f["solve3d"])!["electrodes"]!.AsArray()).Single(e => (string?)e!["name"] == name)!;
+        (along is null ? electrode["vertices"]![2]! : electrode).AsObject().Remove(missing);
+        File.WriteAllText(path, root.ToJsonString());
+
+        var refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.Corner(path, name, new CornerChange(3, [adds ? 0 : 1, adds ? 0 : 1]) { Along = along, Adds = adds }));
+        Assert.Contains($"no '{missing}'", refused.Error.Constraint, StringComparison.Ordinal);
+    }
+
     /// <summary>A corner written as a number is changed in its own unit, and none is added.</summary>
     [Fact]
     public void ANumberIsChangedInItsOwnUnit()

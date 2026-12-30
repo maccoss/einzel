@@ -461,7 +461,8 @@ A rectangle becomes a polygon and a box a prism as this is first done, with the 
 turned, so a box to be turned as well is turned instead of shaped, and the command says so.
 
 A corner is moved by the rule an electrode is, and a setting made for one is called by its number (`plateCorner2ShiftX`). Where a corner before it is added or taken out, its number changes and the setting's name with it, and the command says that a study which
-varies it by name may now vary another. An outline that would cross itself, touch metal at another potential or go past the axis of a ring is refused. A curve in an outline is listed, and its points are its own settings. A swept shape, a tilted or turned box, and a round electrode have no corners to move.
+varies it by name may now vary another. An outline that would cross itself, touch metal at another potential or go past the axis of a ring is refused. Corners drawn out past the end of a hole close it, which is said, and corners that leave all of the metal inside a hole are refused.
+In a repeated electrode whose copies differ, a corner added is half way in every copy, written as a formula of its two neighbors. A curve in an outline is listed, and its points are its own settings. A swept shape, a tilted or turned box, and a round electrode have no corners to move.
 
 **`turn` is about the electrode's own middle**, counterclockwise as seen looking back along the axis. The angle is a setting of the electrode's own, so it can be typed over or scanned, and
 the next turn about that axis changes it. A box and an imported part in a volume can be turned (a part by its `rotateAbout`, schema 0.37), and each copy of a repeated electrode turns about its own middle. The other shapes have no angle in the format,

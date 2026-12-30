@@ -25,12 +25,6 @@ public sealed partial class MainWindow
         this.FindControl<ItemsControl>("CornerFields")!.ItemTemplate = this.FindControl<ItemsControl>("AddFields")!.ItemTemplate;
         shaping.IsCheckedChanged += (_, _) =>
         {
-            // A box is shaped by the outline it is looked at along, until another is asked for.
-            if (shaping.IsChecked == true && _editor is { Target: { } target } editor && _view?.CurrentMatrix(_host.Bounds.Width / Math.Max(1.0, _host.Bounds.Height)) is { } matrix)
-            {
-                editor.Outline = ElectrodeHandles.OutlineSeen(target, matrix, _host.Bounds.Width, _host.Bounds.Height);
-            }
-
             FormAsked(shaping, "CutHole", "RepeatElectrode");
             ShowGhost();
         };
@@ -73,7 +67,13 @@ public sealed partial class MainWindow
         if (!Cornering || _editor is not { Target: { } target } editor)
         {
             _cornered = null;
+            _editor?.CornersPutAway();
             return;
+        }
+
+        if (_view?.CurrentMatrix(_host.Bounds.Width / Math.Max(1.0, _host.Bounds.Height)) is { } matrix)
+        {
+            editor.See(matrix, _host.Bounds.Width, _host.Bounds.Height);
         }
 
         var (which, way) = (this.FindControl<ComboBox>("CornerWhich")!, this.FindControl<ComboBox>("CornerOutline")!);

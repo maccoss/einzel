@@ -23,6 +23,25 @@ public sealed partial class ElectrodeEditor
         set;
     }
 
+    // Whether the outline shown was chosen for this electrode, by the view or by hand.
+    private bool _outlined;
+
+    /// <summary>Shapes a box by the outline it is looked at along, once: another electrode asks again, and one chosen by hand stays.</summary>
+    /// <param name="matrix">The matrix the picture is drawn with, column by column.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    public void See(IReadOnlyList<double> matrix, double widthPx, double heightPx)
+    {
+        if (!_outlined && Target is { } target)
+        {
+            Outline = ElectrodeHandles.OutlineSeen(target, matrix, widthPx, heightPx);
+            _outlined = true;
+        }
+    }
+
+    /// <summary>Has the view asked again the next time an electrode is shaped by its corners.</summary>
+    public void CornersPutAway() => _outlined = false;
+
     /// <summary>The outline whose corners have handles in the picture, or null where the electrode's sides have.</summary>
     /// <param name="asked">Whether it is being shaped by its corners.</param>
     /// <returns>
@@ -151,6 +170,7 @@ public sealed partial class ElectrodeEditor
         {
             // Its first that can be moved: a rod may begin with the curve of its face.
             Outline = null;
+            _outlined = false;
             Corner = Outlined.FirstOrDefault(c => c.AtMm is not null)?.Number ?? 1;
         }
 

@@ -660,3 +660,8 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   seventy shipped models are seen another way for it: the empty round box, two orbital traps and two Paul traps, all of them turned about x.
 
   The history gave a two-axis move as its second half only, and now gives both.
+
+  **Its review found seven faults, five of them in what a corner shares with the other edits.** A resize says that a hole no longer comes out, and refuses to leave nothing of an electrode; the corners did neither. A corner added after one tied to a formula ended in a null reference, as did a model with a side
+  missing. Taking out a corner could give its setting's name to the next one with no word of it, since the check looked at the settings still there. With the corners open, a second box showed the outline seen on its edge.
+
+  **A corner added to a funnel's ring was half way in the first ring only**, 4 mm from where the picture showed it in the twentieth. Where copies differ in shape no one distance is half way in all, so there it is a formula of its two neighbors, and moves with them.
