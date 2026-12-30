@@ -176,6 +176,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel source turn <model.json> --facing x,y,z [--ion <ion>]` | Point its ions another way |
 | `einzel detector move <model.json> --by-mm x,y[,z] [--plane <plane>]` | Move where flights end |
 | `einzel detector turn <model.json> --facing x,y,z [--plane <plane>]` | Face it another way |
+| `einzel detector size <model.json> --radius-mm r \| --no-edge [--plane <plane>]` | How far from its middle it reaches |
 | `einzel parameter add <model.json> --name <name> --unit <unit> --value <v>` | A parameter of the model's own, or with `--formula` one worked out from others (see "Working a parameter out from others") |
 | `einzel parameter tie <model.json> --name <name> --formula <formula>` | Have one worked out from others |
 | `einzel parameter free <model.json> --name <name> [--value <v>]` | Have one hold a number again: what its formula comes to, or the one given, which is written whether or not the model validates with it, as `outline --set` does |
@@ -324,6 +325,13 @@ three numbers matters, not their length. A detector turned to face away from the
 
 ```
 einzel detector turn lens.json --facing -1,0.2,0
+```
+
+**`detector size --radius-mm r` is how far from its middle a detector reaches**, and an ion that comes to its plane farther out has missed it. With `--no-edge` it collects wherever its
+plane is reached, which is what one is that has never been given a size. A radius that is a formula stays one, by the rule a move has: the one setting that gives it is changed, or it gets one of its own.
+
+```
+einzel detector size quadrupole.json --radius-mm 6
 ```
 
 ### Starting one model where another ended

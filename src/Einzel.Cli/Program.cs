@@ -907,6 +907,7 @@ public static partial class Program
           source turn <model.json> --facing x,y,z [--ion <ion>]
           detector move <model.json> --by-mm x,y[,z] [--plane <plane>]
           detector turn <model.json> --facing x,y,z [--plane <plane>]
+          detector size <model.json> --radius-mm r | --no-edge [--plane <plane>]
           parameter add <model.json> --name <name> --unit <unit> --value <v> | --formula <formula>
           parameter tie <model.json> --name <name> --formula <formula>
           parameter free <model.json> --name <name> [--value <v>]

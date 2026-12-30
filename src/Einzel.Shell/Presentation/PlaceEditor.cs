@@ -77,13 +77,49 @@ public sealed class PlaceEditor
     {
         ArgumentNullException.ThrowIfNull(step);
 
-        return step.Facing is { } facing ? Turn(facing) : MoveBy(step.ByMm);
+        return step.Facing is { } facing ? Turn(facing)
+            : step.Face == ElectrodeCommand.Radius && Selected is { } mark ? Size(ViewportMarks.Radius(mark, step))
+            : MoveBy(step.ByMm);
     }
+
+    /// <summary>Whether it has a size to set: a detector does, though it may have no edge yet.</summary>
+    public bool Sized => Selected?.Kind == PlaceKind.Detector;
+
+    /// <summary>How far it reaches, for its box; empty where it has no edge.</summary>
+    public string SizeShown => Selected?.RadiusMm is { } radius ? radius.ToString("0.######", CultureInfo.InvariantCulture) : string.Empty;
+
+    /// <summary>Whether it has an edge that can be taken away.</summary>
+    public bool Edged => Sized && Selected?.RadiusMm is not null;
+
+    /// <summary>Makes it as large as was typed.</summary>
+    /// <param name="typed">How far it is to reach from its middle, in millimeters.</param>
+    /// <returns>Whether the model changed.</returns>
+    public bool Size(string? typed)
+    {
+        if (double.TryParse(typed, NumberStyles.Float, CultureInfo.InvariantCulture, out var radius) && double.IsFinite(radius) && radius > 0.0)
+        {
+            return Size(radius);
+        }
+
+        Refused = "How far it reaches is a number of millimeters more than nothing. No edge has it collect wherever its plane is reached.";
+        return false;
+    }
+
+    /// <summary>Has it collect wherever its plane is reached.</summary>
+    /// <returns>Whether the model changed.</returns>
+    public bool TakeEdgeAway() => Edged && Size((double?)null);
+
+    private bool Size(double? radius) => Sized && Selected is { } mark && Do(
+        path => PlaceCommand.Size(path, mark.Name, radius),
+        path => radius is { } mm
+            ? $"einzel detector size {path}{Which(mark)} --radius-mm {mm.ToString("R", CultureInfo.InvariantCulture)}"
+            : $"einzel detector size {path}{Which(mark)} --no-edge");
 
     /// <summary>What to do with it, for the card.</summary>
     public string Hint => Selected is not { } mark ? string.Empty
-        : mark.Axes.Length == 3 ? "Drag it in the picture, or the square at the end of its line to turn it. Or type how far in millimeters:"
-        : $"Drag it in the picture, or the square at the end of its line to turn it. Or type how far in millimeters. It has no edge, so only {string.Join(" and ", mark.Axes.ToCharArray())} makes a difference:";
+        : Edged ? "Drag it in the picture, the square handle off its edge to change its size, or the round one at the end of its line to turn it. Or type how far in millimeters:"
+        : mark.Axes.Length == 3 ? "Drag it in the picture, or the round handle at the end of its line to turn it. Or type how far in millimeters:"
+        : $"Drag it in the picture, or the round handle at the end of its line to turn it. Or type how far in millimeters. It has no edge, so only {string.Join(" and ", mark.Axes.ToCharArray())} makes a difference:";
 
     /// <summary>Whether it can be taken out from its card: a recording plane can, and a model cannot do without the others.</summary>
     public bool Removable => Selected?.Kind == PlaceKind.Plane;
@@ -162,6 +198,7 @@ public sealed class PlaceEditor
     public string Said(ElectrodeStep? step) => (Selected?.Title ?? string.Empty) + (step is null
         ? " cannot go any way this view shows. Turn the picture, or type how far."
         : step.Facing is { } facing ? string.Create(CultureInfo.InvariantCulture, $": turned {step.Mm:0.#}\u00b0, {(Selected is { } mark ? (mark with { Direction = facing }).Heading : string.Empty)}")
+        : step.Face == ElectrodeCommand.Radius && Selected is { } sized ? string.Create(CultureInfo.InvariantCulture, $": reaches {ViewportMarks.Radius(sized, step):0.######} mm from its middle")
         : string.Create(CultureInfo.InvariantCulture, $": {step.Mm:+0.######;-0.######;0} mm {step.Axis}"));
 
     /// <summary>Draws a session's model with one of these moved, changing nothing.</summary>
@@ -183,6 +220,7 @@ public sealed class PlaceEditor
         {
             var (text, outcome) = step.Facing is { } facing
                 ? PlaceCommand.Turn(modelPath, mark.Kind, mark.Name, facing)
+                : step.Face == ElectrodeCommand.Radius ? PlaceCommand.Size(modelPath, mark.Name, ViewportMarks.Radius(mark, step))
                 : PlaceCommand.Move(modelPath, mark.Kind, mark.Name, step.ByMm);
 
             return outcome.Applied

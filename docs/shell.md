@@ -1731,9 +1731,12 @@ instruments too slow to follow an electrode, because where ions start seldom has
 - Dragged where it cannot stand, into an electrode or behind the detector, it goes back and the card says why.
 
 **Checked in a live window** on the einzel lens, by mouse messages sent to it: each of the three clicked and dragged, one refused, a cut open, a wrong distance typed,
-a plane removed, and an undo. **Not done**: a handle for a detector's radius.
+a plane removed, and an undo.
 
-**Each is turned by the square at the end of the line from it**, which swings the way it points. It goes in whole degrees about one of the model's axes, and onto an axis within three degrees of one. The ions follow as they do for a move. The card
+**A detector's size is changed by the square handle off its edge**, or typed in the box on its card, and **No edge** has it collect wherever its plane is reached (`einzel detector size`). The handle is where
+the view shows the ring widest, and goes to the other end where the round one is in its way. One with no edge has no handle, since there is nothing to take hold of: typing a radius gives it one. Pulled in past the middle it stops one step short of nothing.
+
+**Each is turned by the round handle at the end of the line from it**, which swings the way it points. It goes in whole degrees about one of the model's axes, and onto an axis within three degrees of one. The ions follow as they do for a move. The card
 has the direction as numbers. Either is journaled as `einzel source|detector|plane turn --facing`.
 
 ### What an electrode holds is set on its card

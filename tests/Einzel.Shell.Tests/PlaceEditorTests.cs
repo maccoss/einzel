@@ -220,4 +220,56 @@ public sealed class PlaceEditorTests : IDisposable
         Assert.True(_editor.Make(new ElectrodeStep('y', 0.1, [0.0, 0.1, 0.0])), _editor.Refused);
         Assert.Contains(" move ", _session.Actions[^1].Command, StringComparison.Ordinal);
     }
+
+    /// <summary>A detector's size is typed, dragged and taken away, and each is a line that does the same again.</summary>
+    [Fact]
+    public void ADetectorIsSizedFromItsCard()
+    {
+        _editor.Click(Mark(PlaceKind.Source));
+        Assert.False(_editor.Sized);
+        Assert.False(_editor.Size("3"));
+
+        _editor.Click(Mark(PlaceKind.Detector));
+        Assert.True(_editor.Sized);
+        Assert.False(_editor.Edged);
+        Assert.Equal(string.Empty, _editor.SizeShown);
+        Assert.False(_editor.TakeEdgeAway());
+
+        foreach (var typed in new[] { "", "wide", "0", "-2", "NaN", null })
+        {
+            Assert.False(_editor.Size(typed));
+            Assert.Contains("more than nothing", _editor.Refused, StringComparison.Ordinal);
+        }
+
+        var before = File.ReadAllText(_path);
+
+        Assert.True(_editor.Size(" 6.5"), _editor.Refused);
+        _editor.Show(ViewportCommand.Execute(_path));
+        Assert.Equal("6.5", _editor.SizeShown);
+        Assert.Contains("square handle", _editor.Hint, StringComparison.Ordinal);
+
+        var step = new ElectrodeStep('r', 1.5, [0.0, 0.0, 0.0]) { Face = ElectrodeCommand.Radius };
+        Assert.EndsWith("reaches 8 mm from its middle", _editor.Said(step), StringComparison.Ordinal);
+        Assert.True(_editor.Make(step), _editor.Refused);
+        _editor.Show(ViewportCommand.Execute(_path));
+        Assert.Equal("8", _editor.SizeShown);
+
+        var sized = File.ReadAllText(_path);
+
+        Assert.True(_editor.TakeEdgeAway(), _editor.Refused);
+
+        var lines = _session.Actions.Select(a => a.Command).Where(c => c.Contains("detector size", StringComparison.Ordinal)).ToList();
+        Assert.Equal(3, lines.Count);
+        Assert.EndsWith("--no-edge", lines[2], StringComparison.Ordinal);
+
+        File.WriteAllText(_path, before);
+
+        foreach (var line in lines.Take(2))
+        {
+            var words = line.Split('"').SelectMany((part, i) => i % 2 == 1 ? [part] : part.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToArray();
+            Assert.Equal(0, Einzel.Cli.Program.Main(words[1..]));
+        }
+
+        Assert.Equal(sized, File.ReadAllText(_path));
+    }
 }
