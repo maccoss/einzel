@@ -724,9 +724,6 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.Equal("rectangle", ElectrodeEditor.ShapeName("rectangle", radial: false));
         Assert.Equal(["Name", "Potential, V", "Middle along, mm", "Length along, mm", "Inner radius, mm", "Outer radius, mm"], _editor.Form(0, "rectangle").Select(f => f.Label));
         Assert.Equal(["Name", "Potential, V", "Middle along, mm", "Middle from the axis, mm", "Radius, mm"], _editor.Form(0, "disk").Select(f => f.Label));
-        Assert.Equal(
-            ["Inner radius, mm", "Outer radius, mm", "Length, mm", "Runs along x, y or z", "Begins at, degrees round it", "Ends at, degrees round it"],
-            _editor.Form(0, ElectrodeCommand.Ring).Select(f => f.Label).TakeLast(6));
 
         // As filled in, and the line journaled for it makes the same ring.
         var before = File.ReadAllText(_path);
@@ -752,6 +749,43 @@ public sealed class ElectrodeEditorTests : IDisposable
 
         Assert.Equal(["name", "volts", "at0", "at1", "at2", "radius", "length", "axis"], other.Form(0, "cylinder").Select(f => f.Key));
         Assert.True(other.Add(0, "cylinder", other.Form(0, "cylinder")), other.Status);
+    }
+
+    /// <summary>A ring in a volume is asked for by its bore, its outside and its length, and a curved plate by where it begins and ends as well.</summary>
+    [Fact]
+    public void ACurvedPlateIsAdded()
+    {
+        var path = Path.Combine(_root, "sector.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+        var empty = File.ReadAllText(path);
+
+        var form = editor.Form(0, "ring").ToList();
+        Assert.Equal(["name", "volts", "at0", "at1", "at2", "inner", "outer", "length", "axis", "from", "to"], form.Select(f => f.Key));
+
+        // As it is offered, all the way round, and nothing in the model of angles.
+        Assert.True(editor.Add(0, "ring", form), editor.Status);
+        Assert.DoesNotContain("HalfTurns", File.ReadAllText(path), StringComparison.Ordinal);
+        session.Undo();
+        Assert.Equal(empty, File.ReadAllText(path));
+
+        form = [.. editor.Form(0, "ring")];
+        string[] typed = ["outer", "8", "45", "-2", "0", "6", "7", "5", "z", "0", "90"];
+        foreach (var (field, value) in form.Zip(typed))
+        {
+            field.Value = value;
+        }
+
+        Assert.True(editor.Add(0, "ring", form), editor.Status);
+        Assert.Contains(
+            "--shape ring --at-mm 45,-2,0 --volts 8 --name outer --inner-mm 6 --outer-mm 7 --length-mm 5 --axis z --from-deg 0 --to-deg 90",
+            session.Actions[^1].Command, StringComparison.Ordinal);
+        var made = ElectrodeCommand.List(path).Electrodes.Single(e => e.Name == "outer");
+        Assert.Equal([45.0, -2.0, -2.5, 52.0, 5.0, 2.5], made.LowMm!.Concat(made.HighMm!).Select(v => Math.Round(v, 9)));
+
+        form[9].Value = "late";
+        Assert.False(editor.Add(0, "ring", form));
     }
 
     /// <summary>A change of size that cannot stand, or is not a number, changes nothing and says why.</summary>

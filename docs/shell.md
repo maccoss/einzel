@@ -1653,7 +1653,7 @@ clicked at all.
 
 **A handle stands off each face, and dragging it moves that face alone** (`ElectrodeHandles`). It is off
 the metal and not the edge itself, since a plate is often a few pixels thick and there would be nowhere left to
-move it by. A ring has four: its ends, its outside and its bore, which can be closed and no further. A rod has its ends and its radius. A face seen nearly square on
+move it by. A ring has four: its ends, its outside and its bore, which can be closed and no further. A rod has its ends and its radius, and a ring in a volume its bore as well; a curved plate's stand on the middle of the plate. A face seen nearly square on
 has none until the picture is turned. The handles are on the electrode and not on its mirror image, whose
 box grows with it. The steps are the round ones a move goes in, the line at the foot of the window says how
 much larger or smaller, and **Larger by this** on the card does the same by typing. What is written is
@@ -1691,7 +1691,9 @@ A plain ring dragged at one corner is a cone, and a plate a wedge. A box has thr
 
 The drawn surface of a slanted face in a volume is stepped at the cells of the mesh. The field is not: it is solved with the electrode's own distance.
 
-**Not done**: a square handle for a swept shape or a CAD part, moving the points of a curve, and adding a swept shape from the window.
+**Not done**: a square handle for a CAD part or for a swept shape that is no ring, moving the points of a curve, and adding any swept shape but a ring from the window.
+
+**A ring in a volume is added like a rod**, by its bore, its outside, its length and the axis it is round. Its last two boxes say where it begins and ends in degrees; between 0 and 90 it is a curved plate, and two of them bend a beam.
 
 **An electrode is turned on its card**, about x, y or z by a number of degrees (`einzel electrode turn`). The row is there for everything in a volume but a sphere, and offers the axes it can be turned about: not the one a rod or a ring is round. It is renamed there too.
 

@@ -1,4 +1,4 @@
-# Model format, schema 0.39
+# Model format, schema 0.40
 
 A model is declarative, schema-validated, diffable JSON. A model file plus its
 referenced artifacts fully determines a run.
@@ -957,6 +957,24 @@ value for which the ends close; the sweep must be positive and no more than that
 `lower`/`upper` are refused, since the sweep is what bounds it, and
 `tiltHalfTurns` is refused as a prism's is: `rotate` turns it.
 
+**The axis goes through `centerX`, `centerY` and `centerZ`** (schema 0.40), and through the model's
+origin where they are left out. It is the point the outline is counted from: `y` along the axis is from
+there too. A sector analyzer's two curved plates are two revolves about one center.
+
+```json
+{
+  "name": "outerPlate", "shape": "revolve", "axis": "z",
+  "centerX": { "value": 50, "unit": "mm" }, "centerY": { "value": -30, "unit": "mm" },
+  "fromHalfTurns": { "value": 0, "unit": "1" }, "toHalfTurns": { "value": 0.5, "unit": "1" },
+  "vertices": [ ...the plate's cross-section, by radius and along the axis... ],
+  "potential": { "value": 100, "unit": "V" }
+}
+```
+
+The angle is counted from the first of the two axes across it toward the second, in the order x, y,
+z: about z from x toward y, about y from x toward z, and about x from y toward z. Documents before 0.40
+could carry the three keys on a revolve and they were ignored.
+
 **The signed distance reduces to the outline's own inside the sweep.** Resolve the query
 into (radius, along) and the distance to the solid of revolution *is* `PolygonDistance` —
 exactly, not approximately, because a revolution takes every point to the profile plane
@@ -1909,7 +1927,7 @@ here.
 
 ## Versioning
 
-Schema 0.1 through 0.39 all load, and a test reads a document at every version the
+Schema 0.1 through 0.40 all load, and a test reads a document at every version the
 build claims. Every bump ships a migration and a test that the prior corpus still
 loads. Codes and field names are a compatibility surface that agent workflows bind
 to: they are added, never reworded or repurposed. That has one exception, made before
@@ -1932,7 +1950,8 @@ a `source` on a species, 0.32 `imageCharges` in a packet's self-field, 0.33 the
 American spelling of the keys, 0.34 several `species` with `"spaceCharge": "direct"`,
 0.35 a `recorded` source, 0.36 a gas's `crossSectionSpeedExponent`, 0.37 a mesh's
 `rotateAbout`, and an `energyFraction` and an `energyFractionSpread` by formula, 0.38
-`holesTurn` on an electrode, and 0.39 `rotate` on a volume's typed shapes. All but 0.33 are
+`holesTurn` on an electrode, 0.39 `rotate` on a volume's typed shapes, and 0.40 where a
+`revolve`'s axis stands. All but 0.33 are
 purely additive, and 0.33 still reads what came before it, so every earlier
 document still reads — but a document whose ions push on each other genuinely is
 not a 0.4 document, and saying so is cheaper than an older build reading it,

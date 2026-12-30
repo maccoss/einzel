@@ -488,7 +488,7 @@ public sealed class ElectrodeCommandTests(ITestOutputHelper output) : IDisposabl
         Refused("/args/--as", "already an electrode", () => ElectrodeCommand.Copy(lens, "center", [1.0, 0.0], "exit"));
         Refused("/args/--by-mm", "the same all along z", () => ElectrodeCommand.Move(lens, "center", [0.0, 0.0, 1.0]));
         Refused("/args/--by-mm", "nothing along every axis", () => ElectrodeCommand.Move(lens, "center", [0.0, 0.0]));
-        Refused("/args/--by-mm", "only go along that axis", () => ElectrodeCommand.Move(trap, "rodTop", [1.0, 0.0, 0.0]));
+        Assert.Equal("xyz", ElectrodeCommand.List(trap).Electrodes.Single(e => e.Name == "rodTop").Axes);
         Refused("/args/--by-mm", "printed board", () => ElectrodeCommand.Move(mirror, ElectrodeCommand.List(mirror).Electrodes[0].Name, [1.0, 0.0]));
         Refused("/args/--element", "no solved field", () => ElectrodeCommand.Add(formula, new NewElectrode("box", [0, 0, 0])));
         Refused("/args/--shape", "takes no 'box'", () => ElectrodeCommand.Add(lens, new NewElectrode("box", [0, 0])));

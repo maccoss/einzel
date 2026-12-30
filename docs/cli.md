@@ -155,6 +155,7 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator>] [--rf-mhz <f>]]` | What one holds: a constant potential, and an amplitude from a generator. Either is a number of volts or a formula, `--rf-volts "= -rodRF"` |
 | `einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]` | Another like it, that far away |
 | `einzel electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v>` | A new one, with `--size-mm` or `--radius-mm`; a ring round the axis takes `--at-mm x --size-mm x --inner-mm <r> --outer-mm <r>` |
+| `einzel electrode add <model.json> --shape ring --at-mm x,y,z --inner-mm <r> --outer-mm <r> --length-mm <l> --axis x\|y\|z --volts <v> [--from-deg <a> --to-deg <a>]` | A ring in a volume, or the part of one between two angles |
 | `einzel electrode add <model.json> --shape mesh --file <part.stl\|part.step> --volts <v> [--file-unit mm\|cm\|m\|um\|in] [--at-mm x,y,z] [--copy]` | A part drawn in a CAD program |
 | `einzel electrode cut <model.json> --name <name> --radius-mm <r> [--through x\|y\|z] [--at-mm x,y,z]` | A hole right through one, round; `--size-mm a,b` for a rectangular one |
 | `einzel electrode fill <model.json> --name <name> [--hole <n>]` | Take a hole out again |
@@ -453,7 +454,7 @@ A hole cut in the electrode that comes out at the face goes with it, so a plate 
 something round has no end that goes with a `radius`; where the metal grows past one, the command says that it no longer comes out.
 
 A disk, a sphere and a cylinder have one face round them, `radius`, and a cylinder and a prism have their two
-ends. A polygon is shaped by its corners (`corner`, below). A swept shape, a printed board, a CAD part have no face that goes by itself: their size is in
+ends. A polygon is shaped by its corners (`corner`, below). A ring in a volume has its two ends, its outside, `radius`, and its `bore`. Any other swept shape, a printed board and a CAD part have no face that goes by itself: their size is in
 their own settings. The sides of a turned electrode are called by its own axes, as they were before it was turned, and the side across from the one that moves stays where it is. One with a hole that does not turn with it is refused. One that would leave nothing of the electrode, or only what a hole has taken, is not written, and neither is
 one that would make a bore less than nothing: 4 mm larger at `low-y` closes a bore of 4 mm in radius, and 6 mm is refused. A ring that
 reaches the axis has no bore, so it has no `low-y`.
@@ -504,11 +505,20 @@ printed board, have no one value and are refused with the settings to change.
 parameter named after it (`guardCenterX`, `guardPotential`), so they are in `einzel outline`, can be
 set and can be scanned. `add` takes a `rectangle` or a `disk` in a cross-section (a ring, where the
 section is turned about its axis: `--inner-mm` and `--outer-mm` are then the radius of its bore and of its outside, each a parameter
-such as `guardInnerRadius`, and `--at-mm` and `--size-mm` are one number each, along the axis) and a `box`, `sphere` or `cylinder` in a volume. It gives a
+such as `guardInnerRadius`, and `--at-mm` and `--size-mm` are one number each, along the axis) and a `box`, `sphere`, `cylinder` or `ring` in a volume. It gives a
 constant potential, a number of volts or a formula such as `"= 9 * ringStepVolts"`; `set --rf-volts` then drives it. `copy` gives the new
 one its own copy of each setting only the original used, and shares the rest. `remove` takes out
 the settings nothing uses any more, and leaves every other electrode called what it was: one with no
 name of its own goes by its place in the list, and is given that name when an earlier one is removed.
+
+**`--shape ring` in a volume adds a ring, or a curved plate**, which is a part of one: `--from-deg` and `--to-deg` say where it begins and ends, and without them it goes all the way round.
+`--at-mm` is the middle of the ring that it is, which for a curved plate is the point it is curved about and not a point in its metal. Angles are counted from the first of the two axes across it toward
+the second: about z from x toward y, about y from x toward z, about x from y toward z. Two plates of a sector that bends a beam through 90 degrees are
+
+```
+einzel electrode add box.json --shape ring --axis z --at-mm 40,-30,0 --inner-mm 24 --outer-mm 26 --length-mm 20 --from-deg 0 --to-deg 90 --volts -8 --name inner
+einzel electrode add box.json --shape ring --axis z --at-mm 40,-30,0 --inner-mm 34 --outer-mm 36 --length-mm 20 --from-deg 0 --to-deg 90 --volts 8 --name outer
+```
 
 **`--shape mesh` adds a part from a file**, STL or STEP. It starts where its file puts it, and `--at-mm` moves it from there. An STL file does not say its unit, so `--file-unit` has to; a STEP file says its own.
 The part gets four settings, `<name>OffsetX`, `Y` and `Z` and `<name>Potential`. A model names its files relative to itself, so one from outside the project needs `--copy`, which puts it beside the
@@ -524,8 +534,7 @@ wholly outside the box its field is solved in, where it would validate and not b
 model that is invalid already can still be edited, or it could not be mended this way. `--dry-run`
 says what would change.
 
-Refused by name: moving a printed board (it is an edge of its field's box), a swept electrode across
-its axis, anything in a cross-section along z, and anything in a cross-section that is turned as a
+Refused by name: moving a printed board (it is an edge of its field's box), anything in a cross-section along z, and anything in a cross-section that is turned as a
 whole.
 
 ### The preview tier
