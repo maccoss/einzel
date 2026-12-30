@@ -168,7 +168,7 @@ public sealed class ViewportMeasureTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(turn, Math.Atan2(dy, dx) * 180.0 / Math.PI, 0.1);
         }
 
-        Assert.Null(At(lens, (0.0, -90.0), (31.0, 30.0, 0.0)));
+        Assert.Null(At(lens, (0.0, -90.0), (33.0, 30.0, 0.0)));
     }
 
     /// <summary>On the face of a plate seen square on it stays on that face, and does not go through to the other, which is at the same place on the picture.</summary>
@@ -292,5 +292,183 @@ public sealed class ViewportMeasureTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("5.3 mm", new MeasuredLine(Put(0.0, 0.0, "x"), Put(5.25, 0.5, "x")).Length);
         Assert.Equal("5.25 mm", new MeasuredLine(Put(0.0, 0.0, "xyz"), Put(5.25, 0.0, "xyz")).Length);
         Assert.Equal("5.3 mm", new MeasuredLine(Put(0.0, 0.0, ""), Put(5.25, 0.0, "", 3)).Length);
+    }
+
+    // Two plates across the ions' way, the nearer with a hole along x, in a volume box: thin along x and 24 by 20 mm.
+    private string Plates(NewHole hole, double degrees = 0.0, string about = "z", bool behind = false)
+    {
+        var path = Path.Combine(_root, Guid.NewGuid().ToString("N") + ".json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+        File.WriteAllText(path, ElectrodeCommand.Add(path, new NewElectrode("box", [30.0, 0.5, -0.25]) { Name = "wall", SizeMm = [3.0, 24.0, 20.0] }).Text);
+
+        if (behind)
+        {
+            File.WriteAllText(path, ElectrodeCommand.Add(path, new NewElectrode("box", [80.0, 0.0, 0.0]) { Name = "back", SizeMm = [3.0, 38.0, 38.0] }).Text);
+        }
+
+        if (degrees != 0.0)
+        {
+            File.WriteAllText(path, ElectrodeCommand.Turn(path, "wall", about, degrees).Text);
+        }
+
+        File.WriteAllText(path, ElectrodeCommand.Cut(path, "wall", hole).Text);
+        return path;
+    }
+
+    // The view along x from the side the ions come from.
+    private static double Upstream(ViewportOutcome scene) => new ViewportCamera(scene, (90.0, 0.0)).Matrix(Wide / High)[2] > 0.0 ? 90.0 : -90.0;
+
+    /// <summary>
+    /// A hole's width is the one declared, along both ways across it, from any side it is seen from and clicked some pixels off its edge, in the metal or in the hole;
+    /// round or with corners, with nothing behind it or another plate.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void AHoleIsAsWideAsItIsCut(bool round, bool behind)
+    {
+        var scene = ViewportCommand.Execute(Plates(
+            round ? new NewHole { RadiusMm = 4.0, Through = "x", AtMm = [30.0, 1.5, -0.75] } : new NewHole { SizeMm = [9.0, 7.0], Through = "x", AtMm = [30.0, 1.5, -0.75] }, behind: behind));
+        var half = round ? new[] { 4.0, 4.0 } : [4.5, 3.5];
+        var tried = 0;
+
+        // From the side the ions come from, straight on and at a slant.
+        foreach (var view in new[] { (Upstream(scene), 0.0), (0.75 * Upstream(scene), -20.0), (1.2 * Upstream(scene), 25.0) })
+        {
+            foreach (var px in new[] { -3.0, 0.0, 3.0 })
+            {
+                for (var a = 0; a < 2; a++)
+                {
+                    MeasuredPoint End(double way)
+                    {
+                        // A little off the line across the middle as well, as a hand is.
+                        double[] middle = [1.5, -0.75], at = [1.5, -0.75];
+                        at[a] += way * half[a];
+                        at[1 - a] += 0.15;
+
+                        var camera = new ViewportCamera(scene, view);
+                        var matrix = camera.Matrix(Wide / High);
+                        var (x, y) = ViewportMeasure.Pixel(matrix, Wide, High, (28.5, at[0], at[1]));
+                        var (cx, cy) = ViewportMeasure.Pixel(matrix, Wide, High, (28.5, middle[0], middle[1]));
+                        var far = Math.Sqrt(((x - cx) * (x - cx)) + ((y - cy) * (y - cy)));
+
+                        return At(scene, view, (28.5, at[0], at[1]), px * (x - cx) / far, px * (y - cy) / far)!;
+                    }
+
+                    var line = new MeasuredLine(End(-1.0), End(1.0));
+
+                    output.WriteLine($"{view} {px} {"yz"[a]}: {line.From} {line.To}");
+                    Assert.Equal("wall", line.From.On);
+                    Assert.Equal("wall", line.To.On);
+                    Assert.Equal(28.5, line.From.PointMm.X, 9);
+                    Assert.Equal(2.0 * half[a], Math.Abs(line.ByMm[a + 1]), 9);
+                    Assert.True(line.From.Exact.Contains("yz"[a], StringComparison.Ordinal), line.From.Exact);
+                    Assert.True(px != 0.0 || line.Length == $"{(int)(2.0 * half[a])} mm", line.Length);
+                    tried++;
+                }
+            }
+        }
+
+        Assert.Equal(18, tried);
+    }
+
+    /// <summary>On a round hole away from the ends of its width it is on the edge there, and beyond its reach it is where the pointer is.</summary>
+    [Fact]
+    public void OnARoundHoleItIsOnTheEdgeWhereItWasClicked()
+    {
+        var scene = ViewportCommand.Execute(Plates(new NewHole { RadiusMm = 6.0, Through = "x", AtMm = [30.0, 0.0, 0.0] }));
+
+        foreach (var turn in new[] { 35.0, 130.0, 215.0, 320.0 })
+        {
+            var (cos, sin) = (Math.Cos(turn * Math.PI / 180.0), Math.Sin(turn * Math.PI / 180.0));
+            var at = At(scene, (Upstream(scene), 0.0), (28.5, 6.1 * cos, 6.1 * sin))!.PointMm;
+
+            Assert.Equal(28.5, at.X, 9);
+            Assert.Equal(6.0, Math.Sqrt((at.Y * at.Y) + (at.Z * at.Z)), 9);
+            Assert.Equal(turn, (Math.Atan2(at.Z, at.Y) * 180.0 / Math.PI + 360.0) % 360.0, 0.01);
+        }
+
+        var off = At(scene, (Upstream(scene), 0.0), (28.5, 8.5, 1.0))!;
+        Assert.Equal((8.5, 1.0), (Math.Round(off.PointMm.Y, 6), Math.Round(off.PointMm.Z, 6)));
+    }
+
+    /// <summary>A plate that is turned is as thick and as long as it is declared, and its hole as wide, on its own axes; and so is its mirror image.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATurnedPlateIsMeasuredAlongItself(bool image)
+    {
+        var path = Plates(new NewHole { RadiusMm = 4.0, Through = "x", AtMm = [30.0, 0.5, -0.25] }, 33.0);
+
+        if (image)
+        {
+            File.WriteAllText(path, File.ReadAllText(path).Replace("\"solve3d\": {", "\"solve3d\": { \"reflectAboutX\": { \"value\": 100, \"unit\": \"mm\" },", StringComparison.Ordinal));
+        }
+
+        var scene = ViewportCommand.Execute(path);
+        var plate = scene.Conductors.Where(c => c.Name == "wall").ToList();
+        Assert.Equal(image ? 2 : 1, plate.Count);
+
+        var turn = plate[0].Solid!.TurnedBy(aboutMiddle: true)!.Value;
+
+        // A place on the plate's own axes from its middle, where it is in the instrument.
+        (double X, double Y, double Z) Of(double x, double y, double z)
+        {
+            var (dx, dy, dz) = turn.Turn.Apply(x, y, z);
+            return ((image ? 200.0 - 30.0 : 30.0) + (image ? -dx : dx), 0.5 + dy, -0.25 + dz);
+        }
+
+        // Its thickness and its length, on its side towards the viewer.
+        var front = At(scene, (0.0, 0.0), Of(-1.5, 3.0, 10.0), 2.0, 1.0)!;
+        var back = At(scene, (0.0, 0.0), Of(1.5, 3.0, 10.0), 2.0, 1.0)!;
+        var top = At(scene, (0.0, 0.0), Of(0.0, 12.0, 10.0), 2.0, 1.0)!;
+        var foot = At(scene, (0.0, 0.0), Of(0.0, -12.0, 10.0), 2.0, 1.0)!;
+
+        output.WriteLine($"{front} {back} {top} {foot}");
+        Assert.All([front, back, top, foot], p => Assert.Equal("wall", p.On));
+        Assert.Equal(3.0, new MeasuredLine(front, back).LengthMm, 9);
+        Assert.Equal(24.0, new MeasuredLine(top, foot).LengthMm, 9);
+
+        // Its hole, between the two ends of its width along the axis the plate is turned about.
+        var view = ((image ? -0.7 : 0.7) * Upstream(scene), 0.0);
+        var (one, other) = (At(scene, view, Of(-1.5, 0.0, 4.0), 1.0, 1.0)!, At(scene, view, Of(-1.5, 0.0, -4.0), 1.0, 1.0)!);
+
+        output.WriteLine($"{one} {other}");
+        Assert.Equal("wall", one.On);
+        Assert.Equal(8.0, new MeasuredLine(one, other).LengthMm, 9);
+        Assert.Equal(8.0, Math.Abs(one.PointMm.Z - other.PointMm.Z), 9);
+    }
+
+    /// <summary>A bore through the round side of a rod has an edge too, and on a cut the edge of a hole is where the cut has it.</summary>
+    [Fact]
+    public void ABoreInARodAndAHoleOnACut()
+    {
+        var path = Path.Combine(_root, "rod.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+        File.WriteAllText(path, ElectrodeCommand.Add(path, new NewElectrode("cylinder", [30.0, 0.0, 0.0]) { Name = "rod", RadiusMm = 6.0, LengthMm = 24.0, Axis = "z" }).Text);
+        File.WriteAllText(path, ElectrodeCommand.Cut(path, "rod", new NewHole { RadiusMm = 3.0, Through = "y", AtMm = [30.0, 0.0, 0.0] }).Text);
+
+        var scene = ViewportCommand.Execute(path);
+
+        foreach (var way in new[] { -1.0, 1.0 })
+        {
+            var along = At(scene, (0.0, -90.0), (30.0, 6.0, 3.0 * way), 1.0, 2.0)!;
+            var across = At(scene, (0.0, -90.0), (30.0 + (3.0 * way), Math.Sqrt(27.0), 0.0), 2.0, 1.0)!;
+
+            output.WriteLine($"{along} {across}");
+            Assert.Equal((30.0, 3.0 * way), (Math.Round(along.PointMm.X, 9), Math.Round(along.PointMm.Z, 9)));
+            Assert.Equal(6.0, along.PointMm.Y, 9);
+            Assert.Equal((30.0 + (3.0 * way), 0.0), (Math.Round(across.PointMm.X, 9), Math.Round(across.PointMm.Z, 9)));
+            Assert.Equal(Math.Sqrt(27.0), across.PointMm.Y, 9);
+        }
+
+        var cut = CuttingPlane.Make(scene, "xy", 0.0).Facing(new ViewportCamera(scene, (0.0, 0.0)).Matrix(Wide / High));
+        var ends = new[] { -1.0, 1.0 }.Select(way => At(scene, (0.0, 0.0), (30.0 + (3.0 * way), 1.0, 0.0), 2.0, 0.0, cut)!).ToList();
+
+        output.WriteLine($"{ends[0]} {ends[1]}");
+        Assert.Equal(6.0, Math.Abs(ends[1].PointMm.X - ends[0].PointMm.X), 9);
+        Assert.All(ends, e => Assert.Equal((1.0, 0.0), (Math.Round(e.PointMm.Y, 6), Math.Round(e.PointMm.Z, 9))));
     }
 }

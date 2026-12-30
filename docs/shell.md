@@ -2243,7 +2243,11 @@ changed; `einzel probe --line-mm ... --to-mm ...` gives the same length.
 
 **Checked in a live window** on the einzel lens, from the side and cut open, where its 6 mm gap reads 6 mm, and on the linear ion trap in three dimensions, where finding the place under the
 pointer takes 2 to 6 ms. The line that follows the pointer was looked at in a build changed to ignore the pointer leaving, which a mouse driven by messages always seems to do.
-**Not done**: the edge of a hole cut in a volume electrode is not taken, only faces square to an axis and the outlines of cross-sections.
+**The edge of a hole is taken too**, and the sides of an electrode that is turned. A hole's edge is where its wall meets the electrode's surface, both as the model declares them, so it is found in an electrode of any shape: a bore through
+the round side of a rod as well as an aperture in a plate. A round hole is taken at the four ends of its two widths where one is within reach, which makes 8 mm of two clicks a hand puts nearly opposite each other. Just inside the
+hole counts, whatever stands behind it. An edge that metal hides is not taken. A turned box is measured along its own axes.
+
+**Not done**: the edges of a shape swept from an outline, or of a part from a file, that are not square to an axis.
 
 ### Clicking the path of an ion
 

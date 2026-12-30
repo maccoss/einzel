@@ -702,3 +702,8 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 - **A detector is resized in the picture**, by a square handle off its edge, by typing, and by `einzel detector size --radius-mm`. How large it is decides what a transmission counts, and it was a row under Flight in the list of settings.
 
   A radius that is a formula stays one, by the rule a move has, so the part of that rule that is not about a direction is `Placement.Change` now and serves both. Seen edge on the ring is a line, so the handle stands off where the view shows it widest.
+
+- **Measure takes the edge of a hole, and the sides of a turned electrode.** An aperture is what a plate is made for, and its width was read off the drawing: 7.9 for 8, with the drawing's corners cut off by up to a cell of its mesh.
+
+  An edge is where two surfaces meet, and the model declares both as distances, so the place is closed in on from the pointer by the two. Nothing in that knows a plate from a rod. Three things in it looked right and were not. The far rim of a hole seen at a slant was taken for the near one.
+  A plate seen from its side had the rim of a hole inside it, where nobody can see it. And a face with a hole in it was "slid to the metal beside the pointer", which is the hole's edge a little to one side, and called exact.

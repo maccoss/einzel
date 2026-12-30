@@ -3943,7 +3943,7 @@ underneath (`ElectrodeVoltsTests` sets every one of every shipped device and com
 underneath (`PlaceCommandTests` moves each along each axis in every shipped device and example and compares every other, and all the metal).
 **A detector is resized there by a handle off its edge (2026-12-29)**, with `einzel detector size` underneath (the same tests size the detector of every shipped device).
 **A distance is measured there by clicking two places (2026-12-28)**, and is the length `einzel probe --line-mm` gives (`ViewportMeasureTests` clicks a pixel or
-four off the faces of a gap, a bore and a mirror image, and gets what the model declares).
+four off the faces of a gap, a bore, a hole in a plate, a turned plate and a mirror image, and gets what the model declares).
 **An ion's path is clicked there for what became of it (2026-12-28)**, by the electrode it ended on (`ViewportFlightsTests`), which is ACC-5's itemized loss asked of one ion.
 **A study varies the ion, the gas and the flight (2026-12-27)**, and not only declared parameters: `--parameter ion/massToCharge`, and m/z in the
 Scan tab's list (`SettingStudiesTests` compares each with the same edit made to the file, on every shipped device).

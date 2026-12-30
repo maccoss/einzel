@@ -158,6 +158,12 @@ public sealed record ConductorSurface(
 
     /// <summary>How far a place is from the electrode as the model declares it, in millimeters, less than zero inside; null where <see cref="CornersMm"/> is.</summary>
     internal Func<double, double, double, double>? OffMm { get; init; }
+
+    /// <summary>The volume electrode it is a surface of, as declared; null for a cross-section's.</summary>
+    internal CompiledElectrode3D? Solid { get; init; }
+
+    /// <summary>For a mirror image, where along x the mirror is, in millimeters: <see cref="Solid"/> is the other side of it.</summary>
+    internal double? MirrorMm { get; init; }
 }
 
 /// <summary>Where a flight begins and where it is caught.</summary>
@@ -1788,6 +1794,7 @@ public static class ViewportCommand
                                 [1e3 * around.MinX, 1e3 * around.MinY, 1e3 * around.MinZ],
                                 [1e3 * around.MaxX, 1e3 * around.MaxY, 1e3 * around.MaxZ]),
                             Off = (x, y, z) => 1e3 * electrode.SignedDistance(1e-3 * x, 1e-3 * y, 1e-3 * z),
+                            Solid = electrode,
                         });
                     }
                 }
@@ -1883,6 +1890,9 @@ public static class ViewportCommand
 
         /// <summary>See <see cref="ConductorSurface.OffMm"/>.</summary>
         public Func<double, double, double, double>? Off { get; init; }
+
+        /// <summary>See <see cref="ConductorSurface.Solid"/>.</summary>
+        public CompiledElectrode3D? Solid { get; init; }
     }
 
     /// <summary>What a closed surface has for rims.</summary>
@@ -1909,7 +1919,7 @@ public static class ViewportCommand
     {
         foreach (var d in drawn)
         {
-            surfaces.Add(Surface(d.Holding, d.Potential, d.Amplitude, d.Mesh, d.Rims) with { CornersMm = d.Corners, Ring = d.Ring, OffMm = d.Off });
+            surfaces.Add(Surface(d.Holding, d.Potential, d.Amplitude, d.Mesh, d.Rims) with { CornersMm = d.Corners, Ring = d.Ring, OffMm = d.Off, Solid = d.Solid });
         }
 
         if (reflectAboutX is not { } plane)
@@ -1928,6 +1938,8 @@ public static class ViewportCommand
                     : null,
                 Ring = d.Ring,
                 OffMm = d.Off is { } off ? (x, y, z) => off((2e3 * plane) - x, y, z) : null,
+                Solid = d.Solid,
+                MirrorMm = 1e3 * plane,
             });
         }
     }
@@ -2775,7 +2787,7 @@ public static class ViewportCommand
     private const double ElementaryCharge = Einzel.Transport.IonSpecies.ElementaryChargeSi;
 
     /// <summary>Cells along the longest axis when extracting a volume conductor.</summary>
-    private const int VolumeCells = 48;
+    internal const int VolumeCells = 48;
 
     /// <summary>How far to pad one axis of an electrode's box, in meters.</summary>
     /// <remarks>
