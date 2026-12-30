@@ -419,6 +419,7 @@ public sealed class RingTests : IDisposable
     [InlineData("z", "ends", 25.0, 0.0, "middle and width")]
     [InlineData("z", "ends", 25.0, 35.0, "settings")]
     [InlineData("z", "begins", -25.0, 35.0, "settings")]
+    [InlineData("z", "ends", 25.0, 35.0, "numbers")]
     public void APartOfARingIsMadeLongerAtOneEnd(string axis, string face, double degrees, double turned, string written)
     {
         var path = With(Ring(axis, 10.0, 90.0));
@@ -589,6 +590,19 @@ public sealed class RingTests : IDisposable
                 Assert.Equal(ox + (cos * handle.AcrossPx) + (sin * handle.AcrossTooPx), held.XPx, 0.5);
                 Assert.Equal(oy + (cos * handle.DownPx) + (sin * handle.DownTooPx), held.YPx, 0.5);
             }
+        }
+
+        // They go with the electrode while all of it is dragged.
+        var moved = Path.Combine(_root, "moved.json");
+        double[] by = [3.0, -2.0, 1.0];
+        File.WriteAllText(moved, ElectrodeCommand.Move(path, "arc", by).Text);
+        var put = ElectrodeHandles.Of(ViewportCommand.Execute(moved), null, holding, ElectrodeCommand.Find(moved, "arc", holding.Element)!, null, matrix, Wide, High);
+        var going = ElectrodeHandles.Of(scene, null, holding, declared, new ElectrodeStep('x', 0.0, by), matrix, Wide, High);
+
+        foreach (var face in new[] { "begins", "ends" })
+        {
+            Assert.Equal(put.Single(h => h.Face == face).XPx, going.Single(h => h.Face == face).XPx, 0.02);
+            Assert.Equal(put.Single(h => h.Face == face).YPx, going.Single(h => h.Face == face).YPx, 0.02);
         }
 
         // Seen from its edge a ring goes nowhere the mouse could follow.
