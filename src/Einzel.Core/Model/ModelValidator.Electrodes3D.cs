@@ -473,6 +473,52 @@ public static partial class ModelValidator
         IReadOnlyDictionary<string, Quantity> p,
         List<EinzelError> errors)
     {
+        if (CompileShape3D(electrode, name, path, drives, p, errors) is not { } compiled)
+        {
+            return null;
+        }
+
+        if (electrode.Rotate is null || compiled.Shape == Electrode3DShape.Mesh)
+        {
+            return compiled;
+        }
+
+        if (compiled.Shape == Electrode3DShape.Sphere || electrode.TiltHalfTurns is not null || electrode.TiltAxis is not null)
+        {
+            var sphere = compiled.Shape == Electrode3DShape.Sphere;
+
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"{path}/rotate",
+                Constraint = sphere
+                    ? $"'{name}' is a sphere, which is the same every way round"
+                    : $"'{name}' has both a tilt and a list of turns, and one of them says how it stands",
+                Observed = new ObservedValue(0.0, electrode.Shape ?? "(none)"),
+                Suggestion = sphere ? "remove it" : "write the tilt as the first of the turns, and remove \"tiltAxis\" and \"tiltHalfTurns\"",
+            });
+            return null;
+        }
+
+        if (Turns(electrode.Rotate, path, $"'{name}'", p, errors) is not { } turn)
+        {
+            return null;
+        }
+
+        var (x, y, z) = compiled.TurnsAbout;
+
+        return turn.IsIdentity ? compiled : compiled with { TurnedWith = new Geometry.TurnAbout(turn, x, y, z) };
+    }
+
+    /// <summary>The shape an electrode declares, before any <c>rotate</c> of it but a mesh's.</summary>
+    private static CompiledElectrode3D? CompileShape3D(
+        Electrode3DDocument electrode,
+        string name,
+        string path,
+        IReadOnlyList<CompiledDrive> drives,
+        IReadOnlyDictionary<string, Quantity> p,
+        List<EinzelError> errors)
+    {
         var length = Dimension.LengthDimension;
         var volt = Dimension.ElectricPotential;
 
@@ -502,7 +548,6 @@ public static partial class ModelValidator
                 : electrode.OffsetZ is not null ? "offsetZ"
                 : electrode.Scale is not null ? "scale"
                 : electrode.ChordTolerance is not null ? "chordTolerance"
-                : electrode.Rotate is not null ? "rotate"
                 : electrode.RotateAbout is not null ? "rotateAbout"
                 : null;
 
@@ -520,8 +565,8 @@ public static partial class ModelValidator
             }
         }
 
-        // The other shapes have no angle, so holes said to turn with one would be said to do what nothing does.
-        if (electrode.HolesTurn && electrode.Shape is not ("box" or "mesh"))
+        // A sphere has no angle, so holes said to turn with one would be said to do what nothing does.
+        if (electrode.HolesTurn && electrode.Shape is "sphere")
         {
             errors.Add(new EinzelError
             {
@@ -529,7 +574,7 @@ public static partial class ModelValidator
                 Path = $"{path}/holesTurn",
                 Constraint = $"'{name}' is a {electrode.Shape ?? "(no shape)"}, which has no angle for its holes to turn by",
                 Observed = new ObservedValue(0.0, electrode.Shape ?? "(none)"),
-                Suggestion = "remove it; a box and a mesh are the shapes that are turned",
+                Suggestion = "remove it; every other shape can be turned",
             });
             return null;
         }
@@ -670,8 +715,9 @@ public static partial class ModelValidator
                             $"'{name}' is a {electrode.Shape} and only a box may be tilted",
                         Observed = new ObservedValue(0.0, electrode.Shape ?? "(none)"),
                         Suggestion =
-                            "remove the tilt, or describe this electrode as a box - a sphere "
-                            + "is unchanged by rotation and a cylinder is oriented by 'axis'",
+                            electrode.Shape == "sphere"
+                                ? "remove the tilt: a sphere is the same every way round"
+                                : "turn it with \"rotate\", a list of turns about the coordinate axes; 'axis' says which way it lies before them",
                     });
 
                     return null;
@@ -783,7 +829,7 @@ public static partial class ModelValidator
                         Path = $"{path}/{(electrode.TiltHalfTurns is not null ? "tiltHalfTurns" : "tiltAxis")}",
                         Constraint = $"'{name}' is a prism and only a box may be tilted",
                         Observed = new ObservedValue(0.0, "prism"),
-                        Suggestion = "a prism is oriented by 'axis' and shaped by its vertices; write the tilt into the outline",
+                        Suggestion = "turn it with \"rotate\", a list of turns about the coordinate axes; 'axis' says which way it lies before them",
                     });
                     return null;
                 }
@@ -852,7 +898,7 @@ public static partial class ModelValidator
                         Constraint = $"'{name}' is a revolve and only a box may be tilted",
                         Observed = new ObservedValue(0.0, "revolve"),
                         Suggestion =
-                            "a revolve is oriented by 'axis' and swept by 'fromHalfTurns' and 'toHalfTurns'",
+                            "turn it with \"rotate\", a list of turns about the coordinate axes; 'axis' says which way it lies before them",
                     });
 
                     return null;

@@ -149,7 +149,7 @@ public sealed class ElectrodeTurnTests : IDisposable
         }
     }
 
-    /// <summary>A part can be turned about one axis and then another, and stays about its middle; a box says it is turned already.</summary>
+    /// <summary>A part can be turned about one axis and then another, and stays about its middle, and so can a box.</summary>
     [Fact]
     public void OneAxisAndThenAnother()
     {
@@ -166,8 +166,12 @@ public sealed class ElectrodeTurnTests : IDisposable
         path = With(part: false);
         Assert.Equal("xyz", ElectrodeCommand.List(path).Electrodes.Single().Turns);
         Turn(path, "x", 10.0);
-        Assert.Equal("x", ElectrodeCommand.List(path).Electrodes.Single().Turns);
-        Assert.Contains("about x already", Assert.Throws<EinzelException>(() => ElectrodeCommand.Turn(path, "block", "z", 5.0)).Error.Constraint, StringComparison.Ordinal);
+        Assert.Equal("xyz", ElectrodeCommand.List(path).Electrodes.Single().Turns);
+        Turn(path, "x", 80.0);
+        Turn(path, "z", 90.0);
+        box = Metal(path).Bounds;
+        mm = [1e3 * box.MinX, 1e3 * box.MaxX, 1e3 * box.MinY, 1e3 * box.MaxY, 1e3 * box.MinZ, 1e3 * box.MaxZ];
+        Assert.Equal([51.0, 53.0, 3.0, 9.0, -2.5, 0.5], mm.Select(v => Math.Round(v, 6)));
     }
 
     /// <summary>What was written by hand is kept: a number is taken into the setting, and a formula has it added.</summary>
@@ -623,9 +627,10 @@ public sealed class ElectrodeTurnTests : IDisposable
         var m = Px(same, 52, 6, -1);
         Assert.Equal(180.0, Math.Abs(ElectrodeHandles.Drag(round, 2.0 * (m.X - round.XPx), 2.0 * (m.Y - round.YPx))!.Mm), 1e-9);
 
-        // Turned about z it cannot be turned about another axis, so looking along one there is nothing to take hold of.
+        // Turned about z it can be turned about another axis as well, which starts from nothing.
         double[] end = [.. new ViewportCamera(scene, (90.0, 0.0)).Matrix(Wide / High)];
-        Assert.Null(Round(ElectrodeHandles.Of(scene, null, selected, declared, null, end, Wide, High)));
+        var next = Round(ElectrodeHandles.Of(scene, null, selected, declared, null, end, Wide, High))!.Turning!;
+        Assert.Equal(new ElectrodeTurning('x', 0.0, 360.0), next);
     }
 
     /// <summary>There is none while a side is dragged or the electrode is shaped by its corners, nor on one that cannot be turned; and it goes along with a move.</summary>
@@ -1229,7 +1234,7 @@ public sealed class ElectrodeTurnTests : IDisposable
             Assert.Equal(string.Empty, ElectrodeCommand.List(path).Electrodes.Single().Turns);
             File.WriteAllText(path, ElectrodeCommand.Fill(path, "block").Text);
             File.WriteAllText(path, ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 0.3 }).Text);
-            Assert.Equal(part ? "xyz" : "y", ElectrodeCommand.List(path).Electrodes.Single().Turns);
+            Assert.Equal("xyz", ElectrodeCommand.List(path).Electrodes.Single().Turns);
         }
     }
 

@@ -98,8 +98,8 @@ public sealed record CompiledElectrode3D : IHeldElectrode
     public IReadOnlyList<CompiledElectrode3D> Holes { get; init; } = [];
 
     /// <summary>
-    /// For a hole: the turn it is given with the electrode it is cut out of, its own numbers saying where it is
-    /// before that. Null where its numbers are where it is.
+    /// The turn a typed shape is given, its own numbers saying where it is before that: an electrode's about its own middle, a hole's with the
+    /// electrode it is cut out of. Null where its numbers are where it is, and for a mesh, which has <see cref="Turn"/>.
     /// </summary>
     /// <remarks>
     /// The point asked about is turned back, as it is for a tilted box, so a hole turned with its electrode is the same shape
@@ -472,14 +472,31 @@ public sealed record CompiledElectrode3D : IHeldElectrode
         ? turned.Apply(OwnMiddle.X, OwnMiddle.Y, OwnMiddle.Z)
         : OwnMiddle;
 
+    /// <summary>What a shape is turned about: the middle of the box it is in before it is turned.</summary>
+    /// <remarks>For a revolved outline this is not <see cref="Middle"/>, which is in its metal: a ring turns about its center.</remarks>
+    public (double X, double Y, double Z) TurnsAbout
+    {
+        get
+        {
+            if (Shape != Electrode3DShape.Revolve)
+            {
+                return Middle;
+            }
+
+            var (minX, minY, minZ, maxX, maxY, maxZ) = RevolveBounds();
+
+            return (0.5 * (minX + maxX), 0.5 * (minY + maxY), 0.5 * (minZ + maxZ));
+        }
+    }
+
     /// <summary>How the electrode is turned and about what, or null where it is not.</summary>
-    /// <param name="aboutMiddle">For a mesh, whether it is its middle that stays where it is, and not its file's origin. A box turns about its middle.</param>
+    /// <param name="aboutMiddle">For a mesh, whether it is its middle that stays where it is, and not its file's origin. Every other shape turns about its middle.</param>
     /// <returns>The turn, from where <see cref="Unturned"/> has it to where it is.</returns>
     public Geometry.TurnAbout? TurnedBy(bool aboutMiddle)
     {
-        if (Shape == Electrode3DShape.Box)
+        if (Shape != Electrode3DShape.Mesh)
         {
-            return TiltHalfTurns == 0.0 ? null : new Geometry.TurnAbout(Geometry.Rotation3.About((int)TiltAxis, TiltHalfTurns), Middle.X, Middle.Y, Middle.Z);
+            return TurnedWith is not null || TiltHalfTurns == 0.0 ? TurnedWith : new Geometry.TurnAbout(Geometry.Rotation3.About((int)TiltAxis, TiltHalfTurns), Middle.X, Middle.Y, Middle.Z);
         }
 
         if (Turn.IsIdentity)
@@ -502,6 +519,7 @@ public sealed record CompiledElectrode3D : IHeldElectrode
         return this with
         {
             TiltHalfTurns = 0.0,
+            TurnedWith = null,
             Turn = Geometry.Rotation3.Identity,
             OffsetX = OffsetX - x,
             OffsetY = OffsetY - y,
@@ -584,7 +602,52 @@ public sealed record CompiledElectrode3D : IHeldElectrode
     /// </para>
     /// </remarks>
     public (double MinX, double MinY, double MinZ, double MaxX, double MaxY, double MaxZ)
-        Bounds => TurnedWith is { } turned ? turned.Round(OwnBounds) : OwnBounds;
+        Bounds => TurnedWith is { } turned ? TurnedBounds(turned) : OwnBounds;
+
+    /// <summary>The box round a shape that is turned.</summary>
+    /// <remarks>
+    /// Of the shape and not of the box round it before the turn, which is up to half as wide again: a surface is drawn on a lattice over this box, and
+    /// what a coarse level of the solver pins is inside it. A tilted box's own is exact already, and part of a revolution is held by the box round it.
+    /// </remarks>
+    private (double MinX, double MinY, double MinZ, double MaxX, double MaxY, double MaxZ) TurnedBounds(in Geometry.TurnAbout turned)
+    {
+        // Rings about the axis the shape has, each by how far along it and how wide: a circle reaches as far along a direction as its radius times
+        // the sine of the angle between the direction and its axis.
+        IReadOnlyList<(double Along, double Radius)>? rings = Shape switch
+        {
+            Electrode3DShape.Cylinder => [(Lower, Radius), (Upper, Radius)],
+            Electrode3DShape.Revolve when Math.Abs(ToHalfTurns - FromHalfTurns) >= 2.0 => [.. Vertices.Select(v => (v.Y, v.X))],
+            _ => null,
+        };
+
+        IEnumerable<(double X, double Y, double Z)> corners = Shape == Electrode3DShape.Prism
+            ? Vertices.SelectMany(v => new[] { ToWorld(Lower, v.X, v.Y), ToWorld(Upper, v.X, v.Y) })
+            : rings?.Select(r => Shape == Electrode3DShape.Cylinder ? ToWorld(r.Along, CenterOf(0), CenterOf(1)) : ToWorld(r.Along, 0.0, 0.0)) ?? [];
+
+        if (Shape != Electrode3DShape.Prism && rings is null)
+        {
+            return turned.Round(OwnBounds);
+        }
+
+        var (ax, ay, az) = ToWorld(1.0, 0.0, 0.0);
+        (ax, ay, az) = turned.Turn.Apply(ax, ay, az);
+        var (wx, wy, wz) = (Math.Sqrt(Math.Max(0.0, 1.0 - (ax * ax))), Math.Sqrt(Math.Max(0.0, 1.0 - (ay * ay))), Math.Sqrt(Math.Max(0.0, 1.0 - (az * az))));
+
+        double[] low = [double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity];
+        double[] high = [double.NegativeInfinity, double.NegativeInfinity, double.NegativeInfinity];
+        var i = 0;
+
+        foreach (var (cx, cy, cz) in corners)
+        {
+            var (x, y, z) = turned.Apply(cx, cy, cz);
+            var r = rings?[i++].Radius ?? 0.0;
+
+            (low[0], low[1], low[2]) = (Math.Min(low[0], x - (r * wx)), Math.Min(low[1], y - (r * wy)), Math.Min(low[2], z - (r * wz)));
+            (high[0], high[1], high[2]) = (Math.Max(high[0], x + (r * wx)), Math.Max(high[1], y + (r * wy)), Math.Max(high[2], z + (r * wz)));
+        }
+
+        return (low[0], low[1], low[2], high[0], high[1], high[2]);
+    }
 
     private (double MinX, double MinY, double MinZ, double MaxX, double MaxY, double MaxZ) OwnBounds => Shape switch
     {
@@ -1158,6 +1221,13 @@ public sealed record CompiledElectrode3D : IHeldElectrode
     {
         double low;
         double high;
+
+        // As in the convex shapes, which turn the segment back themselves.
+        if (TurnedWith is { } turned && Shape is Electrode3DShape.Prism or Electrode3DShape.Revolve)
+        {
+            (fromX, fromY, fromZ) = turned.Undo(fromX, fromY, fromZ);
+            (toX, toY, toZ) = turned.Undo(toX, toY, toZ);
+        }
 
         switch (Shape)
         {
@@ -1792,7 +1862,9 @@ public sealed record CompiledElectrode3D : IHeldElectrode
             // end cap has every midpoint there, at a signed distance of zero to a rounding -
             // and both its ends, which is what separates it from an interval running up to
             // the surface at a grazing angle from further out. See PrismEntry.
-            double At(double fraction) => SignedDistance(
+            // Of the outline alone: the segment is turned back already, and the holes are the
+            // caller's. A stretch with a hole in the middle of it is metal at both ends.
+            double At(double fraction) => RevolveDistance(
                 fromX + ((toX - fromX) * fraction),
                 fromY + ((toY - fromY) * fraction),
                 fromZ + ((toZ - fromZ) * fraction));

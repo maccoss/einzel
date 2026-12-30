@@ -2,7 +2,7 @@ namespace Einzel.Commands;
 
 /// <summary>What a handle turns an electrode about, and from where.</summary>
 /// <param name="About">The axis: <c>x</c>, <c>y</c> or <c>z</c>.</param>
-/// <param name="FromDegrees">How far it is turned about that axis already; zero for a part from a file, which may be turned about several.</param>
+/// <param name="FromDegrees">How far it is turned about that axis already; zero where that is no one angle, as it may be turned about several.</param>
 /// <param name="AlikeDegrees">After how far it is the same shape in the same place again.</param>
 public sealed record ElectrodeTurning(char About, double FromDegrees, double AlikeDegrees);
 
@@ -10,7 +10,7 @@ public sealed record ElectrodeTurning(char About, double FromDegrees, double Ali
 /// <remarks>
 /// <para>
 /// <b>About one of the model's axes, the one that points most nearly at the viewer.</b> That is the turn a drag round the electrode looks like, and
-/// any other would need a tilt no single command writes. A box turned already goes on about the axis it is turned about, as the format has it.
+/// any other would need a tilt no single command writes.
 /// </para>
 /// <para>
 /// <b>To whole degrees, and square where it is nearly so.</b> The angle that comes out is the whole number, and not only what is added to it, so
@@ -67,7 +67,12 @@ public static class ElectrodeTurn
         }
 
         var (b, c) = ((axis + 1) % 3, (axis + 2) % 3);
-        var (middle, low, high, stands) = Block(electrode, copy);
+        var (middle, low, high, stands, round) = Block(electrode, copy);
+
+        // Seen along the axis a box is tilted about, its sides are lines and it stands at an angle. Any other way, a turned shape is taken corner by corner.
+        var own = electrode.OwnOf(copy);
+        var flat = own is null || (stands != 0.0 && round == axis);
+        stands = flat ? stands : 0.0;
 
         // A turn going on is drawn from where it began, and a move takes the handle along.
         var turned = step is { Turned: true } ? step.Mm : 0.0;
@@ -94,11 +99,11 @@ public static class ElectrodeTurn
         var (ox, oy) = ((0.5 * widthPx * (1.0 + matrix[12])) + px, (0.5 * heightPx * (1.0 - matrix[13])) + py);
 
         // The corners, the highest and farthest right first.
-        var corners = (electrode.Shape == "mesh" && electrode.OwnOf(copy) is { } own ? OfThePart(own.Low, own.High, own.Place, own.Way)
+        var corners = (!flat ? OfThePart(own!.Value.Low, own.Value.High, own.Value.Place, own.Value.Way)
             : new[] { (B: 1.0, C: 1.0), (B: -1.0, C: 1.0), (B: -1.0, C: -1.0), (B: 1.0, C: -1.0) }.Select(s => (s.B, s.C, AtB: s.B > 0.0 ? high[b] : low[b], AtC: s.C > 0.0 ? high[c] : low[c])))
             .OrderByDescending(s => { var k = From(s.AtB, s.AtC); return Math.Round(k.X - k.Y, 6); }).ToList();
 
-        // A part may have been turned about several axes, and then all eight corners of its box are in different places here. Each is stood off along the box's own diagonal.
+        // It may have been turned about several axes, and then all eight corners of its box are in different places here. Each is stood off along the box's own diagonal.
         IEnumerable<(double B, double C, double AtB, double AtC)> OfThePart(double[] from, double[] to, Func<double[], double[]> place, Func<double[], double[]> way)
         {
             for (var k = 0; k < 8; k++)
@@ -140,7 +145,7 @@ public static class ElectrodeTurn
             AcrossTooPx = vx,
             DownTooPx = vy,
             Stem = stem,
-            Turning = new ElectrodeTurning("xyz"[axis], stands, electrode is { Shape: "box", Holes: 0 } ? 180.0 : 360.0),
+            Turning = new ElectrodeTurning("xyz"[axis], stands, flat && electrode is { Shape: "box", Holes: 0 } ? 180.0 : 360.0),
         };
     }
 
@@ -240,11 +245,11 @@ public static class ElectrodeTurn
     }
 
     // What one copy turns about, the box round it from there, and how far that box is turned already.
-    private static (double[] Middle, double[] Low, double[] High, double Degrees) Block(DeclaredElectrode electrode, string copy)
+    private static (double[] Middle, double[] Low, double[] High, double Degrees, int Axis) Block(DeclaredElectrode electrode, string copy)
     {
-        var (_, about, low, high, degrees) = electrode.Blocks.FirstOrDefault(b => b.Name == copy, electrode.Blocks[0]);
+        var (_, about, low, high, degrees, axis) = electrode.Blocks.FirstOrDefault(b => b.Name == copy, electrode.Blocks[0]);
 
-        return (about, [.. low.Zip(about, (l, m) => l - m)], [.. high.Zip(about, (h, m) => h - m)], degrees);
+        return (about, [.. low.Zip(about, (l, m) => l - m)], [.. high.Zip(about, (h, m) => h - m)], degrees, axis);
     }
 
     // The axis of those that points most nearly at the viewer or away; -1 where each is seen nearly from the side.

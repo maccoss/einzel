@@ -87,7 +87,7 @@ public static partial class ElectrodeCommand
             Require(double.IsFinite(row.StepVolts), FlagPath.Of("step-volts"), "a step in potential is a finite number", "give it in volts");
 
             // The format refuses these too, at such length that what to do about it is hard to find.
-            if ((string?)target.Electrode["shape"] is "rectangle" or "box" && target.Electrode["tiltHalfTurns"] is null && _before.Model is not null
+            if ((string?)target.Electrode["shape"] is "rectangle" or "box" && !Tilted(target.Electrode) && _before.Model is not null
                 && Parts(target)[0] is var (_, low, high) && Enumerable.Range(0, dimensions).All(a => Math.Abs(row.ByMm[a]) < high[a] - low[a] - AxisMm))
             {
                 var most = Enumerable.Range(0, dimensions).MaxBy(a => Math.Abs(row.ByMm[a]));

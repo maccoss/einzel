@@ -944,7 +944,7 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.EndsWith(" --name plate --element 0 --about y --degrees -12.5", session.Actions[^1].Command, StringComparison.Ordinal);
 
         editor.Select(Clicked("plate"));
-        Assert.Equal(["about y"], editor.TurnWays);
+        Assert.Equal(["about x", "about y", "about z"], editor.TurnWays);
     }
 
     /// <summary>What a card's box holds may be a formula, with the settings called what the list calls them, and the card says it is one.</summary>

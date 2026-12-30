@@ -316,10 +316,10 @@ public static class ViewportMeasure
         {
             var (at, exact, moved, edge) = (point, string.Empty, false, false);
 
-            // A turned box is asked along its own axes, where it is upright, and what is found there is turned back.
-            if (surface.Solid is { Shape: Electrode3DShape.Box } box && box.TurnedBy(aboutMiddle: true) is { } turn)
+            // A turned shape is asked along its own axes, where it is upright, and what is found there is turned back.
+            if (surface.Solid is { Shape: not Electrode3DShape.Mesh } solid && solid.TurnedBy(aboutMiddle: true) is { } turn)
             {
-                var own = OwnAxes(surface, box, turn);
+                var own = OwnAxes(surface, solid, turn);
 
                 if (OnEdge([own.Surface], own.Into(point), view.Through(own.Back), plane, inSight, own.Back) is { } side)
                 {
@@ -399,9 +399,9 @@ public static class ViewportMeasure
         return plane.On(x, y, z) - plane.Level;
     }
 
-    /// <summary>A turned box on the axes it is upright on, with the way there and back.</summary>
+    /// <summary>A turned shape on the axes it is upright on, with the way there and back.</summary>
     private static (ConductorSurface Surface, Func<(double X, double Y, double Z), (double X, double Y, double Z)> Into,
-        Func<(double X, double Y, double Z), (double X, double Y, double Z)> Back) OwnAxes(ConductorSurface surface, CompiledElectrode3D box, TurnAbout turn)
+        Func<(double X, double Y, double Z), (double X, double Y, double Z)> Back) OwnAxes(ConductorSurface surface, CompiledElectrode3D solid, TurnAbout turn)
     {
         // A mirror image is the electrode seen across the mirror, so it goes through there both ways.
         double Across(double x) => surface.MirrorMm is { } mirror ? (2.0 * mirror) - x : x;
@@ -420,7 +420,8 @@ public static class ViewportMeasure
             return (Across(1e3 * x), 1e3 * y, 1e3 * z);
         }
 
-        var upright = box.Unturned(aboutMiddle: true);
+        var upright = solid.Unturned(aboutMiddle: true);
+        var (minX, minY, minZ, maxX, maxY, maxZ) = upright.Bounds;
 
         return (
             surface with
@@ -428,8 +429,8 @@ public static class ViewportMeasure
                 Solid = upright,
                 MirrorMm = null,
                 CornersMm = (
-                    [1e3 * upright.MinX, 1e3 * upright.MinY, 1e3 * upright.MinZ],
-                    [1e3 * upright.MaxX, 1e3 * upright.MaxY, 1e3 * upright.MaxZ]),
+                    [1e3 * minX, 1e3 * minY, 1e3 * minZ],
+                    [1e3 * maxX, 1e3 * maxY, 1e3 * maxZ]),
                 OffMm = (x, y, z) => 1e3 * upright.SignedDistance(1e-3 * x, 1e-3 * y, 1e-3 * z),
             },
             Into,

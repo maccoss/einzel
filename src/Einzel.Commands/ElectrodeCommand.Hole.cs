@@ -105,7 +105,7 @@ public static partial class ElectrodeCommand
             (string?)shape["shape"] != "rectangle" ? "its outline says how wide the bore is, in the model's text"
             : "make it smaller at low-y with 'electrode resize', which widens the bore; one that is solid to the axis has none, so add one in its place with --inner-mm, the bore's radius")
         : Turned(solve) ? ("its whole cross-section is turned", "write the hole in the model's text")
-        : volume && !square && (string?)shape["shape"] == "box" && HasHoles(shape) && !HolesTurn(shape)
+        : volume && !square && (string?)shape["shape"] != "mesh" && HasHoles(shape) && !HolesTurn(shape)
             ? ("it is turned, and has a hole that does not turn with it", "fill that one first and cut it again, or write the hole in the model's text")
         : !volume && (string?)shape["shape"] is not ("rectangle" or "disk" or "polygon") ? ("it is a printed board, which has no thickness to cut", "give it a strip at another potential")
         : null;
@@ -311,8 +311,8 @@ public static partial class ElectrodeCommand
             {
                 target.Electrode.Remove("subtract");
 
-                // A box may be at an angle that only one with holes has.
-                if ((string?)target.Electrode["shape"] == "mesh")
+                // A box may be tilted by an angle that only one with holes has.
+                if (target.Electrode["tiltHalfTurns"] is null)
                 {
                     target.Electrode.Remove("holesTurn");
                 }

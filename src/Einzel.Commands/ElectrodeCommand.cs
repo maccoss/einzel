@@ -77,10 +77,11 @@ public sealed record DeclaredElectrode(
     internal IReadOnlyList<(string Name, double[] Low, double[] High)> Parts { get; init; } = [];
 
     /// <summary>
-    /// Each copy that can be turned, in millimeters: what it is turned about, a box round it, and how far that box is turned in degrees. A box is as it was before
-    /// it was turned; a part from a file is as it stands, and turned about the middle its file gives it, which is not the middle of the box round it once it is turned.
+    /// Each copy that can be turned, in millimeters: what it is turned about, a box round it, and how far that box is turned in degrees and about which axis. A tilted
+    /// box is as it was before it was tilted; anything else is as it stands, and a part from a file is turned about the middle its file gives it, which is not the
+    /// middle of the box round it once it is turned.
     /// </summary>
-    internal IReadOnlyList<(string Name, double[] About, double[] Low, double[] High, double Degrees)> Blocks { get; init; } = [];
+    internal IReadOnlyList<(string Name, double[] About, double[] Low, double[] High, double Degrees, int Axis)> Blocks { get; init; } = [];
 
     /// <summary>
     /// Each copy that is turned: its corners in millimeters as they are before it is turned, and the turn. Empty where it is not turned, which is what the picture's outline and
@@ -513,6 +514,10 @@ public static partial class ElectrodeCommand
     // A cross-section turned as a whole: its x is not the instrument's.
     private static bool Turned(JsonObject solve) => solve["tiltHalfTurns"] is not null;
 
+    // Whether a typed shape is written with an angle of its own, of either kind. A part from a file has its own way of saying where it is.
+    private static bool Tilted(JsonObject shape) =>
+        shape["tiltHalfTurns"] is not null || ((string?)shape["shape"] != "mesh" && shape["rotate"] is JsonArray { Count: > 0 });
+
     private static double[] Corner(IEnumerable<double[]> corners, Func<double, double, double> pick) =>
         corners.Aggregate((a, b) => [.. a.Zip(b, pick)]);
 
@@ -616,16 +621,16 @@ public static partial class ElectrodeCommand
         ];
     }
 
-    private static List<(string Name, double[] About, double[] Low, double[] High, double Degrees)> BlocksOf(CompiledModel model, int element, string name, bool repeated) =>
+    private static List<(string Name, double[] About, double[] Low, double[] High, double Degrees, int Axis)> BlocksOf(CompiledModel model, int element, string name, bool repeated) =>
     [
-        .. (model.Fields[element].Solve3D?.Electrodes ?? []).Where(e => e.Shape is Electrode3DShape.Box or Electrode3DShape.Mesh && Names(name, repeated, e.Name)).Select(e =>
+        .. (model.Fields[element].Solve3D?.Electrodes ?? []).Where(e => e.Shape != Electrode3DShape.Sphere && Names(name, repeated, e.Name)).Select(e =>
         {
-            var part = e.Shape == Electrode3DShape.Mesh;
-            var (x, y, z) = e.Middle;
+            var part = e.Shape != Electrode3DShape.Box || e.TurnedWith is not null;
+            var (x, y, z) = e.TurnsAbout;
             var b = part ? e.Bounds : (e.MinX, e.MinY, e.MinZ, e.MaxX, e.MaxY, e.MaxZ);
 
             return (e.Name, new[] { 1e3 * x, 1e3 * y, 1e3 * z }, new[] { 1e3 * b.MinX, 1e3 * b.MinY, 1e3 * b.MinZ }, new[] { 1e3 * b.MaxX, 1e3 * b.MaxY, 1e3 * b.MaxZ },
-                part ? 0.0 : 180.0 * e.TiltHalfTurns);
+                part ? 0.0 : 180.0 * e.TiltHalfTurns, (int)e.TiltAxis);
         }),
     ];
 
