@@ -261,6 +261,17 @@ public sealed class ElectrodeCornerTests(ITestOutputHelper output) : IDisposable
 
         Assert.Equal((0.5 * (before[7][1][1] + before[7][2][1])) + 0.75, last[2][1], 1e-9);
         Assert.Equal(before[7][1][1] + 0.125, last[1][1], 1e-9);
+
+        // One added after a corner that was moved has a setting of its own for that, and is not carried when that one moves again.
+        path = Path.Combine(_root, "moved.json");
+        ProjectCommands.New(path, "template", "ion-funnel");
+        Do(path, "ring", new CornerChange(2, [0, 0.5]));
+        Do(path, "ring", new CornerChange(2, [0, 0]) { Adds = true });
+        Assert.Equal(["ringCorner2ShiftY", "ringCorner3ShiftY"], Own(path));
+        var stood = Of(ElectrodeCommand.List(path).Electrodes.Single(e => e.Name == "ring"), 7)[2];
+        Do(path, "ring", new CornerChange(2, [0, 0.25]));
+        Assert.Equal(["ringCorner2ShiftY", "ringCorner3ShiftY"], Own(path));
+        Assert.Equal(stood, Of(ElectrodeCommand.List(path).Electrodes.Single(e => e.Name == "ring"), 7)[2]);
     }
 
     /// <summary>Where a name that a study may use comes to mean another corner it is said, also where the one that had it is gone; and not otherwise.</summary>
