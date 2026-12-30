@@ -1600,7 +1600,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _pivot = _drag == ViewportDrag.Turn ? view.Pick(clipX, clipY)?.PointMm : null;
         _placing = _drag == ViewportDrag.Electrode && placed;
-        _turning = _placing && OnTurn(point.Position);
+        _placeHandle = _placing ? PlaceHandleAt(point.Position) : null;
         _handle = _drag == ViewportDrag.Electrode && !placed ? handle : null;
 
         if (_handle?.Corner is { Adds: false } corner)

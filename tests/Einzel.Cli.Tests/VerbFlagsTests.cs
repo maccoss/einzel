@@ -34,7 +34,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         ["ion add"] = ("IonAdd", []), ["ion rename"] = ("IonRename", []), ["ion remove"] = ("IonRemove", []),
         ["plane add"] = ("PlaneAdd", []), ["plane rename"] = ("PlaneRename", []), ["plane move"] = ("PlaneMove", []), ["plane turn"] = ("PlaneTurn", []), ["plane remove"] = ("PlaneRemove", []),
         ["source list"] = ("SourceList", []), ["source from"] = ("SourceFrom", []), ["source reset"] = ("SourceReset", []), ["source move"] = ("SourceMove", []),
-        ["source turn"] = ("SourceTurn", []), ["detector move"] = ("DetectorMove", []), ["detector turn"] = ("DetectorTurn", []),
+        ["source turn"] = ("SourceTurn", []), ["detector move"] = ("DetectorMove", []), ["detector turn"] = ("DetectorTurn", []), ["detector size"] = ("DetectorSize", []),
         ["parameter add"] = ("ParameterAdd", []), ["parameter tie"] = ("ParameterTie", []), ["parameter free"] = ("ParameterFree", []), ["parameter remove"] = ("ParameterRemove", []),
         ["expect"] = ("Expect", []),
         ["gas flow"] = ("GasFlow", []), ["gas pressure"] = ("GasPressure", []),

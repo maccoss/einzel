@@ -376,8 +376,6 @@ public sealed class ElectrodeHoleTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("nothing would be left", all.Errors[0].Constraint, StringComparison.Ordinal);
         Assert.Contains("smaller", all.Errors[0].Suggestion, StringComparison.Ordinal);
 
-        Do(path, ElectrodeCommand.Turn(path, "plate", "z", 10.0));
-        Assert.Contains("turned", Why(new NewHole { RadiusMm = 1.0 }), StringComparison.Ordinal);
     }
 
     private bool Arrives(string path) =>

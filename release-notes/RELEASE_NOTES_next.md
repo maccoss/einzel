@@ -39,6 +39,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   `einzel electrode set` does the same, and `einzel electrode list` says what each one holds.
 - **Click and drag where ions start, where they are detected and where they are recorded.** Click the lines that mark one in the picture and a card says what it is; drag it by those lines, or type how
   far. The flights follow as you drag. Marks inside an electrode are drawn over it, paler, so they can be reached. `einzel source move`, `einzel detector move` and `einzel plane move` do the same.
+- **A detector is made larger or smaller in the picture**, by the square handle off its edge, or by typing its radius on its card. **No edge** has it collect wherever its plane is reached. `einzel detector size` does the same.
+- **Measure takes the edge of a hole** in an electrode, and the sides of an electrode that is turned, where the model declares them.
 - **Measure a distance on the picture.** Press **Measure** and click two places: the line between them is drawn with its length. Near an electrode's edge the edge is taken, so a 6 mm gap reads 6 mm.
   **Field along it** shows the potential between them. `einzel probe --line-mm` gives the length of its line too.
 - **Click the path of an ion** to see which ion it is, its m/z, when it was there and with what energy, and what became of it. The same ion is followed while you drag an electrode, and **Play from here** plays the ions from that instant.
@@ -64,6 +66,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - **Rename an electrode on its card**, or with `einzel electrode rename`.
 - **Shape an electrode by its corners**: press **Change**, then **Corners...**, and drag a corner. A ring becomes a cone and a plate a wedge. Drag one of the small handles between two corners to make another. `einzel electrode corner` does the same.
 - **Turn an electrode by dragging**: press **Change** and drag the round handle off its corner. It goes to whole degrees, and to square when it is close. The holes in it turn with it, so an aperture plate can be tilted.
+  One that is turned can be cut, and pulled larger or smaller by its sides, without turning it back: each goes along its own axes.
 - **Cut a hole in an electrode from its card**, round or rectangular. It is offered where the ions meet the metal, goes with the electrode when that is moved or turned, and can be filled in again. `einzel electrode cut` and `fill` do the same.
 - **Make one electrode into a row**: a stack of rings, or plates evenly spaced. Say how many, how far apart, how much each is higher in voltage, and whether the RF alternates. `einzel electrode repeat` does the same.
 - The window's help, its advice under a figure, the Project tab and the report use the words of the lists and buttons, and a value is shown with all its digits, a random seed included.

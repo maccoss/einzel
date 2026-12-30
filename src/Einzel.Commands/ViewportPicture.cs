@@ -1004,7 +1004,7 @@ public static class ViewportPicture
     /// The first is taken across the coordinate axis the vector lies least along, so a plane
     /// facing down an axis gets a square with its sides along the other two.
     /// </remarks>
-    private static ((double X, double Y, double Z) U, (double X, double Y, double Z) V) Across((double X, double Y, double Z) n)
+    internal static ((double X, double Y, double Z) U, (double X, double Y, double Z) V) Across((double X, double Y, double Z) n)
     {
         var (ax, ay, az) = (Math.Abs(n.X), Math.Abs(n.Y), Math.Abs(n.Z));
         var axis = ax <= ay && ax <= az ? (X: 1.0, Y: 0.0, Z: 0.0)

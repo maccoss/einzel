@@ -154,13 +154,14 @@ public static class ViewportMarks
 
         var by = step?.ByMm ?? [0.0, 0.0, 0.0];
         var turned = Turning(mark, step);
+        var larger = Radius(mark, step) is { } now && mark.RadiusMm is { } was ? now / was : 1.0;
 
         return
         [
             .. ViewportPicture.Marks(scene).Where(m => m.Mark.Same(mark)).Take(1).SelectMany(m => m.Lines).Select(line =>
                 (IReadOnlyList<double>)[.. Enumerable.Range(0, line.PointsMm.Count / 3).SelectMany(i =>
                 {
-                    var at = turned([line.PointsMm[3 * i], line.PointsMm[(3 * i) + 1], line.PointsMm[(3 * i) + 2]]);
+                    var at = turned([.. Enumerable.Range(0, 3).Select(a => mark.PointMm[a] + (larger * (line.PointsMm[(3 * i) + a] - mark.PointMm[a])))]);
                     var (x, y, _) = Clip(matrix, at[0] + by[0], at[1] + by[1], at[2] + by[2]);
 
                     return new[] { 0.5 * widthPx * (1.0 + x), 0.5 * heightPx * (1.0 - y) };
@@ -227,29 +228,116 @@ public static class ViewportMarks
             : new ElectrodeHandle(TurnFace, x, y, 0.0, 0.0);
     }
 
-    /// <summary>A mark that is selected, as it is drawn over the picture: its lines, the handle it is turned by, and a line joining the two.</summary>
+    /// <summary>How far a detector reaches once a drag has made it larger or smaller; null where it has no edge.</summary>
+    /// <param name="mark">Which.</param>
+    /// <param name="step">What a drag has done to it, or null.</param>
+    /// <returns>The radius in millimeters.</returns>
+    public static double? Radius(PlacedMark mark, ElectrodeStep? step)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+
+        return mark.RadiusMm is { } radius && step?.Face == ElectrodeCommand.Radius ? ModelFormulas.Tidy(radius + step.Mm) : mark.RadiusMm;
+    }
+
+    /// <summary>The place to take hold of a detector by to make it larger or smaller: off its edge, where this view shows it widest.</summary>
+    /// <param name="mark">Which.</param>
+    /// <param name="step">What a drag has done to it, or null.</param>
+    /// <param name="matrix">The matrix its marks are drawn with.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <param name="turn">The handle it is turned by, to be kept clear of.</param>
+    /// <returns>The handle, or null for one with no edge.</returns>
+    public static ElectrodeHandle? SizeHandle(
+        PlacedMark mark, ElectrodeStep? step, IReadOnlyList<double> matrix, double widthPx, double heightPx, ElectrodeHandle? turn = null)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+        ArgumentNullException.ThrowIfNull(matrix);
+
+        if (Radius(mark, step) is not { } radius || step?.Facing is not null)
+        {
+            return null;
+        }
+
+        var by = step?.ByMm ?? [0.0, 0.0, 0.0];
+        var (cx, cy) = Pixel(matrix, widthPx, heightPx, [.. mark.PointMm.Zip(by, (p, b) => p + b)], mark.Direction, 0.0);
+
+        // The way across it that is longest on the screen: of all the ways round, cos t of one and sin t of another square to it.
+        var (u, v) = ViewportPicture.Across(Unit(mark.Direction) is var n ? (n[0], n[1], n[2]) : default);
+        var (ux, uy) = Way(u);
+        var (vx, vy) = Way(v);
+        var at = 0.5 * Math.Atan2(2.0 * ((ux * vx) + (uy * vy)), (ux * ux) + (uy * uy) - (vx * vx) - (vy * vy));
+        var (x, y) = ((Math.Cos(at) * ux) + (Math.Sin(at) * vx), (Math.Cos(at) * uy) + (Math.Sin(at) * vy));
+
+        // The upper of its two ends, and the right one of two as high.
+        if (y > 1e-9 || (Math.Abs(y) <= 1e-9 && x < 0.0))
+        {
+            (x, y) = (-x, -y);
+        }
+
+        var length = Math.Sqrt((x * x) + (y * y));
+
+        ElectrodeHandle End(double way)
+        {
+            var out1 = way * (radius + (ElectrodeHandles.StandoffPixels / length));
+
+            return new ElectrodeHandle(ElectrodeCommand.Radius, cx + (out1 * x), cy + (out1 * y), way * x, way * y);
+        }
+
+        var upper = End(1.0);
+
+        return turn is not null && Math.Sqrt(Math.Pow(upper.XPx - turn.XPx, 2) + Math.Pow(upper.YPx - turn.YPx, 2)) < ElectrodeTurn.ClearPixels ? End(-1.0) : upper;
+
+        (double X, double Y) Way((double X, double Y, double Z) d) => (
+            0.5 * widthPx * ((matrix[0] * d.X) + (matrix[4] * d.Y) + (matrix[8] * d.Z)),
+            -0.5 * heightPx * ((matrix[1] * d.X) + (matrix[5] * d.Y) + (matrix[9] * d.Z)));
+    }
+
+    /// <summary>The change of a detector's size a drag of its handle asks for.</summary>
+    /// <param name="mark">Which.</param>
+    /// <param name="handle">The handle, as it was when the drag began.</param>
+    /// <param name="acrossPx">How far right the mouse has gone.</param>
+    /// <param name="downPx">How far down.</param>
+    /// <returns>The change, in the round steps an electrode's is in; never to nothing.</returns>
+    public static ElectrodeStep Resize(PlacedMark mark, ElectrodeHandle handle, double acrossPx, double downPx)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+        ArgumentNullException.ThrowIfNull(handle);
+
+        var step = ElectrodeHandles.Drag(handle, acrossPx, downPx);
+        var least = ElectrodeDrag.StepMm(Math.Sqrt((handle.AcrossPx * handle.AcrossPx) + (handle.DownPx * handle.DownPx)));
+
+        // Pulled in past its middle it stops one step short of it, or where it was if it is smaller than a step already.
+        return mark.RadiusMm is { } radius && radius + step.Mm < 1e-9
+            ? step with { Mm = Math.Min(0.0, ModelFormulas.Tidy(least - radius)) }
+            : step;
+    }
+
+    /// <summary>A mark that is selected, as it is drawn over the picture: its lines, the handle it is turned by and a line joining the two, and the one a detector is made larger by.</summary>
     /// <param name="scene">The scene drawn.</param>
     /// <param name="mark">Which.</param>
     /// <param name="step">What a drag has done to it, or null.</param>
     /// <param name="matrix">The matrix its marks are drawn with.</param>
     /// <param name="widthPx">The picture's width.</param>
     /// <param name="heightPx">Its height.</param>
-    /// <returns>The lines, and the handle where there is one.</returns>
+    /// <returns>The lines, and the handles there are.</returns>
     public static (IReadOnlyList<IReadOnlyList<double>> Lines, IReadOnlyList<ElectrodeHandle> Handles) Selected(
         ViewportOutcome scene, PlacedMark mark, ElectrodeStep? step, IReadOnlyList<double> matrix, double widthPx, double heightPx)
     {
         var lines = Outline(scene, mark, step, matrix, widthPx, heightPx);
 
-        if (TurnHandle(scene, mark, step, matrix, widthPx, heightPx) is not { } handle)
+        var handle = TurnHandle(scene, mark, step, matrix, widthPx, heightPx);
+        IReadOnlyList<ElectrodeHandle> size = SizeHandle(mark, step, matrix, widthPx, heightPx, handle) is { } edge ? [edge] : [];
+
+        if (handle is null)
         {
-            return (lines, []);
+            return (lines, size);
         }
 
         var by = step?.ByMm ?? [0.0, 0.0, 0.0];
         var (x, y) = Pixel(matrix, widthPx, heightPx, [.. mark.PointMm.Zip(by, (p, b) => p + b)], mark.Direction, 0.0);
 
         // A detector has no arrow of its own, and a handle standing off from it by itself belongs to nothing.
-        return ([.. lines, [x, y, handle.XPx, handle.YPx]], [handle]);
+        return ([.. lines, [x, y, handle.XPx, handle.YPx]], [handle, .. size]);
     }
 
     /// <summary>What the handle a mark is turned by has in place of a face.</summary>

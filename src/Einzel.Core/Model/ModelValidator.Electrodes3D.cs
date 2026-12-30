@@ -356,8 +356,8 @@ public static partial class ModelValidator
         }
 
         var holes = new List<CompiledElectrode3D>(subtract.Count);
-        var turned = declared.HolesTurn ? TurnOf(electrode, declared) : null;
-        var bounds = turned is null ? electrode.Bounds : Unturned(electrode, declared).Bounds;
+        var turned = declared.HolesTurn ? electrode.TurnedBy(declared.RotateAbout == "middle") : null;
+        var bounds = turned is null ? electrode.Bounds : electrode.Unturned(declared.RotateAbout == "middle").Bounds;
         var refused = false;
 
         for (var i = 0; i < subtract.Count; i++)
@@ -458,42 +458,6 @@ public static partial class ModelValidator
         }
 
         return refused ? null : electrode with { Holes = holes };
-    }
-
-    /// <summary>How an electrode is turned and about what, or null where it is not.</summary>
-    private static TurnAbout? TurnOf(CompiledElectrode3D electrode, Electrode3DDocument declared)
-    {
-        if (electrode.Shape == Electrode3DShape.Box)
-        {
-            var (x, y, z) = electrode.Middle;
-
-            return electrode.TiltHalfTurns == 0.0 ? null : new TurnAbout(Rotation3.About((int)electrode.TiltAxis, electrode.TiltHalfTurns), x, y, z);
-        }
-
-        if (electrode.Turn.IsIdentity)
-        {
-            return null;
-        }
-
-        // About its file's origin that is what stays where it is, and about its middle that is.
-        var about = declared.RotateAbout == "middle" ? electrode.Middle : (electrode.OffsetX, electrode.OffsetY, electrode.OffsetZ);
-
-        return new TurnAbout(electrode.Turn, about.Item1, about.Item2, about.Item3);
-    }
-
-    /// <summary>An electrode as it stands before it is turned.</summary>
-    private static CompiledElectrode3D Unturned(CompiledElectrode3D electrode, Electrode3DDocument declared)
-    {
-        var (x, y, z) = electrode.Shape == Electrode3DShape.Mesh && declared.RotateAbout == "middle" ? Swing(electrode.Mesh!, electrode.Scale, electrode.Turn) : default;
-
-        return electrode with
-        {
-            TiltHalfTurns = 0.0,
-            Turn = Rotation3.Identity,
-            OffsetX = electrode.OffsetX - x,
-            OffsetY = electrode.OffsetY - y,
-            OffsetZ = electrode.OffsetZ - z,
-        };
     }
 
     /// <summary>Compiles one 3D electrode, its repeat already applied.</summary>

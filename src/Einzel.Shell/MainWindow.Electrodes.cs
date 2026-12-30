@@ -244,6 +244,7 @@ public sealed partial class MainWindow
 
         cutting.IsVisible = target is not null;
         this.FindControl<StackPanel>("HoleCard")!.IsVisible = show;
+        Show("HoleNote", show ? _editor!.HoleNote : null);
 
         if (!show)
         {
@@ -695,7 +696,9 @@ public sealed partial class MainWindow
         var (across, down) = (at.X - _dragStart.X, at.Y - _dragStart.Y);
 
         _step = _placing ? _places?.Selected is { } mark 
-                ? _turning && _drawn is { } marks ? ViewportMarks.Turn(marks, mark, matrix, width, height, across, down) : ViewportMarks.Drag(mark, matrix, width, height, across, down)
+                ? _placeHandle?.Face == ViewportMarks.TurnFace && _drawn is { } marks ? ViewportMarks.Turn(marks, mark, matrix, width, height, across, down)
+                    : _placeHandle is { Face: ElectrodeCommand.Radius } edge ? ViewportMarks.Resize(mark, edge, across, down)
+                    : ViewportMarks.Drag(mark, matrix, width, height, across, down)
                 : null
             : _editor?.Target is not { } target ? null
             : _handle is { } handle ? ElectrodeHandles.Drag(handle, across, down)
@@ -873,7 +876,8 @@ public sealed partial class MainWindow
     {
         var (step, placing) = (_step, _placing);
 
-        _placing = _turning = false;
+        _placing = false;
+        _placeHandle = null;
         _grabbed = null;
         _handle = null;
         _step = null;
