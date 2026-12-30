@@ -192,6 +192,7 @@ public sealed class ViewportFlightsTests(ITestOutputHelper output) : IDisposable
 
         Assert.Contains("it ended on center.", Said(PathEnd.Lost, "center"), StringComparison.Ordinal);
         Assert.Contains("it missed the detector.", Said(PathEnd.Lost, "missed the detector"), StringComparison.Ordinal);
+        Assert.Contains("it left the instrument.", Said(PathEnd.Lost, "left the instrument"), StringComparison.Ordinal);
         var on = scene with { Trajectories = [scene.Trajectories[0] with { Surface = "dynodeLeft" }] };
         Assert.StartsWith("It was detected on dynodeLeft at ", ViewportFlights.On(on, 0, 0.0).Lines()[^1], StringComparison.Ordinal);
         Assert.StartsWith("It was still in flight when the run ended, at ", Said(PathEnd.Unfinished, "x"), StringComparison.Ordinal);

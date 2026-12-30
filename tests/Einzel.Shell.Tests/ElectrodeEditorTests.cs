@@ -779,7 +779,7 @@ public sealed class ElectrodeEditorTests : IDisposable
 
         Assert.True(editor.Add(0, "ring", form), editor.Status);
         Assert.Contains(
-            "--shape ring --at-mm 45,-2,0 --volts 8 --name outer --inner-mm 6 --outer-mm 7 --length-mm 5 --axis z --from-deg 0 --to-deg 90",
+            "--shape ring --element 0 --at-mm 45,-2,0 --volts 8 --name outer --inner-mm 6 --outer-mm 7 --length-mm 5 --axis z --from-deg 0 --to-deg 90",
             session.Actions[^1].Command, StringComparison.Ordinal);
         var made = ElectrodeCommand.List(path).Electrodes.Single(e => e.Name == "outer");
         Assert.Equal([45.0, -2.0, -2.5, 52.0, 5.0, 2.5], made.LowMm!.Concat(made.HighMm!).Select(v => Math.Round(v, 9)));

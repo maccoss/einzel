@@ -27,7 +27,9 @@ public sealed class RingTests : IDisposable
         ProjectCommands.New(path, "template", "empty-3d-box");
 
         // By itself, so that nothing is in its way.
-        File.WriteAllText(path, ElectrodeCommand.Remove(path, ElectrodeCommand.List(path).Electrodes[0].Name).Text);
+        var model = JsonNode.Parse(File.ReadAllText(path))!;
+        model["fields"]![0]!["solve3d"]!["electrodes"]!.AsArray().Clear();
+        File.WriteAllText(path, model.ToJsonString());
 
         return path;
     }

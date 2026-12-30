@@ -484,6 +484,7 @@ public sealed class ElectrodeCommandTests(ITestOutputHelper output) : IDisposabl
         }
 
         Refused("/args/--name", "it declares entrance, center, exit", () => ElectrodeCommand.Move(lens, "middle", [1.0, 0.0]));
+        Refused("/args/--name", "the only electrode", () => ElectrodeCommand.Remove(Model("empty-3d-box"), "plate"));
         Refused("/args/--name", "no electrode called ' '", () => ElectrodeCommand.Remove(lens, " "));
         Refused("/args/--as", "already an electrode", () => ElectrodeCommand.Copy(lens, "center", [1.0, 0.0], "exit"));
         Refused("/args/--by-mm", "the same all along z", () => ElectrodeCommand.Move(lens, "center", [0.0, 0.0, 1.0]));

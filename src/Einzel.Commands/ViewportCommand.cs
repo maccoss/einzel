@@ -69,8 +69,8 @@ public sealed record TrajectoryPath(
     /// <summary>Which of its kind it is, counted from one in the order the run flies them; zero for a path made by hand.</summary>
     public int Member { get; init; }
 
-    /// <summary>How a lost ion ended, as the end of a sentence about it: "ended on rodXPlus", "missed the detector".</summary>
-    public string Ended => Fate.StartsWith("missed", StringComparison.Ordinal) ? Fate : "ended on " + Fate;
+    /// <summary>How a lost ion ended, as the end of a sentence about it: "ended on rodXPlus", "missed the detector", "left the instrument".</summary>
+    public string Ended => Fate.StartsWith("missed", StringComparison.Ordinal) || (Surface is null && Fate == DetectorTally.LeftChannel) ? Fate : "ended on " + Fate;
 }
 
 /// <summary>How a drawn flight ended, as a picture tells them apart.</summary>
@@ -628,6 +628,18 @@ public static class ViewportCommand
                 flown[ion] = DeclaredFlight.RecordOnce(
                     parts[part], gas, ions[part], field, settings, detector, in launch, stream,
                     IonCloud.BirthTime(parts[part].Cloud, member), samplesPerPath);
+
+                // Its points were spaced for the whole of a flight that is mostly a straight line far outside, which left
+                // three or four in the instrument, and the line through those went through metal the ion had gone round.
+                if (tallies[part].HasLeft(flown[ion]!.Result))
+                {
+                    var gone = tallies[part].UntilGone(flown[ion]!.Fine ?? flown[ion]!.Scout)[^1].TimeSeconds;
+                    var drawn = DeclaredFlight.RecordOnce(
+                        parts[part], gas, ions[part], field, settings with { MaximumFlightTime = gone }, detector, in launch, stream,
+                        IonCloud.BirthTime(parts[part].Cloud, member), samplesPerPath);
+
+                    flown[ion] = flown[ion]! with { Scout = drawn.Scout, Fine = drawn.Fine };
+                }
             }
             catch (Exception failure)
             {

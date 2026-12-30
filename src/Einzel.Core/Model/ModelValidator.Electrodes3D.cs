@@ -1203,7 +1203,7 @@ public static partial class ModelValidator
         if (electrodes.Count == 0 && errors.Count == 0)
         {
             errors.Add(Missing($"{path}/electrodes",
-                "a solved3d field needs at least one electrode",
+                "a field solved in a volume needs at least one electrode",
                 "add a box, a sphere or a cylinder"));
         }
 

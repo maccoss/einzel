@@ -1175,6 +1175,8 @@ public static partial class ElectrodeCommand
             var own = Parameters.Select(p => p.Key).Where(k => Refers(target.Electrode, k)).ToList();
             var electrodes = (target.Solve["electrodes"] as JsonArray)!;
 
+            Require(electrodes.Count > 1, FlagPath.Of("name"), $"{target.Name} is the only electrode, and a field is solved round at least one", "add what is to take its place first, and then remove it");
+
             // An unnamed electrode is called after its place in the list, so those after this one would
             // each take the name of the one before, and whatever names them - a detector's collectors,
             // a loss in a stored result - would mean another piece of metal.
