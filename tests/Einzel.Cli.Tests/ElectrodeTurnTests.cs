@@ -411,6 +411,12 @@ public sealed class ElectrodeTurnTests : IDisposable
         // The line ends at the handle, turned as it is.
         var (lines, handles) = ElectrodeDrag.Selected(scene, null, selected, declared, step, side, Wide, High);
         Assert.Equal([handles[0].XPx, handles[0].YPx], lines[^1].Skip(2));
+
+        // And begins at the corner of the metal, 3 by 1.5 mm from its middle, by then five degrees round.
+        var (sin, cos) = Math.SinCos(5.0 * Math.PI / 180.0);
+        var corner = Px(side, 52.0 + (3.0 * cos) - (1.5 * sin), 6.0 + (3.0 * sin) + (1.5 * cos), -1.0);
+        Assert.Equal(corner.X, lines[^1][0], 1e-6);
+        Assert.Equal(corner.Y, lines[^1][1], 1e-6);
         Assert.InRange(Math.Sqrt(Math.Pow(lines[^1][0] - lines[^1][2], 2) + Math.Pow(lines[^1][1] - lines[^1][3], 2)), ElectrodeTurn.StandoffPixels - 0.01, ElectrodeTurn.ShortestArmPixels);
     }
 
