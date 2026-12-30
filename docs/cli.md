@@ -445,8 +445,8 @@ A hole cut in the electrode that comes out at the face goes with it, so a plate 
 something round has no end that goes with a `radius`; where the metal grows past one, the command says that it no longer comes out.
 
 A disk, a sphere and a cylinder have one face round them, `radius`, and a cylinder and a prism have their two
-ends. A polygon is shaped by its corners (`corner`, below). A swept shape, a printed board, a CAD part and a box that is tilted have no face that goes by itself: their size is in
-their own settings. One that would leave nothing of the electrode, or only what a hole has taken, is not written, and neither is
+ends. A polygon is shaped by its corners (`corner`, below). A swept shape, a printed board, a CAD part have no face that goes by itself: their size is in
+their own settings. The sides of a turned box are called by its own axes, as they were before it was turned, and the side across from the one that moves stays where it is. A box with a hole that does not turn with it is refused. One that would leave nothing of the electrode, or only what a hole has taken, is not written, and neither is
 one that would make a bore less than nothing: 4 mm larger at `low-y` closes a bore of 4 mm in radius, and 6 mm is refused. A ring that
 reaches the axis has no bore, so it has no `low-y`.
 
@@ -465,7 +465,7 @@ varies it by name may now vary another. An outline that would cross itself, touc
 In a repeated electrode whose copies differ, a corner added is half way in every copy, written as a formula of both ends of the edge. A curve in an outline is listed, and its points are its own settings. A swept shape, a tilted or turned box, and a round electrode have no corners to move.
 
 **`turn` is about the electrode's own middle**, counterclockwise as seen looking back along the axis. The angle is a setting of the electrode's own, so it can be typed over or scanned, and
-the next turn about that axis changes it. A turned box cannot be resized, shaped by its corners or cut until it is turned back, and the command says so when it is first turned. A box and an imported part in a volume can be turned (a part by its `rotateAbout`, schema 0.37), and each copy of a repeated electrode turns about its own middle. The other shapes have no angle in the format,
+the next turn about that axis changes it. A turned box has no corners to shape until it is turned back, and the command says so when it is first turned. A box and an imported part in a volume can be turned (a part by its `rotateAbout`, schema 0.37), and each copy of a repeated electrode turns about its own middle. The other shapes have no angle in the format,
 and the refusal says what to do instead.
 
 **`cut` makes a hole that goes right through**, along the axis `--through` names: `--radius-mm` for a round one, `--size-mm a,b` for a rectangular one, in the order of the two axes it does not go along.
@@ -473,10 +473,10 @@ Without `--through` it goes the way the electrode is thinnest, and without `--at
 Its place is kept as a distance from the electrode's middle, in settings of its own (`plateHoleX`, `plateHoleRadius`), and it is written longer than the electrode is thick by its own width at each end. So it goes where the electrode goes, and
 stays open when that is made thicker. In a cross-section it goes along z. `fill` takes one out with its settings, and `list` says how many there are.
 A hole that would touch no metal is refused: a bent electrode, or a part from a file, does not fill the box it is in. Left to itself, a hole goes where the metal is deepest there.
-A ring round the axis has a bore and cannot be cut, and nor can a printed board or a box that is turned.
+A ring round the axis has a bore and cannot be cut, and nor can a printed board.
 
-**A hole turns with its electrode** (`holesTurn`, schema 0.38), so cut it first and turn the electrode after: one that is turned already is turned back, cut, and turned again. A hole that was cut in a part while it was turned is where it was cut, and the part is not turned with it;
-the command says so as the hole is cut. A hole that a document places in a turned electrode without `holesTurn` is treated the same. Where a document turns the holes by a formula of the electrode's own angle, the command does not turn them again: it names the setting that turns both.
+**A hole turns with its electrode** (`holesTurn`, schema 0.38). One cut in an electrode that is turned already goes along the electrode's own axes, square to its sides: `--through` and `--size-mm` are then of the electrode as it stands before it is turned, and the command says so. `--at-mm` is too. Without it the hole is where the ions' line meets the metal as it is turned.
+A hole that a document places in a turned electrode without `holesTurn` stays where its own numbers put it: a part takes further holes the same way, and is not turned with them, and a box is refused another until that one is filled. Where a document turns the holes by a formula of the electrode's own angle, the command does not turn them again: it names the setting that turns both.
 
 **`repeat` makes an electrode the first of a row**: `--count` in all, each `--by-mm` from the one before, named `ring-0`, `ring-1` and so on. It stays one declaration, as in the shipped ion funnel, so the row is moved, resized and cut together, and its count
 and spacing are settings (`ringCount`, `ringPitchX`). `--step-volts` makes the potential of each that much higher than of the one before, and `--alternate` puts the RF of every other one in the opposite phase, as a

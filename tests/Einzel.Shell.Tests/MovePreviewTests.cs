@@ -91,7 +91,7 @@ public sealed class MovePreviewTests(ITestOutputHelper output) : IDisposable
         // As the window does when it has drawn the model again.
         editor.Select(new ElectrodeHolding("plate", 0, false, []));
 
-        Assert.DoesNotContain("square handles", editor.DragHint, StringComparison.Ordinal);
+        Assert.Contains("square handles", editor.DragHint, StringComparison.Ordinal);
         Assert.Contains("round handle", editor.DragHint, StringComparison.Ordinal);
         Assert.DoesNotContain("round handle", Opened("einzel-lens", "center").Editor.DragHint, StringComparison.Ordinal);
     }

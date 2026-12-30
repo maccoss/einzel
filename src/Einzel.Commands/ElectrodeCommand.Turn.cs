@@ -214,7 +214,7 @@ public static partial class ElectrodeCommand
 
             if (was is null)
             {
-                _notes.Add($"while '{target.Name}' is turned its sides cannot be resized and it has no corners to shape: turn it back for those");
+                _notes.Add($"while '{target.Name}' is turned it has no corners to shape: turn it back for that");
             }
 
             target.Electrode["tiltAxis"] = about;

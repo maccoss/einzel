@@ -341,6 +341,153 @@ public sealed class ElectrodeTurnTests : IDisposable
         }
     }
 
+    /// <summary>The outline of one that is turned follows its sides while nothing is done to it, while it is moved and while a side is pulled: it is the box the metal then has.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void TheOutlineFollowsTheSidesOfOneThatIsTurned(bool part, bool mirrored)
+    {
+        var path = With(part);
+
+        if (mirrored)
+        {
+            var model = JsonNode.Parse(File.ReadAllText(path))!;
+            model["fields"]![0]!["solve3d"]!["reflectAboutX"] = new JsonObject { ["value"] = 100, ["unit"] = "mm" };
+            File.WriteAllText(path, model.ToJsonString());
+        }
+
+        Turn(path, "z", 25.0);
+        var (scene, selected, declared) = Drawn(path);
+        double[] matrix = [.. new ViewportCamera(scene, (0.0, 0.0)).Matrix(Wide / High)];
+        var scale = Px(matrix, 1, 0, 0).X - Px(matrix, 0, 0, 0).X;
+
+        // The corners of the block as arithmetic has them: its own, with the high x side out by so much, turned about where it was and moved.
+        void Check(ElectrodeStep? step, double wider, double[] by)
+        {
+            var boxes = ElectrodeDrag.Outline(scene, null, selected, declared, step, matrix, Wide, High).Where((_, i) => i % 4 == 0).ToList();
+            Assert.Equal(mirrored ? 2 : 1, boxes.Count);
+
+            for (var i = 0; i < boxes.Count; i++)
+            {
+                foreach (var (u, v) in new[] { (-3.0, -1.5), (3.0 + wider, -1.5), (-3.0, 1.5), (3.0 + wider, 1.5) })
+                {
+                    var (sin, cos) = Math.SinCos(25.0 * Math.PI / 180.0);
+                    var x = 52.0 + (cos * u) - (sin * v) + by[0];
+                    var at = Px(matrix, i == 0 ? x : 200.0 - x, 6.0 + (sin * u) + (cos * v) + by[1], -1.0 + by[2]);
+
+                    // It stands off the metal by a little.
+                    Assert.True(
+                        Enumerable.Range(0, boxes[i].Count / 2).Min(k => Math.Sqrt(Math.Pow(boxes[i][2 * k] - at.X, 2) + Math.Pow(boxes[i][(2 * k) + 1] - at.Y, 2))) < 0.45 * scale,
+                        $"box {i}, corner {u}, {v}");
+                }
+            }
+        }
+
+        Check(null, 0.0, [0, 0, 0]);
+        Check(new ElectrodeStep('x', 2.0, [2.0, 0, 0]), 0.0, [2.0, 0, 0]);
+        Check(new ElectrodeStep('y', -1.5, [0, -1.5, 0]), 0.0, [0, -1.5, 0]);
+
+        if (!part)
+        {
+            Check(new ElectrodeStep('x', 2.0, [0, 0, 0]) { Face = "high-x" }, 2.0, [0, 0, 0]);
+        }
+    }
+
+    /// <summary>
+    /// A side of a turned box goes out along the box and the others stay where they are, with the hole in it: a point is in the metal after it exactly where arithmetic
+    /// on the box's own sides says. The box turns about its middle, which the side takes half way along.
+    /// </summary>
+    [Theory]
+    [InlineData("z", 25.0, "high-x", 2.0)]
+    [InlineData("z", 25.0, "low-x", 1.5)]
+    [InlineData("z", -70.0, "high-y", -0.5)]
+    [InlineData("y", 40.0, "low-z", 1.0)]
+    [InlineData("x", 33.0, "high-z", 0.7)]
+    [InlineData("x", 33.0, "high-x", 1.0)]
+    public void ASideOfATurnedOneGoesByItself(string about, double degrees, string face, double grow)
+    {
+        foreach (var hole in new[] { false, true })
+        {
+            var path = With(part: false);
+
+            if (hole)
+            {
+                var (cut, done) = ElectrodeCommand.Cut(path, "block", new NewHole { Through = "z", RadiusMm = 0.8, AtMm = [51.0, 6.2, -1.0] });
+                Assert.True(done.Applied, string.Join("; ", done.Errors.Select(e => e.Constraint)));
+                File.WriteAllText(path, cut);
+            }
+
+            Turn(path, about, degrees);
+            Assert.Equal(6, ElectrodeCommand.Find(path, "block", 0)!.Faces.Count);
+            var (text, outcome) = ElectrodeCommand.Resize(path, "block", face, grow);
+            Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+            File.WriteAllText(path, text);
+
+            double[] low = [-3.0, -1.5, -1.0], high = [3.0, 1.5, 1.0];
+            var axis = "xyz".IndexOf(face[^1], StringComparison.Ordinal);
+            (face[0] == 'h' ? high : low)[axis] += face[0] == 'h' ? grow : -grow;
+
+            var metal = Metal(path);
+            var random = new Random(7);
+            var a = "xyz".IndexOf(about, StringComparison.Ordinal);
+            var (b, c) = ((a + 1) % 3, (a + 2) % 3);
+            var (sin, cos) = Math.SinCos(degrees * Math.PI / 180.0);
+            var (inside, inHole) = (0, 0);
+
+            for (var i = 0; i < 6000; i++)
+            {
+                double[] own = [-6.0 + (12.0 * random.NextDouble()), -3.0 + (6.0 * random.NextDouble()), -3.0 + (6.0 * random.NextDouble())];
+                double[] at = [.. own];
+                (at[b], at[c]) = ((cos * own[b]) - (sin * own[c]), (sin * own[b]) + (cos * own[c]));
+                var box = Enumerable.Range(0, 3).All(k => own[k] > low[k] && own[k] < high[k]);
+                var gone = hole && Math.Pow(own[0] + 1.0, 2) + Math.Pow(own[1] - 0.2, 2) < 0.64;
+
+                Assert.Equal(box && !gone, metal.SignedDistance(1e-3 * (52.0 + at[0]), 1e-3 * (6.0 + at[1]), 1e-3 * (at[2] - 1.0)) < 0.0);
+                inside += box ? 1 : 0;
+                inHole += box && gone ? 1 : 0;
+            }
+
+            Assert.True(inside > 300 && (!hole || inHole > 15), $"{inside} in the box and {inHole} in its hole");
+        }
+    }
+
+    /// <summary>The handle of a turned box's side is on that side, is pulled the way the side faces, and asks for what it is pulled.</summary>
+    [Fact]
+    public void TheSidesOfATurnedOneHaveHandles()
+    {
+        var path = With(part: false);
+        Turn(path, "z", 25.0);
+        var (scene, selected, declared) = Drawn(path);
+        double[] matrix = [.. new ViewportCamera(scene, (0.0, 0.0)).Matrix(Wide / High)];
+        var handles = ElectrodeHandles.Of(scene, null, selected, declared, null, matrix, Wide, High);
+        var (sin, cos) = Math.SinCos(25.0 * Math.PI / 180.0);
+
+        foreach (var (face, x, y, out0, out1) in new[]
+        {
+            ("high-x", 3.0 * cos, 3.0 * sin, cos, sin), ("low-x", -3.0 * cos, -3.0 * sin, -cos, -sin),
+            ("high-y", -1.5 * sin, 1.5 * cos, -sin, cos), ("low-y", 1.5 * sin, -1.5 * cos, sin, -cos),
+        })
+        {
+            var handle = handles.Single(h => h.Face == face);
+            var from = Px(matrix, 52.0 + x, 6.0 + y, -1.0);
+            var to = Px(matrix, 52.0 + x + out0, 6.0 + y + out1, -1.0);
+            var (dx, dy) = (to.X - from.X, to.Y - from.Y);
+
+            // Off the middle of that side, straight out from it.
+            Assert.Equal(0.0, ((handle.XPx - from.X) * dy) - ((handle.YPx - from.Y) * dx), 1e-6);
+            Assert.True(((handle.XPx - from.X) * dx) + ((handle.YPx - from.Y) * dy) > 0.0, face);
+            Assert.Equal(dx, handle.AcrossPx, 1e-6);
+            Assert.Equal(dy, handle.DownPx, 1e-6);
+            Assert.Equal((face, 2.0), ElectrodeHandles.Drag(handle, 2.0 * dx, 2.0 * dy) is var step ? (step.Face, step.Mm) : default);
+        }
+
+        // Moved, they go along with it.
+        var moved = ElectrodeHandles.Of(scene, null, selected, declared, new ElectrodeStep('x', 2.0, [2.0, 0.0, 0.0]), matrix, Wide, High);
+        var across = Px(matrix, 2.0, 0.0, 0.0).X - Px(matrix, 0.0, 0.0, 0.0).X;
+        Assert.Equal(handles.Single(h => h.Face == "high-x").XPx + across, moved.Single(h => h.Face == "high-x").XPx, 1e-6);
+    }
+
     /// <summary>One turned already goes on from where it stands, to whole degrees in all, and to square where it is nearly so.</summary>
     [Fact]
     public void ItGoesToWholeDegreesAndToSquare()

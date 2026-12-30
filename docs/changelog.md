@@ -690,3 +690,11 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   **Its review found four faults, all of an electrode that stands square and has not always.** A part turned back keeps its angle setting at 0, and a hole cut then was not said to turn: typing the angle again, or scanning it, left the hole behind. Turned about two axes and back about both, a part was still "turned",
   since cos^2 + sin^2 is not 1 to the last bit at 49 of the whole angles up to 180. A hole that follows its plate by a formula of the plate's own angle, which was the way to write one before, would have been turned twice; the command names the setting that turns both. And a box that says its holes turn could not be shaped by its corners.
+
+- **A turned electrode is cut and resized as it stands.** The window drew a tilted plate in an upright box that touched it at four corners, with no square handles, and refused it a hole: it was turned back, changed and turned again. Its outline follows its sides now, each side has its handle, and a hole goes along
+  the plate's own axes.
+
+  **A side moves the middle the box turns about.** Written into the model as it is for an upright box, 2 mm on one side of a plate at 25 degrees shifts the side across from it, by 0.4 mm. The box is moved back by the difference, which is half the change less half the change turned, so an edit of one side is two changes in the
+  file. The test asks 6,000 places whether they are in the metal, with a hole in the plate and without.
+
+  A hole that does not turn with its box, which a document can have, is along neither's axes, and such a box is still refused both. Its corners are refused too: a prism has no angle in the format.

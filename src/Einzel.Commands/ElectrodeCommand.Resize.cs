@@ -69,9 +69,9 @@ public static partial class ElectrodeCommand
     {
         var kind = (string?)shape["shape"];
 
-        // The faces of a cross-section turned as a whole, and of a box tilted about its middle, do not
-        // face along the instrument's axes, and moving one would move the middle it is tilted about.
-        if (Turned(solve) || shape["tiltHalfTurns"] is not null)
+        // The faces of a cross-section turned as a whole do not face along the instrument's axes. Nor do those of a turned box, which are
+        // called by its own; but a hole in it that does not turn with it is in neither's.
+        if (Turned(solve) || (shape["tiltHalfTurns"] is not null && HasHoles(shape) && !HolesTurn(shape)))
         {
             return null;
         }
@@ -111,7 +111,7 @@ public static partial class ElectrodeCommand
 
         if (model.Fields[element].Solve3D is { } volume)
         {
-            return volume.Electrodes.Where(e => e.Holes.Count > 0 && Names(name, repeated, e.Name)).Any(e =>
+            return volume.Electrodes.Where(e => e.Holes.Count > 0 && Names(name, repeated, e.Name)).Select(InItsOwnAxes).Any(e =>
             {
                 var (low, high) = (new[] { e.Bounds.MinX, e.Bounds.MinY, e.Bounds.MinZ }, new[] { e.Bounds.MaxX, e.Bounds.MaxY, e.Bounds.MaxZ });
                 var ends = Outermost(low, high, e.Shape == Electrode3DShape.Cylinder ? (int)e.Axis : null, e.Shape == Electrode3DShape.Sphere).ToList();
@@ -134,6 +134,10 @@ public static partial class ElectrodeCommand
             return e.Holes.Any(h => ends.All(p => h.SignedDistance(p[0], p[1]) <= Slack));
         });
     }
+
+    // A turned box as it is before the turn, with the holes that turn with it: the boxes round the two are then theirs and not round their corners.
+    private static CompiledElectrode3D InItsOwnAxes(CompiledElectrode3D e) =>
+        e.Shape == Electrode3DShape.Box && e.TiltHalfTurns != 0.0 && e.Holes.All(h => h.TurnedWith is not null) ? e.Unturned(aboutMiddle: true) : e;
 
     // Points no part of a shape is outside the hull of: the rims of a cylinder, a sphere all over, and the corners of the box
     // round anything else, which may be farther out than it is and then only miss an electrode that is gone.
@@ -197,7 +201,7 @@ public static partial class ElectrodeCommand
                 ? ([.. b.Low.Select(v => 1e-3 * v)], [.. b.High.Select(v => 1e-3 * v)]) : ([], []);
 
             return model.Fields[element].Solve3D is { } volume
-                ? [.. volume.Electrodes.Where(e => mine(e.Name)).Select(e => (Volume(e).Item1, Volume(e).Item2, e.Holes.Select(Volume).ToList()))]
+                ? [.. volume.Electrodes.Where(e => mine(e.Name)).Select(InItsOwnAxes).Select(e => (Volume(e).Item1, Volume(e).Item2, e.Holes.Select(Volume).ToList()))]
                 : [.. (model.Fields[element].Solve?.Electrodes ?? []).Where(e => mine(e.Name)).Select(e => (Plane(e).Item1, Plane(e).Item2, e.Holes.Select(Plane).ToList()))];
         }
 
@@ -227,7 +231,7 @@ public static partial class ElectrodeCommand
 
             if (model.Fields[element].Solve3D is { } volume)
             {
-                foreach (var e in volume.Electrodes.Where(e => Names(name, repeated, e.Name)))
+                foreach (var e in volume.Electrodes.Where(e => Names(name, repeated, e.Name)).Select(InItsOwnAxes))
                 {
                     foreach (var h in e.Holes)
                     {
@@ -304,7 +308,8 @@ public static partial class ElectrodeCommand
                 throw Refusal(
                     FlagPath.Of("face"), $"'{target.Name}' has no face '{face}' that can be moved by itself",
                     has.Count > 0 ? $"it has {string.Join(", ", has)}"
-                    : Turned(target.Solve) || target.Electrode["tiltHalfTurns"] is not null ? "it is tilted, so its faces are not along the instrument's axes: change its settings instead"
+                    : Turned(target.Solve) ? "it is tilted, so its faces are not along the instrument's axes: change its settings instead"
+                    : target.Electrode["tiltHalfTurns"] is not null ? "it is turned and has a hole that does not turn with it: fill the hole, or change its settings instead"
                     : $"its shape is '{(string?)target.Electrode["shape"]}', whose size is in its own settings");
             }
 
@@ -317,6 +322,7 @@ public static partial class ElectrodeCommand
             }
 
             var by = at.Outward * grow;
+            var back = Swung(target, face, by);
 
             // Measured before the change, so that it is known of a model that does not validate too. A sheet is a thing a
             // model may declare, and one may be made wider; nobody makes one by taking the last of an electrode away.
@@ -346,6 +352,7 @@ public static partial class ElectrodeCommand
             if (formulas.Count == 0)
             {
                 _changed.Add($"{said}: that face is written as a number, which was changed");
+                Move(target, back);
                 return;
             }
 
@@ -382,6 +389,33 @@ public static partial class ElectrodeCommand
             });
 
             _changed.Add($"{said}: {string.Join(", ", each)}");
+            Move(target, back);
+        }
+
+        // How far a turned box has to go, in millimeters, for the side across from the one that moves to stay where it is. It turns about its middle, which is half way
+        // to where that side goes: along the box, and not along the instrument.
+        private double[] Swung(Target target, string face, double by)
+        {
+            if (target.Electrode["tiltHalfTurns"] is null)
+            {
+                return [0.0, 0.0, 0.0];
+            }
+
+            Require(
+                _before.Model is not null, FlagPath.Of("name"),
+                $"how far '{target.Name}' is turned is not known while the model does not validate", "put right what 'einzel validate' says first");
+
+            var turns = CopiesOf(target).Select(e => (e.TiltAxis, e.TiltHalfTurns)).Distinct().ToList();
+
+            Require(
+                turns.Count == 1, FlagPath.Of("name"),
+                $"the copies of '{target.Name}' are each turned by a different angle, so no one change moves the same side of each", "change its settings instead");
+
+            double[] half = [0.0, 0.0, 0.0];
+            half[Array.IndexOf(AxisNames, face[^1..])] = 0.5e3 * by;
+            var (x, y, z) = Core.Geometry.Rotation3.About((int)turns[0].TiltAxis, turns[0].TiltHalfTurns).Apply(half[0], half[1], half[2]);
+
+            return [.. new[] { x - half[0], y - half[1], z - half[2] }.Select(d => Math.Abs(d) < 1e-9 ? 0.0 : d)];
         }
 
         private static string? Formula(JsonNode? quantity) => (string?)quantity?["expression"];
