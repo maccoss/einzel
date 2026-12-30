@@ -1,0 +1,224 @@
+using Einzel.Commands;
+using Einzel.Core.Errors;
+using Einzel.Core.Model;
+using Einzel.Io;
+using Einzel.Library;
+
+using Xunit;
+
+namespace Einzel.Cli.Tests;
+
+/// <summary>A magnet put into a model, moved and taken out by a command.</summary>
+[Collection("console")]
+public sealed class MagnetCommandTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("einzel-magnet").FullName;
+
+    /// <inheritdoc/>
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    private string Model(string kind = "example", string name = "free-flight")
+    {
+        var path = Path.Combine(_root, name + ".json");
+        ProjectCommands.New(path, kind, name);
+        File.WriteAllText(path, ModelJson.Write(ModelJson.Parse(File.ReadAllText(path))));
+
+        return path;
+    }
+
+    private static CompiledModel Compiled(string path) =>
+        ModelValidator.Validate(ModelJson.Parse(File.ReadAllText(path)), null, Path.GetDirectoryName(path)).Model!;
+
+    /// <summary>
+    /// One put nowhere in particular is on the ions' way and turns them by about 30 degrees. By how much exactly is a circle's arithmetic:
+    /// the sine of the angle is the way through over the radius, m v / (q B).
+    /// </summary>
+    [Fact]
+    public void OnePutNowhereInParticularTurnsTheIon()
+    {
+        var path = Model();
+        var before = File.ReadAllText(path);
+        Assert.Equal(0, Program.Main(["magnet", "add", path]));
+        Assert.Equal(["magnet 1"], MagnetCommand.Names(path));
+
+        var model = Compiled(path);
+        var magnet = Assert.Single(model.Fields, f => f.IsMagnetic);
+        var box = magnet.Region!;
+        Assert.Equal((0.0, 0.0), (magnet.FluxDensity.X, magnet.FluxDensity.Y));
+        Assert.True(magnet.FluxDensity.Z > 0.0);
+
+        var radius = model.MassSi * model.LaunchSpeedSi() / (model.ChargeSi * magnet.FluxDensity.Z);
+        var sine = (box.MaxX - box.MinX) / radius;
+        Assert.InRange(Math.Asin(sine) * 180.0 / Math.PI, 27.0, 33.0);
+
+        var scene = ViewportCommand.Execute(path);
+        var last = Assert.Single(scene.Trajectories).PointsMm;
+        var (a, b) = (last[^2], last[^1]);
+        // B along z pushes a positive ion that goes along x toward -y.
+        var slope = (b[1] - a[1]) / Math.Sqrt(Math.Pow(b[0] - a[0], 2) + Math.Pow(b[1] - a[1], 2));
+        Assert.Equal(-sine, slope, 1e-6);
+
+        var mark = Assert.Single(ViewportMarks.Of(scene), m => m.Kind == PlaceKind.Magnet);
+        Assert.Equal("Magnet 1", mark.Title);
+        Assert.Equal(1e3 * radius, mark.Magnet!.TurnRadiusMm!.Value, 1e-9 * radius);
+        Assert.Contains("along z", mark.Lines()[0], StringComparison.Ordinal);
+        Assert.Contains("mm radius", mark.Lines()[1], StringComparison.Ordinal);
+
+        // Taken out again, nothing is left of it.
+        Assert.Equal(0, Program.Main(["magnet", "remove", path, "--magnet", "1"]));
+        Assert.Equal(before, File.ReadAllText(path));
+    }
+
+    /// <summary>Every template and example takes one or says why not, and gives it back: what is left is the document there was.</summary>
+    [Fact]
+    public void EveryInstrumentTakesOne()
+    {
+        var taken = 0;
+
+        foreach (var name in DeviceTemplates.Names())
+        {
+            var path = Model("template", name);
+            var before = File.ReadAllText(path);
+            var (text, outcome) = MagnetCommand.Add(path);
+
+            if (!outcome.Applied)
+            {
+                // A density has no magnet, and an ion in a phase that follows one has none either.
+                Assert.Contains(outcome.Errors, e => e.Code == ErrorCodes.RegimeInvalid);
+                continue;
+            }
+
+            taken++;
+            File.WriteAllText(path, text);
+            var (again, removed) = MagnetCommand.Remove(path, "magnet 1");
+            Assert.True(removed.Applied, name);
+            Assert.Equal(before, again);
+        }
+
+        Assert.True(taken > 15, $"{taken} of them took one");
+    }
+
+    /// <summary>Its strength and corners are what was said, and each is a setting; ions that go along z are turned by a field across them.</summary>
+    [Fact]
+    public void WhatWasSaidIsWhatItIs()
+    {
+        var path = Model();
+        Assert.Equal(0, Program.Main(["magnet", "add", path, "--tesla", "0,-0.2,0", "--from-mm", "10,-4,-5", "--to-mm", "20,4,6"]));
+
+        var settings = OutlineCommand.Execute(path).Settings.Where(s => s.Path.StartsWith("fields/1/", StringComparison.Ordinal)).ToDictionary(s => s.Path[9..], s => s.Value);
+        Assert.Equal(-0.2, settings["fluxDensity/y"]);
+        Assert.Equal((10.0, 20.0), (settings["region/minX"], settings["region/maxX"]));
+        Assert.Equal((-4.0, 4.0), (settings["region/minY"], settings["region/maxY"]));
+        Assert.Equal((-5.0, 6.0), (settings["region/minZ"], settings["region/maxZ"]));
+
+        Assert.Equal(0, Program.Main(["outline", path, "--set", "source/direction/z=1", "--set", "source/direction/x=0"]));
+        var along = ModelJson.Parse(MagnetCommand.Add(path).Text).Fields![^1].FluxDensity!.Value;
+        Assert.Equal((0.0, 0.0), (along[0], along[2]));
+        Assert.True(along[1] > 0.0);
+    }
+
+    /// <summary>Moved, both its sides along that axis go and nothing else does, whether numbers or formulas place them.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BothSidesGo(bool formulas)
+    {
+        var path = Model("template", "einzel-lens");
+        Assert.Equal(0, Program.Main(["magnet", "add", path, "--from-mm", "10,-4,-5", "--to-mm", "20,4,6"]));
+
+        if (formulas)
+        {
+            var text = File.ReadAllText(path);
+            var root = System.Text.Json.Nodes.JsonNode.Parse(text)!;
+            var region = root["fields"]![1]!["region"]!;
+            region["minX"] = new System.Text.Json.Nodes.JsonObject { ["expression"] = "entranceLength" };
+            region["maxX"] = new System.Text.Json.Nodes.JsonObject { ["expression"] = "centerStart" };
+            File.WriteAllText(path, root.ToJsonString());
+        }
+
+        var was = Compiled(path);
+        Assert.Equal(0, Program.Main(["magnet", "move", path, "--magnet", "magnet 1", "--by-mm", "2.5,-1"]));
+        var now = Compiled(path);
+        var (a, b) = (was.Fields[^1].Region!, now.Fields[^1].Region!);
+
+        Assert.Equal([2.5, 2.5, -1.0, -1.0, 0.0, 0.0], new[] { b.MinX - a.MinX, b.MaxX - a.MaxX, b.MinY - a.MinY, b.MaxY - a.MaxY, b.MinZ - a.MinZ, b.MaxZ - a.MaxZ }.Select(d => Math.Round(1e3 * d, 9)));
+        Assert.Equal((was.DetectorPoint, was.SourcePosition), (now.DetectorPoint, now.SourcePosition));
+        Assert.Equal(was.Fields[^1].FluxDensity, now.Fields[^1].FluxDensity);
+    }
+
+    /// <summary>One read from a file has the file's box, and goes by its offset.</summary>
+    [Fact]
+    public void OneFromAFileGoesByItsOffset()
+    {
+        var path = Model("example", "magnetic-sector-imported");
+        var was = Assert.Single(ViewportMarks.Of(ViewportCommand.Execute(path)), m => m.Kind == PlaceKind.Magnet);
+        Assert.StartsWith("Read from a file, up to ", was.Lines()[0], StringComparison.Ordinal);
+
+        // Along the way its samples do not change, so the flight is what it was.
+        Assert.Equal(0, Program.Main(["magnet", "move", path, "--magnet", "1", "--by-mm", "0,0,3"]));
+        var now = Assert.Single(ViewportMarks.Of(ViewportCommand.Execute(path)), m => m.Kind == PlaceKind.Magnet);
+        Assert.Equal([0.0, 0.0, 3.0], now.PointMm.Zip(was.PointMm, (b, a) => Math.Round(b - a, 9)));
+        Assert.Equal(was.Magnet!.HighMm[0] - was.Magnet.LowMm[0], now.Magnet!.HighMm[0] - now.Magnet.LowMm[0], 1e-9);
+    }
+
+    /// <summary>What does not fit is refused by the flag it came by.</summary>
+    [Fact]
+    public void WhatIsNoMagnetIsRefused()
+    {
+        var path = Model();
+
+        string Path(Action act) => Assert.Throws<EinzelException>(act).Errors[0].Path;
+
+        Assert.Equal("/args/--to-mm", Path(() => MagnetCommand.Add(path, null, [0, 0, 0])));
+        Assert.Equal("/args/--from-mm", Path(() => MagnetCommand.Add(path, null, null, [0, 0, 0])));
+        Assert.Equal("/args/--to-mm", Path(() => MagnetCommand.Add(path, null, [0, 0, 0], [1, 0, 1])));
+        Assert.Equal("/args/--tesla", Path(() => MagnetCommand.Add(path, [0, 0, 0])));
+        Assert.Equal("/args/--magnet", Path(() => MagnetCommand.Remove(path, "1")));
+
+        File.WriteAllText(path, MagnetCommand.Add(path).Text);
+        Assert.Equal("/args/--magnet", Path(() => MagnetCommand.Remove(path, "2")));
+        Assert.Equal("/args/--facing", Path(() => PlaceCommand.Turn(path, PlaceKind.Magnet, "magnet 1", [1, 0, 0])));
+    }
+
+    /// <summary>
+    /// One everywhere has no sides to draw or to move, and is still one of the magnets by number; and a model whose only field it was is
+    /// left with a space that has nothing in it.
+    /// </summary>
+    [Fact]
+    public void OneWithoutSidesIsCountedAndNotDrawn()
+    {
+        var path = Model();
+        var model = ModelJson.Parse(MagnetCommand.Add(path).Text);
+        File.WriteAllText(path, ModelJson.Write(model with { Fields = [model.Fields![^1] with { Region = null }] }));
+        File.WriteAllText(path, MagnetCommand.Add(path).Text);
+
+        Assert.Equal(["magnet 1", "magnet 2"], MagnetCommand.Names(path));
+        Assert.Equal("magnet 2", Assert.Single(ViewportMarks.Of(ViewportCommand.Execute(path)), m => m.Kind == PlaceKind.Magnet).Name);
+        Assert.Contains("no sides", Assert.Throws<EinzelException>(() => PlaceCommand.Move(path, PlaceKind.Magnet, "1", [1, 0, 0])).Errors[0].Constraint, StringComparison.Ordinal);
+
+        File.WriteAllText(path, MagnetCommand.Remove(path, "2").Text);
+        var (text, outcome) = MagnetCommand.Remove(path, "1");
+        Assert.True(outcome.Applied);
+        Assert.Equal("fieldFree", Assert.Single(ModelJson.Parse(text).Fields!).Type);
+    }
+
+    /// <summary>A magnet far wider than the ions need does not leave them a corner of the picture; one about their size is shown whole.</summary>
+    [Fact]
+    public void AWideOneDoesNotShrinkTheRest()
+    {
+        var path = Model();
+        var alone = Framing.Around(Framing.Points(ViewportCommand.Execute(path)), 0.0, 0.0);
+        var text = File.ReadAllText(path);
+
+        File.WriteAllText(path, MagnetCommand.Add(path, [0, 0, 1e-6], [-9000, -9000, -9000], [9000, 9000, 9000]).Text);
+        var wide = Framing.Points(ViewportCommand.Execute(path)).ToList();
+        File.WriteAllText(path, text);
+        File.WriteAllText(path, MagnetCommand.Add(path, [0, 0, 1e-6]).Text);
+        var scene = ViewportCommand.Execute(path);
+        var magnet = Assert.Single(scene.Ends!.Magnets);
+        var small = Framing.Points(scene).ToList();
+
+        Assert.InRange(wide.Max(p => p.X) - wide.Min(p => p.X), 1.0, 2.2 * 2.0 * alone.HalfWidthMm);
+        Assert.True(small.Max(p => p.Y) >= magnet.HighMm[1] - 1e-9 && small.Min(p => p.Z) <= magnet.LowMm[2] + 1e-9);
+    }
+}

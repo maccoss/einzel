@@ -66,6 +66,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["plane move"] = ["{root}/models/planes.json", "--dry-run", "--plane", "1", "--by-mm", "1,0"],
         ["plane turn"] = ["{root}/models/planes.json", "--dry-run", "--plane", "1", "--facing", "0,1,0"],
         ["plane remove"] = ["{root}/models/planes.json", "--dry-run", "--plane", "1"],
+        ["magnet add"] = ["{root}/models/lens.json", "--dry-run"],
+        ["magnet move"] = ["{root}/models/magnet.json", "--dry-run", "--magnet", "1", "--by-mm", "1,0"],
+        ["magnet remove"] = ["{root}/models/magnet.json", "--dry-run", "--magnet", "1"],
         ["source list"] = [Model],
         ["source from"] = [Model, "--dry-run", "--file", "{root}/results/other.crossings.csv"],
         ["source reset"] = ["{root}/models/recorded.json", "--dry-run"],
@@ -178,6 +181,9 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["mesh-lines"] = ("10", "-1"),
         ["offset-mm"] = ("0", "abc"),
         ["plane"] = ("xy", "zz"),
+        ["magnet"] = ("1", "7"),
+        ["tesla"] = ("0,0,0.1", "0,0"),
+        ["from-mm"] = ("1,2,3", "1,2"),
         ["relief"] = ("0.2", "abc"),
         ["fps"] = ("24", "30fps"),
         ["speed"] = ("2", "2x"),
@@ -338,6 +344,11 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("detector size", "no-edge")] = ["{root}/models/lens.json", "--dry-run"],
         [("detector size", "plane")] = ["{root}/models/marks.json", "--dry-run", "--radius-mm", "5"],
         [("plane remove", "plane")] = ["{root}/models/planes.json", "--dry-run"],
+        [("magnet add", "from-mm")] = ["{root}/models/lens.json", "--dry-run", "--to-mm", "9,9,9"],
+        [("magnet add", "to-mm")] = ["{root}/models/lens.json", "--dry-run", "--from-mm", "-9,-9,-9"],
+        [("magnet move", "magnet")] = ["{root}/models/magnet.json", "--dry-run", "--by-mm", "1,0"],
+        [("magnet move", "by-mm")] = ["{root}/models/magnet.json", "--dry-run", "--magnet", "1"],
+        [("magnet remove", "magnet")] = ["{root}/models/magnet.json", "--dry-run"],
         [("source move", "by-mm")] = ["{root}/models/lens.json", "--dry-run"],
         [("source move", "ion")] = ["{root}/models/marks.json", "--dry-run", "--by-mm", "0.1,0"],
         [("detector move", "by-mm")] = ["{root}/models/lens.json", "--dry-run"],
@@ -643,6 +654,8 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "holed.json"), "--from-template", "empty-3d-box"]));
         Assert.Equal(0, Program.Main(["electrode", "cut", Path.Combine(_root, "models", "holed.json"), "--name", "plate", "--radius-mm", "2"]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "planes.json"), "--from-template", "einzel-lens"]));
+        Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "magnet.json"), "--from-template", "einzel-lens"]));
+        Assert.Equal(0, Program.Main(["magnet", "add", Path.Combine(_root, "models", "magnet.json")]));
         Assert.Equal(0, Program.Main(["plane", "add", Path.Combine(_root, "models", "planes.json"), "--name", "xy"]));
 
         // One with an ion that starts from a place of its own, and a second plane its flights can end at.

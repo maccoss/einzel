@@ -59,6 +59,41 @@ public sealed class PlaceEditorTests : IDisposable
         Assert.Equal(made, File.ReadAllText(_path));
     }
 
+    /// <summary>A magnet is added from its list, moved and removed from its card, and each is a command; it is not pointed, and its strength is a setting there is.</summary>
+    [Fact]
+    public void AMagnetIsMovedAndRemovedFromItsCard()
+    {
+        var before = File.ReadAllText(_path);
+        var list = new MagnetsViewModel(_session);
+        Assert.Empty(list.Rows);
+        Assert.True(list.Add(), list.Refused);
+        Assert.Equal("Remove magnet 1", Assert.Single(list.Rows).Removes);
+
+        _editor.Click(Mark(PlaceKind.Magnet));
+        Assert.False(_editor.Turnable);
+        Assert.False(_editor.Sized);
+        Assert.DoesNotContain("round handle", _editor.Hint, StringComparison.Ordinal);
+        Assert.Contains(new ModelTreeViewModel(_session).Parameters, p => p.Name == _editor.Setting && p.Label.StartsWith("magnetic field z", StringComparison.Ordinal));
+
+        var scene = ViewportCommand.Execute(_path);
+        double[] flat = [0.02, 0, 0, 0, 0, 0.02, 0, 0, 0, 0, 0.001, 0, -1.0, 0, 0, 1];
+        var (lines, handles) = ViewportMarks.Selected(scene, _editor.Selected!, null, flat, 800, 600);
+        Assert.Empty(handles);
+        Assert.Equal(9, lines.Count(line => line.All(double.IsFinite)));
+
+        Assert.True(_editor.Move("1", null, "-2"), _editor.Refused);
+        _editor.Show(ViewportCommand.Execute(_path));
+        Assert.Equal("Magnet 1", _editor.Selected?.Title);
+        Assert.True(_editor.Remove(), _editor.Refused);
+        list.Refresh();
+        Assert.Empty(list.Rows);
+        Assert.Equal(before, File.ReadAllText(_path));
+
+        string[] said = ["einzel magnet add ", "einzel magnet move ", "einzel magnet remove "];
+        Assert.All(said, s => Assert.Contains(_session.Actions, a => a.Command.StartsWith(s, StringComparison.Ordinal)));
+        Assert.Contains(_session.Actions, a => a.Command.EndsWith("--magnet \"magnet 1\" --by-mm 1,0,-2", StringComparison.Ordinal));
+    }
+
     /// <summary>What is selected stays selected in the next picture, where it is by then, and goes when it is no longer there.</summary>
     [Fact]
     public void TheSameThingStaysSelected()

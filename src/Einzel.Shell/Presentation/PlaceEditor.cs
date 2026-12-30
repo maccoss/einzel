@@ -44,7 +44,7 @@ public sealed class PlaceEditor
 
     /// <summary>The setting its strength is changed by, as the list names it; null for anything but a magnet with one.</summary>
     public string? Setting => Selected?.Magnet is { } magnet && (magnet.Direction is not null || magnet.Tesla == 0.0)
-        ? string.Create(CultureInfo.InvariantCulture, $"/fields/{magnet.Element}/fluxDensity/{"xyz"[Enumerable.Range(0, 3).MaxBy(a => Math.Abs(Selected.Direction[a]))]}")
+        ? string.Create(CultureInfo.InvariantCulture, $"fields/{magnet.Element}/fluxDensity/{"xyz"[Enumerable.Range(0, 3).MaxBy(a => Math.Abs(Selected.Direction[a]))]}")
         : null;
 
     /// <summary>What pointing the selected one does, for the label beside the list.</summary>
