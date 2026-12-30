@@ -338,6 +338,10 @@ public static partial class ModelValidator
     /// things of its own: it is one of the convex shapes, and it reaches the electrode it is
     /// cut from. A hole clear of its electrode cuts nothing, which is a slip in a placement
     /// far more often than an intention.
+    /// <para>
+    /// Holes that turn with it are held to it as it stands before the turn, so that whether a model is refused does not
+    /// change as the angle is scanned.
+    /// </para>
     /// </remarks>
     private static CompiledElectrode3D? WithHoles(
         CompiledElectrode3D electrode,
@@ -352,7 +356,8 @@ public static partial class ModelValidator
         }
 
         var holes = new List<CompiledElectrode3D>(subtract.Count);
-        var bounds = electrode.Bounds;
+        var turned = declared.HolesTurn ? TurnOf(electrode, declared) : null;
+        var bounds = turned is null ? electrode.Bounds : Unturned(electrode, declared).Bounds;
         var refused = false;
 
         for (var i = 0; i < subtract.Count; i++)
@@ -449,10 +454,46 @@ public static partial class ModelValidator
                 continue;
             }
 
-            holes.Add(compiled);
+            holes.Add(turned is null ? compiled : compiled with { TurnedWith = turned });
         }
 
         return refused ? null : electrode with { Holes = holes };
+    }
+
+    /// <summary>How an electrode is turned and about what, or null where it is not.</summary>
+    private static TurnAbout? TurnOf(CompiledElectrode3D electrode, Electrode3DDocument declared)
+    {
+        if (electrode.Shape == Electrode3DShape.Box)
+        {
+            var (x, y, z) = electrode.Middle;
+
+            return electrode.TiltHalfTurns == 0.0 ? null : new TurnAbout(Rotation3.About((int)electrode.TiltAxis, electrode.TiltHalfTurns), x, y, z);
+        }
+
+        if (electrode.Turn.IsIdentity)
+        {
+            return null;
+        }
+
+        // About its file's origin that is what stays where it is, and about its middle that is.
+        var about = declared.RotateAbout == "middle" ? electrode.Middle : (electrode.OffsetX, electrode.OffsetY, electrode.OffsetZ);
+
+        return new TurnAbout(electrode.Turn, about.Item1, about.Item2, about.Item3);
+    }
+
+    /// <summary>An electrode as it stands before it is turned.</summary>
+    private static CompiledElectrode3D Unturned(CompiledElectrode3D electrode, Electrode3DDocument declared)
+    {
+        var (x, y, z) = electrode.Shape == Electrode3DShape.Mesh && declared.RotateAbout == "middle" ? Swing(electrode.Mesh!, electrode.Scale, electrode.Turn) : default;
+
+        return electrode with
+        {
+            TiltHalfTurns = 0.0,
+            Turn = Rotation3.Identity,
+            OffsetX = electrode.OffsetX - x,
+            OffsetY = electrode.OffsetY - y,
+            OffsetZ = electrode.OffsetZ - z,
+        };
     }
 
     /// <summary>Compiles one 3D electrode, its repeat already applied.</summary>
@@ -513,6 +554,20 @@ public static partial class ModelValidator
                 });
                 return null;
             }
+        }
+
+        // The other shapes have no angle, so holes said to turn with one would be said to do what nothing does.
+        if (electrode.HolesTurn && electrode.Shape is not ("box" or "mesh"))
+        {
+            errors.Add(new EinzelError
+            {
+                Code = ErrorCodes.SchemaInvalid,
+                Path = $"{path}/holesTurn",
+                Constraint = $"'{name}' is a {electrode.Shape ?? "(no shape)"}, which has no angle for its holes to turn by",
+                Observed = new ObservedValue(0.0, electrode.Shape ?? "(none)"),
+                Suggestion = "remove it; a box and a mesh are the shapes that are turned",
+            });
+            return null;
         }
 
         switch (electrode.Shape)
@@ -592,7 +647,12 @@ public static partial class ModelValidator
                 // because a document meaning 0.05 and writing 5 has made a unit mistake -
                 // and the whole point of half turns is that the unit is not guessable from
                 // the number.
-                if (Math.Abs(tilt.Value.SiValue) > 0.5)
+                //
+                // With holes that turn with it, a box half way round is another one: its
+                // hole is on the other side.
+                var most = electrode.HolesTurn ? 1.0 : 0.5;
+
+                if (Math.Abs(tilt.Value.SiValue) > most)
                 {
                     errors.Add(new EinzelError
                     {
@@ -600,8 +660,8 @@ public static partial class ModelValidator
                         Path = $"{path}/tiltHalfTurns",
                         Constraint =
                             $"box '{name}' declares a tilt of {tilt.Value.SiValue:G4} half "
-                            + "turns, and every orientation is reachable within half a turn "
-                            + "either way",
+                            + "turns, and every orientation is reachable within "
+                            + (electrode.HolesTurn ? "one " : "half of one ") + "either way",
                         Observed = new ObservedValue(tilt.Value.SiValue, "1"),
                         Suggestion =
                             "half turns, not degrees or radians: 1.0 is half a turn, so a "

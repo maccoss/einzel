@@ -677,3 +677,13 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   **Its review found four faults, each in a case the tests had not drawn.** A lopsided part turned a second time was outlined about the middle of the box round it, 2 mm from the middle its file gives it. A box at 1.5 degrees whose handle was taken hold of and brought back was made square. One that touches the mirror is drawn as one box
   with its image, and lost half of it as it turned; a plain move slid that box one way where the metal goes both. And in an angled view the handle could stand on one that changes the size: it takes the next corner now, held over 64 shapes of box from seven sides.
+
+- **An electrode is turned with its holes**, schema 0.38: `"holesTurn": true`, which `einzel electrode turn` and the round handle write. A tilted aperture plate could not be made in the window, and in a document its hole stayed behind in the instrument's axes.
+
+  **A hole says where it is before the turn, and carries its electrode's turn with it.** So the solver, an ion's strike, the overlap check and a drawing ask it as they did, and none had to change. Without the key a hole is where its numbers put it, to the bit, as every earlier document means it.
+  The tests ask 6,000 places and lines of a turned electrode what the square one says of them turned back, for a bore, a ball and a tilted slot, typed and from a file. The field of a plate turned a quarter is that of the plate written the other way round, to 1e-6 V of 100.
+
+  **Two things that were true of a box are not true of one with a hole.** Half a turn on it is not the box it was, so the format takes a whole half turn either way there, and turning by 80 degrees twice no longer goes to -20. And its middle is not where its metal is: `Center` moves off
+  a hole through the middle to the deepest metal, for the coarse meshes, and the handle would have gone round that.
+
+  Whether a hole reaches its electrode is asked of the two before the turn. The box round a tilted plate reaches things the plate does not, so a hole that misses would have been let through at some angles and refused at others.

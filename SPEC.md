@@ -179,7 +179,7 @@ the manifest's `solverBehaviorVersion`, result keys (`normalizedEmittanceMmMrad`
 codes (`optimizer.*`, `spacecharge.modeled`), figures of merit (`normalizedEmittance`),
 template and example names (`traveling-wave-guide`, `thermalization`), every template's own
 parameter and electrode names, and the public API (`Optimizer`, `SolverBehaviorVersion`).
-The model schema is 0.37.
+The model schema is 0.38.
 
 **What still reads**, held by `LegacySpellingTests`: a model that declares a schema version
 before 0.33 may use the old keys, and reads to the same document; a stored manifest, a
@@ -3997,8 +3997,9 @@ measures, for every figure of four example models. PRJ-7's assertions could be r
 **An instrument is built start to finish in the window with a part from a CAD program in it, 2026-12-29** (`ElectrodePartTests`, `PartPickerTests`, `ElectrodeTurnTests`), with `einzel electrode add --shape mesh`, `electrode turn`,
 `electrode rename` and `source|detector|plane turn` underneath. **A hole is cut and a row made there too** (`ElectrodeHoleTests`, `ElectrodeRepeatTests`, on every electrode of every shipped device), with `electrode cut`, `fill` and `repeat`.
 **An electrode is shaped there by its corners** (`ElectrodeCornerTests`, every corner of every shipped device; `ElectrodeEditorTests`), with `electrode corner`: a rectangle becomes a polygon and a box a prism.
-Not done there: a swept shape, which is written in the model's text, and turning an electrode with a hole in it.
-**It is turned there by dragging, 2026-12-29** (`ElectrodeTurnTests`, against the metal the turn makes; `MovePreviewTests`), a box or a part from a file, with `electrode turn`.
+Not done there: a swept shape, which is written in the model's text.
+**It is turned there by dragging, 2026-12-29** (`ElectrodeTurnTests`, against the metal the turn makes; `MovePreviewTests`), a box or a part from a file, with `electrode turn`. **Its holes turn with it** (schema 0.38): the metal is compared with
+the same electrode's before the turn, asked at places turned back, and the field of a plate turned a quarter with that of the plate written the other way round, to 1e-6 V of 100.
 **Results and a preview work for a model of several kinds of ion, 2026-12-27** (`ResultsOfEachIonTests`, `TrajectoryMixtureTests.ResultsAreThoseOfEachIonAlone`): each ion has its figures under its own name, equal to the last
 bit to those of that ion's own model where they fly apart, to the run's own ensemble where they are one packet, and to 1e-9 to the single-ion density run. Not done: a project test of one, as a test names no ion.
 

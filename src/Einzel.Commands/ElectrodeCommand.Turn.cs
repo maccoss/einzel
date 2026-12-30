@@ -44,12 +44,22 @@ public static partial class ElectrodeCommand
     }
 
     /// <summary>The axes a shape can be turned about by itself.</summary>
-    private static string TurnsOf(JsonObject solve, JsonObject shape, bool volume) => WhyNot(solve, shape, volume, null) is null
-        ? string.Concat(AxisNames.Where(a => WhyNot(solve, shape, volume, a) is null))
+    private static string TurnsOf(JsonObject solve, JsonObject shape, bool volume, bool square) => WhyNot(solve, shape, volume, square, null) is null
+        ? string.Concat(AxisNames.Where(a => WhyNot(solve, shape, volume, square, a) is null))
         : string.Empty;
 
+    // Whether an electrode, and every copy of it, stands as it did before it was turned at all: an angle of nothing is none.
+    private static bool Square(CompiledModel? model, int element, JsonObject shape, string name) =>
+        model?.Fields[element].Solve3D is { } volume
+            ? volume.Electrodes.Where(e => Names(name, shape["repeat"] is not null, e.Name)).All(e => e.TiltHalfTurns == 0.0 && e.Turn.IsIdentity)
+            : shape["tiltHalfTurns"] is null && shape["rotate"] is not JsonArray { Count: > 0 };
+
+    private static bool HolesTurn(JsonObject shape) => (bool?)shape["holesTurn"] == true;
+
+    private static bool HasHoles(JsonObject shape) => shape["subtract"] is JsonArray { Count: > 0 };
+
     // Why a shape cannot be turned about an axis, or about any where none is given.
-    private static (string Constraint, string Suggestion)? WhyNot(JsonObject solve, JsonObject shape, bool volume, string? about)
+    private static (string Constraint, string Suggestion)? WhyNot(JsonObject solve, JsonObject shape, bool volume, bool square, string? about)
     {
         var kind = (string?)shape["shape"];
 
@@ -60,14 +70,7 @@ public static partial class ElectrodeCommand
                 : ("it is part of a cross-section, whose shapes are not turned one by one", "draw it as a polygon at the angle wanted, or model it in three dimensions");
         }
 
-        if (kind == "mesh")
-        {
-            return shape["subtract"] is JsonArray { Count: > 0 }
-                ? ("it has a hole cut in it, and the hole would not turn with it", "fill the hole, turn the part, and cut it again; or draw the hole in the part's own file")
-                : null;
-        }
-
-        if (kind != "box")
+        if (kind is not ("box" or "mesh"))
         {
             return kind switch
             {
@@ -77,9 +80,16 @@ public static partial class ElectrodeCommand
             };
         }
 
-        if (shape["subtract"] is JsonArray { Count: > 0 })
+        // Its place says where it is now, and there is no saying where that is in the electrode but for a hole square to it.
+        if (HasHoles(shape) && !HolesTurn(shape) && !square)
         {
-            return ("it has a hole in it, and the hole would not turn with it", "import it as a part, which turns with its holes");
+            return ("it has a hole that was cut while it was turned, and the hole would not turn with it",
+                "fill the hole, turn it back to where it was first, and cut the hole there: it then turns with it");
+        }
+
+        if (kind == "mesh")
+        {
+            return null;
         }
 
         var now = (string?)shape["tiltAxis"] ?? "z";
@@ -93,9 +103,14 @@ public static partial class ElectrodeCommand
     {
         public void Turn(Target target, string about, double degrees)
         {
-            if (WhyNot(target.Solve, target.Electrode, target.Volume, about) is { } why)
+            if (WhyNot(target.Solve, target.Electrode, target.Volume, Square(target), about) is { } why)
             {
                 throw Refusal(FlagPath.Of("about"), $"'{target.Name}' cannot be turned about {about}: {why.Constraint}", why.Suggestion);
+            }
+
+            if (HasHoles(target.Electrode))
+            {
+                target.Electrode["holesTurn"] = true;
             }
 
             if ((string?)target.Electrode["shape"] == "mesh")
@@ -109,6 +124,8 @@ public static partial class ElectrodeCommand
 
             _changed.Insert(0, $"{target.Name} turned {Said(degrees)} degrees about {about}, about its own middle");
         }
+
+        public bool Square(Target target) => ElectrodeCommand.Square(_before.Model, target.Element, target.Electrode, target.Name);
 
         private void TurnBox(Target target, string about, double degrees)
         {
@@ -130,6 +147,7 @@ public static partial class ElectrodeCommand
                 Parameters.Remove(own);
                 target.Electrode.Remove("tiltAxis");
                 target.Electrode.Remove("tiltHalfTurns");
+                target.Electrode.Remove("holesTurn");
                 return;
             }
 
@@ -224,10 +242,10 @@ public static partial class ElectrodeCommand
             bool IsAngle(string n) => Parameters[n] is JsonObject p && (string?)p["unit"] == "deg" && p["value"] is not null
                 && (written == $"{n} / {PerHalfTurn}" || written.EndsWith($" + {n} / {PerHalfTurn}", StringComparison.Ordinal));
 
-            // The short way round, which for a box is a quarter turn at most: half a turn on it is the same box.
+            // The short way round, which for a box is a quarter turn at most: half a turn on it is the same box, unless there is a hole in it.
             double Short(double d)
             {
-                var round = (string?)target.Electrode["shape"] == "mesh" ? 360.0 : 180.0;
+                var round = (string?)target.Electrode["shape"] == "mesh" || HasHoles(target.Electrode) ? 360.0 : 180.0;
                 var half = d - (round * Math.Round(d / round));
 
                 return Tidy(half);
