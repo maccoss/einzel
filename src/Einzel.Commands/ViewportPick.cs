@@ -162,66 +162,26 @@ public static class ViewportPick
 
                 try
                 {
+                    Project(matrix, vertices, projected);
+
                     for (var v = 0; v < count; v++)
                     {
-                        double x = vertices[3 * v], y = vertices[(3 * v) + 1], z = vertices[(3 * v) + 2];
-
-                        projected[3 * v] = (matrix[0] * x) + (matrix[4] * y) + (matrix[8] * z) + matrix[12];
-                        projected[(3 * v) + 1] = (matrix[1] * x) + (matrix[5] * y) + (matrix[9] * z) + matrix[13];
-                        projected[(3 * v) + 2] = (matrix[2] * x) + (matrix[6] * y) + (matrix[10] * z) + matrix[14];
-
                         Consider(projected[3 * v], projected[(3 * v) + 1], projected[(3 * v) + 2]);
                     }
 
                     for (var t = 0; t + 2 < triangles.Length; t += 3)
                     {
-                        int a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];
-
-                        if ((uint)a >= (uint)count || (uint)b >= (uint)count || (uint)c >= (uint)count)
+                        if ((uint)triangles[t] >= (uint)count || (uint)triangles[t + 1] >= (uint)count || (uint)triangles[t + 2] >= (uint)count)
                         {
                             continue;
                         }
 
-                        double ax = projected[3 * a] - clipX, ay = projected[(3 * a) + 1] - clipY;
-                        double bx = projected[3 * b] - clipX, by = projected[(3 * b) + 1] - clipY;
-                        double cx = projected[3 * c] - clipX, cy = projected[(3 * c) + 1] - clipY;
-
-                        // Twice the signed areas of the three triangles the point makes with
-                        // each edge; all of one sign means the point is inside.
-                        var wa = (bx * cy) - (cx * by);
-                        var wb = (cx * ay) - (ax * cy);
-                        var wc = (ax * by) - (bx * ay);
-                        var area = wa + wb + wc;
-
-                        // Seen edge-on a triangle covers no part of the screen.
-                        if (area == 0.0)
+                        if (Under(vertices, triangles, projected, t, clipX, clipY, ref nearestDepth, out var at))
                         {
-                            continue;
+                            hit = at;
+                            hitLayer = layer.Name;
+                            hitMesh = index;
                         }
-
-                        wa /= area;
-                        wb /= area;
-                        wc /= area;
-
-                        if (wa < 0.0 || wb < 0.0 || wc < 0.0)
-                        {
-                            continue;
-                        }
-
-                        var depth = (wa * projected[(3 * a) + 2]) + (wb * projected[(3 * b) + 2]) + (wc * projected[(3 * c) + 2]);
-
-                        if (depth < -1.0 || depth > 1.0 || !(depth < nearestDepth))
-                        {
-                            continue;
-                        }
-
-                        nearestDepth = depth;
-                        hit = (
-                            (wa * vertices[3 * a]) + (wb * vertices[3 * b]) + (wc * vertices[3 * c]),
-                            (wa * vertices[(3 * a) + 1]) + (wb * vertices[(3 * b) + 1]) + (wc * vertices[(3 * c) + 1]),
-                            (wa * vertices[(3 * a) + 2]) + (wb * vertices[(3 * b) + 2]) + (wc * vertices[(3 * c) + 2]));
-                        hitLayer = layer.Name;
-                        hitMesh = index;
                     }
                 }
                 finally
@@ -260,6 +220,81 @@ public static class ViewportPick
         }
 
         return new PickedPoint(Unproject(matrix, clipX, clipY, closestDepth), OnSurface: false, Layer: null, Mesh: -1);
+    }
+
+    /// <summary>Where each point of a mesh is drawn, in clip coordinates.</summary>
+    /// <param name="matrix">The matrix it is drawn with.</param>
+    /// <param name="vertices">The points, three numbers each, in millimeters.</param>
+    /// <param name="projected">Filled in: three numbers for each point. May be longer.</param>
+    internal static void Project(double[] matrix, double[] vertices, double[] projected)
+    {
+        for (var v = 0; v + 2 < vertices.Length; v += 3)
+        {
+            double x = vertices[v], y = vertices[v + 1], z = vertices[v + 2];
+
+            projected[v] = (matrix[0] * x) + (matrix[4] * y) + (matrix[8] * z) + matrix[12];
+            projected[v + 1] = (matrix[1] * x) + (matrix[5] * y) + (matrix[9] * z) + matrix[13];
+            projected[v + 2] = (matrix[2] * x) + (matrix[6] * y) + (matrix[10] * z) + matrix[14];
+        }
+    }
+
+    /// <summary>Whether a triangle is under a place on the screen, and nearer than the nearest so far.</summary>
+    /// <param name="vertices">The mesh's points, in millimeters.</param>
+    /// <param name="triangles">Its triangles, whose corners are all among the points.</param>
+    /// <param name="projected">Where its points are drawn.</param>
+    /// <param name="t">Where in <paramref name="triangles"/> this one starts.</param>
+    /// <param name="clipX">The place across, in clip coordinates.</param>
+    /// <param name="clipY">The place up.</param>
+    /// <param name="nearest">The depth of the nearest so far, which this one's takes the place of.</param>
+    /// <param name="hit">The point of the triangle there, in millimeters.</param>
+    /// <returns>True where it is.</returns>
+    internal static bool Under(
+        double[] vertices, int[] triangles, double[] projected, int t, double clipX, double clipY, ref double nearest, out (double X, double Y, double Z) hit)
+    {
+        hit = default;
+
+        int a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];
+
+        double ax = projected[3 * a] - clipX, ay = projected[(3 * a) + 1] - clipY;
+        double bx = projected[3 * b] - clipX, by = projected[(3 * b) + 1] - clipY;
+        double cx = projected[3 * c] - clipX, cy = projected[(3 * c) + 1] - clipY;
+
+        // Twice the signed areas of the three triangles the point makes with
+        // each edge; all of one sign means the point is inside.
+        var wa = (bx * cy) - (cx * by);
+        var wb = (cx * ay) - (ax * cy);
+        var wc = (ax * by) - (bx * ay);
+        var area = wa + wb + wc;
+
+        // Seen edge-on a triangle covers no part of the screen.
+        if (area == 0.0)
+        {
+            return false;
+        }
+
+        wa /= area;
+        wb /= area;
+        wc /= area;
+
+        if (wa < 0.0 || wb < 0.0 || wc < 0.0)
+        {
+            return false;
+        }
+
+        var depth = (wa * projected[(3 * a) + 2]) + (wb * projected[(3 * b) + 2]) + (wc * projected[(3 * c) + 2]);
+
+        if (depth < -1.0 || depth > 1.0 || !(depth < nearest))
+        {
+            return false;
+        }
+
+        nearest = depth;
+        hit = (
+            (wa * vertices[3 * a]) + (wb * vertices[3 * b]) + (wc * vertices[3 * c]),
+            (wa * vertices[(3 * a) + 1]) + (wb * vertices[(3 * b) + 1]) + (wc * vertices[(3 * c) + 1]),
+            (wa * vertices[(3 * a) + 2]) + (wb * vertices[(3 * b) + 2]) + (wc * vertices[(3 * c) + 2]));
+
+        return true;
     }
 
     /// <summary>The point of the model that the camera draws at a place and depth.</summary>

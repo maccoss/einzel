@@ -710,6 +710,8 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   Fault checks then found seven lines no test looked at, and writing the tests found two more faults: of a hole's two ends the hidden one could be nearer the pointer, was refused, and the one in sight was not tried; and the edge of a notch was not found from outside it.
 
+  **It took 45 ms at every move of the pointer on `linear-ion-trap-3d`**, where it had taken 4, since each question projected the whole picture again and an edge asks up to twenty. The triangles are sorted by where on the screen they are once for each place of the camera (`ScreenIndex`), and a move takes 0.5 ms. The two ways are held to the same answer.
+
 - **Any electrode in a volume is turned but a sphere, about one axis after another**: a cylinder, a prism, a swept outline and a box. A rod could lie only along x, y or z, a wedge could not be turned at all, and a plate turned about one axis was refused a second. They take the list of turns a part from a file has had since
   schema 0.23, always about their own middle (schema 0.39). Below the library it is what a tilted box is: the point asked about is turned back. Cutting, resizing, the handles and measuring follow the shape's own axes, as they did a box's.
 

@@ -394,6 +394,189 @@ public sealed class ViewportMeasureTests(ITestOutputHelper output) : IDisposable
         Assert.Equal((8.5, 1.0), (Math.Round(off.PointMm.Y, 6), Math.Round(off.PointMm.Z, 6)));
     }
 
+    // How many pixels a millimeter across the picture is, looking along x.
+    private static double PxPerMm(ViewportOutcome scene)
+    {
+        var matrix = new ViewportCamera(scene, (Upstream(scene), 0.0)).Matrix(Wide / High);
+        return Math.Abs(ViewportMeasure.Pixel(matrix, Wide, High, (28.5, 1.0, 0.0)).Y - ViewportMeasure.Pixel(matrix, Wide, High, (28.5, 0.0, 0.0)).Y);
+    }
+
+    /// <summary>With the pointer on a plate the edge of another behind it is not taken, though that one shows through the hole and its edge is under the pointer.</summary>
+    [Fact]
+    public void AnEdgeBehindThePlateIsNotTaken()
+    {
+        var path = Plates(new NewHole { SizeMm = [8.0, 8.0], Through = "x", AtMm = [30.0, 0.0, 0.0] });
+        var px = PxPerMm(ViewportCommand.Execute(path));
+
+        // It ends three pixels past the edge of the hole, and the pointer is a pixel past that.
+        var ends = 4.0 + (3.0 / px);
+        File.WriteAllText(path, ElectrodeCommand.Add(path, new NewElectrode("box", [80.0, 0.5 * (ends - 15.0), 0.0]) { Name = "back", SizeMm = [3.0, ends + 15.0, 30.0] }).Text);
+
+        var scene = ViewportCommand.Execute(path);
+        var at = At(scene, (Upstream(scene), 0.0), (28.5, 4.0 + (4.0 / px), 0.0))!;
+
+        output.WriteLine($"{px} px a mm: {at}");
+        Assert.Equal("wall", at.On);
+        Assert.Equal(4.0, at.PointMm.Y, 9);
+    }
+
+    /// <summary>Of a hole's two ends the one that can be seen is taken: the far one inside the plate is not, however near the pointer, and seen through the hole it is.</summary>
+    [Fact]
+    public void TheEndOfAHoleThatIsHiddenIsNotTaken()
+    {
+        foreach (var radius in new[] { 4.0, 5.3, 6.1 })
+        {
+            var scene = ViewportCommand.Execute(Plates(new NewHole { RadiusMm = radius, Through = "x", AtMm = [30.0, 0.0, 0.0] }));
+            var px = PxPerMm(scene);
+
+            foreach (var (apart, seen) in new[] { (5.0, "near"), (20.0, "none"), (20.0, "far") })
+            {
+                // Seen so much from the side that the two ends are that many pixels apart.
+                var slant = Math.Asin(apart / px / 3.0) * 180.0 / Math.PI;
+                var view = (Upstream(scene) - slant, 0.0);
+                var matrix = new ViewportCamera(scene, view).Matrix(Wide / High);
+                double Across(double x, double z) => ViewportMeasure.Pixel(matrix, Wide, High, (x, 0.0, z)).X;
+
+                // The side of the hole where the far end is covered by the plate, or the other.
+                var hidden = new[] { -1.0, 1.0 }.Single(way => (Across(31.5, way * radius) - Across(28.5, way * radius)) * (Across(28.5, way * radius) - Across(28.5, 0.0)) > 0.0);
+                var way = seen == "far" ? -hidden : hidden;
+                var at = At(scene, view, (31.5, 0.0, way * radius))!;
+
+                output.WriteLine($"{radius} {apart} {seen}: {at}");
+                Assert.Equal("wall", at.On);
+                Assert.Equal(seen == "far" ? 31.5 : 28.5, at.PointMm.X, 6);
+                Assert.Equal(seen != "none", Math.Abs(Math.Abs(at.PointMm.Z) - radius) < 1e-6);
+            }
+        }
+    }
+
+    /// <summary>What is under a place is the same looked up as searched for, at any turn and closeness, and it is made again when the camera moves.</summary>
+    [Theory]
+    [InlineData("linear-ion-trap-3d", 1.0)]
+    [InlineData("linear-ion-trap-3d", 9.0)]
+    [InlineData("einzel-lens", 1.0)]
+    public void WhatIsUnderAPlaceIsTheSameLookedUp(string template, double closer)
+    {
+        var scene = Scene(template);
+        var picture = ViewportPicture.Compose(scene, 1.0, null, null);
+        var solid = picture.Where(l => l.Name is "conductors" or "cut").ToList();
+        var (hits, misses, off) = (0, 0, 0);
+
+        foreach (var view in new[] { (-32.0, -24.0), (0.0, 0.0), (71.0, 13.0) })
+        {
+            var camera = new ViewportCamera(scene, view);
+            camera.ZoomAbout(closer, 0.1, 0.05);
+            var matrix = camera.Matrix(Wide / High);
+            var index = ScreenIndex.Of(picture, matrix);
+
+            Assert.Same(index, ScreenIndex.Of(picture, camera.Matrix(Wide / High)));
+
+            for (var n = 0; n < 120; n++)
+            {
+                var (x, y) = (-1.15 + (2.3 * (n % 12) / 11.0), -1.15 + (2.3 * (n / 12) / 9.0));
+                var searched = camera.Pick(solid, Wide / High, x, y);
+                var looked = index.At(x, y, out var known);
+
+                Assert.Equal(Math.Max(Math.Abs(x), Math.Abs(y)) <= 1.1, known);
+
+                if (!known)
+                {
+                    off++;
+                    continue;
+                }
+
+                Assert.Equal(searched.OnSurface ? searched : null, looked);
+                (hits, misses) = looked is null ? (hits, misses + 1) : (hits + 1, misses);
+            }
+        }
+
+        Assert.True(hits > 20 && misses > 20 && off > 0, $"{hits} on metal, {misses} on none, {off} off the picture");
+    }
+
+    /// <summary>Across a notch in a plate's side there is no side, and what is taken is the bottom of the notch.</summary>
+    [Fact]
+    public void AcrossANotchThereIsNoSide()
+    {
+        var path = Plates(new NewHole { SizeMm = [0.6, 8.0], Through = "z", AtMm = [28.5, 0.0, -0.25] });
+        var scene = ViewportCommand.Execute(path);
+        var matrix = new ViewportCamera(scene, (0.0, 0.0)).Matrix(Wide / High);
+        var deep = Math.Abs(ViewportMeasure.Pixel(matrix, Wide, High, (28.8, 0.0, 0.0)).X - ViewportMeasure.Pixel(matrix, Wide, High, (28.5, 0.0, 0.0)).X);
+        Assert.InRange(deep, 2.0, 6.0);
+
+        // On the line the side would be on and in the notch, square on or not. Past that line the drawing, a cell short here, is out of reach.
+        foreach (var view in new[] { (0.0, 0.0), (12.0, -9.0) })
+        {
+            foreach (var x in new[] { 28.5, 28.6, 28.7 })
+            {
+                var at = At(scene, view, (x, 1.0, 9.75))!;
+                output.WriteLine($"{deep} px deep, {view} {x}: {at}");
+                Assert.Equal(("wall", 28.8), (at.On, Math.Round(at.PointMm.X, 9)));
+            }
+        }
+
+        // Past the end of the notch it is the side.
+        Assert.Equal(28.5, At(scene, (0.0, 0.0), (28.5, 7.0, 9.75))!.PointMm.X, 9);
+    }
+
+    /// <summary>At a slant it is the place on the edge that looks nearest to the pointer, and not one that is near it some other way.</summary>
+    [Fact]
+    public void AtASlantItIsThePlaceThatLooksNearest()
+    {
+        var scene = ViewportCommand.Execute(Plates(new NewHole { RadiusMm = 6.0, Through = "x", AtMm = [30.0, 0.0, 0.0] }));
+        var view = (0.4 * Upstream(scene), -35.0);
+        var matrix = new ViewportCamera(scene, view).Matrix(Wide / High);
+
+        (double X, double Y) Rim(double turn) => ViewportMeasure.Pixel(matrix, Wide, High, (28.5, 6.0 * Math.Cos(turn), 6.0 * Math.Sin(turn)));
+
+        for (var k = 0; k < 12; k++)
+        {
+            // Outside the hole, on the plate, by some pixels.
+            var turn = (k + 0.4) * Math.PI / 6.0;
+            (double Y, double Z) place = (6.35 * Math.Cos(turn), 6.35 * Math.Sin(turn));
+            var (x, y) = ViewportMeasure.Pixel(matrix, Wide, High, (28.5, place.Y, place.Z));
+            double Off((double X, double Y) p) => Math.Sqrt(((p.X - x) * (p.X - x)) + ((p.Y - y) * (p.Y - y)));
+
+            var at = At(scene, view, (28.5, place.Y, place.Z))!;
+            var least = Enumerable.Range(0, 36000).Min(i => Off(Rim(i * Math.PI / 18000.0)));
+
+            output.WriteLine($"{at}: {Off(ViewportMeasure.Pixel(matrix, Wide, High, at.PointMm))} px, and {least} at least");
+            Assert.Equal(6.0, Math.Sqrt((at.PointMm.Y * at.PointMm.Y) + (at.PointMm.Z * at.PointMm.Z)), 6);
+            Assert.InRange(Off(ViewportMeasure.Pixel(matrix, Wide, High, at.PointMm)), least - 1e-3, least + 0.02);
+        }
+    }
+
+    /// <summary>Where one hole runs into another the edge of the first is gone, and the second's is taken.</summary>
+    [Fact]
+    public void AnEdgeAnotherHoleHasTakenIsNone()
+    {
+        var path = Plates(new NewHole { RadiusMm = 4.0, Through = "x", AtMm = [30.0, 0.0, 0.0] });
+        var px = PxPerMm(ViewportCommand.Execute(path));
+        var small = Math.Round(5.0 / px, 3);
+        File.WriteAllText(path, ElectrodeCommand.Cut(path, "wall", new NewHole { RadiusMm = small, Through = "x", AtMm = [30.0, 4.0, 0.0] }).Text);
+
+        var scene = ViewportCommand.Execute(path);
+        var at = At(scene, (Upstream(scene), 0.0), (28.5, 4.0 + (1.0 / px), 0.0))!;
+
+        output.WriteLine($"{px} px a mm, {small} mm: {at}");
+        Assert.Equal((4.0 + small, 0.0), (Math.Round(at.PointMm.Y, 9), Math.Round(at.PointMm.Z, 9)));
+    }
+
+    /// <summary>The hole in the mirror image of a plate is measured where the image is.</summary>
+    [Fact]
+    public void AHoleInTheImageIsWhereTheImageIs()
+    {
+        var path = Plates(new NewHole { RadiusMm = 4.0, Through = "x", AtMm = [30.0, 0.0, 0.0] });
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"solve3d\": {", "\"solve3d\": { \"reflectAboutX\": { \"value\": 100, \"unit\": \"mm\" },", StringComparison.Ordinal));
+        var scene = ViewportCommand.Execute(path);
+
+        // From the far side, where the image is the one in front.
+        var (one, other) = (At(scene, (-Upstream(scene), 0.0), (171.5, 4.0, 0.1), 0.0, 2.0)!, At(scene, (-Upstream(scene), 0.0), (171.5, -4.0, 0.1), 0.0, 2.0)!);
+
+        output.WriteLine($"{one} {other}");
+        Assert.All([one, other], p => Assert.Equal(("wall", 171.5), (p.On, Math.Round(p.PointMm.X, 9))));
+        Assert.Equal(8.0, Math.Abs(one.PointMm.Y - other.PointMm.Y), 9);
+    }
+
     /// <summary>A plate that is turned is as thick and as long as it is declared, and its hole as wide, on its own axes; and so is its mirror image.</summary>
     [Theory]
     [InlineData(false)]

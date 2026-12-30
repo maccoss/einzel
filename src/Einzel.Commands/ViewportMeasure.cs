@@ -135,15 +135,21 @@ public static class ViewportMeasure
             return new MeasuredPoint(taken.At, "the " + char.ToLowerInvariant(mark.Title[0]) + mark.Title[1..], decimals) { Exact = "xyz" };
         }
 
-        (PickedPoint Picked, ElectrodeHolding? Metal) Seen(double x, double y)
+        var index = ScreenIndex.Of(picture, matrix);
+
+        (PickedPoint? Picked, ElectrodeHolding? Metal) Seen(double x, double y)
         {
             var (clipX, clipY) = ((2.0 * x / widthPx) - 1.0, 1.0 - (2.0 * y / heightPx));
-            var picked = ViewportReading.Picked(picture, camera, aspect, clipX, clipY);
+            var picked = index.At(clipX, clipY, out var known);
 
-            return (picked, ViewportElectrodes.At(scene, hidden, picked, cut));
+            return known && picked is null ? (null, null) : Looked(picked ?? ViewportReading.Picked(picture, camera, aspect, clipX, clipY));
         }
 
-        var here = Seen(xPx, yPx);
+        (PickedPoint Picked, ElectrodeHolding? Metal) Looked(PickedPoint picked) => (picked, ViewportElectrodes.At(scene, hidden, picked, cut));
+
+        // Where nothing is under the pointer its depth is wanted too, and only the whole picture says that.
+        var here = Seen(xPx, yPx) is { Picked: { } under } on ? (Picked: under, on.Metal) : Looked(ViewportReading.Picked(
+            picture, camera, aspect, (2.0 * xPx / widthPx) - 1.0, 1.0 - (2.0 * yPx / heightPx)));
 
         // Just off an electrode is meant for its edge as much as just on it is.
         // So is just inside a hole, where the metal under the pointer is whatever stands behind it.
@@ -155,7 +161,8 @@ public static class ViewportMeasure
         [
             .. Enumerable.Range(0, 8)
                 .Select(i => Seen(xPx + (px * Math.Cos(0.25 * Math.PI * i)), yPx + (px * Math.Sin(0.25 * Math.PI * i))))
-                .Where(b => b.Metal is not null && b.Metal.Name != here.Metal?.Name && Deepness(b.Picked.PointMm) < behind),
+                .Where(b => b.Metal is not null && b.Metal.Name != here.Metal?.Name && Deepness(b.Picked!.PointMm) < behind)
+                .Select(b => (b.Picked!, b.Metal)),
         ];
 
         // Farther out where the nearer look finds none: a corner of a volume electrode is drawn cut off by up to a cell of its mesh.
@@ -189,19 +196,19 @@ public static class ViewportMeasure
 
         var view = new Look(matrix, widthPx, heightPx, xPx, yPx);
 
-        // Whether a place can be seen, to within what the drawing may be off by there.
-        bool InSight((double X, double Y, double Z) at, double off)
+        // Whether a place can be seen. A hole is drawn a little larger than it is, and so never hides its own edge.
+        bool InSight((double X, double Y, double Z) at)
         {
             var (x, y) = Pixel(matrix, widthPx, heightPx, at);
             var there = Seen(x, y);
 
-            return there.Metal is null || Deepness(there.Picked.PointMm) > Deepness(at) - off;
+            return there.Metal is null || Deepness(there.Picked!.PointMm) > Deepness(at) - 1e-3;
         }
 
         // A copy across a mirror and the pieces of a board carry one name, and each has edges of its own.
         var edges = beside.Where(b => b.Metal is not null).Select(b => (b.Metal!.Name, Edge: OnEdge(
             shown.Where(s => s.Holding is { } h && h.Name == b.Metal.Name && h.Element == b.Metal.Element),
-            Under(b.Picked), view, On(b.Picked), InSight))).Where(e => e.Edge is not null).ToList();
+            Under(b.Picked), b.Picked.PointMm, view, On(b.Picked), InSight))).Where(e => e.Edge is not null).ToList();
 
         if (edges.Count > 0)
         {
@@ -211,9 +218,9 @@ public static class ViewportMeasure
             return new MeasuredPoint(edge!.Value.At, name, decimals) { Exact = edge.Value.Exact };
         }
 
-        if (here.Metal is { } on)
+        if (here.Metal is { } metal)
         {
-            return new MeasuredPoint(here.Picked.PointMm, on.Name, decimals);
+            return new MeasuredPoint(here.Picked.PointMm, metal.Name, decimals);
         }
 
         if (ViewportReading.Where(here.Picked, null, matrix, (2.0 * xPx / widthPx) - 1.0, 1.0 - (2.0 * yPx / heightPx), cut) is not { } open)
@@ -222,7 +229,7 @@ public static class ViewportMeasure
         }
 
         // A cross-section looked at end on has its metal drawn as outlines, which nothing can be picked by.
-        return OnEdge(shown.Where(s => s.RimsMm.Count > 0), open, view, On(here.Picked), InSight) is { } outline
+        return OnEdge(shown.Where(s => s.RimsMm.Count > 0), open, open, view, On(here.Picked), InSight) is { } outline
             ? new MeasuredPoint(outline.At, outline.Name, decimals) { Exact = outline.Exact }
             : new MeasuredPoint(
                 open, scene.Probe?.At(0, new Vec3(open.X, open.Y, open.Z), 0.0) is { Status: ProbeStatus.InsideConductor } inside ? inside.Conductor : null, decimals);
@@ -267,16 +274,6 @@ public static class ViewportMeasure
             Matrix, (2.0 * XPx / WidthPx) - 1.0, 1.0 - (2.0 * YPx / HeightPx),
             Deep(point));
 
-        /// <summary>How much deeper than it is a place on a volume electrode may be drawn: two cells of the mesh its surface is drawn from.</summary>
-        public double Cell(ConductorSurface surface)
-        {
-            var view = this;
-
-            return surface.CornersMm is var (low, high)
-                ? Enumerable.Range(0, 3).Sum(a => Math.Abs(view.Matrix[(4 * a) + 2]) * (high[a] - low[a])) * 2.0 / ViewportCommand.VolumeCells
-                : 0.0;
-        }
-
         /// <summary>How deep a point is in the picture; less is nearer the viewer.</summary>
         public double Deep((double X, double Y, double Z) point) => (Matrix[2] * point.X) + (Matrix[6] * point.Y) + (Matrix[10] * point.Z) + Matrix[14];
 
@@ -295,18 +292,19 @@ public static class ViewportMeasure
     /// that look the same the one that is nearer is taken.
     /// </remarks>
     private static (string Name, (double X, double Y, double Z) At, string Exact, bool Edge)? OnEdge(
-        IEnumerable<ConductorSurface> surfaces, (double X, double Y, double Z) point, Look view, ViewportCut? plane,
-        Func<(double X, double Y, double Z), double, bool> inSight) => OnEdge(surfaces, point, view, plane, inSight, null);
+        IEnumerable<ConductorSurface> surfaces, (double X, double Y, double Z) point, (double X, double Y, double Z) metal, Look view, ViewportCut? plane,
+        Func<(double X, double Y, double Z), bool> inSight) => OnEdge(surfaces, point, metal, view, plane, inSight, null);
 
     /// <param name="surfaces">The surfaces.</param>
     /// <param name="point">The place, on the axes the surfaces are on.</param>
+    /// <param name="metal">Where the metal was seen, at the pointer or beside it.</param>
     /// <param name="view">The view of those axes.</param>
     /// <param name="plane">The plane an edge has to be on, or null.</param>
-    /// <param name="inSight">Whether a place in the instrument can be seen, give or take a depth.</param>
+    /// <param name="inSight">Whether a place in the instrument can be seen.</param>
     /// <param name="placed">Where a place on those axes is in the instrument, where they are not its own.</param>
     private static (string Name, (double X, double Y, double Z) At, string Exact, bool Edge)? OnEdge(
-        IEnumerable<ConductorSurface> surfaces, (double X, double Y, double Z) point, Look view, ViewportCut? plane,
-        Func<(double X, double Y, double Z), double, bool> inSight, Func<(double X, double Y, double Z), (double X, double Y, double Z)>? placed)
+        IEnumerable<ConductorSurface> surfaces, (double X, double Y, double Z) point, (double X, double Y, double Z) metal, Look view, ViewportCut? plane,
+        Func<(double X, double Y, double Z), bool> inSight, Func<(double X, double Y, double Z), (double X, double Y, double Z)>? placed)
     {
         var found = new List<(double Px, double Mm, string Name, (double X, double Y, double Z) At, string Exact, bool Edge)>();
 
@@ -321,7 +319,7 @@ public static class ViewportMeasure
             {
                 var own = OwnAxes(surface, solid, turn);
 
-                if (OnEdge([own.Surface], own.Into(point), view.Through(own.Back), plane, inSight, own.Back) is { } side)
+                if (OnEdge([own.Surface], own.Into(point), own.Into(metal), view.Through(own.Back), plane, inSight, own.Back) is { } side)
                 {
                     found.Add((view.Off(own.Back(side.At)), Far(side.At, own.Into(point)), surface.Name, own.Back(side.At), string.Empty, side.Edge));
                 }
@@ -371,10 +369,10 @@ public static class ViewportMeasure
 
             // Of an edge of the electrode and one of a hole in it, the nearer; a plate seen from its edge has both on one line, and its own is the one in front.
             // A face alone is where the pointer is on it, and no edge.
-            foreach (var (hole, known) in HoleEdges(surface, point, view, plane, placed))
+            foreach (var (hole, known) in HoleEdges(surface, point, metal, view, plane, placed))
             {
                 if (view.Off(hole) <= ReachPx && Stays(hole) && (!edge || view.Off(hole) < view.Off(at) - 0.5)
-                    && (plane is not null || inSight(placed?.Invoke(hole) ?? hole, view.Cell(surface))))
+                    && (plane is not null || inSight(placed?.Invoke(hole) ?? hole)))
                 {
                     (at, exact, moved, edge) = (hole, known, true, true);
                 }
@@ -444,7 +442,7 @@ public static class ViewportMeasure
     /// through the round side of a rod included. The electrode's own distance then says whether there is an edge there, since another hole may have taken it.
     /// </remarks>
     private static IEnumerable<((double X, double Y, double Z) At, string Exact)> HoleEdges(
-        ConductorSurface surface, (double X, double Y, double Z) point, Look view, ViewportCut? plane,
+        ConductorSurface surface, (double X, double Y, double Z) point, (double X, double Y, double Z) seen, Look view, ViewportCut? plane,
         Func<(double X, double Y, double Z), (double X, double Y, double Z)>? placed)
     {
         if (surface.Solid is not { Holes.Count: > 0 } metal || surface.OffMm is not { } off)
@@ -467,14 +465,19 @@ public static class ViewportMeasure
         {
             var wall = To(hole);
 
-            // The hole has two ends, and the depth that was asked from is that of whatever metal was beside the pointer: so from the front and the back of the electrode too.
+            // The hole has two ends, and the depth that was asked from is that of whatever metal was beside the pointer: so from the front and the back of the electrode too,
+            // and from the metal itself: off the side of the electrode, across a notch in it, there is no telling from the pointer which face the notch ends on.
             List<(double X, double Y, double Z)> ends = plane is null && surface.CornersMm is var (low, high)
-                ? [point, view.Under(Corner(low, high, view, true)), view.Under(Corner(low, high, view, false))]
+                ? [point, view.Under(Corner(low, high, view, true)), view.Under(Corner(low, high, view, false)), seen]
                 : [point];
 
-            if (ends.Select(Settled).OfType<double[]>().OrderBy(e => Math.Round(2.0 * view.Off((e[0], e[1], e[2])))).ThenBy(e => view.Deep((e[0], e[1], e[2]))).FirstOrDefault() is not { } q)
+            // The far one may be nearer the pointer and out of sight, and the near one is then the one that was meant: both, the likelier first.
+            foreach (var settled in ends.Select(Settled).OfType<double[]>().OrderBy(e => Math.Round(2.0 * view.Off((e[0], e[1], e[2])))).ThenBy(e => view.Deep((e[0], e[1], e[2]))))
             {
-                continue;
+                if (Edge(settled) is { } edge)
+                {
+                    yield return edge;
+                }
             }
 
             // From under the pointer again, as deep as what was found, until it is the place on the edge that looks nearest.
@@ -482,47 +485,59 @@ public static class ViewportMeasure
             {
                 var found = Meeting(face, wall, [from.X, from.Y, from.Z]);
 
-                for (var again = 0; again < 5 && found is not null && plane is null; again++)
+                for (var again = 0; again < 20 && found is not null && plane is null; again++)
                 {
+                    var last = found;
                     var (x, y, z) = view.Under((found[0], found[1], found[2]));
-                    found = Meeting(face, wall, [x, y, z]);
+                    var next = Meeting(face, wall, [x, y, z]);
+
+                    // Each is nearer than the one before, until there is no nearer. One that is not has gone to another part of the edge.
+                    if (next is null || !(view.Off((next[0], next[1], next[2])) < view.Off((last[0], last[1], last[2])) - 1e-6))
+                    {
+                        break;
+                    }
+
+                    found = next;
                 }
 
                 return found;
             }
 
-            // The width of a round hole is between two places on its edge that lie along an axis, and a click is seldom quite at either.
-            if (hole is { Shape: Electrode3DShape.Cylinder, TurnedWith: null })
+            ((double X, double Y, double Z) At, string Exact)? Edge(double[] q)
             {
-                double[] middle = [Across(1e3 * hole.CenterX), 1e3 * hole.CenterY, 1e3 * hole.CenterZ];
-                var along = Enumerable.Range(0, 3).Where(a => a != (int)hole.Axis);
-                var widest = along.SelectMany(a => new[] { -1.0, 1.0 }.Select(way => (double[])
-                    [.. q.Select((v, i) => i == (int)hole.Axis ? v : i == a ? middle[i] + (way * 1e3 * hole.Radius) : middle[i])]))
-                    .Select(w => Meeting(face, wall, w)).OfType<double[]>()
-                    .Where(w => view.Off((w[0], w[1], w[2])) <= ReachPx)
-                    .MinBy(w => view.Off((w[0], w[1], w[2])));
-
-                q = widest ?? q;
-            }
-
-            if (Math.Abs(off(q[0], q[1], q[2])) > 1e-6)
-            {
-                continue;
-            }
-
-            // Where the model has a number for it: a face of the electrode's own, a side of the hole, or level with a round one's middle.
-            var exact = string.Empty;
-
-            for (var a = 0; a < 3; a++)
-            {
-                if (Numbers(whole, a, false).Concat(Numbers(hole, a, true)).Select(v => a == 0 ? Across(v) : v).Where(v => Math.Abs(v - q[a]) < 1e-6).Take(1).ToList() is [var declared])
+                // The width of a round hole is between two places on its edge that lie along an axis, and a click is seldom quite at either.
+                if (hole is { Shape: Electrode3DShape.Cylinder, TurnedWith: null })
                 {
-                    q[a] = declared;
-                    exact += "xyz"[a];
-                }
-            }
+                    double[] middle = [Across(1e3 * hole.CenterX), 1e3 * hole.CenterY, 1e3 * hole.CenterZ];
+                    var along = Enumerable.Range(0, 3).Where(a => a != (int)hole.Axis);
+                    var widest = along.SelectMany(a => new[] { -1.0, 1.0 }.Select(way => (double[])
+                        [.. q.Select((v, i) => i == (int)hole.Axis ? v : i == a ? middle[i] + (way * 1e3 * hole.Radius) : middle[i])]))
+                        .Select(w => Meeting(face, wall, w)).OfType<double[]>()
+                        .Where(w => view.Off((w[0], w[1], w[2])) <= ReachPx)
+                        .MinBy(w => view.Off((w[0], w[1], w[2])));
 
-            yield return ((q[0], q[1], q[2]), exact);
+                    q = widest ?? q;
+                }
+
+                if (Math.Abs(off(q[0], q[1], q[2])) > 1e-6)
+                {
+                    return null;
+                }
+
+                // Where the model has a number for it: a face of the electrode's own, a side of the hole, or level with a round one's middle.
+                var exact = string.Empty;
+
+                for (var a = 0; a < 3; a++)
+                {
+                    if (Numbers(whole, a, false).Concat(Numbers(hole, a, true)).Select(v => a == 0 ? Across(v) : v).Where(v => Math.Abs(v - q[a]) < 1e-6).Take(1).ToList() is [var declared])
+                    {
+                        q[a] = declared;
+                        exact += "xyz"[a];
+                    }
+                }
+
+                return ((q[0], q[1], q[2]), exact);
+            }
         }
     }
 
