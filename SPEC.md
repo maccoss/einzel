@@ -3998,6 +3998,7 @@ measures, for every figure of four example models. PRJ-7's assertions could be r
 `electrode rename` and `source|detector|plane turn` underneath. **A hole is cut and a row made there too** (`ElectrodeHoleTests`, `ElectrodeRepeatTests`, on every electrode of every shipped device), with `electrode cut`, `fill` and `repeat`.
 **An electrode is shaped there by its corners** (`ElectrodeCornerTests`, every corner of every shipped device; `ElectrodeEditorTests`), with `electrode corner`: a rectangle becomes a polygon and a box a prism.
 Not done there: a swept shape, which is written in the model's text, and turning an electrode with a hole in it.
+**It is turned there by dragging, 2026-12-29** (`ElectrodeTurnTests`, against the metal the turn makes; `MovePreviewTests`), a box or a part from a file, with `electrode turn`.
 **Results and a preview work for a model of several kinds of ion, 2026-12-27** (`ResultsOfEachIonTests`, `TrajectoryMixtureTests.ResultsAreThoseOfEachIonAlone`): each ion has its figures under its own name, equal to the last
 bit to those of that ion's own model where they fly apart, to the run's own ensemble where they are one packet, and to 1e-9 to the single-ion density run. Not done: a project test of one, as a test names no ion.
 

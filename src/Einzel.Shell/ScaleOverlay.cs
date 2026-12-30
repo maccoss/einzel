@@ -153,6 +153,13 @@ public sealed class ScaleOverlay : Control
                     continue;
                 }
 
+                if (handle.Face == ViewportMarks.TurnFace)
+                {
+                    // Round for what goes round, and square for what goes along.
+                    context.DrawEllipse(Brushes.White, ghost, new Point(handle.XPx, handle.YPx), HandlePx + 1.0, HandlePx + 1.0);
+                    continue;
+                }
+
                 context.DrawRectangle(Brushes.White, ghost, new Rect(handle.XPx - HandlePx, handle.YPx - HandlePx, 2.0 * HandlePx, 2.0 * HandlePx));
             }
         }

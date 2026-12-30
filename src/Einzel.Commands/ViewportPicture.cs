@@ -1326,7 +1326,7 @@ public static class ViewportPicture
             // space and not on the electrode's own edges, where which of the two is drawn depends
             // on the last bit of each one's depth. A plate of a cross-section is as deep as the picture,
             // which has nothing to do with the plate, so no further than a share of the next longest.
-            var standoff = Standoff([.. Enumerable.Range(0, 3).Select(i => wide[i] - tight[i])], BoxStandoff, BoxStandoffAcross);
+            var standoff = StandoffOf([.. Enumerable.Range(0, 3).Select(i => wide[i] - tight[i])]);
             double[] low = [tight[0] - standoff, tight[1] - standoff, tight[2] - standoff];
             double[] high = [wide[0] + standoff, wide[1] + standoff, wide[2] + standoff];
 
@@ -1366,6 +1366,10 @@ public static class ViewportPicture
 
         return sorted[1] > 0.0 ? Math.Min(ofLongest * sorted[2], ofNext * sorted[1]) : ofLongest * sorted[2];
     }
+
+    /// <summary>How far a drawn box stands off its metal.</summary>
+    /// <param name="sides">The metal's three sides.</param>
+    internal static double StandoffOf(double[] sides) => Standoff(sides, BoxStandoff, BoxStandoffAcross);
 
     /// <summary>How far a drawn box stands off its metal, worked out from the drawn box's own sides.</summary>
     /// <param name="outerSides">The box's three sides, each the metal's and the standoff twice over.</param>

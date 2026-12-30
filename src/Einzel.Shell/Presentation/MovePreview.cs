@@ -50,7 +50,7 @@ public sealed class MovePreview
     public void Drew(TimeSpan took, bool solved) =>
         _slowest = solved || _slowest is not { } before || took > before ? took : before;
 
-    /// <summary>Draws a session's model with an electrode moved or resized, changing nothing.</summary>
+    /// <summary>Draws a session's model with an electrode moved, turned, resized or reshaped, changing nothing.</summary>
     /// <param name="modelPath">The model document.</param>
     /// <param name="electrode">The electrode.</param>
     /// <param name="step">How far it, or one face of it, has been taken.</param>
@@ -68,7 +68,9 @@ public sealed class MovePreview
 
         try
         {
-            var (text, outcome) = step.Corner is { } corner
+            var (text, outcome) = step.Turned
+                ? ElectrodeCommand.Turn(modelPath, electrode.Name, step.Axis.ToString(), step.Mm, electrode.Element)
+                : step.Corner is { } corner
                 ? ElectrodeCommand.Corner(modelPath, electrode.Name, corner, electrode.Element)
                 : step.Face is { } face
                 ? ElectrodeCommand.Resize(modelPath, electrode.Name, face, step.Mm, electrode.Element)

@@ -133,6 +133,11 @@ public static partial class ElectrodeCommand
                 return;
             }
 
+            if (was is null)
+            {
+                _notes.Add($"while '{target.Name}' is turned its sides cannot be resized, it has no corners to shape and no hole can be cut in it: turn it back for those");
+            }
+
             target.Electrode["tiltAxis"] = about;
             target.Electrode["tiltHalfTurns"] = angle;
         }

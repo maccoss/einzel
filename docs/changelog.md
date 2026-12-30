@@ -665,3 +665,15 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   missing. Taking out a corner could give its setting's name to the next one with no word of it, since the check looked at the settings still there. With the corners open, a second box showed the outline seen on its edge.
 
   **A corner added to a funnel's ring was half way in the first ring only**, 4 mm from where the picture showed it in the twentieth. Where copies differ in shape no one distance is half way in all, so there it is written as a formula of both ends of the edge. Neither end carries it along when it is dragged.
+
+- **An electrode is turned by dragging**, by a round handle off its corner. The card and `einzel electrode turn` could do it, and the picture could turn a detector and not a plate.
+
+  **Which axis is the question a drag cannot be asked**, so it is the one that points most nearly at the viewer. The mouse is read in the plane the handle goes round in and not on the screen, so a turn is right from behind and from a corner, where the circle is an ellipse.
+  The tests pull it round by known angles from six sides, and hold the outline to the metal the command then makes, a mirror image's as well.
+
+  **The first look had it on top of another handle.** It stood on the line from the middle out through the corner, which for a plate thirty by four runs along the plate, and so beside the handle of its end. It stands off the corner between the two sides now.
+
+  A box that is turned can no longer be resized, shaped or cut, and those rows went from the card with no word of why. The command says it as the box is first turned.
+
+  **Its review found four faults, each in a case the tests had not drawn.** A lopsided part turned a second time was outlined about the middle of the box round it, 2 mm from the middle its file gives it. A box at 1.5 degrees whose handle was taken hold of and brought back was made square. One that touches the mirror is drawn as one box
+  with its image, and lost half of it as it turned; a plain move slid that box one way where the metal goes both. And in an angled view the handle could stand on one that changes the size: it takes the next corner now, held over 64 shapes of box from seven sides.

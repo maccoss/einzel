@@ -98,13 +98,7 @@ public sealed partial class MainWindow
         var about = _editor?.About;
 
         this.FindControl<StackPanel>("ElectrodeMoving")!.IsVisible = Moving && _electrodes.Selected is not null;
-        this.FindControl<TextBlock>("MoveHint")!.Text = _editor?.Target?.Axes.Length > 0
-            ? _editor.Target.Faces.Count > 0
-                ? "Drag it in the picture, or one of its handles to change its size. Or type how far, in millimeters:"
-                : _editor.OutlineHeld(false) is not null
-                ? "Drag it in the picture, or one of its corners to change its shape. Or type how far, in millimeters:"
-                : "Drag it in the picture, or type how far in millimeters:"
-            : string.Empty;
+        this.FindControl<TextBlock>("MoveHint")!.Text = _editor?.DragHint ?? string.Empty;
         Show("MoveAbout", about);
 
         foreach (var axis in "xyz")
@@ -642,9 +636,12 @@ public sealed partial class MainWindow
         view.Ghost = _places?.Selected is { } mark && _drawn is { } marked
             ? (matrix, width, height) => ViewportMarks.Selected(marked, mark, _step, view.OnFlights(matrix), width, height)
             : Moving && _editor?.Target is { } target && _electrodes.Selected is { } selected && _drawn is { } scene
-            ? (matrix, width, height) => (
-                ElectrodeDrag.Outline(scene, _electrodes.Hidden, selected, target, _step, matrix, width, height),
-                _editor.Marked(ElectrodeHandles.Of(scene, _electrodes.Hidden, selected, target, _step, matrix, width, height, _editor.OutlineHeld(Cornering)), Cornering))
+            ? (matrix, width, height) =>
+            {
+                var (lines, handles) = ElectrodeDrag.Selected(scene, _electrodes.Hidden, selected, target, _step, matrix, width, height, _editor.OutlineHeld(Cornering));
+
+                return (lines, _editor.Marked(handles, Cornering));
+            }
             : null;
 
         PutCards();

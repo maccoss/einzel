@@ -17,6 +17,12 @@ public sealed record ElectrodeHandle(string Face, double XPx, double YPx, double
     /// <summary>How far down.</summary>
     public double DownTooPx { get; init; }
 
+    /// <summary>From the electrode's corner to it, in pixels, and the same a quarter turn on, for the one it is turned by.</summary>
+    internal (double X, double Y, double QuarterX, double QuarterY) Stem { get; init; }
+
+    /// <summary>What it turns the electrode about, where that is what it does; null for any other.</summary>
+    public ElectrodeTurning? Turning { get; init; }
+
     /// <summary>Whether it is drawn as the one chosen.</summary>
     public bool Chosen { get; init; }
 }
@@ -54,7 +60,7 @@ public static class ElectrodeHandles
     /// </param>
     /// <returns>
     /// One for each corner of the outline and one between each two, where it is given, and none of them where the view shows the outline from its edge. Then one for each face it can be resized at that this view shows from the side; none for a face seen
-    /// nearly square on, since a pixel of it would be many millimeters.
+    /// nearly square on, since a pixel of it would be many millimeters. Last the one it is turned by, unless it is being shaped by its corners.
     /// </returns>
     public static IReadOnlyList<ElectrodeHandle> Of(
         ViewportOutcome scene, IReadOnlySet<string>? hidden, ElectrodeHolding selected, DeclaredElectrode electrode,
@@ -164,6 +170,17 @@ public static class ElectrodeHandles
             }
         }
 
+        if (outline is null && step?.Face is null && ElectrodeTurn.Handle(electrode, selected.Name, step, matrix, widthPx, heightPx, handles) is { } turn)
+        {
+            // While it is being turned its faces are nowhere the model has them, and there is one thing to hold: off the corner it was off before.
+            if (step is { Turned: true })
+            {
+                return [turn];
+            }
+
+            handles.Add(turn);
+        }
+
         return handles;
     }
 
@@ -207,6 +224,11 @@ public static class ElectrodeHandles
         if (handle.Corner is { } corner)
         {
             return ElectrodeOutline.Drag(handle, corner, acrossPx, downPx);
+        }
+
+        if (handle.Turning is { } turning)
+        {
+            return ElectrodeTurn.Drag(handle, turning, acrossPx, downPx);
         }
 
         var square = (handle.AcrossPx * handle.AcrossPx) + (handle.DownPx * handle.DownPx);

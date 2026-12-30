@@ -76,6 +76,12 @@ public sealed record DeclaredElectrode(
     /// <summary>Each copy's own corners in millimeters; empty where the model does not validate.</summary>
     internal IReadOnlyList<(string Name, double[] Low, double[] High)> Parts { get; init; } = [];
 
+    /// <summary>
+    /// Each copy that can be turned, in millimeters: what it is turned about, a box round it, and how far that box is turned in degrees. A box is as it was before
+    /// it was turned; a part from a file is as it stands, and turned about the middle its file gives it, which is not the middle of the box round it once it is turned.
+    /// </summary>
+    internal IReadOnlyList<(string Name, double[] About, double[] Low, double[] High, double Degrees)> Blocks { get; init; } = [];
+
     /// <summary>The corners of one copy's outline.</summary>
     /// <param name="along">The axis the outline runs along, of <see cref="Outlines"/>.</param>
     /// <param name="copy">The copy's name; the first for one there is not.</param>
@@ -470,6 +476,7 @@ public static partial class ElectrodeCommand
                     Formula = WorkedOutAs(root, electrode["potential"]),
                     Supplies = supplies,
                     Parts = parts,
+                    Blocks = model is null ? [] : BlocksOf(model, element, name, electrode["repeat"] is not null),
                     Solved = model is null ? null : BoxOf(model, element),
                     MirrorXMm = 1e3 * (model?.Fields[element].Solve?.ReflectAboutX ?? model?.Fields[element].Solve3D?.ReflectAboutX),
                 });
@@ -586,6 +593,19 @@ public static partial class ElectrodeCommand
                 .Select(e => (e.Name, Box: PlaneBounds(e))).Where(e => e.Box is not null).Select(e => (e.Name, e.Box!.Value.Low, e.Box.Value.High)),
         ];
     }
+
+    private static List<(string Name, double[] About, double[] Low, double[] High, double Degrees)> BlocksOf(CompiledModel model, int element, string name, bool repeated) =>
+    [
+        .. (model.Fields[element].Solve3D?.Electrodes ?? []).Where(e => e.Shape is Electrode3DShape.Box or Electrode3DShape.Mesh && Names(name, repeated, e.Name)).Select(e =>
+        {
+            var part = e.Shape == Electrode3DShape.Mesh;
+            var (x, y, z) = e.Center;
+            var b = part ? e.Bounds : (e.MinX, e.MinY, e.MinZ, e.MaxX, e.MaxY, e.MaxZ);
+
+            return (e.Name, new[] { 1e3 * x, 1e3 * y, 1e3 * z }, new[] { 1e3 * b.MinX, 1e3 * b.MinY, 1e3 * b.MinZ }, new[] { 1e3 * b.MaxX, 1e3 * b.MaxY, 1e3 * b.MaxZ },
+                part ? 0.0 : 180.0 * e.TiltHalfTurns);
+        }),
+    ];
 
     /// <summary>The corners of a cross-section's electrode as the model declares it, in millimeters; null for a printed board.</summary>
     internal static (double[] Low, double[] High)? PlaneBounds(CompiledElectrode e) => e.Shape switch
