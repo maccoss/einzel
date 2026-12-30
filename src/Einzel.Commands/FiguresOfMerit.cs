@@ -85,6 +85,9 @@ public enum FlightBasis
 
     /// <summary>The source's declared cloud, or the declared ion count when it declares none.</summary>
     Cloud,
+
+    /// <summary>The source's declared cloud, or one ion flown once when it declares none.</summary>
+    CloudOrOneFlight,
 }
 
 /// <summary>One figure of merit a study may ask for by name.</summary>
@@ -218,6 +221,9 @@ public static partial class FiguresOfMerit
         new("emittance", "um", "Geometric emittance of the arriving packet in its wider transverse plane. A micrometer is a millimeter-milliradian, so the number reads in the conventional unit. Smaller passes through a smaller aperture.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
         new("normalizedEmittance", "um", "Emittance of the arriving packet measured against transverse momentum, so that acceleration does not change it. The figure to compare a source by, since a geometric emittance can be improved by acceleration alone.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
         new("spotSize", "mm", "How small a spot the ions make on the detector: the root-mean-square distance of those that arrive from their own middle. What a lens is focused by. Only the ions that arrive count, so read it with the transmission.", false, AccuracyClass.Trajectory, FlightBasis.Cloud),
+        new("landingX", "mm", "Where on the detector the ions land, along x: the middle of those that cross its plane, or the place of the one ion where the source is no cloud. What a deflector, a sector or a velocity filter is set by. A place in the instrument, as every other is, and not a distance from the middle of the detector. None along the way the detector faces, where every ion lands at the detector.", false, AccuracyClass.Trajectory, FlightBasis.CloudOrOneFlight, ForAValue: true),
+        new("landingY", "mm", "Where on the detector the ions land, along y, as the one along x is.", false, AccuracyClass.Trajectory, FlightBasis.CloudOrOneFlight, ForAValue: true),
+        new("landingZ", "mm", "Where on the detector the ions land, along z, as the one along x is.", false, AccuracyClass.Trajectory, FlightBasis.CloudOrOneFlight, ForAValue: true),
         new("confined", "1", "Fraction of launched ions still inside at the end of the run: neither struck on a surface, nor past the detector, nor flown out of the instrument another way. What a trap is measured by, since a trapped ion by definition never arrives anywhere.", true, AccuracyClass.Statistical, FlightBasis.Ensemble),
         new("transitTime", "us", "Mean time for a diffusive run's density to reach the collecting boundary, weighted by how much arrived in each bin. What a density has instead of a flight time.", false, AccuracyClass.Statistical, FlightBasis.Cloud, ReadsTheRun: true, ForAValue: true),
         new("radialSpread", "mm", "Population-weighted standard deviation of a diffusive run's density across the direction of travel, about the packet's own centroid - radial in an axisymmetric solve, transverse in a cross-section. What confinement is measured by: a guide that holds its ions keeps this bounded, and one that does not lets it grow as the square root of time. Lower is tighter, but a floor set by the temperature and the well depth means zero is not the target.", false, AccuracyClass.Statistical, FlightBasis.Cloud),
@@ -269,6 +275,7 @@ public static partial class FiguresOfMerit
             FlightBasis.ConvergenceLadder => FlightTimeStudy.DefaultRefinements,
             FlightBasis.OneFlight => 1,
             FlightBasis.Cloud => cloud ?? ions,
+            FlightBasis.CloudOrOneFlight => cloud ?? 1,
             _ => ions,
         };
     }
@@ -285,7 +292,7 @@ public static partial class FiguresOfMerit
             ? null
             : Catalog.FirstOrDefault(f => string.Equals(f.Name, figureOfMerit, StringComparison.Ordinal));
 
-        return (info?.Basis ?? FlightBasis.Ensemble) is FlightBasis.Cloud or FlightBasis.Ensemble;
+        return (info?.Basis ?? FlightBasis.Ensemble) is FlightBasis.Cloud or FlightBasis.CloudOrOneFlight or FlightBasis.Ensemble;
     }
 
     /// <summary>Looks one up.</summary>
@@ -455,6 +462,9 @@ public static partial class FiguresOfMerit
                 model, report, flight => flight.AtPlane,
                 ions => Occupied(ions, plane => plane.NormalizedM), "m"),
             "spotSize" => OverPacket(model, report, flight => flight.AtPlane, Spot, "m"),
+            "landingX" => LandingMeasured(model, 0, report),
+            "landingY" => LandingMeasured(model, 1, report),
+            "landingZ" => LandingMeasured(model, 2, report),
             "meanKineticEnergy" => OverPacket(
                 model, report, flight => flight.Remaining, MeanEnergy(IonSpecies.FromModel(model)), "J"),
 
@@ -659,6 +669,9 @@ public static partial class FiguresOfMerit
             "emittance" => model => PacketEmittance(model, report)?.Wider.GeometricM,
             "normalizedEmittance" => model => PacketEmittance(model, report)?.Wider.NormalizedM,
             "spotSize" => model => model.Cloud.IsCloud ? Spot(SharedCloud(model, report).AtPlane) : null,
+            "landingX" => model => Landing(model, 0, report),
+            "landingY" => model => Landing(model, 1, report),
+            "landingZ" => model => Landing(model, 2, report),
             "confined" => model => Confined(model, energySpread, ions, report),
             "meanKineticEnergy" => model => MeanKineticEnergy(model, report),
             "transitTime" => model => Transit(model, report),
@@ -1885,6 +1898,42 @@ public static partial class FiguresOfMerit
         var middle = ions.Aggregate(Core.Geometry.Vec3.Zero, (sum, ion) => sum + ion.Position) * (1.0 / ions.Count);
 
         return Math.Sqrt(ions.Sum(ion => (ion.Position - middle).LengthSquared) / ions.Count);
+    }
+
+    // Along the way the detector faces, where an ion lands is where the detector is and says nothing of the ion.
+    private static bool FacesAlong(CompiledModel model, int axis) =>
+        1.0 - Math.Abs(Component(model.DetectorNormal, axis)) < 1e-12;
+
+    private static double Component(Core.Geometry.Vec3 v, int axis) => axis switch { 0 => v.X, 1 => v.Y, _ => v.Z };
+
+    // Three, as every other figure of a packet takes.
+    private static double? Middle(IReadOnlyList<PhaseState> ions, int axis) =>
+        ions.Count < 3 ? null : ions.Average(ion => Component(ion.Position, axis));
+
+    /// <summary>Where along one axis the ions cross the detector's plane, in meters: a cloud's middle, or the one ion's place.</summary>
+    /// <remarks>
+    /// Ions an electrode collects are left out, as they are of a spot and an emittance: they end somewhere else, facing another way,
+    /// and the middle of the two groups would be a place neither lands at.
+    /// </remarks>
+    private static double? Landing(CompiledModel model, int axis, Action<Core.Results.ValidityWarning>? report)
+    {
+        if (FacesAlong(model, axis))
+        {
+            return null;
+        }
+
+        if (model.Cloud.IsCloud)
+        {
+            return Middle(SharedCloud(model, report).AtPlane, axis);
+        }
+
+        var (launch, species, field, settings, detector, collisions) = Setup(model, report: report);
+        var tally = new DetectorTally(model);
+        var end = FlyReported(launch, species, field, settings, detector, recorder: null, collisions, 0, report);
+        var arrived = tally.Counts(end.Outcome, end.FinalState.Position, end.StruckSurface);
+        tally.Report(report);
+
+        return arrived && end.Outcome == TrajectoryOutcome.StopConditionMet ? Component(end.FinalState.Position, axis) : null;
     }
 
     /// <summary>

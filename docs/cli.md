@@ -1001,6 +1001,9 @@ Python objectives will register into the same place when extensions land.
 | `emittance` | µm | Phase-space area of the arriving packet, wider transverse plane |
 | `normalizedEmittance` | µm | The same area against transverse momentum, so acceleration does not change it |
 | `spotSize` | mm | How small a spot the arriving ions make on the detector: their root-mean-square distance from their own middle |
+| `landingX` | mm | Where on the detector the ions land, along x: the middle of a cloud's ions, or the place of the one ion. What a deflector, a sector or a velocity filter is set by: search for where it crosses the place wanted. None along the way the detector faces, and none of ions an electrode collects |
+| `landingY` | mm | The same along y |
+| `landingZ` | mm | The same along z |
 | `confined` | 1 | Fraction still inside when the run ends: struck nothing, reached no detector, did not fly out another way. What a trap is measured by |
 | `transitTime` | µs | Mean time for a diffusive run's density to reach the collecting boundary. What a density has instead of a flight time |
 | `mobilityResolvingPower` | 1 | K/dK of a trapped ion mobility analyzer's elution scan, read as V/dV: the ramped parameter at the arrival peak over how far it moves during the peak's Gaussian-equivalent FWHM. Needs a diffusive model whose sequence ramps exactly one parameter |

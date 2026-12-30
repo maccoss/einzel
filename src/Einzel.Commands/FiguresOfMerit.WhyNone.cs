@@ -55,7 +55,11 @@ public static partial class FiguresOfMerit
             "resolvingPower" or "arrivalSpread" when !model.Cloud.IsCloud => OneIonsEnd(model),
             "turnAroundTime" when model.Cloud.Recorded is not null =>
                 "the ions start as another run recorded them, and what of their spread is from turning around is not told apart in that",
-            "resolvingPower" or "arrivalSpread" or "emittance" or "normalizedEmittance" or "spotSize" or "turnAroundTime" => TooFew(model),
+            "landingX" or "landingY" or "landingZ" when FacesAlong(model, name[^1] - 'X') =>
+                $"the detector faces along {char.ToLowerInvariant(name[^1])} and so every ion lands where it is",
+            "landingX" or "landingY" or "landingZ" when !model.Cloud.IsCloud => OneIonsEnd(model) ?? OnElectrodes,
+            "emittance" or "normalizedEmittance" or "spotSize" or "landingX" or "landingY" or "landingZ" => TooFew(model) ?? OnElectrodes,
+            "resolvingPower" or "arrivalSpread" or "turnAroundTime" => TooFew(model),
             "meanKineticEnergy" when SharedCloud(model, Untold).Remaining.Count == 1 =>
                 "one ion was still flying at the end, and it takes two to say how far off their mean is",
             "meanKineticEnergy" => "no ion is still flying at the end" + Where(SharedCloud(model, Untold).Losses),
@@ -114,6 +118,9 @@ public static partial class FiguresOfMerit
 
         return reasons;
     }
+
+    // Of a packet crossing a plane, and every ion was counted.
+    private const string OnElectrodes = "it is of ions that cross the detector's plane, and those that arrived were collected by electrodes";
 
     private static string? OfTheDensity(string name, CompiledModel model, IReadOnlyCollection<string> earned)
     {

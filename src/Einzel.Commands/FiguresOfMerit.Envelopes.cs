@@ -247,14 +247,27 @@ public static partial class FiguresOfMerit
     /// crossing reported in a gas is that of an ion that met nothing on the way.
     /// </para>
     /// </remarks>
-    private static Measured? AxisCrossingMeasured(CompiledModel model, Action<ValidityWarning> report)
+    private static Measured? AxisCrossingMeasured(CompiledModel model, Action<ValidityWarning> report) =>
+
+        // A gas rules the comparison out for a flight time, whose collisions the coarser field moves.
+        // An ion that has crossed the axis has met nothing, here and in the companion alike.
+        PlaceMeasured(model, AxisCrossing, MeshUncertainty.Attempted(model with { Gas = CompiledGas.Vacuum }), report);
+
+    /// <summary>Where the ions land along one axis: a cloud's middle resampled over its ions, or the one ion's place as the crossing of the axis is measured.</summary>
+    private static Measured? LandingMeasured(CompiledModel model, int axis, Action<ValidityWarning> report) =>
+        !model.Cloud.IsCloud ? PlaceMeasured(model, (of, told) => Landing(of, axis, told), MeshUncertainty.Attempted(model), report)
+            : FacesAlong(model, axis) ? null
+            : OverPacket(model, report, flight => flight.AtPlane, ions => Middle(ions, axis), "m");
+
+    private static Measured? PlaceMeasured(
+        CompiledModel model, Func<CompiledModel, Action<ValidityWarning>?, double?> place, bool onACoarserMesh, Action<ValidityWarning> report)
     {
-        if (AxisCrossing(model, report) is not { } crossing)
+        if (place(model, report) is not { } crossing)
         {
             return null;
         }
 
-        if (AxisCrossing(model with { RelativeTolerance = model.RelativeTolerance / 10.0 }, Unheard) is not { } finer)
+        if (place(model with { RelativeTolerance = model.RelativeTolerance / 10.0 }, Unheard) is not { } finer)
         {
             return null;
         }
@@ -262,10 +275,7 @@ public static partial class FiguresOfMerit
         var value = Quantity.Si(crossing, Dimension.LengthDimension);
         var flight = Math.Max(Math.Abs(finer - crossing), Math.BitIncrement(Math.Abs(crossing)) - Math.Abs(crossing));
         var found = new List<ValidityWarning>();
-        
-        // A gas rules the comparison out for a flight time, whose collisions the coarser field moves.
-        // An ion that has crossed the axis has met nothing, here and in the companion alike.
-        var mesh = MeshUncertainty.Attempted(model with { Gas = CompiledGas.Vacuum }) ? Coarser(model, found) : null;
+        var mesh = onACoarserMesh ? Coarser(model, place, found) : null;
 
         return new Measured(
             value,
@@ -282,14 +292,14 @@ public static partial class FiguresOfMerit
 
         // A geometry the coarser mesh cannot hold costs the figure its mesh component and never
         // the figure, as it does a flight time.
-        static double? Coarser(CompiledModel declared, List<ValidityWarning> found)
+        static double? Coarser(CompiledModel declared, Func<CompiledModel, Action<ValidityWarning>?, double?> place, List<ValidityWarning> found)
         {
             try
             {
                 // A sharing of its own, so that the declared mesh's field is still the one held
                 // for the figure after this.
                 using var apart = FieldAssembly.ShareWithin();
-                var crossed = AxisCrossing(MeshUncertainty.Coarsened(declared), found.Add);
+                var crossed = place(MeshUncertainty.Coarsened(declared), found.Add);
 
                 return found.Exists(w => w.Severity == WarningSeverity.ValidityViolation) ? null : crossed;
             }
