@@ -690,3 +690,58 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   **Its review found four faults, all of an electrode that stands square and has not always.** A part turned back keeps its angle setting at 0, and a hole cut then was not said to turn: typing the angle again, or scanning it, left the hole behind. Turned about two axes and back about both, a part was still "turned",
   since cos^2 + sin^2 is not 1 to the last bit at 49 of the whole angles up to 180. A hole that follows its plate by a formula of the plate's own angle, which was the way to write one before, would have been turned twice; the command names the setting that turns both. And a box that says its holes turn could not be shaped by its corners.
+
+- **A turned electrode is cut and resized as it stands.** The window drew a tilted plate in an upright box that touched it at four corners, with no square handles, and refused it a hole: it was turned back, changed and turned again. Its outline follows its sides now, each side has its handle, and a hole goes along
+  the plate's own axes.
+
+  **A side moves the middle the box turns about.** Written into the model as it is for an upright box, 2 mm on one side of a plate at 25 degrees shifts the side across from it, by 0.4 mm. The box is moved back by the difference, which is half the change less half the change turned, so an edit of one side is two changes in the
+  file. The test asks 6,000 places whether they are in the metal, with a hole in the plate and without.
+
+  A hole that does not turn with its box, which a document can have, is along neither's axes, and such a box is still refused both. Its corners are refused too: a prism has no angle in the format.
+
+- **A detector is resized in the picture**, by a square handle off its edge, by typing, and by `einzel detector size --radius-mm`. How large it is decides what a transmission counts, and it was a row under Flight in the list of settings.
+
+  A radius that is a formula stays one, by the rule a move has, so the part of that rule that is not about a direction is `Placement.Change` now and serves both. Seen edge on the ring is a line, so the handle stands off where the view shows it widest.
+
+- **Measure takes the edge of a hole, and the sides of a turned electrode.** An aperture is what a plate is made for, and its width was read off the drawing: 7.9 for 8, with the drawing's corners cut off by up to a cell of its mesh.
+
+  An edge is where two surfaces meet, and the model declares both as distances, so the place is closed in on from the pointer by the two. Nothing in that knows a plate from a rod. Three things in it looked right and were not. The far rim of a hole seen at a slant was taken for the near one.
+  A plate seen from its side had the rim of a hole inside it, where nobody can see it. And a face with a hole in it was "slid to the metal beside the pointer", which is the hole's edge a little to one side, and called exact.
+
+  Fault checks then found seven lines no test looked at, and writing the tests found two more faults: of a hole's two ends the hidden one could be nearer the pointer, was refused, and the one in sight was not tried; and the edge of a notch was not found from outside it.
+
+  **It took 45 ms at every move of the pointer on `linear-ion-trap-3d`**, where it had taken 4, since each question projected the whole picture again and an edge asks up to twenty. The triangles are sorted by where on the screen they are once for each place of the camera (`ScreenIndex`), and a move takes 0.5 ms. The two ways are held to the same answer.
+
+- **Any electrode in a volume is turned but a sphere, about one axis after another**: a cylinder, a prism, a swept outline and a box. A rod could lie only along x, y or z, a wedge could not be turned at all, and a plate turned about one axis was refused a second. They take the list of turns a part from a file has had since
+  schema 0.23, always about their own middle (schema 0.39). Below the library it is what a tilted box is: the point asked about is turned back. Cutting, resizing, the handles and measuring follow the shape's own axes, as they did a box's.
+
+  **The test of it found metal that had been missed since a hole could be cut in a swept outline.** Where a line first meets a swept outline is found by taking the stretches between its crossings and asking the middle of each, and it was asked of the electrode with its holes. A stretch through a ring's wall with a hole half way along it was open all through, so an
+  ion, and an arm of the mesh, went through the metal on either side. No shipped model has a hole in a swept ring. The solver-behavior version goes to 20.
+
+  **The first look at it had two boxes round the rod**, one along its sides and an upright one that touched it at the corners: the picture's own mark of what is selected had never turned. It does now, in a still as well, a mirror image's too. The card lay over the handle the rod is turned by, and in a picture that narrow both
+  sides do. It is dragged aside by a bar above it. And the list of axes went back to x after each turn, since a rod turned once can be turned about an axis more.
+
+- **A ring, or a part of one, is added in a volume from the window**: `einzel electrode add --shape ring`, with a radius each side, a length, and two angles for a curved plate. The metal is a rectangle swept about an axis, which the format has had as `revolve`; what it lacked was an axis anywhere but through the
+  origin. `centerX`, `centerY` and `centerZ` on one had been read and ignored. They place it now (schema 0.40). Moving it, dragging either radius or either end, turning it and measuring between its ends are the ones the other shapes have.
+
+  **A cylindrical sector analyzer was built with it, and nothing but the window.** Two plates about one center, 24 to 26 and 34 to 36 mm, 90 degrees, 100 eV ions in at one end and a detector 2 mm in radius past the other. One setting drives both plates, by the logarithms of their radii. In a scan it passes
+  nothing below 47 V or above 54 and all of 200 ions from 49.5 to 51: an ideal sector of these radii wants 53.7, and the fringe fields start the bend early. On eight times the nodes the flight time moves by 0.17 percent and the transmission not at all.
+
+  **What was in the way.** An ion that flew out had its path drawn from points spread over the whole flight, most of them far outside, and what was left inside was a few straight lines through the metal. It is recorded again only as far as it is drawn. It "ended on left the instrument". The empty box's one plate could not be
+  taken out, and the refusal spoke of the solve; it says to add what takes its place first.
+
+  **A place typed in a box took the box away.** The detector's y, typed beside an x that is a formula, has to become a setting of its own, and the row then said "= detectorY, under Instrument". A value that is exactly one free setting, which gives nothing else, keeps its box and sets that setting, in the window and in `einzel outline --set`.
+  One that gives anything else as well is still refused, since that would change too and the row would not say so.
+
+  **Check mesh said that a normalized emittance does not move**, whatever it did: 3 percent, beside the plain emittance, which said so. A move under a billionth of the flight's length was taken for none, which is right for where an ion crosses the axis. A normalized emittance is of the ion's speed over light's, and all of it is smaller than that.
+
+- **A magnet is added, moved and removed in the window, and as `einzel magnet`.** The engine has had one since schema 0.15, and it could be had only by writing the model's text; the window did not draw it, so an ion turned in empty space. One added with nothing said is on the ions' way and
+  turns them by about 30 degrees, by r = mv/qB, and the test holds the flight to the same arithmetic. It is drawn as its box, dragged by an edge, and its card gives the radius.
+
+  **A 90 degree magnetic sector was built with it from the empty flat box, using nothing but the window.** Source and slit 50 mm from the magnet's faces and 0.644 T for a radius of 50: 200 ions of m/z 500 with a spread of angles of 1 degree meet at the slit, where Barber's rule puts them. Scanned in m/z through a slit of
+  1 mm, half get through at 495.3 and at 505.5; the first-order dispersion of such a sector says 495.1 and 505.3.
+
+  **What was in the way.** The picture cut off the top of the magnet, framed by two corners of a box that has eight. The energy scale ran from 99.999999999567 to 100 eV and colored the paths by it: a magnet changes no energy, and what differs by under a part in a million is one value now. Magnet 1 had its settings under
+  "field 2", since the box the electrodes are in is a field too; a figure or a stored study knows only that number, so the list says which it is.
+
+- **A magnet is made larger or smaller by a handle at each side**, and by `einzel magnet resize`. The rule is a move's: a side given by a formula keeps it. A side pushed past the one across from it stops a step short, as a detector's edge does past its middle.

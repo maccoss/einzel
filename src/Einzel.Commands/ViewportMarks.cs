@@ -11,6 +11,9 @@ namespace Einzel.Commands;
 public sealed record PlacedMark(
     PlaceKind Kind, string? Name, IReadOnlyList<double> PointMm, IReadOnlyList<double> Direction, double? RadiusMm)
 {
+    /// <summary>The box of a magnet and what is in it; null for anything else.</summary>
+    public MagnetMark? Magnet { get; init; }
+
     /// <summary>What it is called at the head of its card.</summary>
     public string Title => (Kind, Name) switch
     {
@@ -18,12 +21,13 @@ public sealed record PlacedMark(
         (PlaceKind.Source, _) => $"Source of {Name}",
         (PlaceKind.Detector, null) => "Detector",
         (PlaceKind.Detector, _) => $"Detector {Name}",
+        (PlaceKind.Magnet, _) => char.ToUpperInvariant(Name![0]) + Name[1..],
         // One the window named is "plane 1" already.
         _ => Name!.StartsWith("plane ", StringComparison.Ordinal) ? $"Recording {Name}" : $"Recording plane {Name}",
     };
 
     /// <summary>The axes moving it along changes anything: all of them, or for a plane with no edge those it does not lie along.</summary>
-    public string Axes => Kind == PlaceKind.Source || RadiusMm is not null
+    public string Axes => Kind is PlaceKind.Source or PlaceKind.Magnet || RadiusMm is not null
         ? "xyz"
         : string.Concat("xyz".Where((_, a) => Math.Abs(Direction[a]) > 1e-9));
 
@@ -35,6 +39,7 @@ public sealed record PlacedMark(
 
         return Kind switch
         {
+            PlaceKind.Magnet when Magnet is { } magnet => Lines(magnet),
             PlaceKind.Source => [$"Ions start at {at}, heading {Heading}."],
             PlaceKind.Detector =>
             [
@@ -45,6 +50,27 @@ public sealed record PlacedMark(
             ],
             _ => [$"At {at}. Each ion is recorded as it crosses, and flies on. The way through is {Heading}."],
         };
+    }
+
+    private List<string> Lines(MagnetMark magnet)
+    {
+        static string Said(double v) => (v + 0.0).ToString("0.###", CultureInfo.InvariantCulture);
+
+        var strength = magnet.Tesla.ToString("G4", CultureInfo.InvariantCulture);
+        var box = string.Join(", ", Enumerable.Range(0, 3).Select(a => $"{"xyz"[a]} {Said(magnet.LowMm[a])} to {Said(magnet.HighMm[a])}")) + " mm";
+        var lines = new List<string>
+        {
+            magnet.Direction is not null ? $"{strength} T, {Heading}, in the box {box}, and none outside it."
+                : !magnet.FromFile ? $"It has no strength yet. Its box is {box}."
+                : $"Read from a file, up to {strength} T, in the box {box}.",
+        };
+
+        if (magnet.TurnRadiusMm is { } radius)
+        {
+            lines.Add($"An ion that enters it square to the field, as fast as it was launched, goes round in a circle of {radius.ToString("G4", CultureInfo.InvariantCulture)} mm radius.");
+        }
+
+        return lines;
     }
 
     /// <summary>Whether another is the same thing, wherever it stands.</summary>
@@ -154,13 +180,23 @@ public static class ViewportMarks
 
         var by = step?.ByMm ?? [0.0, 0.0, 0.0];
         var turned = Turning(mark, step);
+        var grown = SideOf(mark, step);
+        var larger = Radius(mark, step) is { } now && mark.RadiusMm is { } was ? now / was : 1.0;
 
         return
         [
             .. ViewportPicture.Marks(scene).Where(m => m.Mark.Same(mark)).Take(1).SelectMany(m => m.Lines).Select(line =>
                 (IReadOnlyList<double>)[.. Enumerable.Range(0, line.PointsMm.Count / 3).SelectMany(i =>
                 {
-                    var at = turned([line.PointsMm[3 * i], line.PointsMm[(3 * i) + 1], line.PointsMm[(3 * i) + 2]]);
+                    var at = turned([.. Enumerable.Range(0, 3).Select(a => mark.PointMm[a] + (larger * (line.PointsMm[(3 * i) + a] - mark.PointMm[a])))]);
+
+                    if (grown is { } side)
+                    {
+                        // The side goes, the one across from it stays, and the arrow between them stays between.
+                        var from = line.PointsMm[(3 * i) + side.Axis];
+                        at[side.Axis] += side.By * (from == side.At ? 1.0 : from == side.Across ? 0.0 : 0.5);
+                    }
+
                     var (x, y, _) = Clip(matrix, at[0] + by[0], at[1] + by[1], at[2] + by[2]);
 
                     return new[] { 0.5 * widthPx * (1.0 + x), 0.5 * heightPx * (1.0 - y) };
@@ -214,6 +250,12 @@ public static class ViewportMarks
         ArgumentNullException.ThrowIfNull(mark);
         ArgumentNullException.ThrowIfNull(matrix);
 
+        // Its box is square to the axes whatever way its field points.
+        if (mark.Kind == PlaceKind.Magnet)
+        {
+            return null;
+        }
+
         var arm = Arm(scene, mark, matrix, widthPx, heightPx);
         var by = step?.ByMm ?? [0.0, 0.0, 0.0];
         double[] at = [mark.PointMm[0] + by[0], mark.PointMm[1] + by[1], mark.PointMm[2] + by[2]];
@@ -227,29 +269,169 @@ public static class ViewportMarks
             : new ElectrodeHandle(TurnFace, x, y, 0.0, 0.0);
     }
 
-    /// <summary>A mark that is selected, as it is drawn over the picture: its lines, the handle it is turned by, and a line joining the two.</summary>
+    /// <summary>How far a detector reaches once a drag has made it larger or smaller; null where it has no edge.</summary>
+    /// <param name="mark">Which.</param>
+    /// <param name="step">What a drag has done to it, or null.</param>
+    /// <returns>The radius in millimeters.</returns>
+    public static double? Radius(PlacedMark mark, ElectrodeStep? step)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+
+        return mark.RadiusMm is { } radius && step?.Face == ElectrodeCommand.Radius ? ModelFormulas.Tidy(radius + step.Mm) : mark.RadiusMm;
+    }
+
+    // The side of a magnet that a drag has taken somewhere: where it was, where the one across from it is, and how far it went along its axis.
+    private static (int Axis, double At, double Across, double By)? SideOf(PlacedMark mark, ElectrodeStep? step)
+    {
+        if (mark.Magnet is not { } magnet || step?.Face is not { } face)
+        {
+            return null;
+        }
+
+        var axis = "xyz".IndexOf(face[^1], StringComparison.Ordinal);
+
+        return face[0] == 'h' ? (axis, magnet.HighMm[axis], magnet.LowMm[axis], step.Mm) : (axis, magnet.LowMm[axis], magnet.HighMm[axis], -step.Mm);
+    }
+
+    /// <summary>The places to take hold of a magnet by to make it larger or smaller: off the middle of each side.</summary>
+    /// <param name="mark">Which.</param>
+    /// <param name="step">What a drag has done to it, or null.</param>
+    /// <param name="matrix">The matrix its marks are drawn with.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <returns>One for each side this view shows from the side; none for a magnet read from a file, which is as large as the file says.</returns>
+    public static IReadOnlyList<ElectrodeHandle> SideHandles(
+        PlacedMark mark, ElectrodeStep? step, IReadOnlyList<double> matrix, double widthPx, double heightPx)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+        ArgumentNullException.ThrowIfNull(matrix);
+
+        if (mark.Magnet is not { FromFile: false } magnet)
+        {
+            return [];
+        }
+
+        double[] low = [.. magnet.LowMm.Zip(step?.ByMm ?? [0.0, 0.0, 0.0], (v, by) => v + by)];
+        double[] high = [.. magnet.HighMm.Zip(step?.ByMm ?? [0.0, 0.0, 0.0], (v, by) => v + by)];
+
+        if (SideOf(mark, step) is { } side)
+        {
+            (step!.Face![0] == 'h' ? high : low)[side.Axis] += side.By;
+        }
+
+        return
+        [
+            .. PlaceCommand.Sides.Select(face =>
+            {
+                var (axis, end) = ("xyz".IndexOf(face[^1], StringComparison.Ordinal), face[0] == 'h');
+                double[] at = [.. low.Zip(high, (a, b) => 0.5 * (a + b))];
+                double[] way = [0.0, 0.0, 0.0];
+                (at[axis], way[axis]) = end ? (high[axis], 1.0) : (low[axis], -1.0);
+
+                return ElectrodeHandles.Off(face, at, way, matrix, widthPx, heightPx);
+            }).OfType<ElectrodeHandle>(),
+        ];
+    }
+
+    /// <summary>The place to take hold of a detector by to make it larger or smaller: off its edge, where this view shows it widest.</summary>
+    /// <param name="mark">Which.</param>
+    /// <param name="step">What a drag has done to it, or null.</param>
+    /// <param name="matrix">The matrix its marks are drawn with.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <param name="turn">The handle it is turned by, to be kept clear of.</param>
+    /// <returns>The handle, or null for one with no edge.</returns>
+    public static ElectrodeHandle? SizeHandle(
+        PlacedMark mark, ElectrodeStep? step, IReadOnlyList<double> matrix, double widthPx, double heightPx, ElectrodeHandle? turn = null)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+        ArgumentNullException.ThrowIfNull(matrix);
+
+        if (Radius(mark, step) is not { } radius || step?.Facing is not null)
+        {
+            return null;
+        }
+
+        var by = step?.ByMm ?? [0.0, 0.0, 0.0];
+        var (cx, cy) = Pixel(matrix, widthPx, heightPx, [.. mark.PointMm.Zip(by, (p, b) => p + b)], mark.Direction, 0.0);
+
+        // The way across it that is longest on the screen: of all the ways round, cos t of one and sin t of another square to it.
+        var (u, v) = ViewportPicture.Across(Unit(mark.Direction) is var n ? (n[0], n[1], n[2]) : default);
+        var (ux, uy) = Way(u);
+        var (vx, vy) = Way(v);
+        var at = 0.5 * Math.Atan2(2.0 * ((ux * vx) + (uy * vy)), (ux * ux) + (uy * uy) - (vx * vx) - (vy * vy));
+        var (x, y) = ((Math.Cos(at) * ux) + (Math.Sin(at) * vx), (Math.Cos(at) * uy) + (Math.Sin(at) * vy));
+
+        // The upper of its two ends, and the right one of two as high.
+        if (y > 1e-9 || (Math.Abs(y) <= 1e-9 && x < 0.0))
+        {
+            (x, y) = (-x, -y);
+        }
+
+        var length = Math.Sqrt((x * x) + (y * y));
+
+        ElectrodeHandle End(double way)
+        {
+            var out1 = way * (radius + (ElectrodeHandles.StandoffPixels / length));
+
+            return new ElectrodeHandle(ElectrodeCommand.Radius, cx + (out1 * x), cy + (out1 * y), way * x, way * y);
+        }
+
+        var upper = End(1.0);
+
+        return turn is not null && Math.Sqrt(Math.Pow(upper.XPx - turn.XPx, 2) + Math.Pow(upper.YPx - turn.YPx, 2)) < ElectrodeTurn.ClearPixels ? End(-1.0) : upper;
+
+        (double X, double Y) Way((double X, double Y, double Z) d) => (
+            0.5 * widthPx * ((matrix[0] * d.X) + (matrix[4] * d.Y) + (matrix[8] * d.Z)),
+            -0.5 * heightPx * ((matrix[1] * d.X) + (matrix[5] * d.Y) + (matrix[9] * d.Z)));
+    }
+
+    /// <summary>The change of a detector's size, or of a magnet's at one side, a drag of its handle asks for.</summary>
+    /// <param name="mark">Which.</param>
+    /// <param name="handle">The handle, as it was when the drag began.</param>
+    /// <param name="acrossPx">How far right the mouse has gone.</param>
+    /// <param name="downPx">How far down.</param>
+    /// <returns>The change, in the round steps an electrode's is in; never to nothing.</returns>
+    public static ElectrodeStep Resize(PlacedMark mark, ElectrodeHandle handle, double acrossPx, double downPx)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+        ArgumentNullException.ThrowIfNull(handle);
+
+        var step = ElectrodeHandles.Drag(handle, acrossPx, downPx);
+        var least = ElectrodeDrag.StepMm(Math.Sqrt((handle.AcrossPx * handle.AcrossPx) + (handle.DownPx * handle.DownPx)));
+
+        // Pulled in past its middle, or a side past the one across from it, it stops one step short of it, or where it was if it is smaller than a step already.
+        return (mark.RadiusMm ?? (SideOf(mark, step) is { } side ? Math.Abs(side.At - side.Across) : null)) is { } room && room + step.Mm < 1e-9
+            ? step with { Mm = Math.Min(0.0, ModelFormulas.Tidy(least - room)) }
+            : step;
+    }
+
+    /// <summary>A mark that is selected, as it is drawn over the picture: its lines, the handle it is turned by and a line joining the two, and those a detector or a magnet is made larger by.</summary>
     /// <param name="scene">The scene drawn.</param>
     /// <param name="mark">Which.</param>
     /// <param name="step">What a drag has done to it, or null.</param>
     /// <param name="matrix">The matrix its marks are drawn with.</param>
     /// <param name="widthPx">The picture's width.</param>
     /// <param name="heightPx">Its height.</param>
-    /// <returns>The lines, and the handle where there is one.</returns>
+    /// <returns>The lines, and the handles there are.</returns>
     public static (IReadOnlyList<IReadOnlyList<double>> Lines, IReadOnlyList<ElectrodeHandle> Handles) Selected(
         ViewportOutcome scene, PlacedMark mark, ElectrodeStep? step, IReadOnlyList<double> matrix, double widthPx, double heightPx)
     {
         var lines = Outline(scene, mark, step, matrix, widthPx, heightPx);
 
-        if (TurnHandle(scene, mark, step, matrix, widthPx, heightPx) is not { } handle)
+        var handle = TurnHandle(scene, mark, step, matrix, widthPx, heightPx);
+        IReadOnlyList<ElectrodeHandle> size = SizeHandle(mark, step, matrix, widthPx, heightPx, handle) is { } edge ? [edge] : SideHandles(mark, step, matrix, widthPx, heightPx);
+
+        if (handle is null)
         {
-            return (lines, []);
+            return (lines, size);
         }
 
         var by = step?.ByMm ?? [0.0, 0.0, 0.0];
         var (x, y) = Pixel(matrix, widthPx, heightPx, [.. mark.PointMm.Zip(by, (p, b) => p + b)], mark.Direction, 0.0);
 
         // A detector has no arrow of its own, and a handle standing off from it by itself belongs to nothing.
-        return ([.. lines, [x, y, handle.XPx, handle.YPx]], [handle]);
+        return ([.. lines, [x, y, handle.XPx, handle.YPx]], [handle, .. size]);
     }
 
     /// <summary>What the handle a mark is turned by has in place of a face.</summary>

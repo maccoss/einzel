@@ -39,6 +39,8 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
   `einzel electrode set` does the same, and `einzel electrode list` says what each one holds.
 - **Click and drag where ions start, where they are detected and where they are recorded.** Click the lines that mark one in the picture and a card says what it is; drag it by those lines, or type how
   far. The flights follow as you drag. Marks inside an electrode are drawn over it, paler, so they can be reached. `einzel source move`, `einzel detector move` and `einzel plane move` do the same.
+- **A detector is made larger or smaller in the picture**, by the square handle off its edge, or by typing its radius on its card. **No edge** has it collect wherever its plane is reached. `einzel detector size` does the same.
+- **Measure takes the edge of a hole** in an electrode, and the sides of an electrode that is turned, where the model declares them.
 - **Measure a distance on the picture.** Press **Measure** and click two places: the line between them is drawn with its length. Near an electrode's edge the edge is taken, so a 6 mm gap reads 6 mm.
   **Field along it** shows the potential between them. `einzel probe --line-mm` gives the length of its line too.
 - **Click the path of an ion** to see which ion it is, its m/z, when it was there and with what energy, and what became of it. The same ion is followed while you drag an electrode, and **Play from here** plays the ions from that instant.
@@ -59,12 +61,18 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - **Fly several kinds of ion from the window.** Add another in the Ions settings, name it, set its m/z and charge, or remove it. `einzel ion add`, `rename` and `remove` do the same.
 - **Add a part drawn in a CAD program from the window.** **Add electrode**, "part from a file", takes an STL or STEP file, asks for the unit an STL file does not say, and shows how large the part is.
   `einzel electrode add --shape mesh --file part.stl --file-unit in` does the same.
-- **Turn things in the window.** Drag the square at the end of the line from a source, a detector or a recording plane and the ions follow. A box or an imported part turns by degrees typed on its card.
+- **Turn things in the window.** Drag the square at the end of the line from a source, a detector or a recording plane and the ions follow. An electrode in a volume turns by degrees typed on its card, about any of the three axes, one after another; all but a sphere can (schema 0.39).
   `einzel source|detector|plane turn --facing` and `einzel electrode turn` do the same.
 - **Rename an electrode on its card**, or with `einzel electrode rename`.
 - **Shape an electrode by its corners**: press **Change**, then **Corners...**, and drag a corner. A ring becomes a cone and a plate a wedge. Drag one of the small handles between two corners to make another. `einzel electrode corner` does the same.
 - **Turn an electrode by dragging**: press **Change** and drag the round handle off its corner. It goes to whole degrees, and to square when it is close. The holes in it turn with it, so an aperture plate can be tilted.
+  One that is turned can be cut, and pulled larger or smaller by its sides, without turning it back: each goes along its own axes. The box drawn round it is turned with it.
+- **A ring, or a curved plate, is added in a volume from the window**, and moved, resized and turned like the other shapes: a sector analyzer is two of them. `einzel electrode add --shape ring`.
+  In the format, `centerX`, `centerY` and `centerZ` say where the axis of a `revolve` stands (schema 0.40). An older document that has them there had them ignored, and does not now.
+- **A card can be dragged aside** by the bar with three dots above it, where it lies over what you are working on.
 - **Cut a hole in an electrode from its card**, round or rectangular. It is offered where the ions meet the metal, goes with the electrode when that is moved or turned, and can be filled in again. `einzel electrode cut` and `fill` do the same.
+- **Magnets in the window.** Under Field, **Add a magnet** puts a box with a magnetic field in it on the ions' way, strong enough to turn them by about 30 degrees. It is drawn in the picture, dragged there and made larger by a handle at each side, and its card gives the radius
+  the ion goes round in. Until now a magnet could be had only by writing the model's text. `einzel magnet add`, `move`, `resize` and `remove` do the same.
 - **Make one electrode into a row**: a stack of rings, or plates evenly spaced. Say how many, how far apart, how much each is higher in voltage, and whether the RF alternates. `einzel electrode repeat` does the same.
 - The window's help, its advice under a figure, the Project tab and the report use the words of the lists and buttons, and a value is shown with all its digits, a random seed included.
 - **Find ion** on the toolbar shows the path of one ion by its number, the next one, or the next that was lost.
@@ -277,6 +285,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - Typing in the window is not lost when a list or a picture is brought up to date.
 - Undoing a tie, a new parameter or a removal is journaled as the `einzel parameter` command that does it.
 - `einzel test` goes on after a test that asks for something that cannot be answered, and says which failed and why.
+- An ion no longer flies through the metal on either side of a hole in a ring made by sweeping an outline (`revolve` with `subtract`), and the field beside such a hole is solved with that metal in it.
 - An extension that had answered is no longer refused for having returned nothing, which could happen when two copies of
   Einzel started one at the same moment, or when the computer was busy.
 - `einzel boundary` and `einzel optimize` with `--dry-run --json` exit 0. They had exited as a search that did not converge.
@@ -322,6 +331,10 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - How far an ion goes between collisions is given for the speed it has. For one that has cooled it had been up to ten times too far. In a gas that flows, it and the collisions are of the ion's speed through the gas.
 - Scans, searches, tolerance checks and project tests of ions in a gas say when the gas is outside what flying ions can describe, as a run does.
 - An ion standing in a gas jet several times faster than sound is hit as often as it should be. Results in such a jet change.
+- The path of an ion that leaves the instrument is drawn with all the points it needs. It had been drawn as a few straight lines, through metal it never touched.
+- Typing a place for a detector or a source whose other coordinates are formulas no longer takes away the box it was typed in. `einzel outline --set` sets such a value too.
+- **Check mesh** and `einzel mesh` no longer say that a normalized emittance does not move whatever it did.
+- Removing the only electrode of a volume is refused with what to do: add what takes its place first.
 
 ## Performance
 
@@ -351,3 +364,4 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - A model whose phase gives a value to a parameter worked out by a formula does not validate. The value was never used.
 - In `--json`, the severity of a warning or an error is its name (`"Qualified"`, `"Error"`) from every command, where some wrote a number, and whether a warning may be silenced is `suppressible`, where some wrote `isSuppressible`.
 - An energy spread (`energyFractionSpread`) of 1 or more does not validate. It is a fraction of the energy, and 5 for "5 eV" or "5 percent" had been flown as five times the energy.
+- A `revolve` in a volume stands where its `centerX`, `centerY` and `centerZ` say. They were read and ignored.

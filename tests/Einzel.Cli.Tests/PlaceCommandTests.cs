@@ -397,4 +397,88 @@ public sealed class PlaceCommandTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(PlaceCommand.Turn(path, PlaceKind.Source, null, [0, 0, 1]).Outcome.Changed, c => c.Contains("(start / start, 0, 0)", StringComparison.Ordinal));
         Assert.DoesNotContain(PlaceCommand.Turn(path, PlaceKind.Source, "heavy", [0, 0, 1]).Outcome.Changed, c => c.Contains("formula", StringComparison.Ordinal));
     }
+
+    /// <summary>In every template each detector plane is given a size, made larger and smaller, and left with no edge, and nothing else changes.</summary>
+    [Theory]
+    [MemberData(nameof(Templates))]
+    public void ADetectorIsTheSizeItIsMade(string name)
+    {
+        var path = Model(name);
+        var was = Compiled(File.ReadAllText(path));
+        double? had = was.DetectorRadiusSi;
+
+        foreach (var radius in new double?[] { had is { } r ? (1e3 * r) + 0.5 : 7.5, 3.25, null, 4.0 })
+        {
+            var (text, outcome) = PlaceCommand.Size(path, null, radius);
+
+            Assert.True(outcome.Applied, string.Join("; ", outcome.Errors.Select(e => e.Constraint)));
+
+            var now = Compiled(text);
+
+            Assert.Equal(radius * 1e-3, now.DetectorRadiusSi, (a, b) => a is null ? b is null : b is not null && Math.Abs(a.Value - b.Value) < 1e-12);
+            Assert.Equal(Places(was), Places(now));
+            Assert.Equal(Metal(was), Metal(now));
+            File.WriteAllText(path, text);
+        }
+    }
+
+    /// <summary>A radius that is worked out stays worked out: by the setting that gives it, or by one of its own where that gives something else too.</summary>
+    [Fact]
+    public void ARadiusWorkedOutStaysOne()
+    {
+        string With(string radius) => WithMarks().Replace(
+            "\"normal\": { \"value\": [-1, 0, 0] },", $"\"normal\": {{ \"value\": [-1, 0, 0] }}, \"radius\": {radius},", StringComparison.Ordinal)
+            .Replace("\"parameters\": {", "\"parameters\": { \"reach\": { \"value\": 6, \"unit\": \"mm\", \"description\": \"How far the detector reaches.\" },", StringComparison.Ordinal);
+
+        // Its own setting.
+        var (text, outcome) = PlaceCommand.Size(Write(With("""{ "expression": "reach", "unit": "mm" }""")), null, 8.0);
+        Assert.True(outcome.Applied);
+        Assert.Contains(outcome.Changed, c => c.Contains("reach 6 to 8 mm", StringComparison.Ordinal));
+        Assert.Equal("reach", (string?)JsonNode.Parse(text)!["detector"]!["radius"]!["expression"]);
+        Assert.Equal(8e-3, Compiled(text).DetectorRadiusSi!.Value, 12);
+
+        // One that says where it stands as well: the detector stays there.
+        var shared = Write(With("""{ "expression": "far / 4", "unit": "mm" }"""));
+        (text, outcome) = PlaceCommand.Size(shared, null, 12.0);
+        Assert.True(outcome.Applied);
+        Assert.Contains(outcome.Changed, c => c.Contains("new setting detectorGrowRadius", StringComparison.Ordinal));
+        Assert.Equal(12e-3, Compiled(text).DetectorRadiusSi!.Value, 12);
+        Assert.Equal(40e-3, Compiled(text).DetectorPoint.X, 12);
+
+        // And the same setting is used the next time.
+        File.WriteAllText(shared, text);
+        (text, outcome) = PlaceCommand.Size(shared, null, 9.0);
+        Assert.DoesNotContain(outcome.Changed, c => c.Contains("new setting", StringComparison.Ordinal));
+        Assert.Equal(9e-3, Compiled(text).DetectorRadiusSi!.Value, 12);
+
+        // Taken out, the formula is said to be gone.
+        (text, outcome) = PlaceCommand.Size(shared, null, null);
+        Assert.Contains(outcome.Changed, c => c.Contains("far / 4", StringComparison.Ordinal));
+        Assert.Null(JsonNode.Parse(text)!["detector"]!["radius"]);
+
+        // A number keeps the unit it is written in.
+        (text, _) = PlaceCommand.Size(Write(With("""{ "value": 0.006, "unit": "m" }""")), null, 8.0);
+        Assert.Equal(0.008, (double)JsonNode.Parse(text)!["detector"]!["radius"]!["value"]!);
+    }
+
+    /// <summary>A further plane is sized by its name and the detector's own plane is as it was.</summary>
+    [Fact]
+    public void AFurtherPlaneIsSizedByItself()
+    {
+        var (text, outcome) = PlaceCommand.Size(Write(WithMarks()), "back", 9.0);
+
+        Assert.True(outcome.Applied);
+        Assert.Equal("back", outcome.Name);
+        Assert.Equal(9.0, (double)JsonNode.Parse(text)!["detector"]!["planes"]![0]!["radius"]!["value"]!);
+        Assert.Null(JsonNode.Parse(text)!["detector"]!["radius"]);
+    }
+
+    /// <summary>What is no size is refused.</summary>
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(-1.0)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void WhatIsNoSizeIsRefused(double radius) =>
+        Assert.Contains("radius-mm", Assert.Throws<EinzelException>(() => PlaceCommand.Size(Write(WithMarks()), null, radius)).Error.Path, StringComparison.Ordinal);
 }

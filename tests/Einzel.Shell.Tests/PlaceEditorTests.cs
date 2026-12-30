@@ -59,6 +59,55 @@ public sealed class PlaceEditorTests : IDisposable
         Assert.Equal(made, File.ReadAllText(_path));
     }
 
+    /// <summary>A magnet is added from its list, moved and removed from its card, and each is a command; it is not pointed, and its strength is a setting there is.</summary>
+    [Fact]
+    public void AMagnetIsMovedAndRemovedFromItsCard()
+    {
+        var before = File.ReadAllText(_path);
+        var list = new MagnetsViewModel(_session);
+        Assert.Empty(list.Rows);
+        Assert.True(list.Add(), list.Refused);
+        Assert.Equal("Remove magnet 1", Assert.Single(list.Rows).Removes);
+
+        // Its settings are called by the number of the field, which is not the number of the magnet.
+        Assert.Equal("field 2 in the settings below", list.Rows[0].Note);
+        Assert.Contains(new ModelTreeViewModel(_session).Parameters, p => p.Label == "magnetic field z of field 2");
+
+        _editor.Click(Mark(PlaceKind.Magnet));
+        Assert.False(_editor.Turnable);
+        Assert.False(_editor.Sized);
+        Assert.DoesNotContain("round handle", _editor.Hint, StringComparison.Ordinal);
+        Assert.Contains(new ModelTreeViewModel(_session).Parameters, p => p.Name == _editor.Setting && p.Label.StartsWith("magnetic field z", StringComparison.Ordinal));
+
+        var scene = ViewportCommand.Execute(_path);
+        double[] flat = [0.02, 0, 0, 0, 0, 0.02, 0, 0, 0, 0, 0.001, 0, -1.0, 0, 0, 1];
+        var (lines, handles) = ViewportMarks.Selected(scene, _editor.Selected!, null, flat, 800, 600);
+        Assert.Equal(["low-x", "high-x", "low-y", "high-y"], handles.Select(h => h.Face));
+        Assert.Contains("square handle", _editor.Hint, StringComparison.Ordinal);
+        Assert.Equal(9, lines.Count(line => line.All(double.IsFinite)));
+
+        // A side of it is dragged as an electrode's face is.
+        var mark = _editor.Selected!;
+        var side = ViewportMarks.Resize(mark, handles[1], 2.0 * handles[1].AcrossPx, 0.0);
+        Assert.Equal("Magnet 1: 2 mm larger at its high x side", _editor.Said(side));
+        var during = PlaceEditor.Draw(_path, _session.Solves, mark, side, solve: true);
+        Assert.Equal(mark.Magnet!.HighMm[0] + 2.0, during.Scene!.Ends!.Magnets[0].HighMm[0], 9);
+        Assert.True(_editor.Make(side), _editor.Refused);
+        Assert.EndsWith(" --magnet \"magnet 1\" --face high-x --grow-mm 2", _session.Actions[^1].Command, StringComparison.Ordinal);
+
+        Assert.True(_editor.Move("1", null, "-2"), _editor.Refused);
+        _editor.Show(ViewportCommand.Execute(_path));
+        Assert.Equal("Magnet 1", _editor.Selected?.Title);
+        Assert.True(_editor.Remove(), _editor.Refused);
+        list.Refresh();
+        Assert.Empty(list.Rows);
+        Assert.Equal(before, File.ReadAllText(_path));
+
+        string[] said = ["einzel magnet add ", "einzel magnet move ", "einzel magnet remove "];
+        Assert.All(said, s => Assert.Contains(_session.Actions, a => a.Command.StartsWith(s, StringComparison.Ordinal)));
+        Assert.Contains(_session.Actions, a => a.Command.EndsWith("--magnet \"magnet 1\" --by-mm 1,0,-2", StringComparison.Ordinal));
+    }
+
     /// <summary>What is selected stays selected in the next picture, where it is by then, and goes when it is no longer there.</summary>
     [Fact]
     public void TheSameThingStaysSelected()
@@ -219,5 +268,86 @@ public sealed class PlaceEditorTests : IDisposable
         Assert.EndsWith(" --facing 0.995,0.0995,0", _session.Actions[^1].Command, StringComparison.Ordinal);
         Assert.True(_editor.Make(new ElectrodeStep('y', 0.1, [0.0, 0.1, 0.0])), _editor.Refused);
         Assert.Contains(" move ", _session.Actions[^1].Command, StringComparison.Ordinal);
+    }
+
+    /// <summary>A detector's size is typed, dragged and taken away, and each is a line that does the same again.</summary>
+    [Fact]
+    public void ADetectorIsSizedFromItsCard()
+    {
+        _editor.Click(Mark(PlaceKind.Source));
+        Assert.False(_editor.Sized);
+        Assert.False(_editor.Size("3"));
+
+        _editor.Click(Mark(PlaceKind.Detector));
+        Assert.True(_editor.Sized);
+        Assert.False(_editor.Edged);
+        Assert.Equal(string.Empty, _editor.SizeShown);
+        Assert.False(_editor.TakeEdgeAway());
+
+        foreach (var typed in new[] { "", "wide", "0", "-2", "NaN", null })
+        {
+            Assert.False(_editor.Size(typed));
+            Assert.Contains("more than nothing", _editor.Refused, StringComparison.Ordinal);
+        }
+
+        var before = File.ReadAllText(_path);
+
+        Assert.True(_editor.Size(" 6.5"), _editor.Refused);
+        _editor.Show(ViewportCommand.Execute(_path));
+        Assert.Equal("6.5", _editor.SizeShown);
+        Assert.Contains("square handle", _editor.Hint, StringComparison.Ordinal);
+
+        var step = new ElectrodeStep('r', 1.5, [0.0, 0.0, 0.0]) { Face = ElectrodeCommand.Radius };
+        Assert.EndsWith("reaches 8 mm from its middle", _editor.Said(step), StringComparison.Ordinal);
+        Assert.True(_editor.Make(step), _editor.Refused);
+        _editor.Show(ViewportCommand.Execute(_path));
+        Assert.Equal("8", _editor.SizeShown);
+
+        var sized = File.ReadAllText(_path);
+
+        Assert.True(_editor.TakeEdgeAway(), _editor.Refused);
+
+        var lines = _session.Actions.Select(a => a.Command).Where(c => c.Contains("detector size", StringComparison.Ordinal)).ToList();
+        Assert.Equal(3, lines.Count);
+        Assert.EndsWith("--no-edge", lines[2], StringComparison.Ordinal);
+
+        File.WriteAllText(_path, before);
+
+        foreach (var line in lines.Take(2))
+        {
+            var words = line.Split('"').SelectMany((part, i) => i % 2 == 1 ? [part] : part.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToArray();
+            Assert.Equal(0, Einzel.Cli.Program.Main(words[1..]));
+        }
+
+        Assert.Equal(sized, File.ReadAllText(_path));
+    }
+
+    /// <summary>A further plane of the detector is sized by its name, in the line that is journaled and in the picture that follows the drag.</summary>
+    [Fact]
+    public void AFurtherPlaneIsSizedByItsName()
+    {
+        var path = Path.Combine(_root, "marks.json");
+        File.WriteAllText(path, File.ReadAllText(_path).Replace(
+            "\"detector\": {", "\"detector\": { \"planes\": [ { \"name\": \"far side\", \"planePoint\": { \"value\": [-20, 0, 0], \"unit\": \"mm\" }, \"normal\": { \"value\": [1, 0, 0] }, \"radius\": { \"value\": 5, \"unit\": \"mm\" } } ],",
+            StringComparison.Ordinal));
+
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new PlaceEditor(session);
+        var mark = ViewportMarks.Of(ViewportCommand.Execute(path)).Single(m => m.Name == "far side");
+        var step = new ElectrodeStep('r', 1.5, [0.0, 0.0, 0.0]) { Face = ElectrodeCommand.Radius };
+
+        var drawn = PlaceEditor.Draw(path, session.Solves, mark, step, solve: true);
+        Assert.Equal(6.5, ViewportMarks.Of(drawn.Scene!).Single(m => m.Name == "far side").RadiusMm!.Value, 9);
+
+        editor.Click(mark);
+        Assert.True(editor.Make(step), editor.Refused);
+        editor.Show(ViewportCommand.Execute(path));
+        Assert.Equal("6.5", editor.SizeShown);
+        Assert.True(editor.TakeEdgeAway(), editor.Refused);
+
+        Assert.All(
+            session.Actions.Select(a => a.Command).Where(c => c.Contains("detector size", StringComparison.Ordinal)),
+            c => Assert.Contains("--plane \"far side\"", c, StringComparison.Ordinal));
+        Assert.Equal(2, session.Actions.Count(a => a.Command.Contains("detector size", StringComparison.Ordinal)));
     }
 }

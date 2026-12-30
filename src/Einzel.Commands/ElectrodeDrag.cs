@@ -176,7 +176,7 @@ public static class ElectrodeDrag
             double[] middle = [.. low.Zip(high, (a, b) => 0.5 * (a + b))];
             var off = ViewportPicture.StandoffWithin([.. high.Zip(low, (b, a) => b - a)]);
 
-            if (step is { Turned: true } && electrode.Blocks.Count > 0)
+            if ((step is { Turned: true } && electrode.Blocks.Count > 0) || electrode.Own.Count > 0)
             {
                 lines.AddRange(ElectrodeTurn.Taken(box, electrode, selected.Name, step).Select(line => OnPicture(line, matrix, widthPx, heightPx)));
                 break;

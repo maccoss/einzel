@@ -87,7 +87,7 @@ public static partial class ElectrodeCommand
     /// <summary>The axes an electrode's outline can run along, as letters: none where it cannot be shaped by its corners.</summary>
     /// <remarks>A cross-section's is z. A prism's is its own, and a box has three to choose from.</remarks>
     private static string OutlinesOf(JsonObject solve, JsonObject shape, bool volume) =>
-        Turned(solve) || shape["tiltHalfTurns"] is not null ? string.Empty
+        Turned(solve) || Tilted(shape) ? string.Empty
         : ((string?)shape["shape"], volume) switch
         {
             ("rectangle" or "polygon", false) => "z",
@@ -183,7 +183,7 @@ public static partial class ElectrodeCommand
 
             Require(
                 ways.Length > 0, FlagPath.Of("name"), $"'{target.Name}' cannot be shaped by its corners",
-                Turned(target.Solve) || target.Electrode["tiltHalfTurns"] is not null ? "it is turned: turn it back to where it was first, or change its settings"
+                Turned(target.Solve) || Tilted(target.Electrode) ? "it is turned: turn it back to where it was first, or change its settings"
                 : $"its shape is '{(string?)target.Electrode["shape"]}', and a rectangle, a box, a polygon and a prism are the ones that can be");
             Require(
                 change.Along is null || ways.Contains(change.Along, StringComparison.Ordinal), FlagPath.Of("along"),

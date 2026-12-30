@@ -39,18 +39,36 @@ internal static class Placement
         JsonObject root, IReadOnlyDictionary<string, Quantity>? values, string name, string stem, int axis, double by,
         IReadOnlyList<WrittenPlace> written, string? repeat = null, int copies = 1)
     {
-        var changed = new List<string>();
         var letter = "xyz"[axis];
         var said = $"{name} {Said(1e3 * by)} mm along {letter}";
 
-        if (written.Count == 0)
-        {
-            return [$"{said}: its position is written as numbers, which were changed"];
-        }
+        return written.Count == 0
+            ? [$"{said}: its position is written as numbers, which were changed"]
+            : Change(
+                root, values, said, stem + "Shift" + char.ToUpperInvariant(letter), $"How far '{name}' has been moved along {letter} from where the model's other settings put it.",
+                $"added to the formulas that place {name}", by, written, repeat, copies);
+    }
 
+    /// <summary>Makes what some formulas come to larger by a length, by the one setting that does that and nothing else, or by one of its own.</summary>
+    /// <param name="root">The document, which is changed.</param>
+    /// <param name="values">What each setting comes to, or null where they do not work out.</param>
+    /// <param name="said">What is being done, for the lines that say what changed.</param>
+    /// <param name="own">What a setting of its own is called.</param>
+    /// <param name="about">What that setting says of itself.</param>
+    /// <param name="added">What it was added to.</param>
+    /// <param name="by">How much, in meters.</param>
+    /// <param name="written">The formulas.</param>
+    /// <param name="repeat">What counts its copies, where it is repeated.</param>
+    /// <param name="copies">How many there are.</param>
+    /// <returns>What changed, a line each.</returns>
+    internal static IReadOnlyList<string> Change(
+        JsonObject root, IReadOnlyDictionary<string, Quantity>? values, string said, string own, string about, string added, double by,
+        IReadOnlyList<WrittenPlace> written, string? repeat = null, int copies = 1)
+    {
+        var changed = new List<string>();
         var parameters = Parameters(root);
 
-        void Change(string which)
+        void Set(string which)
         {
             var parameter = parameters[which]!.AsObject();
             var old = (double)parameter["value"]!;
@@ -65,25 +83,24 @@ internal static class Placement
             // Two ends each with a setting of its own, as a ring has its two radii: both go.
             if (written.Count == 2 && written.Select(w => Placing(root, values, [w], by, repeat, copies)).ToList() is [{ } one, { } other])
             {
-                Change(one);
-                Change(other);
+                Set(one);
+                Set(other);
 
                 return changed;
             }
 
-            setting = Unused(root, stem + "Shift" + char.ToUpperInvariant(letter));
-            parameters[setting] = Setting(
-                0.0, "mm", $"How far '{name}' has been moved along {letter} from where the model's other settings put it.");
+            setting = Unused(root, own);
+            parameters[setting] = Setting(0.0, "mm", about);
 
             foreach (var place in written)
             {
                 place.Rewrite(With(place.Expression, 1, setting));
             }
 
-            changed.Add($"new setting {setting}, added to the formulas that place {name}");
+            changed.Add($"new setting {setting}, {added}");
         }
 
-        Change(setting);
+        Set(setting);
 
         return changed;
     }

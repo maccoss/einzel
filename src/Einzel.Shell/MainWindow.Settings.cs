@@ -66,7 +66,7 @@ public sealed partial class MainWindow
         panels.SelectedItem = panels.Items.OfType<TabItem>().First(t => t.Header is "Scan");
         ReadIfUnread();
         TakeScanBoxes();
-        scan.Vary(row.Name);
+        scan.Vary(row.Varied);
         FillScanBoxes();
     }
 
@@ -182,6 +182,12 @@ public sealed partial class MainWindow
             return;
         }
 
+        GoTo(row);
+    }
+
+    // In whichever group it is listed, and whatever was being searched for.
+    private void GoTo(ParameterRow row)
+    {
         this.FindControl<TextBox>("ParameterSearch")!.Text = string.Empty;
         this.FindControl<ListBox>("SettingGroups")!.SelectedItem = row.Group;
         GoTo(row.Name);

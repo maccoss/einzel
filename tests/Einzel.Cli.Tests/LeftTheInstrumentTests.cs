@@ -154,6 +154,37 @@ public sealed class LeftTheInstrumentTests : IDisposable
         });
     }
 
+    /// <summary>The part that is drawn has as many points in it however long the ion flies on for afterwards.</summary>
+    [Fact]
+    public void HowLongItIsGoneForChangesNothingDrawn()
+    {
+        IReadOnlyList<TrajectoryPath> Drawn(double limitUs)
+        {
+            var path = Box(0.0, 1.0, m =>
+            {
+                m["parameters"]!["platePotential"]!["value"] = 400.0;
+                m["transport"]!["maximumFlightTime"] = JsonNode.Parse($$"""{ "value": {{limitUs}}, "unit": "us" }""");
+            });
+
+            var drawn = ViewportCommand.Execute(path).Trajectories;
+            File.Delete(path);
+
+            return drawn;
+        }
+
+        // Both long enough for all of them to be gone.
+        var (soon, late) = (Drawn(60.0), Drawn(6000.0));
+
+        Assert.NotEmpty(soon);
+        Assert.All(soon.Zip(late), pair =>
+        {
+            Assert.Equal("left the instrument", pair.First.Fate);
+            Assert.Equal("left the instrument", pair.Second.Fate);
+            Assert.True(pair.First.PointsMm.Count > 20, $"{pair.First.PointsMm.Count} points");
+            Assert.InRange(pair.Second.PointsMm.Count, 0.8 * pair.First.PointsMm.Count, 1.25 * pair.First.PointsMm.Count);
+        });
+    }
+
     /// <summary>One ion alone that left is said to have left, by a run and by a preview, and not that its integration ended.</summary>
     [Fact]
     public void OneIonThatLeftIsSaidTo()

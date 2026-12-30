@@ -7,12 +7,13 @@ using Einzel.Shell.Presentation;
 
 namespace Einzel.Shell;
 
-/// <summary>The lists above the settings: the kinds of ion over the ions', and the planes ions are recorded at over the flight's.</summary>
+/// <summary>The lists above the settings: the kinds of ion over the ions', the magnets over the field's, and the planes ions are recorded at over the flight's.</summary>
 public sealed partial class MainWindow
 {
     // Each list is a box a row, a button that adds one, a line that says what was refused, and the part they are in.
     private readonly NamedList _kinds = new("IonKinds", "IonAdd", "IonKindsRefused", "IonKindsPart", ModelSettings.Ions);
     private readonly NamedList _planes = new("Planes", "PlaneAdd", "PlanesRefused", "PlanesPart", ModelSettings.Flight);
+    private readonly NamedList _magnets = new("Magnets", "MagnetAdd", "MagnetsRefused", "MagnetsPart", ModelSettings.Field);
 
     private void WireNamedList(NamedList named)
     {
