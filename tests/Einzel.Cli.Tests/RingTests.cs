@@ -443,6 +443,24 @@ public sealed class RingTests : IDisposable
         }
     }
 
+    /// <summary>The edge of a hole through a ring's flat ends is at one of them, as declared.</summary>
+    [Fact]
+    public void AHoleInItsEndIsMeasuredThere()
+    {
+        var path = With(Ring());
+        Kept(path, ElectrodeCommand.Cut(path, "arc", new NewHole { RadiusMm = 0.75, Through = "z", AtMm = [57.25, 1.0, -0.5] }));
+
+        var scene = ViewportCommand.Execute(path);
+        var camera = new ViewportCamera(scene, (0.0, 0.0));
+        var matrix = camera.Matrix(Wide / High);
+        var near = matrix[10] < 0.0 ? 1.0 : -2.0;
+        var (x, y) = ViewportMeasure.Pixel(matrix, Wide, High, (58.0, 1.0, near));
+        var at = ViewportMeasure.At(scene, null, ViewportPicture.Compose(scene, 1.0, null, null, throughMetal: false), camera, matrix, Wide, High, x + 1.0, y)!;
+
+        Assert.Equal((58.0, 1.0, near), (Math.Round(at.PointMm.X, 9), Math.Round(at.PointMm.Y, 9), at.PointMm.Z));
+        Assert.Equal("xyz", at.Exact);
+    }
+
     /// <summary>An outline that is no rectangle has no one side to move, and goes any way all the same.</summary>
     [Fact]
     public void AnOutlineThatIsNoRectangleHasNoFaces()
