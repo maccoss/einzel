@@ -293,7 +293,64 @@ public sealed class ShapeTurnTests : IDisposable
         IsTurned(Metal(path), Metal(With("prism")), [52, 6, -1], ("x", 30.0), ("y", 20.0), ("z", 70.0));
     }
 
-    /// <summary>One that is moved, copied or put in a row while turned stands as it did, somewhere else.</summary>
+    /// <summary>The field of a turned one is that of the same metal written where the turn takes it: a rod along y turned to lie along x, and a wedge's box tilted.</summary>
+    [Fact]
+    public void ItsFieldIsThatOfTheMetalWhereItIsTurnedTo()
+    {
+        static void Charged(JsonObject shape) => shape["potential"] = new JsonObject { ["value"] = 100, ["unit"] = "V" };
+        static JsonObject Mm(double v) => new() { ["value"] = v, ["unit"] = "mm" };
+
+        // Not 1.5 mm in radius: that one touches a plane of mesh nodes along a line, and which side of it that falls is a rounding.
+        static void Rod(JsonObject shape)
+        {
+            Charged(shape);
+            shape["radius"] = Mm(1.6);
+        }
+
+        var rod = With("cylinder", Rod);
+        Turn(rod, "z", 90.0);
+        var lying = With("cylinder", c =>
+        {
+            Rod(c);
+            (c["axis"], c["lower"], c["upper"]) = ("x", Mm(49), Mm(55));
+        });
+
+        var block = With("prism", p =>
+        {
+            Charged(p);
+            p["vertices"] = new JsonArray([.. new[] { (49.0, 4.5), (55.0, 4.5), (55.0, 7.5), (49.0, 7.5) }.Select(v => (JsonNode)new JsonObject { ["x"] = Mm(v.Item1), ["y"] = Mm(v.Item2) })]);
+            (p["lower"], p["upper"]) = (Mm(-2), Mm(0));
+        });
+        Turn(block, "z", 25.0);
+        var tilted = With("box", Charged);
+        Turn(tilted, "z", 25.0);
+        Assert.NotNull(Written(block)["rotate"]);
+        Assert.NotNull(Written(tilted)["tiltHalfTurns"]);
+
+        foreach (var (one, other) in new[] { (rod, lying), (block, tilted) })
+        {
+            var (turned, written) = (FieldProbe.Open(one), FieldProbe.Open(other));
+            var (off, most) = (0.0, 0.0);
+
+            foreach (var x in new[] { 45.0, 48.0, 52.0, 56.0 })
+            {
+                foreach (var y in new[] { 0.0, 3.0, 6.0, 9.0 })
+                {
+                    foreach (var z in new[] { -4.0, -1.0, 2.0 })
+                    {
+                        var at = new Core.Geometry.Vec3(x, y, z);
+                        var volts = written.At(0, at, 0.0).PotentialV!.Value;
+                        off = Math.Max(off, Math.Abs(turned.At(0, at, 0.0).PotentialV!.Value - volts));
+                        most = Math.Max(most, volts);
+                    }
+                }
+            }
+
+            Assert.True(off < 1e-6 && most > 99.0, $"{off} V, of up to {most}");
+        }
+    }
+
+    /// <summary>One that is moved while turned stands as it did, somewhere else.</summary>
     [Fact]
     public void AMoveLeavesItsAngle()
     {

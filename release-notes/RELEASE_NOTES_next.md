@@ -61,7 +61,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - **Fly several kinds of ion from the window.** Add another in the Ions settings, name it, set its m/z and charge, or remove it. `einzel ion add`, `rename` and `remove` do the same.
 - **Add a part drawn in a CAD program from the window.** **Add electrode**, "part from a file", takes an STL or STEP file, asks for the unit an STL file does not say, and shows how large the part is.
   `einzel electrode add --shape mesh --file part.stl --file-unit in` does the same.
-- **Turn things in the window.** Drag the square at the end of the line from a source, a detector or a recording plane and the ions follow. A box or an imported part turns by degrees typed on its card.
+- **Turn things in the window.** Drag the square at the end of the line from a source, a detector or a recording plane and the ions follow. An electrode in a volume turns by degrees typed on its card, about any of the three axes, one after another; all but a sphere can (schema 0.39).
   `einzel source|detector|plane turn --facing` and `einzel electrode turn` do the same.
 - **Rename an electrode on its card**, or with `einzel electrode rename`.
 - **Shape an electrode by its corners**: press **Change**, then **Corners...**, and drag a corner. A ring becomes a cone and a plate a wedge. Drag one of the small handles between two corners to make another. `einzel electrode corner` does the same.
@@ -280,6 +280,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - Typing in the window is not lost when a list or a picture is brought up to date.
 - Undoing a tie, a new parameter or a removal is journaled as the `einzel parameter` command that does it.
 - `einzel test` goes on after a test that asks for something that cannot be answered, and says which failed and why.
+- An ion no longer flies through the metal on either side of a hole in a ring made by sweeping an outline (`revolve` with `subtract`), and the field beside such a hole is solved with that metal in it.
 - An extension that had answered is no longer refused for having returned nothing, which could happen when two copies of
   Einzel started one at the same moment, or when the computer was busy.
 - `einzel boundary` and `einzel optimize` with `--dry-run --json` exit 0. They had exited as a search that did not converge.
