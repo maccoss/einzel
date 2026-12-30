@@ -141,6 +141,15 @@ public sealed class ElectrodeEditorTests : IDisposable
         ProjectCommands.New(path, "template", "linear-ion-trap");
         var editor = new ElectrodeEditor(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
 
+        // The form opens on the first that can be moved, for each electrode chosen.
+        editor.Select(Clicked("detectorLeft"));
+        editor.Choose(4);
+        editor.Select(Clicked("rodXPlusUpper"));
+        Assert.Equal(2, editor.Corner);
+        Assert.True(editor.CornerMoves);
+        editor.Choose(4);
+        editor.Select(Clicked("detectorLeft"));
+        Assert.Equal(1, editor.Corner);
         editor.Select(Clicked("rodXPlusUpper"));
         var curve = editor.Corners.Single(c => c.Label.Contains("a curve of", StringComparison.Ordinal));
         editor.Choose(curve.Number);
@@ -154,6 +163,40 @@ public sealed class ElectrodeEditorTests : IDisposable
         var first = editor.CornerForm()[0].Value;
         editor.Select(Clicked("ring-3"));
         Assert.NotEqual(first, editor.CornerForm()[0].Value);
+    }
+
+    /// <summary>What was left as it was shown stays to the last digit, the history says a move whole, and another electrode starts afresh.</summary>
+    [Fact]
+    public void OnlyWhatWasTypedMoves()
+    {
+        var path = Path.Combine(_root, "trap.json");
+        ProjectCommands.New(path, "template", "linear-ion-trap");
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+
+        // Corner 5 of this rod is at 5.751953125 mm along x, which its box shows to six places.
+        editor.Select(Clicked("rodXPlusUpper"));
+        editor.Choose(5);
+        var form = editor.CornerForm();
+        form[1].Value = "0.2";
+        Assert.True(editor.PutCorner(form), editor.Status);
+        Assert.Contains("--by-mm 0,0.075", session.Actions.Last(a => a.Command.StartsWith("einzel electrode", StringComparison.Ordinal)).Command, StringComparison.Ordinal);
+
+        path = Path.Combine(_root, "box.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+        session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        editor = new ElectrodeEditor(session);
+        editor.Select(Clicked("plate"));
+        Assert.True(editor.Copy("0", "-22", "0"), editor.Status);
+        editor.Outline = 'y';
+        editor.Select(Clicked("plate2"));
+        Assert.Equal('x', editor.Outline);
+
+        editor.Select(Clicked("plate"));
+        Assert.True(editor.Move("1", "0.5", "0"), editor.Status);
+        var said = session.Journal.Entries[^1].Description;
+        Assert.Contains("1 mm along x", said, StringComparison.Ordinal);
+        Assert.Contains("0.5 mm along y", said, StringComparison.Ordinal);
     }
 
     /// <summary>A second frequency is made from the card, by the command line it journals, and the other electrodes have a box for it.</summary>

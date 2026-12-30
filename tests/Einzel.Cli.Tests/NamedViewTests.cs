@@ -83,6 +83,16 @@ public sealed class NamedViewTests : IDisposable
         Assert.Equal('x', ViewportPicture.ViewsFor(ViewportCommand.Execute(path)).Along);
     }
 
+    /// <summary>One whose ions stay in the middle is as wide as it is high, and that is not a length either.</summary>
+    [Fact]
+    public void ATrapTurnedAboutXIsSeenFromTheSideOfIt()
+    {
+        var path = Path.Combine(_directory, "held.json");
+        ProjectCommands.New(path, "example", "paul-trap-held");
+
+        Assert.Equal('x', ViewportPicture.ViewsFor(ViewportCommand.Execute(path)).Along);
+    }
+
     /// <summary>A cross-section's drawn depth is not its length.</summary>
     [Fact]
     public void ACrossSectionRunsAlongXHoweverDeepItIsDrawn()

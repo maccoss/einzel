@@ -149,8 +149,9 @@ public sealed partial class ElectrodeEditor
     {
         if (Target is { } now && (was is null || (was.Name, was.Element) != (now.Name, now.Element)))
         {
+            // Its first that can be moved: a rod may begin with the curve of its face.
             Outline = null;
-            Corner = 1;
+            Corner = Outlined.FirstOrDefault(c => c.AtMm is not null)?.Number ?? 1;
         }
 
         if (Target is not null)

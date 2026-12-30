@@ -201,6 +201,19 @@ public sealed class ElectrodeCornerTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("three corners", refused.Error.Constraint, StringComparison.Ordinal);
     }
 
+    /// <summary>A setting made for a corner of another electrode keeps its name, whichever outline it is used in.</summary>
+    [Fact]
+    public void ASettingOfAnotherElectrodeIsNotRenumbered()
+    {
+        var path = Model("empty-round-box");
+        Do(path, "ring", new CornerChange(2, [2, 0]));
+        File.WriteAllText(path, File.ReadAllText(path).Replace("ringCorner2ShiftX", "coneCorner2ShiftX", StringComparison.Ordinal));
+
+        Do(path, "ring", new CornerChange(1, [0, 0]) { Adds = true });
+        Assert.Equal([[45, 6], [51, 6], [57, 6], [55, 14], [45, 14]], Corners(path, "ring"));
+        Assert.Contains("coneCorner2ShiftX", Own(path));
+    }
+
     /// <summary>A corner written as a number is changed in its own unit, and none is added.</summary>
     [Fact]
     public void ANumberIsChangedInItsOwnUnit()
@@ -351,6 +364,20 @@ public sealed class ElectrodeCornerTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    /// <summary>A box may say what it would be turned about without being turned, and a prism may not.</summary>
+    [Fact]
+    public void ABoxThatNamesAnAxisItIsNotTurnedAboutIsShaped()
+    {
+        var path = Model("empty-3d-box");
+        var text = File.ReadAllText(path);
+        var named = text.Replace("\"shape\": \"box\",", "\"shape\": \"box\", \"tiltAxis\": \"y\",", StringComparison.Ordinal);
+        Assert.NotEqual(text, named);
+        File.WriteAllText(path, named);
+
+        Do(path, "plate", new CornerChange(1, [1, 0]) { Along = "z" });
+        Assert.DoesNotContain("tiltAxis", File.ReadAllText(path), StringComparison.Ordinal);
+    }
+
     /// <summary>The outline a view is taken to mean is the one it shows best, and moving the whole electrode takes its corners along.</summary>
     [Fact]
     public void TheOutlineIsTheOneTheViewShows()
@@ -370,6 +397,12 @@ public sealed class ElectrodeCornerTests(ITestOutputHelper output) : IDisposable
         var (from, to) = (First(null), First(new ElectrodeStep('x', 5, [5.0, 0.0, 0.0])));
         Assert.Equal(5.0 * from.AcrossPx, to.XPx - from.XPx, 1e-6);
 
+        // A corner can be made on the two long sides. The plate's ends are too short here for a handle between theirs, and none is offered while one is in hand.
+        var held = ElectrodeHandles.Of(scene, null, holding, declared, new ElectrodeStep('c', 1.0, [0.0, 0.0, 0.0]) { Corner = new CornerChange(1, [1.0, 0.0]) { Along = "z" } }, matrix, 900, 600, 'z');
+        Assert.Equal([1, 3], ElectrodeHandles.Of(scene, null, holding, declared, null, matrix, 900, 600, 'z').Where(h => h.Corner is { Adds: true }).Select(h => h.Corner!.Number));
+        Assert.Equal([1, 2, 3, 4], held.Where(h => h.Corner is not null).Select(h => h.Corner!.Number));
+        Assert.DoesNotContain(held, h => h.Corner is { Adds: true });
+
         // Shaped by its sides it has the handles of its sides; once an outline, those of its corners and its two ends.
         Assert.All(ElectrodeHandles.Of(scene, null, holding, declared, null, matrix, 900, 600), h => Assert.Null(h.Corner));
         Do(path, "plate", new CornerChange(1, [1, 0]) { Along = "z" });
@@ -377,6 +410,41 @@ public sealed class ElectrodeCornerTests(ITestOutputHelper output) : IDisposable
         var shaped = ElectrodeHandles.Of(scene, null, holding, ElectrodeCommand.Find(path, "plate", 0)!, null, iso, 900, 600, 'z');
         Assert.Equal(["low-z", "high-z"], shaped.Where(h => h.Corner is null).Select(h => h.Face));
         Assert.Equal(4, shaped.Count(h => h.Corner is { Adds: false }));
+
+        // They stand by the end nearer the eye, where the metal does not hide the corner: the plate runs from -9 to 9 mm along z, and this view is from in front.
+        var third = shaped.Single(h => h.Corner is { Adds: false, Number: 3 });
+
+        double Off(double z) => Math.Sqrt(
+            Math.Pow(third.XPx - (450 * (1 + (iso[0] * 65) + (iso[4] * 13) + (iso[8] * z) + iso[12])), 2)
+            + Math.Pow(third.YPx - (300 * (1 - (iso[1] * 65) - (iso[5] * 13) - (iso[9] * z) - iso[13])), 2));
+
+        Assert.Equal(10.0, Off(9.0), 1e-6);
+        Assert.True(Off(-9.0) > 20.0);
+    }
+
+    /// <summary>The handles of a repeated electrode are on the copy that was chosen, and a ring's outline is drawn on both sides of the axis.</summary>
+    [Fact]
+    public void ACopyHasItsOwnHandlesAndARingBothItsSides()
+    {
+        var path = Model("ion-funnel");
+        var scene = ViewportCommand.Execute(path);
+        double[] matrix = [.. new ViewportCamera(scene, ViewportPicture.Views["side"]).Matrix(1.5)];
+        ElectrodeHolding Copy(string name) => ViewportElectrodes.Of(scene).Single(e => e.Name == name);
+        var rings = ElectrodeCommand.Find(path, "ring-3", Copy("ring-3").Element)!;
+
+        ElectrodeHandle First(string copy) => ElectrodeHandles.Of(scene, null, Copy(copy), rings, null, matrix, 4000, 2667, 'z').First(h => h.Corner is not null);
+        double Along(string copy) => rings.CornersAlong('z', copy)[0].AtMm![0];
+
+        Assert.True(Along("ring-3") > Along("ring-0"));
+        Assert.Equal((Along("ring-3") - Along("ring-0")) * First("ring-0").AcrossPx, First("ring-3").XPx - First("ring-0").XPx, 1e-6);
+
+        var still = new ElectrodeStep('c', 0.0, [0.0, 0.0, 0.0]) { Corner = new CornerChange(1, [0.0, 0.0]) };
+        var lines = ElectrodeDrag.Outline(scene, null, Copy("ring-3"), rings, still, matrix, 4000, 2667);
+        var axis = 0.5 * 2667 * (1.0 - matrix[13]);
+
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(lines[0].Where((_, i) => i % 2 == 0), lines[1].Where((_, i) => i % 2 == 0));
+        Assert.All(lines[0].Zip(lines[1]).Where((_, i) => i % 2 == 1), p => Assert.True(Math.Abs(p.First + p.Second - (2 * axis)) < 1e-6 && p.First != p.Second));
     }
 
     /// <summary>The verb writes what the command gives, and a dry run writes nothing.</summary>
