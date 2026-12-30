@@ -6,7 +6,20 @@ namespace Einzel.Commands;
 /// <param name="YPx">From the top.</param>
 /// <param name="AcrossPx">How far right on the picture the face goes for each millimeter larger.</param>
 /// <param name="DownPx">How far down.</param>
-public sealed record ElectrodeHandle(string Face, double XPx, double YPx, double AcrossPx, double DownPx);
+public sealed record ElectrodeHandle(string Face, double XPx, double YPx, double AcrossPx, double DownPx)
+{
+    /// <summary>The corner it takes hold of, or makes between two, where it is a corner's and not a face's; <see cref="Face"/> is blank then.</summary>
+    public CornerChange? Corner { get; init; }
+
+    /// <summary>How far right a corner goes for each millimeter along the second of its outline's axes.</summary>
+    public double AcrossTooPx { get; init; }
+
+    /// <summary>How far down.</summary>
+    public double DownTooPx { get; init; }
+
+    /// <summary>Whether it is drawn as the one chosen.</summary>
+    public bool Chosen { get; init; }
+}
 
 /// <summary>Turns a drag of one face of an electrode into a change of its size.</summary>
 /// <remarks>
@@ -36,13 +49,16 @@ public static class ElectrodeHandles
     /// <param name="matrix">The matrix the picture is drawn with, column by column.</param>
     /// <param name="widthPx">The picture's width.</param>
     /// <param name="heightPx">Its height.</param>
+    /// <param name="outline">
+    /// The axis its outline runs along, of <see cref="DeclaredElectrode.Outlines"/>, where it is being shaped by its corners; null where by its faces.
+    /// </param>
     /// <returns>
-    /// One for each face it can be resized at that this view shows from the side; none for a face seen
+    /// One for each corner of the outline and one between each two, where it is given, and none of them where the view shows the outline from its edge. Then one for each face it can be resized at that this view shows from the side; none for a face seen
     /// nearly square on, since a pixel of it would be many millimeters.
     /// </returns>
     public static IReadOnlyList<ElectrodeHandle> Of(
         ViewportOutcome scene, IReadOnlySet<string>? hidden, ElectrodeHolding selected, DeclaredElectrode electrode,
-        ElectrodeStep? step, IReadOnlyList<double> matrix, double widthPx, double heightPx)
+        ElectrodeStep? step, IReadOnlyList<double> matrix, double widthPx, double heightPx, char? outline = null)
     {
         ArgumentNullException.ThrowIfNull(selected);
         ArgumentNullException.ThrowIfNull(electrode);
@@ -70,6 +86,11 @@ public static class ElectrodeHandles
         var scale = ElectrodeDrag.Scale(matrix, widthPx, heightPx);
         var handles = new List<ElectrodeHandle>();
 
+        if (outline is { } along)
+        {
+            handles.AddRange(ElectrodeOutline.Handles(scene, hidden, selected, electrode, along, step, matrix, widthPx, heightPx));
+        }
+
         double[] Out(double x, double r) => [x, r * outward[1], r * outward[2]];
 
         (double X, double Y) Along(double[] d) => (
@@ -96,7 +117,8 @@ public static class ElectrodeHandles
                 x, y));
         }
 
-        foreach (var face in electrode.Faces)
+        // One with sides of its own to move has its corners in their place while it is shaped by them.
+        foreach (var face in outline is null || electrode.Shape == "prism" ? electrode.Faces : [])
         {
             if (face == ElectrodeCommand.Radius)
             {
@@ -145,6 +167,20 @@ public static class ElectrodeHandles
         return handles;
     }
 
+    /// <summary>The axis that the outline a view shows best runs along.</summary>
+    /// <param name="electrode">The electrode.</param>
+    /// <param name="matrix">The matrix the picture is drawn with, column by column.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <returns>The axis, or null for one that cannot be shaped by its corners.</returns>
+    public static char? OutlineSeen(DeclaredElectrode electrode, IReadOnlyList<double> matrix, double widthPx, double heightPx)
+    {
+        ArgumentNullException.ThrowIfNull(electrode);
+        ArgumentNullException.ThrowIfNull(matrix);
+
+        return ElectrodeOutline.Seen(electrode, matrix, widthPx, heightPx);
+    }
+
     /// <summary>The handle at a place on the picture.</summary>
     /// <param name="handles">The handles, from <see cref="Of"/>.</param>
     /// <param name="xPx">The place, from the left.</param>
@@ -167,6 +203,11 @@ public static class ElectrodeHandles
     public static ElectrodeStep Drag(ElectrodeHandle handle, double acrossPx, double downPx)
     {
         ArgumentNullException.ThrowIfNull(handle);
+
+        if (handle.Corner is { } corner)
+        {
+            return ElectrodeOutline.Drag(handle, corner, acrossPx, downPx);
+        }
 
         var square = (handle.AcrossPx * handle.AcrossPx) + (handle.DownPx * handle.DownPx);
         var step = ElectrodeDrag.StepMm(Math.Sqrt(square));
@@ -241,11 +282,11 @@ public static class ElectrodeHandles
     }
 
     // The copy that was clicked, where the declaration stands for several.
-    private static (string Name, double[] Low, double[] High) PartOf(DeclaredElectrode electrode, string copy) =>
+    internal static (string Name, double[] Low, double[] High) PartOf(DeclaredElectrode electrode, string copy) =>
         electrode.Parts.FirstOrDefault(p => p.Name == copy, electrode.Parts[0]);
 
     // The corners of one copy, in the model's own axes, with a drag's change made.
-    private static (double[] Low, double[] High) Stands(DeclaredElectrode electrode, ElectrodeStep? step, double[] low, double[] high)
+    internal static (double[] Low, double[] High) Stands(DeclaredElectrode electrode, ElectrodeStep? step, double[] low, double[] high)
     {
         (low, high) = ([.. low], [.. high]);
 

@@ -947,10 +947,29 @@
                   </StackPanel>
                   </StackPanel>
                   <StackPanel Orientation="Horizontal" Spacing="6">
+                  <ToggleButton x:Name="ShapeCorners" Content="Corners..."
+                                ToolTip.Tip="Shape the electrode by its corners: drag one, add one, take one out or type where it goes. A plate becomes a wedge, a ring becomes a cone." />
                   <ToggleButton x:Name="CutHole" Content="Cut a hole..."
                                 ToolTip.Tip="Cut a round or rectangular hole right through the electrode. It goes with the electrode when that is moved, and its place and size are settings." />
                   <ToggleButton x:Name="RepeatElectrode" Content="Repeat..."
                                 ToolTip.Tip="Make a row of electrodes like this one, evenly spaced, as in an ion guide or a stack of rings. How many and how far apart are settings." />
+                  </StackPanel>
+                  <!-- `einzel electrode corner`. -->
+                  <StackPanel x:Name="CornerCard" Spacing="6" IsVisible="False" Margin="8,0,0,0">
+                    <TextBlock FontSize="12" Foreground="#505860" TextWrapping="Wrap"
+                               Text="Drag a round handle to move that corner, or a small one between two to make a corner there. Where there are none, the outline is seen from its edge: turn the picture." />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <ComboBox x:Name="CornerOutline" MinHeight="26" Padding="6,2" FontSize="12" AutomationProperties.Name="Which way the outline is seen" />
+                      <ComboBox x:Name="CornerWhich" MinHeight="26" Padding="6,2" FontSize="12" AutomationProperties.Name="Which corner" />
+                    </StackPanel>
+                    <TextBlock x:Name="CornerCurve" FontSize="12" Foreground="#505860" TextWrapping="Wrap" IsVisible="False" />
+                    <ItemsControl x:Name="CornerFields" Width="230" HorizontalAlignment="Left" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Button x:Name="CornerPut" Content="Put it there" ToolTip.Tip="Move this corner to the place typed" />
+                      <Button x:Name="CornerAdd" Content="Add one after" ToolTip.Tip="Make another corner half way to the next one" />
+                      <Button x:Name="CornerRemove" Content="Take out" ToolTip.Tip="Take this corner out of the outline, which then goes straight from the one before to the one after" />
+                    </StackPanel>
+                    <Button x:Name="CornerDone" Content="Done" MinWidth="56" />
                   </StackPanel>
                   <!-- `einzel electrode repeat`. -->
                   <StackPanel x:Name="RowCard" Spacing="6" IsVisible="False" Margin="8,0,0,0">

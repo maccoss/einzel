@@ -90,6 +90,8 @@ public sealed partial class ElectrodeEditor
     {
         var was = Target;
 
+        _copy = selected?.Name;
+
         try
         {
             Target = selected is null ? null : ElectrodeCommand.Find(_session.Journal.ModelPath, selected.Name, selected.Element);
@@ -111,6 +113,8 @@ public sealed partial class ElectrodeEditor
             Status = string.Empty;
             _noted = false;
         }
+
+        KeepCorner(was);
     }
 
     /// <summary>Moves the selected electrode by what was typed.</summary>
@@ -191,7 +195,7 @@ public sealed partial class ElectrodeEditor
     {
         ArgumentNullException.ThrowIfNull(step);
 
-        return step.Face is { } face ? Resize(face, step.Mm) : MoveBy(step.ByMm);
+        return step.Corner is { } corner ? Shape(corner) : step.Face is { } face ? Resize(face, step.Mm) : MoveBy(step.ByMm);
     }
 
     /// <summary>What a face of the selected electrode is called.</summary>
@@ -216,6 +220,11 @@ public sealed partial class ElectrodeEditor
     public string Said(ElectrodeStep step)
     {
         ArgumentNullException.ThrowIfNull(step);
+
+        if (step.Corner is { } corner)
+        {
+            return Said(corner);
+        }
 
         return step.Face is { } face
             ? string.Create(CultureInfo.InvariantCulture, $"{Math.Abs(step.Mm):0.######} mm {(step.Mm < 0.0 ? "smaller" : "larger")} {(face == ElectrodeCommand.Radius ? "in" : "at its")} {FaceName(face)}")

@@ -68,7 +68,9 @@ public sealed class MovePreview
 
         try
         {
-            var (text, outcome) = step.Face is { } face
+            var (text, outcome) = step.Corner is { } corner
+                ? ElectrodeCommand.Corner(modelPath, electrode.Name, corner, electrode.Element)
+                : step.Face is { } face
                 ? ElectrodeCommand.Resize(modelPath, electrode.Name, face, step.Mm, electrode.Element)
                 : ElectrodeCommand.Move(modelPath, electrode.Name, step.ByMm, electrode.Element);
 

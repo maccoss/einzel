@@ -1682,6 +1682,11 @@ public sealed partial class MainWindow : Window, IDisposable
                 _places?.Click(next);
             }
 
+            if (!_dragging && _handle?.Corner is { } corner)
+            {
+                ChooseCorner(corner.Number);
+            }
+
             DropElectrode(moved: _dragging);
         }
         else if (_dragFrom is not null && _drag == ViewportDrag.Turn && !_dragging && _view is { } clicked)

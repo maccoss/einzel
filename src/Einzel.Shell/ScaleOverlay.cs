@@ -144,6 +144,15 @@ public sealed class ScaleOverlay : Control
 
             foreach (var handle in handles)
             {
+                if (handle.Corner is { } corner)
+                {
+                    // Round, and smaller where it would make a corner and not move one.
+                    var size = corner.Adds ? HandlePx - 1.5 : HandlePx;
+
+                    context.DrawEllipse(handle.Chosen ? ghost.Brush : Brushes.White, ghost, new Point(handle.XPx, handle.YPx), size, size);
+                    continue;
+                }
+
                 context.DrawRectangle(Brushes.White, ghost, new Rect(handle.XPx - HandlePx, handle.YPx - HandlePx, 2.0 * HandlePx, 2.0 * HandlePx));
             }
         }

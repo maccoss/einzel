@@ -14,6 +14,7 @@ public static partial class Program
         "usage: einzel electrode list <model.json>\n"
         + "       einzel electrode move <model.json> --name <name> --by-mm x,y[,z]\n"
         + "       einzel electrode resize <model.json> --name <name> --face low-x|high-x|low-y|high-y|low-z|high-z|radius --grow-mm <d>\n"
+        + "       einzel electrode corner <model.json> --name <name> --corner <n> --by-mm a,b [--add] | --remove   [--along x|y|z]\n"
         + "       einzel electrode turn <model.json> --name <name> --about x|y|z --degrees <d>\n"
         + "       einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator>] [--rf-mhz <f>]]\n"
         + "       einzel electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]\n"
@@ -40,6 +41,8 @@ public static partial class Program
                 return ElectrodeMove(options);
             case "resize":
                 return ElectrodeResize(options);
+            case "corner":
+                return ElectrodeCorner(options);
             case "turn":
                 return ElectrodeTurn(options);
             case "set":
@@ -88,13 +91,15 @@ public static partial class Program
 
             var faces = e.Faces.Count == 0 ? string.Empty : $"  resizes at {string.Join(", ", e.Faces)}";
 
+            var corners = e.Corners.Count > 0 ? $"  {e.Corners.Count} corners" : e.Outlines.Length > 0 ? $"  corners along {string.Join(", ", e.Outlines.AsEnumerable())}" : string.Empty;
+
             var holds = (e.Volts is { } dc ? $"  holds {dc.ToString("G6", CultureInfo.InvariantCulture)} V" : string.Empty)
                 + string.Concat(e.Supplies.Where(s => s.Volts is not null and not 0.0).Select(s =>
                     $", {s.Volts!.Value.ToString("G6", CultureInfo.InvariantCulture)} V {(s.Drive.Length == 0 ? "RF" : s.Drive)}"));
 
             var turns = e.Turns.Length == 0 ? string.Empty : $"  turns about {string.Join(", ", e.Turns.AsEnumerable())}";
 
-            Console.Out.WriteLine($"  {e.Name + copies,-28} {e.Shape,-11} element {e.Element}  {place}{holds}  {moves}{faces}{turns}{(e.Holes == 0 ? string.Empty : e.Holes == 1 ? "  1 hole" : $"  {e.Holes} holes")}");
+            Console.Out.WriteLine($"  {e.Name + copies,-28} {e.Shape,-11} element {e.Element}  {place}{holds}  {moves}{faces}{corners}{turns}{(e.Holes == 0 ? string.Empty : e.Holes == 1 ? "  1 hole" : $"  {e.Holes} holes")}");
         }
 
         if (outcome.Electrodes.Count == 0)
@@ -128,6 +133,31 @@ public static partial class Program
         }
 
         return Finish(options, ElectrodeCommand.Resize(model, name, face!, grow!.Value, element));
+    }
+
+    private static int ElectrodeCorner(CommandLine options)
+    {
+        if (!Named(options, "corner", out var model, out var name, out var element)
+            || !TryWholeFlag(options, "corner", 0, 1, int.MaxValue, out var corner, "a corner's number, counted from 1,")
+            || !TryPlaceFlag(options, "by-mm", out var by)
+            || !TryChoiceFlag(options, "along", ["x", "y", "z"], out var along))
+        {
+            return (int)ExitCode.ValidationFailure;
+        }
+
+        if (corner == 0)
+        {
+            return UsageRefusal(options, ElectrodeUsage, "electrode corner needs --corner", FlagPath.Of("corner"));
+        }
+
+        if (by is null && !options.Has("add") && !options.Has("remove"))
+        {
+            return UsageRefusal(options, ElectrodeUsage, "say how far with --by-mm, or --add or --remove", FlagPath.Of("by-mm"));
+        }
+
+        var change = new CornerChange(corner, by ?? [0.0, 0.0]) { Adds = options.Has("add"), Removes = options.Has("remove"), Along = along };
+
+        return Finish(options, ElectrodeCommand.Corner(model, name, change, element));
     }
 
     private static int ElectrodeTurn(CommandLine options)

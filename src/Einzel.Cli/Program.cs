@@ -877,6 +877,8 @@ public static partial class Program
           electrode list <model.json>   the electrodes, where each is and which way it can move
           electrode move <model.json> --name <name> --by-mm x,y[,z]
           electrode resize <model.json> --name <name> --face <face> --grow-mm <d>
+          electrode corner <model.json> --name <name> --corner <n> --by-mm a,b [--add] | --remove   [--along x|y|z]
+                move one corner of its outline, add one after it, or take it out
           electrode turn <model.json> --name <name> --about x|y|z --degrees <d>
           electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator>] [--rf-mhz <f>]]
           electrode copy <model.json> --name <name> --by-mm x,y[,z] [--as <name>]

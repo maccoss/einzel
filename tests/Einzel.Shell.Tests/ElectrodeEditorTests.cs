@@ -53,6 +53,104 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.Contains("mod(copy, 2)", File.ReadAllText(path), StringComparison.Ordinal);
     }
 
+    /// <summary>A ring is shaped into a cone from its card and by a drag, each change a command that makes the same file when it is run again.</summary>
+    [Theory]
+    [InlineData("empty-round-box", "ring", null)]
+    [InlineData("empty-3d-box", "plate", 'y')]
+    public void AnElectrodeIsShapedByItsCorners(string template, string name, char? along)
+    {
+        var path = Path.Combine(_root, "shaped.json");
+        ProjectCommands.New(path, "template", template);
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+        var made = File.ReadAllText(path);
+
+        editor.Select(Clicked(name));
+        Assert.True(editor.HasCorners);
+        Assert.Null(editor.OutlineHeld(false));
+        Assert.Equal(along is null ? 0 : 3, editor.OutlineWays.Count);
+        editor.Outline = along;
+        Assert.Equal(along ?? 'z', editor.OutlineHeld(true));
+        Assert.Equal(["corner 1", "corner 2", "corner 3", "corner 4"], editor.Corners.Select(c => c.Label));
+
+        // Where it is, and somewhere else.
+        editor.Choose(2);
+        var form = editor.CornerForm();
+        Assert.Equal(along is null ? ["Along the axis, mm", "From the axis, mm"] : ["x, mm", "z, mm"], form.Select(f => f.Label));
+        Assert.False(editor.PutCorner(form));
+        form[0].Value = Moved(form[0].Value, 2.5);
+        Assert.True(editor.PutCorner(form), editor.Status);
+        editor.Select(Clicked(name));
+        Assert.Equal(2, editor.Corner);
+        Assert.Equal(form.Select(f => f.Value), editor.CornerForm().Select(f => f.Value));
+
+        // An outline shows its corners without being asked.
+        Assert.NotNull(editor.OutlineHeld(false));
+
+        Assert.True(editor.AddCorner(), editor.Status);
+        editor.Select(Clicked(name));
+        Assert.Equal(3, editor.Corner);
+        Assert.Equal(5, editor.Corners.Count);
+
+        var step = new ElectrodeStep('c', 1.0, [0.0, 0.0, 0.0]) { Corner = new CornerChange(3, [1.0, -0.5]) };
+        Assert.Equal(along is null ? "corner 3 +1 mm along the axis, -0.5 mm from the axis" : "corner 3 +1 mm x, -0.5 mm z", editor.Said(step));
+        Assert.True(editor.Make(step), editor.Status);
+        Assert.StartsWith("a new corner after corner 3, +1 mm", editor.Said(step with { Corner = step.Corner with { Adds = true } }), StringComparison.Ordinal);
+        editor.Select(Clicked(name));
+
+        // The last one taken out leaves the one before it chosen.
+        editor.Choose(5);
+        Assert.True(editor.RemoveCorner(), editor.Status);
+        editor.Select(Clicked(name));
+        Assert.Equal(4, editor.Corner);
+        Assert.Equal(4, editor.Corners.Count);
+
+        form = editor.CornerForm();
+        form[1].Value = "far";
+        Assert.False(editor.PutCorner(form));
+        Assert.True(editor.Refused);
+
+        var now = File.ReadAllText(path);
+        File.WriteAllText(path, made);
+
+        var commands = session.Actions.Select(a => a.Command).Where(c => c.StartsWith("einzel electrode corner", StringComparison.Ordinal)).ToList();
+
+        foreach (var command in commands)
+        {
+            Assert.Equal(0, Einzel.Cli.Program.Main([.. command.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1).Select(w => w.Trim('"'))]));
+        }
+
+        Assert.Equal(4, commands.Count);
+        Assert.Equal(4, session.Journal.Entries.Count);
+        Assert.Equal(now, File.ReadAllText(path));
+
+        static string Moved(string shown, double by) =>
+            (double.Parse(shown, CultureInfo.InvariantCulture) + by).ToString("0.######", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>A curve in an outline is listed and cannot be moved, and one of a set is shaped by where that one is.</summary>
+    [Fact]
+    public void ACurveIsNotACorner()
+    {
+        var path = Path.Combine(_root, "trap.json");
+        ProjectCommands.New(path, "template", "linear-ion-trap");
+        var editor = new ElectrodeEditor(new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human)));
+
+        editor.Select(Clicked("rodXPlusUpper"));
+        var curve = editor.Corners.Single(c => c.Label.Contains("a curve of", StringComparison.Ordinal));
+        editor.Choose(curve.Number);
+        Assert.False(editor.CornerMoves);
+        Assert.Empty(editor.CornerForm());
+        Assert.False(editor.PutCorner([]));
+
+        ProjectCommands.New(Path.Combine(_root, "funnel.json"), "template", "ion-funnel");
+        editor = new ElectrodeEditor(new ShellSession(Path.Combine(_root, "funnel.json"), new JournalAuthor("tester", AuthorKind.Human)));
+        editor.Select(Clicked("ring-0"));
+        var first = editor.CornerForm()[0].Value;
+        editor.Select(Clicked("ring-3"));
+        Assert.NotEqual(first, editor.CornerForm()[0].Value);
+    }
+
     /// <summary>A second frequency is made from the card, by the command line it journals, and the other electrodes have a box for it.</summary>
     [Fact]
     public void ASecondFrequencyIsMadeFromTheCard()

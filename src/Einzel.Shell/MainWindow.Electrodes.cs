@@ -44,6 +44,7 @@ public sealed partial class MainWindow
         this.FindControl<Button>("RenameElectrode")!.Click += (_, _) => Edited(_editor?.Rename(this.FindControl<TextBox>("ElectrodeCalled")!.Text));
         this.FindControl<Button>("RemoveElectrode")!.Click += (_, _) => Edited(_editor?.Remove());
 
+        WireCorners();
         WireHoles();
         WireRows();
         WireDrives();
@@ -100,6 +101,8 @@ public sealed partial class MainWindow
         this.FindControl<TextBlock>("MoveHint")!.Text = _editor?.Target?.Axes.Length > 0
             ? _editor.Target.Faces.Count > 0
                 ? "Drag it in the picture, or one of its handles to change its size. Or type how far, in millimeters:"
+                : _editor.OutlineHeld(false) is not null
+                ? "Drag it in the picture, or one of its corners to change its shape. Or type how far, in millimeters:"
                 : "Drag it in the picture, or type how far in millimeters:"
             : string.Empty;
         Show("MoveAbout", about);
@@ -201,6 +204,7 @@ public sealed partial class MainWindow
         List("ElectrodeResizing", "ResizeFace", [.. (_editor?.Target?.Faces ?? []).Select(f => _editor!.FaceName(f))]);
         List("ElectrodeTurning", "TurnAbout", _editor?.TurnWays ?? []);
         List("ElectrodeFilling", "FillWhich", _editor?.Holes ?? []);
+        ShowCornerForm();
         ShowHoleForm();
         ShowRowForm();
     }
@@ -218,7 +222,7 @@ public sealed partial class MainWindow
         kind.SelectedIndex = 0;
         this.FindControl<ItemsControl>("HoleFields")!.ItemTemplate = this.FindControl<ItemsControl>("AddFields")!.ItemTemplate;
 
-        cutting.IsCheckedChanged += (_, _) => FormAsked(cutting, "RepeatElectrode");
+        cutting.IsCheckedChanged += (_, _) => FormAsked(cutting, "RepeatElectrode", "ShapeCorners");
         kind.SelectionChanged += (_, _) => FillHoleForm();
         way.SelectionChanged += (_, _) => FillHoleForm();
         this.FindControl<Button>("CutCancel")!.Click += (_, _) => cutting.IsChecked = false;
@@ -286,7 +290,7 @@ public sealed partial class MainWindow
         var repeating = this.FindControl<ToggleButton>("RepeatElectrode")!;
 
         this.FindControl<ItemsControl>("RowFields")!.ItemTemplate = this.FindControl<ItemsControl>("AddFields")!.ItemTemplate;
-        repeating.IsCheckedChanged += (_, _) => FormAsked(repeating, "CutHole");
+        repeating.IsCheckedChanged += (_, _) => FormAsked(repeating, "CutHole", "ShapeCorners");
         this.FindControl<Button>("RepeatCancel")!.Click += (_, _) => repeating.IsChecked = false;
         this.FindControl<Button>("RepeatNow")!.Click += (_, _) =>
         {
@@ -347,14 +351,15 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>One form at a time: asking for either puts the other away.</summary>
-    private void FormAsked(ToggleButton asked, string other)
+    /// <summary>One form at a time: asking for any puts the others away.</summary>
+    private void FormAsked(ToggleButton asked, params string[] others)
     {
-        if (asked.IsChecked == true)
+        foreach (var other in asked.IsChecked == true ? others : [])
         {
             this.FindControl<ToggleButton>(other)!.IsChecked = false;
         }
 
+        ShowCornerForm();
         ShowHoleForm();
         ShowRowForm();
     }
@@ -368,7 +373,7 @@ public sealed partial class MainWindow
 
         repeating.IsVisible = target is not null;
         this.FindControl<StackPanel>("RowCard")!.IsVisible = show;
-        this.FindControl<StackPanel>("ElectrodeShaping")!.IsVisible = !show && !this.FindControl<StackPanel>("HoleCard")!.IsVisible;
+        this.FindControl<StackPanel>("ElectrodeShaping")!.IsVisible = !show && !Cornering && !this.FindControl<StackPanel>("HoleCard")!.IsVisible;
 
         if (!show)
         {
@@ -639,7 +644,7 @@ public sealed partial class MainWindow
             : Moving && _editor?.Target is { } target && _electrodes.Selected is { } selected && _drawn is { } scene
             ? (matrix, width, height) => (
                 ElectrodeDrag.Outline(scene, _electrodes.Hidden, selected, target, _step, matrix, width, height),
-                ElectrodeHandles.Of(scene, _electrodes.Hidden, selected, target, _step, matrix, width, height))
+                _editor.Marked(ElectrodeHandles.Of(scene, _electrodes.Hidden, selected, target, _step, matrix, width, height, _editor.OutlineHeld(Cornering)), Cornering))
             : null;
 
         PutCards();
