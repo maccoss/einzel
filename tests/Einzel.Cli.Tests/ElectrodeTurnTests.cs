@@ -452,6 +452,95 @@ public sealed class ElectrodeTurnTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// What is said of a hole as its box is resized is of the box's own sides: a side moved past where the hole ends has nothing to do with a hole that goes another way, and
+    /// one that leaves only what the hole has taken is refused.
+    /// </summary>
+    [Fact]
+    public void TheHoleOfATurnedOneIsJudgedByItsOwnSides()
+    {
+        string Cut(string through, IReadOnlyList<double>? size)
+        {
+            var path = With(part: false);
+            File.WriteAllText(path, ElectrodeCommand.Cut(path, "block", new NewHole { Through = through, RadiusMm = size is null ? 0.8 : null, SizeMm = size }).Text);
+            Turn(path, "z", 25.0);
+            return path;
+        }
+
+        // Along its own x, and it is made higher: the box round it goes past the end of the one round the hole.
+        var (_, higher) = ElectrodeCommand.Resize(Cut("x", null), "block", "high-y", 1.0);
+        Assert.True(higher.Applied);
+        Assert.DoesNotContain(higher.Notes, n => n.Contains("no longer does", StringComparison.Ordinal));
+
+        // A hole 5 by 4 in a plate 6 by 3 leaves a strip at each end, and then at neither.
+        var strips = Cut("z", [5.0, 4.0]);
+        var (text, one) = ElectrodeCommand.Resize(strips, "block", "high-x", -0.6);
+        Assert.True(one.Applied, string.Join("; ", one.Errors.Select(e => e.Constraint)));
+        File.WriteAllText(strips, text);
+        var (_, both) = ElectrodeCommand.Resize(strips, "block", "low-x", -0.6);
+        Assert.False(both.Applied);
+        Assert.Contains("nothing would be left", Assert.Single(both.Errors).Constraint, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Copies turned alike are resized together, and each is drawn where it is; turned each by its own angle no one change does it, and where the angle is not known, since the model does not
+    /// validate, the command says so.
+    /// </summary>
+    [Fact]
+    public void CopiesAreResizedOnlyWhereTheyAreTurnedAlike()
+    {
+        string Row(string angle) => With(part: false, block =>
+        {
+            block["repeat"] = JsonNode.Parse("""{ "count": { "expression": "2", "unit": "1" }, "index": "k" }""");
+            block["minX"] = new JsonObject { ["expression"] = "boxLength * (0.49 + 0.15 * k)" };
+            block["maxX"] = new JsonObject { ["expression"] = "boxLength * (0.55 + 0.15 * k)" };
+            (block["tiltAxis"], block["tiltHalfTurns"]) = ("z", new JsonObject { ["expression"] = angle });
+        });
+
+        var alike = Row("0.1");
+        var scene = ViewportCommand.Execute(alike);
+        var declared = ElectrodeCommand.Find(alike, "block", 0)!;
+        double[] matrix = [.. new ViewportCamera(scene, (0.0, 0.0)).Matrix(Wide / High)];
+
+        foreach (var k in new[] { 0, 1 })
+        {
+            var selected = ViewportElectrodes.Of(scene).Single(e => e.Name == $"block-{k}");
+            var line = ElectrodeDrag.Outline(scene, null, selected, declared, null, matrix, Wide, High)[0];
+            Assert.Equal(Px(matrix, 52.0 + (15.0 * k), 0.0, 0.0).X, 0.5 * (line.Where((_, i) => i % 2 == 0).Min() + line.Where((_, i) => i % 2 == 0).Max()), 0.1);
+        }
+
+        Assert.True(ElectrodeCommand.Resize(alike, "block-1", "high-x", 1.0).Outcome.Applied);
+
+        var refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.Resize(Row("0.1 + 0.1 * k"), "block", "high-x", 1.0));
+        Assert.Contains("each turned by a different angle", refused.Error.Constraint, StringComparison.Ordinal);
+
+        refused = Assert.Throws<EinzelException>(() => ElectrodeCommand.Resize(Row("0.1 + nothingOfTheName"), "block", "high-x", 1.0));
+        Assert.Contains("does not validate", refused.Error.Constraint, StringComparison.Ordinal);
+    }
+
+    /// <summary>The round handle of a part that is turned stands where a box's does that is turned as far: off the corner it has now and not off the box round it.</summary>
+    [Theory]
+    [InlineData(25.0)]
+    [InlineData(-40.0)]
+    public void TheRoundHandleOfATurnedPartIsOffItsOwnCorner(double degrees)
+    {
+        var at = Enumerable.Range(0, 2).Select(i => i == 1).Select(part =>
+        {
+            var path = With(part);
+            Turn(path, "z", degrees);
+            var (scene, selected, declared) = Drawn(path);
+            double[] matrix = [.. new ViewportCamera(scene, (0.0, 0.0)).Matrix(Wide / High)];
+            var middle = Px(matrix, 52.0, 6.0, -1.0);
+
+            // With no square handle to keep clear of, as a part has none.
+            var handle = ElectrodeTurn.Handle(declared, selected.Name, null, matrix, Wide, High, [])!;
+            return (X: handle.XPx - middle.X, Y: handle.YPx - middle.Y);
+        }).ToList();
+
+        Assert.Equal(at[0].X, at[1].X, 1e-3);
+        Assert.Equal(at[0].Y, at[1].Y, 1e-3);
+    }
+
     /// <summary>The handle of a turned box's side is on that side, is pulled the way the side faces, and asks for what it is pulled.</summary>
     [Fact]
     public void TheSidesOfATurnedOneHaveHandles()

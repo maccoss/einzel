@@ -231,7 +231,7 @@ public static partial class ElectrodeCommand
 
             if (model.Fields[element].Solve3D is { } volume)
             {
-                foreach (var e in volume.Electrodes.Where(e => Names(name, repeated, e.Name)).Select(InItsOwnAxes))
+                foreach (var e in volume.Electrodes.Where(e => Names(name, repeated, e.Name)))
                 {
                     foreach (var h in e.Holes)
                     {
