@@ -17,15 +17,15 @@ public static partial class ElectrodeCommand
     /// <summary>Every face an electrode may have, as a command line spells it.</summary>
     /// <remarks>
     /// Named by the axis and which end of it, since left and right are the picture's. In a cross-section
-    /// turned into rings <c>high-y</c> is the outside of the ring and <c>low-y</c> its bore. In a volume a ring's are <see cref="Radius"/> and <see cref="Inside"/>.
+    /// turned into rings <c>high-y</c> is the outside of the ring and <c>low-y</c> its bore. In a volume a ring's are <see cref="Radius"/> and <see cref="Inside"/>, and a part of one's <see cref="Begins"/> and <see cref="Ends"/> as well.
     /// </remarks>
-    public static IReadOnlyList<string> Faces { get; } = ["low-x", "high-x", "low-y", "high-y", "low-z", "high-z", Radius, Inside];
+    public static IReadOnlyList<string> Faces { get; } = ["low-x", "high-x", "low-y", "high-y", "low-z", "high-z", Radius, Inside, Begins, Ends];
 
     /// <summary>Makes an electrode larger or smaller at one face, leaving its other faces where they are.</summary>
     /// <param name="modelPath">The model document.</param>
     /// <param name="name">Its name; one copy's name resizes the whole repeated set.</param>
     /// <param name="face">Which face, of <see cref="Faces"/>.</param>
-    /// <param name="growMm">How much larger, in millimeters: how far the face goes outward, and less than zero for smaller.</param>
+    /// <param name="grow">How much larger, in millimeters: how far the face goes outward, and less than zero for smaller. In degrees where a part of a ring begins or ends.</param>
     /// <param name="element">The field element, or null where the name is in one only.</param>
     /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
     /// <remarks>
@@ -35,7 +35,7 @@ public static partial class ElectrodeCommand
     /// </remarks>
     /// <exception cref="EinzelException">There is no such electrode, or it has no such face.</exception>
     public static (string Text, ElectrodeEditOutcome Outcome) Resize(
-        string modelPath, string name, string face, double growMm, int? element = null)
+        string modelPath, string name, string face, double grow, int? element = null)
     {
         ArgumentNullException.ThrowIfNull(face);
 
@@ -43,10 +43,11 @@ public static partial class ElectrodeCommand
         var target = edit.Find(name, element);
 
         Require(
-            double.IsFinite(growMm) && growMm != 0.0, FlagPath.Of("grow-mm"),
-            "a change of size is a finite distance other than zero", "give millimeters, less than zero to make it smaller");
+            double.IsFinite(grow) && grow != 0.0, FlagPath.Of(GoesRound(face) ? "grow-deg" : "grow-mm"),
+            GoesRound(face) ? "a change of how far round it goes is a finite angle other than zero" : "a change of size is a finite distance other than zero",
+            $"give {(GoesRound(face) ? "degrees" : "millimeters")}, less than zero to make it smaller");
 
-        edit.Resize(target, face, 1e-3 * growMm);
+        edit.Resize(target, face, GoesRound(face) ? grow : 1e-3 * grow);
 
         return edit.Finish("resize", target);
     }
@@ -288,7 +289,7 @@ public static partial class ElectrodeCommand
 
     private sealed partial class Editing
     {
-        // Settings, with how much each is to change by, in meters.
+        // Settings, with how much each is to change by, in meters or in radians.
         private sealed record Change(IReadOnlyList<(string Setting, double By)> Settings);
 
         // Whether a resize takes all there is of an electrode between two faces, or of its radius.
@@ -305,9 +306,18 @@ public static partial class ElectrodeCommand
                 ? [.. Copies(target).Select(copy => 1e3 * At(target, bore, copy)).OfType<double>()] : [];
             var solid = bores.Count > 0 && bores.All(r => r <= AxisMm);
 
+            var part = ring is not null && _before.Model is { } model
+                && RingsOf(model, target.Element, target.Name, target.Electrode["repeat"] is not null) is { Count: > 0 } rings && !rings.Exists(r => r.Whole);
+
+            if (GoesRound(face) && part && !Turned(target.Solve) && !Stuck(target.Electrode))
+            {
+                Sweep(target, face, grow);
+                return;
+            }
+
             if (SideAt(target, ring, face) is not { } at || (solid && bored))
             {
-                var has = ring is not null ? RingFaces(target.Solve, target.Electrode, ring, solid) : FacesOf(target.Solve, target.Electrode, target.Volume, solid).ToList();
+                var has = ring is not null ? RingFaces(target.Solve, target.Electrode, ring, solid, part) : FacesOf(target.Solve, target.Electrode, target.Volume, solid).ToList();
 
                 throw Refusal(
                     FlagPath.Of("face"), $"'{target.Name}' has no face '{face}' that can be moved by itself",
@@ -356,7 +366,7 @@ public static partial class ElectrodeCommand
             if (formulas.Count == 0)
             {
                 _changed.Add($"{said}: that face is written as a number, which was changed");
-                MoveBack(target, face, back);
+                MoveBack(target, $"the side across from {face}", back);
                 return;
             }
 
@@ -382,6 +392,13 @@ public static partial class ElectrodeCommand
                 change = new Change([(setting, grow)]);
             }
 
+            Set(said, change);
+            MoveBack(target, $"the side across from {face}", back);
+        }
+
+        // Carries out a change of settings, and says what each was and is.
+        private void Set(string said, Change change)
+        {
             var each = change.Settings.Select(c =>
             {
                 var parameter = Parameters[c.Setting]!.AsObject();
@@ -393,7 +410,6 @@ public static partial class ElectrodeCommand
             });
 
             _changed.Add($"{said}: {string.Join(", ", each)}");
-            MoveBack(target, face, back);
         }
 
         // The numbers that place a face, those of the side across from it, a middle that may go with it, and which way is outward; null where there is no such face.
@@ -410,11 +426,11 @@ public static partial class ElectrodeCommand
                 : null;
         }
 
-        private void MoveBack(Target target, string face, double[] back)
+        private void MoveBack(Target target, string stays, double[] back)
         {
             if (back.Any(d => d != 0.0))
             {
-                _changed.Add($"{target.Name} turns about its middle, so it is moved as well, and the side across from {face} stays where it is:");
+                _changed.Add($"{target.Name} turns about its middle, so it is moved as well, and {stays} stays where it is:");
                 Move(target, back);
             }
         }
@@ -440,11 +456,11 @@ public static partial class ElectrodeCommand
 
             double[] half = [0.0, 0.0, 0.0];
 
-            // Of a part of a ring a radius is a side as well: the box round it, whose middle it turns about, goes that way.
-            if (face is Radius or Inside)
+            // Of a part of a ring a radius is a side as well, and so is where it begins: the box round it, whose middle it turns about, goes that way.
+            if (OfARing(face))
             {
                 var part = RingsOf(_before.Model!, target.Element, target.Name, target.Electrode["repeat"] is not null)[0];
-                var (was, now) = (part.Box(null, 0.0), part.Box(face, face == Radius ? 1e3 * by : -1e3 * by));
+                var (was, now) = (part.Box(null, 0.0), part.Box(face, GoesRound(face) ? by : face == Radius ? 1e3 * by : -1e3 * by));
 
                 half = [.. Enumerable.Range(0, 3).Select(a => 0.5 * (now.Low[a] + now.High[a] - was.Low[a] - was.High[a]))];
             }
@@ -537,7 +553,7 @@ public static partial class ElectrodeCommand
         /// Only settings nothing else in the document uses, the same as for a move, and found the same way,
         /// by asking the formulas of every copy and at the distance wanted.
         /// </remarks>
-        private Change? Sizing(Target target, string[] goes, string[] stays, string[] spare, double by)
+        private Change? Sizing(Target target, string[] goes, string[] stays, string[] spare, double by, Dimension? of = null)
         {
             if (_values is not { } values)
             {
@@ -548,7 +564,7 @@ public static partial class ElectrodeCommand
             var face = goes[0];
             var free = goes.Concat(stays).SelectMany(ExpressionEvaluator.References).Distinct(StringComparer.Ordinal)
                 .Where(n => Parameters[n] is JsonObject declared && declared["value"] is not null
-                    && values.TryGetValue(n, out var stands) && stands.Dimension == Dimension.LengthDimension
+                    && values.TryGetValue(n, out var stands) && stands.Dimension == (of ?? Dimension.LengthDimension)
                     && !SetByAPhase(n) && Uses(n) == mine.Sum(e => Count(e, n)))
                 .Order(StringComparer.Ordinal).ToList();
 
@@ -625,7 +641,7 @@ public static partial class ElectrodeCommand
 
                 foreach (var (setting, by) in change)
                 {
-                    at[setting] = Quantity.From(at[setting].SiValue + by, "m");
+                    at[setting] = Quantity.From(at[setting].SiValue + by, at[setting].Dimension == Dimension.Dimensionless ? "1" : "m");
                 }
 
                 return ExpressionEvaluator.Evaluate(expression, at, "/electrode").SiValue - from;

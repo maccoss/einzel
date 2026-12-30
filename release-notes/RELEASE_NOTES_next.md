@@ -68,6 +68,7 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - **Turn an electrode by dragging**: press **Change** and drag the round handle off its corner. It goes to whole degrees, and to square when it is close. The holes in it turn with it, so an aperture plate can be tilted.
   One that is turned can be cut, and pulled larger or smaller by its sides, without turning it back: each goes along its own axes. The box drawn round it is turned with it.
 - **A ring, or a curved plate, is added in a volume from the window**, and moved, resized and turned like the other shapes: a sector analyzer is two of them. `einzel electrode add --shape ring`.
+  A curved plate has a handle off each end as well, which makes it longer or shorter round its axis (`einzel electrode resize --face ends --grow-deg 15`).
   In the format, `centerX`, `centerY` and `centerZ` say where the axis of a `revolve` stands (schema 0.40). An older document that has them there had them ignored, and does not now.
 - **A card can be dragged aside** by the bar with three dots above it, where it lies over what you are working on.
 - **Cut a hole in an electrode from its card**, round or rectangular. It is offered where the ions meet the metal, goes with the electrode when that is moved or turned, and can be filled in again. `einzel electrode cut` and `fill` do the same.

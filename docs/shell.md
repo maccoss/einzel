@@ -1656,7 +1656,7 @@ clicked at all.
 
 **A handle stands off each face, and dragging it moves that face alone** (`ElectrodeHandles`). It is off
 the metal and not the edge itself, since a plate is often a few pixels thick and there would be nowhere left to
-move it by. A ring has four: its ends, its outside and its bore, which can be closed and no further. A rod has its ends and its radius, and a ring in a volume its bore as well; a curved plate's stand on the middle of the plate. A face seen nearly square on
+move it by. A ring has four: its ends, its outside and its bore, which can be closed and no further. A rod has its ends and its radius, and a ring in a volume its bore as well; a curved plate's stand on the middle of the plate, and it has one more off each end, which is taken round the plate's axis: that end goes to a whole number of degrees, and to square within three of it, and the other stays where it is. Those two are not there while the plate is seen from its edge. A face seen nearly square on
 has none until the picture is turned. The handles are on the electrode and not on its mirror image, whose
 box grows with it. The steps are the round ones a move goes in, the line at the foot of the window says how
 much larger or smaller, and **Larger by this** on the card does the same by typing. What is written is

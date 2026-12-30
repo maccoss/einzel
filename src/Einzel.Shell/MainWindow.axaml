@@ -952,9 +952,10 @@
                     <ComboBox x:Name="ResizeFace" MinHeight="26" Padding="6,2" FontSize="12"
                               AutomationProperties.Name="Which side to make larger or smaller" />
                     <TextBox x:Name="GrowBy" Width="58" MinHeight="26" Padding="5,3" FontSize="12"
-                             AutomationProperties.Name="How much larger, in millimeters" />
+                             AutomationProperties.Name="How much larger" />
+                    <TextBlock x:Name="GrowUnit" Text="mm" FontSize="12" VerticalAlignment="Center" />
                     <Button x:Name="ResizeBy" Content="Larger by this"
-                            ToolTip.Tip="Move that side outward by the distance typed, less than zero to make the electrode smaller. The other sides stay where they are." />
+                            ToolTip.Tip="Move that side outward by what is typed, less than zero to make the electrode smaller. The other sides stay where they are." />
                   </StackPanel>
                   <StackPanel x:Name="ElectrodeTurning" Orientation="Horizontal" Spacing="6">
                     <ComboBox x:Name="TurnAbout" MinHeight="26" Padding="6,2" FontSize="12"

@@ -215,6 +215,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         ["face"] = ("high-x", "left"),
         ["degrees"] = ("10", "abc"),
         ["grow-mm"] = ("0.1", "abc"),
+        ["grow-deg"] = ("10", "abc"),
         ["element"] = ("0", "first"),
         ["size-mm"] = ("1,1", "1"),
         ["radius-mm"] = ("0.5", "abc"),
@@ -320,6 +321,7 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         [("electrode repeat", "by-mm")] = ["{root}/models/rods.json", "--dry-run", "--name", "rodXPlus", "--count", "2"],
         [("electrode fill", "name")] = ["{root}/models/holed.json", "--dry-run"],
         [("electrode resize", "grow-mm")] = ["{root}/models/lens.json", "--dry-run", "--name", "center", "--face", "high-x"],
+        [("electrode resize", "grow-deg")] = ["{root}/models/arc.json", "--dry-run", "--name", "arc", "--face", "ends"],
         [("gas flow", "file")] = ["{root}/models/gassy.json", "--dry-run"],
         [("gas flow", "remove")] = ["{root}/models/gassy.json", "--dry-run"],
         [("gas pressure", "file")] = ["{root}/models/gassy.json", "--dry-run", "--unit", "mbar"],
@@ -655,6 +657,10 @@ public sealed class CommandLineMatrixTests(ITestOutputHelper output) : IDisposab
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "mixture.json"), "--from-template", "einzel-lens"]));
         Assert.Equal(0, Program.Main(["ion", "add", Path.Combine(_root, "models", "mixture.json"), "--mz", "600"]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "box.json"), "--from-template", "empty-3d-box"]));
+        Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "arc.json"), "--from-template", "empty-3d-box"]));
+        Assert.Equal(0, Program.Main([
+            "electrode", "add", Path.Combine(_root, "models", "arc.json"), "--shape", "ring", "--name", "arc", "--at-mm", "50,0,0", "--inner-mm", "4", "--outer-mm", "6", "--length-mm", "4",
+            "--axis", "z", "--from-deg", "10", "--to-deg", "90", "--volts", "0"]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "holed.json"), "--from-template", "empty-3d-box"]));
         Assert.Equal(0, Program.Main(["electrode", "cut", Path.Combine(_root, "models", "holed.json"), "--name", "plate", "--radius-mm", "2"]));
         Assert.Equal(0, Program.Main(["new", Path.Combine(_root, "models", "planes.json"), "--from-template", "einzel-lens"]));

@@ -877,7 +877,7 @@ public static partial class Program
                 --set <name>=<value>    change one, in its own declared unit
           electrode list <model.json>   the electrodes, where each is and which way it can move
           electrode move <model.json> --name <name> --by-mm x,y[,z]
-          electrode resize <model.json> --name <name> --face <face> --grow-mm <d>
+          electrode resize <model.json> --name <name> --face <face> --grow-mm <d> | --face begins|ends --grow-deg <a>
           electrode corner <model.json> --name <name> --corner <n> --by-mm a,b [--add] | --remove   [--along x|y|z]
                 move one corner of its outline, add one after it, or take it out
           electrode turn <model.json> --name <name> --about x|y|z --degrees <d>

@@ -138,27 +138,36 @@ public sealed partial class ElectrodeEditor
 
     /// <summary>Makes the selected electrode larger or smaller at one face, by what was typed.</summary>
     /// <param name="face">The face, of <see cref="ElectrodeCommand.Faces"/>.</param>
-    /// <param name="grow">How much larger, in millimeters; less than zero for smaller.</param>
+    /// <param name="grow">How much larger, in <see cref="GrowsBy"/>; less than zero for smaller.</param>
     /// <returns>Whether the model changed.</returns>
     public bool Resize(string face, string? grow)
     {
-        if (Number(grow) is { } mm)
+        if (Number(grow) is { } much)
         {
-            return Resize(face, mm);
+            return Resize(face, much);
         }
 
         _noted = false;
-        Status = "How much larger is a number of millimeters, less than zero for smaller.";
+        Status = ElectrodeCommand.GoesRound(face)
+            ? "How much longer is a number of degrees, less than zero for shorter."
+            : "How much larger is a number of millimeters, less than zero for smaller.";
         return false;
     }
 
     /// <summary>Makes the selected electrode larger or smaller at one face.</summary>
     /// <param name="face">The face, of <see cref="ElectrodeCommand.Faces"/>.</param>
-    /// <param name="growMm">How much larger, in millimeters; less than zero for smaller.</param>
+    /// <param name="grow">How much larger, in <see cref="GrowsBy"/>; less than zero for smaller.</param>
     /// <returns>Whether the model changed.</returns>
-    public bool Resize(string face, double growMm) => Target is { } t && Do(
-        () => ElectrodeCommand.Resize(_session.Journal.ModelPath, t.Name, face, growMm, t.Element),
-        path => $"einzel electrode resize {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --face {face} --grow-mm {Written(growMm)}");
+    public bool Resize(string face, double grow) => Target is { } t && Do(
+        () => ElectrodeCommand.Resize(_session.Journal.ModelPath, t.Name, face, grow, t.Element),
+        path => ElectrodeCommand.GoesRound(face)
+            ? $"einzel electrode resize {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --face {face} --grow-deg {Written(grow)}"
+            : $"einzel electrode resize {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --face {face} --grow-mm {Written(grow)}");
+
+    /// <summary>What a face is made larger by: degrees where a part of a ring begins or ends, and millimeters anywhere else.</summary>
+    /// <param name="face">The face, or null for none.</param>
+    /// <returns>The unit, as it stands beside the box.</returns>
+    public static string GrowsBy(string? face) => ElectrodeCommand.GoesRound(face) ? "deg" : "mm";
 
     /// <summary>What can be done to the selected electrode by dragging, above the boxes for how far; empty where it cannot be moved.</summary>
     public string DragHint => Target is not { Axes.Length: > 0 } t ? string.Empty
@@ -218,6 +227,8 @@ public sealed partial class ElectrodeEditor
         {
             (ElectrodeCommand.Radius, _) => "radius",
             (ElectrodeCommand.Inside, _) => "bore",
+            (ElectrodeCommand.Begins, _) => "where it begins",
+            (ElectrodeCommand.Ends, _) => "where it ends",
             ("low-y", true) => "bore",
             ("high-y", true) => "outside",
             _ => $"{face.Split('-')[0]} {face[^1]} side",
@@ -226,11 +237,12 @@ public sealed partial class ElectrodeEditor
 
     /// <summary>How much larger something is at a face, in words.</summary>
     /// <param name="face">Which.</param>
-    /// <param name="mm">How much, less than zero for smaller.</param>
+    /// <param name="much">How much, less than zero for smaller.</param>
     /// <param name="radial">Whether its y sides are a ring's bore and outside.</param>
     /// <returns>As in "2 mm larger at its high x side".</returns>
-    internal static string Grown(string face, double mm, bool radial = false) =>
-        string.Create(CultureInfo.InvariantCulture, $"{Math.Abs(mm):0.######} mm {(mm < 0.0 ? "smaller" : "larger")} {(face == ElectrodeCommand.Radius ? "in" : "at its")} {FaceName(face, radial)}");
+    internal static string Grown(string face, double much, bool radial = false) => ElectrodeCommand.GoesRound(face)
+        ? string.Create(CultureInfo.InvariantCulture, $"{Math.Abs(much):0.######} degrees {(much < 0.0 ? "shorter" : "longer")} {FaceName(face, radial)}")
+        : string.Create(CultureInfo.InvariantCulture, $"{Math.Abs(much):0.######} mm {(much < 0.0 ? "smaller" : "larger")} {(face == ElectrodeCommand.Radius ? "in" : "at its")} {FaceName(face, radial)}");
 
     /// <summary>What a drag has done so far, in words.</summary>
     /// <param name="step">The drag.</param>

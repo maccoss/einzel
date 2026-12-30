@@ -255,7 +255,7 @@ public sealed class RingTests : IDisposable
         var start = File.ReadAllText(path);
         var was = Metal(path);
 
-        Assert.Equal(["low-z", "high-z", "radius", "bore"], ElectrodeCommand.List(path).Electrodes[0].Faces);
+        Assert.Equal("low-z high-z radius bore" + (to < 360.0 ? " begins ends" : string.Empty), string.Join(' ', ElectrodeCommand.List(path).Electrodes[0].Faces));
 
         // A place on each side, at 20 degrees round it, and the way out of the metal there.
         var (c, s) = (Math.Cos(Math.PI / 9.0), Math.Sin(Math.PI / 9.0));
@@ -349,7 +349,7 @@ public sealed class RingTests : IDisposable
         double[] matrix = [.. new ViewportCamera(scene, ViewportPicture.Views[view]).Matrix(Wide / High)];
         var holding = ViewportElectrodes.Of(scene).Single(e => e.Name == "arc");
         var declared = ElectrodeCommand.Find(path, "arc", holding.Element)!;
-        var handles = ElectrodeHandles.Of(scene, null, holding, declared, null, matrix, Wide, High).Where(h => h.Turning is null).ToList();
+        var handles = ElectrodeHandles.Of(scene, null, holding, declared, null, matrix, Wide, High).Where(h => h.Turning is null && h.Sweep is null).ToList();
 
         Assert.Equal(faces.Split(' '), handles.Select(h => h.Face));
 
@@ -396,6 +396,222 @@ public sealed class RingTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// A part of a ring is made longer at either end by any number of degrees, written as numbers, as settings or as formulas, turned or not: the other end, its radii and its
+    /// length stay where they are, and the metal is that of a ring declared so.
+    /// </summary>
+    /// <param name="axis">The axis it is round.</param>
+    /// <param name="face">Which end.</param>
+    /// <param name="degrees">How much longer.</param>
+    /// <param name="turned">How far it is turned about another axis first.</param>
+    /// <param name="written">How its angles are written.</param>
+    [Theory]
+    [InlineData("z", "ends", 25.0, 0.0, "settings")]
+    [InlineData("z", "begins", 25.0, 0.0, "settings")]
+    [InlineData("x", "ends", -30.0, 0.0, "settings")]
+    [InlineData("y", "begins", 240.0, 0.0, "settings")]
+    [InlineData("z", "ends", 25.0, 0.0, "numbers")]
+    [InlineData("z", "begins", 25.0, 0.0, "numbers")]
+    [InlineData("z", "ends", 25.0, 0.0, "backward")]
+    [InlineData("z", "begins", 25.0, 0.0, "backward")]
+    [InlineData("z", "ends", 25.0, 0.0, "one setting")]
+    [InlineData("z", "begins", -25.0, 0.0, "one setting")]
+    [InlineData("z", "ends", 25.0, 0.0, "middle and width")]
+    [InlineData("z", "ends", 25.0, 35.0, "settings")]
+    [InlineData("z", "begins", -25.0, 35.0, "settings")]
+    public void APartOfARingIsMadeLongerAtOneEnd(string axis, string face, double degrees, double turned, string written)
+    {
+        var path = With(Ring(axis, 10.0, 90.0));
+
+        if (written != "settings")
+        {
+            var model = JsonNode.Parse(File.ReadAllText(path))!;
+            var arc = model["fields"]![0]!["solve3d"]!["electrodes"]![0]!;
+            var settings = model["parameters"]!.AsObject();
+            settings.Remove("arcBeginsAt");
+            settings.Remove("arcEndsAt");
+            static JsonNode By(string formula) => new JsonObject { ["expression"] = formula };
+            static JsonNode Of(double value) => new JsonObject { ["value"] = value, ["unit"] = "1" };
+            settings["at"] = JsonNode.Parse("""{ "value": 50, "unit": "deg" }""");
+            settings["width"] = JsonNode.Parse("""{ "value": 80, "unit": "deg" }""");
+
+            (arc["fromHalfTurns"], arc["toHalfTurns"]) = written switch
+            {
+                "numbers" => (Of(10.0 / 180.0), Of(0.5)),
+                "backward" => (Of(0.5), Of(10.0 / 180.0)),
+                "one setting" => (By("width / 3.141592653589793 / 8"), By("width / 3.141592653589793 * 9 / 8")),
+                _ => (By("(at - width / 2) / 3.141592653589793"), By("(at + width / 2) / 3.141592653589793")),
+            };
+            File.WriteAllText(path, model.ToJsonString());
+        }
+
+        if (turned != 0.0)
+        {
+            Kept(path, ElectrodeCommand.Turn(path, "arc", "x", turned));
+        }
+
+        var before = Metal(path);
+        var said = Kept(path, ElectrodeCommand.Resize(path, "arc", face, degrees));
+        var after = Metal(path);
+        var (from, to) = face == "ends" ? (10.0, 90.0 + degrees) : (10.0 - degrees, 90.0);
+
+        Assert.Equal(from, 180.0 * after.FromHalfTurns, 1e-9);
+        Assert.Equal(to, 180.0 * after.ToHalfTurns, 1e-9);
+        Assert.Contains(said.Changed, c => c.Contains($"degrees {(degrees > 0.0 ? "longer" : "shorter")} where it {face}", StringComparison.Ordinal));
+        Assert.Equal(written is "one setting", said.Changed.Any(c => c.StartsWith("new setting arcGrow" + (face == "ends" ? "Ends" : "Begins"), StringComparison.Ordinal)));
+
+        // The other end is the same metal in the same place, turned as it was.
+        var near = face == "ends" ? 12.0 : 88.0;
+        var within = 0;
+
+        for (var k = 0; k < 60; k++)
+        {
+            var (angle, r, h) = ((near + (k % 5) - 3.0) / 180.0, 3e-3 + (1e-3 * (k % 7) * 0.71), 1e-3 * (axis switch { "x" => 52.0, "y" => 1.0, _ => -0.5 } - 1.7 + (k % 4)));
+            var (a, b) = axis switch { "x" => (1, 2), "y" => (0, 2), _ => (0, 1) };
+            double[] p = [before.CenterX, before.CenterY, before.CenterZ];
+            double[] own = [0.0, 0.0, 0.0];
+            (own[a], own[b], own["xyz".IndexOf(axis, StringComparison.Ordinal)]) = (r * double.CosPi(angle), r * double.SinPi(angle), h);
+            p = [.. p.Zip(own, (c, o) => c + o)];
+            p = before.TurnedBy(aboutMiddle: true) is { } turn ? [.. Turned(turn, p)] : p;
+
+            within += before.SignedDistance(p[0], p[1], p[2]) < 0.0 ? 1 : 0;
+            Assert.True(
+                before.SignedDistance(p[0], p[1], p[2]) < 0.0 == after.SignedDistance(p[0], p[1], p[2]) < 0.0,
+                $"{180.0 * angle} degrees, {1e3 * r} mm out, {1e3 * h} along: {before.SignedDistance(p[0], p[1], p[2])} and {after.SignedDistance(p[0], p[1], p[2])}");
+        }
+
+        Assert.InRange(within, 10, 50);
+
+        // Again, and it is the same setting that changes.
+        var count = JsonNode.Parse(File.ReadAllText(path))!["parameters"]!.AsObject().Count;
+        Kept(path, ElectrodeCommand.Resize(path, "arc", face, -degrees));
+        Assert.Equal(count, JsonNode.Parse(File.ReadAllText(path))!["parameters"]!.AsObject().Count);
+        Assert.Equal(before.FromHalfTurns, Metal(path).FromHalfTurns, 1e-12);
+        Assert.Equal(before.ToHalfTurns, Metal(path).ToHalfTurns, 1e-12);
+        Assert.Equal(before.CenterY, Metal(path).CenterY, 1e-9);
+    }
+
+    private static double[] Turned(Core.Geometry.TurnAbout turn, double[] p)
+    {
+        var (x, y, z) = turn.Turn.Apply(p[0] - turn.X, p[1] - turn.Y, p[2] - turn.Z);
+        return [turn.X + x, turn.Y + y, turn.Z + z];
+    }
+
+    /// <summary>It is not closed and not taken away, a whole ring has no end, and the two units are not mixed up.</summary>
+    [Fact]
+    public void ARingIsNotClosedByItsEnds()
+    {
+        var path = With(Ring("z", 10.0, 90.0));
+        Assert.Contains("less than 280 leaves it open", Assert.Throws<EinzelException>(() => ElectrodeCommand.Resize(path, "arc", "ends", 280.0)).Errors[0].Suggestion, StringComparison.Ordinal);
+        Assert.Contains("less than 80 leaves some", Assert.Throws<EinzelException>(() => ElectrodeCommand.Resize(path, "arc", "begins", -80.0)).Errors[0].Suggestion, StringComparison.Ordinal);
+        Assert.Equal("/args/--grow-deg", Assert.Throws<EinzelException>(() => ElectrodeCommand.Resize(path, "arc", "begins", 0.0)).Errors[0].Path);
+
+        var whole = With(Ring());
+        Assert.Equal(["low-z", "high-z", "radius", "bore"], ElectrodeCommand.Find(whole, "arc", 0)!.Faces);
+        Assert.Contains("no face 'ends'", Assert.Throws<EinzelException>(() => ElectrodeCommand.Resize(whole, "arc", "ends", 5.0)).Errors[0].Constraint, StringComparison.Ordinal);
+
+        Assert.Equal((int)ExitCode.ValidationFailure, Program.Main(["electrode", "resize", path, "--name", "arc", "--face", "ends", "--grow-mm", "5"]));
+        Assert.Equal((int)ExitCode.ValidationFailure, Program.Main(["electrode", "resize", path, "--name", "arc", "--face", "radius", "--grow-deg", "5"]));
+        Assert.Equal(90.0, 180.0 * Metal(path).ToHalfTurns, 1e-9);
+        Assert.Equal(0, Program.Main(["electrode", "resize", path, "--name", "arc", "--face", "ends", "--grow-deg", "5"]));
+        Assert.Equal(95.0, 180.0 * Metal(path).ToHalfTurns, 1e-9);
+    }
+
+    /// <summary>
+    /// Each end has a handle just off it, which is taken round the axis: the end goes where the mouse is, however far round, and while it is dragged everything drawn is where it will be.
+    /// </summary>
+    /// <param name="axis">The axis the ring is round.</param>
+    /// <param name="view">A view that shows it.</param>
+    /// <param name="turned">How far it is turned about x.</param>
+    [Theory]
+    [InlineData("z", "side", 0.0)]
+    [InlineData("y", "top", 0.0)]
+    [InlineData("z", "iso", 0.0)]
+    [InlineData("z", "side", 25.0)]
+    public void AnEndIsTakenRoundTheAxis(string axis, string view, double turned)
+    {
+        var path = With(Ring(axis, 10.0, 90.0));
+
+        if (turned != 0.0)
+        {
+            Kept(path, ElectrodeCommand.Turn(path, "arc", "x", turned));
+        }
+
+        var scene = ViewportCommand.Execute(path);
+        double[] matrix = [.. new ViewportCamera(scene, ViewportPicture.Views[view]).Matrix(Wide / High)];
+        var holding = ViewportElectrodes.Of(scene).Single(e => e.Name == "arc");
+        var declared = ElectrodeCommand.Find(path, "arc", holding.Element)!;
+        var handles = ElectrodeHandles.Of(scene, null, holding, declared, null, matrix, Wide, High);
+
+        foreach (var (face, grows) in new[] { ("begins", new[] { 20.0, -50.0, 200.0, 0.0 }), ("ends", [20.0, -50.0, 200.0, -79.0, 279.0]) })
+        {
+            var handle = handles.Single(h => h.Face == face);
+
+            // What it is held round is the ring's axis, which both ends share.
+            var (ox, oy) = (handle.XPx - handle.AcrossPx, handle.YPx - handle.DownPx);
+            var other = handles.Single(h => h.Sweep is not null && h.Face != face);
+            Assert.Equal(other.XPx - other.AcrossPx, ox, 1e-6);
+            Assert.Equal(other.YPx - other.DownPx, oy, 1e-6);
+
+            foreach (var grow in grows)
+            {
+                // The mouse, taken round that far.
+                var (cos, sin) = (double.CosPi((face == "ends" ? grow : -grow) / 180.0), double.SinPi((face == "ends" ? grow : -grow) / 180.0));
+                var step = ElectrodeHandles.Drag(
+                    handle, (cos * handle.AcrossPx) + (sin * handle.AcrossTooPx) - handle.AcrossPx, (cos * handle.DownPx) + (sin * handle.DownTooPx) - handle.DownPx);
+
+                Assert.Equal((face, grow), (step.Face, step.Mm));
+
+                if (grow == 0.0)
+                {
+                    continue;
+                }
+
+                var resized = Path.Combine(_root, "longer.json");
+                var (text, outcome) = ElectrodeCommand.Resize(path, "arc", face, step.Mm);
+                Assert.True(outcome.Applied, string.Join("\n", outcome.Errors));
+                File.WriteAllText(resized, text);
+
+                var redrawn = ViewportCommand.Execute(resized);
+                var after = ElectrodeCommand.Find(resized, "arc", holding.Element)!;
+                var there = ElectrodeHandles.Of(redrawn, null, holding, after, null, matrix, Wide, High).Where(h => h.Turning is null).ToList();
+                var during = ElectrodeHandles.Of(scene, null, holding, declared, step, matrix, Wide, High).Where(h => h.Turning is null).ToList();
+
+                Assert.Equal(there.Select(h => h.Face), during.Select(h => h.Face));
+                Assert.All(there.Zip(during), p =>
+                {
+                    Assert.Equal(p.First.XPx, p.Second.XPx, 0.02);
+                    Assert.Equal(p.First.YPx, p.Second.YPx, 0.02);
+                });
+
+                // Nearer the mouse than half a pixel: it is held where it was taken.
+                var held = during.Single(h => h.Face == face);
+                Assert.Equal(ox + (cos * handle.AcrossPx) + (sin * handle.AcrossTooPx), held.XPx, 0.5);
+                Assert.Equal(oy + (cos * handle.DownPx) + (sin * handle.DownTooPx), held.YPx, 0.5);
+            }
+        }
+
+        // Seen from its edge a ring goes nowhere the mouse could follow.
+        double[] edge = [.. new ViewportCamera(scene, ViewportPicture.Views[axis == "z" ? "top" : "side"]).Matrix(Wide / High)];
+        Assert.Equal(turned != 0.0, ElectrodeHandles.Of(scene, null, holding, declared, null, edge, Wide, High).Any(h => h.Sweep is not null));
+    }
+
+    /// <summary>The end goes to a whole degree, to square within three, and never past the other end.</summary>
+    [Fact]
+    public void AnEndGoesToAWholeDegree()
+    {
+        ElectrodeHandle Held(string face, double at, double goes) => new(face, 100.0, 0.0, 100.0, 0.0) { DownTooPx = -100.0, Sweep = new RingSweep(at, goes) };
+        double Taken(ElectrodeHandle handle, double by) =>
+            ElectrodeHandles.Drag(handle, (100.0 * double.CosPi(by / 180.0)) - 100.0, -100.0 * double.SinPi(by / 180.0)).Mm;
+
+        Assert.Equal(7.5, Taken(Held("ends", 62.5, 50.0), 7.3));
+        Assert.Equal(27.5, Taken(Held("ends", 62.5, 50.0), 25.0));
+        Assert.Equal(-7.0, Taken(Held("begins", 40.0, 50.0), 7.2));
+        Assert.Equal(0.0, Taken(Held("begins", 40.0, 50.0), 0.3));
+        Assert.Equal(-49.0, Taken(Held("ends", 62.0, 50.0), -49.6));
+        Assert.Equal(309.0, Taken(Held("ends", 62.0, 50.0), -50.6));
+    }
+
     /// <summary>A moved handle is where the ring has been taken, while it is being dragged.</summary>
     [Fact]
     public void ItsHandlesGoWithIt()
@@ -409,6 +625,8 @@ public sealed class RingTests : IDisposable
 
         Kept(path, ElectrodeCommand.Move(path, "arc", [0.0, 1.5, 0.0]));
         var after = ElectrodeHandles.Of(ViewportCommand.Execute(path), null, holding, ElectrodeCommand.Find(path, "arc", holding.Element)!, null, matrix, Wide, High);
+
+        Assert.Contains("begins", declared.Faces);
 
         foreach (var face in declared.Faces)
         {

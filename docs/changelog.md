@@ -756,3 +756,11 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   **What was refused was explained in commands.** "Run 'einzel scan' over the same range first", in a window with a Scan tab. Each command a message can name has its place in the window now, `Words.Places`, and a test reads the engine's source for every one it names and the window's for each place.
 
   A single ion's landing in a gas carried no word of being one history, and Check mesh judged it as though it were more: what the flight time had been given and the new figure had not. Results listed its figures by the alphabet, an energy plateau before the flight time.
+
+- **A curved plate is made longer or shorter by dragging either end round its axis**, and by `einzel electrode resize --face begins|ends --grow-deg`. Its two radii and its two flat ends had handles, and how far round it goes, which is what a sector is built for, had two boxes in the
+  settings. It was refused as having no such side. The end goes where the mouse is seen from the axis, so more than half a turn can be taken in one drag, and it stops a degree short of closing: a whole ring has no end to open it again by.
+
+  A plate turned out of its plane is held by the middle of its box, and that middle moves as the plate grows. It is moved back by what the other end would have gone, as for a side.
+
+  An angle is a number of half turns in the file, or a formula over settings in degrees. The rule a side is moved by finds the setting there too, once it is told that what it is looking for is not a length. The one line that changed a setting by "meters" whatever it was a number of threw for these, inside a
+  catch that takes a throw for "this setting does not do", so every plate got a new setting beside the two it had. The test asks which setting was changed, and not only where the metal went.

@@ -148,7 +148,8 @@ variable `EINZEL_COMPUTE` to `cpu` keeps every solve on the processor; unset, or
 | `einzel outline <model.json> [--set <name>=<value>]` | The declared parameters with their units, bounds, descriptions and what each resolves to in SI, and the model's ions, gas and flight; `--set` changes one, in the unit listed. A value outside its bounds is written and exits 1, and stderr says it was written and gives the command that puts it back |
 | `einzel electrode list <model.json>` | The electrodes: shape, where each is, which way it can move and which faces it can be resized at |
 | `einzel electrode move <model.json> --name <name> --by-mm x,y[,z]` | Move one (see "Moving and adding electrodes") |
-| `einzel electrode resize <model.json> --name <name> --face <face> --grow-mm <d>` | Larger or smaller at one face: `low-x`, `high-x`, `low-y`, `high-y`, `low-z`, `high-z` or `radius` |
+| `einzel electrode resize <model.json> --name <name> --face <face> --grow-mm <d>` | Larger or smaller at one face: `low-x`, `high-x`, `low-y`, `high-y`, `low-z`, `high-z`, `radius` or `bore` |
+| `einzel electrode resize <model.json> --name <name> --face begins\|ends --grow-deg <a>` | A curved plate longer or shorter at one end |
 | `einzel electrode corner <model.json> --name <name> --corner <n> --by-mm a,b [--add] [--along x\|y\|z]` | Move one corner of its outline, or with `--add` make a new one after it |
 | `einzel electrode corner <model.json> --name <name> --corner <n> --remove [--along x\|y\|z]` | Take a corner out |
 | `einzel electrode turn <model.json> --name <name> --about x\|y\|z --degrees <d>` | Turn one about its own middle: anything in a volume but a sphere |
@@ -476,7 +477,7 @@ A hole cut in the electrode that comes out at the face goes with it, so a plate 
 something round has no end that goes with a `radius`; where the metal grows past one, the command says that it no longer comes out.
 
 A disk, a sphere and a cylinder have one face round them, `radius`, and a cylinder and a prism have their two
-ends. A polygon is shaped by its corners (`corner`, below). A ring in a volume has its two ends, its outside, `radius`, and its `bore`. Any other swept shape, a printed board and a CAD part have no face that goes by itself: their size is in
+ends. A polygon is shaped by its corners (`corner`, below). A ring in a volume has its two ends, its outside, `radius`, and its `bore`; a part of one has where it `begins` and `ends` round its axis as well, which go by `--grow-deg` and not by millimeters. It can be made neither nothing nor a whole ring that way. Any other swept shape, a printed board and a CAD part have no face that goes by itself: their size is in
 their own settings. The sides of a turned electrode are called by its own axes, as they were before it was turned, and the side across from the one that moves stays where it is. One with a hole that does not turn with it is refused. One that would leave nothing of the electrode, or only what a hole has taken, is not written, and neither is
 one that would make a bore less than nothing: 4 mm larger at `low-y` closes a bore of 4 mm in radius, and 6 mm is refused. A ring that
 reaches the axis has no bore, so it has no `low-y`.

@@ -157,12 +157,7 @@ public static class ElectrodeTurn
     /// <returns>The turn that has the handle point where the mouse is, seen in the plane it goes round in.</returns>
     internal static ElectrodeStep Drag(ElectrodeHandle handle, ElectrodeTurning turning, double acrossPx, double downPx)
     {
-        // Where the mouse is, as so much of the way the handle pointed and so much of a quarter turn on from that.
-        var (x, y) = (handle.AcrossPx + acrossPx, handle.DownPx + downPx);
-        var whole = (handle.AcrossPx * handle.DownTooPx) - (handle.DownPx * handle.AcrossTooPx);
-        var along = ((x * handle.DownTooPx) - (y * handle.AcrossTooPx)) / whole;
-        var quarter = ((handle.AcrossPx * y) - (handle.DownPx * x)) / whole;
-        var pulled = Math.Atan2(quarter, along) * 180.0 / Math.PI;
+        var pulled = Pulled(handle, acrossPx, downPx);
 
         // Brought back to where it was taken hold of, it is left as it was, at whatever angle that is.
         if (Math.Abs(pulled) < LeastPulled)
@@ -170,12 +165,58 @@ public static class ElectrodeTurn
             return new ElectrodeStep(turning.About, 0.0, [0.0, 0.0, 0.0]) { Turned = true };
         }
 
-        var stands = turning.FromDegrees + pulled;
-        var square = 90.0 * Math.Round(stands / 90.0);
-        var degrees = Math.Round((Math.Abs(stands - square) <= SquareWithin ? square : Math.Round(stands)) - turning.FromDegrees, 9);
+        var degrees = Math.Round(Rounded(turning.FromDegrees + pulled) - turning.FromDegrees, 9);
 
         // Half way round, a box with no hole in it is the box it was.
         return new ElectrodeStep(turning.About, degrees % turning.AlikeDegrees == 0.0 ? 0.0 : degrees, [0.0, 0.0, 0.0]) { Turned = true };
+    }
+
+    // How far round the mouse has taken a handle, in degrees: where it is, as so much of the way the handle pointed and so much of a quarter turn on from that.
+    private static double Pulled(ElectrodeHandle handle, double acrossPx, double downPx)
+    {
+        var (x, y) = (handle.AcrossPx + acrossPx, handle.DownPx + downPx);
+        var whole = (handle.AcrossPx * handle.DownTooPx) - (handle.DownPx * handle.AcrossTooPx);
+        var along = ((x * handle.DownTooPx) - (y * handle.AcrossTooPx)) / whole;
+        var quarter = ((handle.AcrossPx * y) - (handle.DownPx * x)) / whole;
+
+        return Math.Atan2(quarter, along) * 180.0 / Math.PI;
+    }
+
+    // A whole number of degrees, and square where it is near it.
+    private static double Rounded(double degrees)
+    {
+        var square = 90.0 * Math.Round(degrees / 90.0);
+
+        return Math.Abs(degrees - square) <= SquareWithin ? square : Math.Round(degrees);
+    }
+
+    /// <summary>The least a drag leaves of a part of a ring, and of the gap in it, in degrees.</summary>
+    public const double LeastLeft = 1.0;
+
+    /// <summary>How much longer a drag of one end of a part of a ring makes it.</summary>
+    /// <param name="handle">The handle, as it was when the drag began.</param>
+    /// <param name="sweep">How far round the part goes, and where that end is.</param>
+    /// <param name="acrossPx">How far right the mouse has gone.</param>
+    /// <param name="downPx">How far down.</param>
+    /// <returns>Degrees, less than zero for shorter: the end is where the mouse is, seen from the axis, and never past the other end.</returns>
+    internal static double Longer(ElectrodeHandle handle, RingSweep sweep, double acrossPx, double downPx)
+    {
+        var pulled = Pulled(handle, acrossPx, downPx);
+
+        if (Math.Abs(pulled) < LeastPulled)
+        {
+            return 0.0;
+        }
+
+        var way = handle.Face == ElectrodeCommand.Ends ? 1.0 : -1.0;
+        var (least, most) = (Math.Min(0.0, LeastLeft - sweep.GoesDegrees), Math.Max(0.0, 360.0 - LeastLeft - sweep.GoesDegrees));
+
+        // More than half way round one way is less than half the other to whoever only sees where the mouse is; only one of the two leaves a part of a ring. In the last degree
+        // before the other end it stops.
+        var grow = way * pulled;
+        grow = grow >= most + LeastLeft ? grow - 360.0 : grow <= least - LeastLeft ? grow + 360.0 : grow;
+
+        return Math.Round(Math.Clamp(way * (Rounded(sweep.AtDegrees + (way * grow)) - sweep.AtDegrees), least, most), 9);
     }
 
     /// <summary>The line that joins the handle to the electrode's corner, so that it is seen to belong to it.</summary>

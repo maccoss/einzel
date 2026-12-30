@@ -502,7 +502,7 @@ public static partial class ElectrodeCommand
                 {
                     Repeated = electrode["repeat"] is not null,
                     Radial = Rings(solve),
-                    Faces = ring is not null ? RingFaces(solve, electrode, ring, rings.All(r => r.InnerMm <= AxisMm))
+                    Faces = ring is not null ? RingFaces(solve, electrode, ring, rings.All(r => r.InnerMm <= AxisMm), rings.Count > 0 && !rings.Exists(r => r.Whole))
                         : [.. FacesOf(solve, electrode, volume, parts.Count > 0 && !parts.Any(p => p.Low[1] > AxisMm))],
                     Rings = rings,
                     Turns = TurnsOf(solve, electrode, volume, Square(model, element, electrode, name)),

@@ -241,7 +241,7 @@ public sealed record VerbFlags(
             ["copy", "dry-run"], ["at-mm", "axis", "element", "file", "file-unit", "from-deg", "inner-mm", "length-mm", "name", "outer-mm", "radius-mm", "shape", "size-mm", "to-deg", "volts"], 2, required: 2),
         ["electrode copy"] = Of(["dry-run"], ["as", "by-mm", "element", "name"], 2, required: 2),
         ["electrode move"] = Of(["dry-run"], ["by-mm", "element", "name"], 2, required: 2),
-        ["electrode resize"] = Of(["dry-run"], ["element", "face", "grow-mm", "name"], 2, required: 2),
+        ["electrode resize"] = Of(["dry-run"], ["element", "face", "grow-deg", "grow-mm", "name"], 2, required: 2),
         ["electrode corner"] = Of(["add", "dry-run", "remove"], ["along", "by-mm", "corner", "element", "name"], 2, required: 2),
         ["electrode turn"] = Of(["dry-run"], ["about", "degrees", "element", "name"], 2, required: 2),
         ["electrode set"] = Of(["dry-run"], ["drive", "element", "name", "rf-mhz", "rf-volts", "volts"], 2, required: 2),

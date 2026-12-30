@@ -14,6 +14,7 @@ public static partial class Program
         "usage: einzel electrode list <model.json>\n"
         + "       einzel electrode move <model.json> --name <name> --by-mm x,y[,z]\n"
         + "       einzel electrode resize <model.json> --name <name> --face low-x|high-x|low-y|high-y|low-z|high-z|radius|bore --grow-mm <d>\n"
+        + "       einzel electrode resize <model.json> --name <name> --face begins|ends --grow-deg <a>       (a part of a ring)\n"
         + "       einzel electrode corner <model.json> --name <name> --corner <n> --by-mm a,b [--add] | --remove   [--along x|y|z]\n"
         + "       einzel electrode turn <model.json> --name <name> --about x|y|z --degrees <d>\n"
         + "       einzel electrode set <model.json> --name <name> [--volts <v>] [--rf-volts <v> [--drive <generator>] [--rf-mhz <f>]]\n"
@@ -121,12 +122,24 @@ public static partial class Program
     {
         if (!Named(options, "resize", out var model, out var name, out var element)
             || !TryChoiceFlag(options, "face", ElectrodeCommand.Faces, out var face)
-            || !TryNumberFlag(options, "grow-mm", "how much larger in millimeters, less than zero for smaller", out var grow))
+            || !TryNumberFlag(options, "grow-mm", "how much larger in millimeters, less than zero for smaller", out var grow)
+            || !TryNumberFlag(options, "grow-deg", "how much longer in degrees, less than zero for shorter", out var longer))
         {
             return (int)ExitCode.ValidationFailure;
         }
 
-        foreach (var (flag, given) in new (string, bool)[] { ("face", face is not null), ("grow-mm", grow is not null) })
+        // A plate is made larger by millimeters, and a part of a ring longer by degrees.
+        var round = ElectrodeCommand.GoesRound(face);
+
+        if (face is not null && (round ? grow : longer) is not null)
+        {
+            return UsageRefusal(
+                options, ElectrodeUsage, $"--face {face} goes by {(round ? "degrees" : "millimeters")}: give --{(round ? "grow-deg" : "grow-mm")}", FlagPath.Of(round ? "grow-mm" : "grow-deg"));
+        }
+
+        grow = round ? longer : grow;
+
+        foreach (var (flag, given) in new (string, bool)[] { ("face", face is not null), (round ? "grow-deg" : "grow-mm", grow is not null) })
         {
             if (!given)
             {

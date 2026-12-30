@@ -26,16 +26,17 @@ internal sealed record RingPart(string Name, CompiledElectrode3D Metal)
     public bool Whole => Metal.ToHalfTurns - Metal.FromHalfTurns >= 2.0;
 
     /// <summary>The way out from its axis to the middle of its metal, along x, y and z.</summary>
-    public double[] Outward
+    public double[] Outward => OutAt(0.5 * (Metal.FromHalfTurns + Metal.ToHalfTurns));
+
+    /// <summary>The way out from its axis at an angle round it, along x, y and z.</summary>
+    /// <param name="halfTurns">The angle, in half turns, as the model writes one.</param>
+    /// <returns>A direction of length one.</returns>
+    public double[] OutAt(double halfTurns)
     {
-        get
-        {
-            var (a, b) = ElectrodeCommand.Across(Along);
-            var middle = 0.5 * (Metal.FromHalfTurns + Metal.ToHalfTurns);
-            var way = new double[3];
-            (way[a], way[b]) = (double.CosPi(middle), double.SinPi(middle));
-            return way;
-        }
+        var (a, b) = ElectrodeCommand.Across(Along);
+        var way = new double[3];
+        (way[a], way[b]) = (double.CosPi(halfTurns), double.SinPi(halfTurns));
+        return way;
     }
 
     /// <summary>The middle of its axis, in millimeters.</summary>
@@ -49,20 +50,34 @@ internal sealed record RingPart(string Name, CompiledElectrode3D Metal)
         }
     }
 
-    /// <summary>The box round it with one of its radii changed.</summary>
-    /// <param name="face">Which: <see cref="ElectrodeCommand.Radius"/> or <see cref="ElectrodeCommand.Inside"/>, or any other for as it is.</param>
-    /// <param name="growMm">How much more metal there is at it, in millimeters.</param>
-    /// <returns>Its lowest and highest corners, in millimeters.</returns>
-    public (double[] Low, double[] High) Box(string? face, double growMm)
+    /// <summary>The ring with one of its radii changed, or how far round it goes.</summary>
+    /// <param name="face">Which: one that <see cref="ElectrodeCommand.OfARing"/> names, or any other for as it is.</param>
+    /// <param name="grow">How much more metal there is at it: millimeters, and degrees where it begins or ends.</param>
+    /// <returns>The ring as it would be.</returns>
+    public RingPart Grown(string? face, double grow)
     {
         var outer = Metal.Vertices.Max(v => v.X);
-        var b = (Metal with
+
+        return this with
         {
-            Vertices = [.. Metal.Vertices.Select(v => (v.X == outer
-                ? v.X + (face == ElectrodeCommand.Radius ? 1e-3 * growMm : 0.0)
-                : Math.Max(0.0, v.X - (face == ElectrodeCommand.Inside ? 1e-3 * growMm : 0.0)), v.Y))],
-            Holes = [],
-        }).Bounds;
+            Metal = Metal with
+            {
+                Vertices = [.. Metal.Vertices.Select(v => (v.X == outer
+                    ? v.X + (face == ElectrodeCommand.Radius ? 1e-3 * grow : 0.0)
+                    : Math.Max(0.0, v.X - (face == ElectrodeCommand.Inside ? 1e-3 * grow : 0.0)), v.Y))],
+                FromHalfTurns = Metal.FromHalfTurns - (face == ElectrodeCommand.Begins ? grow / 180.0 : 0.0),
+                ToHalfTurns = Metal.ToHalfTurns + (face == ElectrodeCommand.Ends ? grow / 180.0 : 0.0),
+            },
+        };
+    }
+
+    /// <summary>The box round it with one of its radii changed, or how far round it goes.</summary>
+    /// <param name="face">Which, as for <see cref="Grown"/>.</param>
+    /// <param name="grow">How much more metal there is at it, as for <see cref="Grown"/>.</param>
+    /// <returns>Its lowest and highest corners, in millimeters.</returns>
+    public (double[] Low, double[] High) Box(string? face, double grow)
+    {
+        var b = (Grown(face, grow).Metal with { Holes = [] }).Bounds;
 
         return ([1e3 * b.MinX, 1e3 * b.MinY, 1e3 * b.MinZ], [1e3 * b.MaxX, 1e3 * b.MaxY, 1e3 * b.MaxZ]);
     }
@@ -76,6 +91,22 @@ public static partial class ElectrodeCommand
 
     /// <summary>The face of a ring in a volume that is its bore.</summary>
     public const string Inside = "bore";
+
+    /// <summary>Where a part of a ring begins, round its axis: the end at the smaller angle. It goes by degrees and not by millimeters.</summary>
+    public const string Begins = "begins";
+
+    /// <summary>Where a part of a ring ends, at the larger angle.</summary>
+    public const string Ends = "ends";
+
+    /// <summary>Whether a face is one only a ring in a volume has, or one its box does not go with: a radius, or where a part of one begins or ends.</summary>
+    /// <param name="face">The face, or null.</param>
+    /// <returns>True for those.</returns>
+    internal static bool OfARing(string? face) => face is Radius or Inside or Begins or Ends;
+
+    /// <summary>Whether a face goes round, by degrees.</summary>
+    /// <param name="face">The face, or null.</param>
+    /// <returns>True where a part of a ring begins or ends.</returns>
+    public static bool GoesRound(string? face) => face is Begins or Ends;
 
     /// <summary>The numbers that make a swept outline a ring, by the side each places.</summary>
     /// <param name="Inner">The two that say how wide its bore is.</param>
@@ -136,9 +167,9 @@ public static partial class ElectrodeCommand
     private static List<RingPart> RingsOf(CompiledModel model, int element, string name, bool repeated) =>
         [.. (model.Fields[element].Solve3D?.Electrodes ?? []).Where(e => Names(name, repeated, e.Name)).Select(e => new RingPart(e.Name, e.Unturned(aboutMiddle: true)))];
 
-    // The faces of a ring that can be moved by themselves; one that reaches its axis has no bore.
-    private static IReadOnlyList<string> RingFaces(JsonObject solve, JsonObject shape, RingSides sides, bool solid) =>
-        Turned(solve) || Stuck(shape) ? [] : [.. Faces.Where(f => RingFace(shape, sides, f) is not null && !(solid && f == Inside))];
+    // The faces of a ring that can be moved by themselves; one that reaches its axis has no bore, and one that goes all the way round has no ends.
+    private static IReadOnlyList<string> RingFaces(JsonObject solve, JsonObject shape, RingSides sides, bool solid, bool part) =>
+        Turned(solve) || Stuck(shape) ? [] : [.. Faces.Where(f => GoesRound(f) ? part : RingFace(shape, sides, f) is not null && !(solid && f == Inside))];
 
     // What a number of an electrode comes to for the first of its copies, in meters; null where it does not work out.
     private static double? ValueOf(JsonObject quantity, IReadOnlyDictionary<string, Quantity> known, JsonObject electrode)
@@ -167,6 +198,68 @@ public static partial class ElectrodeCommand
 
     private sealed partial class Editing
     {
+        // Moves where a part of a ring begins or ends, by the rule a face is moved by. The angles are written in half turns, and a setting for one is in degrees.
+        private void Sweep(Target target, string face, double degrees)
+        {
+            Require(
+                _before.Model is not null, FlagPath.Of("name"),
+                $"how far round '{target.Name}' goes is not known while the model does not validate", "put right what 'einzel validate' says first");
+
+            var goes = RingsOf(_before.Model!, target.Element, target.Name, target.Electrode["repeat"] is not null)
+                .Select(r => 180.0 * (r.Metal.ToHalfTurns - r.Metal.FromHalfTurns)).ToList();
+
+            // Closed, it would have no ends to open it again by.
+            if (goes.Max() + degrees >= 360.0 - 1e-9 || goes.Min() + degrees <= 1e-9)
+            {
+                var (least, most) = (goes.Min(), goes.Max());
+
+                throw Refusal(
+                    FlagPath.Of("grow-deg"),
+                    $"'{target.Name}' goes {Said(degrees > 0.0 ? most : least)} degrees round, so it cannot be made {Said(Math.Abs(degrees))} degrees {(degrees > 0.0 ? "longer" : "shorter")}",
+                    degrees > 0.0 ? $"less than {Said(360.0 - most)} leaves it open; a whole ring is added as one" : $"less than {Said(least)} leaves some of it");
+            }
+
+            // Written either way round, the smaller of the two angles is where it begins.
+            JsonObject Angle(string key, double whole)
+            {
+                if (target.Electrode[key] is not JsonObject written)
+                {
+                    target.Electrode[key] = written = new JsonObject { ["value"] = whole, ["unit"] = "1" };
+                }
+
+                return written;
+            }
+
+            var (first, second) = (Angle("fromHalfTurns", 0.0), Angle("toHalfTurns", 2.0));
+            var turned = At(target, first, 0) > At(target, second, 0);
+            var outward = face == Ends ? 1 : -1;
+            var (end, other) = (face == Ends) == turned ? (first, second) : (second, first);
+            var by = outward * degrees / 180.0;
+            var back = Swung(target, face, degrees);
+            var said = $"{target.Name} {Said(Math.Abs(degrees))} degrees {(degrees > 0.0 ? "longer" : "shorter")} where it {face}";
+
+            if (Formula(end) is not { } formula)
+            {
+                end["value"] = Tidy((double)end["value"]! + (by / UnitRegistry.Resolve((string?)end["unit"] ?? string.Empty).SiFactor));
+                _changed.Add($"{said}: that angle is written as a number, which was changed");
+                MoveBack(target, "its other end", back);
+                return;
+            }
+
+            if (Sizing(target, [formula], [.. new[] { Formula(other) }.OfType<string>()], [], by, Dimension.Dimensionless) is not { } change)
+            {
+                var setting = Unused(Stem(target.Name) + "Grow" + char.ToUpperInvariant(face[0]) + face[1..]);
+
+                Parameters[setting] = Setting(0.0, "deg", $"How many degrees longer '{target.Name}' has been made where it {face} than the model's other settings make it.");
+                end["expression"] = With(formula, outward, $"{setting} / {PerHalfTurn}");
+                _changed.Add($"new setting {setting}, added to the formula for where {target.Name} {face}");
+                change = new Change([(setting, degrees * Math.PI / 180.0)]);
+            }
+
+            Set(said, change);
+            MoveBack(target, "its other end", back);
+        }
+
         // A rectangle swept about an axis. Where it is along that axis is in its outline, so that its ends are written as a cylinder's are and are moved by the same rule.
         private Target AddRing(NewElectrode wanted, int element, JsonObject solve)
         {

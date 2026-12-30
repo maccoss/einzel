@@ -39,6 +39,7 @@ public sealed partial class MainWindow
         moving.IsCheckedChanged += (_, _) => ShowMoving();
         this.FindControl<Button>("MoveBy")!.Click += (_, _) => Edited(_editor?.Move(By("X"), By("Y"), By("Z")));
         this.FindControl<Button>("CopyBy")!.Click += (_, _) => Edited(_editor?.Copy(By("X"), By("Y"), By("Z")));
+        this.FindControl<ComboBox>("ResizeFace")!.SelectionChanged += (_, _) => this.FindControl<TextBlock>("GrowUnit")!.Text = ElectrodeEditor.GrowsBy(Resizing);
         this.FindControl<Button>("ResizeBy")!.Click += (_, _) => Edited(Resizing is { } face ? _editor?.Resize(face, this.FindControl<TextBox>("GrowBy")!.Text) : null);
         this.FindControl<Button>("TurnBy")!.Click += (_, _) => Edited(_editor?.Turn(this.FindControl<ComboBox>("TurnAbout")!.SelectedIndex, this.FindControl<TextBox>("TurnDegrees")!.Text));
         this.FindControl<Button>("RenameElectrode")!.Click += (_, _) => Edited(_editor?.Rename(this.FindControl<TextBox>("ElectrodeCalled")!.Text));

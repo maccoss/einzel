@@ -820,6 +820,32 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.Equal("0.2 mm smaller at its bore", Grown("low-y", -0.2));
         Assert.Equal("0.2 mm larger at its low x side", Grown("low-x", 0.2));
         Assert.Equal("1 mm smaller in radius", Grown(ElectrodeCommand.Radius, -1.0));
+        Assert.Equal("12 degrees longer where it ends", Grown(ElectrodeCommand.Ends, 12.0));
+        Assert.Equal("5 degrees shorter where it begins", Grown(ElectrodeCommand.Begins, -5.0));
+    }
+
+    /// <summary>A curved plate is made longer from its card by degrees, and the line journaled is the command that does it.</summary>
+    [Fact]
+    public void ACurvedPlateIsMadeLongerByDegrees()
+    {
+        var path = Path.Combine(_root, "arc.json");
+        ProjectCommands.New(path, "template", "empty-3d-box");
+        File.WriteAllText(path, ElectrodeCommand.Add(
+            path, new NewElectrode("ring", [50.0, 0.0, 0.0]) { Name = "arc", InnerMm = 4.0, OuterMm = 6.0, LengthMm = 4.0, Axis = "z", FromDegrees = 10.0, ToDegrees = 90.0, Volts = 5.0 }).Text);
+
+        var session = new ShellSession(path, new JournalAuthor("tester", AuthorKind.Human));
+        var editor = new ElectrodeEditor(session);
+        editor.Select(Clicked("arc"));
+
+        Assert.Equal(["where it begins", "where it ends"], ElectrodeCommand.Find(path, "arc", 0)!.Faces.TakeLast(2).Select(editor.FaceName));
+        Assert.Equal("mm mm deg deg", string.Join(' ', ElectrodeCommand.Find(path, "arc", 0)!.Faces.TakeLast(4).Select(ElectrodeEditor.GrowsBy)));
+
+        Assert.False(editor.Resize("ends", "wide"));
+        Assert.Contains("number of degrees", editor.Status, StringComparison.Ordinal);
+
+        Assert.True(editor.Resize("ends", "15"), editor.Status);
+        Assert.EndsWith("--name arc --element 0 --face ends --grow-deg 15", session.Actions[^1].Command, StringComparison.Ordinal);
+        Assert.Contains("arcEndsAt 90 to 105 deg", session.Journal.Entries[^1].Description, StringComparison.Ordinal);
     }
 
     /// <summary>What is said about the electrode chosen: which ways it goes, and that a set goes together.</summary>
