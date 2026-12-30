@@ -451,6 +451,9 @@ public sealed class ElectrodeTurnTests : IDisposable
         var (sin, cos) = Math.SinCos(-40.0 * Math.PI / 180.0);
         Assert.Equal(40.0, ElectrodeHandles.Drag(handle, (cos * hx) - (sin * hy) - hx, (sin * hx) + (cos * hy) - hy)!.Mm);
 
+        // Half way round it is not the part it was, as a box is.
+        Assert.Equal(180.0, Math.Abs(ElectrodeHandles.Drag(handle, -2.0 * hx, -2.0 * hy)!.Mm));
+
         var step = new ElectrodeStep('z', 45.0, [0, 0, 0]) { Turned = true };
         var lines = ElectrodeDrag.Outline(scene, null, selected, declared, step, side, Wide, High);
         Turn(path, "z", 45.0);
