@@ -707,3 +707,7 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   An edge is where two surfaces meet, and the model declares both as distances, so the place is closed in on from the pointer by the two. Nothing in that knows a plate from a rod. Three things in it looked right and were not. The far rim of a hole seen at a slant was taken for the near one.
   A plate seen from its side had the rim of a hole inside it, where nobody can see it. And a face with a hole in it was "slid to the metal beside the pointer", which is the hole's edge a little to one side, and called exact.
+
+  Fault checks then found seven lines no test looked at, and writing the tests found two more faults: of a hole's two ends the hidden one could be nearer the pointer, was refused, and the one in sight was not tried; and the edge of a notch was not found from outside it.
+
+  **It took 45 ms at every move of the pointer on `linear-ion-trap-3d`**, where it had taken 4, since each question projected the whole picture again and an edge asks up to twenty. The triangles are sorted by where on the screen they are once for each place of the camera (`ScreenIndex`), and a move takes 0.5 ms. The two ways are held to the same answer.

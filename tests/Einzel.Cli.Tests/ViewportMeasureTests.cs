@@ -450,6 +450,49 @@ public sealed class ViewportMeasureTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    /// <summary>What is under a place is the same looked up as searched for, at any turn and closeness, and it is made again when the camera moves.</summary>
+    [Theory]
+    [InlineData("linear-ion-trap-3d", 1.0)]
+    [InlineData("linear-ion-trap-3d", 9.0)]
+    [InlineData("einzel-lens", 1.0)]
+    public void WhatIsUnderAPlaceIsTheSameLookedUp(string template, double closer)
+    {
+        var scene = Scene(template);
+        var picture = ViewportPicture.Compose(scene, 1.0, null, null);
+        var solid = picture.Where(l => l.Name is "conductors" or "cut").ToList();
+        var (hits, misses, off) = (0, 0, 0);
+
+        foreach (var view in new[] { (-32.0, -24.0), (0.0, 0.0), (71.0, 13.0) })
+        {
+            var camera = new ViewportCamera(scene, view);
+            camera.ZoomAbout(closer, 0.1, 0.05);
+            var matrix = camera.Matrix(Wide / High);
+            var index = ScreenIndex.Of(picture, matrix);
+
+            Assert.Same(index, ScreenIndex.Of(picture, camera.Matrix(Wide / High)));
+
+            for (var n = 0; n < 120; n++)
+            {
+                var (x, y) = (-1.15 + (2.3 * (n % 12) / 11.0), -1.15 + (2.3 * (n / 12) / 9.0));
+                var searched = camera.Pick(solid, Wide / High, x, y);
+                var looked = index.At(x, y, out var known);
+
+                Assert.Equal(Math.Max(Math.Abs(x), Math.Abs(y)) <= 1.1, known);
+
+                if (!known)
+                {
+                    off++;
+                    continue;
+                }
+
+                Assert.Equal(searched.OnSurface ? searched : null, looked);
+                (hits, misses) = looked is null ? (hits, misses + 1) : (hits + 1, misses);
+            }
+        }
+
+        Assert.True(hits > 20 && misses > 20 && off > 0, $"{hits} on metal, {misses} on none, {off} off the picture");
+    }
+
     /// <summary>Across a notch in a plate's side there is no side, and what is taken is the bottom of the notch.</summary>
     [Fact]
     public void AcrossANotchThereIsNoSide()

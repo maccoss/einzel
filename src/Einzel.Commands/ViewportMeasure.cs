@@ -135,15 +135,21 @@ public static class ViewportMeasure
             return new MeasuredPoint(taken.At, "the " + char.ToLowerInvariant(mark.Title[0]) + mark.Title[1..], decimals) { Exact = "xyz" };
         }
 
-        (PickedPoint Picked, ElectrodeHolding? Metal) Seen(double x, double y)
+        var index = ScreenIndex.Of(picture, matrix);
+
+        (PickedPoint? Picked, ElectrodeHolding? Metal) Seen(double x, double y)
         {
             var (clipX, clipY) = ((2.0 * x / widthPx) - 1.0, 1.0 - (2.0 * y / heightPx));
-            var picked = ViewportReading.Picked(picture, camera, aspect, clipX, clipY);
+            var picked = index.At(clipX, clipY, out var known);
 
-            return (picked, ViewportElectrodes.At(scene, hidden, picked, cut));
+            return known && picked is null ? (null, null) : Looked(picked ?? ViewportReading.Picked(picture, camera, aspect, clipX, clipY));
         }
 
-        var here = Seen(xPx, yPx);
+        (PickedPoint Picked, ElectrodeHolding? Metal) Looked(PickedPoint picked) => (picked, ViewportElectrodes.At(scene, hidden, picked, cut));
+
+        // Where nothing is under the pointer its depth is wanted too, and only the whole picture says that.
+        var here = Seen(xPx, yPx) is { Picked: { } under } on ? (Picked: under, on.Metal) : Looked(ViewportReading.Picked(
+            picture, camera, aspect, (2.0 * xPx / widthPx) - 1.0, 1.0 - (2.0 * yPx / heightPx)));
 
         // Just off an electrode is meant for its edge as much as just on it is.
         // So is just inside a hole, where the metal under the pointer is whatever stands behind it.
@@ -155,7 +161,8 @@ public static class ViewportMeasure
         [
             .. Enumerable.Range(0, 8)
                 .Select(i => Seen(xPx + (px * Math.Cos(0.25 * Math.PI * i)), yPx + (px * Math.Sin(0.25 * Math.PI * i))))
-                .Where(b => b.Metal is not null && b.Metal.Name != here.Metal?.Name && Deepness(b.Picked.PointMm) < behind),
+                .Where(b => b.Metal is not null && b.Metal.Name != here.Metal?.Name && Deepness(b.Picked!.PointMm) < behind)
+                .Select(b => (b.Picked!, b.Metal)),
         ];
 
         // Farther out where the nearer look finds none: a corner of a volume electrode is drawn cut off by up to a cell of its mesh.
@@ -195,7 +202,7 @@ public static class ViewportMeasure
             var (x, y) = Pixel(matrix, widthPx, heightPx, at);
             var there = Seen(x, y);
 
-            return there.Metal is null || Deepness(there.Picked.PointMm) > Deepness(at) - 1e-3;
+            return there.Metal is null || Deepness(there.Picked!.PointMm) > Deepness(at) - 1e-3;
         }
 
         // A copy across a mirror and the pieces of a board carry one name, and each has edges of its own.
@@ -211,9 +218,9 @@ public static class ViewportMeasure
             return new MeasuredPoint(edge!.Value.At, name, decimals) { Exact = edge.Value.Exact };
         }
 
-        if (here.Metal is { } on)
+        if (here.Metal is { } metal)
         {
-            return new MeasuredPoint(here.Picked.PointMm, on.Name, decimals);
+            return new MeasuredPoint(here.Picked.PointMm, metal.Name, decimals);
         }
 
         if (ViewportReading.Where(here.Picked, null, matrix, (2.0 * xPx / widthPx) - 1.0, 1.0 - (2.0 * yPx / heightPx), cut) is not { } open)
