@@ -417,6 +417,32 @@ public sealed class RingTests : IDisposable
         }
     }
 
+    /// <summary>Its length is measured between its flat ends as declared, with the pointer some pixels off either, whole or in part.</summary>
+    /// <param name="to">How far round it goes, in degrees.</param>
+    [Theory]
+    [InlineData(360.0)]
+    [InlineData(150.0)]
+    public void ItsLengthIsMeasuredBetweenItsEnds(double to)
+    {
+        var scene = ViewportCommand.Execute(With(Ring("z", 0.0, to)));
+        var camera = new ViewportCamera(scene, (0.0, -90.0));
+        var matrix = camera.Matrix(Wide / High);
+
+        MeasuredPoint At(double z, double off)
+        {
+            var (x, y) = ViewportMeasure.Pixel(matrix, Wide, High, (52.0, 7.5, z));
+            return ViewportMeasure.At(scene, null, ViewportPicture.Compose(scene, 1.0, null, null, throughMetal: false), camera, matrix, Wide, High, x, y + off)!;
+        }
+
+        foreach (var off in new[] { -3.0, 0.0, 3.0 })
+        {
+            var (low, high) = (At(-2.0, off), At(1.0, off));
+
+            Assert.Equal((-2.0, 1.0), (Math.Round(low.PointMm.Z, 9), Math.Round(high.PointMm.Z, 9)));
+            Assert.All([low, high], end => Assert.Equal(("arc", true), (end.On, end.Exact.Contains('z', StringComparison.Ordinal))));
+        }
+    }
+
     /// <summary>An outline that is no rectangle has no one side to move, and goes any way all the same.</summary>
     [Fact]
     public void AnOutlineThatIsNoRectangleHasNoFaces()

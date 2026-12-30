@@ -329,6 +329,10 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - How far an ion goes between collisions is given for the speed it has. For one that has cooled it had been up to ten times too far. In a gas that flows, it and the collisions are of the ion's speed through the gas.
 - Scans, searches, tolerance checks and project tests of ions in a gas say when the gas is outside what flying ions can describe, as a run does.
 - An ion standing in a gas jet several times faster than sound is hit as often as it should be. Results in such a jet change.
+- The path of an ion that leaves the instrument is drawn with all the points it needs. It had been drawn as a few straight lines, through metal it never touched.
+- Typing a place for a detector or a source whose other coordinates are formulas no longer takes away the box it was typed in. `einzel outline --set` sets such a value too.
+- **Check mesh** and `einzel mesh` no longer say that a normalized emittance does not move whatever it did.
+- Removing the only electrode of a volume is refused with what to do: add what takes its place first.
 
 ## Performance
 
@@ -358,3 +362,4 @@ Changes since v26.2.0. Renamed when the next release is cut; see `README.md` in 
 - A model whose phase gives a value to a parameter worked out by a formula does not validate. The value was never used.
 - In `--json`, the severity of a warning or an error is its name (`"Qualified"`, `"Error"`) from every command, where some wrote a number, and whether a warning may be silenced is `suppressible`, where some wrote `isSuppressible`.
 - An energy spread (`energyFractionSpread`) of 1 or more does not validate. It is a fraction of the energy, and 5 for "5 eV" or "5 percent" had been flown as five times the energy.
+- A `revolve` in a volume stands where its `centerX`, `centerY` and `centerZ` say. They were read and ignored.

@@ -720,3 +720,17 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   **The first look at it had two boxes round the rod**, one along its sides and an upright one that touched it at the corners: the picture's own mark of what is selected had never turned. It does now, in a still as well, a mirror image's too. The card lay over the handle the rod is turned by, and in a picture that narrow both
   sides do. It is dragged aside by a bar above it. And the list of axes went back to x after each turn, since a rod turned once can be turned about an axis more.
+
+- **A ring, or a part of one, is added in a volume from the window**: `einzel electrode add --shape ring`, with a radius each side, a length, and two angles for a curved plate. The metal is a rectangle swept about an axis, which the format has had as `revolve`; what it lacked was an axis anywhere but through the
+  origin. `centerX`, `centerY` and `centerZ` on one had been read and ignored. They place it now (schema 0.40). Moving it, dragging either radius or either end, turning it and measuring between its ends are the ones the other shapes have.
+
+  **A cylindrical sector analyzer was built with it, and nothing but the window.** Two plates about one center, 24 to 26 and 34 to 36 mm, 90 degrees, 100 eV ions in at one end and a detector 2 mm in radius past the other. One setting drives both plates, by the logarithms of their radii. In a scan it passes
+  nothing below 47 V or above 54 and all of 200 ions from 49.5 to 51: an ideal sector of these radii wants 53.7, and the fringe fields start the bend early. On eight times the nodes the flight time moves by 0.17 percent and the transmission not at all.
+
+  **What was in the way.** An ion that flew out had its path drawn from points spread over the whole flight, most of them far outside, and what was left inside was a few straight lines through the metal. It is recorded again only as far as it is drawn. It "ended on left the instrument". The empty box's one plate could not be
+  taken out, and the refusal spoke of the solve; it says to add what takes its place first.
+
+  **A place typed in a box took the box away.** The detector's y, typed beside an x that is a formula, has to become a setting of its own, and the row then said "= detectorY, under Instrument". A value that is exactly one free setting, which gives nothing else, keeps its box and sets that setting, in the window and in `einzel outline --set`.
+  One that gives anything else as well is still refused, since that would change too and the row would not say so.
+
+  **Check mesh said that a normalized emittance does not move**, whatever it did: 3 percent, beside the plain emittance, which said so. A move under a billionth of the flight's length was taken for none, which is right for where an ion crosses the axis. A normalized emittance is of the ion's speed over light's, and all of it is smaller than that.
