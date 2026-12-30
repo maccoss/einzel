@@ -5,10 +5,10 @@ using Einzel.Commands;
 
 namespace Einzel.Shell.Presentation;
 
-/// <summary>The source, detector or recording plane that was clicked in the picture: what its card says, and moving it.</summary>
+/// <summary>The source, detector, recording plane or magnet that was clicked in the picture: what its card says, and moving it.</summary>
 /// <remarks>
 /// How a move is written into a model, and whether it may stand, are <see cref="PlaceCommand"/>'s, which <c>einzel source move</c>,
-/// <c>einzel detector move</c> and <c>einzel plane move</c> ask too. Each change is journaled as that command's line.
+/// <c>einzel detector move</c>, <c>einzel plane move</c> and <c>einzel magnet move</c> ask too. Each change is journaled as that command's line.
 /// </remarks>
 public sealed class PlaceEditor
 {
@@ -38,6 +38,14 @@ public sealed class PlaceEditor
 
     /// <summary>The ways one can be pointed by name: along each axis, and against it.</summary>
     public static IReadOnlyList<string> Ways { get; } = ["along x", "along -x", "along y", "along -y", "along z", "along -z"];
+
+    /// <summary>Whether it is pointed one way: a magnet's box is not turned, and which way its field goes is in its settings.</summary>
+    public bool Turnable => Selected is { Kind: not PlaceKind.Magnet };
+
+    /// <summary>The setting its strength is changed by, as the list names it; null for anything but a magnet with one.</summary>
+    public string? Setting => Selected?.Magnet is { } magnet && (magnet.Direction is not null || magnet.Tesla == 0.0)
+        ? string.Create(CultureInfo.InvariantCulture, $"/fields/{magnet.Element}/fluxDensity/{"xyz"[Enumerable.Range(0, 3).MaxBy(a => Math.Abs(Selected.Direction[a]))]}")
+        : null;
 
     /// <summary>What pointing the selected one does, for the label beside the list.</summary>
     public string WayLabel => Selected?.Kind switch
@@ -117,12 +125,13 @@ public sealed class PlaceEditor
 
     /// <summary>What to do with it, for the card.</summary>
     public string Hint => Selected is not { } mark ? string.Empty
+        : !Turnable ? "Drag it in the picture by one of its edges, or type how far in millimeters:"
         : Edged ? "Drag it in the picture, the square handle off its edge to change its size, or the round one at the end of its line to turn it. Or type how far in millimeters:"
         : mark.Axes.Length == 3 ? "Drag it in the picture, or the round handle at the end of its line to turn it. Or type how far in millimeters:"
         : $"Drag it in the picture, or the round handle at the end of its line to turn it. Or type how far in millimeters. It has no edge, so only {string.Join(" and ", mark.Axes.ToCharArray())} makes a difference:";
 
-    /// <summary>Whether it can be taken out from its card: a recording plane can, and a model cannot do without the others.</summary>
-    public bool Removable => Selected?.Kind == PlaceKind.Plane;
+    /// <summary>Whether it can be taken out from its card: a recording plane and a magnet can, and a model cannot do without the others.</summary>
+    public bool Removable => Selected?.Kind is PlaceKind.Plane or PlaceKind.Magnet;
 
     /// <summary>Takes in what was clicked.</summary>
     /// <param name="mark">The mark, or null for none.</param>
@@ -175,14 +184,14 @@ public sealed class PlaceEditor
             path => $"einzel {Verb(mark.Kind)} move {path}{Which(mark)} --by-mm {string.Join(',', byMm.Select(d => d.ToString("R", CultureInfo.InvariantCulture)))}");
     }
 
-    /// <summary>Takes a recording plane out of the model.</summary>
+    /// <summary>Takes a recording plane or a magnet out of the model.</summary>
     /// <returns>Whether the model changed.</returns>
     /// <remarks>It is not selected from then on, though the picture still has it: a second press would find its name gone and might read it as another's number.</remarks>
     public bool Remove()
     {
         var removed = Removable && Selected is { Name: { } name } mark && Do(
-            path => PlaneCommand.Remove(path, name),
-            path => $"einzel plane remove {path}{Which(mark)}");
+            path => mark.Kind == PlaceKind.Magnet ? MagnetCommand.Remove(path, name) : PlaneCommand.Remove(path, name),
+            path => $"einzel {Verb(mark.Kind)} remove {path}{Which(mark)}");
 
         if (removed)
         {
@@ -238,11 +247,12 @@ public sealed class PlaceEditor
     {
         PlaceKind.Source => "source",
         PlaceKind.Detector => "detector",
+        PlaceKind.Magnet => "magnet",
         _ => "plane",
     };
 
     private static string Which(PlacedMark mark) =>
-        mark.Name is { } name ? $" --{(mark.Kind == PlaceKind.Source ? "ion" : "plane")}{ShellSession.Given(name)}" : string.Empty;
+        mark.Name is { } name ? $" --{mark.Kind switch { PlaceKind.Source => "ion", PlaceKind.Magnet => "magnet", _ => "plane" }}{ShellSession.Given(name)}" : string.Empty;
 
     private bool Do(Func<string, (string Text, NamedEditOutcome Outcome)> change, Func<string, string> command)
     {

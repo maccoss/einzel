@@ -22,11 +22,14 @@ public enum PlaceKind
 
     /// <summary>A plane ions are recorded at as they cross it.</summary>
     Plane,
+
+    /// <summary>A magnet's box.</summary>
+    Magnet,
 }
 
 /// <summary>
-/// Moves where the ions start, where they are detected and where they are recorded: <c>einzel source move</c>,
-/// <c>einzel detector move</c> and <c>einzel plane move</c>, and what the window does when one is dragged.
+/// Moves where the ions start, where they are detected and where they are recorded, and a magnet: <c>einzel source move</c>,
+/// <c>einzel detector move</c>, <c>einzel plane move</c> and <c>einzel magnet move</c>, and what the window does when one is dragged.
 /// </summary>
 /// <remarks>
 /// By the rule an electrode is moved by (<see cref="Placement"/>), since nearly every shipped instrument places these by formulas too:
@@ -38,7 +41,7 @@ public static class PlaceCommand
     /// <param name="modelPath">The model document.</param>
     /// <param name="kind">What it is.</param>
     /// <param name="name">
-    /// Which: the ion a source of its own belongs to, or a plane's name. Null for the model's own source, and for the plane the detector always has.
+    /// Which: the ion a source of its own belongs to, a plane's name, or a magnet's. Null for the model's own source, and for the plane the detector always has.
     /// </param>
     /// <param name="byMm">How far along x, y and z, in millimeters.</param>
     /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
@@ -58,6 +61,12 @@ public static class PlaceCommand
         }
 
         var edit = new Editing(modelPath);
+
+        if (kind == PlaceKind.Magnet)
+        {
+            return edit.Finish(edit.MoveMagnet(name ?? string.Empty, byMm));
+        }
+
         var (vector, stem, called) = edit.Find(kind, name);
 
         edit.Move(vector, stem, called, byMm);
@@ -80,6 +89,11 @@ public static class PlaceCommand
     public static (string Text, NamedEditOutcome Outcome) Turn(string modelPath, PlaceKind kind, string? name, IReadOnlyList<double> facing)
     {
         ArgumentNullException.ThrowIfNull(facing);
+
+        if (kind == PlaceKind.Magnet)
+        {
+            throw Refused("facing", "a magnet's box is square to the axes and is not turned", "which way its field points is a setting: how strong it is along x, y and z");
+        }
 
         if (facing.Count != 3 || !facing.All(double.IsFinite) || facing.All(d => d == 0.0))
         {
@@ -168,6 +182,65 @@ public static class PlaceCommand
                     Say(line);
                 }
             }
+        }
+
+        public string MoveMagnet(string which, IReadOnlyList<double> byMm)
+        {
+            var (field, called) = MagnetCommand.Find(Root, which);
+
+            // One read from a file is as large as the file says, and stands where its offset puts it.
+            if ((string?)field["type"] == "importedMagnetic")
+            {
+                if (field["offset"] is not JsonObject)
+                {
+                    field["offset"] = new JsonObject { ["value"] = new JsonArray(0.0, 0.0, 0.0), ["unit"] = "mm" };
+                }
+
+                Move(field["offset"]!.AsObject(), StemOf(called), called, byMm);
+                return called;
+            }
+
+            if (field["region"] is not JsonObject box)
+            {
+                throw Refused("magnet", $"{called} has no sides: it is everywhere", "give it a 'region' in the model's text first");
+            }
+
+            for (var axis = 0; axis < byMm.Count; axis++)
+            {
+                if (byMm[axis] == 0.0)
+                {
+                    continue;
+                }
+
+                var by = 1e-3 * byMm[axis];
+                var written = new List<WrittenPlace>();
+
+                foreach (var side in new[] { "min", "max" })
+                {
+                    var key = side + "XYZ"[axis];
+
+                    if (box[key] is not JsonObject quantity)
+                    {
+                        throw Nowhere("/fields", $"the model does not say where a side of {called} is: '{key}' is missing", "give it one in the model's text first");
+                    }
+
+                    if ((string?)quantity["expression"] is { } formula)
+                    {
+                        written.Add(new WrittenPlace(formula, now => quantity["expression"] = now));
+                    }
+                    else
+                    {
+                        quantity["value"] = Tidy((double)quantity["value"]! + (by / UnitRegistry.Resolve((string?)quantity["unit"] ?? string.Empty).SiFactor));
+                    }
+                }
+
+                foreach (var line in Placement.Move(Root, _values, called, StemOf(called), axis, by, written))
+                {
+                    Say(line);
+                }
+            }
+
+            return called;
         }
 
         public string Turn(PlaceKind kind, string? name, IReadOnlyList<double> facing)

@@ -36,6 +36,13 @@ public sealed partial class MainWindow
             }
         };
         this.FindControl<Button>("RemovePlace")!.Click += (_, _) => Placed(places => places.Remove());
+        this.FindControl<Button>("PlaceSettings")!.Click += (_, _) =>
+        {
+            if (_places?.Setting is { } setting && _tree?.Parameters.FirstOrDefault(p => p.Name == setting) is { } row)
+            {
+                GoTo(row);
+            }
+        };
         this.FindControl<Button>("PlaceSizeSet")!.Click += (_, _) => Placed(places => places.Size(PlaceBox("Size").Text));
         this.FindControl<Button>("PlaceNoEdge")!.Click += (_, _) => Placed(places => places.TakeEdgeAway());
         PlaceBox("Size").KeyDown += (_, e) =>
@@ -126,6 +133,8 @@ public sealed partial class MainWindow
             PlaceBox("Size").Text = _places?.SizeShown;
         }
 
+        this.FindControl<StackPanel>("PlaceWayRow")!.IsVisible = _places?.Turnable == true;
+        this.FindControl<Button>("PlaceSettings")!.IsVisible = _places?.Setting is not null;
         this.FindControl<Button>("RemovePlace")!.IsVisible = _places?.Removable == true;
         ShowGhost();
     }

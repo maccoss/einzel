@@ -216,7 +216,21 @@ public sealed record FlightEnds(
 
     /// <summary>The planes ions are recorded at as they cross, in the order declared; none has a radius.</summary>
     public IReadOnlyList<DetectorPlaneMark> RecordingPlanes { get; init; } = [];
+
+    /// <summary>The magnets that have sides, in the order declared; empty where the model has none.</summary>
+    public IReadOnlyList<MagnetMark> Magnets { get; init; } = [];
 }
+
+/// <summary>A magnet's box.</summary>
+/// <param name="Name">What it is called.</param>
+/// <param name="Element">Its place among the model's fields, from 0.</param>
+/// <param name="LowMm">Its lowest corner, in millimeters.</param>
+/// <param name="HighMm">Its highest.</param>
+/// <param name="Direction">The way its field points, or null for one of no strength or read from a file, which points many ways.</param>
+/// <param name="Tesla">How strong it is, in tesla; the strongest sample of one read from a file.</param>
+/// <param name="TurnRadiusMm">The radius the model's ion goes round in at the speed it is launched at, square to the field; null where there is no telling.</param>
+public sealed record MagnetMark(
+    string Name, int Element, IReadOnlyList<double> LowMm, IReadOnlyList<double> HighMm, IReadOnlyList<double>? Direction, double Tesla, double? TurnRadiusMm);
 
 /// <summary>One further place ions start from.</summary>
 /// <param name="PointMm">Where, in millimeters.</param>
@@ -1138,6 +1152,7 @@ public static class ViewportCommand
                     [plane.Normal.X, plane.Normal.Y, plane.Normal.Z],
                     null)),
             ],
+            Magnets = MagnetCommand.Marks(model),
         };
     }
 

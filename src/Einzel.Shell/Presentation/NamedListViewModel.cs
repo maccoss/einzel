@@ -115,7 +115,8 @@ public abstract class NamedListViewModel
     /// <param name="which">Which, as a command line has it.</param>
     /// <param name="name">The new name.</param>
     /// <returns>The document as it would be, and what changed.</returns>
-    protected abstract (string Text, NamedEditOutcome Outcome) Renamed(string modelPath, string which, string name);
+    /// <exception cref="NotSupportedException">These go by their number, and have no box to type a name in.</exception>
+    protected virtual (string Text, NamedEditOutcome Outcome) Renamed(string modelPath, string which, string name) => throw new NotSupportedException();
 
     /// <summary>What the remove command makes of the model.</summary>
     /// <param name="modelPath">The model document.</param>
@@ -212,4 +213,19 @@ public sealed class PlanesViewModel(ShellSession session) : NamedListViewModel(s
     /// <inheritdoc/>
     protected override (string Text, NamedEditOutcome Outcome) Removed(string modelPath, string which) =>
         PlaneCommand.Remove(modelPath, which);
+}
+
+/// <summary>The magnets of a model.</summary>
+/// <param name="session">The session.</param>
+public sealed class MagnetsViewModel(ShellSession session) : NamedListViewModel(session, "magnet")
+{
+    /// <summary>Adds a magnet half way to the detector that turns the model's ion by about 30 degrees. How strong it is and where its sides are are then settings.</summary>
+    /// <returns>Whether the model changed.</returns>
+    public override bool Add() => Do(path => MagnetCommand.Add(path), path => $"einzel magnet add {path}");
+
+    /// <inheritdoc/>
+    protected override IReadOnlyList<string> Read(string modelPath) => MagnetCommand.Names(modelPath);
+
+    /// <inheritdoc/>
+    protected override (string Text, NamedEditOutcome Outcome) Removed(string modelPath, string which) => MagnetCommand.Remove(modelPath, which);
 }

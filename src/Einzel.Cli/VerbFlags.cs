@@ -215,7 +215,7 @@ public sealed record VerbFlags(
 
     /// <summary>The verbs that have sub-verbs.</summary>
     public static readonly IReadOnlySet<string> Families =
-        new HashSet<string>(StringComparer.Ordinal) { "render", "ext", "agents", "electrode", "phase", "ion", "plane", "source", "detector", "gas", "parameter" };
+        new HashSet<string>(StringComparer.Ordinal) { "render", "ext", "agents", "electrode", "phase", "ion", "plane", "magnet", "source", "detector", "gas", "parameter" };
 
     /// <summary>
     /// Every verb's flags, keyed by the verb - or, where it has sub-verbs that read different
@@ -258,6 +258,9 @@ public sealed record VerbFlags(
         ["plane move"] = Of(["dry-run"], ["by-mm", "plane"], 2, required: 2),
         ["plane turn"] = Of(["dry-run"], ["facing", "plane"], 2, required: 2),
         ["plane remove"] = Of(["dry-run"], ["plane"], 2, required: 2),
+        ["magnet add"] = Of(["dry-run"], ["from-mm", "tesla", "to-mm"], 2, required: 2),
+        ["magnet move"] = Of(["dry-run"], ["by-mm", "magnet"], 2, required: 2),
+        ["magnet remove"] = Of(["dry-run"], ["magnet"], 2, required: 2),
         ["source list"] = Of([], [], 2, required: 2),
         ["source from"] = Of(["dry-run", "in-place"], ["file", "plane", "way"], 2, required: 2),
         ["source reset"] = Of(["dry-run"], [], 2, required: 2),

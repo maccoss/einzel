@@ -311,6 +311,39 @@ public sealed record Framing(
     /// <summary>Everything in a scene that says where the instrument reaches.</summary>
     internal static IEnumerable<(double X, double Y, double Z)> Points(ViewportOutcome scene)
     {
+        double[] low = [double.MaxValue, double.MaxValue, double.MaxValue];
+        double[] high = [double.MinValue, double.MinValue, double.MinValue];
+
+        foreach (var (x, y, z) in PointsButMagnets(scene))
+        {
+            (low[0], low[1], low[2]) = (Math.Min(low[0], x), Math.Min(low[1], y), Math.Min(low[2], z));
+            (high[0], high[1], high[2]) = (Math.Max(high[0], x), Math.Max(high[1], y), Math.Max(high[2], z));
+
+            yield return (x, y, z);
+        }
+
+        if (scene.Ends is not { Magnets.Count: > 0 } ends || low[0] > high[0])
+        {
+            yield break;
+        }
+
+        // A magnet is often made far wider than the ions need, and shown whole it would leave them a corner of the picture:
+        // its sides are taken in as far as half the rest again each way.
+        var room = 0.5 * Enumerable.Range(0, 3).Max(a => high[a] - low[a]);
+
+        foreach (var magnet in ends.Magnets)
+        {
+            foreach (var corner in new[] { magnet.LowMm, magnet.HighMm })
+            {
+                double At(int a) => Math.Clamp(corner[a], low[a] - room, high[a] + room);
+
+                yield return (At(0), At(1), At(2));
+            }
+        }
+    }
+
+    private static IEnumerable<(double X, double Y, double Z)> PointsButMagnets(ViewportOutcome scene)
+    {
         foreach (var conductor in scene.Conductors)
         {
             for (var i = 0; i + 2 < conductor.VerticesMm.Count; i += 3)
@@ -340,7 +373,7 @@ public sealed record Framing(
 
         // The marks of where the flight begins and is caught, because they are drawn: a
         // detector's disk can be the widest thing in the picture.
-        foreach (var mark in ViewportPicture.EndMarks(scene))
+        foreach (var mark in ViewportPicture.Marks(scene).Where(m => m.Mark.Kind != PlaceKind.Magnet).SelectMany(m => m.Lines))
         {
             for (var i = 0; i + 2 < mark.PointsMm.Count; i += 3)
             {

@@ -11,6 +11,9 @@ namespace Einzel.Commands;
 public sealed record PlacedMark(
     PlaceKind Kind, string? Name, IReadOnlyList<double> PointMm, IReadOnlyList<double> Direction, double? RadiusMm)
 {
+    /// <summary>The box of a magnet and what is in it; null for anything else.</summary>
+    public MagnetMark? Magnet { get; init; }
+
     /// <summary>What it is called at the head of its card.</summary>
     public string Title => (Kind, Name) switch
     {
@@ -18,12 +21,13 @@ public sealed record PlacedMark(
         (PlaceKind.Source, _) => $"Source of {Name}",
         (PlaceKind.Detector, null) => "Detector",
         (PlaceKind.Detector, _) => $"Detector {Name}",
+        (PlaceKind.Magnet, _) => char.ToUpperInvariant(Name![0]) + Name[1..],
         // One the window named is "plane 1" already.
         _ => Name!.StartsWith("plane ", StringComparison.Ordinal) ? $"Recording {Name}" : $"Recording plane {Name}",
     };
 
     /// <summary>The axes moving it along changes anything: all of them, or for a plane with no edge those it does not lie along.</summary>
-    public string Axes => Kind == PlaceKind.Source || RadiusMm is not null
+    public string Axes => Kind is PlaceKind.Source or PlaceKind.Magnet || RadiusMm is not null
         ? "xyz"
         : string.Concat("xyz".Where((_, a) => Math.Abs(Direction[a]) > 1e-9));
 
@@ -35,6 +39,7 @@ public sealed record PlacedMark(
 
         return Kind switch
         {
+            PlaceKind.Magnet when Magnet is { } magnet => Lines(magnet),
             PlaceKind.Source => [$"Ions start at {at}, heading {Heading}."],
             PlaceKind.Detector =>
             [
@@ -45,6 +50,27 @@ public sealed record PlacedMark(
             ],
             _ => [$"At {at}. Each ion is recorded as it crosses, and flies on. The way through is {Heading}."],
         };
+    }
+
+    private List<string> Lines(MagnetMark magnet)
+    {
+        static string Said(double v) => (v + 0.0).ToString("0.###", CultureInfo.InvariantCulture);
+
+        var strength = magnet.Tesla.ToString("G4", CultureInfo.InvariantCulture);
+        var box = string.Join(", ", Enumerable.Range(0, 3).Select(a => $"{"xyz"[a]} {Said(magnet.LowMm[a])} to {Said(magnet.HighMm[a])}")) + " mm";
+        var lines = new List<string>
+        {
+            magnet.Direction is not null ? $"{strength} T, {Heading}, in the box {box}, and none outside it."
+                : magnet.Tesla == 0.0 ? $"It has no strength yet. Its box is {box}."
+                : $"Read from a file, up to {strength} T, in the box {box}.",
+        };
+
+        if (magnet.TurnRadiusMm is { } radius)
+        {
+            lines.Add($"An ion that enters it square to the field, as fast as it was launched, goes round in a circle of {radius.ToString("G4", CultureInfo.InvariantCulture)} mm radius.");
+        }
+
+        return lines;
     }
 
     /// <summary>Whether another is the same thing, wherever it stands.</summary>
@@ -214,6 +240,12 @@ public static class ViewportMarks
     {
         ArgumentNullException.ThrowIfNull(mark);
         ArgumentNullException.ThrowIfNull(matrix);
+
+        // Its box is square to the axes whatever way its field points.
+        if (mark.Kind == PlaceKind.Magnet)
+        {
+            return null;
+        }
 
         var arm = Arm(scene, mark, matrix, widthPx, heightPx);
         var by = step?.ByMm ?? [0.0, 0.0, 0.0];

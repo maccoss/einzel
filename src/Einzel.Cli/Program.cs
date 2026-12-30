@@ -199,6 +199,7 @@ public static partial class Program
             "phase" => Phase(args, options),
             "ion" => Ion(args, options),
             "plane" => Plane(args, options),
+            "magnet" => Magnet(args, options),
             "source" => Source(args, options),
             "detector" => Detector(args, options),
             "parameter" => Parameter(args, options),
@@ -900,6 +901,10 @@ public static partial class Program
           plane move <model.json> --plane <plane> --by-mm x,y[,z]
           plane turn <model.json> --plane <plane> --facing x,y,z
           plane remove <model.json> --plane <plane>
+          magnet add <model.json> [--tesla x,y,z] [--from-mm x,y,z --to-mm x,y,z]
+                a box with a magnetic field in it
+          magnet move <model.json> --magnet <magnet> --by-mm x,y[,z]
+          magnet remove <model.json> --magnet <magnet>
           source list <model.json>      what recorded ions the model could start from
           source from <model.json> --file <recording.csv> [--plane <plane>] [--way through|back] [--in-place]
                 start its ions as another model's run recorded them

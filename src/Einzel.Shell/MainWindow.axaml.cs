@@ -390,6 +390,7 @@ public sealed partial class MainWindow : Window, IDisposable
         WireSettings();
         WireNamedList(_kinds);
         WireNamedList(_planes);
+        WireNamedList(_magnets);
         WireRecorded();
         WireNewSetting();
         WireExpected();
@@ -422,6 +423,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 this.FindControl<TextBlock>("ParameterCount")!.Text = tree.ListedText;
                 ShowNamedList(_kinds);
                 ShowNamedList(_planes);
+                ShowNamedList(_magnets);
                 ShowRecorded();
                 ShowGasFiles();
                 ShowNewSetting();
@@ -770,6 +772,7 @@ public sealed partial class MainWindow : Window, IDisposable
         Items("PhaseList", _sequence.Phases);
         OpenNamedList(_kinds, new IonKindsViewModel(_session));
         OpenNamedList(_planes, new PlanesViewModel(_session));
+        OpenNamedList(_magnets, new MagnetsViewModel(_session));
         Items("GasFiles", _gasFiles.Rows);
         Text("SequenceRefused", string.Empty);
         this.FindControl<TextBlock>("SequenceRefused")!.IsVisible = false;
@@ -2276,6 +2279,7 @@ public sealed partial class MainWindow : Window, IDisposable
         FollowText();
         ShowNamedList(_kinds);
         ShowNamedList(_planes);
+        ShowNamedList(_magnets);
         ShowRecorded();
         ShowGasFiles();
         ShowNewSetting();

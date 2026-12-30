@@ -750,7 +750,11 @@ public static class ViewportPicture
             lines.Add(Line((s.X, s.Y - span, s.Z), (s.X, s.Y + span, s.Z)));
             lines.Add(Line((s.X, s.Y, s.Z - span), (s.X, s.Y, s.Z + span)));
 
-            var d = (X: direction[0], Y: direction[1], Z: direction[2]);
+            Arrow(s, (direction[0], direction[1], direction[2]));
+        }
+
+        void Arrow((double X, double Y, double Z) s, (double X, double Y, double Z) d)
+        {
             var length = Math.Sqrt((d.X * d.X) + (d.Y * d.Y) + (d.Z * d.Z));
 
             if (length <= 0.0)
@@ -859,6 +863,31 @@ public static class ViewportPicture
         {
             Plane(plane.PointMm, plane.Normal, radiusMm: null, through: true);
             Done(new PlacedMark(PlaceKind.Plane, plane.Name, plane.PointMm, plane.Normal, null));
+        }
+
+        foreach (var magnet in ends.Magnets)
+        {
+            var (low, high) = (magnet.LowMm, magnet.HighMm);
+
+            // Round the two ends across x, and the four edges that join them.
+            foreach (var x in new[] { low[0], high[0] })
+            {
+                lines.Add(Line((x, low[1], low[2]), (x, high[1], low[2]), (x, high[1], high[2]), (x, low[1], high[2]), (x, low[1], low[2])));
+            }
+
+            foreach (var (y, z) in new[] { (low[1], low[2]), (high[1], low[2]), (high[1], high[2]), (low[1], high[2]) })
+            {
+                lines.Add(Line((low[0], y, z), (high[0], y, z)));
+            }
+
+            double[] middle = [.. low.Zip(high, (a, b) => 0.5 * (a + b))];
+
+            if (magnet.Direction is { } way)
+            {
+                Arrow((middle[0], middle[1], middle[2]), (way[0], way[1], way[2]));
+            }
+
+            Done(new PlacedMark(PlaceKind.Magnet, magnet.Name, middle, magnet.Direction ?? [0.0, 0.0, 0.0], null) { Magnet = magnet });
         }
 
         return marks;
