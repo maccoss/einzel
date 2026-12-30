@@ -43,7 +43,7 @@ public sealed class PlaceEditor
     public bool Turnable => Selected is { Kind: not PlaceKind.Magnet };
 
     /// <summary>The setting its strength is changed by, as the list names it; null for anything but a magnet with one.</summary>
-    public string? Setting => Selected?.Magnet is { } magnet && (magnet.Direction is not null || magnet.Tesla == 0.0)
+    public string? Setting => Selected?.Magnet is { FromFile: false } magnet
         ? string.Create(CultureInfo.InvariantCulture, $"fields/{magnet.Element}/fluxDensity/{"xyz"[Enumerable.Range(0, 3).MaxBy(a => Math.Abs(Selected.Direction[a]))]}")
         : null;
 
@@ -87,8 +87,13 @@ public sealed class PlaceEditor
 
         return step.Facing is { } facing ? Turn(facing)
             : step.Face == ElectrodeCommand.Radius && Selected is { } mark ? Size(ViewportMarks.Radius(mark, step))
+            : step.Face is { } side ? Resize(side, step.Mm)
             : MoveBy(step.ByMm);
     }
+
+    private bool Resize(string side, double growMm) => Selected is { Magnet: not null } mark && Do(
+        path => PlaceCommand.Resize(path, mark.Name!, side, growMm),
+        path => $"einzel magnet resize {path}{Which(mark)} --face {side} --grow-mm {growMm.ToString("R", CultureInfo.InvariantCulture)}");
 
     /// <summary>Whether it has a size to set: a detector does, though it may have no edge yet.</summary>
     public bool Sized => Selected?.Kind == PlaceKind.Detector;
@@ -125,6 +130,7 @@ public sealed class PlaceEditor
 
     /// <summary>What to do with it, for the card.</summary>
     public string Hint => Selected is not { } mark ? string.Empty
+        : mark.Magnet is { FromFile: false } ? "Drag it in the picture by one of its edges, or a square handle to make it larger or smaller at that side. Or type how far in millimeters:"
         : !Turnable ? "Drag it in the picture by one of its edges, or type how far in millimeters:"
         : Edged ? "Drag it in the picture, the square handle off its edge to change its size, or the round one at the end of its line to turn it. Or type how far in millimeters:"
         : mark.Axes.Length == 3 ? "Drag it in the picture, or the round handle at the end of its line to turn it. Or type how far in millimeters:"
@@ -208,6 +214,7 @@ public sealed class PlaceEditor
         ? " cannot go any way this view shows. Turn the picture, or type how far."
         : step.Facing is { } facing ? string.Create(CultureInfo.InvariantCulture, $": turned {step.Mm:0.#}\u00b0, {(Selected is { } mark ? (mark with { Direction = facing }).Heading : string.Empty)}")
         : step.Face == ElectrodeCommand.Radius && Selected is { } sized ? string.Create(CultureInfo.InvariantCulture, $": reaches {ViewportMarks.Radius(sized, step):0.######} mm from its middle")
+        : step.Face is { } side ? $": {ElectrodeEditor.Grown(side, step.Mm)}"
         : string.Create(CultureInfo.InvariantCulture, $": {step.Mm:+0.######;-0.######;0} mm {step.Axis}"));
 
     /// <summary>Draws a session's model with one of these moved, changing nothing.</summary>
@@ -230,6 +237,7 @@ public sealed class PlaceEditor
             var (text, outcome) = step.Facing is { } facing
                 ? PlaceCommand.Turn(modelPath, mark.Kind, mark.Name, facing)
                 : step.Face == ElectrodeCommand.Radius ? PlaceCommand.Size(modelPath, mark.Name, ViewportMarks.Radius(mark, step))
+                : step.Face is { } side ? PlaceCommand.Resize(modelPath, mark.Name ?? string.Empty, side, step.Mm)
                 : PlaceCommand.Move(modelPath, mark.Kind, mark.Name, step.ByMm);
 
             return outcome.Applied

@@ -108,7 +108,10 @@ public static class MagnetCommand
                 [1e3 * box.MinX, 1e3 * box.MinY, 1e3 * box.MinZ], [1e3 * box.MaxX, 1e3 * box.MaxY, 1e3 * box.MaxZ],
                 read || strength == 0.0 ? null : [field.FluxDensity.X / strength, field.FluxDensity.Y / strength, field.FluxDensity.Z / strength],
                 strength,
-                read || strength == 0.0 || model.LaunchSpeedSi() == 0.0 ? null : 1e3 * Radius(model, strength)));
+                read || strength == 0.0 || model.LaunchSpeedSi() == 0.0 ? null : 1e3 * Radius(model, strength))
+            {
+                FromFile = read,
+            });
         }
 
         return marks;

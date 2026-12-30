@@ -230,7 +230,11 @@ public sealed record FlightEnds(
 /// <param name="Tesla">How strong it is, in tesla; the strongest sample of one read from a file.</param>
 /// <param name="TurnRadiusMm">The radius the model's ion goes round in at the speed it is launched at, square to the field; null where there is no telling.</param>
 public sealed record MagnetMark(
-    string Name, int Element, IReadOnlyList<double> LowMm, IReadOnlyList<double> HighMm, IReadOnlyList<double>? Direction, double Tesla, double? TurnRadiusMm);
+    string Name, int Element, IReadOnlyList<double> LowMm, IReadOnlyList<double> HighMm, IReadOnlyList<double>? Direction, double Tesla, double? TurnRadiusMm)
+{
+    /// <summary>Whether it is read from a file, which then says how large it is.</summary>
+    public bool FromFile { get; init; }
+}
 
 /// <summary>One further place ions start from.</summary>
 /// <param name="PointMm">Where, in millimeters.</param>

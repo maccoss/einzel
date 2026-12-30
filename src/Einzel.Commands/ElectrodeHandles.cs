@@ -91,7 +91,6 @@ public static class ElectrodeHandles
         }
 
         var outward = ElectrodeDrag.Outward(matrix, [0.0, 0.0, 0.0]);
-        var scale = ElectrodeDrag.Scale(matrix, widthPx, heightPx);
         var handles = new List<ElectrodeHandle>();
 
         if (outline is { } along)
@@ -113,22 +112,10 @@ public static class ElectrodeHandles
                 at = step is { Face: null } ? [.. at.Zip(step.ByMm, (v, by) => v + by)] : at;
             }
 
-            var (x, y) = Along(way);
-            var length = Math.Sqrt((x * x) + (y * y));
-
-            if (!(length >= ElectrodeDrag.SeenAtLeast * scale) || length == 0.0)
+            if (Off(face, at, way, matrix, widthPx, heightPx, room) is { } handle)
             {
-                return;
+                handles.Add(handle);
             }
-
-            var (px, py) = Along(at);
-            var off = Math.Min(StandoffPixels, room * length) / length;
-
-            handles.Add(new ElectrodeHandle(
-                face,
-                (0.5 * widthPx * (1.0 + matrix[12])) + px + (off * x),
-                (0.5 * heightPx * (1.0 - matrix[13])) + py + (off * y),
-                x, y));
         }
 
         // On the metal: the middle of a ring's box is in its bore, or for a part of one beside it.
@@ -226,6 +213,40 @@ public static class ElectrodeHandles
         }
 
         return handles;
+    }
+
+    /// <summary>A handle standing off a face.</summary>
+    /// <param name="face">Which.</param>
+    /// <param name="at">The middle of it, in millimeters.</param>
+    /// <param name="way">Outward.</param>
+    /// <param name="matrix">The matrix the picture is drawn with, column by column.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <param name="room">How far off it may stand, in millimeters.</param>
+    /// <returns>The handle, or null for a face seen nearly square on.</returns>
+    internal static ElectrodeHandle? Off(
+        string face, IReadOnlyList<double> at, IReadOnlyList<double> way, IReadOnlyList<double> matrix, double widthPx, double heightPx, double room = double.MaxValue)
+    {
+        (double X, double Y) Along(IReadOnlyList<double> d) => (
+            0.5 * widthPx * ((matrix[0] * d[0]) + (matrix[4] * d[1]) + (matrix[8] * d[2])),
+            -0.5 * heightPx * ((matrix[1] * d[0]) + (matrix[5] * d[1]) + (matrix[9] * d[2])));
+
+        var (x, y) = Along(way);
+        var length = Math.Sqrt((x * x) + (y * y));
+
+        if (!(length >= ElectrodeDrag.SeenAtLeast * ElectrodeDrag.Scale(matrix, widthPx, heightPx)) || length == 0.0)
+        {
+            return null;
+        }
+
+        var (px, py) = Along(at);
+        var off = Math.Min(StandoffPixels, room * length) / length;
+
+        return new ElectrodeHandle(
+            face,
+            (0.5 * widthPx * (1.0 + matrix[12])) + px + (off * x),
+            (0.5 * heightPx * (1.0 - matrix[13])) + py + (off * y),
+            x, y);
     }
 
     /// <summary>The axis that the outline a view shows best runs along.</summary>

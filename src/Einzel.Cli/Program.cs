@@ -904,6 +904,7 @@ public static partial class Program
           magnet add <model.json> [--tesla x,y,z] [--from-mm x,y,z --to-mm x,y,z]
                 a box with a magnetic field in it
           magnet move <model.json> --magnet <magnet> --by-mm x,y[,z]
+          magnet resize <model.json> --magnet <magnet> --face <side> --grow-mm <d>
           magnet remove <model.json> --magnet <magnet>
           source list <model.json>      what recorded ions the model could start from
           source from <model.json> --file <recording.csv> [--plane <plane>] [--way through|back] [--in-place]

@@ -748,7 +748,7 @@ public sealed partial class MainWindow
 
         _step = _placing ? _places?.Selected is { } mark 
                 ? _placeHandle?.Face == ViewportMarks.TurnFace && _drawn is { } marks ? ViewportMarks.Turn(marks, mark, matrix, width, height, across, down)
-                    : _placeHandle is { Face: ElectrodeCommand.Radius } edge ? ViewportMarks.Resize(mark, edge, across, down)
+                    : _placeHandle is { } edge ? ViewportMarks.Resize(mark, edge, across, down)
                     : ViewportMarks.Drag(mark, matrix, width, height, across, down)
                 : null
             : _editor?.Target is not { } target ? null

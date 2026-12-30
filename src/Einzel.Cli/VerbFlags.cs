@@ -260,6 +260,7 @@ public sealed record VerbFlags(
         ["plane remove"] = Of(["dry-run"], ["plane"], 2, required: 2),
         ["magnet add"] = Of(["dry-run"], ["from-mm", "tesla", "to-mm"], 2, required: 2),
         ["magnet move"] = Of(["dry-run"], ["by-mm", "magnet"], 2, required: 2),
+        ["magnet resize"] = Of(["dry-run"], ["face", "grow-mm", "magnet"], 2, required: 2),
         ["magnet remove"] = Of(["dry-run"], ["magnet"], 2, required: 2),
         ["source list"] = Of([], [], 2, required: 2),
         ["source from"] = Of(["dry-run", "in-place"], ["file", "plane", "way"], 2, required: 2),

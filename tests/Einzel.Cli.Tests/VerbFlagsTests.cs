@@ -33,7 +33,7 @@ public sealed class VerbFlagsTests(ITestOutputHelper output)
         ["electrode set"] = ("ElectrodeSet", []), ["electrode rename"] = ("ElectrodeRename", []),
         ["ion add"] = ("IonAdd", []), ["ion rename"] = ("IonRename", []), ["ion remove"] = ("IonRemove", []),
         ["plane add"] = ("PlaneAdd", []), ["plane rename"] = ("PlaneRename", []), ["plane move"] = ("PlaneMove", []), ["plane turn"] = ("PlaneTurn", []), ["plane remove"] = ("PlaneRemove", []),
-        ["magnet add"] = ("MagnetAdd", []), ["magnet move"] = ("MagnetMove", []), ["magnet remove"] = ("MagnetRemove", []),
+        ["magnet add"] = ("MagnetAdd", []), ["magnet move"] = ("MagnetMove", []), ["magnet remove"] = ("MagnetRemove", []), ["magnet resize"] = ("MagnetResize", []),
         ["source list"] = ("SourceList", []), ["source from"] = ("SourceFrom", []), ["source reset"] = ("SourceReset", []), ["source move"] = ("SourceMove", []),
         ["source turn"] = ("SourceTurn", []), ["detector move"] = ("DetectorMove", []), ["detector turn"] = ("DetectorTurn", []), ["detector size"] = ("DetectorSize", []),
         ["parameter add"] = ("ParameterAdd", []), ["parameter tie"] = ("ParameterTie", []), ["parameter free"] = ("ParameterFree", []), ["parameter remove"] = ("ParameterRemove", []),

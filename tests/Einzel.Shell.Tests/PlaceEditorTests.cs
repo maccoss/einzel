@@ -82,8 +82,18 @@ public sealed class PlaceEditorTests : IDisposable
         var scene = ViewportCommand.Execute(_path);
         double[] flat = [0.02, 0, 0, 0, 0, 0.02, 0, 0, 0, 0, 0.001, 0, -1.0, 0, 0, 1];
         var (lines, handles) = ViewportMarks.Selected(scene, _editor.Selected!, null, flat, 800, 600);
-        Assert.Empty(handles);
+        Assert.Equal(["low-x", "high-x", "low-y", "high-y"], handles.Select(h => h.Face));
+        Assert.Contains("square handle", _editor.Hint, StringComparison.Ordinal);
         Assert.Equal(9, lines.Count(line => line.All(double.IsFinite)));
+
+        // A side of it is dragged as an electrode's face is.
+        var mark = _editor.Selected!;
+        var side = ViewportMarks.Resize(mark, handles[1], 2.0 * handles[1].AcrossPx, 0.0);
+        Assert.Equal("Magnet 1: 2 mm larger at its high x side", _editor.Said(side));
+        var during = PlaceEditor.Draw(_path, _session.Solves, mark, side, solve: true);
+        Assert.Equal(mark.Magnet!.HighMm[0] + 2.0, during.Scene!.Ends!.Magnets[0].HighMm[0], 9);
+        Assert.True(_editor.Make(side), _editor.Refused);
+        Assert.EndsWith(" --magnet \"magnet 1\" --face high-x --grow-mm 2", _session.Actions[^1].Command, StringComparison.Ordinal);
 
         Assert.True(_editor.Move("1", null, "-2"), _editor.Refused);
         _editor.Show(ViewportCommand.Execute(_path));

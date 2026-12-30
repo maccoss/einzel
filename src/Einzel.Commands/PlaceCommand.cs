@@ -124,6 +124,34 @@ public static class PlaceCommand
         return edit.Finish(edit.Size(name, radiusMm), "size");
     }
 
+    /// <summary>Makes a magnet's box larger or smaller at one side; the side across from it stays where it is.</summary>
+    /// <param name="modelPath">The model document.</param>
+    /// <param name="magnet">Which, as <c>magnet 1</c> or by number from 1.</param>
+    /// <param name="face">Which side, of <see cref="Sides"/>.</param>
+    /// <param name="growMm">How much larger, in millimeters; less than zero for smaller.</param>
+    /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
+    /// <remarks>A side worked out by a formula stays one, as a place does (<see cref="Placement"/>).</remarks>
+    /// <exception cref="EinzelException">There is no such magnet or side, or the magnet has none of its own.</exception>
+    public static (string Text, NamedEditOutcome Outcome) Resize(string modelPath, string magnet, string face, double growMm)
+    {
+        if (!Sides.Contains(face, StringComparer.Ordinal))
+        {
+            throw Refused("face", $"a magnet has no side '{face}'", "it has " + string.Join(", ", Sides));
+        }
+
+        if (!double.IsFinite(growMm) || growMm == 0.0)
+        {
+            throw Refused("grow-mm", "how much larger is a finite distance other than nothing", "give millimeters, less than zero for smaller");
+        }
+
+        var edit = new Editing(modelPath);
+
+        return edit.Finish(edit.ResizeMagnet(magnet, face, growMm), "resize");
+    }
+
+    /// <summary>The sides of a magnet's box, called as an electrode's faces are.</summary>
+    public static IReadOnlyList<string> Sides { get; } = [.. ElectrodeCommand.Faces.Where(f => f.Contains('-', StringComparison.Ordinal))];
+
     private sealed class Editing : ModelEditing
     {
         private readonly Dictionary<string, Quantity>? _values;
@@ -200,10 +228,7 @@ public static class PlaceCommand
                 return called;
             }
 
-            if (field["region"] is not JsonObject box)
-            {
-                throw Refused("magnet", $"{called} has no sides: it is everywhere", "give it a 'region' in the model's text first");
-            }
+            var box = BoxOf(field, called);
 
             for (var axis = 0; axis < byMm.Count; axis++)
             {
@@ -217,20 +242,9 @@ public static class PlaceCommand
 
                 foreach (var side in new[] { "min", "max" })
                 {
-                    var key = side + "XYZ"[axis];
-
-                    if (box[key] is not JsonObject quantity)
+                    if (Shift(box, side + "XYZ"[axis], called, by) is { } formula)
                     {
-                        throw Nowhere("/fields", $"the model does not say where a side of {called} is: '{key}' is missing", "give it one in the model's text first");
-                    }
-
-                    if ((string?)quantity["expression"] is { } formula)
-                    {
-                        written.Add(new WrittenPlace(formula, now => quantity["expression"] = now));
-                    }
-                    else
-                    {
-                        quantity["value"] = Tidy((double)quantity["value"]! + (by / UnitRegistry.Resolve((string?)quantity["unit"] ?? string.Empty).SiFactor));
+                        written.Add(formula);
                     }
                 }
 
@@ -241,6 +255,57 @@ public static class PlaceCommand
             }
 
             return called;
+        }
+
+        public string ResizeMagnet(string which, string face, double growMm)
+        {
+            var (field, called) = MagnetCommand.Find(Root, which);
+
+            if ((string?)field["type"] == "importedMagnetic")
+            {
+                throw Refused("magnet", $"{called} is read from a file and is as large as the file says", "move it, or put another file in its place");
+            }
+
+            var (end, axis) = (face[0] == 'h' ? "max" : "min", face[^1]);
+            var along = end == "max" ? growMm : -growMm;
+            var said = $"{called} {Said(Math.Abs(growMm))} mm {(growMm > 0.0 ? "larger" : "smaller")} at {face}";
+
+            if (Shift(BoxOf(field, called), end + char.ToUpperInvariant(axis), called, 1e-3 * along) is not { } written)
+            {
+                Say($"{said}: that side is written as a number, which was changed");
+                return called;
+            }
+
+            foreach (var line in Placement.Change(
+                Root, _values, said, StemOf(called) + (end == "max" ? "High" : "Low") + char.ToUpperInvariant(axis) + "Shift",
+                $"How far the {face} side of '{called}' has been moved along {axis} from where the model's other settings put it.", $"added to the formula for that side of {called}",
+                1e-3 * along, [written]))
+            {
+                Say(line);
+            }
+
+            return called;
+        }
+
+        private static JsonObject BoxOf(JsonObject field, string called) => field["region"] as JsonObject
+            ?? throw Refused("magnet", $"{called} has no sides: it is everywhere", "give it a 'region' in the model's text first");
+
+        // Moves a side that is a number, or gives the formula there is to change.
+        private static WrittenPlace? Shift(JsonObject box, string key, string called, double by)
+        {
+            if (box[key] is not JsonObject quantity)
+            {
+                throw Nowhere("/fields", $"the model does not say where a side of {called} is: '{key}' is missing", "give it one in the model's text first");
+            }
+
+            if ((string?)quantity["expression"] is { } formula)
+            {
+                return new WrittenPlace(formula, now => quantity["expression"] = now);
+            }
+
+            quantity["value"] = Tidy((double)quantity["value"]! + (by / UnitRegistry.Resolve((string?)quantity["unit"] ?? string.Empty).SiFactor));
+
+            return null;
         }
 
         public string Turn(PlaceKind kind, string? name, IReadOnlyList<double> facing)

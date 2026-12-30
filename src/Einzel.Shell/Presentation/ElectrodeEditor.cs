@@ -208,11 +208,13 @@ public sealed partial class ElectrodeEditor
     /// <summary>What a face of the selected electrode is called.</summary>
     /// <param name="face">The face, of <see cref="ElectrodeCommand.Faces"/>.</param>
     /// <returns>Which axis it is across and which end of it; for a ring, its bore and its outside.</returns>
-    public string FaceName(string face)
+    public string FaceName(string face) => FaceName(face, Target?.Radial == true);
+
+    private static string FaceName(string face, bool radial)
     {
         ArgumentNullException.ThrowIfNull(face);
 
-        return (face, Target?.Radial) switch
+        return (face, radial) switch
         {
             (ElectrodeCommand.Radius, _) => "radius",
             (ElectrodeCommand.Inside, _) => "bore",
@@ -221,6 +223,14 @@ public sealed partial class ElectrodeEditor
             _ => $"{face.Split('-')[0]} {face[^1]} side",
         };
     }
+
+    /// <summary>How much larger something is at a face, in words.</summary>
+    /// <param name="face">Which.</param>
+    /// <param name="mm">How much, less than zero for smaller.</param>
+    /// <param name="radial">Whether its y sides are a ring's bore and outside.</param>
+    /// <returns>As in "2 mm larger at its high x side".</returns>
+    internal static string Grown(string face, double mm, bool radial = false) =>
+        string.Create(CultureInfo.InvariantCulture, $"{Math.Abs(mm):0.######} mm {(mm < 0.0 ? "smaller" : "larger")} {(face == ElectrodeCommand.Radius ? "in" : "at its")} {FaceName(face, radial)}");
 
     /// <summary>What a drag has done so far, in words.</summary>
     /// <param name="step">The drag.</param>
@@ -240,7 +250,7 @@ public sealed partial class ElectrodeEditor
         }
 
         return step.Face is { } face
-            ? string.Create(CultureInfo.InvariantCulture, $"{Math.Abs(step.Mm):0.######} mm {(step.Mm < 0.0 ? "smaller" : "larger")} {(face == ElectrodeCommand.Radius ? "in" : "at its")} {FaceName(face)}")
+            ? Grown(face, step.Mm, Target?.Radial == true)
             : string.Create(CultureInfo.InvariantCulture, $"{step.Mm:+0.######;-0.######;0} mm {AxisLabel(step.Axis)}");
     }
 

@@ -146,6 +146,115 @@ public sealed class MagnetCommandTests : IDisposable
         Assert.Equal(was.Fields[^1].FluxDensity, now.Fields[^1].FluxDensity);
     }
 
+    /// <summary>Each side goes by itself, outward for larger, and nothing else does: a formula two things use is left to the other.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EachSideGoesByItself(bool formulas)
+    {
+        var path = Model("template", "einzel-lens");
+        Assert.Equal(0, Program.Main(["magnet", "add", path, "--from-mm", "10,-4,-5", "--to-mm", "20,4,6"]));
+
+        if (formulas)
+        {
+            var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+            var region = root["fields"]![1]!["region"]!.AsObject();
+
+            foreach (var (side, formula) in new[] { ("minX", "entranceLength"), ("maxX", "centerStart"), ("minY", "-boreRadius"), ("maxY", "boreRadius"), ("minZ", "-boreRadius"), ("maxZ", "boreRadius") })
+            {
+                region[side] = new System.Text.Json.Nodes.JsonObject { ["expression"] = formula };
+            }
+
+            File.WriteAllText(path, root.ToJsonString());
+        }
+
+        static double[] Bounds(CompiledModel m) => m.Fields[^1].Region! is var r ? [r.MinX, r.MaxX, r.MinY, r.MaxY, r.MinZ, r.MaxZ] : [];
+
+        foreach (var (face, at) in PlaceCommand.Sides.Select((f, i) => (f, i)))
+        {
+            foreach (var grow in new[] { 1.5, -0.5 })
+            {
+                var was = Compiled(path);
+                Assert.Equal(0, Program.Main(["magnet", "resize", path, "--magnet", "1", "--face", face, "--grow-mm", grow.ToString(System.Globalization.CultureInfo.InvariantCulture)]));
+                var now = Compiled(path);
+
+                Assert.Equal(
+                    Enumerable.Range(0, 6).Select(i => i != at ? 0.0 : i % 2 == 0 ? -grow : grow),
+                    Bounds(now).Zip(Bounds(was), (b, a) => Math.Round(1e3 * (b - a), 9) + 0.0));
+                Assert.Equal((was.DetectorPoint, was.SourcePosition, was.ToString()), (now.DetectorPoint, now.SourcePosition, now.ToString()));
+            }
+        }
+
+        // The second change of a side is of the setting the first one made.
+        Assert.Equal(formulas ? 6 : 0, ModelJson.Parse(File.ReadAllText(path)).Parameters!.Keys.Count(k => k.StartsWith("magnet1", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    /// Each side seen from the side has a handle off it. Dragged, the box is drawn where the command then puts it, and pushed past the side across from it, it stops short.
+    /// </summary>
+    [Fact]
+    public void ASideIsDraggedByItsHandle()
+    {
+        var path = Model("template", "einzel-lens");
+        Assert.Equal(0, Program.Main(["magnet", "add", path, "--from-mm", "10,-4,-5", "--to-mm", "20,4,6"]));
+        var scene = ViewportCommand.Execute(path);
+        var mark = ViewportMarks.Of(scene).Single(m => m.Kind == PlaceKind.Magnet);
+        double[] matrix = [.. Framing.Measure(scene, 0.0, 0.0).Matrix(800.0 / 600.0)];
+
+        // Looking along z the two sides across it are seen square on.
+        var handles = ViewportMarks.Selected(scene, mark, null, matrix, 800, 600).Handles;
+        Assert.Equal(["low-x", "high-x", "low-y", "high-y"], handles.Select(h => h.Face));
+
+        double[] tilted = [.. Framing.Measure(scene, -32.0, -24.0).Matrix(800.0 / 600.0)];
+        var all = ViewportMarks.Selected(scene, mark, null, tilted, 800, 600).Handles;
+        Assert.Equal(PlaceCommand.Sides, all.Select(h => h.Face));
+
+        foreach (var handle in all)
+        {
+            // Outward by 2 mm on the screen, give or take the round step.
+            var step = ViewportMarks.Resize(mark, handle, 2.0 * handle.AcrossPx, 2.0 * handle.DownPx);
+            Assert.Equal((handle.Face, 2.0), (step.Face, step.Mm));
+
+            var during = ViewportMarks.Selected(scene, mark, step, tilted, 800, 600);
+            File.WriteAllText(path + ".after.json", PlaceCommand.Resize(path, mark.Name!, step.Face!, step.Mm).Text);
+            var after = ViewportCommand.Execute(path + ".after.json");
+            var then = ViewportMarks.Selected(after, ViewportMarks.Of(after).Single(m => m.Kind == PlaceKind.Magnet), null, tilted, 800, 600);
+
+            // The box: the arrow's length follows it only once it is drawn again.
+            Assert.Equal(then.Lines.Take(6).SelectMany(l => l).Select(v => Math.Round(v, 6) + 0.0), during.Lines.Take(6).SelectMany(l => l).Select(v => Math.Round(v, 6) + 0.0));
+            Assert.Equal(then.Handles.SelectMany(h => new[] { Math.Round(h.XPx, 6), Math.Round(h.YPx, 6) }), during.Handles.SelectMany(h => new[] { Math.Round(h.XPx, 6), Math.Round(h.YPx, 6) }));
+
+            var pushed = ViewportMarks.Resize(mark, handle, -99.0 * handle.AcrossPx, -99.0 * handle.DownPx);
+            Assert.InRange(pushed.Mm, -11.0, -5.0);
+            Assert.True(PlaceCommand.Resize(path, mark.Name!, pushed.Face!, pushed.Mm).Outcome.Applied);
+        }
+
+        // Moved, its handles go with it.
+        var moved = ViewportMarks.SideHandles(mark, new ElectrodeStep('y', 3.0, [0.0, 3.0, 0.0]), matrix, 800, 600);
+        Assert.Equal(3.0 * handles[3].DownPx, moved[0].YPx - handles[0].YPx, 1e-9);
+    }
+
+    /// <summary>One read from a file is as large as the file says, and a side or a distance that is none is refused.</summary>
+    [Fact]
+    public void WhatHasNoSideOfItsOwnIsNotResized()
+    {
+        static string Path(Action change) => Assert.Throws<EinzelException>(change).Errors[0].Path;
+
+        var read = Model("example", "magnetic-sector-imported");
+        Assert.Equal("/args/--magnet", Path(() => PlaceCommand.Resize(read, "1", "high-x", 1.0)));
+        var mark = ViewportMarks.Of(ViewportCommand.Execute(read)).Single(m => m.Kind == PlaceKind.Magnet);
+        Assert.Empty(ViewportMarks.SideHandles(mark, null, [0.02, 0, 0, 0, 0, 0.02, 0, 0, 0, 0, 0.001, 0, -1.0, 0, 0, 1], 800, 600));
+
+        var path = Model();
+        Assert.Equal(0, Program.Main(["magnet", "add", path]));
+        Assert.Equal("/args/--face", Path(() => PlaceCommand.Resize(path, "1", "radius", 1.0)));
+        Assert.Equal("/args/--grow-mm", Path(() => PlaceCommand.Resize(path, "1", "high-x", 0.0)));
+        Assert.Equal("/args/--grow-mm", Path(() => PlaceCommand.Resize(path, "1", "high-x", double.NaN)));
+
+        // Smaller than nothing is the model's to refuse.
+        Assert.False(PlaceCommand.Resize(path, "1", "high-x", -1e4).Outcome.Applied);
+    }
+
     /// <summary>One read from a file has the file's box, and goes by its offset.</summary>
     [Fact]
     public void OneFromAFileGoesByItsOffset()
