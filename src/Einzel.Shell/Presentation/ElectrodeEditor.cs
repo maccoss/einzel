@@ -160,6 +160,13 @@ public sealed partial class ElectrodeEditor
         () => ElectrodeCommand.Resize(_session.Journal.ModelPath, t.Name, face, growMm, t.Element),
         path => $"einzel electrode resize {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --face {face} --grow-mm {Written(growMm)}");
 
+    /// <summary>What can be done to the selected electrode by dragging, above the boxes for how far; empty where it cannot be moved.</summary>
+    public string DragHint => Target is not { Axes.Length: > 0 } t ? string.Empty
+        : "Drag it in the picture"
+            + (t.Faces.Count > 0 ? ", or one of its square handles to change its size" : OutlineHeld(false) is not null ? ", or one of its corners to change its shape" : string.Empty)
+            + (t.Turns.Length > 0 ? ", or the round handle off its corner to turn it" : string.Empty)
+            + ". Or type how far, in millimeters:";
+
     /// <summary>The axes the selected electrode can be turned about, as the card lists them.</summary>
     public IReadOnlyList<string> TurnWays => [.. (Target?.Turns ?? string.Empty).Select(a => $"about {a}")];
 
@@ -181,21 +188,21 @@ public sealed partial class ElectrodeEditor
             return false;
         }
 
-        var about = t.Turns[way].ToString();
-
-        return Do(
-            () => ElectrodeCommand.Turn(_session.Journal.ModelPath, t.Name, about, degrees, t.Element),
-            path => $"einzel electrode turn {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --about {about} --degrees {Written(degrees)}");
+        return TurnBy(t.Turns[way], degrees);
     }
 
-    /// <summary>Does what a drag asked for: a move, or a change of size.</summary>
+    private bool TurnBy(char about, double degrees) => Target is { } t && Do(
+            () => ElectrodeCommand.Turn(_session.Journal.ModelPath, t.Name, about.ToString(), degrees, t.Element),
+            path => $"einzel electrode turn {path} --name{ShellSession.Given(t.Name)} --element {t.Element} --about {about} --degrees {Written(degrees)}");
+
+    /// <summary>Does what a drag asked for: a move, a turn, or a change of size or shape.</summary>
     /// <param name="step">The drag.</param>
     /// <returns>Whether the model changed.</returns>
     public bool Make(ElectrodeStep step)
     {
         ArgumentNullException.ThrowIfNull(step);
 
-        return step.Corner is { } corner ? Shape(corner) : step.Face is { } face ? Resize(face, step.Mm) : MoveBy(step.ByMm);
+        return step.Turned ? TurnBy(step.Axis, step.Mm) : step.Corner is { } corner ? Shape(corner) : step.Face is { } face ? Resize(face, step.Mm) : MoveBy(step.ByMm);
     }
 
     /// <summary>What a face of the selected electrode is called.</summary>
@@ -224,6 +231,11 @@ public sealed partial class ElectrodeEditor
         if (step.Corner is { } corner)
         {
             return Said(corner);
+        }
+
+        if (step.Turned)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{step.Mm:+0.######;-0.######;0} degrees about {step.Axis}");
         }
 
         return step.Face is { } face

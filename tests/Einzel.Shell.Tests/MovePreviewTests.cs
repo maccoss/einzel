@@ -66,6 +66,36 @@ public sealed class MovePreviewTests(ITestOutputHelper output) : IDisposable
         Assert.NotEqual(Metal(unmoved), Metal(during.Scene));
     }
 
+    /// <summary>So it is for a turn, which is journaled as the command that makes it.</summary>
+    [Fact]
+    public void ATurnIsDrawnAsItWillBe()
+    {
+        var (path, session, editor) = Opened("empty-3d-box", "plate");
+        var before = File.ReadAllBytes(path);
+        var step = new ElectrodeStep('z', 25.0, [0.0, 0.0, 0.0]) { Turned = true };
+
+        Assert.Equal("+25 degrees about z", editor.Said(step));
+        Assert.Contains("square handles", editor.DragHint, StringComparison.Ordinal);
+        Assert.Contains("round handle off its corner to turn it", editor.DragHint, StringComparison.Ordinal);
+
+        var during = MovePreview.Draw(path, editor.Target!, step);
+        Assert.Null(during.Refused);
+        Assert.Equal(before, File.ReadAllBytes(path));
+
+        Assert.True(editor.Make(step), editor.Status);
+        var after = ViewportCommand.Execute(path);
+        Assert.Equal(Metal(after), Metal(during.Scene!));
+        Assert.Equal(Points(after), Points(during.Scene!));
+        Assert.EndsWith("--name plate --element 0 --about z --degrees 25", session.Actions[^1].Command, StringComparison.Ordinal);
+
+        // As the window does when it has drawn the model again.
+        editor.Select(new ElectrodeHolding("plate", 0, false, []));
+
+        Assert.DoesNotContain("square handles", editor.DragHint, StringComparison.Ordinal);
+        Assert.Contains("round handle", editor.DragHint, StringComparison.Ordinal);
+        Assert.DoesNotContain("round handle", Opened("einzel-lens", "center").Editor.DragHint, StringComparison.Ordinal);
+    }
+
     /// <summary>Where the electrode cannot stand there is no picture, and the reason is the drop's own.</summary>
     [Fact]
     public void WhereItCannotStandThereIsNoPicture()

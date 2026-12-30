@@ -2,7 +2,7 @@ namespace Einzel.Commands;
 
 /// <summary>How far a drag across the picture takes an electrode, or one face of it.</summary>
 /// <param name="Axis">The axis it goes along: <c>x</c>, <c>y</c> or <c>z</c>, or <c>r</c> for a radius.</param>
-/// <param name="Mm">How far, in millimeters, in the model's own direction; or how many degrees about the axis, where <see cref="Facing"/> is set.</param>
+/// <param name="Mm">How far, in millimeters, in the model's own direction; or how many degrees about the axis, where <see cref="Facing"/> or <see cref="Turned"/> is set.</param>
 /// <param name="ByMm">The same as x, y and z, as <see cref="ElectrodeCommand.Move"/> takes it.</param>
 public sealed record ElectrodeStep(char Axis, double Mm, IReadOnlyList<double> ByMm)
 {
@@ -18,10 +18,13 @@ public sealed record ElectrodeStep(char Axis, double Mm, IReadOnlyList<double> B
     /// <summary>The way a source, a detector or a plane is turned to point, where it is turned and not moved.</summary>
     public IReadOnlyList<double>? Facing { get; init; }
 
+    /// <summary>Whether the electrode is turned about its own middle, by <see cref="Mm"/> degrees about <see cref="Axis"/>, and not moved.</summary>
+    public bool Turned { get; init; }
+
     /// <summary>Whether another step takes the electrode to the same place.</summary>
     /// <param name="other">The other, or null.</param>
     /// <returns>True where they are the same change.</returns>
-    public bool Same(ElectrodeStep? other) => other is not null && other.Face == Face && (Corner is null ? other.Corner is null : Corner.Same(other.Corner)) && (Facing is null ? other.Facing is null : other.Facing?.SequenceEqual(Facing) == true) && other.ByMm.SequenceEqual(ByMm) && other.Mm == Mm;
+    public bool Same(ElectrodeStep? other) => other is not null && other.Face == Face && other.Turned == Turned && (!Turned || other.Axis == Axis) && (Corner is null ? other.Corner is null : Corner.Same(other.Corner)) && (Facing is null ? other.Facing is null : other.Facing?.SequenceEqual(Facing) == true) && other.ByMm.SequenceEqual(ByMm) && other.Mm == Mm;
 }
 
 /// <summary>
@@ -171,7 +174,14 @@ public static class ElectrodeDrag
             double[] low = [.. Enumerable.Range(0, 3).Select(a => ends.Where((_, i) => i % 3 == a).Min())];
             double[] high = [.. Enumerable.Range(0, 3).Select(a => ends.Where((_, i) => i % 3 == a).Max())];
             double[] middle = [.. low.Zip(high, (a, b) => 0.5 * (a + b))];
-            var along = Direction(electrode, 0, middle)[0] * byMm[0];
+            var way = Direction(electrode, 0, middle)[0];
+            var along = way * byMm[0];
+
+            if (step is { Turned: true } && electrode.Parts.Count > 0)
+            {
+                lines.AddRange(ElectrodeTurn.Taken(box, electrode, selected.Name, step, mirrored: way < 0.0).Select(line => OnPicture(line, matrix, widthPx, heightPx)));
+                continue;
+            }
 
             double[] Taken(double x, double y, double z)
             {
@@ -217,6 +227,42 @@ public static class ElectrodeDrag
         return lines;
     }
 
+    /// <summary>An electrode that is selected, as it is drawn over the picture: its outline, its handles, and a line from it to the one it is turned by.</summary>
+    /// <param name="scene">The scene drawn.</param>
+    /// <param name="hidden">Names left out of it.</param>
+    /// <param name="selected">The electrode drawn as selected.</param>
+    /// <param name="electrode">Its declaration.</param>
+    /// <param name="step">What a drag has done to it, or null.</param>
+    /// <param name="matrix">The matrix the picture is drawn with.</param>
+    /// <param name="widthPx">The picture's width.</param>
+    /// <param name="heightPx">Its height.</param>
+    /// <param name="outline">The axis its outline runs along, where it is being shaped by its corners.</param>
+    /// <returns>The lines and the handles.</returns>
+    public static (IReadOnlyList<IReadOnlyList<double>> Lines, IReadOnlyList<ElectrodeHandle> Handles) Selected(
+        ViewportOutcome scene, IReadOnlySet<string>? hidden, ElectrodeHolding selected, DeclaredElectrode electrode,
+        ElectrodeStep? step, IReadOnlyList<double> matrix, double widthPx, double heightPx, char? outline = null)
+    {
+        var lines = Outline(scene, hidden, selected, electrode, step, matrix, widthPx, heightPx);
+        var handles = ElectrodeHandles.Of(scene, hidden, selected, electrode, step, matrix, widthPx, heightPx, outline);
+
+        return (handles.FirstOrDefault(h => h.Turning is not null) is { } turn ? [.. lines, ElectrodeTurn.Stem(turn, step)] : lines, handles);
+    }
+
+    private static double[] OnPicture(double[] pointsMm, IReadOnlyList<double> matrix, double widthPx, double heightPx)
+    {
+        var drawn = new double[pointsMm.Length / 3 * 2];
+
+        for (var i = 0; i < drawn.Length / 2; i++)
+        {
+            var (x, y, z) = (pointsMm[3 * i], pointsMm[(3 * i) + 1], pointsMm[(3 * i) + 2]);
+
+            drawn[2 * i] = 0.5 * widthPx * (1.0 + (matrix[0] * x) + (matrix[4] * y) + (matrix[8] * z) + matrix[12]);
+            drawn[(2 * i) + 1] = 0.5 * heightPx * (1.0 - (matrix[1] * x) - (matrix[5] * y) - (matrix[9] * z) - matrix[13]);
+        }
+
+        return drawn;
+    }
+
     /// <summary>
     /// Whether a place on the picture takes hold of an electrode by its outline, for one that cannot
     /// be clicked because it is inside others.
@@ -239,7 +285,7 @@ public static class ElectrodeDrag
         // A few pixels to spare, since the outline of a thin ring seen from its side is a line.
         const double Spare = 5.0;
 
-        return outline.Chunk(4).Any(box =>
+        return outline.Chunk(4).Where(box => box.Length == 4).Any(box =>
         {
             var xs = box.SelectMany(l => l.Where((_, i) => i % 2 == 0)).ToList();
             var ys = box.SelectMany(l => l.Where((_, i) => i % 2 == 1)).ToList();

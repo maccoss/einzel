@@ -465,7 +465,7 @@ varies it by name may now vary another. An outline that would cross itself, touc
 In a repeated electrode whose copies differ, a corner added is half way in every copy, written as a formula of both ends of the edge. A curve in an outline is listed, and its points are its own settings. A swept shape, a tilted or turned box, and a round electrode have no corners to move.
 
 **`turn` is about the electrode's own middle**, counterclockwise as seen looking back along the axis. The angle is a setting of the electrode's own, so it can be typed over or scanned, and
-the next turn about that axis changes it. A box and an imported part in a volume can be turned (a part by its `rotateAbout`, schema 0.37), and each copy of a repeated electrode turns about its own middle. The other shapes have no angle in the format,
+the next turn about that axis changes it. A turned box cannot be resized, shaped by its corners or cut until it is turned back, and the command says so when it is first turned. A box and an imported part in a volume can be turned (a part by its `rotateAbout`, schema 0.37), and each copy of a repeated electrode turns about its own middle. The other shapes have no angle in the format,
 and the refusal says what to do instead.
 
 **`cut` makes a hole that goes right through**, along the axis `--through` names: `--radius-mm` for a round one, `--size-mm a,b` for a rectangular one, in the order of the two axes it does not go along.

@@ -76,6 +76,9 @@ public sealed record DeclaredElectrode(
     /// <summary>Each copy's own corners in millimeters; empty where the model does not validate.</summary>
     internal IReadOnlyList<(string Name, double[] Low, double[] High)> Parts { get; init; } = [];
 
+    /// <summary>Each copy of a box in a volume as it is before it is turned, in millimeters, and how far it is turned in degrees; empty for any other shape.</summary>
+    internal IReadOnlyList<(string Name, double[] Low, double[] High, double Degrees)> Boxes { get; init; } = [];
+
     /// <summary>The corners of one copy's outline.</summary>
     /// <param name="along">The axis the outline runs along, of <see cref="Outlines"/>.</param>
     /// <param name="copy">The copy's name; the first for one there is not.</param>
@@ -470,6 +473,7 @@ public static partial class ElectrodeCommand
                     Formula = WorkedOutAs(root, electrode["potential"]),
                     Supplies = supplies,
                     Parts = parts,
+                    Boxes = model is null ? [] : BoxesOf(model, element, name, electrode["repeat"] is not null),
                     Solved = model is null ? null : BoxOf(model, element),
                     MirrorXMm = 1e3 * (model?.Fields[element].Solve?.ReflectAboutX ?? model?.Fields[element].Solve3D?.ReflectAboutX),
                 });
@@ -586,6 +590,12 @@ public static partial class ElectrodeCommand
                 .Select(e => (e.Name, Box: PlaneBounds(e))).Where(e => e.Box is not null).Select(e => (e.Name, e.Box!.Value.Low, e.Box.Value.High)),
         ];
     }
+
+    private static List<(string Name, double[] Low, double[] High, double Degrees)> BoxesOf(CompiledModel model, int element, string name, bool repeated) =>
+    [
+        .. (model.Fields[element].Solve3D?.Electrodes ?? []).Where(e => e.Shape == Electrode3DShape.Box && Names(name, repeated, e.Name)).Select(e =>
+            (e.Name, new[] { 1e3 * e.MinX, 1e3 * e.MinY, 1e3 * e.MinZ }, new[] { 1e3 * e.MaxX, 1e3 * e.MaxY, 1e3 * e.MaxZ }, 180.0 * e.TiltHalfTurns)),
+    ];
 
     /// <summary>The corners of a cross-section's electrode as the model declares it, in millimeters; null for a printed board.</summary>
     internal static (double[] Low, double[] High)? PlaneBounds(CompiledElectrode e) => e.Shape switch
