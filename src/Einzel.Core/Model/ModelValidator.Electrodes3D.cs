@@ -936,7 +936,13 @@ public static partial class ModelValidator
                         electrode.ToHalfTurns, $"{path}/toHalfTurns",
                         Dimension.Dimensionless, p, errors);
 
-                if (vertices is null || from is null || to is null)
+                // Where its axis stands: nothing said is through the origin, which is all there was before schema 0.40.
+                Quantity? Standing(QuantityValue? written, string key) =>
+                    written is null ? Quantity.Si(0.0, length) : TryQuantity(written, $"{path}/{key}", length, p, errors);
+
+                var (centerX, centerY, centerZ) = (Standing(electrode.CenterX, "centerX"), Standing(electrode.CenterY, "centerY"), Standing(electrode.CenterZ, "centerZ"));
+
+                if (vertices is null || from is null || to is null || centerX is null || centerY is null || centerZ is null)
                 {
                     return null;
                 }
@@ -1014,6 +1020,9 @@ public static partial class ModelValidator
                     Axis = axis.Value,
                     FromHalfTurns = Math.Min(from.Value.SiValue, to.Value.SiValue),
                     ToHalfTurns = Math.Max(from.Value.SiValue, to.Value.SiValue),
+                    CenterX = centerX.Value.SiValue,
+                    CenterY = centerY.Value.SiValue,
+                    CenterZ = centerZ.Value.SiValue,
                 };
             }
 

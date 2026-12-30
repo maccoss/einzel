@@ -205,7 +205,7 @@ public static class ElectrodeTurn
     {
         var own = electrode.OwnOf(copy);
         var part = own is { } o ? (o.Low, o.High) : ElectrodeHandles.PartOf(electrode, copy) is var p ? (p.Low, p.High) : default;
-        var (low, high) = step?.Face is null ? part : ElectrodeHandles.Stands(electrode, step, part.Low, part.High);
+        var (low, high) = step?.Face is null ? part : ElectrodeHandles.Stands(electrode, copy, step, part.Low, part.High);
         var off = ViewportPicture.StandoffOf([.. high.Zip(low, (h, l) => h - l)]);
         var ends = box[0].PointsMm;
         double[] between = [.. Enumerable.Range(0, 3).Select(a => ends.Where((_, i) => i % 3 == a).Average())];

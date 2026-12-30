@@ -581,6 +581,9 @@ public static class ViewportMeasure
             Electrode3DShape.Box when shape.TiltHalfTurns == 0.0 =>
                 [new[] { shape.MinX, shape.MinY, shape.MinZ }[axis], new[] { shape.MaxX, shape.MaxY, shape.MaxZ }[axis]],
             Electrode3DShape.Cylinder or Electrode3DShape.Prism when axis == (int)shape.Axis => [shape.Lower, shape.Upper],
+            // The flat ends of a swept outline: two of its corners, one after the other, as far along.
+            Electrode3DShape.Revolve when axis == (int)shape.Axis =>
+                [.. shape.Vertices.Zip([.. shape.Vertices.Skip(1), shape.Vertices[0]]).Where(e => e.First.Y == e.Second.Y).Select(e => middle + e.First.Y).Distinct()],
             Electrode3DShape.Cylinder when hole => [middle, middle - shape.Radius, middle + shape.Radius],
             _ => [],
         };

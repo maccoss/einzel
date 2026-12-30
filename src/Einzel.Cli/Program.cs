@@ -885,6 +885,7 @@ public static partial class Program
           electrode add <model.json> --shape <shape> --at-mm x,y[,z] --volts <v> [--name <name>]
                 --size-mm x,y[,z] | --radius-mm <r> [--length-mm <l> --axis x|y|z]
                 for a ring: --at-mm x --size-mm x --inner-mm <r> --outer-mm <r>
+                for a ring in a volume: --at-mm x,y,z --inner-mm <r> --outer-mm <r> --length-mm <l> --axis x|y|z [--from-deg <a> --to-deg <a>]
           electrode cut <model.json> --name <name> --radius-mm <r> | --size-mm <a>,<b> [--through x|y|z] [--at-mm x,y,z]
           electrode fill <model.json> --name <name> [--hole <n>]
           electrode repeat <model.json> --name <name> --count <n> --by-mm x,y[,z] [--step-volts <v>] [--alternate]

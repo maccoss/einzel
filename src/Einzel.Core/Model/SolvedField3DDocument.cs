@@ -268,13 +268,13 @@ public sealed record Electrode3DDocument : ITappedElectrode
     /// <summary>Box: upper z bound.</summary>
     public QuantityValue? MaxZ { get; init; }
 
-    /// <summary>Sphere or cylinder: center x.</summary>
+    /// <summary>Sphere or cylinder: center x. Revolve: how far along x the point its outline is counted from stands from the origin (schema 0.40); zero when absent.</summary>
     public QuantityValue? CenterX { get; init; }
 
-    /// <summary>Sphere or cylinder: center y.</summary>
+    /// <summary>Sphere or cylinder: center y. Revolve: as <see cref="CenterX"/>, along y.</summary>
     public QuantityValue? CenterY { get; init; }
 
-    /// <summary>Sphere or cylinder: center z.</summary>
+    /// <summary>Sphere or cylinder: center z. Revolve: as <see cref="CenterX"/>, along z.</summary>
     public QuantityValue? CenterZ { get; init; }
 
     /// <summary>Sphere or cylinder: radius.</summary>

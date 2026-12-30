@@ -724,6 +724,9 @@ public sealed class ElectrodeEditorTests : IDisposable
         Assert.Equal("rectangle", ElectrodeEditor.ShapeName("rectangle", radial: false));
         Assert.Equal(["Name", "Potential, V", "Middle along, mm", "Length along, mm", "Inner radius, mm", "Outer radius, mm"], _editor.Form(0, "rectangle").Select(f => f.Label));
         Assert.Equal(["Name", "Potential, V", "Middle along, mm", "Middle from the axis, mm", "Radius, mm"], _editor.Form(0, "disk").Select(f => f.Label));
+        Assert.Equal(
+            ["Inner radius, mm", "Outer radius, mm", "Length, mm", "Runs along x, y or z", "Begins at, degrees round it", "Ends at, degrees round it"],
+            _editor.Form(0, ElectrodeCommand.Ring).Select(f => f.Label).TakeLast(6));
 
         // As filled in, and the line journaled for it makes the same ring.
         var before = File.ReadAllText(_path);

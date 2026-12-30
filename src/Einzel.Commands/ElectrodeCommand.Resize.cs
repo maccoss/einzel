@@ -17,9 +17,9 @@ public static partial class ElectrodeCommand
     /// <summary>Every face an electrode may have, as a command line spells it.</summary>
     /// <remarks>
     /// Named by the axis and which end of it, since left and right are the picture's. In a cross-section
-    /// turned into rings <c>high-y</c> is the outside of the ring and <c>low-y</c> its bore.
+    /// turned into rings <c>high-y</c> is the outside of the ring and <c>low-y</c> its bore. In a volume a ring's are <see cref="Radius"/> and <see cref="Inside"/>.
     /// </remarks>
-    public static IReadOnlyList<string> Faces { get; } = ["low-x", "high-x", "low-y", "high-y", "low-z", "high-z", Radius];
+    public static IReadOnlyList<string> Faces { get; } = ["low-x", "high-x", "low-y", "high-y", "low-z", "high-z", Radius, Inside];
 
     /// <summary>Makes an electrode larger or smaller at one face, leaving its other faces where they are.</summary>
     /// <param name="modelPath">The model document.</param>
@@ -58,6 +58,9 @@ public static partial class ElectrodeCommand
     private static IEnumerable<string> FacesOf(JsonObject solve, JsonObject shape, bool volume, bool solid) =>
         Faces.Where(f => FaceOf(solve, shape, volume, f) is not null && !(solid && Bore(solve, f)));
 
+    // A turned shape with a hole that does not turn with it.
+    private static bool Stuck(JsonObject shape) => Tilted(shape) && HasHoles(shape) && !HolesTurn(shape);
+
     private static bool Bore(JsonObject solve, string face) => Rings(solve) && face == "low-y";
 
     /// <summary>
@@ -71,7 +74,7 @@ public static partial class ElectrodeCommand
 
         // The faces of a cross-section turned as a whole do not face along the instrument's axes. Nor do those of a turned shape, which are
         // called by its own; but a hole in it that does not turn with it is in neither's.
-        if (Turned(solve) || (Tilted(shape) && HasHoles(shape) && !HolesTurn(shape)))
+        if (Turned(solve) || Stuck(shape))
         {
             return null;
         }
@@ -294,16 +297,17 @@ public static partial class ElectrodeCommand
         public void Resize(Target target, string face, double grow)
         {
             // How large the bore of each copy is, where the electrode is a ring and its bore is known.
-            List<double> bores = Rings(target.Solve) && FaceOf(target.Solve, target.Electrode, target.Volume, "low-y") is { } inside
+            var ring = target.Volume && _values is not null ? SidesOf(target.Electrode, q => At(target, q, 0)) : null;
+            var bored = ring is null ? Bore(target.Solve, face) : face == Inside;
+            List<double> bores = ring is not null ? [.. Copies(target).Select(copy => 1e3 * At(target, ring.Inner[0], copy)).OfType<double>()]
+                : Rings(target.Solve) && FaceOf(target.Solve, target.Electrode, target.Volume, "low-y") is { } inside
                 && target.Electrode[inside.Key] is JsonObject bore
                 ? [.. Copies(target).Select(copy => 1e3 * At(target, bore, copy)).OfType<double>()] : [];
             var solid = bores.Count > 0 && bores.All(r => r <= AxisMm);
 
-            if (FaceOf(target.Solve, target.Electrode, target.Volume, face) is not { } at
-                || target.Electrode[at.Key] is not JsonObject quantity
-                || (solid && Bore(target.Solve, face)))
+            if (SideAt(target, ring, face) is not { } at || (solid && bored))
             {
-                var has = FacesOf(target.Solve, target.Electrode, target.Volume, solid).ToList();
+                var has = ring is not null ? RingFaces(target.Solve, target.Electrode, ring, solid) : FacesOf(target.Solve, target.Electrode, target.Volume, solid).ToList();
 
                 throw Refusal(
                     FlagPath.Of("face"), $"'{target.Name}' has no face '{face}' that can be moved by itself",
@@ -314,7 +318,7 @@ public static partial class ElectrodeCommand
             }
 
             // A radius is not less than nothing: past the axis there is no more metal to add, and nothing would change but the file.
-            if (Bore(target.Solve, face) && grow > 0.0 && bores.Count > 0 && bores.Min() is var least && least - (1e3 * grow) < -AxisMm)
+            if (bored && grow > 0.0 && bores.Count > 0 && bores.Min() is var least && least - (1e3 * grow) < -AxisMm)
             {
                 throw Refusal(
                     FlagPath.Of("grow-mm"), $"the bore of '{target.Name}' is {Said(Math.Max(0.0, least))} mm in radius, so it cannot be made {Said(1e3 * grow)} mm smaller",
@@ -327,14 +331,14 @@ public static partial class ElectrodeCommand
             // Measured before the change, so that it is known of a model that does not validate too. A sheet is a thing a
             // model may declare, and one may be made wider; nobody makes one by taking the last of an electrode away.
             _emptied = grow < 0.0 && Copies(target).Any(copy =>
-                (at.Opposite is null ? 0.0 : target.Electrode[at.Opposite] is JsonObject other ? At(target, other, copy) : null) is { } far
-                && At(target, quantity, copy) is { } near && (at.Outward * (near - far)) + grow <= 1e-12);
+                (at.Across is null ? 0.0 : at.Across is [JsonObject other, ..] ? At(target, other, copy) : null) is { } far
+                && At(target, at.Goes[0], copy) is { } near && (at.Outward * (near - far)) + grow <= 1e-12);
 
             var said = $"{target.Name} {Said(1e3 * Math.Abs(grow))} mm {(grow > 0.0 ? "larger" : "smaller")} at {face}";
-            var through = Through(target, face, quantity, at.Outward);
+            var through = Through(target, face, at.Goes[0], at.Outward);
 
             // The face, and the ends of the holes that come out at it.
-            List<JsonObject> going = [quantity, .. through.Select(h => h.End)];
+            List<JsonObject> going = [.. at.Goes, .. through.Select(h => h.End)];
             var formulas = going.Where(q => q["expression"] is not null).ToList();
 
             foreach (var number in going.Where(q => q["expression"] is null))
@@ -359,8 +363,8 @@ public static partial class ElectrodeCommand
             // A cylinder's middle along its own axis is asked for by the format and says nothing its ends
             // do not, so it may go with them.
             string[] goes = [.. formulas.Select(q => (string)q["expression"]!)];
-            string[] stays = [.. new[] { target.Electrode[at.Opposite ?? string.Empty] }.Concat(through.Select(h => h.Far)).Select(Formula).OfType<string>()];
-            string[] spare = [.. new[] { target.Electrode[at.Middle ?? string.Empty] }.Concat(through.Select(h => h.Middle)).Select(Formula).OfType<string>()];
+            string[] stays = [.. (at.Across ?? []).Concat(through.Select(h => h.Far)).Select(Formula).OfType<string>()];
+            string[] spare = [.. new[] { at.Middle }.Concat(through.Select(h => h.Middle)).Select(Formula).OfType<string>()];
 
             if (Sizing(target, goes, stays, spare, by) is not { } change)
             {
@@ -392,6 +396,20 @@ public static partial class ElectrodeCommand
             MoveBack(target, face, back);
         }
 
+        // The numbers that place a face, those of the side across from it, a middle that may go with it, and which way is outward; null where there is no such face.
+        private static (JsonObject[] Goes, JsonNode?[]? Across, JsonNode? Middle, int Outward)? SideAt(Target target, RingSides? ring, string face)
+        {
+            if (ring is not null)
+            {
+                return Turned(target.Solve) || Stuck(target.Electrode) || RingFace(target.Electrode, ring, face) is not { } side ? null
+                    : (side.Goes, side.Stays, null, side.Outward);
+            }
+
+            return FaceOf(target.Solve, target.Electrode, target.Volume, face) is { } at && target.Electrode[at.Key] is JsonObject quantity
+                ? ([quantity], at.Opposite is null ? null : [target.Electrode[at.Opposite]], target.Electrode[at.Middle ?? string.Empty], at.Outward)
+                : null;
+        }
+
         private void MoveBack(Target target, string face, double[] back)
         {
             if (back.Any(d => d != 0.0))
@@ -405,7 +423,7 @@ public static partial class ElectrodeCommand
         // to where that side goes: along the shape, and not along the instrument. A radius leaves the middle where it is.
         private double[] Swung(Target target, string face, double by)
         {
-            if (!Tilted(target.Electrode) || face == Radius)
+            if (!Tilted(target.Electrode) || (face == Radius && (string?)target.Electrode["shape"] != "revolve"))
             {
                 return [0.0, 0.0, 0.0];
             }
@@ -421,7 +439,20 @@ public static partial class ElectrodeCommand
                 $"the copies of '{target.Name}' are each turned by a different angle, so no one change moves the same side of each", "change its settings instead");
 
             double[] half = [0.0, 0.0, 0.0];
-            half[Array.IndexOf(AxisNames, face[^1..])] = 0.5e3 * by;
+
+            // Of a part of a ring a radius is a side as well: the box round it, whose middle it turns about, goes that way.
+            if (face is Radius or Inside)
+            {
+                var part = RingsOf(_before.Model!, target.Element, target.Name, target.Electrode["repeat"] is not null)[0];
+                var (was, now) = (part.Box(null, 0.0), part.Box(face, face == Radius ? 1e3 * by : -1e3 * by));
+
+                half = [.. Enumerable.Range(0, 3).Select(a => 0.5 * (now.Low[a] + now.High[a] - was.Low[a] - was.High[a]))];
+            }
+            else
+            {
+                half[Array.IndexOf(AxisNames, face[^1..])] = 0.5e3 * by;
+            }
+
             var (x, y, z) = turns[0].Apply(half[0], half[1], half[2]);
 
             // To a nanometer, so that what is written in the file and shown in the boxes can be read.

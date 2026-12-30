@@ -193,13 +193,13 @@ public sealed record CompiledElectrode3D : IHeldElectrode
     /// <summary>Box bounds, in meters.</summary>
     public double MaxZ { get; init; }
 
-    /// <summary>Sphere or cylinder center, in meters.</summary>
+    /// <summary>Sphere or cylinder center, or the point a revolved outline is counted from, which its axis goes through, in meters.</summary>
     public double CenterX { get; init; }
 
-    /// <summary>Sphere or cylinder center, in meters.</summary>
+    /// <summary>Sphere or cylinder center, or the point a revolved outline is counted from, which its axis goes through, in meters.</summary>
     public double CenterY { get; init; }
 
-    /// <summary>Sphere or cylinder center, in meters.</summary>
+    /// <summary>Sphere or cylinder center, or the point a revolved outline is counted from, which its axis goes through, in meters.</summary>
     public double CenterZ { get; init; }
 
     /// <summary>Sphere or cylinder radius, in meters.</summary>
@@ -622,7 +622,7 @@ public sealed record CompiledElectrode3D : IHeldElectrode
 
         IEnumerable<(double X, double Y, double Z)> corners = Shape == Electrode3DShape.Prism
             ? Vertices.SelectMany(v => new[] { ToWorld(Lower, v.X, v.Y), ToWorld(Upper, v.X, v.Y) })
-            : rings?.Select(r => Shape == Electrode3DShape.Cylinder ? ToWorld(r.Along, CenterOf(0), CenterOf(1)) : ToWorld(r.Along, 0.0, 0.0)) ?? [];
+            : rings?.Select(r => Shape == Electrode3DShape.Cylinder ? ToWorld(r.Along, CenterOf(0), CenterOf(1)) : FromCenter(ToWorld(r.Along, 0.0, 0.0))) ?? [];
 
         if (Shape != Electrode3DShape.Prism && rings is null)
         {
@@ -1575,8 +1575,11 @@ public sealed record CompiledElectrode3D : IHeldElectrode
         var axial = 0.5 * (Vertices.Min(v => v.Y) + Vertices.Max(v => v.Y));
         var middle = 0.5 * (FromHalfTurns + ToHalfTurns);
 
-        return ToWorld(axial, radius * double.CosPi(middle), radius * double.SinPi(middle));
+        return FromCenter(ToWorld(axial, radius * double.CosPi(middle), radius * double.SinPi(middle)));
     }
+
+    // Where a place counted from a revolved outline's center is.
+    private (double X, double Y, double Z) FromCenter((double X, double Y, double Z) at) => (at.X + CenterX, at.Y + CenterY, at.Z + CenterZ);
 
     /// <summary>The smallest box containing a revolved outline.</summary>
     /// <remarks>
@@ -1619,8 +1622,8 @@ public sealed record CompiledElectrode3D : IHeldElectrode
             }
         }
 
-        var (lowAlong, lowA, lowB) = ToWorld(Vertices.Min(v => v.Y), minA, minB);
-        var (highAlong, highA, highB) = ToWorld(Vertices.Max(v => v.Y), maxA, maxB);
+        var (lowAlong, lowA, lowB) = FromCenter(ToWorld(Vertices.Min(v => v.Y), minA, minB));
+        var (highAlong, highA, highB) = FromCenter(ToWorld(Vertices.Max(v => v.Y), maxA, maxB));
 
         return (
             Math.Min(lowAlong, highAlong), Math.Min(lowA, highA), Math.Min(lowB, highB),
@@ -1646,7 +1649,7 @@ public sealed record CompiledElectrode3D : IHeldElectrode
     /// </remarks>
     private double RevolveDistance(double x, double y, double z)
     {
-        var (along, a, b) = Resolve(x, y, z);
+        var (along, a, b) = Resolve(x - CenterX, y - CenterY, z - CenterZ);
         var radius = Math.Sqrt((a * a) + (b * b));
 
         if (SweepsFully)
@@ -1741,8 +1744,8 @@ public sealed record CompiledElectrode3D : IHeldElectrode
         double toZ,
         double slack)
     {
-        var (fromAlong, fromA, fromB) = Resolve(fromX, fromY, fromZ);
-        var (toAlong, toA, toB) = Resolve(toX, toY, toZ);
+        var (fromAlong, fromA, fromB) = Resolve(fromX - CenterX, fromY - CenterY, fromZ - CenterZ);
+        var (toAlong, toA, toB) = Resolve(toX - CenterX, toY - CenterY, toZ - CenterZ);
 
         var dAlong = toAlong - fromAlong;
         var dA = toA - fromA;
