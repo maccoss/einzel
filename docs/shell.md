@@ -1711,6 +1711,8 @@ answers, since the file does not say. A file from outside the project is copied 
 **The card stands on the side of the picture where it covers less of what it is about** (`CardSide`). That is decided when something is selected, or when its card grows, and kept until then, so the card does not change sides
 under the hand.
 
+In a narrow picture neither side is clear of an electrode in the middle, and its handles are then under the card. **The bar with three dots above a card drags it aside**, over the lists beside the picture as well. It stays there until something else is selected.
+
 ### Where ions start, end and are recorded can be clicked and dragged
 
 The picture has marked the source, the detector and the recording planes for a long time, and the only way to move one was to find

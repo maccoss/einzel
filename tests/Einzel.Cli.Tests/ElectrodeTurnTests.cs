@@ -389,6 +389,16 @@ public sealed class ElectrodeTurnTests : IDisposable
         }
 
         Check(null, 0.0, [0, 0, 0]);
+
+        // The box in the picture itself is the same one: corner by corner, the electrode's and its image's.
+        var over = ElectrodeDrag.Outline(scene, null, selected, declared, null, matrix, Wide, High);
+        var within = ViewportPicture.Marked(scene, null, selected);
+        Assert.Equal(over.Count, within.Count);
+
+        var apart = over.SelectMany(l => l.Chunk(2)).Select(p => within.SelectMany(l => l.PointsMm.Chunk(3)).Min(q =>
+            Px(matrix, q[0], q[1], q[2]) is var (x, y) ? Math.Sqrt(((x - p[0]) * (x - p[0])) + ((y - p[1]) * (y - p[1]))) : 0.0)).Max();
+        Assert.True(apart < 0.1 * scale, $"{apart / scale} mm apart");
+
         Check(new ElectrodeStep('x', 2.0, [2.0, 0, 0]), 0.0, [2.0, 0, 0]);
         Check(new ElectrodeStep('y', -1.5, [0, -1.5, 0]), 0.0, [0, -1.5, 0]);
 

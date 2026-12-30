@@ -828,6 +828,13 @@
         </Border>
 
         <StackPanel x:Name="Cards" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Spacing="6">
+          <!-- What the cards are dragged by, off an electrode in the middle of a narrow picture. -->
+          <Border x:Name="CardGrip" IsVisible="False" Height="14" Cursor="SizeAll" HorizontalAlignment="Left"
+                  Background="#F2FFFFFF" BorderBrush="#C9CFD4" BorderThickness="1" CornerRadius="4"
+                  AutomationProperties.Name="Drag to move the card"
+                  ToolTip.Tip="Drag this to move the card off what it covers. It goes back when something else is selected.">
+            <TextBlock Text="&#x2022; &#x2022; &#x2022;" FontSize="9" Foreground="#505860" Margin="10,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
           <!-- A distance being measured: above the other cards, since it is what the clicks are for while it is out. -->
           <Border x:Name="MeasureCard" IsVisible="False"
                   HorizontalAlignment="Left" MaxWidth="360"

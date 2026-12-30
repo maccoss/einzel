@@ -46,6 +46,7 @@ public sealed partial class MainWindow
 
         WireCorners();
         WireHoles();
+        WireCards();
         WireRows();
         WireDrives();
 
@@ -403,8 +404,11 @@ public sealed partial class MainWindow
 
         if (choice.ItemsSource is not IReadOnlyList<string> listed || !listed.SequenceEqual(names))
         {
+            // What was chosen stays chosen where it is still listed: a second turn is mostly about the axis of the first.
+            var chosen = choice.SelectedItem as string;
+
             choice.ItemsSource = names;
-            choice.SelectedIndex = names.Count > 0 ? 0 : -1;
+            choice.SelectedIndex = names.Count > 0 ? Math.Max(0, names.ToList().IndexOf(chosen ?? string.Empty)) : -1;
         }
     }
 
@@ -663,14 +667,14 @@ public sealed partial class MainWindow
         var (about, outline) = _places?.Selected is { } mark
             ? ((object?)(mark.Kind, mark.Name), ViewportMarks.Outline(scene, mark, null, view.OnFlights(matrix), width, height))
             : _electrodes.Selected is { } selected && _editor?.Target is { } target
-            ? ((selected.Name, selected.Element, Moving), ElectrodeDrag.Outline(scene, _electrodes.Hidden, selected, target, null, matrix, width, height))
+            ? ((selected.Name, selected.Element), ElectrodeDrag.Outline(scene, _electrodes.Hidden, selected, target, null, matrix, width, height))
             : (null, []);
 
         // Now, and not at the next layout: it would be seen on one side and then on the other. All of it, since measuring the
         // cards alone gives the size they had before a row was shown: what is above a changed control is told of it by a layout.
         cards.UpdateLayout();
 
-        var side = _side.For(about, outline, cards.DesiredSize.Width, cards.DesiredSize.Height, width, this.FindControl<Border>("AddCard")!.IsVisible)
+        var side = _side.For(about, outline, cards.DesiredSize.Width, cards.DesiredSize.Height, width, this.FindControl<Border>("AddCard")!.IsVisible, Moving)
             ? HorizontalAlignment.Right
             : HorizontalAlignment.Left;
 
@@ -680,6 +684,53 @@ public sealed partial class MainWindow
         {
             card.HorizontalAlignment = side;
         }
+
+        cards.RenderTransform = new TranslateTransform(_side.Moved.X, _side.Moved.Y);
+    }
+
+    /// <summary>Lets the cards be dragged off what they are over, by the bar above them.</summary>
+    private void WireCards()
+    {
+        var (grip, cards) = (this.FindControl<Border>("CardGrip")!, this.FindControl<StackPanel>("Cards")!);
+        (Avalonia.Point At, (double X, double Y) Moved)? from = null;
+
+        // Shown with any of them. The one for measuring is there with nothing selected.
+        foreach (var card in cards.Children.Where(c => c != grip))
+        {
+            card.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == IsVisibleProperty)
+                {
+                    grip.IsVisible = cards.Children.Any(c => c != grip && c.IsVisible);
+                }
+            };
+        }
+
+        grip.PointerPressed += (_, e) =>
+        {
+            from = (e.GetPosition(this), _side.Moved);
+            e.Pointer.Capture(grip);
+            e.Handled = true;
+        };
+        grip.PointerMoved += (_, e) =>
+        {
+            if (from is not { } start)
+            {
+                return;
+            }
+
+            var by = e.GetPosition(this) - start.At;
+
+            _side.Move((start.Moved.X + by.X, start.Moved.Y + by.Y), cards.DesiredSize.Width, _host.Bounds.Width, _host.Bounds.Height);
+            cards.RenderTransform = new TranslateTransform(_side.Moved.X, _side.Moved.Y);
+            e.Handled = true;
+        };
+        grip.PointerReleased += (_, e) =>
+        {
+            from = null;
+            e.Pointer.Capture(null);
+        };
+        grip.PointerCaptureLost += (_, _) => from = null;
     }
 
     private readonly CardSide _side = new();

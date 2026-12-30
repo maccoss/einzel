@@ -46,6 +46,55 @@ public sealed class ShapeTurnTests : IDisposable
             """, [52, 3.5, 3.5]),
     };
 
+    /// <summary>The box the picture draws round a turned electrode is turned with it: all the metal is in it, and it is no larger than the shape is before the turn.</summary>
+    /// <param name="kind">Which shape.</param>
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public void ThePicturesBoxIsTurnedWithIt(string kind)
+    {
+        // The full ring is as wide as the box it is solved in lets it be.
+        var path = With(kind);
+        double[][] Corners(ViewportOutcome scene) =>
+            [.. ViewportPicture.Marked(scene, null, scene.Conductors[0].Holding).SelectMany(l => l.PointsMm.Chunk(3)).DistinctBy(p => string.Join(' ', p.Select(v => Math.Round(v, 6))))];
+
+        var square = Corners(ViewportCommand.Execute(path));
+
+        Turn(path, "z", 35);
+        Turn(path, "y", 20);
+
+        var scene = ViewportCommand.Execute(path);
+        var corners = Corners(scene);
+
+        Assert.Equal(8, square.Length);
+        Assert.Equal(8, corners.Length);
+
+        double Apart(double[] a, double[] b) => Math.Sqrt(a.Zip(b, (p, q) => (p - q) * (p - q)).Sum());
+
+        // A box however it is turned: from any corner the nearest three are its sides.
+        double[] Sides(double[][] of) => [.. of.Skip(1).Select(c => Apart(of[0], c)).Order()];
+
+        // The square one goes round the drawing, which falls short of a sharp edge by up to a third of a millimeter.
+        foreach (var (was, now) in Sides(square).Zip(Sides(corners)))
+        {
+            Assert.InRange(now, was - 1e-6, was + 0.6);
+        }
+
+        // Inside the box is between each pair of its faces, which the sides from one corner are square to.
+        var from = corners[0];
+        var sides = corners.Skip(1).Where(c => corners.Skip(1).Count(d => d != c && Math.Abs(from.Zip(c, d).Sum(t => (t.Second - t.First) * (t.Third - t.First))) < 1e-6) >= 2)
+            .OrderBy(c => Apart(from, c)).Take(3).ToList();
+
+        foreach (var p in scene.Conductors[0].VerticesMm.Chunk(3))
+        {
+            foreach (var side in sides)
+            {
+                var along = from.Zip(side, p).Sum(t => (t.Second - t.First) * (t.Third - t.First)) / Math.Pow(Apart(from, side), 2.0);
+
+                Assert.InRange(along, 0.0, 1.0);
+            }
+        }
+    }
+
     /// <summary>The names of the shapes.</summary>
     public static TheoryData<string> Kinds() => [.. Shapes.Keys];
 

@@ -717,3 +717,6 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
 
   **The test of it found metal that had been missed since a hole could be cut in a swept outline.** Where a line first meets a swept outline is found by taking the stretches between its crossings and asking the middle of each, and it was asked of the electrode with its holes. A stretch through a ring's wall with a hole half way along it was open all through, so an
   ion, and an arm of the mesh, went through the metal on either side. No shipped model has a hole in a swept ring. The solver-behavior version goes to 20.
+
+  **The first look at it had two boxes round the rod**, one along its sides and an upright one that touched it at the corners: the picture's own mark of what is selected had never turned. It does now, in a still as well, a mirror image's too. The card lay over the handle the rod is turned by, and in a picture that narrow both
+  sides do. It is dragged aside by a bar above it. And the list of axes went back to x after each turn, since a rod turned once can be turned about an axis more.
