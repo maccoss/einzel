@@ -276,7 +276,7 @@ public sealed class ElectrodeCornerTests(ITestOutputHelper output) : IDisposable
 
         // The one made has a shift of its own, under the name of the one after it.
         Assert.Contains(Do(path, "ring", new CornerChange(1, [0, 0]) { Adds = true }).Notes, n => n.Contains("may vary another corner", StringComparison.Ordinal));
-        Assert.Equal(["ringCorner2ShiftX", "ringCorner3ShiftX"], Own(path));
+        Assert.Equal(["ringCorner2ShiftX", "ringCorner2ShiftY", "ringCorner3ShiftX"], Own(path));
 
         // Corner 3 is called 4, and nothing was called 4 or 2.
         File.Delete(path);
