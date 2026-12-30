@@ -345,6 +345,22 @@ public sealed class MeshCommandTests(ITestOutputHelper output) : IDisposable
         Assert.Equal((1.0, 0.0), (found.Single(f => f.Name == "energyPlateau").Scale, found.Single(f => f.Name == "flightTime").Scale));
     }
 
+    /// <summary>The two emittances of a packet are one thing in two units, near enough, so they move alike and one is not said to stay while the other moves.</summary>
+    [Fact]
+    public void ANormalizedEmittanceMovesAsTheOtherDoes()
+    {
+        var path = New("example", "einzel-lens");
+        File.WriteAllText(path, ModelSettings.With(ModelSettings.With(File.ReadAllText(path), "source/cloud/ions", "60"), "source/cloud/transverseSpread", "0.3"));
+
+        var figures = MeshCommand.Execute(path).Figures;
+        var (plain, normal) = (figures.Single(f => f.Name == "emittance"), figures.Single(f => f.Name == "normalizedEmittance"));
+        output.WriteLine($"{plain.RelativeMove:G4} and {normal.RelativeMove:G4}");
+
+        Assert.False(plain.Stays);
+        Assert.False(normal.Stays);
+        Assert.Equal(1.0, normal.RelativeMove!.Value / plain.RelativeMove!.Value, 0.01);
+    }
+
     /// <summary>A mesh whose finer one is too large is refused before anything is solved, at the cell size, with one that can be checked.</summary>
     [Fact]
     public void AMeshWithNoFinerOneIsRefusedFirst()

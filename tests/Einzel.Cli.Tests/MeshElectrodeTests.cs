@@ -277,7 +277,6 @@ public sealed class MeshElectrodeTests(ITestOutputHelper output) : IDisposable
     [InlineData("file")]
     [InlineData("fileUnit")]
     [InlineData("scale")]
-    [InlineData("rotate")]
     public void AMeshKeyOnATypedShapeIsRefused(string key)
     {
         var errors = Errors(Validate(Plates((model, _) =>
@@ -291,7 +290,6 @@ public sealed class MeshElectrodeTests(ITestOutputHelper output) : IDisposable
                 "offsetZ" => new JsonObject { ["value"] = 1.0, ["unit"] = "mm" },
                 "file" => "parts/upper.stl",
                 "scale" => new JsonObject { ["value"] = 2.0, ["unit"] = "1" },
-                "rotate" => new JsonArray(new JsonObject { ["about"] = "z", ["halfTurns"] = new JsonObject { ["value"] = 0.5, ["unit"] = "1" } }),
                 _ => "mm",
             };
         })));

@@ -215,7 +215,7 @@ public sealed record VerbFlags(
 
     /// <summary>The verbs that have sub-verbs.</summary>
     public static readonly IReadOnlySet<string> Families =
-        new HashSet<string>(StringComparer.Ordinal) { "render", "ext", "agents", "electrode", "phase", "ion", "plane", "source", "detector", "gas", "parameter" };
+        new HashSet<string>(StringComparer.Ordinal) { "render", "ext", "agents", "electrode", "phase", "ion", "plane", "magnet", "source", "detector", "gas", "parameter" };
 
     /// <summary>
     /// Every verb's flags, keyed by the verb - or, where it has sub-verbs that read different
@@ -238,7 +238,7 @@ public sealed record VerbFlags(
         ["outline"] = Of(["dry-run"], ["set"], 1, required: 1) with { Repeatable = new HashSet<string>(StringComparer.Ordinal) { "set" } },
         ["electrode list"] = Of([], [], 2, required: 2),
         ["electrode add"] = Of(
-            ["copy", "dry-run"], ["at-mm", "axis", "element", "file", "file-unit", "inner-mm", "length-mm", "name", "outer-mm", "radius-mm", "shape", "size-mm", "volts"], 2, required: 2),
+            ["copy", "dry-run"], ["at-mm", "axis", "element", "file", "file-unit", "from-deg", "inner-mm", "length-mm", "name", "outer-mm", "radius-mm", "shape", "size-mm", "to-deg", "volts"], 2, required: 2),
         ["electrode copy"] = Of(["dry-run"], ["as", "by-mm", "element", "name"], 2, required: 2),
         ["electrode move"] = Of(["dry-run"], ["by-mm", "element", "name"], 2, required: 2),
         ["electrode resize"] = Of(["dry-run"], ["element", "face", "grow-mm", "name"], 2, required: 2),
@@ -258,6 +258,10 @@ public sealed record VerbFlags(
         ["plane move"] = Of(["dry-run"], ["by-mm", "plane"], 2, required: 2),
         ["plane turn"] = Of(["dry-run"], ["facing", "plane"], 2, required: 2),
         ["plane remove"] = Of(["dry-run"], ["plane"], 2, required: 2),
+        ["magnet add"] = Of(["dry-run"], ["from-mm", "tesla", "to-mm"], 2, required: 2),
+        ["magnet move"] = Of(["dry-run"], ["by-mm", "magnet"], 2, required: 2),
+        ["magnet resize"] = Of(["dry-run"], ["face", "grow-mm", "magnet"], 2, required: 2),
+        ["magnet remove"] = Of(["dry-run"], ["magnet"], 2, required: 2),
         ["source list"] = Of([], [], 2, required: 2),
         ["source from"] = Of(["dry-run", "in-place"], ["file", "plane", "way"], 2, required: 2),
         ["source reset"] = Of(["dry-run"], [], 2, required: 2),
@@ -265,6 +269,7 @@ public sealed record VerbFlags(
         ["source turn"] = Of(["dry-run"], ["facing", "ion"], 2, required: 2),
         ["detector move"] = Of(["dry-run"], ["by-mm", "plane"], 2, required: 2),
         ["detector turn"] = Of(["dry-run"], ["facing", "plane"], 2, required: 2),
+        ["detector size"] = Of(["dry-run", "no-edge"], ["radius-mm", "plane"], 2, required: 2),
         ["parameter add"] = Of(["dry-run"], ["about", "formula", "name", "unit", "value"], 2, required: 2),
         ["parameter tie"] = Of(["dry-run"], ["formula", "name"], 2, required: 2),
         ["parameter free"] = Of(["dry-run"], ["name", "value"], 2, required: 2),

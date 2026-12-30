@@ -348,6 +348,9 @@ public static class FieldAssembly
     {
         public (IReadOnlyList<CompiledField> Elements, double AccelerationPotentialSi)? Of;
         public (IElectrostaticField, IReadOnlyList<Core.Results.ValidityWarning>, IReadOnlyList<FieldLeaf>) Built;
+
+        // What ShareApart holds, for as long as this is held.
+        public Shared? Apart;
     }
 
     private static readonly AsyncLocal<Shared?> Sharing = new();
@@ -373,6 +376,28 @@ public static class FieldAssembly
     {
         var before = Sharing.Value;
         Sharing.Value = new Shared();
+
+        return new StopSharing(before);
+    }
+
+    /// <summary>
+    /// Shares a second field beside the one <see cref="ShareWithin"/> holds, until disposed: the coarser mesh's, which several figures of one model each ask how far they move on.
+    /// </summary>
+    /// <returns>What goes back to the first.</returns>
+    /// <remarks>It is kept for the next that asks, and let go when the sharing it is beside ends. With none to be beside it is a sharing of its own.</remarks>
+    public static IDisposable ShareApart()
+    {
+        var before = Sharing.Value;
+
+        if (before is null)
+        {
+            return ShareWithin();
+        }
+
+        lock (before)
+        {
+            Sharing.Value = before.Apart ??= new Shared();
+        }
 
         return new StopSharing(before);
     }

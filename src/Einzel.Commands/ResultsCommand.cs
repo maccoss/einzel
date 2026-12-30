@@ -292,7 +292,7 @@ public static class ResultsCommand
 
         foreach (var (name, what) in Families)
         {
-            var members = FiguresOfMerit.All
+            var members = FiguresOfMerit.AsRead
                 .Where(f => Named(f.Class) == name)
                 .Select(f => Report(f, figures, preview, reasons))
                 .ToList();

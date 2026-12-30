@@ -19,6 +19,8 @@ element looks like this:
               "minZ": { "value": -50, "unit": "mm" }, "maxZ": { "value": 50, "unit": "mm" } } }
 ```
 
+In the window it is **Add a magnet**, under Field, and on the command line `einzel magnet add` ([the CLI](cli.md#adding-a-magnet)). Its box is drawn in the picture and dragged there.
+
 ## What exists
 
 - **A dimension and units.** `Dimension.MagneticFluxDensity` (kg s^-2 A^-1, so that

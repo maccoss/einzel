@@ -286,8 +286,12 @@ public static class EngineBuild
     /// counted at the speed between the ion and the gas. No flight moves but in a gas that flows, whose collisions are drawn under
     /// a bound that has the flow in it: the same rate, by other draws.
     /// </para>
+    /// <para>
+    /// 20: a line through a revolved outline with a hole in it meets the metal on either side of the hole. A stretch with the hole at its middle was
+    /// taken for open, so such a model's mesh, and where its ions end, moves.
+    /// </para>
     /// </remarks>
-    public const int SolverBehaviorVersion = 19;
+    public const int SolverBehaviorVersion = 20;
 
     /// <summary>The engine version string.</summary>
     public static string Version { get; } =

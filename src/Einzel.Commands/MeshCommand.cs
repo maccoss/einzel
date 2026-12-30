@@ -129,11 +129,11 @@ public static class MeshCommand
         List<MeshFigure> figures =
         [
             .. from at in given.Keys.Union(finer.Keys)
-               orderby at.Ion, FiguresOfMerit.All.Index().First(f => f.Item.Name == at.Name).Index
+               orderby at.Ion, FiguresOfMerit.AsRead.Index().First(f => f.Item.Name == at.Name).Index
                select new MeshFigure(
                    at.Name, model.IsMixture ? model.Species[at.Ion].Name : null, given.GetValueOrDefault(at), finer.GetValueOrDefault(at))
                {
-                   Scale = ScaleOf(FiguresOfMerit.Describe(at.Name).Unit, model), OneHistory = model.Gas.IsPresent && !FiguresOfMerit.FliesTheCloud(at.Name),
+                   Scale = ScaleOf(at.Name, model), OneHistory = model.Gas.IsPresent && (!model.Cloud.IsCloud || !FiguresOfMerit.FliesTheCloud(at.Name)),
                },
         ];
 
@@ -257,9 +257,18 @@ public static class MeshCommand
         (warning.Code, warning.Severity, System.Text.RegularExpressions.Regex.Replace(
             warning.Message, @"(?<![\w'-])[-+]?\d[\d.,]*(?:[eE][-+]?\d+)?(?![\w'])", "#", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)));
 
-    private static double ScaleOf(string unit, CompiledModel model) => unit == "1" ? 1.0
-        : Core.Units.UnitRegistry.Resolve(unit) is { } known && known.Dimension == Core.Units.Dimension.LengthDimension ? (model.DetectorPoint - model.SourcePosition).Length / known.SiFactor
-        : 0.0;
+    private static double ScaleOf(string name, CompiledModel model)
+    {
+        var unit = FiguresOfMerit.Describe(name).Unit;
+
+        return unit == "1" ? 1.0
+            : Core.Units.UnitRegistry.Resolve(unit) is not { } known || known.Dimension != Core.Units.Dimension.LengthDimension ? 0.0
+            : (model.DetectorPoint - model.SourcePosition).Length / known.SiFactor
+                // Of a speed over light's and not of an angle, so it is as much smaller, and a ten thousandth of a micron is far more than all of it.
+                * (name == "normalizedEmittance" ? model.LaunchSpeedSi() / LightSi : 1.0);
+    }
+
+    private const double LightSi = 299792458.0;
 
     /// <summary>How far a figure moved, in words: a share of what it was, or how many times it where it went further than that.</summary>
     /// <param name="figure">The figure.</param>

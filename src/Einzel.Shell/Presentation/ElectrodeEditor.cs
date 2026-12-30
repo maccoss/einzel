@@ -208,18 +208,29 @@ public sealed partial class ElectrodeEditor
     /// <summary>What a face of the selected electrode is called.</summary>
     /// <param name="face">The face, of <see cref="ElectrodeCommand.Faces"/>.</param>
     /// <returns>Which axis it is across and which end of it; for a ring, its bore and its outside.</returns>
-    public string FaceName(string face)
+    public string FaceName(string face) => FaceName(face, Target?.Radial == true);
+
+    private static string FaceName(string face, bool radial)
     {
         ArgumentNullException.ThrowIfNull(face);
 
-        return (face, Target?.Radial) switch
+        return (face, radial) switch
         {
             (ElectrodeCommand.Radius, _) => "radius",
+            (ElectrodeCommand.Inside, _) => "bore",
             ("low-y", true) => "bore",
             ("high-y", true) => "outside",
             _ => $"{face.Split('-')[0]} {face[^1]} side",
         };
     }
+
+    /// <summary>How much larger something is at a face, in words.</summary>
+    /// <param name="face">Which.</param>
+    /// <param name="mm">How much, less than zero for smaller.</param>
+    /// <param name="radial">Whether its y sides are a ring's bore and outside.</param>
+    /// <returns>As in "2 mm larger at its high x side".</returns>
+    internal static string Grown(string face, double mm, bool radial = false) =>
+        string.Create(CultureInfo.InvariantCulture, $"{Math.Abs(mm):0.######} mm {(mm < 0.0 ? "smaller" : "larger")} {(face == ElectrodeCommand.Radius ? "in" : "at its")} {FaceName(face, radial)}");
 
     /// <summary>What a drag has done so far, in words.</summary>
     /// <param name="step">The drag.</param>
@@ -239,7 +250,7 @@ public sealed partial class ElectrodeEditor
         }
 
         return step.Face is { } face
-            ? string.Create(CultureInfo.InvariantCulture, $"{Math.Abs(step.Mm):0.######} mm {(step.Mm < 0.0 ? "smaller" : "larger")} {(face == ElectrodeCommand.Radius ? "in" : "at its")} {FaceName(face)}")
+            ? Grown(face, step.Mm, Target?.Radial == true)
             : string.Create(CultureInfo.InvariantCulture, $"{step.Mm:+0.######;-0.######;0} mm {AxisLabel(step.Axis)}");
     }
 
@@ -494,15 +505,27 @@ public sealed partial class ElectrodeEditor
         {
             form.AddRange(Enumerable.Range(0, axes).Select(a => new ElectrodeField("size" + a, $"Size {Way(a)}, mm", Written(start.SizeMm![a]))));
         }
+        else if (shape == ElectrodeCommand.Ring)
+        {
+            form.Add(new ElectrodeField("inner", "Inner radius, mm", Written(start.InnerMm ?? 0.5)));
+            form.Add(new ElectrodeField("outer", "Outer radius, mm", Written(start.OuterMm ?? 1.0)));
+        }
         else
         {
             form.Add(new ElectrodeField("radius", "Radius, mm", Written(start.RadiusMm!.Value)));
         }
 
-        if (shape == "cylinder")
+        if (shape is "cylinder" or ElectrodeCommand.Ring)
         {
             form.Add(new ElectrodeField("length", "Length, mm", Written(start.LengthMm!.Value)));
             form.Add(new ElectrodeField("axis", "Runs along x, y or z", start.Axis!));
+        }
+
+        // All the way round to begin with, and a part of one by changing either.
+        if (shape == ElectrodeCommand.Ring)
+        {
+            form.Add(new ElectrodeField("from", "Begins at, degrees round it", "0"));
+            form.Add(new ElectrodeField("to", "Ends at, degrees round it", "360"));
         }
 
         return form;
@@ -613,6 +636,8 @@ public sealed partial class ElectrodeEditor
             RadiusMm = One("radius"),
             LengthMm = One("length"),
             Axis = form.FirstOrDefault(f => f.Key == "axis")?.Value.Trim(),
+            FromDegrees = One("from"),
+            ToDegrees = One("to"),
             Volts = volts,
         };
 
@@ -623,7 +648,8 @@ public sealed partial class ElectrodeEditor
                 + (wanted.SizeMm is { } size ? $" --size-mm {Written(size)}" : string.Empty)
                 + (wanted.InnerMm is { } inner ? $" --inner-mm {Written(inner)} --outer-mm {Written(wanted.OuterMm!.Value)}" : string.Empty)
                 + (wanted.RadiusMm is { } radius ? $" --radius-mm {Written(radius)}" : string.Empty)
-                + (wanted.LengthMm is { } length ? $" --length-mm {Written(length)} --axis {wanted.Axis}" : string.Empty)));
+                + (wanted.LengthMm is { } length ? $" --length-mm {Written(length)} --axis {wanted.Axis}" : string.Empty)
+                + (wanted.FromDegrees is { } from ? $" --from-deg {Written(from)} --to-deg {Written(wanted.ToDegrees!.Value)}" : string.Empty)));
     }
 
     // What is said of adding one is about the form, and not about the electrode whose card is up.

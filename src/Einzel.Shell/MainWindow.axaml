@@ -406,6 +406,25 @@
                     ToolTip.Tip="einzel plane add - Results then says when ions cross it, where, and with what energy. It starts half way to the detector" />
             <TextBlock x:Name="PlanesRefused" FontSize="11" Foreground="#F2A07A" TextWrapping="Wrap" IsVisible="False" />
           </StackPanel>
+          <!-- The magnets, over the field's settings, which hold how strong each is and where its sides are. -->
+          <StackPanel x:Name="MagnetsPart" Margin="8,2" Spacing="3" IsVisible="False">
+            <ItemsControl x:Name="Magnets">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="presentation:NamedRow">
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" FontSize="12" Foreground="#E0E0E0" />
+                      <TextBlock Text="{Binding Note}" FontSize="11" Foreground="#9FB0C0" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Remove" AutomationProperties.Name="{Binding Removes}" FontSize="11" MinHeight="24" Padding="8,2" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="MagnetAdd" Content="Add a magnet" FontSize="11" MinHeight="24" Padding="8,2"
+                    ToolTip.Tip="einzel magnet add - a box with a magnetic field in it, half way to the detector. Drag it in the picture; its strength and its sides are settings below" />
+            <TextBlock x:Name="MagnetsRefused" FontSize="11" Foreground="#F2A07A" TextWrapping="Wrap" IsVisible="False" />
+          </StackPanel>
           <!-- What the gas has from a flow calculation, over its settings. -->
           <StackPanel x:Name="GasFilesPart" Margin="8,2" Spacing="3" IsVisible="False">
             <ItemsControl x:Name="GasFiles">
@@ -828,6 +847,13 @@
         </Border>
 
         <StackPanel x:Name="Cards" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Spacing="6">
+          <!-- What the cards are dragged by, off an electrode in the middle of a narrow picture. -->
+          <Border x:Name="CardGrip" IsVisible="False" Height="14" Cursor="SizeAll" HorizontalAlignment="Left"
+                  Background="#F2FFFFFF" BorderBrush="#C9CFD4" BorderThickness="1" CornerRadius="4"
+                  AutomationProperties.Name="Drag to move the card"
+                  ToolTip.Tip="Drag this to move the card off what it covers. It goes back when something else is selected.">
+            <TextBlock Text="&#x2022; &#x2022; &#x2022;" FontSize="9" Foreground="#505860" Margin="10,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
           <!-- A distance being measured: above the other cards, since it is what the clicks are for while it is out. -->
           <Border x:Name="MeasureCard" IsVisible="False"
                   HorizontalAlignment="Left" MaxWidth="360"
@@ -986,6 +1012,7 @@
                       <ComboBox x:Name="HoleThrough" MinHeight="26" Padding="6,2" FontSize="12" AutomationProperties.Name="Which way it goes through" />
                     </StackPanel>
                     <ItemsControl x:Name="HoleFields" Width="230" HorizontalAlignment="Left" />
+                    <TextBlock x:Name="HoleNote" FontSize="12" Foreground="#505860" TextWrapping="Wrap" MaxWidth="278" HorizontalAlignment="Left" IsVisible="False" />
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <Button x:Name="CutNow" Content="Cut the hole" MinWidth="56" />
                       <Button x:Name="CutCancel" Content="Cancel" MinWidth="56" />
@@ -1031,7 +1058,7 @@
                              AutomationProperties.Name="How far along z, in millimeters" />
                   </StackPanel>
               </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="6">
+              <StackPanel x:Name="PlaceWayRow" Orientation="Horizontal" Spacing="6">
                 <TextBlock x:Name="PlaceWayLabel" FontSize="12" Foreground="#303840" VerticalAlignment="Center" />
                 <ComboBox x:Name="PlaceWay" MinHeight="26" Padding="6,2" FontSize="12" MinWidth="96" PlaceholderText="at an angle"
                           AutomationProperties.Name="Which way it points"
@@ -1040,8 +1067,19 @@
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Button x:Name="PlaceBy" Content="Move by this"
                         ToolTip.Tip="Move it by the distances typed. The settings that place it still do: one of them changes, or it is given a shift of its own." />
+                <Button x:Name="PlaceSettings" Content="Strength and sides..."
+                        ToolTip.Tip="Go to its settings: how strong it is along x, y and z, and where each side of its box is" />
                 <Button x:Name="RemovePlace" Content="Remove"
-                        ToolTip.Tip="Stop recording ions at this plane. Undo puts it back." />
+                        ToolTip.Tip="Take it out of the model. Undo puts it back." />
+              </StackPanel>
+              <StackPanel x:Name="PlaceSizeRow" Orientation="Horizontal" Spacing="6" IsVisible="False">
+                <TextBlock Text="Radius, mm" FontSize="12" Foreground="#303840" VerticalAlignment="Center" />
+                <TextBox x:Name="PlaceSize" Width="70" MinHeight="26" Padding="5,3" FontSize="12" VerticalContentAlignment="Center" Watermark="no edge"
+                         AutomationProperties.Name="How far the detector reaches from its middle, in millimeters" />
+                <Button x:Name="PlaceSizeSet" Content="Set"
+                        ToolTip.Tip="An ion that passes farther from the middle than this has missed the detector." />
+                <Button x:Name="PlaceNoEdge" Content="No edge"
+                        ToolTip.Tip="Count an ion wherever it reaches the detector's plane." />
               </StackPanel>
               <TextBlock x:Name="PlaceStatus" FontSize="12" Foreground="#8A2A2A" TextWrapping="Wrap" IsVisible="False" />
             </StackPanel>
@@ -1400,7 +1438,7 @@
             <WrapPanel Orientation="Horizontal">
               <Button x:Name="ScanRun" Content="Start" Margin="0,0,8,6" FontSize="12" />
               <Button x:Name="ScanUse" Margin="0,0,8,6" FontSize="12" IsVisible="False"
-                      ToolTip.Tip="Put the best values in the model, as if you had typed them" />
+                      ToolTip.Tip="Put what was found in the model, as if you had typed it" />
               <Button x:Name="ScanSave" Content="Save figure..." Margin="0,0,8,6" FontSize="12" IsEnabled="False"
                       ToolTip.Tip="einzel render plot - as SVG or PDF" />
               <ComboBox x:Name="ScanStored" Margin="0,0,0,6" MinWidth="150" MaxWidth="230" MinHeight="28" FontSize="12" Padding="8,2"

@@ -22,7 +22,7 @@ public static partial class ElectrodeCommand
     /// <param name="element">The field element, or null where the name is in one only.</param>
     /// <returns>The document as it would be, and what changed. Nothing is written.</returns>
     /// <remarks>
-    /// A box and an imported part are the shapes the format can turn. How far is a setting of the electrode's own, so it
+    /// Any shape of a volume but a sphere can be turned, about one axis after another. How far is a setting of the electrode's own, so it
     /// can be typed over or scanned; the next turn about the same axis changes that setting.
     /// </remarks>
     /// <exception cref="EinzelException">There is no such electrode, or its shape cannot be turned that way.</exception>
@@ -51,7 +51,7 @@ public static partial class ElectrodeCommand
     // Whether an electrode, and every copy of it, stands as it did before it was turned at all: an angle of nothing is none.
     private static bool Square(CompiledModel? model, int element, JsonObject shape, string name) =>
         model?.Fields[element].Solve3D is { } volume
-            ? volume.Electrodes.Where(e => Names(name, shape["repeat"] is not null, e.Name)).All(e => Math.Abs(e.TiltHalfTurns) < 1e-12 && e.Turn.IsNone)
+            ? volume.Electrodes.Where(e => Names(name, shape["repeat"] is not null, e.Name)).All(e => Math.Abs(e.TiltHalfTurns) < 1e-12 && e.Turn.IsNone && e.TurnedWith is not { Turn.IsNone: false })
             : shape["tiltHalfTurns"] is null && shape["rotate"] is not JsonArray { Count: > 0 };
 
     private static bool HolesTurn(JsonObject shape) => (bool?)shape["holesTurn"] == true;
@@ -113,14 +113,16 @@ public static partial class ElectrodeCommand
                 : ("it is part of a cross-section, whose shapes are not turned one by one", "draw it as a polygon at the angle wanted, or model it in three dimensions");
         }
 
-        if (kind is not ("box" or "mesh"))
+        if (kind == "sphere")
         {
-            return kind switch
-            {
-                "sphere" => ("it is a sphere, which is the same every way round", "move it instead"),
-                "cylinder" => ($"it is a cylinder, which can lie only along x, y or z, and lies along {(string?)shape["axis"] ?? "z"}", "add one along another axis and remove this one"),
-                _ => ($"its shape is '{kind}', which has no angle of its own in the format", "import it as a part, which can be turned"),
-            };
+            return ("it is a sphere, which is the same every way round", "move it instead");
+        }
+
+        // Round about the axis it lies along, for as long as it lies along one.
+        if (about is not null && about == ((string?)shape["axis"] ?? "z") && !HasHoles(shape) && !HasAngle(shape)
+            && (kind == "cylinder" || (kind == "revolve" && shape["fromHalfTurns"] is null && shape["toHalfTurns"] is null)))
+        {
+            return ($"it is round about {about}, and would be the same", $"turn it about {string.Join(" or ", AxisNames.Where(a => a != about))}");
         }
 
         if (FollowedBy(shape) is { } setting)
@@ -132,19 +134,10 @@ public static partial class ElectrodeCommand
         if (HasHoles(shape) && !HolesTurn(shape) && !square)
         {
             return ("it has a hole that was cut while it was turned, and the hole would not turn with it",
-                "fill the hole, turn it back to where it was first, and cut the hole there: it then turns with it");
+                "fill the hole and cut it again: it then turns with it");
         }
 
-        if (kind == "mesh")
-        {
-            return null;
-        }
-
-        var now = (string?)shape["tiltAxis"] ?? "z";
-
-        return about is not null && shape["tiltHalfTurns"] is not null && about != now
-            ? ($"it is turned about {now} already, and a box can be turned about one axis only", $"turn it about {now}, or back to where it was first")
-            : null;
+        return null;
     }
 
     private sealed partial class Editing
@@ -161,6 +154,11 @@ public static partial class ElectrodeCommand
             if ((string?)target.Electrode["shape"] == "mesh")
             {
                 TurnPart(target, about, degrees);
+            }
+            else if ((string?)target.Electrode["shape"] != "box" || target.Electrode["rotate"] is not null
+                || (target.Electrode["tiltHalfTurns"] is not null && ((string?)target.Electrode["tiltAxis"] ?? "z") != about))
+            {
+                TurnShape(target, about, degrees);
             }
             else
             {
@@ -214,11 +212,49 @@ public static partial class ElectrodeCommand
 
             if (was is null)
             {
-                _notes.Add($"while '{target.Name}' is turned its sides cannot be resized, it has no corners to shape and no hole can be cut in it: turn it back for those");
+                _notes.Add($"while '{target.Name}' is turned it has no corners to shape: turn it back for that");
             }
 
             target.Electrode["tiltAxis"] = about;
             target.Electrode["tiltHalfTurns"] = angle;
+        }
+
+        // Any shape but a part from a file, by the list of turns that says any angle at all. A box is tilted about one axis for as long as one is enough.
+        private void TurnShape(Target target, string about, double degrees)
+        {
+            var shape = target.Electrode;
+
+            if (!Tilted(shape) && (string?)shape["shape"] == "prism")
+            {
+                _notes.Add($"while '{target.Name}' is turned it has no corners to shape: turn it back for that");
+            }
+
+            if (shape["tiltHalfTurns"] is JsonObject tilt)
+            {
+                shape["rotate"] = new JsonArray(new JsonObject { ["about"] = (string?)shape["tiltAxis"] ?? "z", ["halfTurns"] = tilt.DeepClone() });
+                shape.Remove("tiltAxis");
+                shape.Remove("tiltHalfTurns");
+            }
+
+            TurnOnce(target, about, degrees);
+
+            var turns = shape["rotate"]!.AsArray();
+            var angle = turns[^1]!["halfTurns"]!.AsObject();
+
+            // Turned back to where it was before the last of them, it is as though that had not been.
+            if (NamesIn(Formula(angle) ?? string.Empty) is [var own] && (string?)angle["expression"] == $"{own} / {PerHalfTurn}" && (double)Parameters[own]!["value"]! == 0.0)
+            {
+                turns.RemoveAt(turns.Count - 1);
+                _changed.RemoveAll(c => c.StartsWith($"new setting {own},", StringComparison.Ordinal) || c.StartsWith($"{own} ", StringComparison.Ordinal));
+                _changed.Add($"{own} is gone, as it is turned back about {about}");
+                Parameters.Remove(own);
+            }
+
+            if (turns.Count == 0)
+            {
+                shape.Remove("rotate");
+                shape.Remove("holesTurn");
+            }
         }
 
         private void TurnPart(Target target, string about, double degrees)
@@ -259,6 +295,12 @@ public static partial class ElectrodeCommand
                 target.Electrode["rotateAbout"] = "middle";
             }
 
+            TurnOnce(target, about, degrees);
+        }
+
+        // One more turn at the end of an electrode's list, or more of the last where that is about the same axis.
+        private void TurnOnce(Target target, string about, double degrees)
+        {
             if (target.Electrode["rotate"] is not JsonArray turns)
             {
                 target.Electrode["rotate"] = turns = [];
@@ -303,10 +345,10 @@ public static partial class ElectrodeCommand
             bool IsAngle(string n) => Parameters[n] is JsonObject p && (string?)p["unit"] == "deg" && p["value"] is not null
                 && (written == $"{n} / {PerHalfTurn}" || written.EndsWith($" + {n} / {PerHalfTurn}", StringComparison.Ordinal));
 
-            // The short way round, which for a box is a quarter turn at most: half a turn on it is the same box, unless there is a hole in it.
+            // The short way round, which for a box that is tilted is a quarter turn at most: half a turn on it is the same box, unless there is a hole in it.
             double Short(double d)
             {
-                var round = (string?)target.Electrode["shape"] == "mesh" || HasHoles(target.Electrode) ? 360.0 : 180.0;
+                var round = (string?)target.Electrode["shape"] != "box" || target.Electrode["rotate"] is not null || HasHoles(target.Electrode) ? 360.0 : 180.0;
                 var half = d - (round * Math.Round(d / round));
 
                 return Tidy(half);

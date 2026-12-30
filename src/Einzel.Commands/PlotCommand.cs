@@ -67,9 +67,9 @@ public sealed record PlotGap(double X, string Why)
 /// <param name="Values">The value at each pair, a row of <paramref name="X"/> at a time; null where there is none.</param>
 public sealed record PlotMap(PlotAxis Value, IReadOnlyList<double> X, IReadOnlyList<double> Y, IReadOnlyList<double?> Values);
 
-/// <summary>What a search found best for one parameter.</summary>
+/// <summary>What a search found for one parameter.</summary>
 /// <param name="Parameter">The parameter.</param>
-/// <param name="Value">The best value of it.</param>
+/// <param name="Value">The best value of it, or the one a figure crosses a value at.</param>
 /// <param name="Unit">The unit that is in.</param>
 public sealed record PlotBest(string Parameter, double Value, string Unit);
 
@@ -104,7 +104,7 @@ public sealed record PlotOutcome
     /// <summary>A line up the plot at one value of its horizontal axis: where an edge is, or what the model gives as it stands. Null where there is none.</summary>
     public PlotReference? Upright { get; init; }
 
-    /// <summary>The best value of each parameter a search varied, in the search's own units; empty where the plot is not of a search that found one.</summary>
+    /// <summary>What a search found for each parameter it varied, the best value or the one a figure crosses at, in the search's own units; empty where the plot is not of a search that found one.</summary>
     public IReadOnlyList<PlotBest> Best { get; init; } = [];
 
     /// <summary>Places a scan tried and got no value from.</summary>
@@ -961,11 +961,12 @@ public static class PlotCommand
         {
             Reference = new PlotReference("the value crossed", edge.Threshold),
             Upright = edge.Boundary is { } at ? new PlotReference("the edge", at.Value) : null,
+            Best = edge.Boundary is { } found ? [new PlotBest(edge.Parameter, found.Value, edge.Unit)] : [],
             Notes =
             [
                 .. edge.Boundary is null ? [] : new[] { SaidEdge(edge) },
                 curve.Notes[0],
-                "the interval is the last pair of values the edge lies between, and not an uncertainty of what was read",
+                .. edge.Boundary is null ? [] : new[] { "the interval is the last pair of values the edge lies between, and not an uncertainty of what was read" },
             ],
         };
     }
