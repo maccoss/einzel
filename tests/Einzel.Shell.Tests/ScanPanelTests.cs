@@ -874,8 +874,8 @@ public sealed class ScanPanelTests(ITestOutputHelper output) : IDisposable
         var scan = new ScanViewModel(session);
         scan.Refresh();
 
-        Assert.Equal(scan.Parameters.Select(p => p.Name).Order(), tree.Parameters.Where(r => r.Scannable).Select(r => r.Name).Order());
-        Assert.All(tree.Parameters.Where(r => r.Scannable), r => Assert.True(scan.Vary(r.Name), r.Name));
+        Assert.Equal(scan.Parameters.Select(p => p.Name).Order(), tree.Parameters.Where(r => r.Scannable).Select(r => r.Varied).Distinct().Order());
+        Assert.All(tree.Parameters.Where(r => r.Scannable), r => Assert.True(scan.Vary(r.Varied), r.Name));
     }
 
     /// <summary>What the figure chosen is stands under its name, in whole sentences and in no word only the file or the specification has.</summary>

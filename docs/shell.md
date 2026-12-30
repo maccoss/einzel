@@ -1792,7 +1792,8 @@ followed; how long a flight is followed, whether the ions push on each other, an
   **random collisions** which collisions they meet. Another number, or a few, shows how much of an answer is chance. **ions start over** spreads their
   starts, as through a gate left open, and **energy offset** flies them all a few percent off. A mobility that is given has how it changes with the field
   and how strong a field it holds to. Each is listed only where it does something.
-- **A value worked out from the instrument's settings** is listed with its formula and "under Instrument", where it is changed.
+- **A value worked out from the instrument's settings** is listed with its formula and "under Instrument", where it is changed. One that is exactly
+  one of them, which gives nothing else, has a box all the same, and the line under it says which: typing there changes that setting.
 - **An emptied box** takes a value out of the model where it may do without: a detector with no radius has no edge.
 - A model that declares no parameters opens on Ions, not on an empty list.
 

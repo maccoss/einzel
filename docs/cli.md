@@ -316,7 +316,7 @@ einzel detector move lens.json --by-mm -10,0
 ```
 
 - **A formula is kept**, by the rule `einzel electrode move` has ("Moving and adding electrodes"): the one free setting that places it and nothing else is changed, or it is given a shift of its own.
-  `einzel outline --set` gives one a new place outright, and refuses where a formula says it.
+  `einzel outline --set` gives one a new place outright, and refuses where a formula says it, unless the formula is one free setting that nothing else is worked out from. That is then what it sets, and the list says so.
 - **`--ion` is for an ion with a source of its own**, and `--plane` on a detector for one of its further planes. Left out, they mean the source and the plane every model has. Each is a name, or a number from 1.
 - Ions that start as another model recorded them are moved by where they are put. The recording is as it was.
 - One moved where it cannot be, a source into an electrode for one, is refused with the reason, and the file is as it was.

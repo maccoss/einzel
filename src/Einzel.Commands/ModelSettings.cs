@@ -52,6 +52,9 @@ public sealed record SettingOutline(
 
     /// <summary>The most it may be, in its unit; null where nothing says.</summary>
     public double? Maximum { get; init; }
+
+    /// <summary>The free parameter that gives it and gives nothing else, so that setting this sets that; null for any other.</summary>
+    public string? SetBy { get; init; }
 }
 
 /// <summary>The values a model gives outside its parameter surface, listed and set by name.</summary>
@@ -177,8 +180,16 @@ public static partial class ModelSettings
         // The region is settable where a density is followed, and worth listing only where the model gives one.
         return [.. Definitions(document)
             .Where(d => document.Transport?.DensityGrid is not null || !d.Path.StartsWith(DensityGrid, StringComparison.Ordinal))
-            .Select(d => Read(root, d, resolved))];
+            .Select(d => Read(root, d, resolved))
+            .Select(s => s with { SetBy = SetBy(root, s) })];
     }
+
+    // One that something else is worked out from too would change that without a word, and what a phase sets is the phase's.
+    private static string? SetBy(JsonObject root, SettingOutline setting) =>
+        setting.Expression?.Trim() is { } name
+        && root["parameters"]?[name] is JsonObject parameter && parameter["expression"] is null
+        && ModelFormulas.Within(root, name) == 1 && !ModelFormulas.SetByAPhase(root, name)
+            ? name : null;
 
     /// <summary>Whether a name is one of these and not a parameter's, which has no slash in it.</summary>
     /// <param name="name">What <c>--set</c> was given.</param>
@@ -230,6 +241,12 @@ public static partial class ModelSettings
             "it has " + string.Join(", ", Definitions(document).Select(d => Named(d.Path))));
 
         var now = Read(root, definition, resolved: null);
+
+        if (SetBy(root, now) is { } own && double.TryParse(given, NumberStyles.Float, CultureInfo.InvariantCulture, out var its) && double.IsFinite(its))
+        {
+            root["parameters"]![own]!["value"] = its;
+            return Text(root);
+        }
 
         if (!now.Editable)
         {

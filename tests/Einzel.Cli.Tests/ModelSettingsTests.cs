@@ -383,7 +383,7 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
     public void AFormulaIsNotOverwritten()
     {
         var path = New("--from-template", "einzel-lens");
-        var row = Setting(path, "source/accelerationPotential");
+        var row = Setting(path, "detector/planePoint/x");
 
         Assert.False(row.Editable);
         Assert.NotNull(row.ResolvedSi);
@@ -391,7 +391,40 @@ public sealed class ModelSettingsTests(ITestOutputHelper output) : IDisposable
         var refused = Assert.Throws<EinzelException>(() => ModelSettings.With(File.ReadAllText(path), row.Path, "900"));
 
         Assert.Contains(ExpressionEvaluator.References(row.Expression!)[0], refused.Error.Suggestion, StringComparison.Ordinal);
-        Assert.Equal("/source/accelerationPotential", refused.Error.Path);
+        Assert.Equal("/detector/planePoint/x", refused.Error.Path);
+    }
+
+    /// <summary>One that is exactly one free parameter, which gives nothing else, is set by setting that, in the parameter's unit.</summary>
+    [Fact]
+    public void WhatOneParameterGivesIsSetThroughIt()
+    {
+        var some = 0;
+
+        foreach (var name in DeviceTemplates())
+        {
+            var path = New("--from-template", name);
+            var text = File.ReadAllText(path);
+            var outline = OutlineCommand.Execute(path);
+
+            foreach (var row in outline.Settings.Where(s => s.SetBy is not null))
+            {
+                var by = outline.Parameters.Single(p => p.Name == row.SetBy);
+                var to = (by.Value!.Value * 1.01) + 0.001;
+
+                Assert.True(by.Editable, $"{name}: {by.Name}");
+                Assert.Equal(OutlineCommand.WithParameter(path, by.Name, to), ModelSettings.With(text, row.Path, to.ToString("R", CultureInfo.InvariantCulture)));
+                some++;
+            }
+
+            // Whatever else is worked out from the parameter would change too, and nothing in the row would say so.
+            foreach (var row in outline.Settings.Where(s => s.Expression is not null && s.SetBy is null))
+            {
+                var to = outline.Parameters.FirstOrDefault(p => p.Name == row.Expression)?.Value ?? 1.0;
+                Assert.Throws<EinzelException>(() => ModelSettings.With(text, row.Path, to.ToString("R", CultureInfo.InvariantCulture)));
+            }
+        }
+
+        Assert.True(some > 10, $"{some}");
     }
 
     /// <summary>

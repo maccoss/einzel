@@ -66,7 +66,7 @@ public sealed partial class MainWindow
         panels.SelectedItem = panels.Items.OfType<TabItem>().First(t => t.Header is "Scan");
         ReadIfUnread();
         TakeScanBoxes();
-        scan.Vary(row.Name);
+        scan.Vary(row.Varied);
         FillScanBoxes();
     }
 
