@@ -674,3 +674,6 @@ When this file passes 100 KB a test fails, and its oldest entries go to the end 
   **The first look had it on top of another handle.** It stood on the line from the middle out through the corner, which for a plate thirty by four runs along the plate, and so beside the handle of its end. It stands off the corner between the two sides now.
 
   A box that is turned can no longer be resized, shaped or cut, and those rows went from the card with no word of why. The command says it as the box is first turned.
+
+  **Its review found four faults, each in a case the tests had not drawn.** A lopsided part turned a second time was outlined about the middle of the box round it, 2 mm from the middle its file gives it. A box at 1.5 degrees whose handle was taken hold of and brought back was made square. One that touches the mirror is drawn as one box
+  with its image, and lost half of it as it turned; a plain move slid that box one way where the metal goes both. And in an angled view the handle could stand on one that changes the size: it takes the next corner now, held over 64 shapes of box from seven sides.

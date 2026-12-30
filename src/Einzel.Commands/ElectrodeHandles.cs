@@ -88,12 +88,6 @@ public static class ElectrodeHandles
             middle = [.. middle, 0.5 * (depth.Min() + depth.Max())];
         }
 
-        // While it is being turned its faces are nowhere the model has them, and there is one thing to hold.
-        if (step is { Turned: true })
-        {
-            return ElectrodeTurn.Handle(electrode, selected.Name, step, matrix, widthPx, heightPx) is { } held ? [held] : [];
-        }
-
         var outward = ElectrodeDrag.Outward(matrix, [0.0, 0.0, 0.0]);
         var scale = ElectrodeDrag.Scale(matrix, widthPx, heightPx);
         var handles = new List<ElectrodeHandle>();
@@ -176,8 +170,14 @@ public static class ElectrodeHandles
             }
         }
 
-        if (outline is null && step?.Face is null && ElectrodeTurn.Handle(electrode, selected.Name, step, matrix, widthPx, heightPx) is { } turn)
+        if (outline is null && step?.Face is null && ElectrodeTurn.Handle(electrode, selected.Name, step, matrix, widthPx, heightPx, handles) is { } turn)
         {
+            // While it is being turned its faces are nowhere the model has them, and there is one thing to hold: off the corner it was off before.
+            if (step is { Turned: true })
+            {
+                return [turn];
+            }
+
             handles.Add(turn);
         }
 

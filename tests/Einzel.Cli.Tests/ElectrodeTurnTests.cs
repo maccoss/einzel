@@ -420,6 +420,145 @@ public sealed class ElectrodeTurnTests : IDisposable
         Assert.InRange(Math.Sqrt(Math.Pow(lines[^1][0] - lines[^1][2], 2) + Math.Pow(lines[^1][1] - lines[^1][3], 2)), ElectrodeTurn.StandoffPixels - 0.01, ElectrodeTurn.ShortestArmPixels);
     }
 
+    // Whether every drawn point of the metal is in one of the boxes, seen along z.
+    private static void Holds(IReadOnlyList<IReadOnlyList<double>> lines, string path, double[] matrix)
+    {
+        var boxes = lines.Where((_, i) => i % 4 == 0).ToList();
+        var metal = ViewportCommand.Execute(path).Conductors.SelectMany(k => k.VerticesMm.Chunk(3)).Select(p => Px(matrix, p[0], p[1], p[2])).ToList();
+        Assert.NotEmpty(metal);
+        Assert.All(metal, p => Assert.Contains(boxes, l =>
+        {
+            var s = Enumerable.Range(0, 4).Select(i => ((l[(2 * i) + 2] - l[2 * i]) * (p.Y - l[(2 * i) + 1])) - ((l[(2 * i) + 3] - l[(2 * i) + 1]) * (p.X - l[2 * i]))).ToList();
+            return s.All(v => v >= 0) || s.All(v => v <= 0);
+        }));
+
+        // And each box has metal in it.
+        Assert.All(boxes, l => Assert.Contains(metal, p => Math.Abs(p.X - (0.25 * (l[0] + l[2] + l[4] + l[6]))) + Math.Abs(p.Y - (0.25 * (l[1] + l[3] + l[5] + l[7]))) < 60.0));
+    }
+
+    /// <summary>A lopsided part that is turned already goes on about the middle its file gives it, which is not the middle of the box round it by then.</summary>
+    [Fact]
+    public void ALopsidedPartGoesOnAboutTheSamePlace()
+    {
+        var path = WithWedge();
+        Turn(path, "z", 45.0);
+
+        var (scene, selected, declared) = Drawn(path);
+        double[] side = [.. new ViewportCamera(scene, (0.0, 0.0)).Matrix(Wide / High)];
+        var handle = Round(ElectrodeHandles.Of(scene, null, selected, declared, null, side, Wide, High))!;
+        var o = Px(side, 52, 9, 3);
+        var (hx, hy) = (handle.XPx - o.X, handle.YPx - o.Y);
+        var (sin, cos) = Math.SinCos(-40.0 * Math.PI / 180.0);
+        Assert.Equal(40.0, ElectrodeHandles.Drag(handle, (cos * hx) - (sin * hy) - hx, (sin * hx) + (cos * hy) - hy)!.Mm);
+
+        var step = new ElectrodeStep('z', 45.0, [0, 0, 0]) { Turned = true };
+        var lines = ElectrodeDrag.Outline(scene, null, selected, declared, step, side, Wide, High);
+        Turn(path, "z", 45.0);
+        Holds(lines, path, side);
+    }
+
+    /// <summary>Taken hold of and brought back, it is left at the angle it was at, whole or not and square or not.</summary>
+    [Theory]
+    [InlineData(1.5)]
+    [InlineData(17.3)]
+    public void BroughtBackItIsLeftAsItWas(double stands)
+    {
+        var path = With(part: false);
+        Turn(path, "z", stands);
+        var (scene, selected, declared) = Drawn(path);
+        double[] side = [.. new ViewportCamera(scene, (0.0, 0.0)).Matrix(Wide / High)];
+        var handle = Round(ElectrodeHandles.Of(scene, null, selected, declared, null, side, Wide, High))!;
+
+        Assert.Equal(0.0, ElectrodeHandles.Drag(handle, 0.0, 0.0)!.Mm);
+        Assert.Equal(0.0, ElectrodeHandles.Drag(handle, 0.1, 0.1)!.Mm);
+        Assert.NotEqual(0.0, ElectrodeHandles.Drag(handle, 20.0, 20.0)!.Mm);
+    }
+
+    /// <summary>One that touches the mirror is drawn as one with its image, and turned or moved the two go their own ways.</summary>
+    [Fact]
+    public void OneAtTheMirrorGoesTheOtherWayFromItsImage()
+    {
+        var path = With(part: false, block => (block["minX"], block["maxX"]) = (new JsonObject { ["value"] = 94, ["unit"] = "mm" }, new JsonObject { ["value"] = 100, ["unit"] = "mm" }));
+        var model = JsonNode.Parse(File.ReadAllText(path))!;
+        model["fields"]![0]!["solve3d"]!["reflectAboutX"] = new JsonObject { ["value"] = 100, ["unit"] = "mm" };
+        File.WriteAllText(path, model.ToJsonString());
+
+        var (scene, selected, declared) = Drawn(path);
+        double[] side = [.. new ViewportCamera(scene, (0.0, 0.0)).Matrix(Wide / High)];
+        IReadOnlyList<IReadOnlyList<double>> Outline(ElectrodeStep? step) => ElectrodeDrag.Outline(scene, null, selected, declared, step, side, Wide, High);
+        Assert.Equal(4, Outline(null).Count);
+
+        // Away from the mirror by 2 mm each end goes 2 mm outward.
+        var scale = Px(side, 1, 0, 0).X - Px(side, 0, 0, 0).X;
+        var (stands, moved) = (Outline(null)[0].Where((_, i) => i % 2 == 0).ToList(), Outline(new ElectrodeStep('x', -2.0, [-2, 0, 0]))[0].Where((_, i) => i % 2 == 0).ToList());
+        Assert.InRange(stands.Min() - moved.Min(), 2.0 * scale, 2.3 * scale);
+        Assert.InRange(moved.Max() - stands.Max(), 2.0 * scale, 2.3 * scale);
+
+        var turned = Outline(new ElectrodeStep('z', 25.0, [0, 0, 0]) { Turned = true });
+        Assert.Equal(8, turned.Count);
+        Turn(path, "z", 25.0);
+        Holds(turned, path, side);
+    }
+
+    /// <summary>In any view the handle is clear of the ones that change its size, whatever the electrode's shape, and stays off its corner as it is turned.</summary>
+    [Fact]
+    public void TheHandleIsClearOfTheOthers()
+    {
+        var path = With(part: false);
+        var (scene, selected, _) = Drawn(path);
+        var models = new List<DeclaredElectrode>();
+        double[] sizes = [0.5, 2.0, 5.0, 14.0];
+
+        foreach (var x in sizes)
+        {
+            foreach (var y in sizes)
+            {
+                foreach (var z in sizes)
+                {
+                    var model = JsonNode.Parse(File.ReadAllText(path))!;
+                    var block = model["fields"]![0]!["solve3d"]!["electrodes"]![0]!;
+
+                    foreach (var (axis, middle, size) in new[] { ("X", 52.0, x), ("Y", 6.0, y), ("Z", -1.0, z) })
+                    {
+                        (block["min" + axis], block["max" + axis]) = (new JsonObject { ["value"] = middle - (0.5 * size), ["unit"] = "mm" }, new JsonObject { ["value"] = middle + (0.5 * size), ["unit"] = "mm" });
+                    }
+
+                    var file = Path.Combine(_root, "sized.json");
+                    File.WriteAllText(file, model.ToJsonString());
+                    models.Add(ElectrodeCommand.Find(file, "block", 0)!);
+                }
+            }
+        }
+
+        var moved = 0;
+
+        foreach (var view in new[] { (-58.0, -24.0), (-32.0, -24.0), (0.0, 0.0), (0.0, -90.0), (90.0, 0.0), (-45.0, -35.0), (20.0, 40.0) })
+        {
+            double[] matrix = [.. new ViewportCamera(scene, view).Matrix(Wide / High)];
+
+            foreach (var declared in models)
+            {
+                var handles = ElectrodeHandles.Of(scene, null, selected, declared, null, matrix, Wide, High);
+
+                if (Round(handles) is not { } round)
+                {
+                    continue;
+                }
+
+                Assert.All(handles.Where(h => h.Turning is null), h =>
+                    Assert.True(Math.Sqrt(Math.Pow(h.XPx - round.XPx, 2) + Math.Pow(h.YPx - round.YPx, 2)) >= ElectrodeTurn.ClearPixels, $"{view}: {h.Face}"));
+
+                // As it begins to turn it is where it was.
+                var held = Assert.Single(ElectrodeHandles.Of(scene, null, selected, declared, new ElectrodeStep(round.Turning!.About, 0.0, [0, 0, 0]) { Turned = true }, matrix, Wide, High));
+                Assert.Equal(round.XPx, held.XPx, 1e-9);
+                Assert.Equal(round.YPx, held.YPx, 1e-9);
+                moved++;
+            }
+        }
+
+        Assert.True(moved > 300, $"{moved}");
+    }
+
     /// <summary>What a turned box can no longer have done to it is said as it is first turned, and once.</summary>
     [Fact]
     public void WhatATurnedBoxCannotHaveIsSaid()

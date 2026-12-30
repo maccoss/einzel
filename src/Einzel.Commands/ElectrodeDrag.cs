@@ -174,18 +174,20 @@ public static class ElectrodeDrag
             double[] low = [.. Enumerable.Range(0, 3).Select(a => ends.Where((_, i) => i % 3 == a).Min())];
             double[] high = [.. Enumerable.Range(0, 3).Select(a => ends.Where((_, i) => i % 3 == a).Max())];
             double[] middle = [.. low.Zip(high, (a, b) => 0.5 * (a + b))];
-            var way = Direction(electrode, 0, middle)[0];
-            var along = way * byMm[0];
+            var off = ViewportPicture.StandoffWithin([.. high.Zip(low, (b, a) => b - a)]);
 
-            if (step is { Turned: true } && electrode.Parts.Count > 0)
+            if (step is { Turned: true } && electrode.Blocks.Count > 0)
             {
-                lines.AddRange(ElectrodeTurn.Taken(box, electrode, selected.Name, step, mirrored: way < 0.0).Select(line => OnPicture(line, matrix, widthPx, heightPx)));
-                continue;
+                lines.AddRange(ElectrodeTurn.Taken(box, electrode, selected.Name, step).Select(line => OnPicture(line, matrix, widthPx, heightPx)));
+                break;
             }
+
+            // One box for the electrode and its image where they meet at the mirror, and then each end goes its own way.
+            var both = electrode.MirrorXMm is { } plane && low[0] + off < plane - 1e-9 && high[0] - off > plane + 1e-9;
 
             double[] Taken(double x, double y, double z)
             {
-                x += along;
+                x += Direction(electrode, 0, both ? [x, y, z] : middle)[0] * byMm[0];
 
                 if (step?.Face is not null)
                 {
@@ -200,8 +202,7 @@ public static class ElectrodeDrag
 
             // The box stands off its metal by a share of the metal's size, which a resize changes.
             var (first, last) = (Taken(low[0], low[1], low[2]), Taken(high[0], high[1], high[2]));
-            var further = ViewportPicture.StandoffWithin([.. last.Zip(first, (b, a) => Math.Abs(b - a))])
-                - ViewportPicture.StandoffWithin([.. high.Zip(low, (b, a) => b - a)]);
+            var further = ViewportPicture.StandoffWithin([.. last.Zip(first, (b, a) => Math.Abs(b - a))]) - off;
 
             foreach (var line in box)
             {
