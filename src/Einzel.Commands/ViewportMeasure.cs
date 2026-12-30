@@ -189,13 +189,13 @@ public static class ViewportMeasure
 
         var view = new Look(matrix, widthPx, heightPx, xPx, yPx);
 
-        // Whether a place can be seen, to within what the drawing may be off by there.
-        bool InSight((double X, double Y, double Z) at, double off)
+        // Whether a place can be seen. A hole is drawn a little larger than it is, and so never hides its own edge.
+        bool InSight((double X, double Y, double Z) at)
         {
             var (x, y) = Pixel(matrix, widthPx, heightPx, at);
             var there = Seen(x, y);
 
-            return there.Metal is null || Deepness(there.Picked.PointMm) > Deepness(at) - off;
+            return there.Metal is null || Deepness(there.Picked.PointMm) > Deepness(at) - 1e-3;
         }
 
         // A copy across a mirror and the pieces of a board carry one name, and each has edges of its own.
@@ -267,16 +267,6 @@ public static class ViewportMeasure
             Matrix, (2.0 * XPx / WidthPx) - 1.0, 1.0 - (2.0 * YPx / HeightPx),
             Deep(point));
 
-        /// <summary>How much deeper than it is a place on a volume electrode may be drawn: two cells of the mesh its surface is drawn from.</summary>
-        public double Cell(ConductorSurface surface)
-        {
-            var view = this;
-
-            return surface.CornersMm is var (low, high)
-                ? Enumerable.Range(0, 3).Sum(a => Math.Abs(view.Matrix[(4 * a) + 2]) * (high[a] - low[a])) * 2.0 / ViewportCommand.VolumeCells
-                : 0.0;
-        }
-
         /// <summary>How deep a point is in the picture; less is nearer the viewer.</summary>
         public double Deep((double X, double Y, double Z) point) => (Matrix[2] * point.X) + (Matrix[6] * point.Y) + (Matrix[10] * point.Z) + Matrix[14];
 
@@ -296,18 +286,18 @@ public static class ViewportMeasure
     /// </remarks>
     private static (string Name, (double X, double Y, double Z) At, string Exact, bool Edge)? OnEdge(
         IEnumerable<ConductorSurface> surfaces, (double X, double Y, double Z) point, (double X, double Y, double Z) metal, Look view, ViewportCut? plane,
-        Func<(double X, double Y, double Z), double, bool> inSight) => OnEdge(surfaces, point, metal, view, plane, inSight, null);
+        Func<(double X, double Y, double Z), bool> inSight) => OnEdge(surfaces, point, metal, view, plane, inSight, null);
 
     /// <param name="surfaces">The surfaces.</param>
     /// <param name="point">The place, on the axes the surfaces are on.</param>
     /// <param name="metal">Where the metal was seen, at the pointer or beside it.</param>
     /// <param name="view">The view of those axes.</param>
     /// <param name="plane">The plane an edge has to be on, or null.</param>
-    /// <param name="inSight">Whether a place in the instrument can be seen, give or take a depth.</param>
+    /// <param name="inSight">Whether a place in the instrument can be seen.</param>
     /// <param name="placed">Where a place on those axes is in the instrument, where they are not its own.</param>
     private static (string Name, (double X, double Y, double Z) At, string Exact, bool Edge)? OnEdge(
         IEnumerable<ConductorSurface> surfaces, (double X, double Y, double Z) point, (double X, double Y, double Z) metal, Look view, ViewportCut? plane,
-        Func<(double X, double Y, double Z), double, bool> inSight, Func<(double X, double Y, double Z), (double X, double Y, double Z)>? placed)
+        Func<(double X, double Y, double Z), bool> inSight, Func<(double X, double Y, double Z), (double X, double Y, double Z)>? placed)
     {
         var found = new List<(double Px, double Mm, string Name, (double X, double Y, double Z) At, string Exact, bool Edge)>();
 
@@ -375,7 +365,7 @@ public static class ViewportMeasure
             foreach (var (hole, known) in HoleEdges(surface, point, metal, view, plane, placed))
             {
                 if (view.Off(hole) <= ReachPx && Stays(hole) && (!edge || view.Off(hole) < view.Off(at) - 0.5)
-                    && (plane is not null || inSight(placed?.Invoke(hole) ?? hole, view.Cell(surface))))
+                    && (plane is not null || inSight(placed?.Invoke(hole) ?? hole)))
                 {
                     (at, exact, moved, edge) = (hole, known, true, true);
                 }
