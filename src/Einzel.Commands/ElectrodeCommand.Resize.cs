@@ -352,7 +352,7 @@ public static partial class ElectrodeCommand
             if (formulas.Count == 0)
             {
                 _changed.Add($"{said}: that face is written as a number, which was changed");
-                Move(target, back);
+                MoveBack(target, face, back);
                 return;
             }
 
@@ -389,7 +389,16 @@ public static partial class ElectrodeCommand
             });
 
             _changed.Add($"{said}: {string.Join(", ", each)}");
-            Move(target, back);
+            MoveBack(target, face, back);
+        }
+
+        private void MoveBack(Target target, string face, double[] back)
+        {
+            if (back.Any(d => d != 0.0))
+            {
+                _changed.Add($"{target.Name} turns about its middle, so it is moved as well, and the side across from {face} stays where it is:");
+                Move(target, back);
+            }
         }
 
         // How far a turned box has to go, in millimeters, for the side across from the one that moves to stay where it is. It turns about its middle, which is half way

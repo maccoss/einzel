@@ -468,8 +468,9 @@ public sealed class ElectrodeTurnTests : IDisposable
         }
 
         // Along its own x, and it is made higher: the box round it goes past the end of the one round the hole.
-        var (_, higher) = ElectrodeCommand.Resize(Cut("x", null, 45.0), "block", "high-y", 2.0);
+        var (_, higher) = ElectrodeCommand.Resize(Cut("x", null, 45.0), "block", "high-y", 6.0);
         Assert.True(higher.Applied);
+        Assert.Contains(higher.Changed, c => c.Contains("the side across from high-y stays where it is", StringComparison.Ordinal));
         Assert.DoesNotContain(higher.Notes, n => n.Contains("no longer does", StringComparison.Ordinal));
 
         // A hole 5 by 4 in a plate 6 by 3 leaves a strip at each end, and then at neither.
