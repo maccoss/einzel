@@ -1080,7 +1080,8 @@ public sealed class ElectrodeTurnTests : IDisposable
         Assert.Equal(("x", true), (place.Through, place.Turned));
 
         // The line meets the plate's middle plane 3 mm below its middle, which is 3 over the cosine along the plate.
-        Assert.Equal(middle[1] - (3.0 / Math.Cos(degrees * Math.PI / 180.0)), place.AtMm[1], 1e-6);
+        Assert.Equal(middle[1] - (3.0 / Math.Cos(degrees * Math.PI / 180.0)), place.AtMm[1], 5.001e-4);
+        Assert.Equal(Math.Round(place.AtMm[1], 3), place.AtMm[1]);
         Assert.Equal(1e3 * from.Z, place.AtMm[2], 1e-6);
 
         File.WriteAllText(path, ElectrodeCommand.Cut(path, "block", new NewHole { RadiusMm = 1.5 }).Text);
